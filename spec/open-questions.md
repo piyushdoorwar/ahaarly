@@ -6,16 +6,17 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| Q-13 | Which Health Connect kinds may Claude read? | Weight, height, body fat, steps, active calories burned, exercise sessions; each off until I turn it on | 15 HX-01 |
-| Q-14 | Should About me ask for birth year and sex (used for energy estimates)? | Yes, both optional | 15 HX-05 |
-| Q-15 | Above 40 saved foods: lookups only, or the local 40 matches plus lookups? | Lookups only | 15 LT-06, 08 MM-03 |
-| Q-16 | Lookups per message before Claude must answer | 4 | 15 LT-02 |
-| Q-17 | Day and profile summaries (08 MM-06, MM-07) are specified but not built. Build them, or let `get_food_log` and About me cover history and preferences? | Use lookups and About me; drop the summaries | 08, 15 |
+| -- | None right now | -- | -- |
 
 ## Answered (2026-12-06)
 
 | ID | Answer | Landed in |
 |---|---|---|
+| Q-13 | Weight, height, body fat, steps, active calories burned, exercise sessions; each off until turned on | 15 HX-01 |
+| Q-14 | About me asks for birth year and sex, both optional | 15 HX-05 |
+| Q-15 | Above 40 saved foods, lookups only | 15 LT-06 |
+| Q-16 | 4 lookups per message | 15 LT-02 |
+| Q-17 | Drop the unbuilt summaries; use lookups and About me | 08, 15 |
 | Q-01 | Xiaomi 17, recent Android. Health Connect is the target | 00, 01, 03 |
 | Q-02 | Chat defaults to Sonnet; summaries can use Haiku (default Haiku, choosable) | 04 ST-07a, 06 CL-14, 08 |
 | Q-03 | Photos included in backup; Google Drive sync later | 09 BK-04, BK-08 |

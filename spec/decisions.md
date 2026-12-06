@@ -207,3 +207,14 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - **Segmented bar, not a pie, for the token and macro split.** Why: shares laid on one bar
   beside labelled figures are read more accurately than pie angles; a per-day bar chart
   shows when usage happened.
+
+## 2026-12-06 Lookup tools and health context (spec 15)
+
+- **Cached list for small libraries, lookups for large ones.** Why: a cached list of 40
+  foods costs about 160 tokens a turn, less than one extra lookup request; past 40 the
+  local text match can miss foods, and a search tool cannot.
+- **Health data on request, per kind, off by default.** Why: body and activity data is
+  sensitive and rarely needed; reading it only when Claude asks keeps it out of most
+  requests and lets me share exactly what I choose.
+- **Drop day and profile summaries.** Why: they were never built; About me plus the food
+  log lookup give Claude the same context with less background work.

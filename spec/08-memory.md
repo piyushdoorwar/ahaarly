@@ -2,6 +2,13 @@
 
 Status: Approved
 
+> **Superseded in part (2026-12-06).** Saved-food selection (MM-03, MM-04) is now
+> [15 LT-05, LT-06](15-lookup-tools-and-health-context.md#saved-food-context). The day and
+> profile summaries and Settings > Profile (MM-06 to MM-11) were never built and are
+> dropped: history comes from the `get_food_log` lookup and preferences from **About me**
+> ([15 HX-05](15-lookup-tools-and-health-context.md#about-me-and-goals)). The text below is
+> kept for history.
+
 Three layers, cheapest first: the day's own messages, my foods, and a profile summary
 built from day summaries.
 
