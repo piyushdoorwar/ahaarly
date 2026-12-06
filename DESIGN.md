@@ -76,6 +76,19 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 Minimal: default Material transitions, 150-200ms fades for card state changes, no bouncing.
 Respect the system "remove animations" setting.
 
+## Logo
+
+A bowl seen from the side with a two-leaf sprout rising from it: food, fresh, simple. An
+original drawing (inspired by a stock bowl icon, no stock artwork used).
+
+- One colour: white mark on `primary` green (`#0E7A43`). No outlines, no gradients, so it
+  holds up at 24px and works as Android's monochrome themed icon.
+- Geometry on a 108x108 grid (Android adaptive icon): bowl rim 54 wide, bowl depth 24, base
+  bar 20 wide, sprout above the rim; everything inside the 66dp safe circle.
+- Files: `app/src/main/res/drawable/ic_launcher_foreground.xml` (also the monochrome layer),
+  `ic_launcher_background.xml` (solid green), `site/assets/ahaarly.svg` (rounded square,
+  also the favicon). Change the mark in all of them together.
+
 ## Icons
 
 Material Symbols (outlined). No emojis.
