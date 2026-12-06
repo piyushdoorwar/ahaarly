@@ -150,3 +150,16 @@ fat 0-100000 kcal; protein, carbohydrate, fat, fibre, sugar and the fat subtypes
 
 Schema is exported. Every version bump ships a Room migration and a migration test.
 Destructive migration is never enabled.
+
+### Conversations and My Foods (schema 2)
+
+The date on an existing message is retained. `chat_id` points to a chat with its
+own title, optional default food day, creation time, and last-used time. Migration
+creates one default chat for each legacy message date. Food entries keep their own
+date and link to the original proposal message. Fibre can be absent in a food entry.
+
+My Foods stores the reference portion, an optional equivalent weight or volume,
+product size, aliases, and a nutrient map. The map contains known values, including
+explicit zeroes. Chat actions are recorded with their source message, validated target,
+and review outcome. A clipboard action is claimed before it is executed. Reviews can
+be reopened from chat until they are confirmed or dismissed.
