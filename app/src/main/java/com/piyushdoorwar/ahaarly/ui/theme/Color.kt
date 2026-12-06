@@ -23,6 +23,8 @@ data class AhaarlyColors(
     val borderStrong: Color,
     val danger: Color,
     val warning: Color,
+    val scrim: Color,
+    val onScrim: Color,
 )
 
 val LightAhaarlyColors = AhaarlyColors(
@@ -42,6 +44,8 @@ val LightAhaarlyColors = AhaarlyColors(
     borderStrong = Color(0xFFC5D0C9),
     danger = Color(0xFFBA0724),
     warning = Color(0xFF805000),
+    scrim = Color(0xFF000000),
+    onScrim = Color(0xFFFFFFFF),
 )
 
 val DarkAhaarlyColors = AhaarlyColors(
@@ -61,6 +65,8 @@ val DarkAhaarlyColors = AhaarlyColors(
     borderStrong = Color(0xFF424443),
     danger = Color(0xFFED7181),
     warning = Color(0xFFE3A443),
+    scrim = Color(0xFF000000),
+    onScrim = Color(0xFFFFFFFF),
 )
 
 val LocalAhaarlyColors = staticCompositionLocalOf { LightAhaarlyColors }

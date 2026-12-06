@@ -203,9 +203,9 @@ fun DayScreen(
                                 "${row.name} · ${row.quantity} ${row.unit} · ${formatEnergy(row.kcal)} kcal" +
                                     " · ${row.protein_g} g protein · ${row.carbs_g} g carbs · ${row.fat_g} g fat"
                             }
-                            CopyableMessage(message.created_at, summary) {}
+                            MessageWithActions(message.created_at, summary) {}
                         } else if (messageActions.isNotEmpty()) {
-                            MessageMeta(message.created_at, null)
+                            MessageMeta(message.created_at)
                         }
                         if (proposal.isNotEmpty()) ProposalCard(
                             rows = proposal, enabled = !action.busy,
@@ -357,16 +357,19 @@ private fun ConversationPrompt(needsApiKey: Boolean, openAiSetup: () -> Unit, mo
 @Composable
 internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (String) -> File) {
     val colors = LocalAhaarlyColors.current
+    val photos = message.imagePaths().map(photoFile)
+    val available = photos.filter(File::isFile)
+    var viewing by remember(message.id) { mutableStateOf<Int?>(null) }
+    viewing?.let { PhotoViewer(available, it) { viewing = null } }
     if (message.role == "user") {
-        CopyableMessage(message.created_at, message.text, Modifier.fillMaxWidth(), Alignment.End) {
+        MessageWithActions(message.created_at, message.text, Modifier.fillMaxWidth(), Alignment.End) {
             Box(Modifier.fillMaxWidth(0.85f), contentAlignment = Alignment.CenterEnd) {
                 Surface(shape = MaterialTheme.shapes.large, color = colors.primaryTint, contentColor = colors.ink) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        message.imagePaths().chunked(2).forEach { pair ->
+                        photos.chunked(2).forEach { pair ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                pair.forEach { path ->
-                                    val file = photoFile(path)
-                                    if (file.isFile) PhotoThumbnail(file, Modifier.size(100.dp))
+                                pair.forEach { file ->
+                                    if (file.isFile) PhotoThumbnail(file, Modifier.size(100.dp)) { viewing = available.indexOf(file) }
                                     else Text(
                                         if (retentionDays > 0) "Photo removed after $retentionDays days" else "Photo removed",
                                         color = colors.muted, style = MaterialTheme.typography.labelMedium,
@@ -380,46 +383,9 @@ internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: 
             }
         }
     } else {
-        CopyableMessage(message.created_at, message.text?.let(::readableMarkdown)) {
+        MessageWithActions(message.created_at, message.text?.let(::readableMarkdown)) {
             message.text?.let {
                 ChatMarkdown(it, Modifier.padding(end = 12.dp))
-            }
-        }
-    }
-}
-
-/** Spec 14: tapping a message reveals its Copy action beside the timestamp. */
-@Composable
-internal fun CopyableMessage(
-    at: Long, text: String?, modifier: Modifier = Modifier,
-    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    var revealed by remember { mutableStateOf(false) }
-    val tap = if (text.isNullOrBlank()) Modifier else Modifier.clickable(
-        interactionSource = remember { MutableInteractionSource() }, indication = null,
-        onClickLabel = if (revealed) "Hide copy" else "Show copy",
-    ) { revealed = !revealed }
-    Column(modifier.then(tap), horizontalAlignment = horizontalAlignment) {
-        content()
-        MessageMeta(at, text, revealed) { revealed = false }
-    }
-}
-
-@Composable
-internal fun MessageMeta(at: Long, text: String?, showCopy: Boolean = false, onCopied: () -> Unit = {}) {
-    val context = LocalContext.current
-    val colors = LocalAhaarlyColors.current
-    val time = DateFormat.getTimeFormat(context).format(Date(at))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(time, color = colors.muted, style = MaterialTheme.typography.labelSmall)
-        if (showCopy && !text.isNullOrBlank()) {
-            IconButton(onClick = {
-                context.getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("Ahaarly message", text))
-                onCopied()
-            }) {
-                Icon(painterResource(R.drawable.ic_copy), "Copy message", Modifier.size(17.dp), tint = colors.muted)
             }
         }
     }

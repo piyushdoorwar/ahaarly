@@ -53,8 +53,9 @@ import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.day.ChatComposer
 import com.piyushdoorwar.ahaarly.ui.day.ChatMarkdown
 import com.piyushdoorwar.ahaarly.ui.day.ChatStatus
-import com.piyushdoorwar.ahaarly.ui.day.CopyableMessage
+import com.piyushdoorwar.ahaarly.ui.day.MessageWithActions
 import com.piyushdoorwar.ahaarly.ui.day.PhotoThumbnail
+import com.piyushdoorwar.ahaarly.ui.day.PhotoViewer
 import com.piyushdoorwar.ahaarly.ui.day.readableMarkdown
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
@@ -136,6 +137,7 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
     var review by remember(session.id) { mutableStateOf(false) }
     var discard by remember(session.id) { mutableStateOf(false) }
     var saving by remember(session.id) { mutableStateOf(false) }
+    var viewing by remember(session.id) { mutableStateOf<Pair<List<java.io.File>, Int>?>(null) }
     val list = rememberLazyListState()
     val hasStatus = session.action.sending || session.action.error != null || session.awaiting
     val count = session.turns.size + (if (session.hasProposal) 1 else 0) + (if (hasStatus) 1 else 0)
@@ -164,11 +166,11 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
         LazyColumn(Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(session.turns, key = { index, _ -> index }) { _, turn ->
-                CopyableMessage(turn.sentAt, if (turn.user) turn.text else readableMarkdown(turn.text), Modifier.fillMaxWidth(),
+                MessageWithActions(turn.sentAt, if (turn.user) turn.text else readableMarkdown(turn.text), Modifier.fillMaxWidth(),
                     if (turn.user) Alignment.End else Alignment.Start) {
                     turn.photos.chunked(2).forEach { group ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            group.forEach { PhotoThumbnail(it, Modifier.size(96.dp)) }
+                            group.forEach { file -> PhotoThumbnail(file, Modifier.size(96.dp)) { viewing = turn.photos to turn.photos.indexOf(file) } }
                         }
                     }
                     if (turn.text.isNotBlank()) {
@@ -196,6 +198,7 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
         ChatComposer(session.draft, !session.action.busy && !session.awaiting && !saving, vm, session.id,
             Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 16.dp, vertical = 8.dp))
     }
+    viewing?.let { (files, start) -> PhotoViewer(files, start) { viewing = null } }
     if (review) MyFoodEditor(session.food, onDismiss = { if (!saving) review = false }, onSave = { food ->
         if (!saving) {
             saving = true

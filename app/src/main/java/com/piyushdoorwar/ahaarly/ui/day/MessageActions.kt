@@ -1,0 +1,121 @@
+package com.piyushdoorwar.ahaarly.ui.day
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.text.format.DateFormat
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import java.util.Date
+
+/** Spec 14: a long press on a message opens Copy and Share; a tap does nothing. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun MessageWithActions(
+    at: Long, text: String?, modifier: Modifier = Modifier,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var sheet by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val press = if (text.isNullOrBlank()) Modifier else Modifier.combinedClickable(
+        interactionSource = remember { MutableInteractionSource() }, indication = null,
+        onLongClickLabel = "Message options",
+        onLongClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            sheet = true
+        },
+        onClick = {},
+    )
+    Column(modifier.then(press), horizontalAlignment = horizontalAlignment) {
+        content()
+        MessageMeta(at)
+    }
+    if (sheet && !text.isNullOrBlank()) MessageActionSheet(text) { sheet = false }
+}
+
+@Composable
+internal fun MessageMeta(at: Long) {
+    val context = LocalContext.current
+    val colors = LocalAhaarlyColors.current
+    Text(
+        DateFormat.getTimeFormat(context).format(Date(at)), Modifier.padding(top = 4.dp),
+        color = colors.muted, style = MaterialTheme.typography.labelSmall,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MessageActionSheet(text: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val colors = LocalAhaarlyColors.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = colors.surface, contentColor = colors.ink,
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
+            Text(
+                text, Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp),
+                color = colors.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            SheetAction(R.drawable.ic_copy, "Copy") {
+                context.getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("Ahaarly message", text))
+                onDismiss()
+            }
+            SheetAction(R.drawable.ic_share, "Share") {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                context.startActivity(Intent.createChooser(send, null))
+                onDismiss()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetAction(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(22.dp), tint = colors.ink)
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+    }
+}

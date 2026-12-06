@@ -27,6 +27,8 @@ All values live in `ui/theme/` as tokens. Composables use tokens only.
 | `borderStrong` | `#C5D0C9` | `#424443` | Focused field border |
 | `danger` | `#BA0724` | `#ED7181` | Errors, destructive buttons |
 | `warning` | `#805000` | `#E3A443` | "Check this" (low confidence), sync failed |
+| `scrim` | `#000000` | `#000000` | Full-screen photo viewer backdrop |
+| `onScrim` | `#FFFFFF` | `#FFFFFF` | Icons on the photo viewer backdrop |
 
 The Material 3 primary role uses `accent` so text buttons, focus, date picker, and switches
 read clearly in dark mode. Branded filled buttons use `primary` and white. Shells, fields,

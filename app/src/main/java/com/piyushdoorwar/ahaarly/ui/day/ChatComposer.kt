@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +66,7 @@ fun ChatComposer(
 ) {
     var menu by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf<Int?>(null) }
     val dictation = remember(draftId) { DictationStatus() }
     var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
     var attachmentDraft by rememberSaveable { mutableStateOf(draftId) }
@@ -102,7 +105,7 @@ fun ChatComposer(
                             Modifier.weight(1f, fill = false).widthIn(max = 76.dp),
                             contentAlignment = Alignment.TopEnd,
                         ) {
-                            PhotoThumbnail(file, Modifier.size(68.dp))
+                            PhotoThumbnail(file, Modifier.size(68.dp)) { viewing = index }
                             IconButton(
                                 enabled = enabled, onClick = { vm.removePhoto(file) }, modifier = Modifier.size(48.dp),
                             ) {
@@ -228,17 +231,20 @@ fun ChatComposer(
             }
         }
     }
+    viewing?.let { PhotoViewer(draft.photos, it) { viewing = null } }
 }
 
 @Composable
-fun PhotoThumbnail(file: File, modifier: Modifier = Modifier) {
+fun PhotoThumbnail(file: File, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val colors = LocalAhaarlyColors.current
     val image by produceState<ImageBitmap?>(null, file) {
         value = withContext(Dispatchers.IO) {
             BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 4 })?.asImageBitmap()
         }
     }
-    Surface(modifier = modifier, color = colors.surfaceSubtle, shape = MaterialTheme.shapes.small) {
+    val open = onClick?.let { Modifier.clickable(role = Role.Image, onClickLabel = "Open photo", onClick = it) } ?: Modifier
+    Surface(modifier = modifier.clip(MaterialTheme.shapes.small).then(open), color = colors.surfaceSubtle,
+        shape = MaterialTheme.shapes.small) {
         image?.let {
             Image(
                 bitmap = it, contentDescription = "Attached food photo",
