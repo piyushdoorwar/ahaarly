@@ -1,0 +1,47 @@
+# 16 Profile and navigation
+
+Status: Approved
+
+A small profile (name and photo) sits at the bottom of the chat menu, next to the way into
+Settings. The chat header keeps only what I use while logging. These requirements govern
+navigation where they overlap [04 Settings](04-settings.md), [13 My Foods](13-my-foods.md),
+and [14 Chat interaction](14-chat-interaction.md).
+
+## Chat header
+
+- PR-01 The chat header has the three-dot chat menu on the left, the Ahaarly wordmark in
+  the centre, and the My Foods icon on the right. Settings is not in the header. The
+  AI setup shortcuts in the empty chat and in key errors stay as they are (DC-08).
+
+## Menu footer
+
+- PR-02 The chat menu (spec 14) has a footer pinned to its bottom edge. The conversation
+  list scrolls above it; the footer does not scroll.
+- PR-03 The footer shows my profile on the left: a 40dp round avatar and my name. The
+  avatar is my photo, or else my initials on `primaryTint`, or else a person icon when no
+  name is set. With no name set, the text reads **Add your name**. Tapping the avatar or
+  name opens **Profile**.
+- PR-04 A Settings (gear) icon button sits on the right of the footer, with a 48dp touch
+  target. It opens Settings and closes the menu.
+
+## Profile page
+
+- PR-05 **Profile** is a full page with a Back header. From the top: the photo (large
+  round avatar) with **Change photo** and, when a photo is set, **Remove photo**; then
+  **Name**, a single-line optional field; then the About me fields (HX-05).
+- PR-06 **Change photo** uses the system photo picker, so no storage permission is
+  needed. The app crops the picked image to a centred square, scales it to at most
+  512 px, and stores it as a JPEG in app-private storage, replacing any previous photo.
+  Photo retention (ST-10) does not apply to it.
+- PR-07 Name, photo, and About me are stored on the device. They are included in backups
+  (spec 09). Name and photo are never sent to Claude, never logged, and never written to
+  Health Connect. About me reaches Claude only as described in HX-05.
+- PR-08 Settings no longer has an About me row; About me lives on the Profile page.
+
+## Acceptance
+
+- Open the menu: the footer stays put while the conversation list scrolls; the gear opens
+  Settings; the avatar opens Profile.
+- Set a name and pick a photo, restart the app, and check the footer shows both. Remove
+  the photo and check the initials appear. Clear the name and check **Add your name**.
+- Send a chat message and confirm the request carries About me but not the name or photo.

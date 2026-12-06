@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Built
+Status: Approved
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -9,7 +9,7 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
 
 ## Open My Foods
 
-- A list icon beside Settings on the chat header opens **My Foods**. The screen has
+- A list icon on the right of the chat header (PR-01) opens **My Foods**. The screen has
   a searchable list of saved foods and an **Add food** plus icon at the right of its
   header.
 - Tapping a saved food opens its own full screen (not a popup). The header has **Back**

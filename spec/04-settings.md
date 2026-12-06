@@ -22,6 +22,8 @@ Status: Approved
 - ST-11 The Settings landing page has an **AI setup** row. API key controls, model choices,
   and chat effort appear on that destination. The model and effort controls are shown once
   a key is saved. Photo retention stays in Settings.
+- ST-12 Settings opens from the gear in the chat menu's footer (PR-04), not from the chat
+  header. About me moved to the Profile page (PR-08).
 
 ## API key
 
@@ -72,5 +74,5 @@ Status: Approved
 
 ## Other settings screens
 
-Links from Settings: Profile (spec 08), My foods (spec 08), Backup (spec 09), Usage (spec 10),
+Links from Settings: My foods (spec 08), Backup (spec 09), Usage (spec 10),
 Health Connect permissions (spec 03), Privacy, About (version, licence, source link).

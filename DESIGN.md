@@ -100,8 +100,8 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   (text button).
 - **Confidence tag**: low only, "check this" in `warning` text on 6dp outlined tag.
 - **Sync state**: small text + icon in `muted`; failed state in `warning` with Retry.
-- **Top bar**: bowl mark and Ahaarly wordmark on the left and a standalone gear on the
-  right. Date text and day navigation arrows sit directly on the background in the row
+- **Top bar**: three-dot chat menu on the left, Ahaarly wordmark centred, My Foods icon on
+  the right (PR-01). Date text and day navigation arrows sit directly on the background in the row
   below. A quiet divider separates the header from the conversation.
 - **Day totals and saved entries**: compact text rows on the conversation background, with
   the nutrient values and sync state clearly visible.

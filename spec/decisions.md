@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-06 Profile and Settings move to the chat menu footer (spec 16)
+
+- **Settings leaves the header for the menu footer, beside a small profile.** Why: I open
+  Settings rarely and My Foods often; a footer with name and photo is where chat apps put
+  the account and settings entry. The header keeps the menu, wordmark, and My Foods.
+- **About me moves to Profile.** Why: personal details belong in one place; Settings
+  keeps app configuration.
+- **Name and photo stay out of Claude requests.** Why: they do not help estimate food,
+  and leaving them out keeps requests free of identifying details.
+
 ## 2026-12-06 AI setup has its own screen
 
 - A single AI setup row keeps Claude configuration together and the Settings landing page

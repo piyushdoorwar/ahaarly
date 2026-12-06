@@ -12,6 +12,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Answer | Landed in |
 |---|---|---|
+| PR-Q1 | Settings moves to the bottom of the chat menu beside a small profile (name and photo); the header keeps My Foods | 16 |
 | Q-13 | Weight, height, body fat, steps, active calories burned, exercise sessions; each off until turned on | 15 HX-01 |
 | Q-14 | About me asks for birth year and sex, both optional | 15 HX-05 |
 | Q-15 | Above 40 saved foods, lookups only | 15 LT-06 |

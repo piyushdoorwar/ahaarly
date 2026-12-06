@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Built
+Status: Approved
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -45,7 +45,8 @@ unless a requirement names one of them. They govern chat behavior when they over
   The menu opens **New chat**, **Search chats**, **Food log**, and the list of all
   conversations, starting with the most recently used. Selecting a chat opens it and
   lets me continue it. **Food log** opens a dated view with a date picker and totals
-  for the selected food day.
+  for the selected food day. The menu's footer holds my profile and the Settings icon
+  ([16 Profile and navigation](16-profile-and-navigation.md), PR-02 to PR-04).
 - Use a consistent icon for each menu action. **Food log** has a plate icon. A default
   daily chat has a calendar icon showing its day of the month, such as `6`. A chat I
   started manually has a chat icon. Show each chat's creation date in the list so
