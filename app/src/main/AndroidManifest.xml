@@ -3,8 +3,9 @@
 
     <!-- RL-15: only the permissions the app needs. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- HC-01: write nutrition only. -->
+    <!-- HC-01: nutrition only, write and read. -->
     <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
+    <uses-permission android:name="android.permission.health.READ_NUTRITION" />
     <!-- UP-05: self-update from the site build only (UP-09). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 

@@ -63,11 +63,22 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
                 // Version from the clock so each press replaces the previous test record.
                 hcVersion = now.toEpochMilli(),
             )
-            val result = runCatching { gateway.write(listOf(item)) }
+            val result = runCatching {
+                gateway.write(listOf(item))
+                // HC-16: read it back and report what Health Connect actually stored.
+                gateway.readRange(now.minusSeconds(60), now.plusSeconds(120))
+                    .filter { it.metadata.clientRecordId == TEST_RECORD_ID }
+            }
             _state.value = _state.value.copy(
                 busy = false,
                 message = result.fold(
-                    onSuccess = { "Test record written to Health Connect" },
+                    onSuccess = { records ->
+                        val r = records.singleOrNull()
+                        if (r == null) "Written, but read-back found ${records.size} matching records"
+                        else "Written and read back: ${r.energy?.inKilocalories?.toInt()} kcal, " +
+                            "protein ${r.protein?.inGrams} g, carbs ${r.totalCarbohydrate?.inGrams} g, " +
+                            "fat ${r.totalFat?.inGrams} g, sodium ${r.sodium?.inGrams?.times(1000)} mg"
+                    },
                     onFailure = { "Write failed: ${it.javaClass.simpleName}" },
                 ),
             )

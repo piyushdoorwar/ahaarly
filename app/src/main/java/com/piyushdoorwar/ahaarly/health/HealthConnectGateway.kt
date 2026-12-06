@@ -5,15 +5,21 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
 import com.piyushdoorwar.ahaarly.core.model.FoodItem
+import java.time.Instant
 
-/** HC-01..HC-07: the only place that talks to Health Connect. Writes only, never reads data. */
+/** HC-01..HC-17: the only place that talks to Health Connect. Nutrition only. */
 class HealthConnectGateway(private val context: Context) {
 
     enum class Availability { AVAILABLE, NEEDS_UPDATE, UNAVAILABLE }
 
-    /** HC-01: write nutrition, nothing else. */
-    val permissions: Set<String> = setOf(HealthPermission.getWritePermission(NutritionRecord::class))
+    /** HC-01: write and read nutrition, nothing else. */
+    val permissions: Set<String> = setOf(
+        HealthPermission.getWritePermission(NutritionRecord::class),
+        HealthPermission.getReadPermission(NutritionRecord::class),
+    )
 
     private val client by lazy { HealthConnectClient.getOrCreate(context) }
 
@@ -36,4 +42,22 @@ class HealthConnectGateway(private val context: Context) {
      */
     suspend fun write(items: List<FoodItem>): List<String> =
         client.insertRecords(items.map(NutritionRecordMapper::toRecord)).recordIdsList
+
+    /** HC-13: every nutrition record in [start, end), from any app. Foreground only (HC-17). */
+    suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> {
+        val out = mutableListOf<NutritionRecord>()
+        var pageToken: String? = null
+        do {
+            val response = client.readRecords(
+                ReadRecordsRequest(
+                    recordType = NutritionRecord::class,
+                    timeRangeFilter = TimeRangeFilter.between(start, end),
+                    pageToken = pageToken,
+                ),
+            )
+            out += response.records
+            pageToken = response.pageToken
+        } while (pageToken != null)
+        return out
+    }
 }
