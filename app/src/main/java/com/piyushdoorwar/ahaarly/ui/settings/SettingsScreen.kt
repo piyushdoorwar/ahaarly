@@ -3,6 +3,11 @@ package com.piyushdoorwar.ahaarly.ui.settings
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Surface
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -123,44 +128,50 @@ private fun AppUpdates(updates: UpdateViewModel, openIntent: (Intent) -> Unit) {
     val about by updates.about.collectAsStateWithLifecycle()
     val update by updates.state.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
+    val state = update
+    // UP-03a: one Version row with the status beneath and a refresh icon for the manual check.
+    val status = when (state) {
+        UpdateUiState.Hidden -> if (about.checking) "Checking for updates…" else about.status
+        is UpdateUiState.Available -> "Ahaarly ${state.release.version} is available"
+        is UpdateUiState.NeedsPermission -> "Allow Ahaarly to install its update, then return here."
+        is UpdateUiState.Downloading -> "Downloading Ahaarly ${state.release.version}…"
+        is UpdateUiState.Installing -> "Confirm the update in the Android prompt."
+        is UpdateUiState.Failed -> state.message
+    }
+    val canCheck = state is UpdateUiState.Hidden || state is UpdateUiState.Available ||
+        (state is UpdateUiState.Failed && !state.canRetry)
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("App updates", style = MaterialTheme.typography.titleMedium)
-        Text("Installed version ${about.version}", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-        when (val state = update) {
-            UpdateUiState.Hidden -> {
-                Text(if (about.checking) "Checking for updates…" else about.status)
-                PrimaryButton(updates::checkManually, enabled = !about.checking) { Text("Check for updates") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Version ${about.version}", style = MaterialTheme.typography.labelLarge)
+                Text(status, style = MaterialTheme.typography.bodyMedium,
+                    color = if (state is UpdateUiState.Failed) colors.warning else colors.muted)
             }
-            is UpdateUiState.Available -> {
-                Text("Ahaarly ${state.release.version} is available", style = MaterialTheme.typography.titleMedium)
-                PrimaryButton(updates::update) { Text("Download and install") }
-            }
-            is UpdateUiState.NeedsPermission -> {
-                Text("Allow Ahaarly to install its update, then return here.")
-                PrimaryButton({ openIntent(updates.permissionSettingsIntent()) }) { Text("Allow installs") }
-            }
-            is UpdateUiState.Downloading -> {
-                Text("Downloading Ahaarly ${state.release.version}…")
-                LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-            }
-            is UpdateUiState.Installing -> Text("Confirm the update in the Android prompt.")
-            is UpdateUiState.Failed -> {
-                Text(state.message, color = colors.warning)
-                if (state.canRetry) {
-                    PrimaryButton(updates::update) { Text("Try again") }
-                } else {
-                    PrimaryButton(updates::checkManually, enabled = !about.checking) {
-                        Text(if (about.checking) "Checking for updates…" else "Check for updates")
-                    }
+            if (about.checking) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                 }
+            } else {
+                HeaderIcon(R.drawable.ic_refresh, "Check for updates", Modifier, tint = colors.muted,
+                    enabled = canCheck, onClick = updates::checkManually)
             }
         }
+        when (state) {
+            is UpdateUiState.Available -> PrimaryButton(updates::update, Modifier.fillMaxWidth()) { Text("Download and install") }
+            is UpdateUiState.NeedsPermission -> PrimaryButton({ openIntent(updates.permissionSettingsIntent()) },
+                Modifier.fillMaxWidth()) { Text("Allow installs") }
+            is UpdateUiState.Downloading -> LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
+            is UpdateUiState.Failed -> if (state.canRetry) {
+                PrimaryButton(updates::update, Modifier.fillMaxWidth()) { Text("Try again") }
+            }
+            else -> Unit
+        }
         Row(
-            Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Check for updates automatically", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text("Check for updates automatically", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             Switch(checked = about.automatic, onCheckedChange = updates::setAutomatic)
         }
     }
@@ -173,57 +184,84 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     val input = remember { TextFieldState() }
     val suffix = key.ending
+    var replacing by remember { mutableStateOf(false) }
+    var confirmRemove by remember { mutableStateOf(false) }
 
     SettingsPage("AI setup", onBack) {
         item {
             SettingsSection("Anthropic API key", separated = false) {
-                if (suffix == null) {
-                    Text("Connect Claude to send meal descriptions and photos.", color = colors.muted,
+                val cannotRead = key.message == "Couldn't access the encrypted API key."
+                if (suffix == null || replacing) {
+                    // ST-05a: the password field appears only when adding or replacing a key.
+                    if (suffix == null) Text("Connect Claude to send meal descriptions and photos.", color = colors.muted,
                         style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = colors.accent)
-                        Text("Key saved (ends in ...$suffix)", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                OutlinedSecureTextField(
-                    state = input,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(if (suffix == null) "API key" else "Replace API key") },
-                    enabled = !key.busy,
-                    shape = MaterialTheme.shapes.medium,
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    PrimaryButton(enabled = !key.busy && input.text.isNotBlank(), onClick = {
+                    OutlinedSecureTextField(
+                        state = input,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(if (suffix == null) "API key" else "New API key") },
+                        enabled = !key.busy,
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                    PrimaryButton(enabled = !key.busy && input.text.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
                         val entered = input.text.toString()
                         if (entered.isNotBlank()) {
                             input.edit { replace(0, length, "") }
+                            replacing = false
                             vm.saveKey(entered)
                         }
                     }) { Text("Save key") }
-                    if (suffix != null) {
-                        TextButton(enabled = !key.busy, onClick = vm::testKey, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text("Test key")
+                    if (replacing) TextButton(enabled = !key.busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                        input.edit { replace(0, length, "") }
+                        replacing = false
+                    }) { Text("Cancel") }
+                    key.message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
+                    if (suffix == null && cannotRead) TextButton(
+                        enabled = !key.busy, onClick = { confirmRemove = true },
+                        colors = ButtonDefaults.textButtonColors(contentColor = colors.danger, disabledContentColor = colors.muted),
+                    ) { Text("Remove key") }
+                } else {
+                    Surface(shape = MaterialTheme.shapes.large, color = colors.surface, border = BorderStroke(1.dp, colors.border)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(shape = CircleShape, color = colors.primaryTint, contentColor = colors.accent,
+                                    modifier = Modifier.size(40.dp)) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(painterResource(R.drawable.ic_key), null, Modifier.size(22.dp))
+                                    }
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text("Key saved", style = MaterialTheme.typography.labelLarge)
+                                    Text("Ends in ...$suffix", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                                }
+                                if (key.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            }
+                            key.message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = vm::testKey, enabled = !key.busy, shape = MaterialTheme.shapes.medium) {
+                                    Text("Test key")
+                                }
+                                TextButton(onClick = { replacing = true }, enabled = !key.busy) { Text("Replace") }
+                                Spacer(Modifier.weight(1f))
+                                TextButton(
+                                    enabled = !key.busy, onClick = { confirmRemove = true },
+                                    colors = ButtonDefaults.textButtonColors(contentColor = colors.danger, disabledContentColor = colors.muted),
+                                ) { Text("Remove") }
+                            }
                         }
                     }
-                    if (suffix != null || key.message == "Couldn't access the encrypted API key.") {
-                        TextButton(
-                            enabled = !key.busy,
-                            onClick = {
-                                input.edit { replace(0, length, "") }
-                                vm.removeKey()
-                            },
-                            colors = ButtonDefaults.textButtonColors(contentColor = colors.danger, disabledContentColor = colors.muted),
-                        ) { Text("Remove key") }
-                    }
                 }
-                key.message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
             }
         }
         val value = settings
         if (suffix != null && value != null) {
             item {
-                SettingsSection("Chat preferences") {
+                SettingsSection("Chat preferences", action = {
+                    if (key.busy) {
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                        }
+                    } else HeaderIcon(R.drawable.ic_refresh, "Refresh models", Modifier, tint = colors.muted, onClick = vm::testKey)
+                }) {
                     val options = listOf(null to "Automatic") + value.models.map { it.id to it.name }
                     val chatName = value.models.find { it.id == value.chatModel }?.name ?: value.chatModel
                     val summaryName = value.models.find { it.id == value.summaryModel }?.name ?: value.summaryModel
@@ -235,13 +273,23 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     if (value.missing(value.summarySelection)) {
                         Text("The saved summary model is unavailable. Using $summaryName.", color = colors.warning)
                     }
-                    TextButton(enabled = !key.busy, onClick = vm::testKey) { Text("Refresh models") }
                     val efforts = listOf("low" to "Low", "medium" to "Medium", "high" to "High")
                     Choice("Chat effort", efforts.first { it.first == value.effort }.second, efforts) { it?.let(vm::setEffort) }
                 }
             }
         }
     }
+    if (confirmRemove) AlertDialog(
+        onDismissRequest = { confirmRemove = false }, title = { Text("Remove API key?") },
+        text = { Text("Ahaarly can't talk to Claude until you add a key again.") },
+        confirmButton = { TextButton(onClick = {
+            confirmRemove = false
+            replacing = false
+            input.edit { replace(0, length, "") }
+            vm.removeKey()
+        }) { Text("Remove", color = colors.danger) } },
+        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
+    )
 }
 
 @Composable
@@ -270,12 +318,16 @@ private fun SettingsPage(title: String, onBack: () -> Unit, items: LazyListScope
 private fun SettingsSection(
     title: String,
     separated: Boolean = true,
+    action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (separated) HorizontalDivider(Modifier.padding(bottom = 8.dp), color = colors.border)
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            action?.invoke()
+        }
         content()
     }
 }
