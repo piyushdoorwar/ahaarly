@@ -41,8 +41,10 @@ Status: Approved
   the site build only `REQUEST_INSTALL_PACKAGES` for self-update (UP-05, UP-09). No storage
   permissions (Photo Picker and SAF are used), no query-all-packages.
 - RL-16 The in-app privacy page (HC-02) states plainly: data stays on the device, except
-  text and photos I send, which go to Anthropic's API with my own key; nutrition goes to
-  Health Connect; once a day the app reads a small version file from the Ahaarly site to
+  text and photos I send, which go to Anthropic's API with my own key. Ahaarly writes
+  approved nutrition to Health Connect and, with read permission, checks its own writes
+  and reads nutrition for the day on screen (HC-13 to HC-17). Data read from Health
+  Connect stays on the device. Once a day the app reads a small version file from the Ahaarly site to
   check for updates (can be turned off); no analytics, no ads, no backend. The same text
   is the public privacy policy at `https://ahaarly.piyushdoorwar.com/privacy/` (SU-02),
   which adds one section about the website itself: no cookies, Cloudflare Web Analytics

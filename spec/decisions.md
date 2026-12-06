@@ -12,6 +12,9 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - The M1 test button came before the review flow. The chat build removes it so every
   write starts from the approved values in the review (HC-12). The local message stores
   whether it is awaiting a reply, so a retry reuses the user turn after an app restart.
+- The earlier privacy text still described write-only access. The permission rationale
+  and public privacy page describe the selected-day reads and post-write verification
+  already approved in HC-13 through HC-17.
 
 
 ## 2026-12-06 Read nutrition in v1 (HC-13..HC-17)
