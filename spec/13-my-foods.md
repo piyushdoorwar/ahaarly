@@ -70,10 +70,9 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
   such as brand, size, and serving. When the library fits the context budget, use a
   stable order and a cache breakpoint that includes this block. Keep per-turn and
   usage details outside that prefix. Changes to a food's matching details refresh
-  the block on the next request. For a library that exceeds the budget, include
-  up to 40 relevant matches selected locally by name, alias, or brand. When the
-  library has at most 40 foods, include all in stable ID order. Resolve matches
-  through the existing Claude chat call. Selecting a saved food in the manual
+  the block on the next request. With at most 40 foods, include all in stable ID
+  order with short refs; with more, Claude searches with the `search_my_foods` lookup
+  ([15 LT-05, LT-06](15-lookup-tools-and-health-context.md#saved-food-context)). Selecting a saved food in the manual
   entry flow uses its stored values directly.
 - When AI identifies an exact saved match, it returns the food ID and amount. The app
   computes every known nutrient from the saved values. An exact match skips web lookup
