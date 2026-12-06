@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.claude
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
 import com.anthropic.core.LogLevel
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import com.piyushdoorwar.ahaarly.core.chat.ChatPayload
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.io.File
@@ -42,7 +43,7 @@ class ClaudeServiceTest {
             assertEquals("default", body.getValue("fallbacks").jsonPrimitive.content)
             assertEquals("ephemeral", body.getValue("cache_control").jsonObject.getValue("type").jsonPrimitive.content)
             assertTrue("cache_control" in body.getValue("system").jsonArray[1].jsonObject)
-            assertEquals("true", body.getValue("tools").jsonArray.single().jsonObject.getValue("strict").jsonPrimitive.content)
+            assertTrue(body.getValue("tools").jsonArray.all { it.jsonObject.getValue("strict").jsonPrimitive.content == "true" })
             assertEquals(Json.parseToJsonElement(turns[1].json), body.getValue("messages").jsonArray[1])
             assertEquals(Json.parseToJsonElement(turns[2].json), body.getValue("messages").jsonArray[2])
             assertEquals("tool_use", result.stopReason)
@@ -63,6 +64,25 @@ class ClaudeServiceTest {
             val turns = listOf(JsonObjectMessage("""{"role":"user","content":"An invented meal"}"""))
             val error = runCatching { service.reply("fixture", data, turns) }.exceptionOrNull()
             assertTrue(error is InterruptedReply)
+        }
+    }
+
+    @Test fun `food editor receives a draft with explicit zero and missing optional nutrients`() = runBlocking {
+        val request = LinkedBlockingQueue<String>()
+        val input = """{"name":"Invented cup","brand":null,"size":null,"aliases":[],"portion":1,"unit":"cup","equivalent_amount":85,"equivalent_unit":"g","values":[{"nutrient":"kcal","amount":120},{"nutrient":"protein_g","amount":0},{"nutrient":"carbs_g","amount":24},{"nutrient":"fat_g","amount":3}]}"""
+        withServer("/v1/messages", contentType = "text/event-stream", response = { _, exchange ->
+            request.add(exchange.requestBody.bufferedReader().use { it.readText() })
+            streamFixture("draft_my_food", input)
+        }) { service ->
+            val data = Settings(emptyList(), null, null, null, "medium", 30)
+            val result = service.foodReply("fixture", data, listOf(JsonObjectMessage("""{"role":"user","content":"An invented label"}"""))) {}
+            val tool = Json.parseToJsonElement(requireNotNull(request.poll(5, TimeUnit.SECONDS))).jsonObject
+                .getValue("tools").jsonArray.single().jsonObject
+            assertEquals("draft_my_food", tool.getValue("name").jsonPrimitive.content)
+            val draft = ChatPayload.editorDraft(result.blocks[1].jsonObject.getValue("input").toString())
+            assertEquals(0.0, requireNotNull(draft.nutrients["protein_g"]), 0.0)
+            assertTrue("fiber_g" !in draft.nutrients)
+            assertTrue(draft.issues().isEmpty())
         }
     }
 
@@ -96,7 +116,7 @@ class ClaudeServiceTest {
         server.start()
         try {
             val service = ClaudeService(
-                loadTool = { File("src/main/assets/propose_food_entries.json").readText() },
+                loadTool = { File("src/main/assets/$it.json").readText() },
                 connect = { key ->
                     AnthropicOkHttpClient.builder()
                         .baseUrl("http://127.0.0.1:${server.address.port}")
@@ -112,14 +132,14 @@ class ClaudeServiceTest {
         }
     }
 
-    private fun streamFixture(): String = listOf(
+    private fun streamFixture(name: String = "propose_food_entries", input: String = """{"items":[]}"""): String = listOf(
         """{"type":"message_start","message":{"id":"msg_fixture","type":"message","role":"assistant","model":"claude-sonnet-5-5","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":30,"output_tokens":0,"cache_creation_input_tokens":11,"cache_read_input_tokens":4}}}""",
         """{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}""",
         """{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"I can "}}""",
         """{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"estimate that."}}""",
         """{"type":"content_block_stop","index":0}""",
-        """{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_fixture","name":"propose_food_entries","input":{}}}""",
-        """{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"items\":[]}"}}""",
+        """{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_fixture","name":"$name","input":{}}}""",
+        """{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":${Json.encodeToString(input)}}}""",
         """{"type":"content_block_stop","index":1}""",
         """{"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"output_tokens":12}}""",
         """{"type":"message_stop"}""",

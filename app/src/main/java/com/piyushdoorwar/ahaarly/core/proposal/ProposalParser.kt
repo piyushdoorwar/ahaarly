@@ -5,6 +5,7 @@ import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalTime
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import kotlinx.serialization.Serializable
@@ -15,15 +16,19 @@ data class EstimatedFood(
     val quantity: Double,
     val unit: String,
     val meal: MealType,
-    val kcal: Double,
-    val protein: Double,
-    val carbs: Double,
-    val fat: Double,
-    val fibre: Double,
+    val kcal: Double?,
+    val protein: Double?,
+    val carbs: Double?,
+    val fat: Double?,
+    val fibre: Double?,
     val extras: Map<String, Double>,
     val confidence: String,
     val time: LocalTime?,
     val note: String?,
+    val foodDate: LocalDate?,
+    val brand: String?,
+    val size: String?,
+    val myFoodId: String?,
 )
 
 object ProposalParser {
@@ -31,8 +36,9 @@ object ProposalParser {
 
     /** CL-06: values stay in their catalog units and HC bounds are checked during review. */
     fun parse(input: String): List<EstimatedFood> = json.decodeFromString<Payload>(input).items.map { it ->
-        require(it.name.isNotBlank() && it.unit.isNotBlank())
+        require(it.name.isNotBlank() && it.unit.isNotBlank() && it.quantity > 0)
         require(it.confidence in setOf("low", "medium", "high"))
+        require(it.my_food_id != null || listOf(it.kcal, it.protein_g, it.carbs_g, it.fat_g).none { n -> n == null })
         val seen = hashSetOf<String>()
         val extras = buildMap {
             for (amount in it.extra_nutrients) {
@@ -43,9 +49,12 @@ object ProposalParser {
         }
         EstimatedFood(
             it.name.trim(), checked(it.quantity), it.unit.trim(), MealType.fromKey(it.meal_type),
-            rounded(it.kcal, 0), rounded(it.protein_g, 1), rounded(it.carbs_g, 1),
-            rounded(it.fat_g, 1), rounded(it.fiber_g, 1), extras, it.confidence,
+            it.kcal?.let { n -> rounded(n, 0) }, it.protein_g?.let { n -> rounded(n, 1) }, it.carbs_g?.let { n -> rounded(n, 1) },
+            it.fat_g?.let { n -> rounded(n, 1) }, it.fiber_g?.let { n -> rounded(n, 1) }, extras, it.confidence,
             time(it.eaten_at_local), it.note?.trim()?.takeIf(String::isNotBlank),
+            it.food_date?.let {
+                try { LocalDate.parse(it) } catch (e: DateTimeParseException) { throw IllegalArgumentException("Invalid food date", e) }
+            }, it.brand?.trim()?.takeIf(String::isNotBlank), it.product_size?.trim()?.takeIf(String::isNotBlank), it.my_food_id,
         )
     }
 
@@ -73,14 +82,18 @@ object ProposalParser {
         val quantity: Double,
         val unit: String,
         val meal_type: String,
-        val kcal: Double,
-        val protein_g: Double,
-        val carbs_g: Double,
-        val fat_g: Double,
-        val fiber_g: Double,
+        val kcal: Double?,
+        val protein_g: Double?,
+        val carbs_g: Double?,
+        val fat_g: Double?,
+        val fiber_g: Double? = null,
         val extra_nutrients: List<Extra>,
         val confidence: String,
         val eaten_at_local: String? = null,
         val note: String? = null,
+        val food_date: String? = null,
+        val brand: String? = null,
+        val product_size: String? = null,
+        val my_food_id: String? = null,
     )
 }

@@ -1,17 +1,19 @@
 package com.piyushdoorwar.ahaarly.data.db
 
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
-@Entity(tableName = "message", indices = [Index("date")])
+@Entity(tableName = "message", indices = [Index("date"), Index("chat_id")])
 data class ChatMessage(
     @PrimaryKey val id: String,
     val date: String,
@@ -21,6 +23,28 @@ data class ChatMessage(
     val api_content: String,
     val awaiting_reply: Boolean = false,
     val created_at: Long,
+    @ColumnInfo(defaultValue = "''") val chat_id: String = "",
+)
+
+@Entity(tableName = "conversation")
+data class Conversation(
+    @PrimaryKey val id: String,
+    val daily_date: String?,
+    val created_at: Long,
+    val last_used_at: Long,
+    val title: String,
+    val renamed: Boolean = false,
+)
+
+data class ChatSearchHit(val chat_id: String, val message_id: String, val title: String, val excerpt: String)
+
+@Entity(tableName = "my_food")
+data class StoredFood(@PrimaryKey val id: String, val data: String, val updated_at: Long)
+
+@Entity(tableName = "chat_action", indices = [Index("message_id")])
+data class ChatActionRow(
+    @PrimaryKey val id: String, val message_id: String, val type: String, val payload: String,
+    val state: String = "ready",
 )
 
 @Entity(tableName = "food_entry", indices = [Index("date"), Index("proposal_message_id")])
@@ -38,7 +62,7 @@ data class FoodEntry(
     val protein_g: Double,
     val carbs_g: Double,
     val fat_g: Double,
-    val fiber_g: Double,
+    val fiber_g: Double?,
     val nutrients: String,
     val confidence: String,
     val note: String?,
@@ -52,6 +76,7 @@ data class FoodEntry(
     val sync_error: String? = null,
     val created_at: Long,
     val updated_at: Long,
+    val product_size: String? = null,
 )
 
 @Entity(tableName = "usage_log")
@@ -71,17 +96,55 @@ data class UsageRow(
 
 @Dao
 interface DayDao {
-    @Query("SELECT * FROM message WHERE date = :day ORDER BY rowid")
-    fun observeMessages(day: String): Flow<List<ChatMessage>>
+    @Query("SELECT * FROM message WHERE chat_id = :chat ORDER BY rowid")
+    fun observeMessages(chat: String): Flow<List<ChatMessage>>
 
-    @Query("SELECT * FROM message WHERE date = :day ORDER BY rowid")
-    suspend fun messages(day: String): List<ChatMessage>
+    @Query("SELECT * FROM message WHERE chat_id = :chat ORDER BY rowid")
+    suspend fun messages(chat: String): List<ChatMessage>
+
+    @Query("SELECT * FROM message WHERE id = :id") suspend fun message(id: String): ChatMessage?
+    @Query("SELECT * FROM conversation ORDER BY last_used_at DESC, id") fun conversations(): Flow<List<Conversation>>
+    @Query("SELECT * FROM conversation WHERE id = :id") suspend fun conversation(id: String): Conversation?
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertConversation(row: Conversation)
+    @Query("UPDATE conversation SET last_used_at = :at WHERE id = :id") suspend fun touchConversation(id: String, at: Long)
+    @Query("UPDATE conversation SET title = :title, renamed = 1 WHERE id = :id") suspend fun rename(id: String, title: String)
+    @Query("UPDATE conversation SET title = :title WHERE id = :id AND renamed = 0 AND title = 'New chat'")
+    suspend fun titleConversation(id: String, title: String)
+    @Query("""
+        SELECT m.chat_id, m.id AS message_id, c.title, COALESCE(m.text, '') AS excerpt
+          FROM message m JOIN conversation c ON m.chat_id = c.id
+         WHERE instr(lower(m.text), lower(:query)) > 0
+         ORDER BY m.created_at DESC LIMIT 100
+    """)
+    fun searchMessages(query: String): Flow<List<ChatSearchHit>>
+
+    @Query("SELECT * FROM my_food ORDER BY id") fun observeFoods(): Flow<List<StoredFood>>
+    @Query("SELECT * FROM my_food ORDER BY id") suspend fun foods(): List<StoredFood>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveFood(row: StoredFood)
+    @Query("DELETE FROM my_food WHERE id = :id") suspend fun deleteFood(id: String)
+
+    @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE m.chat_id = :chat ORDER BY m.rowid, a.id")
+    fun observeActions(chat: String): Flow<List<ChatActionRow>>
+    @Query("SELECT * FROM chat_action WHERE message_id = :message") suspend fun actionsForMessage(message: String): List<ChatActionRow>
+    @Query("SELECT * FROM chat_action WHERE id = :id") suspend fun action(id: String): ChatActionRow?
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAction(row: ChatActionRow)
+    @Query("UPDATE chat_action SET state = :state WHERE id = :id AND state = :previous")
+    suspend fun transitionAction(id: String, previous: String, state: String): Int
 
     @Query("SELECT * FROM food_entry WHERE date = :day ORDER BY eaten_at, rowid")
     fun observeEntries(day: String): Flow<List<FoodEntry>>
 
     @Query("SELECT * FROM food_entry WHERE date = :day ORDER BY rowid")
     suspend fun entries(day: String): List<FoodEntry>
+
+    @Query("SELECT f.* FROM food_entry f JOIN message m ON f.proposal_message_id = m.id WHERE m.chat_id = :chat ORDER BY f.rowid")
+    fun observeChatEntries(chat: String): Flow<List<FoodEntry>>
+    @Query("SELECT * FROM food_entry WHERE proposal_message_id = :message ORDER BY rowid")
+    suspend fun proposalEntries(message: String): List<FoodEntry>
+    @Query("SELECT * FROM food_entry WHERE id = :id") suspend fun entry(id: String): FoodEntry?
+    @Query("SELECT * FROM food_entry WHERE status IN ('confirmed', 'synced', 'sync_failed') AND lower(name) = lower(:name) ORDER BY eaten_at DESC LIMIT 3")
+    suspend fun recentMatches(name: String): List<FoodEntry>
+    @Query("DELETE FROM food_entry WHERE id = :id AND status = 'pending_delete'") suspend fun finishDelete(id: String)
 
     @Insert suspend fun insert(message: ChatMessage)
     @Update suspend fun update(message: ChatMessage)
@@ -102,7 +165,8 @@ interface DayDao {
     suspend fun clearUsage()
 }
 
-@Database(entities = [ChatMessage::class, FoodEntry::class, UsageRow::class], version = 1)
+@Database(entities = [ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
+    StoredFood::class, ChatActionRow::class], version = 2)
 abstract class AhaarlyDatabase : RoomDatabase() {
     abstract fun dayDao(): DayDao
 }

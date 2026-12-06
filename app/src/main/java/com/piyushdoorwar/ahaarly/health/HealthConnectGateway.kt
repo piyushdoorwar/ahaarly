@@ -54,6 +54,8 @@ class HealthConnectGateway(private val context: Context) {
     suspend fun write(items: List<FoodItem>): List<String> =
         client.insertRecords(items.map(NutritionRecordMapper::toRecord)).recordIdsList
 
+    suspend fun delete(clientId: String) = client.deleteRecords(NutritionRecord::class, emptyList(), listOf(clientId))
+
     /** HC-13: every nutrition record in [start, end), from any app. Foreground only (HC-17). */
     suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> {
         val out = mutableListOf<NutritionRecord>()

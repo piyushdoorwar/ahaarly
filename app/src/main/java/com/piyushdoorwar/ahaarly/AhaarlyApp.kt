@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.room.Room
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase
+import com.piyushdoorwar.ahaarly.data.db.conversationMigration
 import com.piyushdoorwar.ahaarly.data.db.DayChatRepository
 import com.piyushdoorwar.ahaarly.data.db.EntrySyncRepository
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
@@ -16,7 +17,8 @@ class AhaarlyApp : Application() {
 }
 
 class AppContainer(app: Application) {
-    val database = Room.databaseBuilder(app, AhaarlyDatabase::class.java, "ahaarly.db").build()
+    val database = Room.databaseBuilder(app, AhaarlyDatabase::class.java, "ahaarly.db")
+        .addMigrations(conversationMigration(app)).build()
     val photos = PhotoStore(app)
     val keys = ApiKeyStore(app)
     val settings = SettingsStore(app)

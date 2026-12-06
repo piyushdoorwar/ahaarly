@@ -4,17 +4,30 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.claudeError
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
+import com.piyushdoorwar.ahaarly.core.model.FoodReference
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
+import com.piyushdoorwar.ahaarly.data.db.ChatActions
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
+import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
+import com.piyushdoorwar.ahaarly.data.db.asMyFood
+import com.piyushdoorwar.ahaarly.data.db.copyText
+import com.piyushdoorwar.ahaarly.data.db.foodItem
+import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -26,11 +39,19 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+
+data class ChatSelection(val id: String, val daily: LocalDate? = null, val jump: String? = null) {
+    companion object {
+        fun today(day: LocalDate) = ChatSelection("day:$day", day)
+    }
+}
 
 data class DayContent(
-    val day: LocalDate,
+    val chatId: String,
     val messages: List<ChatMessage> = emptyList(),
     val entries: List<FoodEntry> = emptyList(),
+    val actions: List<ChatActionRow> = emptyList(),
 )
 
 data class OtherNutrition(val id: String, val name: String, val source: String, val time: ZonedDateTime, val kcal: Double?)
@@ -43,18 +64,34 @@ data class ChatAction(
     val error: String? = null,
     val needsKey: Boolean = false,
     val replyText: String = "",
+    val status: String? = null,
 )
 
+interface DraftActions {
+    fun type(text: String)
+    fun appendDictation(draftId: String, transcript: String)
+    fun removePhoto(file: File)
+    fun prepareCamera(): Uri?
+    fun deleteCameraTarget(uri: Uri)
+    fun showError(message: String)
+    fun attach(draftId: String, uris: List<Uri>, camera: Boolean = false)
+    fun send(retry: Boolean = false)
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
-class DayViewModel(app: Application) : AndroidViewModel(app) {
+class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val container = (app as AhaarlyApp).container
     private val dao = container.database.dayDao()
     val photos = container.photos
     private val _today = MutableStateFlow(actualToday())
     val today = _today.asStateFlow()
-    private val _day = MutableStateFlow(_today.value)
-    val day = _day.asStateFlow()
-    private val _drafts = MutableStateFlow<Map<LocalDate, ChatDraft>>(emptyMap())
+    private val _selected = MutableStateFlow(ChatSelection.today(_today.value))
+    val selected = _selected.asStateFlow()
+    val conversations = dao.conversations().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private val foodRepository = MyFoodRepository(dao)
+    private val chatActions = ChatActions(dao)
+    val foods = foodRepository.foods
+    private val _drafts = MutableStateFlow<Map<String, ChatDraft>>(emptyMap())
     val drafts = _drafts.asStateFlow()
     private val _action = MutableStateFlow(ChatAction())
     val action = _action.asStateFlow()
@@ -63,24 +100,50 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
     private var readJob: Job? = null
     private val _otherNutrition = MutableStateFlow<List<OtherNutrition>>(emptyList())
     val otherNutrition = _otherNutrition.asStateFlow()
+    private val _logIssues = MutableStateFlow<Map<String, String>>(emptyMap())
+    val logIssues = _logIssues.asStateFlow()
     private var cleanupDay: LocalDate? = null
     private var cleanupSetting: Int? = null
 
-    val content = _day.flatMapLatest { day ->
-        combine(dao.observeMessages(day.toString()), dao.observeEntries(day.toString())) { messages, entries ->
-            DayContent(day, messages, entries)
+    val content = _selected.flatMapLatest { chat ->
+        combine(dao.observeMessages(chat.id), dao.observeChatEntries(chat.id), dao.observeActions(chat.id)) { messages, entries, actions ->
+            DayContent(chat.id, messages, entries, actions)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DayContent(_day.value))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DayContent(_selected.value.id))
+
+    fun log(day: LocalDate) = dao.observeEntries(day.toString())
+    fun search(query: String) = dao.searchMessages(query)
+    fun openChat(id: String, jump: String? = null) {
+        if (_action.value.busy) return
+        _selected.value = ChatSelection(id, jump = jump)
+        _action.value = ChatAction()
+        viewModelScope.launch { dao.touchConversation(id, System.currentTimeMillis()) }
+    }
+
+    fun clearJump() { _selected.value = _selected.value.copy(jump = null) }
+
+    fun newChat() {
+        if (_action.value.busy) return
+        _selected.value = ChatSelection(UUID.randomUUID().toString())
+        _action.value = ChatAction()
+    }
+
+    fun openToday() {
+        if (_action.value.busy) return
+        _selected.value = ChatSelection.today(actualToday())
+        _action.value = ChatAction()
+    }
+
+    fun rename(id: String, name: String) {
+        val title = name.trim().take(80)
+        if (title.isNotBlank()) viewModelScope.launch { dao.rename(id, title) }
+    }
 
     fun refreshDate(active: Boolean = foreground) {
         foreground = active
         if (!active) return
         val actual = actualToday()
-        val previous = _today.value
         _today.value = actual
-        if (_day.value == previous && !_action.value.busy || _day.value > actual) {
-            _day.value = actual
-        }
         viewModelScope.launch {
             val days = container.settings.values.first().photoDays
             if (actual != cleanupDay || days != cleanupSetting) {
@@ -94,6 +157,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
     fun showDay(date: LocalDate) {
         visibleDay = date
         _otherNutrition.value = emptyList()
+        _logIssues.value = emptyMap()
         refreshOtherNutrition(date)
     }
 
@@ -102,6 +166,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
         visibleDay = null
         readJob?.cancel()
         _otherNutrition.value = emptyList()
+        _logIssues.value = emptyMap()
     }
 
     private fun refreshOtherNutrition(date: LocalDate) {
@@ -115,6 +180,18 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
                 val start = DayBoundary.startOf(date, zone).toInstant()
                 val end = DayBoundary.endExclusive(date, zone).toInstant()
                 val records = health.readRange(start, end)
+                val own = records.filter { it.metadata.dataOrigin.packageName == health.ownPackageName }
+                    .associateBy { it.metadata.clientRecordId }
+                val local = dao.entries(date.toString()).filter { it.status == "synced" }
+                if (visibleDay != date) return@launch
+                _logIssues.value = local.mapNotNull { entry ->
+                    val stored = own[entry.id]
+                    when {
+                        stored == null -> entry.id to "Missing from Health Connect"
+                        !NutritionRecordMapper.coreMatches(entry.foodItem(), stored) -> entry.id to "Changed in Health Connect"
+                        else -> null
+                    }
+                }.toMap()
                 _otherNutrition.value = records.asSequence()
                     .filter { it.metadata.dataOrigin.packageName != health.ownPackageName }
                     .filter { it.startTime >= start && it.startTime < end }
@@ -132,47 +209,44 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (_: Exception) {
                 _otherNutrition.value = emptyList()
+                _logIssues.value = emptyMap()
             }
         }
     }
 
-    fun select(date: LocalDate) {
-        if (_action.value.busy || date > actualToday()) return
-        _day.value = date
-        _action.value = ChatAction()
-    }
+    override fun type(text: String) = updateDraft(_selected.value.id) { it.copy(text = text) }
 
-    fun type(text: String) = updateDraft(_day.value) { it.copy(text = text) }
-
-    fun appendDictation(day: LocalDate, transcript: String) {
-        updateDraft(day) { draft ->
+    override fun appendDictation(draftId: String, transcript: String) {
+        updateDraft(draftId) { draft ->
             val separator = if (draft.text.isNotEmpty() && !draft.text.last().isWhitespace()) " " else ""
             draft.copy(text = draft.text + separator + transcript)
         }
     }
 
-    fun removePhoto(file: File) {
-        updateDraft(_day.value) { it.copy(photos = it.photos - file) }
+    override fun deleteCameraTarget(uri: Uri) = photos.deleteCameraTarget(uri)
+
+    override fun removePhoto(file: File) {
+        updateDraft(_selected.value.id) { it.copy(photos = it.photos - file) }
         file.delete()
     }
 
-    fun prepareCamera(): Uri? = try {
+    override fun prepareCamera(): Uri? = try {
         photos.cameraTarget()
     } catch (_: Exception) {
         showError("Couldn't open a file for the camera.")
         null
     }
 
-    fun showError(message: String) {
+    override fun showError(message: String) {
         _action.value = ChatAction(error = message)
     }
 
-    fun attach(day: LocalDate, uris: List<Uri>, camera: Boolean = false) {
+    override fun attach(draftId: String, uris: List<Uri>, camera: Boolean) {
         if (_action.value.busy) {
             if (camera) uris.forEach(photos::deleteCameraTarget)
             return
         }
-        val slots = PhotoPolicy.MAX_ATTACHMENTS - (_drafts.value[day]?.photos?.size ?: 0)
+        val slots = PhotoPolicy.MAX_ATTACHMENTS - (_drafts.value[draftId]?.photos?.size ?: 0)
         if (slots <= 0 || uris.isEmpty()) {
             if (camera) uris.forEach(photos::deleteCameraTarget)
             return
@@ -181,7 +255,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 for (uri in uris.take(slots)) {
                     val file = photos.stage(uri)
-                    updateDraft(day) { it.copy(photos = it.photos + file) }
+                    updateDraft(draftId) { it.copy(photos = it.photos + file) }
                 }
             } finally {
                 if (camera) uris.forEach(photos::deleteCameraTarget)
@@ -189,9 +263,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun send(retry: Boolean = false) {
-        val day = _day.value
-        val draft = _drafts.value[day] ?: ChatDraft()
+    override fun send(retry: Boolean) {
+        val chat = _selected.value
+        val draft = _drafts.value[chat.id] ?: ChatDraft()
         if (!retry && draft.text.isBlank() && draft.photos.isEmpty()) return
         runAction(sending = true) {
             val key = container.keys.useSaved()
@@ -201,12 +275,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
             }
             val now = ZonedDateTime.now()
             if (!retry) {
-                container.chat.startTurn(day, draft.text.trim(), draft.photos, now)
-                _drafts.value = _drafts.value - day
+                container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now)
+                _drafts.value = _drafts.value - chat.id
             }
             val error = try {
                 val text = StringBuilder()
-                container.chat.complete(day, key, container.settings.values.first(), now) { chunk ->
+                container.chat.complete(chat.id, key, container.settings.values.first(), now) { chunk ->
                     _action.value = _action.value.copy(replyText = text.append(chunk).toString())
                 }
             } catch (e: CancellationException) {
@@ -219,7 +293,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun edit(row: FoodEntry) = runAction {
-        val stored = dao.entries(row.date).firstOrNull { it.id == row.id }
+        val stored = dao.entry(row.id)
         if (stored?.status == "proposed") dao.updateEntries(listOf(row))
     }
 
@@ -228,22 +302,92 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
     fun discard(messageId: String) = runAction { dao.discardProposal(messageId) }
 
     fun approve(entries: List<FoodEntry>) {
-        val day = _day.value
-        runAction {
-            container.sync.approve(day, entries, ZoneId.systemDefault()) { visibleDay == day }
+        val chat = _selected.value.id
+        runAction(status = "Updating Health Connect…") {
+            container.sync.approve(entries, ZoneId.systemDefault(), ::canRead)
+            val library = dao.foods()
+            entries.forEach { chatActions.suggest(chat, it, library) }
         }
     }
 
-    fun retrySync() {
-        val day = _day.value
-        runAction {
-            container.sync.retry(day, ZoneId.systemDefault()) { visibleDay == day }
+    fun approveManual(row: FoodEntry) = runAction(status = "Updating Health Connect…") {
+        container.sync.approveNew(row, ZoneId.systemDefault(), ::canRead)
+        visibleDay?.let(::refreshOtherNutrition)
+    }
+
+    fun approveLogEdit(original: FoodEntry, edited: FoodEntry) = runAction(status = "Updating Health Connect…") {
+        container.sync.approveEdit(original, edited, ZoneId.systemDefault(), ::canRead)
+        visibleDay?.let(::refreshOtherNutrition)
+    }
+
+    fun retrySync(entries: List<FoodEntry>) = runAction(status = "Updating Health Connect…") {
+        entries.map { LocalDate.parse(it.date) }.distinct().forEach { date ->
+            container.sync.retry(date, ZoneId.systemDefault(), ::canRead)
         }
     }
 
-    private fun runAction(sending: Boolean = false, block: suspend () -> Unit) {
+    fun removeLogged(reviewed: FoodEntry, actionId: String? = null) = runAction(status = "Updating Health Connect…") {
+        val error = container.sync.delete(reviewed)
+        if (error == null && actionId != null) resolveAction(actionId, "confirmed")
+        if (error != null) showError(error)
+        visibleDay?.let(::refreshOtherNutrition)
+    }
+
+    private fun canRead(day: LocalDate) = foreground && visibleDay == day
+
+    suspend fun entry(id: String) = dao.entry(id)
+
+    suspend fun offerAction(row: ChatActionRow) = dao.transitionAction(row.id, "ready", "offered") == 1
+
+    suspend fun markLogShown(row: ChatActionRow) = dao.transitionAction(row.id, "ready", "shown")
+
+    fun dismissAction(id: String) = viewModelScope.launch { resolveAction(id, "dismissed") }
+
+    suspend fun claimCopy(row: ChatActionRow, entryId: String? = null): String? {
+        if (row.type !in setOf("copy_entry", "copy_message", "copy_log")) return null
+        val details = Json.decodeFromString<ActionDetails>(row.payload)
+        val text = if (entryId != null && details.targets.any { it.id == entryId }) dao.entry(entryId)?.copyText()
+            else details.text
+        if (text == null) return null
+        return text.takeIf { resolveAction(row.id, "confirmed") }
+    }
+
+    fun saveActionFood(actionId: String, food: MyFood) = runAction(status = "Saving to My Foods…") {
+        container.database.withTransaction {
+            if (resolveAction(actionId, "confirmed")) foodRepository.save(food)
+        }
+    }
+
+    fun saveFood(food: MyFood) = runAction(status = "Saving to My Foods…") { foodRepository.save(food) }
+
+    private suspend fun resolveAction(id: String, result: String): Boolean {
+        val state = dao.action(id)?.state ?: return false
+        return state in setOf("ready", "offered") && dao.transitionAction(id, state, result) == 1
+    }
+
+    fun draftFood(id: String) = viewModelScope.launch { dao.entry(id)?.let { _foodDraft.value = it.asMyFood() } }
+    private val _foodDraft = MutableStateFlow<MyFood?>(null)
+    val foodDraft = _foodDraft.asStateFlow()
+    fun clearFoodDraft() { _foodDraft.value = null }
+
+    fun manualFood(ref: FoodReference, day: LocalDate, amount: Double, unit: String): FoodEntry? {
+        val food = ref.food
+        val values = food.scale(amount, unit) ?: return null
+        val now = ZonedDateTime.now()
+        val eaten = com.piyushdoorwar.ahaarly.core.time.EntryTime.resolve(day, null,
+            com.piyushdoorwar.ahaarly.core.model.MealType.UNKNOWN, now.toInstant(), now.zone)
+        return FoodEntry(id = UUID.randomUUID().toString(), date = day.toString(), eaten_at = eaten.toInstant().toEpochMilli(),
+            eaten_at_offset = eaten.offset.totalSeconds, meal_type = "unknown", name = requireNotNull(food.name),
+            brand = food.brand, quantity = amount, unit = unit, kcal = values.getValue("kcal"),
+            protein_g = values.getValue("protein_g"), carbs_g = values.getValue("carbs_g"), fat_g = values.getValue("fat_g"),
+            fiber_g = values["fiber_g"], nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }),
+            confidence = "high", note = null, source = "my_food", proposal_message_id = null, my_food_id = ref.id,
+            created_at = now.toInstant().toEpochMilli(), updated_at = now.toInstant().toEpochMilli(), product_size = food.size)
+    }
+
+    private fun runAction(sending: Boolean = false, status: String? = null, block: suspend () -> Unit) {
         if (_action.value.busy) return
-        _action.value = ChatAction(busy = true, sending = sending)
+        _action.value = ChatAction(busy = true, sending = sending, status = status)
         viewModelScope.launch {
             try {
                 block()
@@ -257,8 +401,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun updateDraft(day: LocalDate, change: (ChatDraft) -> ChatDraft) {
-        _drafts.value += day to change(_drafts.value[day] ?: ChatDraft())
+    private fun updateDraft(id: String, change: (ChatDraft) -> ChatDraft) {
+        _drafts.value += id to change(_drafts.value[id] ?: ChatDraft())
     }
 
     private fun actualToday(): LocalDate = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())

@@ -1,47 +1,161 @@
 {
   "name": "propose_food_entries",
-  "description": "Propose food log entries for the user to review. Call this whenever you can estimate one or more foods the user ate. Ask a short question in text instead when the meal is too ambiguous to estimate.",
+  "description": "Propose food log entries for review. Ask a short question when serving, product, or date would materially change the estimate.",
   "strict": true,
   "input_schema": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["items"],
+    "required": [
+      "items"
+    ],
     "properties": {
       "items": {
         "type": "array",
         "items": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["name", "quantity", "unit", "meal_type", "kcal", "protein_g",
-                       "carbs_g", "fat_g", "fiber_g", "extra_nutrients", "confidence",
-                       "my_food_id", "eaten_at_local", "note"],
+          "required": [
+            "name",
+            "quantity",
+            "unit",
+            "meal_type",
+            "kcal",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fiber_g",
+            "extra_nutrients",
+            "confidence",
+            "my_food_id",
+            "eaten_at_local",
+            "note",
+            "food_date",
+            "brand",
+            "product_size"
+          ],
           "properties": {
-            "name": {"type": "string"},
-            "quantity": {"type": "number"},
-            "unit": {"type": "string"},
-            "meal_type": {"type": "string", "enum": ["breakfast", "lunch", "dinner", "snack", "unknown"]},
-            "kcal": {"type": "number"},
-            "protein_g": {"type": "number"},
-            "carbs_g": {"type": "number"},
-            "fat_g": {"type": "number"},
-            "fiber_g": {"type": "number"},
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "meal_type": {
+              "type": "string",
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner",
+                "snack",
+                "unknown"
+              ]
+            },
+            "kcal": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "protein_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "carbs_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fat_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fiber_g": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
             "extra_nutrients": {
               "type": "array",
               "description": "Other nutrients you can estimate with reasonable confidence, in the unit listed in the system prompt. Omit rather than guess.",
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["nutrient", "amount"],
+                "required": [
+                  "nutrient",
+                  "amount"
+                ],
                 "properties": {
-                  "nutrient": {"type": "string", "enum": ["__NUTRIENT_KEYS__"]},
-                  "amount": {"type": "number"}
+                  "nutrient": {
+                    "type": "string",
+                    "enum": [
+                      "__NUTRIENT_KEYS__"
+                    ]
+                  },
+                  "amount": {
+                    "type": "number"
+                  }
                 }
               }
             },
-            "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
-            "my_food_id": {"type": ["string", "null"], "description": "Id of a matching item from My foods, or null"},
-            "eaten_at_local": {"type": ["string", "null"], "description": "HH:mm if the user said when, else null"},
-            "note": {"type": ["string", "null"], "description": "Key assumption, max 12 words"}
+            "confidence": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ]
+            },
+            "my_food_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Id of a matching item from My foods, or null"
+            },
+            "eaten_at_local": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "HH:mm if the user said when, else null"
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Key assumption, max 12 words"
+            },
+            "food_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The food day as YYYY-MM-DD, or null to use the food day in the current turn."
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Brand when known."
+            },
+            "product_size": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Product size when known."
+            }
           }
         }
       }

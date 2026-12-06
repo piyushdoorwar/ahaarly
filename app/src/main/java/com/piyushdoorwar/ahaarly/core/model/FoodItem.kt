@@ -32,14 +32,14 @@ data class FoodItem(
     val proteinG: Double,
     val carbsG: Double,
     val fatG: Double,
-    val fiberG: Double,
+    val fiberG: Double?,
     val nutrients: Map<String, Double> = emptyMap(),
     val hcVersion: Long = 1,
 ) {
     /** Every nutrient value by catalog key, core included. */
     fun allValues(): Map<String, Double> = buildMap {
         put("kcal", kcal); put("protein_g", proteinG); put("carbs_g", carbsG)
-        put("fat_g", fatG); put("fiber_g", fiberG)
+        put("fat_g", fatG); fiberG?.let { put("fiber_g", it) }
         putAll(nutrients)
     }
 

@@ -1,0 +1,32 @@
+{
+  "name": "draft_my_food",
+  "description": "Propose the current single editable My Foods item. Omit unknown nutrients, including missing values on a label. Preserve existing values the user did not ask to change.",
+  "strict": true,
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["name", "brand", "size", "aliases", "portion", "unit", "equivalent_amount", "equivalent_unit", "values"],
+    "properties": {
+      "name": {"type": ["string", "null"]},
+      "brand": {"type": ["string", "null"]},
+      "size": {"type": ["string", "null"]},
+      "aliases": {"type": "array", "items": {"type": "string"}},
+      "portion": {"type": ["number", "null"]},
+      "unit": {"type": ["string", "null"]},
+      "equivalent_amount": {"type": ["number", "null"]},
+      "equivalent_unit": {"type": ["string", "null"], "enum": ["g", "ml", null]},
+      "values": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nutrient", "amount"],
+          "properties": {
+            "nutrient": {"type": "string", "enum": ["__ALL_NUTRIENT_KEYS__"]},
+            "amount": {"type": "number"}
+          }
+        }
+      }
+    }
+  }
+}

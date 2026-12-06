@@ -1,0 +1,252 @@
+package com.piyushdoorwar.ahaarly.ui.foods
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.piyushdoorwar.ahaarly.AhaarlyApp
+import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
+import com.piyushdoorwar.ahaarly.claude.claudeError
+import com.piyushdoorwar.ahaarly.core.chat.ChatPayload
+import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
+import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
+import com.piyushdoorwar.ahaarly.core.model.FoodReference
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
+import com.piyushdoorwar.ahaarly.data.db.UsageRow
+import com.piyushdoorwar.ahaarly.data.db.isTool
+import com.piyushdoorwar.ahaarly.ui.day.ChatAction
+import com.piyushdoorwar.ahaarly.ui.day.ChatDraft
+import com.piyushdoorwar.ahaarly.ui.day.DraftActions
+import java.io.File
+import java.util.Base64
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
+data class FoodTurn(
+    val sentAt: Long, val user: Boolean, val text: String, val blocks: JsonArray,
+    val photos: List<File> = emptyList(),
+)
+
+data class FoodSession(
+    val id: String = UUID.randomUUID().toString(),
+    val foodId: String? = null,
+    val draft: ChatDraft = ChatDraft(),
+    val turns: List<FoodTurn> = emptyList(),
+    val food: MyFood = MyFood(),
+    val hasProposal: Boolean = false,
+    val awaiting: Boolean = false,
+    val action: ChatAction = ChatAction(),
+)
+
+class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
+    private val container = (app as AhaarlyApp).container
+    private val dao = container.database.dayDao()
+    private val repository = MyFoodRepository(dao)
+    val foods = repository.foods
+    private val _session = MutableStateFlow(FoodSession())
+    val session = _session.asStateFlow()
+    private var job: Job? = null
+
+    fun start(food: FoodReference? = null) {
+        end()
+        _session.value = FoodSession(foodId = food?.id, food = food?.food ?: MyFood(), hasProposal = food != null)
+    }
+
+    fun end() {
+        job?.cancel()
+        val previous = _session.value
+        (previous.draft.photos + previous.turns.flatMap(FoodTurn::photos)).forEach(File::delete)
+        _session.value = FoodSession()
+    }
+
+    override fun onCleared() { end() }
+
+    fun store(food: MyFood, id: String?, onSaved: () -> Unit, onError: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                repository.save(food, id)
+                onSaved()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                onError()
+            }
+        }
+    }
+
+    fun removeFood(id: String, onComplete: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try {
+                repository.delete(id)
+                onComplete(true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) { onComplete(false) }
+        }
+    }
+
+    override fun type(text: String) = update { it.copy(draft = it.draft.copy(text = text)) }
+
+    override fun appendDictation(draftId: String, transcript: String) {
+        if (_session.value.id != draftId) return
+        update { state -> state.copy(draft = state.draft.copy(text = listOf(state.draft.text, transcript)
+            .filter(String::isNotBlank).joinToString(" "))) }
+    }
+
+    override fun removePhoto(file: File) {
+        update { it.copy(draft = it.draft.copy(photos = it.draft.photos - file)) }
+        file.delete()
+    }
+
+    override fun prepareCamera(): Uri? = try {
+        container.photos.cameraTarget()
+    } catch (_: Exception) {
+        showError("Couldn't open a file for the camera.")
+        null
+    }
+
+    override fun deleteCameraTarget(uri: Uri) = container.photos.deleteCameraTarget(uri)
+
+    override fun showError(message: String) = update { it.copy(action = ChatAction(error = message)) }
+
+    override fun attach(draftId: String, uris: List<Uri>, camera: Boolean) {
+        val current = _session.value
+        if (current.id != draftId || current.action.busy) {
+            if (camera) uris.forEach(::deleteCameraTarget)
+            return
+        }
+        work {
+            try {
+                val slots = PhotoPolicy.MAX_ATTACHMENTS - current.draft.photos.size
+                for (uri in uris.take(slots)) {
+                    val file = container.photos.stage(uri)
+                    if (_session.value.id == draftId) update { it.copy(draft = it.draft.copy(photos = it.draft.photos + file)) }
+                    else file.delete()
+                }
+            } finally {
+                if (camera) uris.forEach(::deleteCameraTarget)
+            }
+        }
+    }
+
+    override fun send(retry: Boolean) {
+        val before = _session.value
+        if (retry != before.awaiting || (!retry && before.draft.text.isBlank() && before.draft.photos.isEmpty())) return
+        work(sending = true) {
+            val key = container.keys.useSaved()
+            if (key == null) {
+                update { it.copy(action = ChatAction(needsKey = true, error = "Add an Anthropic API key to chat.")) }
+                return@work
+            }
+            if (!retry) {
+                val prefix = before.turns.lastOrNull()?.blocks.orEmpty().map { it.jsonObject }.filter { it.isTool(RequestPlan.MY_FOOD_TOOL) }
+                    .map { tool -> buildJsonObject {
+                        put("type", "tool_result")
+                        put("tool_use_id", requireNotNull(tool["id"]).jsonPrimitive.content)
+                        put("content", "The draft was displayed for review.")
+                    } }
+                val context = RequestPlan.text("Current editable draft:\n${Json.encodeToString(before.food)}")
+                val original = before.draft
+                val turn = FoodTurn(System.currentTimeMillis(), true, original.text.trim(),
+                    JsonArray(prefix + context + RequestPlan.text(original.text.trim())), original.photos)
+                update { it.copy(turns = it.turns + turn, draft = ChatDraft(), awaiting = true) }
+            }
+            val requested = _session.value.turns
+            val first = requested.indices.reversed().asSequence().filter { requested[it].user }.drop(12).firstOrNull() ?: 0
+            val plan = withContext(Dispatchers.IO) { requested.drop(first).mapIndexed(::toRequest) }
+            val reply = try {
+                val partial = StringBuilder()
+                container.claude.foodReply(key, container.settings.values.first(), plan) { chunk ->
+                    val text = partial.append(chunk).toString()
+                    update { state -> if (state.id == before.id) state.copy(action = state.action.copy(replyText = text)) else state }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val error = claudeError(e)
+                update { it.copy(action = ChatAction(error = error, needsKey = error == "Key rejected, check Settings")) }
+                return@work
+            }
+            dao.insertUsage(UsageRow(created_at = System.currentTimeMillis(), purpose = "my_food", date = null,
+                model = reply.model, input_tokens = reply.inputTokens, output_tokens = reply.outputTokens,
+                cache_creation_tokens = reply.cacheWrite, cache_read_tokens = reply.cacheRead,
+                stop_reason = reply.stopReason, request_id = reply.requestId))
+            if (reply.stopReason !in setOf("end_turn", "tool_use")) {
+                update { it.copy(action = ChatAction(error = "Claude couldn't complete that reply. Try again.")) }
+                return@work
+            }
+            val blocks = reply.blocks.map { it.jsonObject }
+            val proposed = blocks.firstOrNull { it.isTool(RequestPlan.MY_FOOD_TOOL) }?.let { block ->
+                try {
+                    ChatPayload.editorDraft(requireNotNull(block["input"]).toString())
+                } catch (_: IllegalArgumentException) {
+                    showError("Couldn't read the draft nutrition. Try again.")
+                    return@work
+                }
+            }
+            val text = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "text" }
+                .mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("\n\n")
+            update { state -> state.copy(
+                food = proposed ?: state.food, hasProposal = state.hasProposal || proposed != null,
+                turns = state.turns + FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
+                awaiting = false, action = ChatAction(),
+            ) }
+        }
+    }
+
+    private fun toRequest(index: Int, turn: FoodTurn): JsonObjectMessage {
+        val blocks = if (index == 0 && turn.user) {
+            turn.blocks.filter { it.jsonObject["type"]?.jsonPrimitive?.contentOrNull != "tool_result" }
+        } else turn.blocks
+        val images = turn.photos.map { file -> buildJsonObject {
+            put("type", "image")
+            put("source", buildJsonObject {
+                put("type", "base64")
+                put("media_type", "image/jpeg")
+                put("data", Base64.getEncoder().encodeToString(file.readBytes()))
+            })
+        } }
+        return JsonObjectMessage(buildJsonObject {
+            put("role", if (turn.user) "user" else "assistant")
+            put("content", JsonArray(blocks + images))
+        }.toString())
+    }
+
+    private fun work(sending: Boolean = false, block: suspend () -> Unit) {
+        if (_session.value.action.busy) return
+        val id = _session.value.id
+        update { it.copy(action = ChatAction(busy = true, sending = sending)) }
+        job = viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (_session.value.id == id) showError("Couldn't complete that request. Try again.")
+            } finally {
+                if (_session.value.id == id && _session.value.action.busy) update { it.copy(action = ChatAction()) }
+            }
+        }
+    }
+
+    private fun update(transform: (FoodSession) -> FoodSession) {
+        _session.update(transform)
+    }
+}

@@ -5,6 +5,10 @@ import com.piyushdoorwar.ahaarly.claude.ClaudeReply
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
+import com.piyushdoorwar.ahaarly.core.chat.RequestedAction
+import com.piyushdoorwar.ahaarly.core.model.FoodReference
+import com.piyushdoorwar.ahaarly.core.model.MyFoodMatcher
+import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.proposal.EstimatedFood
 import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
@@ -33,15 +37,21 @@ class DayChatRepository(
     private val claude: ClaudeService,
 ) {
     private val dao = db.dayDao()
+    private val foods = MyFoodRepository(dao)
+    private val actions = ChatActions(dao)
 
-    suspend fun startTurn(day: LocalDate, text: String, staged: List<File>, now: ZonedDateTime) {
+    suspend fun startTurn(chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime) {
+        val day = DayBoundary.dayOf(now.toInstant(), now.zone)
         val paths = photos.retain(day, staged)
         try {
             db.withTransaction {
-                val previous = dao.messages(day.toString()).lastOrNull()
+                val previous = dao.messages(chat).lastOrNull()
+                val at = now.toInstant().toEpochMilli()
+                dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
+                dao.touchConversation(chat, at)
                 check(previous?.awaiting_reply != true)
                 val results = previous?.takeIf { it.role == "assistant" }?.let {
-                    toolResults(it, dao.entries(day.toString()).filter { entry -> entry.proposal_message_id == it.id })
+                    toolResults(it, dao.proposalEntries(it.id), dao.actionsForMessage(it.id))
                 }.orEmpty()
                 val blocks = JsonArray(results + RequestPlan.userText(day, now, text))
                 dao.insert(
@@ -54,6 +64,7 @@ class DayChatRepository(
                         api_content = blocks.toString(),
                         created_at = now.toInstant().toEpochMilli(),
                         awaiting_reply = true,
+                        chat_id = chat,
                     ),
                 )
             }
@@ -65,18 +76,29 @@ class DayChatRepository(
     }
 
     suspend fun complete(
-        day: LocalDate,
+        chat: String,
         key: String,
         settings: Settings,
         now: ZonedDateTime,
         onText: (String) -> Unit,
     ): String? {
-        val history = dao.messages(day.toString())
+        val history = dao.messages(chat)
         val waiting = history.lastOrNull()?.takeIf { it.awaiting_reply } ?: return null
+        val day = LocalDate.parse(waiting.date)
+        val sentAt = Instant.ofEpochMilli(waiting.created_at).atZone(now.zone)
         val first = history.indices.reversed().asSequence().filter { history[it].role == "user" }
             .drop(12).firstOrNull() ?: 0
         val plan = withContext(Dispatchers.IO) { replay(history.subList(first, history.size), settings.photoDays) }
-        val reply = claude.reply(key, settings, plan, onText)
+        val library = foods.snapshot()
+        val candidates = MyFoodMatcher.matches(library, history.subList(first, history.size).joinToString(" ") { it.text.orEmpty() })
+        val savedContext = candidates.joinToString("\n") { ref ->
+            val food = ref.food
+            val equivalent = if (food.equivalent_amount != null) " = ${food.equivalent_amount} ${food.equivalent_unit}" else ""
+            Json.encodeToString(listOf(ref.id, food.label, food.serving + equivalent, food.aliases.joinToString(", ")))
+        }
+        val reply = claude.reply(key, settings, plan, onText, RequestPlan.system(
+            myFoods = savedContext, stableFoods = library.size <= MyFoodMatcher.LIMIT,
+        ))
         val usage = reply.usage(day, now.toInstant().toEpochMilli())
         when (reply.stopReason) {
             "refusal" -> {
@@ -106,8 +128,31 @@ class DayChatRepository(
             dao.insertUsage(usage)
             return "Couldn't read Claude's estimate"
         }
-        val visibleText = blocks.filter { it.field("type") == "text" }
-            .mapNotNull { it.field("text") }.joinToString("\n\n").ifBlank { null }
+        val requested = try {
+            blocks.singleOrNull { it.isTool(RequestPlan.APP_ACTION_TOOL) }?.let {
+                Json.decodeFromString<RequestedAction>(requireNotNull(it["input"]).toString())
+            }
+        } catch (_: IllegalArgumentException) {
+            dao.insertUsage(usage)
+            return "Couldn't read the requested action"
+        }
+        val action = requested?.let { actions.resolve(it, history, assistantId, day) }
+        val references = candidates.associateBy(FoodReference::id)
+        val recent = history.asReversed().filter { it.role == "user" }.take(3)
+        val recentText = recent.joinToString(" ") { it.text.orEmpty() }
+        val hasRecentPhoto = recent.any { turn -> turn.imagePaths().any { photos.file(it).isFile } }
+        val resolved = items.map { item ->
+            val variants = if (hasRecentPhoto) emptyList() else references[item.myFoodId]?.let {
+                MyFoodMatcher.unresolvedVariants(it, references.values, recentText)
+            }.orEmpty()
+            if (variants.isEmpty()) item.toEntry(assistantId, day, sentAt, references)
+            else null to "Which saved ${item.name} did you have? ${variants.joinToString(" or ")}"
+        }
+        val warnings = resolved.mapNotNull { it.second }
+        val entries = resolved.mapNotNull { it.first }
+        val replyText = if (action == null) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
+        val visibleText = (replyText + warnings)
+            .joinToString("\n\n").ifBlank { null }
         db.withTransaction {
             dao.insertUsage(usage)
             dao.update(waiting.copy(awaiting_reply = false))
@@ -119,25 +164,34 @@ class DayChatRepository(
                     text = visibleText,
                     api_content = reply.blocks.toString(),
                     created_at = System.currentTimeMillis(),
+                    chat_id = chat,
                 ),
             )
-            val sentAt = Instant.ofEpochMilli(waiting.created_at).atZone(now.zone)
-            if (items.isNotEmpty()) dao.insertEntries(items.map { it.toEntry(assistantId, day, sentAt) })
+            if (entries.isNotEmpty()) dao.insertEntries(entries)
+            if (action != null) dao.insertAction(action)
+            val title = entries.firstOrNull()?.name ?: history.firstNotNullOfOrNull {
+                it.text?.trim()?.lineSequence()?.firstOrNull()?.take(56)?.takeIf(String::isNotBlank)
+            }
+            if (title != null) dao.titleConversation(chat, title)
+            dao.touchConversation(chat, System.currentTimeMillis())
         }
         return null
     }
 
     /** CL-08: the next sent user turn freezes the preceding proposal's result. */
-    private fun toolResults(previous: ChatMessage, entries: List<FoodEntry>): List<JsonObject> =
-        Json.decodeFromString<JsonArray>(previous.api_content).map { it.jsonObject }.filter { it.isProposal() }.map { tool ->
+    private fun toolResults(previous: ChatMessage, entries: List<FoodEntry>, actions: List<ChatActionRow>): List<JsonObject> =
+        Json.decodeFromString<JsonArray>(previous.api_content).map { it.jsonObject }
+            .filter { it.isProposal() || it.isTool(RequestPlan.APP_ACTION_TOOL) }.map { tool ->
+            val isAction = tool.isTool(RequestPlan.APP_ACTION_TOOL)
             val outcome = when {
+                isAction -> actions.firstOrNull { it.id == previous.id }?.state ?: "unavailable"
                 entries.isEmpty() -> "discarded"
                 entries.any { it.status == "proposed" } -> "pending"
                 else -> "confirmed"
             }
             val result = buildJsonObject {
                 put("status", outcome)
-                val confirmed = entries.takeIf { outcome == "confirmed" }.orEmpty()
+                val confirmed = entries.takeIf { !isAction && outcome == "confirmed" }.orEmpty()
                 put("items", JsonArray(confirmed.map { entry ->
                     val food = entry.foodItem()
                     buildJsonObject {
@@ -203,25 +257,39 @@ class DayChatRepository(
         }
     }
 
-    private fun EstimatedFood.toEntry(messageId: String, day: LocalDate, now: ZonedDateTime): FoodEntry {
+    private fun EstimatedFood.toEntry(
+        messageId: String, fallback: LocalDate, now: ZonedDateTime, references: Map<String, FoodReference>,
+    ): Pair<FoodEntry?, String?> {
+        val day = foodDate ?: fallback
+        if (day > fallback) return null to "I can log $name once its food date is today or earlier. What day did you eat it?"
+        val ref = myFoodId?.let(references::get)
+        val saved = ref?.food
+        val values = saved?.scale(quantity, unit)
+        if (myFoodId != null && values == null) {
+            return null to "I couldn't convert the amount for $name. What quantity did you have in its saved serving unit?"
+        }
         val eatenAt = EntryTime.resolve(day, time, meal, now.toInstant(), now.zone)
         return FoodEntry(
             id = UUID.randomUUID().toString(), date = day.toString(),
             eaten_at = eatenAt.toInstant().toEpochMilli(), eaten_at_offset = eatenAt.offset.totalSeconds,
-            meal_type = meal.key, name = name, brand = null, quantity = quantity, unit = unit,
-            kcal = kcal, protein_g = protein, carbs_g = carbs, fat_g = fat, fiber_g = fibre,
-            nutrients = Json.encodeToString(extras), confidence = confidence, note = note,
+            meal_type = meal.key, name = saved?.name ?: name, brand = saved?.brand ?: brand, quantity = quantity, unit = unit,
+            kcal = values?.get("kcal") ?: requireNotNull(kcal), protein_g = values?.get("protein_g") ?: requireNotNull(protein),
+            carbs_g = values?.get("carbs_g") ?: requireNotNull(carbs), fat_g = values?.get("fat_g") ?: requireNotNull(fat),
+            fiber_g = if (values != null) values["fiber_g"] else fibre,
+            nutrients = Json.encodeToString(values?.filterKeys { com.piyushdoorwar.ahaarly.core.model.NutrientCatalog[it]?.core == false } ?: extras),
+            confidence = if (saved != null) "high" else confidence, note = note,
+            source = if (saved != null) "my_food" else "claude", my_food_id = ref?.id,
             proposal_message_id = messageId, created_at = now.toInstant().toEpochMilli(),
-            updated_at = now.toInstant().toEpochMilli(),
-        )
+            updated_at = now.toInstant().toEpochMilli(), product_size = saved?.size ?: size,
+        ) to null
     }
 }
 
 fun ChatMessage.imagePaths(): List<String> = image_paths?.let { Json.decodeFromString<List<String>>(it) }.orEmpty()
 
 private fun JsonObject.field(key: String): String? = get(key)?.jsonPrimitive?.contentOrNull
-private fun JsonObject.isProposal(): Boolean =
-    field("type") == "tool_use" && field("name") == RequestPlan.PROPOSAL_TOOL
+internal fun JsonObject.isTool(name: String): Boolean = field("type") == "tool_use" && field("name") == name
+private fun JsonObject.isProposal(): Boolean = isTool(RequestPlan.PROPOSAL_TOOL)
 
 private fun ClaudeReply.usage(day: LocalDate, at: Long) = UsageRow(
     created_at = at,

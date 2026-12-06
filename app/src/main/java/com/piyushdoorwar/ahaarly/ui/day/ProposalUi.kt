@@ -51,6 +51,7 @@ import com.piyushdoorwar.ahaarly.core.model.NutritionRules
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.foodItem
+import com.piyushdoorwar.ahaarly.data.db.summary
 import com.piyushdoorwar.ahaarly.data.db.withItem
 import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
@@ -118,7 +119,8 @@ fun ProposalCard(
                         Text("${d(row.kcal)} kcal", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                         Icon(painterResource(R.drawable.ic_next), null, modifier = Modifier.size(17.dp), tint = colors.muted)
                     }
-                    Text("P ${d(row.protein_g)} g   C ${d(row.carbs_g)} g   F ${d(row.fat_g)} g   Fi ${d(row.fiber_g)} g",
+                    Text("P ${d(row.protein_g)} g   C ${d(row.carbs_g)} g   F ${d(row.fat_g)} g" +
+                        (row.fiber_g?.let { "   Fi ${d(it)} g" } ?: ""),
                         color = colors.muted, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
                     if (item.nutrients.isNotEmpty()) Text("+${item.nutrients.size} more nutrients",
                         color = colors.accent, style = MaterialTheme.typography.labelMedium)
@@ -152,6 +154,7 @@ fun ProposalCard(
 @Composable
 fun ReviewSheet(
     rows: List<FoodEntry>, onDismiss: () -> Unit, onEdit: (FoodEntry) -> Unit, onApprove: () -> Unit, enabled: Boolean,
+    previous: FoodEntry? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     val records = remember(rows) { rows.map { NutritionRecordMapper.review(it.foodItem()) } }
@@ -163,6 +166,9 @@ fun ReviewSheet(
         sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Save to Health Connect", style = MaterialTheme.typography.titleLarge)
+            previous?.let {
+                Text("Previously logged · ${it.summary()} · ${it.date}", color = colors.muted)
+            }
             Text("Tap an item to edit it. Scroll across to see all nutrients.", color = colors.muted,
                 style = MaterialTheme.typography.bodyMedium)
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 540.dp)) {
@@ -182,7 +188,8 @@ fun ReviewSheet(
                                 .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.width(152.dp).padding(end = 8.dp)) {
                                     Text(record.name, style = MaterialTheme.typography.labelLarge)
-                                    Text("${record.time.format(clockFormat)} · ${record.meal.label}", style = MaterialTheme.typography.labelMedium)
+                                    Text("${rows[i].date} · ${record.time.format(clockFormat)} · ${record.meal.label}",
+                                        style = MaterialTheme.typography.labelMedium)
                                 }
                                 nutrients.forEach { nutrient ->
                                     val value = record.nutrients[nutrient.key]
@@ -248,7 +255,7 @@ fun SavedProposal(rows: List<FoodEntry>, enabled: Boolean, retry: () -> Unit, op
 }
 
 @Composable
-fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Unit, onRemove: () -> Unit) {
+fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Unit, onRemove: (() -> Unit)? = null) {
     val item = remember(row) { row.foodItem() }
     val initialTime = remember(item) { item.eatenAt.atOffset(item.eatenAtOffset).format(clockFormat) }
     var name by remember(row) { mutableStateOf(row.name) }
@@ -256,6 +263,7 @@ fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Uni
     var unit by remember(row) { mutableStateOf(row.unit) }
     var meal by remember(row) { mutableStateOf(item.mealType) }
     var time by remember(row) { mutableStateOf(initialTime) }
+    var date by remember(row) { mutableStateOf(row.date) }
     var scale by remember(row) { mutableStateOf(true) }
     var mealsOpen by remember(row) { mutableStateOf(false) }
     var showExtras by remember(row) { mutableStateOf(false) }
@@ -266,9 +274,12 @@ fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Uni
     val zone = ZoneId.systemDefault()
     val currentQuantity = quantity.nonNegative()
     val currentTime = try { LocalTime.parse(time, clockFormat) } catch (_: DateTimeParseException) { null }
+    val currentDate = runCatching { LocalDate.parse(date) }.getOrNull()?.takeIf {
+        it <= com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(Instant.now(), zone)
+    }
     val fields = values.mapValues { it.value.nonNegative() }
-    val valid = name.isNotBlank() && unit.isNotBlank() && currentQuantity != null && currentTime != null &&
-        NutrientCatalog.all.all { n -> fields[n.key] != null || (!n.core && values[n.key].isNullOrBlank()) }
+    val valid = name.isNotBlank() && unit.isNotBlank() && currentQuantity != null && currentTime != null && currentDate != null &&
+        NutrientCatalog.all.all { n -> fields[n.key] != null || (n !in NutrientCatalog.required && values[n.key].isNullOrBlank()) }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -276,6 +287,7 @@ fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Uni
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 525.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
+                    OutlinedTextField(date, { date = it }, label = { Text("Food date (YYYY-MM-DD)") }, isError = currentDate == null)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(quantity, { quantity = it }, Modifier.weight(1f), label = { Text("Quantity") },
                             isError = currentQuantity == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
@@ -302,12 +314,12 @@ fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Uni
                         OutlinedTextField(
                             raw, { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
                             label = { Text("${nutrient.label} (${nutrient.unit.symbol})") },
-                            isError = (nutrient.core || raw.isNotBlank()) && raw.nonNegative() == null,
+                            isError = (nutrient in NutrientCatalog.required || raw.isNotBlank()) && raw.nonNegative() == null,
                             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         )
                     }
                     TextButton(onClick = { showExtras = !showExtras }) { Text(if (showExtras) "Hide extra nutrients" else "More nutrients") }
-                    TextButton(onClick = onRemove) { Text("Remove item", color = MaterialTheme.colorScheme.error) }
+                    if (onRemove != null) TextButton(onClick = onRemove) { Text("Remove item", color = MaterialTheme.colorScheme.error) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton(enabled = valid, onClick = {
@@ -315,13 +327,14 @@ fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Uni
                         val result = scaleValues(item.allValues(), fields.mapNotNull { (key, value) ->
                             value?.let { key to it }
                         }.toMap(), item.quantity, newQuantity, scale)
-                        val newTime = if (time == initialTime) item.eatenAt.atOffset(item.eatenAtOffset) else
-                            EntryTime.resolve(LocalDate.parse(row.date), currentTime, meal, Instant.now(), zone).toOffsetDateTime()
-                        onSave(row.withItem(item.copy(
+                        val newDate = requireNotNull(currentDate)
+                        val newTime = if (time == initialTime && date == row.date) item.eatenAt.atOffset(item.eatenAtOffset) else
+                            EntryTime.resolve(newDate, currentTime, meal, Instant.now(), zone).toOffsetDateTime()
+                        onSave(row.copy(date = newDate.toString()).withItem(item.copy(
                             name = name.trim(), quantity = newQuantity, unit = unit.trim(), mealType = meal,
                             eatenAt = newTime.toInstant(), eatenAtOffset = newTime.offset,
                             kcal = result.getValue("kcal"), proteinG = result.getValue("protein_g"),
-                            carbsG = result.getValue("carbs_g"), fatG = result.getValue("fat_g"), fiberG = result.getValue("fiber_g"),
+                            carbsG = result.getValue("carbs_g"), fatG = result.getValue("fat_g"), fiberG = result["fiber_g"],
                             nutrients = result.filterKeys { NutrientCatalog[it]?.core == false },
                         )))
                     }) { Text("Apply") }

@@ -103,8 +103,8 @@ object NutritionRecordMapper {
             sameAmount(expected.fatG, stored.totalFat?.inGrams) &&
             sameAmount(expected.fiberG, stored.dietaryFiber?.inGrams)
 
-    private fun sameAmount(expected: Double, actual: Double?): Boolean =
-        actual != null && abs(expected - actual) <= 0.000001
+    private fun sameAmount(expected: Double?, actual: Double?): Boolean =
+        if (expected == null) actual == null else actual != null && abs(expected - actual) <= 0.000001
 
     fun mealType(m: MealType): Int = when (m) {
         MealType.BREAKFAST -> HcMealType.MEAL_TYPE_BREAKFAST

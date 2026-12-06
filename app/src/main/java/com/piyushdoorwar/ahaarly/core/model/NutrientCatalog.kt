@@ -88,6 +88,7 @@ object NutrientCatalog {
 
     val byKey: Map<String, Nutrient> = all.associateBy { it.key }
     val extras: List<Nutrient> = all.filterNot { it.core }
+    val required: List<Nutrient> = all.filter { it.core && it.key != "fiber_g" }
 
     operator fun get(key: String): Nutrient? = byKey[key]
 }

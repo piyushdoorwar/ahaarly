@@ -39,16 +39,18 @@ data class ClaudeReply(
 )
 
 class ClaudeService internal constructor(
-    loadTool: () -> String,
+    private val loadTool: (String) -> String,
     private val connect: (String) -> AnthropicClient,
 ) {
     constructor(context: Context) : this(
-        loadTool = { context.assets.open("propose_food_entries.json").bufferedReader().use { it.readText() } },
+        loadTool = { name -> context.assets.open("$name.json").bufferedReader().use { it.readText() } },
         connect = { AnthropicOkHttpClient.builder().apiKey(it).logLevel(LogLevel.OFF).build() },
     )
 
     private val mapper by lazy { jsonMapper() }
-    private val tool by lazy { mapper.readValue(RequestPlan.toolSchema(loadTool()), BetaToolUnion::class.java) }
+    private fun tool(name: String) = mapper.readValue(RequestPlan.toolSchema(loadTool(name)), BetaToolUnion::class.java)
+    private val logTools by lazy { listOf(tool(RequestPlan.PROPOSAL_TOOL), tool(RequestPlan.APP_ACTION_TOOL)) }
+    private val editorTools by lazy { listOf(tool(RequestPlan.MY_FOOD_TOOL)) }
 
     suspend fun models(key: String): List<ClaudeModel> = withContext(Dispatchers.IO) {
         val client = connect(key)
@@ -64,14 +66,23 @@ class ClaudeService internal constructor(
         settings: Settings,
         messages: List<JsonObjectMessage>,
         onText: (String) -> Unit = {},
+        system: JsonArray = RequestPlan.system(),
+    ): ClaudeReply = streamingReply(key, settings, messages, onText, system, logTools)
+
+    suspend fun foodReply(key: String, settings: Settings, messages: List<JsonObjectMessage>, onText: (String) -> Unit) =
+        streamingReply(key, settings, messages, onText, RequestPlan.foodEditorSystem(), editorTools)
+
+    private suspend fun streamingReply(
+        key: String, settings: Settings, messages: List<JsonObjectMessage>, onText: (String) -> Unit,
+        system: JsonArray, tools: List<BetaToolUnion>,
     ): ClaudeReply =
         withContext(Dispatchers.IO) {
             val params = MessageCreateParams.builder()
                 .model(settings.chatModel)
                 .maxTokens(16000)
-                .tools(listOf(tool))
+                .tools(tools)
                 .toolChoice(BetaToolChoiceAuto.builder().disableParallelToolUse(true).build())
-                .systemOfBetaTextBlockParams(RequestPlan.system().map {
+                .systemOfBetaTextBlockParams(system.map {
                     mapper.readValue(it.toString(), BetaTextBlockParam::class.java)
                 })
                 .messages(messages.map { mapper.readValue(it.json, BetaMessageParam::class.java) })

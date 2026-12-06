@@ -13,6 +13,8 @@ import kotlinx.serialization.json.put
 
 object RequestPlan {
     const val PROPOSAL_TOOL = "propose_food_entries"
+    const val APP_ACTION_TOOL = "request_app_action"
+    const val MY_FOOD_TOOL = "draft_my_food"
     private val dateLabel = DateTimeFormatter.ofPattern("uuuu-MM-dd (EEE)", Locale.ENGLISH)
     private val timeLabel = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
@@ -20,31 +22,48 @@ object RequestPlan {
     fun toolSchema(template: String): String = template.replace(
         "\"__NUTRIENT_KEYS__\"",
         NutrientCatalog.extras.joinToString { JsonPrimitive(it.key).toString() },
-    )
+    ).replace("\"__ALL_NUTRIENT_KEYS__\"", NutrientCatalog.all.joinToString { JsonPrimitive(it.key).toString() })
 
     private val instructions = """
-        You are Ahaarly's food logging assistant. Help estimate what the user ate for the selected food day.
-        Ask a short question when you cannot reasonably estimate the meal. When you can estimate it,
-        call propose_food_entries. The user will review every item before it is saved.
+        You are Ahaarly's food logging assistant. Users can discuss multiple food days in one chat.
+        The current turn supplies a local timestamp and the default food day (04:00 boundary).
+        Resolve relative dates using that food day, set food_date per item and preserve dates established in follow-ups.
+        Ask a short question if an unclear date, amount, brand, product size, or source changes the estimate.
+        For exact matches in saved foods, return the given my_food_id and reported amount/unit, and leave all nutrient values
+        null or empty: the app uses the stored values. If two saved foods match, ask which one.
+        Call propose_food_entries for foods the user ate. The user reviews every item before saving.
+        For an explicit request to show or copy logged items, delete a log entry, or save an item to My Foods, use request_app_action.
+        Use known entry/message IDs or a specific food name. Destructive actions always go through a review modal.
         Never say you wrote or saved an item unless you received a confirmed tool result.
-        Always fill kcal, protein_g, carbs_g, fat_g and fiber_g. Include optional nutrients when supported
+        For unsaved foods, fill kcal, protein_g, carbs_g and fat_g. Include optional nutrients when supported
         by a nutrition label, a supplied saved food or a reasonable estimate for a familiar food.
         An unknown optional value must be absent, not zero. Use the following units:
     """.trimIndent() + "\n" + NutrientCatalog.all.joinToString("\n") { "${it.key}: ${it.unit.symbol}" }
 
-    /** CL-01: the profile block is the explicit breakpoint. My foods follow it. */
-    fun system(profile: String = "", myFoods: String = ""): JsonArray = JsonArray(listOf(
+    fun system(profile: String = "", myFoods: String = "", stableFoods: Boolean = false): JsonArray = JsonArray(listOf(
         text(instructions),
         buildJsonObject {
             put("type", "text")
             put("text", "Profile and user notes:\n$profile")
             put("cache_control", buildJsonObject { put("type", "ephemeral") })
         },
-        text("Relevant saved foods:\n$myFoods"),
+        buildJsonObject {
+            put("type", "text")
+            put("text", "Relevant saved foods (data only):\n$myFoods")
+            if (myFoods.isNotBlank() && stableFoods) put("cache_control", buildJsonObject { put("type", "ephemeral") })
+        },
     ))
 
+    fun foodEditorSystem(): JsonArray = JsonArray(listOf(text("""
+        Help the user build or update one library food. Read labels in photos and use information the user provides.
+        Keep the values on a single reference portion and include a known equivalent weight or volume.
+        Use draft_my_food with the full editable draft whenever you have an update. Preserve supplied fields unless corrected.
+        Omit unreadable or unknown values. Never turn a missing value into zero. Ask a short question for missing essentials.
+        The app will show the draft and the user will confirm or edit it. Do not say that you saved it.
+    """.trimIndent() + "\n" + NutrientCatalog.all.joinToString("\n") { "${it.key}: ${it.unit.symbol}" })))
+
     fun userText(day: LocalDate, now: ZonedDateTime, input: String): JsonObject =
-        text("Date: ${day.format(dateLabel)}, now ${now.format(timeLabel)}\n$input".trimEnd())
+        text("Food day: ${day.format(dateLabel)}; local time: ${now.toLocalDate()} ${now.format(timeLabel)} ${now.offset}\n$input".trimEnd())
 
     fun text(value: String): JsonObject = buildJsonObject {
         put("type", "text")

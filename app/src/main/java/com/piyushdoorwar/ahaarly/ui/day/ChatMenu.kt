@@ -1,0 +1,127 @@
+package com.piyushdoorwar.ahaarly.ui.day
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.data.db.Conversation
+import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlinx.coroutines.flow.flowOf
+
+@Composable
+internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, openFoodLog: () -> Unit) {
+    val chats by vm.conversations.collectAsStateWithLifecycle()
+    val selected by vm.selected.collectAsStateWithLifecycle()
+    val today by vm.today.collectAsStateWithLifecycle()
+    val action by vm.action.collectAsStateWithLifecycle()
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var renaming by remember { mutableStateOf<Conversation?>(null) }
+    val colors = LocalAhaarlyColors.current
+    val searchFlow = remember(query) { if (query.isBlank()) flowOf(emptyList()) else vm.search(query.trim()) }
+    val hits by searchFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+
+    Column(Modifier.padding(vertical = 12.dp)) {
+        MenuButton("New chat", R.drawable.ic_attach, !action.busy) { vm.newChat(); close() }
+        MenuButton("Today's chat", R.drawable.ic_calendar, !action.busy) { vm.openToday(); close() }
+        MenuButton("Search chats", R.drawable.ic_search, true) { searching = !searching; if (!searching) query = "" }
+        MenuButton("Food log", R.drawable.ic_plate, !action.busy) { close(); openFoodLog() }
+        if (searching) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            label = { Text("Search titles and messages") }, singleLine = true)
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.border)
+        val filtering = searching && query.isNotBlank()
+        val shownChats = if (filtering) chats.filter { it.title.contains(query.trim(), ignoreCase = true) } else chats
+        LazyColumn {
+            items(shownChats, key = { it.id }) { chat ->
+                val day = chat.daily_date?.let(LocalDate::parse)
+                val actual = Instant.ofEpochMilli(chat.created_at).atZone(ZoneId.systemDefault()).toLocalDate()
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.weight(1f).clickable(enabled = !action.busy) { vm.openChat(chat.id); close() }
+                            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(if (day == null) R.drawable.ic_chat else R.drawable.ic_calendar),
+                                null, Modifier.size(if (day == null) 22.dp else 32.dp), tint = colors.accent)
+                            if (day != null) Text(day.dayOfMonth.toString(), Modifier.padding(top = 4.dp),
+                                style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(chat.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                color = if (selected.id == chat.id) colors.accent else colors.ink)
+                            val date = day ?: actual
+                            Text(if (date == today) "Today · ${date.format(dateFormatter)}" else date.format(dateFormatter),
+                                style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                        }
+                    }
+                    HeaderIcon(R.drawable.ic_edit, "Rename ${chat.title}") { renaming = chat }
+                }
+            }
+            if (filtering) {
+                items(hits, key = { it.message_id }) { hit ->
+                    val from = (hit.excerpt.indexOf(query.trim(), ignoreCase = true) - 28).coerceAtLeast(0)
+                    Column(Modifier.fillMaxWidth().clickable(enabled = !action.busy) {
+                        vm.openChat(hit.chat_id, hit.message_id)
+                        close()
+                    }.padding(14.dp)) {
+                        Text(hit.title, style = MaterialTheme.typography.titleSmall)
+                        Text(hit.excerpt.drop(from).take(140), color = colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (shownChats.isEmpty() && hits.isEmpty()) item {
+                    Text("No matching chats.", Modifier.padding(14.dp), color = colors.muted)
+                }
+            }
+        }
+    }
+    renaming?.let { chat ->
+        var name by remember(chat.id) { mutableStateOf(chat.title) }
+        AlertDialog(onDismissRequest = { renaming = null }, title = { Text("Rename chat") },
+            text = { OutlinedTextField(name, { name = it }, label = { Text("Title") }, singleLine = true) },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.rename(chat.id, name); renaming = null }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } })
+    }
+}
+
+@Composable
+private fun MenuButton(label: String, icon: Int, enabled: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(icon), null, Modifier.size(22.dp))
+            Text(label)
+        }
+    }
+}

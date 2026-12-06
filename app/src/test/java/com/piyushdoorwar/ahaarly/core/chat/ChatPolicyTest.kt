@@ -33,6 +33,13 @@ class ChatPolicyTest {
         assertEquals(compiled, RequestPlan.toolSchema(template))
     }
 
+    @Test fun `a stable saved food catalog is included in the cache prefix`() {
+        val stable = RequestPlan.system(myFoods = "saved-id", stableFoods = true)
+        val variable = RequestPlan.system(myFoods = "saved-id", stableFoods = false)
+        assertTrue("cache_control" in stable[2].jsonObject)
+        assertFalse("cache_control" in variable[2].jsonObject)
+    }
+
     @Test fun `DC-11 downscales the long edge without enlarging small images`() {
         assertEquals(1568 to 882, PhotoPolicy.dimensions(4000, 2250))
         assertEquals(300 to 1568, PhotoPolicy.dimensions(600, 3136))

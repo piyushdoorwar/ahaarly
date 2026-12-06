@@ -46,9 +46,12 @@ fun AppMark(size: Dp, filled: Boolean) {
 }
 
 @Composable
-fun HeaderIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+fun HeaderIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) = HeaderIcon(icon, label, Modifier, onClick)
+
+@Composable
+fun HeaderIcon(@DrawableRes icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
     val colors = LocalAhaarlyColors.current
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp).semantics { contentDescription = label }) {
+    IconButton(onClick = onClick, modifier = modifier.size(48.dp).semantics { contentDescription = label }) {
         Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(23.dp), tint = colors.ink)
     }
 }

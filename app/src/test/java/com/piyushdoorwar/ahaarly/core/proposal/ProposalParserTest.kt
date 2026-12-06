@@ -18,9 +18,9 @@ class ProposalParserTest {
 
     @Test fun `CL-06 rounds estimates and drops duplicate and unknown extras`() {
         val meal = ProposalParser.parse(sample).single()
-        assertEquals(349.0, meal.kcal, 0.0)
-        assertEquals(9.1, meal.protein, 0.0)
-        assertEquals(44.5, meal.carbs, 0.0)
+        assertEquals(349.0, requireNotNull(meal.kcal), 0.0)
+        assertEquals(9.1, requireNotNull(meal.protein), 0.0)
+        assertEquals(44.5, requireNotNull(meal.carbs), 0.0)
         assertEquals(mapOf("sodium" to 211.3), meal.extras)
         assertTrue(ProposalParser.parse("""{"items":[]}""").isEmpty())
     }
@@ -28,5 +28,17 @@ class ProposalParserTest {
     @Test fun `CL-06 rejects negative and nonfinite estimates`() {
         assertThrows(IllegalArgumentException::class.java) { ProposalParser.parse(sample.replace("348.51", "-1")) }
         assertThrows(IllegalArgumentException::class.java) { ProposalParser.parse(sample.replace("348.51", "1e999")) }
+    }
+
+    @Test fun `a saved food carries its reference and date without estimated macros`() {
+        val row = ProposalParser.parse("""
+            {"items":[{"name":"Saved bowl","quantity":170,"unit":"g","meal_type":"lunch",
+             "kcal":null,"protein_g":null,"carbs_g":null,"fat_g":null,"fiber_g":null,"extra_nutrients":[],
+             "confidence":"high","my_food_id":"saved-1","food_date":"2026-01-01"}]}
+        """.trimIndent()).single()
+        assertEquals("saved-1", row.myFoodId)
+        assertEquals("2026-01-01", row.foodDate.toString())
+        assertEquals(null, row.kcal)
+        assertEquals(null, row.fibre)
     }
 }

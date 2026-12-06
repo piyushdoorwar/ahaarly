@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,6 +27,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -47,10 +52,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
+import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
@@ -62,10 +69,12 @@ import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun DayScreen(
@@ -73,127 +82,140 @@ fun DayScreen(
     updates: UpdateViewModel,
     openSettings: () -> Unit,
     openAiSetup: () -> Unit,
+    openFoods: () -> Unit,
+    openFoodLog: () -> Unit,
     openIntent: (Intent) -> Unit,
     retentionDays: Int,
     needsApiKey: Boolean,
 ) {
-    val day by vm.day.collectAsStateWithLifecycle()
+    val chat by vm.selected.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
-    val content by vm.content.collectAsStateWithLifecycle()
-    val otherNutrition by vm.otherNutrition.collectAsStateWithLifecycle()
-    LifecycleResumeEffect(day) {
-        vm.showDay(day)
-        onPauseOrDispose { vm.hideDay(day) }
+    LifecycleResumeEffect(today) {
+        vm.showDay(today)
+        onPauseOrDispose { vm.hideDay(today) }
     }
+    val content by vm.content.collectAsStateWithLifecycle()
+    val todayLog by remember(today) { vm.log(today) }.collectAsStateWithLifecycle(emptyList())
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
     val drafts by vm.drafts.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
     val updateState by updates.banner.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
-    val messages = content.messages.takeIf { content.day == day }.orEmpty()
-    val entries = content.entries.takeIf { content.day == day }.orEmpty()
+    val messages = content.messages.takeIf { content.chatId == chat.id }.orEmpty()
+    val entries = content.entries.takeIf { content.chatId == chat.id }.orEmpty()
     val byMessage = remember(entries) { entries.groupBy(FoodEntry::proposal_message_id) }
-    val logged = remember(entries) { entries.filter { it.status != "proposed" } }
+    val logged = remember(todayLog) { todayLog.filter(FoodEntry::isLogged) }
     val awaiting = messages.lastOrNull()?.awaiting_reply == true
-    val draft = drafts[day] ?: ChatDraft()
-    var reviewing by remember(day) { mutableStateOf<String?>(null) }
-    var editing by remember(day) { mutableStateOf<String?>(null) }
+    val draft = drafts[chat.id] ?: ChatDraft()
+    var reviewing by remember(chat.id) { mutableStateOf<String?>(null) }
+    var editing by remember(chat.id) { mutableStateOf<String?>(null) }
     val reviewRows = reviewing?.let { byMessage[it] }.orEmpty().filter { it.status == "proposed" }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        DayHeader(day, today, enabled = !action.busy, onSelect = vm::select, onSettings = openSettings)
-        UpdateBanner(
-            state = updateState,
-            onUpdate = updates::update,
-            onLater = updates::later,
-            onOpenPermission = { openIntent(updates.permissionSettingsIntent()) },
-            modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp),
-        )
-        if (logged.isNotEmpty()) DayTotals(
-            logged,
-            Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 9.dp),
-        )
-        val list = key(day) { rememberLazyListState() }
-        val showStatus = action.sending || action.error != null || awaiting
-        val latestMessage = messages.lastOrNull()
-        var seenMessageId by remember(day) { mutableStateOf<String?>(null) }
-        val wasAtBottom = !list.canScrollForward
-        LaunchedEffect(day, latestMessage?.id, showStatus, action.replyText) {
-            val sent = latestMessage?.role == "user" && latestMessage.id != seenMessageId
-            seenMessageId = latestMessage?.id
-            if ((!wasAtBottom && !sent) || (latestMessage == null && !showStatus)) return@LaunchedEffect
-            withFrameNanos { }
-            if (list.isScrollInProgress) return@LaunchedEffect
-            val layout = list.layoutInfo
-            val index = if (showStatus) layout.totalItemsCount - 1 else messages.lastIndex
-            if (index < 0 || index >= layout.totalItemsCount) return@LaunchedEffect
-            val target = layout.visibleItemsInfo.firstOrNull { it.index == index }
-            if (target == null) list.scrollToItem(index)
-            else {
-                val overflow = target.offset + target.size + layout.afterContentPadding - layout.viewportEndOffset
-                if (overflow > 0) list.scrollBy(overflow.toFloat())
-            }
+    ModalNavigationDrawer(drawerState = drawer, drawerContent = {
+        ModalDrawerSheet(drawerState = drawer) {
+            ChatMenu(vm, close = { scope.launch { drawer.close() } }, openFoodLog = openFoodLog)
         }
-        LazyColumn(
-            modifier = Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(),
-            state = list,
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            if (messages.isEmpty()) item {
-                val empty = if (!showStatus && otherNutrition.isEmpty()) Modifier.fillParentMaxHeight() else Modifier
-                ConversationPrompt(needsApiKey && !action.needsKey, openAiSetup, empty)
+    }) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            ChatHeader(today, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods, onSettings = openSettings)
+            UpdateBanner(
+                state = updateState,
+                onUpdate = updates::update,
+                onLater = updates::later,
+                onOpenPermission = { openIntent(updates.permissionSettingsIntent()) },
+                modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp),
+            )
+            if (logged.isNotEmpty()) DayTotals(
+                logged,
+                Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 9.dp),
+            )
+            val list = key(chat.id) { rememberLazyListState() }
+            val showStatus = action.sending || action.status != null || action.error != null || awaiting
+            val latestMessage = messages.lastOrNull()
+            var seenMessageId by remember(chat.id) { mutableStateOf<String?>(null) }
+            val wasAtBottom = !list.canScrollForward
+            LaunchedEffect(chat.id, chat.jump, messages.size) {
+                val target = chat.jump ?: return@LaunchedEffect
+                val index = messages.indexOfFirst { it.id == target }
+                if (index >= 0) {
+                    withFrameNanos { }
+                    list.scrollToItem(index)
+                    vm.clearJump()
+                }
             }
-            items(messages, key = { it.id }) { message ->
-                val proposal = byMessage[message.id].orEmpty().filter { it.status == "proposed" }
-                val saved = byMessage[message.id].orEmpty().filter { it.status != "proposed" }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (message.text != null || message.image_paths != null) {
-                        MessageBubble(message, retentionDays, vm.photos::file)
-                    } else if (proposal.isNotEmpty() || saved.isNotEmpty()) {
-                        val summary = (proposal + saved).joinToString("\n") { row ->
-                            "${row.name} · ${row.quantity} ${row.unit} · ${formatEnergy(row.kcal)} kcal" +
-                                " · ${row.protein_g} g protein · ${row.carbs_g} g carbs · ${row.fat_g} g fat"
+            LaunchedEffect(chat.id, latestMessage?.id, showStatus, action.replyText) {
+                if (chat.jump != null) return@LaunchedEffect
+                val sent = latestMessage?.role == "user" && latestMessage.id != seenMessageId
+                seenMessageId = latestMessage?.id
+                if ((!wasAtBottom && !sent) || (latestMessage == null && !showStatus)) return@LaunchedEffect
+                withFrameNanos { }
+                if (list.isScrollInProgress) return@LaunchedEffect
+                val layout = list.layoutInfo
+                val index = if (showStatus) layout.totalItemsCount - 1 else messages.lastIndex
+                if (index < 0 || index >= layout.totalItemsCount) return@LaunchedEffect
+                val target = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                if (target == null) list.scrollToItem(index)
+                else {
+                    val overflow = target.offset + target.size + layout.afterContentPadding - layout.viewportEndOffset
+                    if (overflow > 0) list.scrollBy(overflow.toFloat())
+                }
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(),
+                state = list,
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                if (messages.isEmpty()) item {
+                    val empty = if (!showStatus) Modifier.fillParentMaxHeight() else Modifier
+                    ConversationPrompt(needsApiKey && !action.needsKey, openAiSetup, empty, freshDaily = chat.daily == today)
+                }
+                itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
+                    val proposal = byMessage[message.id].orEmpty().filter { it.status == "proposed" }
+                    val saved = byMessage[message.id].orEmpty().filter(FoodEntry::isLogged)
+                    val messageActions = content.actions.filter { it.message_id == message.id }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val date = DayBoundary.dayOf(Instant.ofEpochMilli(message.created_at), ZoneId.systemDefault())
+                        val prior = messages.getOrNull(index - 1)?.let {
+                            DayBoundary.dayOf(Instant.ofEpochMilli(it.created_at), ZoneId.systemDefault())
                         }
-                        MessageMeta(message.created_at, summary)
-                    }
-                    if (proposal.isNotEmpty()) ProposalCard(
-                        rows = proposal, enabled = !action.busy,
-                        onEdit = { editing = it.id },
-                        onReview = { reviewing = message.id },
-                        onDiscard = { vm.discard(message.id) },
-                    )
-                    if (saved.isNotEmpty()) SavedProposal(
-                        saved, enabled = !action.busy, retry = vm::retrySync, openSettings = openSettings,
-                    )
-                }
-            }
-            if (otherNutrition.isNotEmpty()) {
-                item {
-                    HorizontalDivider(color = colors.border)
-                    Text("Also in Health Connect", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
-                    val energy = otherNutrition.mapNotNull(OtherNutrition::kcal)
-                    if (energy.isNotEmpty()) Text("${formatEnergy(energy.sum())} kcal from other apps",
-                        color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                }
-                items(otherNutrition, key = { "health-${it.id}" }) { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(row.name)
-                            Text("${row.source} · ${row.time.format(DateTimeFormatter.ofPattern("HH:mm"))}",
-                                color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                        if (date != prior) Text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
+                            color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                        if (message.text != null || message.image_paths != null) {
+                            MessageBubble(message, retentionDays, vm.photos::file)
+                        } else if (proposal.isNotEmpty() || saved.isNotEmpty()) {
+                            val summary = (proposal + saved).joinToString("\n") { row ->
+                                "${row.name} · ${row.quantity} ${row.unit} · ${formatEnergy(row.kcal)} kcal" +
+                                    " · ${row.protein_g} g protein · ${row.carbs_g} g carbs · ${row.fat_g} g fat"
+                            }
+                            MessageMeta(message.created_at, summary)
+                        } else if (messageActions.isNotEmpty()) {
+                            MessageMeta(message.created_at, null)
                         }
-                        row.kcal?.let { Text("${formatEnergy(it)} kcal") }
+                        if (proposal.isNotEmpty()) ProposalCard(
+                            rows = proposal, enabled = !action.busy,
+                            onEdit = { editing = it.id },
+                            onReview = { reviewing = message.id },
+                            onDiscard = { vm.discard(message.id) },
+                        )
+                        if (saved.isNotEmpty()) SavedProposal(
+                            saved, enabled = !action.busy, retry = { vm.retrySync(saved) }, openSettings = openSettings,
+                        )
+                        messageActions.forEach { row ->
+                            ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy)
+                        }
                     }
                 }
+                if (showStatus) item {
+                    ChatStatus(action, awaiting, openAiSetup, onRetry = { vm.send(retry = true) })
+                }
             }
-            if (showStatus) item {
-                ChatStatus(action, awaiting, openAiSetup, onRetry = { vm.send(retry = true) })
-            }
+            ChatComposer(
+                draft = draft, enabled = !action.busy && !awaiting, vm = vm, draftId = chat.id,
+                modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),
+            )
         }
-        ChatComposer(
-            draft = draft, enabled = !action.busy && !awaiting, vm = vm, day = day,
-            modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),
-        )
     }
     if (reviewRows.isNotEmpty()) ReviewSheet(
         rows = reviewRows,
@@ -215,24 +237,33 @@ fun DayScreen(
     }
 }
 
+@Composable
+private fun ChatHeader(today: LocalDate, onMenu: () -> Unit, onFoods: () -> Unit, onSettings: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    Box(
+        Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        HeaderIcon(R.drawable.ic_menu, "Chat menu", Modifier.align(Alignment.CenterStart), onMenu)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Ahaarly", style = MaterialTheme.typography.titleLarge)
+            Text(today.format(DateTimeFormatter.ofPattern("EEE, d MMM")), style = MaterialTheme.typography.labelSmall, color = colors.muted)
+        }
+        Row(Modifier.align(Alignment.CenterEnd)) {
+            HeaderIcon(R.drawable.ic_list, "My Foods", onFoods)
+            HeaderIcon(R.drawable.ic_settings, "Settings", onSettings)
+        }
+    }
+    HorizontalDivider(color = colors.border)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DayHeader(
-    day: LocalDate, today: LocalDate, enabled: Boolean, onSelect: (LocalDate) -> Unit, onSettings: () -> Unit,
-) {
+internal fun FoodDatePicker(day: LocalDate, today: LocalDate, enabled: Boolean, onSelect: (LocalDate) -> Unit) {
     var picker by rememberSaveable { mutableStateOf(false) }
     val colors = LocalAhaarlyColors.current
     val dateLabel = day.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH))
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(
-            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppMark(size = 34.dp, filled = true)
-            Text("Ahaarly", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            HeaderIcon(R.drawable.ic_settings, "Settings", onSettings)
-        }
+    Column {
         Row(
             Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -290,7 +321,7 @@ private fun DayHeader(
 private fun pickerDay(utc: Long): LocalDate = Instant.ofEpochMilli(utc).atOffset(ZoneOffset.UTC).toLocalDate()
 
 @Composable
-private fun ConversationPrompt(needsApiKey: Boolean, openAiSetup: () -> Unit, modifier: Modifier = Modifier) {
+private fun ConversationPrompt(needsApiKey: Boolean, openAiSetup: () -> Unit, modifier: Modifier = Modifier, freshDaily: Boolean = false) {
     val colors = LocalAhaarlyColors.current
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(
@@ -300,7 +331,7 @@ private fun ConversationPrompt(needsApiKey: Boolean, openAiSetup: () -> Unit, mo
         ) {
             AppMark(size = 60.dp, filled = false)
             Text("What did you eat?", textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
-            Text("Describe a meal or add a photo.", textAlign = TextAlign.Center, color = colors.muted)
+            Text(if (freshDaily) "New day, new chat. Tell me what you ate." else "Describe a meal or add a photo.", textAlign = TextAlign.Center, color = colors.muted)
             if (needsApiKey) {
                 TextButton(onClick = openAiSetup) { Text("Set up API key") }
             }
@@ -309,7 +340,7 @@ private fun ConversationPrompt(needsApiKey: Boolean, openAiSetup: () -> Unit, mo
 }
 
 @Composable
-private fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (String) -> File) {
+internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (String) -> File) {
     val colors = LocalAhaarlyColors.current
     if (message.role == "user") {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
@@ -345,7 +376,7 @@ private fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (
 }
 
 @Composable
-private fun MessageMeta(at: Long, text: String?) {
+internal fun MessageMeta(at: Long, text: String?) {
     val context = LocalContext.current
     val colors = LocalAhaarlyColors.current
     val time = DateFormat.getTimeFormat(context).format(Date(at))
@@ -363,17 +394,17 @@ private fun MessageMeta(at: Long, text: String?) {
 }
 
 @Composable
-private fun ChatStatus(action: ChatAction, awaiting: Boolean, openAiSetup: () -> Unit, onRetry: () -> Unit) {
+internal fun ChatStatus(action: ChatAction, awaiting: Boolean, openAiSetup: () -> Unit, onRetry: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (action.sending && action.replyText.isNotEmpty()) {
             ChatMarkdown(action.replyText)
-        } else if (action.sending) Row(
+        } else if (action.sending || action.status != null) Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Text("Working on your request…", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+            Text(action.status ?: "Working on your request…", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
         } else {
             val error = action.error ?: if (awaiting) "This message is waiting for a reply." else null
             error?.let { Text(it, color = colors.body, style = MaterialTheme.typography.bodyMedium) }

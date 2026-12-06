@@ -16,6 +16,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.piyushdoorwar.ahaarly.ui.day.DayScreen
 import com.piyushdoorwar.ahaarly.ui.day.DayViewModel
+import com.piyushdoorwar.ahaarly.ui.day.FoodLogScreen
+import com.piyushdoorwar.ahaarly.ui.foods.FoodEditorChatScreen
+import com.piyushdoorwar.ahaarly.ui.foods.MyFoodsScreen
+import com.piyushdoorwar.ahaarly.ui.foods.MyFoodsViewModel
 import com.piyushdoorwar.ahaarly.ui.privacy.PrivacyActivity
 import com.piyushdoorwar.ahaarly.ui.settings.AiSetupScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsScreen
@@ -30,6 +34,7 @@ class MainActivity : ComponentActivity() {
     private val updates: UpdateViewModel by viewModels()
     private val day: DayViewModel by viewModels()
     private val settings: SettingsViewModel by viewModels()
+    private val foods: MyFoodsViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,10 +58,22 @@ class MainActivity : ComponentActivity() {
                             day, updates,
                             openSettings = { nav.navigate("settings") },
                             openAiSetup = { nav.navigate("ai_setup") },
+                            openFoods = { nav.navigate("my_foods") },
+                            openFoodLog = { nav.navigate("food_log") },
                             openIntent = ::startActivity,
                             retentionDays = preferences?.photoDays ?: 30,
                             needsApiKey = !key.busy && key.ending == null,
                         )
+                    }
+                    composable("food_log") { FoodLogScreen(day) { nav.popBackStack() } }
+                    composable("my_foods") {
+                        MyFoodsScreen(foods, { nav.popBackStack() }) { ref ->
+                            foods.start(ref)
+                            nav.navigate("food_editor_chat")
+                        }
+                    }
+                    composable("food_editor_chat") {
+                        FoodEditorChatScreen(foods, { nav.popBackStack() }, { nav.navigate("ai_setup") })
                     }
                     composable("settings") {
                         SettingsScreen(

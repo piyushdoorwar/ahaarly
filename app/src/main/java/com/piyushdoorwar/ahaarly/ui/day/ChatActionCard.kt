@@ -1,0 +1,132 @@
+package com.piyushdoorwar.ahaarly.ui.day
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
+import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
+import com.piyushdoorwar.ahaarly.data.db.FoodEntry
+import com.piyushdoorwar.ahaarly.data.db.asMyFood
+import com.piyushdoorwar.ahaarly.data.db.isLogged
+import com.piyushdoorwar.ahaarly.data.db.summary
+import com.piyushdoorwar.ahaarly.ui.foods.MyFoodEditor
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+
+@Composable
+internal fun ChatActionCard(row: ChatActionRow, vm: DayViewModel, latest: Boolean, busy: Boolean) {
+    val details = remember(row.payload) { Json.decodeFromString<ActionDetails>(row.payload) }
+    val colors = LocalAhaarlyColors.current
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+    var choose by remember(row.id) { mutableStateOf(false) }
+    var review by remember(row.id) { mutableStateOf<FoodEntry?>(null) }
+    var issue by remember(row.id) { mutableStateOf<String?>(null) }
+
+    val copy = row.type.startsWith("copy_")
+    val canReview = row.type in setOf("save_food", "suggest_food", "delete_entry")
+    val open = row.state in setOf("ready", "offered")
+
+    suspend fun handleCopy(id: String? = null) {
+        val text = vm.claimCopy(row, id)
+        if (text != null) clipboard.setPrimaryClip(ClipData.newPlainText("Ahaarly",
+            if (row.type == "copy_message") readableMarkdown(text) else text))
+        else issue = "This item is unavailable to copy."
+    }
+
+    suspend fun select(id: String) {
+        if (details.targets.none { it.id == id }) return
+        if (copy) handleCopy(id)
+        else {
+            val entry = vm.entry(id)
+            review = entry?.takeIf {
+                it.isLogged() || (row.type == "save_food" && it.status == "proposed") ||
+                    (row.type == "delete_entry" && it.status == "pending_delete")
+            }
+            if (review == null) issue = "This item is no longer available."
+        }
+    }
+
+    suspend fun openReview() {
+        val only = details.targets.singleOrNull()
+        if (copy && details.text != null) handleCopy()
+        else if (only != null) select(only.id)
+        else if (details.targets.isNotEmpty()) choose = true
+    }
+
+    LaunchedEffect(row.id, latest) {
+        if (!latest || row.state != "ready") return@LaunchedEffect
+        val automaticCopy = copy && details.explicitCopy && (details.text != null || details.targets.size == 1)
+        if (automaticCopy) openReview()
+        else if (canReview && vm.offerAction(row)) openReview()
+        else if (row.type == "show_log") vm.markLogShown(row)
+    }
+
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
+        border = BorderStroke(1.dp, colors.border)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(details.title, style = MaterialTheme.typography.titleSmall)
+            details.text?.let { Text(it, color = colors.body) }
+            if (row.state == "confirmed") Text(when {
+                copy -> "Copied"
+                row.type == "delete_entry" -> "Removed from the food log and Health Connect"
+                else -> "Saved to My Foods"
+            }, color = colors.accent)
+            if (row.state == "dismissed") Text("Dismissed", color = colors.muted)
+            issue?.let { Text(it, color = colors.warning) }
+            if (open && (copy || canReview)) TextButton(enabled = !busy, onClick = { scope.launch { openReview() } }) {
+                Text(if (copy) "Copy" else "Review")
+            }
+        }
+    }
+
+    fun dismiss() {
+        review = null
+        choose = false
+        vm.dismissAction(row.id)
+    }
+    if (choose && open) AlertDialog(onDismissRequest = ::dismiss, title = { Text("Which entry?") },
+        text = { Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) { details.targets.forEach { target ->
+            TextButton(onClick = { choose = false; scope.launch { select(target.id) } }) { Text(target.label) }
+        } } }, confirmButton = { TextButton(onClick = ::dismiss) { Text("Cancel") } })
+    review?.takeIf { open }?.let { entry ->
+        if (row.type == "delete_entry") DeleteLogDialog(entry, ::dismiss) {
+            review = null
+            vm.removeLogged(entry, row.id)
+        } else MyFoodEditor(entry.asMyFood(), onDismiss = ::dismiss, onSave = {
+            review = null
+            vm.saveActionFood(row.id, it)
+        })
+    }
+}
+
+@Composable
+internal fun DeleteLogDialog(entry: FoodEntry, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Remove this entry?") },
+        text = { Text("${entry.summary()} · ${entry.date}\n\nThis removes the entry from the food log and Health Connect.") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Remove entry") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+}

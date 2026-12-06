@@ -1,0 +1,121 @@
+package com.piyushdoorwar.ahaarly.data.db
+
+import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
+import com.piyushdoorwar.ahaarly.core.chat.EntryTarget
+import com.piyushdoorwar.ahaarly.core.chat.RequestedAction
+import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.core.model.folded
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+import kotlinx.serialization.json.Json
+
+class ChatActions(private val dao: DayDao) {
+    suspend fun resolve(request: RequestedAction, history: List<ChatMessage>, messageId: String, foodDay: LocalDate): ChatActionRow {
+        val date = request.date?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: foodDay
+        val explicitCopy = Regex("(?:^|\\b(?:please|can you|could you|would you)\\s+)copy\\b|\\bto copy\\s*[.!?]*$", RegexOption.IGNORE_CASE)
+            .containsMatchIn(history.lastOrNull()?.text.orEmpty().trim())
+        val dateInvalid = date > foodDay || (request.date != null && date.toString() != request.date)
+        val details = if (dateInvalid) null else when (request.type) {
+            "show_log", "copy_log" -> {
+                val entries = dao.entries(date.toString()).filter(FoodEntry::isLogged)
+                ActionDetails("Food log · $date", summarizeLog(entries), date.toString(), explicitCopy = explicitCopy)
+            }
+            "copy_message" -> {
+                val earlier = history.dropLast(1)
+                val query = folded(request.query.orEmpty())
+                val input = folded(history.lastOrNull()?.text.orEmpty())
+                val ownMessage = Regex("\\b(?:what i (?:sent|said|wrote)|my (?:last )?message)\\b").containsMatchIn(input)
+                val message = when {
+                    request.message_id != null -> earlier.firstOrNull { it.id == request.message_id }
+                    query.isNotEmpty() -> earlier.filter { folded(it.text.orEmpty()).contains(query) }.singleOrNull()
+                    ownMessage -> earlier.lastOrNull { it.role == "user" }
+                    else -> earlier.lastOrNull { it.role == "assistant" }
+                }
+                val body = message?.text ?: message?.let { dao.proposalEntries(it.id).joinToString("\n\n", transform = FoodEntry::copyText) }
+                body?.takeIf(String::isNotBlank)?.let { ActionDetails("Copy message", it, explicitCopy = explicitCopy) }
+            }
+            "copy_entry", "delete_entry", "save_food" -> resolveEntry(request, history, date, explicitCopy)
+            else -> null
+        }
+        return if (details == null) {
+            ChatActionRow(messageId, messageId, "unresolved",
+                Json.encodeToString(ActionDetails("Which item did you mean?", "Specify the food, date or meal and try again.")), "unavailable")
+        } else {
+            ChatActionRow(messageId, messageId, request.type, Json.encodeToString(details))
+        }
+    }
+
+    private suspend fun resolveEntry(
+        request: RequestedAction, history: List<ChatMessage>, date: LocalDate, explicitCopy: Boolean,
+    ): ActionDetails? {
+        val fromChat = history.asReversed().filter { it.role == "assistant" }.take(4)
+            .map { dao.proposalEntries(it.id) }
+        val allowProposal = request.type == "save_food"
+        val candidates = (dao.entries(date.toString()) + fromChat.flatten().filter {
+            request.date == null || it.date == date.toString()
+        }).distinctBy { it.id }.filter { it.isLogged() || (allowProposal && it.status == "proposed") }
+        val query = folded(request.query.orEmpty())
+        val chosen = when {
+            request.entry_id != null -> candidates.filter { it.id == request.entry_id }
+            query.isNotBlank() -> candidates.filter { folded("${it.name} ${it.brand.orEmpty()} ${it.product_size.orEmpty()}").contains(query) }
+            else -> {
+                val last = fromChat.firstOrNull { rows -> rows.any { row -> candidates.any { it.id == row.id } } }.orEmpty()
+                val latest = last.filter { row -> candidates.any { it.id == row.id } }
+                latest.ifEmpty { candidates }
+            }
+        }
+        if (chosen.isEmpty()) return null
+        val title = when (request.type) {
+            "save_food" -> "Save to My Foods"
+            "delete_entry" -> "Remove from food log and Health Connect"
+            else -> "Copy food entry"
+        }
+        return ActionDetails(title,
+            text = if (request.type == "copy_entry") chosen.singleOrNull()?.copyText() else null,
+            targets = chosen.map {
+                val time = Instant.ofEpochMilli(it.eaten_at).atOffset(ZoneOffset.ofTotalSeconds(it.eaten_at_offset)).format(clock)
+                EntryTarget(it.id, "${it.foodItem().recordName} · ${it.date} $time · ${it.meal_type}")
+            },
+            explicitCopy = explicitCopy)
+    }
+
+    suspend fun suggest(chatId: String, entry: FoodEntry, existing: List<StoredFood>) {
+        if (entry.source == "my_food" || entry.proposal_message_id == null || entry.asMyFood().issues().isNotEmpty()) return
+        val food = entry.asMyFood()
+        if (existing.any { folded(Json.decodeFromString<com.piyushdoorwar.ahaarly.core.model.MyFood>(it.data).label) == folded(food.label) }) return
+        if (entry.brand.isNullOrBlank() && dao.recentMatches(entry.name).size < 2) return
+        val id = "suggest:" + UUID.nameUUIDFromBytes("$chatId/${folded(food.label)}".encodeToByteArray())
+        dao.insertAction(ChatActionRow(id, entry.proposal_message_id, "suggest_food",
+            Json.encodeToString(ActionDetails("Save ${entry.name} to My Foods?",
+                targets = listOf(EntryTarget(entry.id, entry.foodItem().recordName)))), "offered"))
+    }
+}
+
+private val clock = DateTimeFormatter.ofPattern("HH:mm")
+
+fun FoodEntry.isLogged() = status in setOf("confirmed", "sync_failed", "synced")
+
+fun FoodEntry.summary(): String =
+    "${foodItem().recordName} · ${displayAmount(quantity)} $unit · ${displayAmount(kcal)} kcal"
+
+fun FoodEntry.copyText(): String {
+    val values = foodItem().allValues()
+    return buildString {
+        append(summary()).append(" · ").append(date).append(" · ").append(meal_type)
+        NutrientCatalog.all.filter { it.key != "kcal" }.forEach { nutrient ->
+            values[nutrient.key]?.let { append("\n${nutrient.label}: ${displayAmount(it)} ${nutrient.unit.symbol}") }
+        }
+    }
+}
+
+private fun summarizeLog(entries: List<FoodEntry>): String {
+    if (entries.isEmpty()) return "No foods logged for this day."
+    val totals = "Total: ${displayAmount(entries.sumOf { it.kcal })} kcal, " +
+        "${displayAmount(entries.sumOf { it.protein_g })} g protein, " +
+        "${displayAmount(entries.sumOf { it.carbs_g })} g carbs, ${displayAmount(entries.sumOf { it.fat_g })} g fat"
+    return entries.joinToString("\n") { it.summary() } + "\n\n" + totals
+}

@@ -18,6 +18,8 @@ class PhotoStore(private val context: Context) {
     private val images = File(context.filesDir, "images")
     private val drafts = File(context.cacheDir, "draft-photos")
     private val cameraDir = File(context.cacheDir, "camera")
+    // Staged attachments are in-memory drafts. A cold launch can clear orphaned staging files.
+    init { drafts.listFiles().orEmpty().forEach(File::delete) }
 
     fun cameraTarget(): Uri {
         cameraDir.mkdirs()

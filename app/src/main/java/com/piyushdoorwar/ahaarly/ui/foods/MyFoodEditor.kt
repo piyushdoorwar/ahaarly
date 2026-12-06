@@ -1,0 +1,96 @@
+package com.piyushdoorwar.ahaarly.ui.foods
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+
+@Composable
+fun MyFoodEditor(initial: MyFood, onDismiss: () -> Unit, onSave: (MyFood) -> Unit, title: String = "Save to My Foods") {
+    var name by remember(initial) { mutableStateOf(initial.name.orEmpty()) }
+    var brand by remember(initial) { mutableStateOf(initial.brand.orEmpty()) }
+    var size by remember(initial) { mutableStateOf(initial.size.orEmpty()) }
+    var aliases by remember(initial) { mutableStateOf(initial.aliases.joinToString(", ")) }
+    var portion by remember(initial) { mutableStateOf(initial.portion?.let(::displayAmount).orEmpty()) }
+    var unit by remember(initial) { mutableStateOf(initial.unit.orEmpty()) }
+    var equivalent by remember(initial) { mutableStateOf(initial.equivalent_amount?.let(::displayAmount).orEmpty()) }
+    var equivalentUnit by remember(initial) { mutableStateOf(initial.equivalent_unit.orEmpty()) }
+    var more by remember(initial) { mutableStateOf(false) }
+    val values = remember(initial) { mutableStateMapOf<String, String>().apply {
+        initial.nutrients.forEach { (key, value) -> put(key, displayAmount(value)) }
+    } }
+    val food = MyFood(name.optional(), brand.optional(), size.optional(), aliases.split(',').mapNotNull { it.optional() }.distinct(),
+        portion.number(), unit.optional(), equivalent.number(), equivalentUnit.optional(),
+        values.mapNotNull { (key, raw) -> raw.number()?.let { key to it } }.toMap())
+    val invalid = values.filter { (key, raw) ->
+        raw.isNotBlank() && raw.number()?.let { value -> NutrientCatalog[key]?.let { value in 0.0..it.max } } != true
+    }
+    val problems = (food.issues() + invalid.keys.map { NutrientCatalog[it]?.label ?: it } +
+        listOfNotNull("Equivalent weight or volume".takeIf { equivalent.isNotBlank() && equivalent.number() == null })).distinct()
+    val colors = LocalAhaarlyColors.current
+    val decimals = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    val fields = NutrientCatalog.all.filter { it in NutrientCatalog.required || it.key in initial.nutrients || more }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                Column(Modifier.weight(1f, fill = false).heightIn(max = 530.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (problems.isNotEmpty()) Text("Check: ${problems.joinToString(", ")}", color = colors.warning)
+                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Food name") }, singleLine = true)
+                    OutlinedTextField(brand, { brand = it }, Modifier.fillMaxWidth(), label = { Text("Brand") }, singleLine = true)
+                    OutlinedTextField(size, { size = it }, Modifier.fillMaxWidth(), label = { Text("Product size") }, singleLine = true)
+                    OutlinedTextField(aliases, { aliases = it }, Modifier.fillMaxWidth(), label = { Text("Aliases, separated by commas") })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(portion, { portion = it }, Modifier.weight(1f), label = { Text("Portion") }, keyboardOptions = decimals)
+                        OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Unit") }, singleLine = true)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(equivalent, { equivalent = it }, Modifier.weight(1f), label = { Text("Equivalent") }, keyboardOptions = decimals)
+                        OutlinedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), label = { Text("g or ml") }, singleLine = true)
+                    }
+                    Text("Nutrition per reference portion", style = MaterialTheme.typography.titleSmall)
+                    fields.forEach { nutrient ->
+                        OutlinedTextField(values[nutrient.key].orEmpty(), { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
+                            label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, keyboardOptions = decimals,
+                            singleLine = true, isError = nutrient.key in invalid)
+                    }
+                    TextButton(onClick = { more = !more }) { Text(if (more) "Show fewer fields" else "More nutrients") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton(enabled = problems.isEmpty(), onClick = { onSave(food) }) { Text("Save") }
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                }
+            }
+        }
+    }
+}
+
+internal fun String.number(): Double? = trim().replace(',', '.').toDoubleOrNull()?.takeIf(Double::isFinite)
+private fun String.optional(): String? = trim().takeIf(String::isNotBlank)

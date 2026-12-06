@@ -55,32 +55,31 @@ import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
-import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
 fun ChatComposer(
-    draft: ChatDraft, enabled: Boolean, vm: DayViewModel, day: LocalDate, modifier: Modifier = Modifier,
+    draft: ChatDraft, enabled: Boolean, vm: DraftActions, draftId: String, modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     var dictating by remember { mutableStateOf(false) }
     var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var attachmentDay by rememberSaveable { mutableStateOf(day.toString()) }
+    var attachmentDraft by rememberSaveable { mutableStateOf(draftId) }
     val colors = LocalAhaarlyColors.current
     val slots = PhotoPolicy.MAX_ATTACHMENTS - draft.photos.size
     val canSend = enabled && !dictating && (draft.text.isNotBlank() || draft.photos.isNotEmpty())
     val single = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) vm.attach(LocalDate.parse(attachmentDay), listOf(uri))
+        if (uri != null) vm.attach(attachmentDraft, listOf(uri))
     }
     val multiple = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoPolicy.MAX_ATTACHMENTS)) { uris ->
-        vm.attach(LocalDate.parse(attachmentDay), uris)
+        vm.attach(attachmentDraft, uris)
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         cameraUri?.toUri()?.let { uri ->
-            if (taken) vm.attach(LocalDate.parse(attachmentDay), listOf(uri), camera = true)
-            else vm.photos.deleteCameraTarget(uri)
+            if (taken) vm.attach(attachmentDraft, listOf(uri), camera = true)
+            else vm.deleteCameraTarget(uri)
         }
         cameraUri = null
     }
@@ -175,13 +174,13 @@ fun ChatComposer(
                             leadingIcon = { Icon(painterResource(R.drawable.ic_camera), null, tint = colors.accent) },
                             onClick = {
                                 menu = false
-                                attachmentDay = day.toString()
+                                attachmentDraft = draftId
                                 val uri = vm.prepareCamera() ?: return@DropdownMenuItem
                                 cameraUri = uri.toString()
                                 try {
                                     camera.launch(uri)
                                 } catch (_: ActivityNotFoundException) {
-                                    vm.photos.deleteCameraTarget(uri)
+                                    vm.deleteCameraTarget(uri)
                                     cameraUri = null
                                     vm.showError("No camera app is available.")
                                 }
@@ -192,7 +191,7 @@ fun ChatComposer(
                             leadingIcon = { Icon(painterResource(R.drawable.ic_photos), null, tint = colors.accent) },
                             onClick = {
                                 menu = false
-                                attachmentDay = day.toString()
+                                attachmentDraft = draftId
                                 if (slots == 1) {
                                     single.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                 } else if (slots > 1) {
@@ -202,9 +201,9 @@ fun ChatComposer(
                         )
                     }
                 }
-                key(day) {
+                key(draftId) {
                     DictationControls(
-                        enabled, onTranscript = { vm.appendDictation(day, it) }, onListening = { dictating = it },
+                        enabled, onTranscript = { vm.appendDictation(draftId, it) }, onListening = { dictating = it },
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }
