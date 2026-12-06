@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-06 AI setup has its own screen
+
+- A single AI setup row keeps Claude configuration together and the Settings landing page
+  shorter (ST-11). Saving a key requests its models so the choices can populate as part of
+  setup. Chat links straight to the same screen and preserves the draft (DC-08).
+
 ## 2026-12-06 Android chat styling and dark mode
 
 - The Android chat follows Ahaarly's product site. A single composer panel holds the photo

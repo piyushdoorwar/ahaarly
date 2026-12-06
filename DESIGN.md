@@ -86,9 +86,9 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   the nutrient values and sync state clearly visible.
 - **Empty conversation**: a centered bowl mark, meal prompt, and an API key shortcut when
   setup is needed.
-- **Settings**: the API key is the first section. Group model and effort controls, health
-  and privacy controls, and release information with whitespace and dividers. Use a border
-  for the secure field and standard outlined actions.
+- **Settings**: a single AI setup row opens a dedicated page for the key, models, and
+  effort. The main screen uses whitespace and dividers to group photo retention, health
+  and privacy controls, and release information. The secure key field has an outline.
 
 ## Motion
 

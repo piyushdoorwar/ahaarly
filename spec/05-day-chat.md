@@ -7,7 +7,7 @@ Status: Approved
 - DC-01 Below the Ahaarly wordmark, the top bar shows the selected date ("Today",
   "Yesterday", or `Sat, 5 Dec`), with previous/next arrows and a tap to open a Material
   date picker. The date and arrows sit directly on the screen background. Default is today.
-  A standalone, labeled gear opens Settings, with the API key first.
+  A standalone, labeled gear opens Settings, which has an **AI setup** row (ST-11).
 - DC-02 Future dates cannot be selected.
 - DC-03 A day runs from 04:00 to 04:00 local time in the phone's current zone. Between
   00:00 and 03:59, "Today" is still the previous calendar date: the app opens on it, and
@@ -20,7 +20,8 @@ Status: Approved
 ## Thread
 
 - DC-05 Each date has exactly one thread. Opening a date shows its messages oldest first.
-  An empty date asks what I ate, offers text or a photo, and links to API key setup if needed.
+  An empty date asks what I ate, offers text or a photo, and links directly to **AI setup**
+  if a key is needed.
 - DC-06 Assistant messages show Claude's text. A proposal renders as a confirmation card
   inside the thread (spec 07). Confirmed and synced entries also appear in a compact
   "Logged today" list grouped by meal.
@@ -33,8 +34,8 @@ Status: Approved
   row has an **Attach photo** plus that opens **Take photo** and **Choose photos**, and a
   filled up-arrow **Send** button. Send stays visibly muted when disabled and is enabled
   with text or at least one photo. I can
-  talk to Claude with text alone, photos alone, or both. If I need a key, the chat offers
-  a link to Settings and keeps the draft.
+  talk to Claude with text alone, photos alone, or both. If I need a key, the chat opens
+  **AI setup** from its setup link and keeps the draft.
 - DC-09 Up to 4 photos per message, shown as removable thumbnails before sending.
 - DC-15 The header, composer, date picker, attachment menu, Settings, and nutrition review
   follow the system's light or dark mode. On a small handset, the filled Send button, gear,

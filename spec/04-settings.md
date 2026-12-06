@@ -4,7 +4,8 @@ Status: Approved
 
 ## M2 acceptance checks
 
-- Save a key, restart the app, and verify Settings shows only its last four characters.
+- Open Settings and select **AI setup**. Save a key, restart the app, and verify that
+  AI setup shows only its last four characters.
   **Test key** still works after restart. Remove the key and verify it is cleared after
   restarting again (ST-01 to ST-05).
 - Test with a valid key, a rejected key, and while offline. Verify the model count covers
@@ -15,6 +16,12 @@ Status: Approved
 - Verify About shows the update status and offers the manual check and automatic-check
   switch described in [spec 12](12-site-and-updates.md#in-app-update-check) (UP-01, UP-03,
   UP-07).
+
+## Navigation
+
+- ST-11 The Settings landing page has an **AI setup** row. API key controls, model choices,
+  and chat effort appear on that destination. The model and effort controls are shown once
+  a key is saved. Photo retention stays in Settings.
 
 ## API key
 
@@ -34,7 +41,10 @@ Status: Approved
 
 - ST-06 The model list comes from [Anthropic's Models API](https://platform.claude.com/docs/en/api/java/models/list)
   (`GET /v1/models`, paginated through the SDK), shown by
-  `display_name`, newest first. Cached in DataStore with the fetch time; refreshed on demand.
+  `display_name`, newest first. Saving a key starts a model fetch after encryption.
+  A successful list is cached in DataStore with the fetch time. If the fetch fails, the
+  saved key stays in place, AI setup shows the error, and I can retry with **Test key**.
+  The list can also be refreshed on demand.
 - ST-07 Default model: the newest model whose id starts with `claude-sonnet-` in the list
   (today `claude-sonnet-5-5`). If the list cannot be fetched, the default is
   `claude-sonnet-5-5`.
