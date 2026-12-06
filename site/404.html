@@ -5,14 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Not found - Ahaarly</title>
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="/assets/ahaarly.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" />
-    <link rel="stylesheet" href="/styles.css" />
+    <!-- Served at any depth (custom domain or /ahaarly/), so no relative or root asset paths. -->
+    <style>
+      :root { --bg: #fcfcfc; --ink: #0f1a14; --text: #253029; --accent: #0e7a43; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #141414; --ink: #f2f3f2; --text: #d7d9d8; --accent: #3fbf7a; } }
+      body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "DM Sans", system-ui, sans-serif; }
+      main { max-width: 640px; margin: 0 auto; padding: 72px 24px; }
+      h1 { color: var(--ink); font-weight: 600; margin: 0 0 12px; }
+      a { color: var(--accent); }
+    </style>
   </head>
   <body>
-    <main class="wrap prose">
+    <main>
       <h1>Page not found</h1>
-      <p>That page doesn't exist. <a href="/">Go to the Ahaarly home page.</a></p>
+      <p>That page doesn't exist. <a href="https://github.com/piyushdoorwar/ahaarly">Ahaarly on GitHub</a></p>
     </main>
   </body>
 </html>
