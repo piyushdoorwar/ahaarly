@@ -162,3 +162,10 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   stays one tap away.
 - **No empty text blocks.** Why: the API rejects a text block with empty text, so a
   photo-only message in the My Foods chat failed with an error.
+
+## 2026-12-06 Clear action hierarchy in My Foods and Settings
+
+- **One primary action, icons for the rest.** Why: My Foods detail, About, and AI setup
+  showed several look-alike text buttons, so the main action was hard to find and Delete
+  or Remove sat next to harmless actions. A single primary button, icon actions, a header
+  close, and confirmed destructive actions make each screen readable at a glance.

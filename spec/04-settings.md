@@ -35,7 +35,12 @@ Status: Approved
   (`android:allowBackup="false"`, plus data extraction rules excluding everything).
 - ST-04 "Test key" calls the Models API. Success shows the model count; failure shows the
   API's error type (401 "Key rejected", network error "No connection"), never the key.
-- ST-05 "Remove key" deletes the ciphertext.
+- ST-05 "Remove key" deletes the ciphertext after I confirm in a dialog.
+- ST-05a With no key saved, AI setup shows the password field and a full-width **Save key**
+  primary action. With a key saved, it shows a key card instead: "Key saved", "Ends in
+  ...xxxx", and the latest test result, with **Test key**, **Replace**, and **Remove**
+  (danger colour). The password field appears only after **Replace**, with **Save key**
+  and **Cancel**.
 
 ## Model
 
@@ -44,7 +49,8 @@ Status: Approved
   `display_name`, newest first. Saving a key starts a model fetch after encryption.
   A successful list is cached in DataStore with the fetch time. If the fetch fails, the
   saved key stays in place, AI setup shows the error, and I can retry with **Test key**.
-  The list can also be refreshed on demand.
+  The list can also be refreshed on demand from a refresh icon in the **Chat
+  preferences** section header, which shows progress while loading.
 - ST-07 Default model: the newest model whose id starts with `claude-sonnet-` in the list
   (today `claude-sonnet-5-5`). If the list cannot be fetched, the default is
   `claude-sonnet-5-5`.

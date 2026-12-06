@@ -95,11 +95,12 @@ and can update itself.
 
 ## Check for updates in Settings
 
-- UP-03a In Settings > About, group the installed version, update status, and action
-  together under **App updates**. Show **Check for updates** as the primary action
-  before a check or when up to date. Show “Checking for updates…” during a manual check.
-  When a newer version is available, show its version and a primary **Download and
-  install** action. Keep the automatic-check preference below the status and action.
+- UP-03a In Settings > About, one **Version** row shows the installed version with the
+  update status beneath it and a trailing refresh icon that runs **Check for updates**.
+  During a manual check the icon becomes a progress indicator and the status reads
+  “Checking for updates…”. When a newer version is available, show its version and a
+  full-width primary **Download and install** action below the row. The
+  automatic-check switch row and the source code link follow.
 - UP-03b The Settings action uses the same in-app download, verification, and Android
   installer flow as **Update** in the chat banner. **Later** dismisses the chat banner
   for that version and keeps the install action available in Settings > About.

@@ -72,6 +72,11 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   something to send and uses a muted fill while disabled. The panel sits above the
   keyboard and system navigation bar.
 - **Message copy**: tapping a message reveals a Copy icon beside its timestamp.
+- **Action hierarchy**: a screen or dialog has at most one full-width primary button.
+  Frequent secondary actions are icons (pencil for edit, trash for delete, refresh for
+  reload) with labels for accessibility. Close is an X icon in the header, not a text
+  button at the bottom. Destructive actions use `danger` and ask for confirmation.
+- **Dialog header**: title on the left with a close X; header icons sit on the right.
 - **Chip** (meal type): 6dp radius, `border` outline; selected uses `primaryTint` with
   `primary` text.
 - **User message**: right-aligned, `primaryTint` background, 16dp radius, max 85% width.

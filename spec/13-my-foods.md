@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Built
+Status: Approved
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -13,7 +13,12 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
   a searchable list of saved foods and an **Add food** action.
 - Tapping a saved food opens a nutrition-label-style detail view. It shows the name,
   any brand and size, the serving basis, calories, and all saved nutrients with their
-  units. **Edit** opens the food editor.
+  units. Its header has a **Close** icon on the left and **Edit** (pencil) and
+  **Delete** (trash, danger colour) icons on the right. **Update with AI** is the single
+  full-width primary action below the label. **Edit** opens the food editor; **Delete**
+  asks for confirmation.
+- The food editor has a header with its title and a **Close** icon; **Save** is a
+  full-width primary action at the bottom.
 
 ## Add and edit a food
 
