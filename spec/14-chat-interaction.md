@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved
+Status: Built
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
