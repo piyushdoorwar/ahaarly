@@ -38,6 +38,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 09 | [09-backup.md](09-backup.md) | Export and import | Approved |
 | 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log | Approved |
 | 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved |
+| 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Approved |
 | -- | [open-questions.md](open-questions.md) | Questions waiting on an answer | -- |
 | -- | [decisions.md](decisions.md) | Decision log | -- |
 

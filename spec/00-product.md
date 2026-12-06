@@ -24,6 +24,7 @@ Single user, sideloaded, no backend. The source code is public; my data never is
 | P-07 | Full backup export/import as JSON | 09 |
 | P-08 | Per-call usage log | 10 |
 | P-09 | Signed release APK built by GitHub Actions on tag push | 11 |
+| P-10 | Download site and in-app update from the latest release | 12 |
 
 ## Out of scope (v1)
 
@@ -34,9 +35,8 @@ cloud sync, localisation (UI is English only).
 ## Later (designed not to block)
 
 - Backup to / sync with my Google Drive (BK-08).
-- Publishing on Google Play (RL-14..RL-17). v1 is sideloaded, but nothing in v1 may rule
-  Play out.
-- A project site.
+- Publishing on Google Play (RL-14..RL-17, UP-09). v1 is distributed from the site
+  (spec 12), but nothing in v1 may rule Play out.
 
 ## Milestones (build order)
 
@@ -47,6 +47,7 @@ passing.
 |---|---|---|
 | M0 | Repo scaffold, public guard, CI build of debug APK | `./gradlew assembleDebug test` passes in CI |
 | M0b | Release pipeline (brought forward from M7) | Tag `v0.0.1` produces a signed APK and AAB on a GitHub Release |
+| M0c | Site + in-app updates | Site live with Download; an installed older build offers and installs the newer release |
 | M1 | Health Connect write with a hardcoded record | The record, with extra nutrients, shows in Health Connect's data view on my phone; writing twice leaves one record. Samsung Health on the same phone checked and the result logged (R-01) |
 | M2 | Settings + encrypted API key + model list | Models load with my key; key survives restart; key never in logs |
 | M3 | Day chat + Claude call (text and photo) | Claude replies in the day thread; usage row written |

@@ -37,13 +37,14 @@ Status: Approved
 
 - RL-14 The release keystore is created so it can later serve as the Play upload key (Play
   App Signing). The release workflow also builds an `.aab` alongside the APK.
-- RL-15 Only permissions Play allows for this use: `INTERNET`, `WRITE_NUTRITION` (and
-  `READ_NUTRITION` in v1.1). No storage permissions (Photo Picker and SAF are used), no
-  install-packages or query-all-packages.
+- RL-15 Permissions: `INTERNET`, `WRITE_NUTRITION` (and `READ_NUTRITION` in v1.1), and in
+  the site build only `REQUEST_INSTALL_PACKAGES` for self-update (UP-05, UP-09). No storage
+  permissions (Photo Picker and SAF are used), no query-all-packages.
 - RL-16 The in-app privacy page (HC-02) states plainly: data stays on the device, except
   text and photos I send, which go to Anthropic's API with my own key; nutrition goes to
-  Health Connect; no analytics, no ads, no backend. The same text becomes the public
-  privacy policy URL on the future site, as Play and the Health Connect declaration need.
+  Health Connect; once a day the app reads a small version file from the Thali site to
+  check for updates (can be turned off); no analytics, no ads, no backend. The same text
+  is the public privacy policy at `https://thali.piyushdoorwar.com/privacy/` (SU-02).
 - RL-17 `targetSdk` tracks the latest stable level so a Play upload is never blocked by it.
 
 ## Public repo hygiene
@@ -59,7 +60,7 @@ Status: Approved
 - RL-11 No real food logs, screenshots with my data, backups or API responses are committed.
   Test fixtures use invented foods.
 - RL-12 Community files: `SECURITY.md` (how to report), `CONTRIBUTING.md` (spec-first loop),
-  issue templates, Dependabot. A project site comes later (not v1).
+  issue templates, Dependabot. Site: spec 12.
 - RL-13 Commits carry only my name. No co-author or "generated with" lines.
 
 ## GitHub repository settings
@@ -72,4 +73,5 @@ Status: Approved
 - RL-20 Before switching to public: run `public_guard.py --history`; review open issues;
   enable private vulnerability reporting (only available on public repos, and SECURITY.md
   links to it); enable secret scanning and push protection; add a branch rule on `main`
-  blocking force pushes and deletion; set the homepage once the site exists.
+  blocking force pushes and deletion; enable Pages (GitHub Actions source) with the custom
+  domain and HTTPS; set the repo homepage to the site.

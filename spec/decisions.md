@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-06 Site distribution and self-update
+
+- **Distribute from the site, not Play (for now).** Simpler, matches my other projects;
+  Play stays possible (UP-09).
+- **Manifest generated at deploy time, as in yamlet.** No bot commits to `main`; the
+  Pages workflow re-runs after each release and reads the GitHub API.
+- **In-app download + system installer, not "open the browser".** Requested: update
+  without visiting the site. Costs `REQUEST_INSTALL_PACKAGES` in the site build. Safety
+  comes from SHA-256 against the manifest plus Android's same-signing-key rule.
+- **The app reads `latest.json` from the site, not the GitHub API.** No rate limits, one
+  tiny static file, and the site is the single public face.
+
 ## 2026-12-06 M0 scaffold
 
 - **compileSdk 37.2, targetSdk 37.** Compose 1.13 (BOM 2026.12.00) refuses to compile
