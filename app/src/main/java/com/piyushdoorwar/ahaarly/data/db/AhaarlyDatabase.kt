@@ -110,6 +110,8 @@ interface DayDao {
     @Query("UPDATE conversation SET title = :title, renamed = 1 WHERE id = :id") suspend fun rename(id: String, title: String)
     @Query("UPDATE conversation SET title = :title WHERE id = :id AND renamed = 0 AND title = 'New chat'")
     suspend fun titleConversation(id: String, title: String)
+    @Query("UPDATE conversation SET title = :title WHERE id = :id AND renamed = 0")
+    suspend fun autoTitle(id: String, title: String)
     @Query("""
         SELECT m.chat_id, m.id AS message_id, c.title, COALESCE(m.text, '') AS excerpt
           FROM message m JOIN conversation c ON m.chat_id = c.id

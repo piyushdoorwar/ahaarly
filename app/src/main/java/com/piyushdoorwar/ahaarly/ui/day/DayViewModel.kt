@@ -136,6 +136,21 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         _action.value = ChatAction()
     }
 
+    /** Spec 14: the Rename dialog's sparkle. Reports a title or an error message. */
+    fun suggestTitle(id: String, onResult: (title: String?, error: String?) -> Unit) {
+        viewModelScope.launch {
+            val key = container.keys.useSaved() ?: return@launch onResult(null, "Add an API key to suggest a title.")
+            try {
+                val title = container.chat.suggestTitle(id, key, container.settings.values.first())
+                onResult(title, if (title == null) "Couldn't suggest a title for this chat." else null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onResult(null, claudeError(e))
+            }
+        }
+    }
+
     fun rename(id: String, name: String) {
         val title = name.trim().take(80)
         if (title.isNotBlank()) viewModelScope.launch { dao.rename(id, title) }
@@ -280,9 +295,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now)
                 _drafts.value = _drafts.value - chat.id
             }
+            val settings = container.settings.values.first()
             val error = try {
                 val text = StringBuilder()
-                container.chat.complete(chat.id, key, container.settings.values.first(), now) { chunk ->
+                container.chat.complete(chat.id, key, settings, now) { chunk ->
                     _action.value = _action.value.copy(replyText = text.append(chunk).toString())
                 }
             } catch (e: CancellationException) {
@@ -291,6 +307,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 claudeError(e)
             }
             _action.value = ChatAction(error = error, needsKey = error == "Key rejected, check Settings")
+            // Spec 14: titling runs on its own and never blocks or fails the chat.
+            if (error == null) viewModelScope.launch {
+                try {
+                    container.chat.autoTitleIfDue(chat.id, key, settings)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 

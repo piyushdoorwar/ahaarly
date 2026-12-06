@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.claude.ClaudeReply
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
+import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.chat.RequestedAction
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
@@ -176,6 +177,28 @@ class DayChatRepository(
             dao.touchConversation(chat, System.currentTimeMillis())
         }
         return null
+    }
+
+    /** Spec 14: Claude titles a chat after its first and third completed replies. */
+    suspend fun autoTitleIfDue(chat: String, key: String, settings: Settings) {
+        val replies = dao.messages(chat).count { it.role == "assistant" && !it.awaiting_reply }
+        if (replies != 1 && replies != 3) return
+        if (dao.conversation(chat)?.renamed != false) return
+        suggestTitle(chat, key, settings)?.let { dao.autoTitle(chat, it) }
+    }
+
+    /** Spec 14: a title from the visible text of the chat; null when Claude gives nothing usable. */
+    suspend fun suggestTitle(chat: String, key: String, settings: Settings): String? {
+        val messages = dao.messages(chat).mapNotNull { message -> message.text?.let { (message.role == "user") to it } }
+        if (messages.isEmpty()) return null
+        val reply = claude.title(key, settings, ChatTitle.transcript(messages))
+        dao.insertUsage(UsageRow(created_at = System.currentTimeMillis(), purpose = "title", date = null,
+            model = reply.model, input_tokens = reply.inputTokens, output_tokens = reply.outputTokens,
+            cache_creation_tokens = reply.cacheWrite, cache_read_tokens = reply.cacheRead,
+            stop_reason = reply.stopReason, request_id = reply.requestId))
+        val text = reply.blocks.map { it.jsonObject }.filter { it["type"]?.jsonPrimitive?.content == "text" }
+            .joinToString(" ") { it["text"]?.jsonPrimitive?.content.orEmpty() }
+        return ChatTitle.clean(text)
     }
 
     /** CL-08: the next sent user turn freezes the preceding proposal's result. */

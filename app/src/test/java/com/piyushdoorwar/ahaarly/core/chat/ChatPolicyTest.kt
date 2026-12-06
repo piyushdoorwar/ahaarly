@@ -40,6 +40,22 @@ class ChatPolicyTest {
         }.forEach { walk(Json.parseToJsonElement(RequestPlan.toolSchema(it.readText()))) }
     }
 
+    @Test fun `spec 14 title clean-up removes quotes, labels, punctuation and emoji`() {
+        assertEquals("Millet bowl lunch", ChatTitle.clean("\"Millet bowl lunch.\""))
+        assertEquals("Weekend snacks", ChatTitle.clean("Title: Weekend snacks!\nMore text"))
+        assertEquals("Invented oat bar", ChatTitle.clean("Invented oat bar \uD83C\uDF6A"))
+        assertEquals(null, ChatTitle.clean("  \n \"\" "))
+        val long = ChatTitle.clean("An invented and very long title about several breakfast bowls")
+        assertTrue(long!!.length <= ChatTitle.MAX_LENGTH)
+        assertFalse(long.endsWith(" "))
+    }
+
+    @Test fun `spec 14 title transcript keeps the newest text`() {
+        val text = ChatTitle.transcript(listOf(true to "x".repeat(5000), false to "An invented reply"))
+        assertTrue(text.length <= 4000)
+        assertTrue(text.endsWith("Assistant: An invented reply"))
+    }
+
     @Test fun `a photo-only message carries no empty text block`() {
         val blocks = RequestPlan.textBlocks("Current editable draft:\n{}", "", "  ")
         assertEquals(1, blocks.size)

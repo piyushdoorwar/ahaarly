@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -109,8 +111,26 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, openFoodLog: () -> Un
     }
     renaming?.let { chat ->
         var name by remember(chat.id) { mutableStateOf(chat.title) }
+        var suggesting by remember(chat.id) { mutableStateOf(false) }
+        var problem by remember(chat.id) { mutableStateOf<String?>(null) }
         AlertDialog(onDismissRequest = { renaming = null }, title = { Text("Rename chat") },
-            text = { OutlinedTextField(name, { name = it }, label = { Text("Title") }, singleLine = true) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(name, { name = it }, label = { Text("Title") }, singleLine = true, trailingIcon = {
+                        if (suggesting) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else IconButton(onClick = {
+                            suggesting = true
+                            problem = null
+                            vm.suggestTitle(chat.id) { title, error ->
+                                suggesting = false
+                                title?.let { name = it }
+                                problem = error
+                            }
+                        }) { Icon(painterResource(R.drawable.ic_sparkle), "Suggest a title", tint = colors.accent) }
+                    })
+                    problem?.let { Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
             confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.rename(chat.id, name); renaming = null }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } })
     }

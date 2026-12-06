@@ -98,6 +98,25 @@ class ClaudeServiceTest {
         }
     }
 
+    @Test fun `spec 14 title uses the summary model at low effort with no tools`() = runBlocking {
+        val request = LinkedBlockingQueue<String>()
+        withServer("/v1/messages", response = { _, exchange ->
+            request.add(exchange.requestBody.bufferedReader().use { it.readText() })
+            """{"id":"msg_title","type":"message","role":"assistant","model":"claude-haiku-5-5",
+                "content":[{"type":"text","text":"Invented oat breakfast"}],"stop_reason":"end_turn","stop_sequence":null,
+                "usage":{"input_tokens":20,"output_tokens":5}}""".trimIndent()
+        }) { service ->
+            val data = Settings(emptyList(), null, null, null, "high", 30)
+            val reply = service.title("fixture", data, "User: an invented oat bowl")
+            val body = Json.parseToJsonElement(requireNotNull(request.poll(5, TimeUnit.SECONDS))).jsonObject
+            assertEquals("claude-haiku-5-5", body.getValue("model").jsonPrimitive.content)
+            assertTrue("tools" !in body)
+            assertEquals("low", body.getValue("output_config").jsonObject.getValue("effort").jsonPrimitive.content)
+            assertEquals("Invented oat breakfast", reply.blocks[0].jsonObject.getValue("text").jsonPrimitive.content)
+            assertEquals(5L, reply.outputTokens)
+        }
+    }
+
     @Test fun `ST-06 SDK fetches every Models API page in API order`() = runBlocking {
         withServer("/v1/models", response = { _, exchange ->
             val first = !exchange.requestURI.query.orEmpty().contains("after_id")

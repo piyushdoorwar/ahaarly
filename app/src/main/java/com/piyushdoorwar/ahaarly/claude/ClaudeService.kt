@@ -16,6 +16,7 @@ import com.anthropic.models.beta.messages.BetaTextBlockParam
 import com.anthropic.models.beta.messages.BetaToolChoiceAuto
 import com.anthropic.models.beta.messages.BetaToolUnion
 import com.anthropic.models.beta.messages.MessageCreateParams
+import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.data.prefs.ClaudeModel
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
@@ -71,6 +72,35 @@ class ClaudeService internal constructor(
 
     suspend fun foodReply(key: String, settings: Settings, messages: List<JsonObjectMessage>, onText: (String) -> Unit) =
         streamingReply(key, settings, messages, onText, RequestPlan.foodEditorSystem(), editorTools)
+
+    /** Spec 14: a short chat title from the summary model, low effort, no tools. */
+    suspend fun title(key: String, settings: Settings, transcript: String): ClaudeReply = withContext(Dispatchers.IO) {
+        val params = MessageCreateParams.builder()
+            .model(settings.summaryModel)
+            .maxTokens(1024)
+            .system(ChatTitle.instructions)
+            .addUserMessage(transcript)
+            .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of("low")).build())
+            .build()
+        val client = connect(key)
+        try {
+            val raw = client.beta().messages().withRawResponse().create(params)
+            val reply = raw.parse()
+            val usage = reply.usage()
+            ClaudeReply(
+                stopReason = reply.stopReason().map { it.asString() }.orElse(null),
+                blocks = Json.parseToJsonElement(mapper.writeValueAsString(reply)).jsonObject.getValue("content").jsonArray,
+                model = reply.model().asString(),
+                inputTokens = usage.inputTokens(),
+                outputTokens = usage.outputTokens(),
+                cacheWrite = usage.cacheCreationInputTokens().orElse(0),
+                cacheRead = usage.cacheReadInputTokens().orElse(0),
+                requestId = raw.headers().values("request-id").firstOrNull(),
+            )
+        } finally {
+            client.close()
+        }
+    }
 
     private suspend fun streamingReply(
         key: String, settings: Settings, messages: List<JsonObjectMessage>, onText: (String) -> Unit,
