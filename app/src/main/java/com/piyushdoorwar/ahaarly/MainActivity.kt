@@ -21,6 +21,7 @@ import com.piyushdoorwar.ahaarly.ui.foods.FoodEditorChatScreen
 import com.piyushdoorwar.ahaarly.ui.foods.MyFoodsScreen
 import com.piyushdoorwar.ahaarly.ui.foods.MyFoodsViewModel
 import com.piyushdoorwar.ahaarly.ui.privacy.PrivacyActivity
+import com.piyushdoorwar.ahaarly.ui.settings.AboutMeScreen
 import com.piyushdoorwar.ahaarly.ui.settings.AiSetupScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsViewModel
@@ -80,6 +81,7 @@ class MainActivity : ComponentActivity() {
                             settings, updates,
                             onBack = { nav.popBackStack() },
                             onAiSetup = { nav.navigate("ai_setup") },
+                            onAboutMe = { nav.navigate("about_me") },
                             onPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
                             onUsage = { nav.navigate("usage") },
                             openIntent = ::startActivity,
@@ -87,6 +89,7 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("ai_setup") { AiSetupScreen(settings) { nav.popBackStack() } }
                     composable("usage") { UsageScreen(settings) { nav.popBackStack() } }
+                    composable("about_me") { AboutMeScreen(settings) { nav.popBackStack() } }
                 }
             }
         }

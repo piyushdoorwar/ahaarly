@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
@@ -70,15 +71,22 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     vm: SettingsViewModel, updates: UpdateViewModel, onBack: () -> Unit,
-    onAiSetup: () -> Unit, onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
+    onAiSetup: () -> Unit, onAboutMe: () -> Unit, onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val permissions by vm.permissions.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val launcher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { vm.refreshPermissions() }
+    var pendingKind by remember { mutableStateOf<HealthKind?>(null) }
+    val kindLauncher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { granted ->
+        pendingKind?.let { kind -> if (vm.gateway.permission(kind) in granted) vm.setShared(kind, true) }
+        pendingKind = null
+        vm.refreshPermissions()
+    }
 
     SettingsPage("Settings", onBack) {
         item { SettingsRow("AI setup", onClick = onAiSetup, detail = "API key, models, and effort") }
+        item { SettingsRow("About me", onClick = onAboutMe, detail = "Goals, targets, and notes Claude uses") }
         settings?.let { value ->
             item {
                 SettingsSection("Photos") {
@@ -105,6 +113,28 @@ fun SettingsScreen(
                     if (!mayRead || !mayWrite) OutlinedButton(
                         onClick = { launcher.launch(vm.gateway.permissions) }, shape = MaterialTheme.shapes.medium,
                     ) { Text("Allow Health Connect") }
+                    // HX-01: each kind is off until I turn it on; Claude reads it only when it asks.
+                    Text("Body and activity", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+                    Text("Let Claude read these when a question needs them, such as planning meals around your activity.",
+                        color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                    HealthKind.entries.forEach { kind ->
+                        val permission = vm.gateway.permission(kind)
+                        val on = settings?.sharedKinds?.contains(kind) == true && permission in permissions
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(kind.label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                            Switch(checked = on, onCheckedChange = { wanted ->
+                                when {
+                                    !wanted -> vm.setShared(kind, false)
+                                    permission in permissions -> vm.setShared(kind, true)
+                                    else -> { pendingKind = kind; kindLauncher.launch(setOf(permission)) }
+                                }
+                            })
+                        }
+                    }
+                    if (settings?.sharedKinds.orEmpty().isNotEmpty()) Text(
+                        "Turning a kind off stops Claude reading it. To remove the permission itself, use Health Connect.",
+                        color = colors.muted, style = MaterialTheme.typography.bodySmall,
+                    )
                 } else {
                     Text("Health Connect is unavailable on this device.", color = colors.muted)
                 }

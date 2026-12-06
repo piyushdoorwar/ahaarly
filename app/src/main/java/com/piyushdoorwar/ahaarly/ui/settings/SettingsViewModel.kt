@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
+import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -83,6 +85,16 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setEffort(effort: String) {
         viewModelScope.launch { container.settings.setEffort(effort) }
+    }
+
+    /** HX-05 */
+    fun setAboutMe(value: AboutMe) {
+        viewModelScope.launch { container.settings.setAboutMe(value) }
+    }
+
+    /** HX-01: sharing a kind needs its Health Connect read permission. */
+    fun setShared(kind: HealthKind, on: Boolean) {
+        viewModelScope.launch { container.settings.setShared(kind, on) }
     }
 
     fun setPhotoDays(days: Int) {
