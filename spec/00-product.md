@@ -28,7 +28,7 @@ Single user, sideloaded, no backend. The source code is public; my data never is
 
 ## Out of scope (v1)
 
-Web search, barcode scanning, reading Health Connect history (READ_NUTRITION is v1.1),
+Web search, barcode scanning, reading Health Connect beyond the selected day's nutrition,
 widgets, notifications, any backend, multiple users, multiple conversations per day,
 cloud sync, localisation (UI is English only).
 

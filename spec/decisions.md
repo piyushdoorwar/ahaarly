@@ -3,6 +3,16 @@
 Newest first. Each entry: date, decision, why, alternatives considered.
 
 
+
+## 2026-12-06 Read nutrition in v1 (HC-13..HC-17)
+
+- Requested: the app must see what is in Health Connect. Own records cannot collide
+  (client record ids are per app), but other apps' records double-count and external edits
+  or deletes go unnoticed without reading. Scope kept to nutrition for the day on screen;
+  other apps' data is shown, never modified or sent to Claude.
+- M1 on the emulator: the test record landed once after two writes, extras converted
+  correctly. Health Connect's viewer listed every unset nutrient as "0 g" and did not list
+  protein although the record carries it; HC-16 read-back will confirm what is stored.
 ## 2026-12-06 Install result reaches the banner (UP-04a)
 
 - Found on the emulator: after Android refused a differently-signed APK (as it must), the

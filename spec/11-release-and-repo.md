@@ -37,7 +37,7 @@ Status: Approved
 
 - RL-14 The release keystore is created so it can later serve as the Play upload key (Play
   App Signing). The release workflow also builds an `.aab` alongside the APK.
-- RL-15 Permissions: `INTERNET`, `WRITE_NUTRITION` (and `READ_NUTRITION` in v1.1), and in
+- RL-15 Permissions: `INTERNET`, `WRITE_NUTRITION`, `READ_NUTRITION`, and in
   the site build only `REQUEST_INSTALL_PACKAGES` for self-update (UP-05, UP-09). No storage
   permissions (Photo Picker and SAF are used), no query-all-packages.
 - RL-16 The in-app privacy page (HC-02) states plainly: data stays on the device, except

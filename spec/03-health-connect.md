@@ -4,8 +4,8 @@ Status: Approved
 
 ## Permissions
 
-- HC-01 The manifest declares `android.permission.health.WRITE_NUTRITION` only. (READ_NUTRITION
-  arrives with v1.1.)
+- HC-01 The manifest declares `android.permission.health.WRITE_NUTRITION` and
+  `android.permission.health.READ_NUTRITION`. Nothing else. Both are requested together.
 - HC-02 The app declares the permission-rationale entry points Health Connect requires:
   an activity handling `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE`, and on
   Android 14+ an `activity-alias` with `android.intent.action.VIEW_PERMISSION_USAGE` and
@@ -51,11 +51,26 @@ Status: Approved
 - HC-10 Deleting a synced entry calls `deleteRecords` by client record id, then deletes the
   row. If the HC delete fails, the row stays as `pending_delete` and is retried with HC-08.
 
+## Reading
+
+- HC-13 For the selected day (DC-03 bounds), the app reads all `NutritionRecord`s in Health
+  Connect. Records from Ahaarly are matched to entries by client record id; records from
+  other apps are "other sources".
+- HC-14 Other sources are shown under the day's log as "Also in Health Connect" (app name,
+  time, name, kcal) and counted in a separate total, so double logging is visible. They are
+  never edited, deleted, copied into Ahaarly, or sent to Claude.
+- HC-15 A synced entry whose record is missing from Health Connect (deleted elsewhere) is
+  marked "Not in Health Connect" with Re-save; one whose values differ (edited elsewhere)
+  is marked "Changed in Health Connect". Ahaarly never overwrites silently.
+- HC-16 After every write, the app reads the written records back and checks the core
+  values match; a mismatch marks the entry `sync_failed` with the reason. *(test: compare)*
+- HC-17 Reads only happen in the foreground (Health Connect rule) and only for the day on
+  screen. Without read permission the app still writes; HC-13..HC-16 are skipped.
+
 ## Not done
 
-- No reads from Health Connect in v1. Health Connect data written by other apps (including
-  Samsung Health's own food log) is never touched.
-- No background sync. Writes happen in the foreground on Confirm, Save, Delete or Retry.
+- No background reads. No reading of any other data type. No history beyond what Health
+  Connect allows by default (about 30 days before access was first granted).
 
 ## Acceptance (M1 spike)
 
