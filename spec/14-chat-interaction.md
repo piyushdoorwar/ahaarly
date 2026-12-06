@@ -1,0 +1,148 @@
+# 14 Chat interaction
+
+Status: Approved
+
+These requirements apply to the food-logging chat and the temporary My Foods chat
+unless a requirement names one of them. They govern chat behavior when they overlap
+[02 Data model](02-data-model.md), [05 Day chat](05-day-chat.md),
+[06 Claude integration](06-claude.md), [07 Confirmation](07-confirmation.md),
+[08 Memory](08-memory.md), and [09 Backup](09-backup.md).
+
+## Conversations and dates
+
+- Opening the app fresh lands on today's chat. The app reopens the same default chat
+  on the same food day and offers a fresh chat on the next food day. Show a short
+  prompt in a fresh daily chat so the change is clear. Add the chat to history
+  once I send a message.
+- The header shows the current date. A conversation can continue across dates, with
+  a date divider above the first message of each new food day. A day change while I
+  am in a conversation keeps that conversation and its draft open.
+- **New chat** opens a blank conversation on demand. I can reopen and continue a
+  previous chat, including a previous day's default chat. Starting a new chat preserves
+  the existing food logs, saved foods, and reviews associated with earlier conversations.
+- Food entries carry their own date and time. A new food gets the current local
+  food day unless I specify a date or the current exchange establishes one. The
+  existing 04:00 cutoff determines the food day. Relative dates such as “yesterday”
+  use the time I sent the message, so a retry across the cutoff keeps its meaning.
+  Follow-up questions and answers keep the date of the food being discussed.
+- “I had this yesterday” can create a proposal dated yesterday in the current
+  chat using the text or photo already shared. The review shows the date of each
+  entry before I save it. Different entries in a proposal can have different dates.
+  When the date matters and remains unclear, ask me to clarify it.
+- Migrate each existing dated thread into that day's default chat. Preserve message,
+  attachment, nutrition entry, Health Connect, and proposal identifiers and the
+  original sent times. A date divider is derived from message time.
+
+## Chat menu, history, and search
+
+- Center the Ahaarly wordmark in the chat header, with a three-dot menu on the left.
+  The menu opens **New chat**, **Search chats**, **Food log**, and the list of all
+  conversations, starting with the most recently used. Selecting a chat opens it and
+  lets me continue it. **Food log** opens a dated view with a date picker and totals
+  for the selected food day.
+- Use a consistent icon for each menu action. **Food log** has a plate icon. A default
+  daily chat has a calendar icon showing its day of the month, such as `6`. A chat I
+  started manually has a chat icon. Show each chat's creation date in the list so
+  the month and year are available alongside the title. The icon number is the date.
+- Search uses conversation titles and saved message text on the device. Show the
+  chat title and an excerpt for a message match. Opening a message result takes me
+  to that message, and I can continue chatting from the same conversation.
+- Give each chat a short title based on what it is about after enough context is
+  available. Use **New chat** while there is too little context. As a conversation
+  develops, the app may refine the automatic title. **Rename** lets me set the title
+  myself, and a custom title takes precedence over later automatic suggestions.
+
+## Request context
+
+- Send up to 12 preceding exchanges from the active conversation with the new turn. Keep recent
+  exchanges together, including any follow-up answers, relevant active attachments,
+  and related tool calls and results. The full conversation stays available on the
+  device for scrolling and reopening. New chats begin with a fresh conversation
+  context and can use My Foods.
+- Supply the current local date and time as turn context plus the food day where
+  needed. Only send other dates' entries when I ask about them or the active task
+  needs them. Preserve completed content blocks that are still used for replay.
+- Keep the stable My Foods context cacheable across turns and across new chats as
+  described in [13 My Foods](13-my-foods.md#use-a-food-in-chat). Ask for context when a
+  reference cannot be resolved from the active conversation. Daily log totals and any
+  summary work continue to group entries by food day.
+
+## Streaming replies
+
+- After I send a message, immediately show an animated activity indicator and text
+  such as “Working on your request…” where the reply will appear. Transition to the
+  streamed reply as visible text arrives, or show the active app operation while it
+  runs. Use a specific status when the app knows the operation, such as “Updating
+  Health Connect…” after I confirm. Keep long replies readable as they stream and
+  respect my scroll position when I scroll up.
+- Show a nutrition proposal or execute an app action only after its complete payload
+  arrives, passes validation, and the assistant turn finishes successfully. Save a
+  completed assistant turn and its proposal together, once. Preserve the original API
+  content blocks for replay and capture final token usage.
+- If a stream is interrupted, show an inline error with Retry on the same turn. Retry
+  uses the original message and attachments. Only completed replies enter history
+  for subsequent requests. A retry can produce one completed reply for the turn.
+
+## Markdown, copy, and timestamps
+
+- Render Markdown in assistant replies as formatted chat content. At minimum,
+  support paragraphs, headings, bold, italic, lists, blockquotes, tables, links,
+  and code formatting. Render available Markdown while a reply streams and apply the
+  full formatting when it completes. Save the source so reopening a conversation
+  or restarting the app displays the same formatting.
+- User messages and completed assistant replies with text have a **Copy** action.
+  It copies the readable text to the system clipboard. A nutrition proposal can also
+  be copied as a readable text summary.
+- Both chats show each message's timestamp, including for photo messages, using the
+  device's local time format. A retry preserves the original send time.
+
+## Mic dictation
+
+- Add a **Dictate** microphone button to the composer in the food-logging chat and
+  the temporary My Foods chat. I can tap to speak and see a listening state with
+  **Stop** and **Cancel**. Put the transcript in the existing editable draft so I
+  can check quantities, units, and food names before tapping **Send**. Keep any
+  text or photos already in the draft.
+- Start listening after I tap the mic and grant permission when requested. End the
+  session when I stop or cancel, leave the composer, or the speech service finishes.
+  Cancel and recognition errors preserve the original draft. Show a concise error
+  and keep typing available when microphone access or recognition is unavailable.
+- Use [Android speech recognition](https://developer.android.com/reference/android/speech/SpeechRecognizer),
+  preferring on-device recognition where available for the language being dictated.
+  When on-device recognition is unavailable, offer the device's Android speech
+  service if available. Explain before starting that the service may process the
+  audio online and let me choose whether to continue.
+  Ahaarly puts the transcript in the draft and sends it as ordinary message text when
+  I tap **Send**. Dictation audio stays out of Ahaarly's saved messages and backups.
+
+## In-app actions from chat
+
+The assistant can request these specific app actions. The app resolves identifiers
+and dates against its current data, asks for a choice when several items match,
+and reports the result it actually reached. Actions use the existing app screens and
+review steps.
+
+| Request | Behavior |
+|---|---|
+| “Show me yesterday” | Show yesterday's logged entries using Ahaarly's 04:00 day boundary. The current conversation stays active. |
+| “Log this for yesterday” | Show the usual editable nutrition proposal in the current chat with yesterday as the food date. Confirm it through the normal logging review. |
+| “Remove this from Health Connect” | Show a confirmation modal with the identified Ahaarly entry, its date, and where it will be removed. The existing review removes it from Health Connect and the day log after I confirm. |
+| “Copy this” or “Give me today's totals to copy” | Copy the clearly identified message, entry, or totals as readable text when requested. Show what was copied and offer the result in chat when requested. |
+| “Add this to My Foods” | Open a prefilled, editable confirmation modal showing the food, portion, and nutrition. Add it to the library when I confirm. A **Save to My Foods** suggestion opens the same modal when selected. |
+
+App actions have a validated target and execute at most once for a completed turn.
+Dismiss a confirmation modal to return to the conversation. Show the resulting state
+after an approved action succeeds or fails. The ordinary message actions and reviews
+are available alongside the chat shortcuts.
+
+## Release checks
+
+- Upgrade a database containing existing threads, photos, and Health Connect entries.
+  Verify history search, continuing an old chat, today's default at the 04:00 rollover,
+  and a mixed-date proposal in the same conversation.
+- Check a long streamed Markdown reply and a connection interruption. Retry the same
+  turn and verify one completed reply, preserved formatting after reopen, and copy.
+- Try microphone permission grants and denial, cancelling dictation, and failure of
+  the speech service. Confirm that typed content and photo attachments survive.
+- Dismiss and then approve a My Foods or delete confirmation. Check the reported
+  outcome against the library and Health Connect after approval.

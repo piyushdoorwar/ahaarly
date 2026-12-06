@@ -8,15 +8,6 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 |---|---|---|---|
 | -- | None right now | -- | -- |
 
-## My Foods batch 1
-
-| ID | Question | Proposed default |
-|---|---|---|
-| MF-Q1 | Where should My Foods open from, and should the day-chat composer let me pick a food? | A My Foods screen plus a picker from day chat. Plain-text mentions work too. |
-| MF-Q2 | Should a food support several named portions, and what happens when I omit the amount? | Allow named portions with known conversions. Use the saved default, visibly, when there is one. |
-| MF-Q3 | If several foods match a name or its shorthand, how should day chat choose? | Ask me to choose. Allow aliases so a unique shorthand such as “my latte” can match directly. |
-| MF-Q4 | Should a message made entirely of clear saved-food matches skip the AI call? What about a mix of saved and new foods? | Build the saved-only proposal locally. Use AI when needed for the rest of the meal and calculate saved nutrients from library values. |
-
 ## Answered (2026-12-06)
 
 | ID | Answer | Landed in |
@@ -34,3 +25,28 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | Q-10 | Commit directly to `main` | CLAUDE.md |
 | Q-12 | Settings opens a dedicated AI setup screen for the API key, model choices, and effort | 04 ST-11, 05 DC-01 and DC-08 |
 | (extra) | Confirm before saving: show a table of what is written, editable | 07 CF-11, CF-12; 03 HC-12 |
+| MF-Q1 | My Foods opens from a list icon beside Settings. Its searchable list opens the food detail view and Add food chat. | 13 |
+| MF-Q2 | One reference portion per food, with a known weight or volume when available. Scale by the amount eaten. | 13 |
+| MF-Q4 | Supply saved foods as context with prompt caching. An exact match skips fresh lookup and estimation. | 13 |
+| MF-Q5 | Adding and updating a food starts with AI. The proposal is editable before saving and a saved food can be edited in the app. | 13 |
+| MF-Q6 | Warn when a proposal is incomplete and let me correct it. The food chat accepts food photos, front and back packaging photos, and screenshots. | 13 |
+| MF-Q6a | Missing essential values block saving. Unknown values stay blank and a supplied zero is valid. | 13 |
+| MF-Q7 | A saved food does not require its original photos. The draft defaults to clearing the temporary photos after saving. | 13 |
+| MF-Q2a, MF-Q3a | Chat asks for missing serving or product details when needed. It can use the photos already supplied. | 13 |
+| MF-Q9 | Corrections to a saved food apply to future use. Past logs keep their saved values. | 13 |
+| CHAT-Q1 | A conversation can span days. New chat starts a fresh conversation, and logging for yesterday keeps the same conversation and uses yesterday's food date. | 14 |
+| CHAT-Q4 | The left chat menu provides search and access to all resumable conversations. Chats get a title based on the conversation and can be renamed. | 14 |
+| CHAT-Q5 | Food log is in the left menu, with a plate icon and a date picker in the log view. | 14 |
+| CHAT-Q6 | Show a confirmation modal before deleting a food log entry or adding a food to My Foods from chat. Show progress while a request is in flight. | 14 |
+| CHAT-Q7 | Open today's default chat on the same day and offer a fresh chat on the next food day. Previous chats can be continued. Show creation dates in the chat list, with day numbers on the default daily chat icons. | 14 |
+| CHAT-Q8 | Use Android's on-device speech recognition when available. Offer the device's Android speech service as a fallback with a prompt explaining that it may process audio online. | 14 |
+| UP-Q1 | The chat banner's update action already works on my phone. Add the install action to the manual update flow and improve the Settings update section. | 12 |
+
+## Defaults adopted for implementation
+
+| ID | Decision | Landed in |
+|---|---|---|
+| MF-Q3b, MF-Q4a | Accept aliases. Use Claude for typed matching and stored nutrition for calculations. Manual selection uses the saved food directly. | 13 |
+| MF-Q6b | Require name, portion, calories, protein, total carbohydrate, and total fat. Zero is valid and unknown optional fields stay blank. | 13 |
+| MF-Q8, MF-Q10 | Include foods in whole-app backup. Suggest saving a recognizable branded item or repeat food once per conversation. | 13 |
+| CHAT-Q2, CHAT-Q3 | Copy on an explicit request with a resolved target. Deletion uses the existing review and removes the approved entry from both the local log and Health Connect. | 14 |

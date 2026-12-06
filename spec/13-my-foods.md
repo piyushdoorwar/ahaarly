@@ -1,0 +1,84 @@
+# 13 My Foods
+
+Status: Approved
+
+My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
+values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
+These requirements govern My Foods when they overlap [08 Memory](08-memory.md) and
+[07 Confirmation](07-confirmation.md).
+
+## Open My Foods
+
+- A list icon beside Settings on the chat header opens **My Foods**. The screen has
+  a searchable list of saved foods and an **Add food** action.
+- Tapping a saved food opens a nutrition-label-style detail view. It shows the name,
+  any brand and size, the serving basis, calories, and all saved nutrients with their
+  units. **Edit** opens the food editor.
+
+## Add and edit a food
+
+- A saved food has a name and one reference amount and unit for its nutrition values.
+  Examples include 100 g, 100 ml, one cup, or one bottle. A named portion can include
+  its known equivalent weight or volume, such as one cup = 85 g.
+- Brand, product size, and aliases are optional. I can save homemade dal without a brand and keep
+  two milks with the same name under different brands. For a Third Wave Coffee iced
+  latte, size can distinguish items that have different nutrition values.
+- **Add food** starts with a temporary AI chat scoped to one item. I can attach photos
+  of the food, the front and back of its packaging, or a screenshot, and give context
+  in text. I can refine the AI's proposal in chat or edit its fields before saving.
+- I can reopen a saved food for a direct edit or start an AI update with new text or
+  photos. An AI update opens an editable draft based on the existing food. I review
+  and save the draft to apply its changes.
+- The editor uses the full
+  [Health Connect nutrient catalog](02-data-model.md#nutrient-catalog), including
+  calories, fat, cholesterol, and calcium. Incomplete proposals show a warning that
+  identifies missing essential fields and unreadable values. I can edit the fields
+  or send clearer evidence in chat. The required fields are the name,
+  reference portion, calories, protein, total carbohydrate, and total fat. If a
+  required field is blank, Save is disabled. Nutrients that are unknown stay blank.
+  A zero provided by the source or entered by me is a valid value.
+- Photos belong to the temporary chat and can be reused during corrections and Retry.
+  Keep the structured food details after saving and clear
+  the temporary attachments when the session is saved or discarded.
+- Updates supply values for future proposals. A past entry keeps the nutrition,
+  amount, and serving details from when it was logged.
+- Saved foods use the existing local Room database and are included when the app's
+  [backup](09-backup.md) is available.
+
+## Use a food in chat
+
+- When I mention a saved food and a supported amount, the app uses the saved values
+  and scales each known nutrient by the ratio of the amount eaten to the reference
+  amount. Two cups use twice the values for one cup. When one cup is saved as 85 g,
+  170 g resolves to the same amount. For a food saved per 100 g, 150 g uses 1.5 times
+  each value.
+- The food-logging chat includes a compact saved-food block with IDs, names, and matching details
+  such as brand, size, and serving. When the library fits the context budget, use a
+  stable order and a cache breakpoint that includes this block. Keep per-turn and
+  usage details outside that prefix. Changes to a food's matching details refresh
+  the block on the next request. For a library that exceeds the budget, include
+  up to 40 relevant matches selected locally by name, alias, or brand. When the
+  library has at most 40 foods, include all in stable ID order. Resolve matches
+  through the existing Claude chat call. Selecting a saved food in the manual
+  entry flow uses its stored values directly.
+- When AI identifies an exact saved match, it returns the food ID and amount. The app
+  computes every known nutrient from the saved values. An exact match skips web lookup
+  and re-estimation for that item, including when a message also contains unsaved foods.
+- Ask a short follow-up when the amount, homemade or packaged source, brand, or size
+  would change what gets logged and is unclear. Use answers and any attached photos
+  already provided in the conversation. If two saved lattes match, ask which one.
+- Food log entries use the existing [Health Connect review](07-confirmation.md) before
+  writing. Saving a library item makes it available for later logging.
+- The assistant can suggest **Save to My Foods** after logging a recognizable branded
+  item or a repeat meal, once per food per conversation. Selecting it opens an editable confirmation
+  modal populated from the chat. I can also ask to save a food directly in chat.
+  The [chat actions spec](14-chat-interaction.md#in-app-actions-from-chat) describes
+  the confirmation flow.
+
+## Release checks
+
+- Save a label-derived food with one cup equal to 85 g, explicitly enter a zero,
+  and leave an unknown optional nutrient blank. Log 2 cups and 170 g and verify the
+  same nutrient totals in both reviews. Change the saved food and check past entries.
+- Ask for a product with two matching brands or sizes. Check that chat asks which
+  item, uses the selected food's saved values, and confirms before saving an entry.

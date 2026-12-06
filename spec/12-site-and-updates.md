@@ -93,6 +93,27 @@ and can update itself.
   `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com`
   (APK, including redirects) are fetched; anything else is refused. *(test: URL allow-list)*
 
+## Check for updates in Settings
+
+- UP-03a In Settings > About, group the installed version, update status, and action
+  together under **App updates**. Show **Check for updates** as the primary action
+  before a check or when up to date. Show “Checking for updates…” during a manual check.
+  When a newer version is available, show its version and a primary **Download and
+  install** action. Keep the automatic-check preference below the status and action.
+- UP-03b The Settings action uses the same in-app download, verification, and Android
+  installer flow as **Update** in the chat banner. **Later** dismisses the chat banner
+  for that version and keeps the install action available in Settings > About.
+- UP-04b Both entry points show the same update state. While the APK downloads, show
+  progress, then show the next action Android requires. If install permission is needed,
+  show **Allow installs** and continue after I grant it and return to Ahaarly. A cancelled
+  or recoverably failed update has a **Try again** action where it was started. Allow a
+  single download and install attempt at a time.
+- Verify the flow from an older signed release on a phone. Check for updates in
+  Settings > About, choose **Download and install**, confirm in Android, and check
+  that Ahaarly reopens on the newer version with its existing data. Repeat with the
+  chat banner dismissed. Check that **Update** still works from the banner, and verify
+  recovery after a cancelled install and the first-use permission flow.
+
 ## Play Store later
 
 - UP-09 If the app is ever published on Google Play, the Play build drops the updater and
