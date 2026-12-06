@@ -15,17 +15,22 @@ import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 sealed interface UpdateUiState {
-    data object Hidden : UpdateUiState
-    data class Available(val release: LatestRelease) : UpdateUiState
-    data class NeedsPermission(val release: LatestRelease) : UpdateUiState
-    data class Downloading(val release: LatestRelease, val progress: Float) : UpdateUiState
-    data class Installing(val release: LatestRelease) : UpdateUiState
-    data class Failed(val release: LatestRelease, val message: String, val canRetry: Boolean = true) : UpdateUiState
+    val release: LatestRelease?
+
+    data object Hidden : UpdateUiState { override val release = null }
+    data class Available(override val release: LatestRelease) : UpdateUiState
+    data class NeedsPermission(override val release: LatestRelease) : UpdateUiState
+    data class Downloading(override val release: LatestRelease, val progress: Float) : UpdateUiState
+    data class Installing(override val release: LatestRelease) : UpdateUiState
+    data class Failed(override val release: LatestRelease, val message: String, val canRetry: Boolean = true) : UpdateUiState
 }
 
 data class UpdateAbout(
@@ -46,6 +51,10 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _state = MutableStateFlow<UpdateUiState>(UpdateUiState.Hidden)
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
+    private val dismissed = MutableStateFlow<AppVersion?>(null)
+    val banner = combine(state, dismissed) { update, version ->
+        if (version != null && update.release?.appVersion == version) UpdateUiState.Hidden else update
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, UpdateUiState.Hidden)
 
     private val _about = MutableStateFlow(UpdateAbout(version = installed ?: "Unknown version"))
     val about: StateFlow<UpdateAbout> = _about.asStateFlow()
@@ -71,6 +80,10 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
             var failure = false
             try {
                 val auto = store.automatic()
+                if (dismissed.value == null) {
+                    val stored = AppVersion.parse(store.dismissedVersion())
+                    dismissed.compareAndSet(null, stored)
+                }
                 val now = Instant.now()
                 var release = store.cachedManifest()?.let(LatestRelease::parse)
                 if (manual || (auto && UpdatePolicy.isCheckDue(store.lastCheck(), now))) {
@@ -86,7 +99,7 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 val current = installed?.let(AppVersion::parse)
-                val isNewer = release != null && current != null && release.appVersion > current
+                val isNewer = release != null && UpdatePolicy.isInstallable(installed, release.appVersion)
                 val status = when {
                     failure && manual -> "Couldn't check for updates. Try again."
                     release == null -> "No update checked yet"
@@ -95,8 +108,11 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
                     else -> "Ahaarly is up to date"
                 }
                 _about.value = _about.value.copy(automatic = auto, status = status)
-                if (_state.value is UpdateUiState.Hidden || _state.value is UpdateUiState.Available) {
-                    _state.value = if (release != null && UpdatePolicy.shouldOffer(installed, release.appVersion, store.dismissedVersion())) {
+                val update = _state.value
+                val newerThanFailed = update is UpdateUiState.Failed && release != null &&
+                    release.appVersion > update.release.appVersion
+                if (update is UpdateUiState.Hidden || update is UpdateUiState.Available || newerThanFailed) {
+                    _state.value = if (release != null && isNewer) {
                         UpdateUiState.Available(release)
                     } else UpdateUiState.Hidden
                 }
@@ -121,29 +137,38 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun later() {
-        val r = currentRelease() ?: return
-        _state.value = UpdateUiState.Hidden
+        val r = _state.value.release ?: return
+        dismissed.value = r.appVersion
         viewModelScope.launch { store.dismiss(r.version) }
     }
 
     fun update() {
-        val r = currentRelease() ?: return
+        val r = when (val update = _state.value) {
+            is UpdateUiState.Available -> update.release
+            is UpdateUiState.NeedsPermission -> update.release
+            is UpdateUiState.Failed -> update.release.takeIf { update.canRetry } ?: return
+            else -> return
+        }
         if (!installer.canInstall()) {
             _state.value = UpdateUiState.NeedsPermission(r)
             return
         }
+        _state.value = UpdateUiState.Downloading(r, 0f)
         viewModelScope.launch {
             val apk = File(ApkInstaller.updatesDir(getApplication()), "ahaarly-${r.version}.apk")
             try {
-                _state.value = UpdateUiState.Downloading(r, 0f)
                 client.downloadApk(r, apk) { p -> _state.value = UpdateUiState.Downloading(r, p.coerceIn(0f, 1f)) }
                 InstallEvents.consume()
                 _state.value = UpdateUiState.Installing(r)
                 installer.install(apk)
             } catch (e: UpdateClient.UpdateException) {
                 _state.value = UpdateUiState.Failed(r, "Download was corrupted, try again")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _state.value = UpdateUiState.Failed(r, "Download failed, check your connection")
+                val message = if (_state.value is UpdateUiState.Installing) "Update could not be installed"
+                    else "Download failed, check your connection"
+                _state.value = UpdateUiState.Failed(r, message)
             }
         }
     }
@@ -155,14 +180,6 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         if (s is UpdateUiState.NeedsPermission && installer.canInstall()) update()
         refresh()
-    }
-
-    private fun currentRelease(): LatestRelease? = when (val s = _state.value) {
-        is UpdateUiState.Available -> s.release
-        is UpdateUiState.NeedsPermission -> s.release
-        is UpdateUiState.Failed -> s.release
-        is UpdateUiState.Installing -> s.release
-        else -> null
     }
 
     private fun manifestJson(r: LatestRelease) =

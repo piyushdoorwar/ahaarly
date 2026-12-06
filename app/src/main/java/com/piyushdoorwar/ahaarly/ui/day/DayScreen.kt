@@ -81,7 +81,7 @@ fun DayScreen(
     }
     val drafts by vm.drafts.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
-    val updateState by updates.state.collectAsStateWithLifecycle()
+    val updateState by updates.banner.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val messages = content.messages.takeIf { content.day == day }.orEmpty()
     val entries = content.entries.takeIf { content.day == day }.orEmpty()

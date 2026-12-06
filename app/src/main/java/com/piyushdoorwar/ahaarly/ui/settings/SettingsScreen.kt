@@ -27,6 +27,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
@@ -54,6 +55,7 @@ import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import com.piyushdoorwar.ahaarly.ui.update.UpdateUiState
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -67,7 +69,6 @@ fun SettingsScreen(
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val permissions by vm.permissions.collectAsStateWithLifecycle()
-    val about by updates.about.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val launcher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { vm.refreshPermissions() }
 
@@ -108,20 +109,59 @@ fun SettingsScreen(
         }
         item {
             SettingsSection("About") {
-                Text("Ahaarly ${about.version}", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                Row(
-                    Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text("Check for updates automatically", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = about.automatic, onCheckedChange = updates::setAutomatic)
-                }
-                Text(about.status, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                TextButton(enabled = !about.checking, onClick = updates::checkManually) { Text("Check for updates") }
+                AppUpdates(updates, openIntent)
                 SettingsRow("Source code and licence", onClick = {
                     openIntent(Intent(Intent.ACTION_VIEW, "https://github.com/piyushdoorwar/ahaarly".toUri()))
                 })
             }
+        }
+    }
+}
+
+@Composable
+private fun AppUpdates(updates: UpdateViewModel, openIntent: (Intent) -> Unit) {
+    val about by updates.about.collectAsStateWithLifecycle()
+    val update by updates.state.collectAsStateWithLifecycle()
+    val colors = LocalAhaarlyColors.current
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("App updates", style = MaterialTheme.typography.titleMedium)
+        Text("Installed version ${about.version}", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+        when (val state = update) {
+            UpdateUiState.Hidden -> {
+                Text(if (about.checking) "Checking for updates…" else about.status)
+                PrimaryButton(updates::checkManually, enabled = !about.checking) { Text("Check for updates") }
+            }
+            is UpdateUiState.Available -> {
+                Text("Ahaarly ${state.release.version} is available", style = MaterialTheme.typography.titleMedium)
+                PrimaryButton(updates::update) { Text("Download and install") }
+            }
+            is UpdateUiState.NeedsPermission -> {
+                Text("Allow Ahaarly to install its update, then return here.")
+                PrimaryButton({ openIntent(updates.permissionSettingsIntent()) }) { Text("Allow installs") }
+            }
+            is UpdateUiState.Downloading -> {
+                Text("Downloading Ahaarly ${state.release.version}…")
+                LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
+            }
+            is UpdateUiState.Installing -> Text("Confirm the update in the Android prompt.")
+            is UpdateUiState.Failed -> {
+                Text(state.message, color = colors.warning)
+                if (state.canRetry) {
+                    PrimaryButton(updates::update) { Text("Try again") }
+                } else {
+                    PrimaryButton(updates::checkManually, enabled = !about.checking) {
+                        Text(if (about.checking) "Checking for updates…" else "Check for updates")
+                    }
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Check for updates automatically", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Switch(checked = about.automatic, onCheckedChange = updates::setAutomatic)
         }
     }
 }

@@ -49,6 +49,14 @@ class UpdateCoreTest {
         assertTrue(UpdatePolicy.shouldOffer("0.0.1", AppVersion(0, 0, 3), "0.0.2"))
     }
 
+    @Test fun `UP-03a a release dismissed from chat is still installable from Settings`() {
+        val latest = AppVersion(0, 0, 2)
+        assertFalse(UpdatePolicy.shouldOffer("0.0.1", latest, "0.0.2"))
+        assertTrue(UpdatePolicy.isInstallable("0.0.1", latest))
+        assertFalse(UpdatePolicy.isInstallable("0.0.2", latest))
+        assertFalse(UpdatePolicy.isInstallable("0.0.0-dev", latest))
+    }
+
     // UP-01
     @Test fun `UP-01 check is due once a day`() {
         val now = Instant.parse("2026-12-08T10:00:00Z")

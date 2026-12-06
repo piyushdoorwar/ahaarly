@@ -14,9 +14,10 @@ object UpdatePolicy {
      * Offer [latest] when it is newer than the installed version (a dev build, which does not
      * parse, never prompts) and I have not tapped Later on that same version.
      */
-    fun shouldOffer(installed: String?, latest: AppVersion, dismissed: String?): Boolean {
-        val current = AppVersion.parse(installed) ?: return false
-        if (latest <= current) return false
-        return AppVersion.parse(dismissed) != latest
-    }
+    fun shouldOffer(installed: String?, latest: AppVersion, dismissed: String?): Boolean =
+        isInstallable(installed, latest) && AppVersion.parse(dismissed) != latest
+
+    /** UP-03a: dismissing the banner has no bearing on an install from Settings. */
+    fun isInstallable(installed: String?, latest: AppVersion): Boolean =
+        AppVersion.parse(installed)?.let { latest > it } == true
 }
