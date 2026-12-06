@@ -4,14 +4,23 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.piyushdoorwar.ahaarly.R
 
+// dm_sans.ttf is a variable font (wght 100-1000): each weight must set the axis, or all render at 400.
+private fun dmSans(weight: FontWeight) = Font(
+    R.font.dm_sans, weight = weight,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+)
+
 private val AhaarlyFontFamily = FontFamily(
-    Font(R.font.dm_sans, weight = FontWeight.Normal),
-    Font(R.font.dm_sans, weight = FontWeight.Medium),
-    Font(R.font.dm_sans, weight = FontWeight.SemiBold),
+    dmSans(FontWeight.Normal),
+    dmSans(FontWeight.Medium),
+    dmSans(FontWeight.SemiBold),
+    dmSans(FontWeight.Bold),
+    dmSans(FontWeight.ExtraBold),
 )
 
 private fun style(size: Int, line: Int, weight: FontWeight, tracking: Float = 0f) = TextStyle(
