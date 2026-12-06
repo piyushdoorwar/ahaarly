@@ -1,0 +1,61 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      THALI_KEYSTORE_BASE64: ${{ secrets.THALI_KEYSTORE_BASE64 }}
+      THALI_KEYSTORE_PASSWORD: ${{ secrets.THALI_KEYSTORE_PASSWORD }}
+      THALI_KEY_ALIAS: ${{ secrets.THALI_KEY_ALIAS }}
+      THALI_KEY_PASSWORD: ${{ secrets.THALI_KEY_PASSWORD }}
+    steps:
+      # RL-05a: only vMAJOR.MINOR.PATCH. RL-06: no signing secrets, no release.
+      - name: Check tag and signing secrets
+        run: |
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH"; exit 1
+          fi
+          for s in THALI_KEYSTORE_BASE64 THALI_KEYSTORE_PASSWORD THALI_KEY_ALIAS THALI_KEY_PASSWORD; do
+            if [ -z "${!s}" ]; then echo "::error::Missing secret $s (see README, Releases)"; exit 1; fi
+          done
+          echo "THALI_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Public guard (full history)
+        run: python3 scripts/public_guard.py --history
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+      - name: Decode keystore
+        run: |
+          echo "$THALI_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "THALI_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Test and build signed APK and AAB
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease bundleRelease
+      - name: Verify signature and collect files
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/thali-$THALI_VERSION.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "dist/thali-$THALI_VERSION.aab"
+          "$apksigner" verify --print-certs "dist/thali-$THALI_VERSION.apk" | grep -v -i "sha-1"
+          (cd dist && sha256sum thali-* > SHA256SUMS && cat SHA256SUMS)
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*
+          generate_release_notes: true
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"

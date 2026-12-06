@@ -20,6 +20,30 @@ Needs JDK 21 and the Android SDK (platform 37.2). See [CONTRIBUTING.md](CONTRIBU
 ./gradlew assembleDebug
 ```
 
+## Releases
+
+Pushing a tag `vMAJOR.MINOR.PATCH` on `main` builds a signed APK and AAB and attaches them,
+with `SHA256SUMS`, to a GitHub Release. The version name comes from the tag; the version
+code is `major*10000 + minor*100 + patch`.
+
+Signing uses four repository secrets: `THALI_KEYSTORE_BASE64`, `THALI_KEYSTORE_PASSWORD`,
+`THALI_KEY_ALIAS`, `THALI_KEY_PASSWORD`. Create the keystore and set them in one go
+(needs a JDK and a logged-in `gh`):
+
+```bash
+scripts/create_release_keystore.sh
+```
+
+It writes the keystore to `~/.android-keys/thali-release.jks` (never inside the repo) and
+prompts for the password. **Back the keystore and its password up offline**: without them,
+new versions can't be installed over old ones, and it is the future Google Play upload key.
+
+Then release:
+
+```bash
+git tag v0.0.1 && git push origin v0.0.1
+```
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE).
