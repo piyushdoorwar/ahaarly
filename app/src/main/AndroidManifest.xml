@@ -7,6 +7,13 @@
     <!-- HC-01: nutrition only, write and read. -->
     <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
     <uses-permission android:name="android.permission.health.READ_NUTRITION" />
+    <!-- HX-01: body and activity reads, each requested only when I turn that kind on. -->
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_HEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <!-- UP-05: self-update from the site build only (UP-09). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
