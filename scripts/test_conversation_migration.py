@@ -1,0 +1,66 @@
+"""Exercise the same SQLite migration asset that Room uses in the app."""
+import json
+import sqlite3
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMAS = ROOT / "app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase"
+
+
+def schema(version):
+    return json.loads((SCHEMAS / f"{version}.json").read_text())["database"]["entities"]
+
+
+def create(db, version):
+    for entity in schema(version):
+        table = entity["tableName"]
+        db.execute(entity["createSql"].replace("${TABLE_NAME}", table))
+        for index in entity.get("indices", []):
+            db.execute(index["createSql"].replace("${TABLE_NAME}", table))
+
+
+class ConversationMigrationTest(unittest.TestCase):
+    def test_preserves_legacy_threads_proposals_photos_and_sync_ids(self):
+        with sqlite3.connect(":memory:") as database, sqlite3.connect(":memory:") as expected:
+            create(database, 1)
+            create(expected, 2)
+            database.executemany(
+                "INSERT INTO message VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [
+                    ("message-1", "2026-01-01", "user", "Invented bowl", '["2026-01-01/photo.jpg"]', "[]", 0, 100),
+                    ("message-2", "2026-01-01", "assistant", None, None, "[]", 0, 200),
+                    ("message-3", "2026-01-02", "user", None, None, "[]", 1, 300),
+                ],
+            )
+            food = (
+                "food-1", "2026-01-01", 150, 19800, "lunch", "Fictional bowl", None, 1.0, "cup",
+                100.0, 5.0, 15.0, 2.0, 0.0, '{"calcium":17}', "high", None, "claude", "message-2",
+                None, "synced", "hc-fixture", 3, 160, None, 100, 200,
+            )
+            parameters = ",".join("?" for _ in food)
+            database.execute(f"INSERT INTO food_entry VALUES ({parameters})", food)
+            before = database.execute("SELECT * FROM message ORDER BY rowid").fetchall()
+            database.executescript((ROOT / "app/src/main/assets/migration_1_2.sql").read_text())
+            self.assertEqual(database.execute("SELECT * FROM food_entry").fetchone(), food + (None,))
+            self.assertEqual(
+                database.execute("SELECT * FROM message ORDER BY rowid").fetchall(),
+                [row + ("day:" + row[1],) for row in before],
+            )
+            self.assertEqual(database.execute(
+                "SELECT id, created_at, last_used_at, title FROM conversation ORDER BY id"
+            ).fetchall(), [
+                ("day:2026-01-01", 100, 200, "Invented bowl"),
+                ("day:2026-01-02", 300, 300, "Food log"),
+            ])
+            for entity in schema(2):
+                table = entity["tableName"]
+                self.assertEqual(database.execute(f"PRAGMA table_info('{table}')").fetchall(),
+                                 expected.execute(f"PRAGMA table_info('{table}')").fetchall())
+                indices = "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = ? ORDER BY name"
+                self.assertEqual(database.execute(indices, (table,)).fetchall(),
+                                 expected.execute(indices, (table,)).fetchall())
+
+
+if __name__ == "__main__":
+    unittest.main()
