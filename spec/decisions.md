@@ -17,6 +17,9 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - The earlier privacy text still described write-only access. The permission rationale
   and public privacy page describe the selected-day reads and post-write verification
   already approved in HC-13 through HC-17.
+- Anthropic Java SDK 3.17.0 has a typed `fallbacks` option on the beta Messages API.
+  Chat uses its `default` mode with the `server-side-fallback-2026-07-01` header (CL-11).
+  The model recorded in Usage is the model returned by the API.
 
 
 ## 2026-12-06 Read nutrition in v1 (HC-13..HC-17)
