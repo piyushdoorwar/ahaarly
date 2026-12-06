@@ -1,24 +1,86 @@
-// SU-03: fill the Download button from latest.json; keep the GitHub Releases fallback if
-// the manifest is missing or empty (before the first release, or offline).
-(async () => {
-  const btn = document.getElementById("download-btn");
-  const meta = document.getElementById("download-meta");
-  const sum = document.getElementById("checksum");
-  try {
-    const res = await fetch("latest.json", { cache: "no-cache" });
-    if (!res.ok) return;
-    const latest = await res.json();
-    if (!latest || !latest.version || !latest.apk_url) return;
-    btn.href = latest.apk_url;
-    const mb = latest.apk_size ? ` · ${(latest.apk_size / 1048576).toFixed(1)} MB` : "";
-    const date = latest.published_at
-      ? ` · ${new Date(latest.published_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
-      : "";
-    meta.textContent = `Version ${latest.version}${mb}${date}`;
-    if (latest.apk_sha256) {
-      sum.textContent = `SHA-256: ${latest.apk_sha256}`;
-    }
-  } catch {
-    // Fallback link stays.
+/* Ahaarly site: navigation, Download buttons from latest.json, scroll reveal, hero mock. */
+(function () {
+  "use strict";
+
+  // Mobile navigation toggle
+  const topbar = document.querySelector(".topbar");
+  const toggle = document.querySelector(".nav-toggle");
+  if (topbar && toggle) {
+    const setOpen = (open) => {
+      topbar.classList.toggle("open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    };
+    toggle.addEventListener("click", () => setOpen(!topbar.classList.contains("open")));
+    topbar.querySelectorAll(".nav a").forEach((a) => a.addEventListener("click", () => setOpen(false)));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
+  }
+
+  // SU-03: every Download button points at the APK from latest.json. If the manifest is
+  // missing or empty (before the first release, or offline), the GitHub Releases link stays.
+  const base = document.documentElement.dataset.base || "";
+  const downloads = document.querySelectorAll("[data-download]");
+  if (downloads.length) {
+    fetch(base + "latest.json", { cache: "no-cache" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((latest) => {
+        if (!latest || !latest.version || !/^https:\/\//.test(latest.apk_url || "")) return;
+        const parts = [`Version ${latest.version}`];
+        if (Number.isFinite(latest.apk_size) && latest.apk_size > 0) {
+          parts.push(`${(latest.apk_size / 1048576).toFixed(1)} MB`);
+        }
+        if (latest.published_at) {
+          parts.push(new Date(latest.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }));
+        }
+        downloads.forEach((a) => { a.href = latest.apk_url; });
+        document.querySelectorAll("[data-download-meta]").forEach((el) => { el.textContent = parts.join(" · "); });
+        if (/^[0-9a-f]{64}$/.test(latest.apk_sha256 || "")) {
+          document.querySelectorAll("[data-checksum-value]").forEach((el) => { el.textContent = latest.apk_sha256; });
+          document.querySelectorAll("[data-checksum]").forEach((el) => { el.hidden = false; });
+        }
+        document.dispatchEvent(new CustomEvent("ahaarly:latest", { detail: latest }));
+      })
+      .catch(() => {});
+  }
+
+  // Scroll reveal
+  const revealEls = document.querySelectorAll("[data-reveal]");
+  if ("IntersectionObserver" in window) {
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          // Also reveal anything already scrolled past (anchor jumps, reloads mid-page).
+          if (entry.isIntersecting || entry.boundingClientRect.top < 0) {
+            entry.target.classList.add("in");
+            obs.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -40px 0px" }
+    );
+    revealEls.forEach((el) => obs.observe(el));
+  } else {
+    revealEls.forEach((el) => el.classList.add("in"));
+  }
+
+  // Hero mock: Review and save opens the review sheet; Save logs the lunch.
+  const screen = document.getElementById("screen");
+  if (screen) {
+    const proposal = document.getElementById("proposal");
+    const totals = document.getElementById("dayTotals");
+    const before = totals.textContent;
+    document.getElementById("mockReview").addEventListener("click", () => screen.classList.add("reviewing"));
+    document.getElementById("mockBack").addEventListener("click", () => screen.classList.remove("reviewing"));
+    screen.querySelector(".scrim").addEventListener("click", () => screen.classList.remove("reviewing"));
+    document.getElementById("mockSave").addEventListener("click", () => {
+      screen.classList.remove("reviewing");
+      proposal.classList.add("done");
+      totals.textContent = "832 kcal · P 35 · C 123 · F 23";
+      // Put the demo back after a while so the next visitor sees the card again.
+      setTimeout(() => {
+        proposal.classList.remove("done");
+        totals.textContent = before;
+      }, 6000);
+    });
   }
 })();
