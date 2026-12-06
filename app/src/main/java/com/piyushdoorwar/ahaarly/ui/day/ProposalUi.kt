@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,13 +17,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -37,9 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.NutritionRules
@@ -48,6 +53,7 @@ import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.foodItem
 import com.piyushdoorwar.ahaarly.data.db.withItem
 import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.math.BigDecimal
 import java.time.Instant
@@ -62,12 +68,22 @@ private fun d(value: Double): String =
     if (value.isFinite()) BigDecimal.valueOf(value).stripTrailingZeros().toPlainString() else "Out of range"
 
 @Composable
-fun DayTotals(rows: List<FoodEntry>) {
+fun DayTotals(rows: List<FoodEntry>, modifier: Modifier = Modifier) {
     val colors = LocalAhaarlyColors.current
-    val total = "${d(rows.sumOf { it.kcal })} kcal   ·   P ${d(rows.sumOf { it.protein_g })} g" +
-        "   C ${d(rows.sumOf { it.carbs_g })} g   F ${d(rows.sumOf { it.fat_g })} g"
-    Text(total, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = colors.muted,
-        style = MaterialTheme.typography.labelLarge)
+    val totals = listOf(
+        "Energy" to "${d(rows.sumOf { it.kcal })} kcal",
+        "Protein" to "${d(rows.sumOf { it.protein_g })} g",
+        "Carbs" to "${d(rows.sumOf { it.carbs_g })} g",
+        "Fat" to "${d(rows.sumOf { it.fat_g })} g",
+    )
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        totals.forEach { (label, total) ->
+            Column(Modifier.weight(1f)) {
+                Text(label, color = colors.muted, style = MaterialTheme.typography.labelSmall)
+                Text(total, color = colors.ink, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+            }
+        }
+    }
 }
 
 @Composable
@@ -78,32 +94,54 @@ fun ProposalCard(
     val colors = LocalAhaarlyColors.current
     Surface(
         modifier = Modifier.fillMaxWidth(), color = colors.surface,
-        border = BorderStroke(1.dp, colors.border), shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, colors.border), shape = MaterialTheme.shapes.large,
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Nutrition estimate", style = MaterialTheme.typography.titleMedium)
+        Column {
+            Text("Nutrition estimate", Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
+                style = MaterialTheme.typography.titleMedium)
+            HorizontalDivider(color = colors.border)
             rows.forEach { row ->
                 val item = row.foodItem()
-                Column(Modifier.fillMaxWidth().clickable(enabled = enabled, onClickLabel = "Edit ${row.name}") {
-                    onEdit(row)
-                }.padding(vertical = 6.dp)) {
-                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text(row.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        Text("${d(row.kcal)} kcal", style = MaterialTheme.typography.labelLarge)
+                Column(
+                    Modifier.fillMaxWidth().clickable(enabled = enabled, onClickLabel = "Edit ${row.name}", role = Role.Button) {
+                        onEdit(row)
+                    }.padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(row.name, style = MaterialTheme.typography.titleSmall)
+                            Text("${d(row.quantity)} ${row.unit} · ${item.mealType.label}",
+                                color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("${d(row.kcal)} kcal", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                        Icon(painterResource(R.drawable.ic_next), null, modifier = Modifier.size(17.dp), tint = colors.muted)
                     }
-                    Text("${d(row.quantity)} ${row.unit} · ${item.mealType.label}", color = colors.muted)
                     Text("P ${d(row.protein_g)} g   C ${d(row.carbs_g)} g   F ${d(row.fat_g)} g   Fi ${d(row.fiber_g)} g",
-                        color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                        color = colors.muted, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
                     if (item.nutrients.isNotEmpty()) Text("+${item.nutrients.size} more nutrients",
-                        color = colors.muted, style = MaterialTheme.typography.labelMedium)
-                    if (row.confidence == "low") Text("Check this", color = colors.warning, style = MaterialTheme.typography.labelMedium)
-                    row.note?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
+                        color = colors.accent, style = MaterialTheme.typography.labelMedium)
+                    if (row.confidence == "low") {
+                        Surface(shape = MaterialTheme.shapes.extraSmall, border = BorderStroke(1.dp, colors.warning), color = colors.surface) {
+                            Text("Check this", Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                color = colors.warning, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    row.note?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                 }
                 HorizontalDivider(color = colors.border)
             }
-            Text("Total ${d(rows.sumOf { it.kcal })} kcal", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = enabled, onClick = onReview) { Text("Review and save") }
+            Row(
+                Modifier.fillMaxWidth().background(colors.surfaceSubtle).padding(horizontal = 14.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Total", style = MaterialTheme.typography.titleSmall)
+                Text("${d(rows.sumOf { it.kcal })} kcal",
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
+            }
+            Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                PrimaryButton(enabled = enabled, onClick = onReview) { Text("Review and save") }
                 TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard") }
             }
         }
@@ -121,16 +159,19 @@ fun ReviewSheet(
     val totals = remember(records) {
         NutrientCatalog.all.associateWith { nutrient -> records.mapNotNull { it.nutrients[nutrient.key] }.takeIf { it.isNotEmpty() }?.sum() }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface,
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface, contentColor = colors.ink, tonalElevation = 0.dp,
         sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Save to Health Connect", style = MaterialTheme.typography.titleLarge)
+            Text("Tap an item to edit it. Scroll across to see all nutrients.", color = colors.muted,
+                style = MaterialTheme.typography.bodyMedium)
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 540.dp)) {
                 item {
                     val nutrients = totals.keys.filter { totals[it] != null }
                     val scroll = rememberScrollState()
                     Column(Modifier.horizontalScroll(scroll).width((152 + nutrients.size * 102).dp)) {
-                        Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.background(colors.surfaceSubtle).padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.width(152.dp)) { Text("Item / time / meal", style = MaterialTheme.typography.labelLarge) }
                             nutrients.forEach { Text("${it.label}\n${it.unit.symbol}", Modifier.width(102.dp).padding(end = 6.dp),
                                 style = MaterialTheme.typography.labelMedium) }
@@ -169,7 +210,7 @@ fun ReviewSheet(
                 }
             }
             Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onApprove, enabled = enabled && issues.all { it.isEmpty() }) { Text("Save") }
+                PrimaryButton(onClick = onApprove, enabled = enabled && issues.all { it.isEmpty() }) { Text("Save") }
                 TextButton(onClick = onDismiss) { Text("Back") }
             }
         }
@@ -182,10 +223,21 @@ fun SavedProposal(rows: List<FoodEntry>, enabled: Boolean, retry: () -> Unit, op
     val failure = rows.firstNotNullOfOrNull(FoodEntry::sync_error)
     val synced = rows.all { it.status == "synced" }
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text("Logged ${rows.size} ${if (rows.size == 1) "item" else "items"}, ${d(rows.sumOf { it.kcal })} kcal",
-            style = MaterialTheme.typography.labelLarge)
-        Text(failure ?: if (synced) "Synced to Health Connect" else "Waiting to sync",
-            color = if (failure == null) colors.muted else colors.warning, style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (synced) {
+                Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp), tint = colors.accent)
+            }
+            Text(
+                "Logged ${rows.size} ${if (rows.size == 1) "item" else "items"}, ${d(rows.sumOf { it.kcal })} kcal",
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        Text(
+            failure ?: if (synced) "Synced to Health Connect" else "Waiting to sync",
+            color = if (failure == null) colors.muted else colors.warning,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(start = if (synced) 26.dp else 0.dp),
+        )
         if (!synced) Row {
             TextButton(enabled = enabled, onClick = retry) { Text("Retry sync") }
             if (failure == "Health Connect permission not granted") {
@@ -258,7 +310,7 @@ fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Uni
                     TextButton(onClick = onRemove) { Text("Remove item", color = MaterialTheme.colorScheme.error) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = valid, onClick = {
+                    PrimaryButton(enabled = valid, onClick = {
                         val newQuantity = requireNotNull(currentQuantity)
                         val result = scaleValues(item.allValues(), fields.mapNotNull { (key, value) ->
                             value?.let { key to it }

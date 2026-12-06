@@ -47,8 +47,12 @@ class MainActivity : ComponentActivity() {
                 NavHost(nav, startDestination = "day") {
                     composable("day") {
                         val preferences by settings.settings.collectAsStateWithLifecycle()
-                        DayScreen(day, updates, { nav.navigate("settings") }, ::startActivity,
-                            retentionDays = preferences?.photoDays ?: 30)
+                        val key by settings.key.collectAsStateWithLifecycle()
+                        DayScreen(
+                            day, updates, { nav.navigate("settings") }, ::startActivity,
+                            retentionDays = preferences?.photoDays ?: 30,
+                            needsApiKey = !key.busy && key.ending == null,
+                        )
                     }
                     composable("settings") {
                         SettingsScreen(

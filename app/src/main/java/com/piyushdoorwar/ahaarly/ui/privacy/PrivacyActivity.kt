@@ -64,6 +64,6 @@ private fun PrivacyScreen(onOpenSite: () -> Unit) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
             Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.body)
         }
-        TextButton(onClick = onOpenSite) { Text("Full privacy policy", color = colors.primary) }
+        TextButton(onClick = onOpenSite) { Text("Full privacy policy", color = colors.accent) }
     }
 }

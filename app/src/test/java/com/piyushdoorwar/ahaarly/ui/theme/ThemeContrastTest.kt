@@ -1,0 +1,27 @@
+package com.piyushdoorwar.ahaarly.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ThemeContrastTest {
+    @Test
+    fun `DC-15 text and primary controls stay legible in light and dark`() {
+        for ((name, colors) in listOf("Light" to LightAhaarlyColors, "Dark" to DarkAhaarlyColors)) {
+            contrast(name, "primary button", colors.onPrimary, colors.primary, 4.5)
+            contrast(name, "selected control", colors.onAccent, colors.accent, 4.5)
+            contrast(name, "composer text", colors.ink, colors.surface, 4.5)
+            contrast(name, "quiet controls", colors.muted, colors.surfaceRaised, 4.5)
+            contrast(name, "links", colors.accent, colors.surfaceSubtle, 4.5)
+            contrast(name, "send button boundary", colors.primary, colors.surface, 3.0)
+        }
+    }
+
+    private fun contrast(theme: String, purpose: String, first: Color, second: Color, minimum: Double) {
+        val a = first.luminance()
+        val b = second.luminance()
+        val ratio = (maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05)
+        assertTrue("$theme $purpose has a contrast ratio of $ratio", ratio >= minimum)
+    }
+}

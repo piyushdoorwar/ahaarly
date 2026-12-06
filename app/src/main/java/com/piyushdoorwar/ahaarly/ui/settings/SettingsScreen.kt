@@ -2,23 +2,31 @@ package com.piyushdoorwar.ahaarly.ui.settings
 
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
@@ -33,12 +41,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import java.time.Instant
@@ -61,85 +76,173 @@ fun SettingsScreen(
     LaunchedEffect(key.message) {
         if (key.message == "Key saved" || key.message == "Key removed") input.edit { replace(0, length, "") }
     }
-    LazyColumn(
-        Modifier.fillMaxSize().background(colors.background).safeDrawingPadding(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item { SettingsHeading("Settings", onBack) }
+    SettingsPage("Settings", onBack) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Anthropic API key", style = MaterialTheme.typography.titleMedium)
-                key.ending?.let { Text("Key saved (ends in ...$it)", color = colors.muted) }
-                OutlinedSecureTextField(
-                    state = input, modifier = Modifier.fillMaxWidth(),
-                    label = { Text(if (key.ending == null) "API key" else "Replace API key") },
-                    enabled = !key.busy,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = !key.busy && input.text.isNotBlank(), onClick = { vm.saveKey(input.text.toString()) }) { Text("Save key") }
-                    OutlinedButton(enabled = !key.busy && key.ending != null, onClick = vm::testKey) { Text("Test key") }
+            SettingsSection("Anthropic API key", separated = false) {
+                val suffix = key.ending
+                if (suffix == null) {
+                    Text("Connect Claude to send meal descriptions and photos.", color = colors.muted,
+                        style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = colors.accent)
+                        Text("Key saved (ends in ...$suffix)", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
-                if (key.ending != null || key.message == "Couldn't access the encrypted API key.") TextButton(enabled = !key.busy, onClick = vm::removeKey) { Text("Remove key") }
-                key.message?.let { Text(it, color = colors.muted) }
+                OutlinedSecureTextField(
+                    state = input,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(if (suffix == null) "API key" else "Replace API key") },
+                    enabled = !key.busy,
+                    shape = MaterialTheme.shapes.medium,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PrimaryButton(enabled = !key.busy && input.text.isNotBlank(), onClick = { vm.saveKey(input.text.toString()) }) {
+                        Text("Save key")
+                    }
+                    TextButton(
+                        enabled = !key.busy && suffix != null,
+                        onClick = vm::testKey,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = ButtonDefaults.textButtonColors(disabledContentColor = colors.muted),
+                    ) { Text("Test key") }
+                    if (suffix != null || key.message == "Couldn't access the encrypted API key.") {
+                        TextButton(
+                            enabled = !key.busy, onClick = vm::removeKey,
+                            colors = ButtonDefaults.textButtonColors(contentColor = colors.danger, disabledContentColor = colors.muted),
+                        ) { Text("Remove key") }
+                    }
+                }
+                key.message?.takeUnless { it == "Key saved" }?.let {
+                    Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
         settings?.let { value ->
             item {
-                HorizontalDivider(color = colors.border)
-                val options = listOf(null to "Automatic") + value.models.map { it.id to it.name }
-                val chatName = value.models.find { it.id == value.chatModel }?.name ?: value.chatModel
-                val summaryName = value.models.find { it.id == value.summaryModel }?.name ?: value.summaryModel
-                Choice("Chat model", chatName, options, enabled = !key.busy) { vm.selectModel(it, false) }
-                if (value.missing(value.chatSelection)) Text("The saved chat model is unavailable. Using $chatName.", color = colors.warning)
-                Choice("Summary model", summaryName, options, enabled = !key.busy) { vm.selectModel(it, true) }
-                if (value.missing(value.summarySelection)) Text("The saved summary model is unavailable. Using $summaryName.", color = colors.warning)
-                if (key.ending != null) TextButton(enabled = !key.busy, onClick = vm::testKey) { Text("Refresh models") }
-                val efforts = listOf("low" to "Low", "medium" to "Medium", "high" to "High")
-                Choice("Chat effort", efforts.first { it.first == value.effort }.second, efforts) {
-                    it?.let(vm::setEffort)
-                }
-                val photoDays = listOf("7" to "7 days", "30" to "30 days", "90" to "90 days", "0" to "Keep forever")
-                Choice("Keep photos", photoDays.first { it.first == value.photoDays.toString() }.second, photoDays) {
-                    it?.toInt()?.let(vm::setPhotoDays)
+                SettingsSection("Chat preferences") {
+                    val options = listOf(null to "Automatic") + value.models.map { it.id to it.name }
+                    val chatName = value.models.find { it.id == value.chatModel }?.name ?: value.chatModel
+                    val summaryName = value.models.find { it.id == value.summaryModel }?.name ?: value.summaryModel
+                    Choice("Chat model", chatName, options, enabled = !key.busy) { vm.selectModel(it, false) }
+                    if (value.missing(value.chatSelection)) {
+                        Text("The saved chat model is unavailable. Using $chatName.", color = colors.warning)
+                    }
+                    Choice("Summary model", summaryName, options, enabled = !key.busy) { vm.selectModel(it, true) }
+                    if (value.missing(value.summarySelection)) {
+                        Text("The saved summary model is unavailable. Using $summaryName.", color = colors.warning)
+                    }
+                    if (key.ending != null) TextButton(enabled = !key.busy, onClick = vm::testKey) { Text("Refresh models") }
+                    val efforts = listOf("low" to "Low", "medium" to "Medium", "high" to "High")
+                    Choice("Chat effort", efforts.first { it.first == value.effort }.second, efforts) { it?.let(vm::setEffort) }
+                    val photoDays = listOf("7" to "7 days", "30" to "30 days", "90" to "90 days", "0" to "Keep forever")
+                    Choice("Keep photos", photoDays.first { it.first == value.photoDays.toString() }.second, photoDays) {
+                        it?.toInt()?.let(vm::setPhotoDays)
+                    }
                 }
             }
         }
         item {
-            HorizontalDivider(color = colors.border)
-            Text("Health Connect", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
-            if (vm.gateway.availability() == HealthConnectGateway.Availability.AVAILABLE) {
-                val mayWrite = vm.gateway.writePermission in permissions
-                val mayRead = vm.gateway.readPermission in permissions
-                Text(
-                    when {
-                        mayWrite && mayRead -> "Nutrition read and write access is enabled."
-                        mayWrite -> "Ahaarly can save nutrition. Read access lets it verify saved records."
-                        else -> "Allow nutrition access to save approved items and check what Health Connect stored."
-                    },
-                    color = colors.muted,
-                )
-                if (!mayRead || !mayWrite) OutlinedButton(
-                    onClick = { launcher.launch(vm.gateway.permissions) },
-                ) { Text("Allow Health Connect") }
-            } else Text("Health Connect is unavailable on this device.", color = colors.muted)
-            TextButton(onClick = onUsage) { Text("Usage") }
-            TextButton(onClick = onPrivacy) { Text("Privacy") }
+            SettingsSection("Health Connect") {
+                if (vm.gateway.availability() == HealthConnectGateway.Availability.AVAILABLE) {
+                    val mayWrite = vm.gateway.writePermission in permissions
+                    val mayRead = vm.gateway.readPermission in permissions
+                    Text(
+                        when {
+                            mayWrite && mayRead -> "Nutrition read and write access is enabled."
+                            mayWrite -> "Ahaarly can save nutrition. Read access lets it verify saved records."
+                            else -> "Allow nutrition access to save approved items and check what Health Connect stored."
+                        },
+                        color = colors.muted, style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (!mayRead || !mayWrite) OutlinedButton(
+                        onClick = { launcher.launch(vm.gateway.permissions) }, shape = MaterialTheme.shapes.medium,
+                    ) { Text("Allow Health Connect") }
+                } else {
+                    Text("Health Connect is unavailable on this device.", color = colors.muted)
+                }
+                SettingsRow("Usage", onClick = onUsage)
+                SettingsRow("Privacy", onClick = onPrivacy)
+            }
         }
         item {
-            HorizontalDivider(color = colors.border)
-            Text("About", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
-            Text("Ahaarly ${about.version}", color = colors.muted)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Check for updates automatically", Modifier.weight(1f))
-                Switch(checked = about.automatic, onCheckedChange = updates::setAutomatic)
+            SettingsSection("About") {
+                Text("Ahaarly ${about.version}", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                Row(
+                    Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("Check for updates automatically", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = about.automatic, onCheckedChange = updates::setAutomatic)
+                }
+                Text(about.status, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                TextButton(enabled = !about.checking, onClick = updates::checkManually) { Text("Check for updates") }
+                SettingsRow("Source code and licence", onClick = {
+                    openIntent(Intent(Intent.ACTION_VIEW, "https://github.com/piyushdoorwar/ahaarly".toUri()))
+                })
             }
-            Text(about.status, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-            TextButton(enabled = !about.checking, onClick = updates::checkManually) { Text("Check for updates") }
-            TextButton(onClick = {
-                openIntent(Intent(Intent.ACTION_VIEW, "https://github.com/piyushdoorwar/ahaarly".toUri()))
-            }) { Text("Source code and licence") }
         }
+    }
+}
+
+@Composable
+private fun SettingsPage(title: String, onBack: () -> Unit, items: LazyListScope.() -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HeaderIcon(R.drawable.ic_back, "Back", onBack)
+            Text(title, style = MaterialTheme.typography.titleLarge)
+        }
+        HorizontalDivider(color = colors.border)
+        LazyColumn(
+            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = items,
+        )
+    }
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    separated: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (separated) HorizontalDivider(Modifier.padding(bottom = 8.dp), color = colors.border)
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        content()
+    }
+}
+
+@Composable
+private fun SettingsRow(
+    title: String,
+    onClick: () -> Unit,
+    detail: String? = null,
+    enabled: Boolean = true,
+    menu: Boolean = false,
+) {
+    val colors = LocalAhaarlyColors.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.labelLarge, color = if (enabled) colors.ink else colors.muted)
+            detail?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
+        }
+        Icon(painterResource(R.drawable.ic_next), null,
+            Modifier.size(20.dp).rotate(if (menu) 90f else 0f), tint = colors.muted)
     }
 }
 
@@ -148,11 +251,14 @@ private fun Choice(
     title: String, selected: String, items: List<Pair<String?, String>>, enabled: Boolean = true,
     onSelect: (String?) -> Unit,
 ) {
+    val colors = LocalAhaarlyColors.current
     var expanded by remember { mutableStateOf(false) }
-    Column(Modifier.padding(top = 10.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(enabled = enabled, onClick = { expanded = true }) { Text(selected) }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+    Column {
+        SettingsRow(title, detail = selected, enabled = enabled, menu = true, onClick = { expanded = true })
+        DropdownMenu(
+            expanded = expanded, onDismissRequest = { expanded = false }, containerColor = colors.surface,
+            shape = MaterialTheme.shapes.large, tonalElevation = 0.dp, shadowElevation = 0.dp, border = BorderStroke(1.dp, colors.border),
+        ) {
             items.forEach { (id, label) ->
                 DropdownMenuItem(text = { Text(label) }, onClick = { expanded = false; onSelect(id) })
             }
@@ -163,30 +269,33 @@ private fun Choice(
 @Composable
 fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val calls by vm.usage.collectAsStateWithLifecycle()
+    val colors = LocalAhaarlyColors.current
     var confirm by remember { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
     val today = DayBoundary.dayOf(Instant.now(), zone)
     val dateFormat = remember { DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ENGLISH) }
-    LazyColumn(
-        Modifier.fillMaxSize().safeDrawingPadding(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item { SettingsHeading("Usage", onBack) }
+    SettingsPage("Usage", onBack) {
         item {
-            for ((label, days) in listOf("Today" to 1L, "Last 7 days" to 7L, "Last 30 days" to 30L)) {
-                val start = DayBoundary.startOf(today.minusDays(days - 1), zone).toInstant().toEpochMilli()
-                val included = calls.filter { it.created_at >= start }
-                Text(label, style = MaterialTheme.typography.titleMedium)
-                Text(usageText(included))
+            SettingsSection("Token totals", separated = false) {
+                for ((label, days) in listOf("Today" to 1L, "Last 7 days" to 7L, "Last 30 days" to 30L)) {
+                    val start = DayBoundary.startOf(today.minusDays(days - 1), zone).toInstant().toEpochMilli()
+                    Column {
+                        Text(label, style = MaterialTheme.typography.titleSmall)
+                        Text(usageText(calls.filter { it.created_at >= start }), color = colors.muted,
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
         }
-        if (calls.isEmpty()) item { Text("No Claude calls yet.") }
+        if (calls.isEmpty()) item {
+            Text("No Claude calls yet.", color = colors.muted, modifier = Modifier.padding(horizontal = 4.dp))
+        }
         items(calls, key = { it.id }) { call ->
-            HorizontalDivider()
-            Text("${Instant.ofEpochMilli(call.created_at).atZone(zone).format(dateFormat)} · ${call.purpose.replace('_', ' ')}")
-            Text(call.model, style = MaterialTheme.typography.labelLarge)
-            Text(usageText(listOf(call)), style = MaterialTheme.typography.bodyMedium)
+            val whenCalled = Instant.ofEpochMilli(call.created_at).atZone(zone).format(dateFormat)
+            SettingsSection("$whenCalled · ${call.purpose.replace('_', ' ')}") {
+                Text(call.model, style = MaterialTheme.typography.labelLarge)
+                Text(usageText(listOf(call)), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+            }
         }
         if (calls.isNotEmpty()) item { TextButton(onClick = { confirm = true }) { Text("Clear usage log") } }
     }
@@ -196,14 +305,6 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         confirmButton = { TextButton(onClick = { vm.clearUsage(); confirm = false }) { Text("Clear") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
     )
-}
-
-@Composable
-private fun SettingsHeading(title: String, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onBack) { Text("Back") }
-        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp))
-    }
 }
 
 private fun usageText(calls: List<UsageRow>): String =

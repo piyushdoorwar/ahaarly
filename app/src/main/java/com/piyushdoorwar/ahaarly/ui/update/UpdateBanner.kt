@@ -54,7 +54,7 @@ fun UpdateBanner(
                     is UpdateUiState.Downloading -> LinearProgressIndicator(
                         progress = { state.progress },
                         modifier = Modifier.fillMaxWidth(),
-                        color = colors.primary,
+                        color = colors.accent,
                         trackColor = colors.border,
                     )
                     is UpdateUiState.Installing -> Text(
@@ -77,7 +77,7 @@ fun UpdateBanner(
                             else ->
                                 Button(onClick = onUpdate, colors = primary, shape = MaterialTheme.shapes.medium) { Text("Update") }
                         }
-                        TextButton(onClick = onLater) { Text("Later", color = colors.primary) }
+                        TextButton(onClick = onLater) { Text("Later", color = colors.accent) }
                     }
                 }
             }

@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 APPROVED_BINARY = {
     # Gradle 9.9.3 wrapper, verified in CI by gradle/actions/wrapper-validation.
     'gradle/wrapper/gradle-wrapper.jar': '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8',
+    # Original DM Sans variable TTF from google/fonts, OFL in app/src/main/assets.
+    'app/src/main/res/font/dm_sans.ttf': '8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d',
     # Site social card, rendered from site/assets/social-card.svg (invented content only).
     'site/assets/social-card.png': '0a9775ba13ecdd0af3f8b43f37b6d4da44542ea77415fef29a31c0a1badd3d00',
 }

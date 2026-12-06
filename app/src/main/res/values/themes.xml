@@ -2,6 +2,9 @@
 <resources>
     <!-- Window theme only; Compose draws everything with AhaarlyTheme tokens (DESIGN.md). -->
     <style name="Theme.Ahaarly" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowBackground">@color/background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
