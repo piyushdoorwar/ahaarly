@@ -57,8 +57,8 @@ Status: Approved
 ## Package layout (proposed)
 
 ```
-app/src/main/java/com/piyushdoorwar/thali/
-  ThaliApp.kt              Application; builds AppContainer
+app/src/main/java/com/piyushdoorwar/ahaarly/
+  AhaarlyApp.kt              Application; builds AppContainer
   MainActivity.kt          Single activity, theme, NavHost
   AppContainer.kt          Manual DI wiring
   core/                    Pure Kotlin, no Android imports (unit-tested on the JVM)
@@ -69,7 +69,7 @@ app/src/main/java/com/piyushdoorwar/thali/
     backup/                BackupCodec (versioned JSON), BackupMigrations
     time/                  Day boundaries, default eaten_at
   data/
-    db/                    ThaliDatabase, entities, DAOs, migrations
+    db/                    AhaarlyDatabase, entities, DAOs, migrations
     repo/                  DayRepository, EntryRepository, MyFoodRepository,
                            MemoryRepository, UsageRepository
     prefs/                 SettingsStore (DataStore)
@@ -79,7 +79,7 @@ app/src/main/java/com/piyushdoorwar/thali/
   health/                  HealthConnectGateway, NutritionRecordMapper, permission contract
   work/                    SummaryWorker
   ui/
-    theme/                 Color, Type (DM Sans), Shape, ThaliTheme
+    theme/                 Color, Type (DM Sans), Shape, AhaarlyTheme
     components/            Shared composables (cards, fields, chips)
     day/                   DayScreen, DayViewModel, composer, message list, proposal card
     settings/              SettingsScreen, UsageScreen, BackupScreen, ProfileScreen

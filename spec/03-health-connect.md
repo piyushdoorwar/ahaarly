@@ -59,7 +59,7 @@ Status: Approved
 
 ## Acceptance (M1 spike)
 
-A debug button writes one hardcoded record ("Thali test", 100 kcal, now, plus a few extra
+A debug button writes one hardcoded record ("Ahaarly test", 100 kcal, now, plus a few extra
 nutrients such as sugar, sodium and vitamin C) with a fixed client record id. On my phone
 (Xiaomi 17, recent Android), pressing it twice shows one record in Health Connect's own data
 view (Settings > Health Connect > Data and access > Nutrition), with the extra nutrients.

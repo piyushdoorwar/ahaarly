@@ -2,7 +2,7 @@
 
 Status: Approved
 
-Room database `thali.db`, app-private. Times are stored as epoch millis (UTC) plus the zone
+Room database `ahaarly.db`, app-private. Times are stored as epoch millis (UTC) plus the zone
 offset in seconds where the local time matters. Dates are ISO `yyyy-MM-dd` strings. IDs
 are UUID v4 strings unless noted. Macros are `Double`, never negative.
 

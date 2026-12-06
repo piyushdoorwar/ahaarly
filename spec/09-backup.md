@@ -3,12 +3,12 @@
 Status: Approved
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
-  permission). Default name `thali-backup-2026-12-06.json`.
+  permission). Default name `ahaarly-backup-2026-12-06.json`.
 - BK-02 Format *(test: round trip)*:
 
 ```json
 {
-  "format": "thali-backup",
+  "format": "ahaarly-backup",
   "version": 1,
   "exported_at": "2026-12-06T13:05:00+05:30",
   "app_version": "0.1.0",

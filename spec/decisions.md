@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-06 Renamed Thali to Ahaarly
+
+- **Name: Ahaarly** (from *ahaar*, food), package `com.piyushdoorwar.ahaarly`, repo
+  `piyushdoorwar/ahaarly`, site `ahaarly.piyushdoorwar.com`. Why: "Thali", "Ahaar",
+  "Katori" and "Morsel" are all existing calorie-tracker apps; a coined name is
+  searchable and safe to publish. Renamed before the repo went public and before any
+  install, the only time the package id can change for free (RL-01).
+- **New signing key under the new name.** Nothing was installed from the Thali key, so the
+  keystore is recreated as `ahaarly-release.jks` and the secrets become `AHAARLY_*`.
+  The `v0.0.1` Thali pre-release is obsolete.
+
 ## 2026-12-06 Site distribution and self-update
 
 - **Distribute from the site, not Play (for now).** Simpler, matches my other projects;

@@ -1,6 +1,6 @@
-# Thali specification
+# Ahaarly specification
 
-Thali is built spec-first (SDD). This folder is the source of truth for what the app does.
+Ahaarly is built spec-first (SDD). This folder is the source of truth for what the app does.
 Code follows the spec, never the other way round.
 
 ## The loop

@@ -4,7 +4,7 @@ Status: Approved
 
 ## Identity
 
-- RL-01 `applicationId` and `namespace` are `com.piyushdoorwar.thali`, fixed forever
+- RL-01 `applicationId` and `namespace` are `com.piyushdoorwar.ahaarly`, fixed forever
   (changing it breaks upgrades and Health Connect permissions).
 - RL-02 Version name comes from the git tag (`v0.1.0` -> `0.1.0`); version code is derived
   as `major*10000 + minor*100 + patch`. Local builds use `0.0.0-dev` / 1.
@@ -17,9 +17,9 @@ Status: Approved
 ## Release (`release.yml`, on tag `v*`)
 
 - RL-04 Build `assembleRelease` with R8 on, signed with the keystore from repo secrets:
-  `THALI_KEYSTORE_BASE64`, `THALI_KEYSTORE_PASSWORD`, `THALI_KEY_ALIAS`,
-  `THALI_KEY_PASSWORD`. The keystore is decoded to the runner temp dir and deleted at the end.
-- RL-05 Create a GitHub Release for the tag with `thali-<version>.apk`, `thali-<version>.aab`
+  `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`, `AHAARLY_KEY_ALIAS`,
+  `AHAARLY_KEY_PASSWORD`. The keystore is decoded to the runner temp dir and deleted at the end.
+- RL-05 Create a GitHub Release for the tag with `ahaarly-<version>.apk`, `ahaarly-<version>.aab`
   and `SHA256SUMS` attached, and notes generated from the commits since the previous tag.
   The APK signature is checked with `apksigner verify` before upload. Tags below `v1.0.0`
   are marked pre-release.
@@ -42,9 +42,9 @@ Status: Approved
   permissions (Photo Picker and SAF are used), no query-all-packages.
 - RL-16 The in-app privacy page (HC-02) states plainly: data stays on the device, except
   text and photos I send, which go to Anthropic's API with my own key; nutrition goes to
-  Health Connect; once a day the app reads a small version file from the Thali site to
+  Health Connect; once a day the app reads a small version file from the Ahaarly site to
   check for updates (can be turned off); no analytics, no ads, no backend. The same text
-  is the public privacy policy at `https://thali.piyushdoorwar.com/privacy/` (SU-02).
+  is the public privacy policy at `https://ahaarly.piyushdoorwar.com/privacy/` (SU-02).
 - RL-17 `targetSdk` tracks the latest stable level so a Play upload is never blocked by it.
 
 ## Public repo hygiene
