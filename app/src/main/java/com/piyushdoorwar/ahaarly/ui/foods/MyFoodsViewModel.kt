@@ -162,10 +162,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         put("tool_use_id", requireNotNull(tool["id"]).jsonPrimitive.content)
                         put("content", "The draft was displayed for review.")
                     } }
-                val context = RequestPlan.text("Current editable draft:\n${Json.encodeToString(before.food)}")
                 val original = before.draft
+                val text = RequestPlan.textBlocks(
+                    "Current editable draft:\n${Json.encodeToString(before.food)}", original.text.trim(),
+                )
                 val turn = FoodTurn(System.currentTimeMillis(), true, original.text.trim(),
-                    JsonArray(prefix + context + RequestPlan.text(original.text.trim())), original.photos)
+                    JsonArray(prefix + text), original.photos)
                 update { it.copy(turns = it.turns + turn, draft = ChatDraft(), awaiting = true) }
             }
             val requested = _session.value.turns

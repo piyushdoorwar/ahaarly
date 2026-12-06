@@ -25,6 +25,12 @@ class ChatPolicyTest {
         assertTrue(system[2].jsonObject.getValue("text").jsonPrimitive.content.endsWith("A saved food"))
     }
 
+    @Test fun `a photo-only message carries no empty text block`() {
+        val blocks = RequestPlan.textBlocks("Current editable draft:\n{}", "", "  ")
+        assertEquals(1, blocks.size)
+        assertTrue(blocks.all { it.getValue("text").jsonPrimitive.content.isNotBlank() })
+    }
+
     @Test fun `CL-05a enum comes from the catalog with stable order`() {
         val template = """{"enum":["__NUTRIENT_KEYS__"]}"""
         val compiled = RequestPlan.toolSchema(template)

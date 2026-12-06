@@ -65,6 +65,9 @@ object RequestPlan {
     fun userText(day: LocalDate, now: ZonedDateTime, input: String): JsonObject =
         text("Food day: ${day.format(dateLabel)}; local time: ${now.toLocalDate()} ${now.format(timeLabel)} ${now.offset}\n$input".trimEnd())
 
+    /** The API rejects text blocks with empty text, so a photo-only message carries none. */
+    fun textBlocks(vararg values: String): List<JsonObject> = values.filter(String::isNotBlank).map(::text)
+
     fun text(value: String): JsonObject = buildJsonObject {
         put("type", "text")
         put("text", value)
