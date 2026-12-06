@@ -18,8 +18,9 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 - **Day cut-off at 04:00.** Late-night food belongs to the day I'm still living in; the
   record keeps its real time in Health Connect.
-- **Health Connect is the target; Samsung Health deferred.** My phone is a Xiaomi 17. M1's
-  go/no-go is now "visible in Health Connect".
+- **Health Connect is the target; Samsung Health is a non-blocking check.** My phone is a
+  Xiaomi 17 with Samsung Health installed. M1 passes on "visible in Health Connect"; the
+  Samsung Health result on the same phone is logged but does not block.
 - **All Health Connect nutrients, as core columns + a catalog-driven JSON map.** Why: 42
   fields as columns would bloat the schema, the tool, and the UI. Five core values are
   always filled; the 37 extras are optional and only sent when Claude has a basis. One
