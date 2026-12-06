@@ -1,0 +1,29 @@
+# RL-08: never commit signing material, secrets, local config or build output.
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+local.properties
+.env*
+
+# Build output
+.gradle/
+.kotlin/
+**/build/
+*.apk
+*.aab
+captures/
+*.log
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+
+# Python helpers
+__pycache__/
+*.pyc
+
+# Personal data never belongs here: backups, exports, screenshots of real logs
+thali-backup-*.json

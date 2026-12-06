@@ -27,9 +27,11 @@ Status: Approved
   pinned in `gradle/libs.versions.toml`.
 - Only stable releases. No alpha/beta/rc unless a spec requires a feature that exists only
   there (then logged in `decisions.md`).
-- Research on 2026-12-06 (to confirm at M0): connect-client 1.1.0 stable (1.2 is alpha);
-  anthropic-java 3.17.0; Compose Material3 1.5.0 via the current BOM; AGP 9.x (built-in
-  Kotlin support, so no separate `kotlin-android` plugin); Kotlin 2.4.x.
+- Pinned at M0 (2026-12-06), see `gradle/libs.versions.toml`: AGP 9.5.3 (built-in Kotlin,
+  no `kotlin-android` plugin), Kotlin 2.5.0, KSP 2.3.15, Gradle 9.9.3, Compose BOM
+  2026.12.00, connect-client 1.1.0 (1.2 is alpha), anthropic-java 3.17.0, Room 2.8.5,
+  DataStore 1.3.0, Tink 1.24.0, WorkManager 2.12.0.
+- Toolchain: JDK 21 runs the build; bytecode targets Java 17.
 - Dependabot keeps Gradle dependencies and GitHub Actions current (weekly, grouped).
 
 ## SDK levels
@@ -38,7 +40,8 @@ Status: Approved
   Health Connect" flow is needed, and the Java SDK's need for API 26+ (`java.time`,
   `Optional`) is covered without desugaring. My phone (Xiaomi 17) runs a recent Android,
   well above this.
-- `targetSdk` / `compileSdk` = latest stable the pinned AGP supports.
+- `compileSdk` = 37.2 (Compose 1.13 requires 37.1+), `targetSdk` = 37: the latest stable
+  levels AGP 9.5 supports.
 
 ## Anthropic SDK on Android (R-02)
 

@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest a change in behaviour.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thali is built spec-first: a change starts as an edit to the files in `spec/`. Describe the behaviour you want; it will be written into the spec before any code.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: Proposed behaviour
+      description: What should the app do, step by step?
+    validations:
+      required: true

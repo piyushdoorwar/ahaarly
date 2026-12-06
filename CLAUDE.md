@@ -44,7 +44,9 @@ Package `com.piyushdoorwar.thali`. The repo is public; user data never is.
 
 ## Commands
 
-Filled in at M0 when the Gradle project exists.
+Needs JDK 21 and the Android SDK (platform 37.2, build-tools 36.0.0). On this machine
+they live in `~/.local/share/jdk/jdk-21.0.13.1+2` and `~/.local/share/android-sdk`
+(`local.properties` points at the SDK; export `JAVA_HOME` if `java` is not on PATH).
 
 ```bash
 ./gradlew assembleDebug          # debug APK

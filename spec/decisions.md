@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-06 M0 scaffold
+
+- **compileSdk 37.2, targetSdk 37.** Compose 1.13 (BOM 2026.12.00) refuses to compile
+  against anything below 37.1.
+- **JDK 21 for the build, Java 17 bytecode.** No Gradle toolchain provisioning; the JDK
+  that runs Gradle compiles. Local and CI both use Temurin 21.
+- **Adaptive launcher icon in `drawable/`.** `mipmap-anydpi` (what lint suggests at minSdk
+  34) is not resolved by the resource linker; `drawable/` works and lint is clean. The
+  icon is a placeholder plate mark.
+- **DM Sans deferred to the first real UI (M2).** Bundling it means adding the OFL font
+  files and their checksums to the public guard; until then the system sans is used.
+
 ## 2026-12-06 Answers to the first questions
 
 - **Day cut-off at 04:00.** Late-night food belongs to the day I'm still living in; the

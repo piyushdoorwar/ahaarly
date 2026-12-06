@@ -1,0 +1,57 @@
+package com.piyushdoorwar.thali.ui.theme
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+
+/** Colour tokens from DESIGN.md. Composables read these, never raw colours. */
+@Immutable
+data class ThaliColors(
+    val primary: Color,
+    val onPrimary: Color,
+    val primaryTint: Color,
+    val background: Color,
+    val surface: Color,
+    val surfaceSubtle: Color,
+    val ink: Color,
+    val body: Color,
+    val muted: Color,
+    val border: Color,
+    val borderStrong: Color,
+    val danger: Color,
+    val warning: Color,
+)
+
+val LightThaliColors = ThaliColors(
+    primary = Color(0xFF0E7A43),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryTint = Color(0xFFEEF7F1),
+    background = Color(0xFFFCFCFC),
+    surface = Color(0xFFFFFFFF),
+    surfaceSubtle = Color(0xFFFAFBFA),
+    ink = Color(0xFF0F1A14),
+    body = Color(0xFF253029),
+    muted = Color(0xFF78857D),
+    border = Color(0xFFDDE5E0),
+    borderStrong = Color(0xFFC5D0C9),
+    danger = Color(0xFFBA0724),
+    warning = Color(0xFFB26A00),
+)
+
+val DarkThaliColors = ThaliColors(
+    primary = Color(0xFF15904F),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryTint = Color(0xFF1B2A21),
+    background = Color(0xFF141414),
+    surface = Color(0xFF1E1E1E),
+    surfaceSubtle = Color(0xFF232323),
+    ink = Color(0xFFF2F3F2),
+    body = Color(0xFFD7D9D8),
+    muted = Color(0xFF8E9290),
+    border = Color(0xFF303131),
+    borderStrong = Color(0xFF424443),
+    danger = Color(0xFFDE4058),
+    warning = Color(0xFFE3A443),
+)
+
+val LocalThaliColors = staticCompositionLocalOf { LightThaliColors }
