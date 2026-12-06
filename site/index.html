@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ahaarly - Log food to Health Connect by chatting</title>
+    <meta name="description" content="Ahaarly is an Android app for logging food into Health Connect. Describe or photograph a meal, Claude estimates the nutrition with your own API key, you review it, then it is saved." />
+    <meta name="author" content="Piyush Doorwar" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#FCFCFC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="https://ahaarly.piyushdoorwar.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Ahaarly - Log food to Health Connect by chatting" />
+    <meta property="og:description" content="Describe or photograph a meal, review Claude's estimate, save it to Health Connect." />
+    <meta property="og:url" content="https://ahaarly.piyushdoorwar.com/" />
+    <link rel="icon" href="assets/ahaarly.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="wrap">
+        <a class="brand" href="./"><img src="assets/ahaarly.svg" alt="" width="28" height="28" /><span>Ahaarly</span></a>
+        <nav class="nav" aria-label="Primary">
+          <a href="#download">Download</a>
+          <a href="privacy/">Privacy</a>
+          <a class="hide-sm" href="https://github.com/piyushdoorwar/ahaarly" rel="noreferrer">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="hero">
+        <div class="wrap">
+          <h1>Log what you ate,<br />by just saying it.</h1>
+          <p class="lede">
+            Ahaarly is an Android app for food logging. Tell it what you ate, or snap a photo.
+            Claude estimates the nutrition, you check and edit it in a table, and only then is it
+            saved to Health Connect, where your other health apps can see it.
+          </p>
+          <div class="actions">
+            <a class="btn btn-primary" id="download-btn" href="https://github.com/piyushdoorwar/ahaarly/releases">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14"/></svg>
+              <span>Download for Android</span>
+            </a>
+            <span class="meta" id="download-meta">Latest release on GitHub</span>
+          </div>
+        </div>
+      </div>
+
+      <section>
+        <div class="wrap">
+          <h2>How it works</h2>
+          <ol class="steps">
+            <li class="card"><h3>Say or snap it</h3><p>One chat per day. Type "two rotis, dal and a bowl of curd", or add a photo of your plate.</p></li>
+            <li class="card"><h3>Check the estimate</h3><p>Claude proposes each item with calories, macros and any other nutrients it can estimate. Edit anything.</p></li>
+            <li class="card"><h3>Save to Health Connect</h3><p>A final table shows exactly what will be written. Confirm, and it is in Health Connect.</p></li>
+          </ol>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <h2>Yours, on your phone</h2>
+          <ul class="list">
+            <li>Uses your own Anthropic API key, stored encrypted on the phone.</li>
+            <li>No account, no backend, no analytics, no ads.</li>
+            <li>Remembers the foods you eat often, to make better estimates over time.</li>
+            <li>Every nutrient Health Connect accepts, not just calories.</li>
+            <li>Open source. <a href="privacy/">Read the privacy policy.</a></li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="download">
+        <div class="wrap">
+          <h2>Install</h2>
+          <ol class="list">
+            <li>Download the APK on your Android phone (Android 14 or newer).</li>
+            <li>Open it and allow your browser to install apps when Android asks.</li>
+            <li>Open Ahaarly, add your Anthropic API key in Settings, and allow Health Connect access.</li>
+          </ol>
+          <p class="note">After that, Ahaarly tells you when a new version is out and updates itself. Each release is signed with the same key, and Android refuses an update that is not.</p>
+          <p class="note" id="checksum"></p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span>Ahaarly by Piyush Doorwar</span>
+        <a href="privacy/">Privacy</a>
+        <a href="https://github.com/piyushdoorwar/ahaarly" rel="noreferrer">Source</a>
+        <a href="https://github.com/piyushdoorwar/ahaarly/releases" rel="noreferrer">All releases</a>
+      </div>
+    </footer>
+    <script src="app.js" defer></script>
+  </body>
+</html>

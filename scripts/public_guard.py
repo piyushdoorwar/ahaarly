@@ -40,7 +40,7 @@ ASSIGNMENT = re.compile(
     r'(?im)^\s*["\']?(?:anthropic[._-]?api[._-]?key|api[._-]?key|store[._-]?password|key[._-]?password'
     r'|keystore[._-]?password|password|secret|token)["\']?\s*[=:]\s*["\']?([^\s"\'#]{6,})'
 )
-SAFE_VALUE = re.compile(r'^(\$\{\{|\$[A-Z_]|System\.getenv|signingEnv|env\.|secrets\.|<)')
+SAFE_VALUE = re.compile(r'^(\$\{\{|\$[A-Z_]|System\.getenv|os\.environ|os\.getenv|signingEnv|env\.|secrets\.|<)')
 
 
 def git(*args):

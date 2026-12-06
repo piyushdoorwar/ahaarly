@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy policy - Ahaarly</title>
+    <meta name="description" content="What Ahaarly stores, what it sends, and to whom." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="canonical" href="https://ahaarly.piyushdoorwar.com/privacy/" />
+    <link rel="icon" href="../assets/ahaarly.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" />
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap">
+        <a class="brand" href="../"><img src="../assets/ahaarly.svg" alt="" width="28" height="28" /><span>Ahaarly</span></a>
+        <nav class="nav" aria-label="Primary">
+          <a href="../#download">Download</a>
+          <a href="./">Privacy</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap prose" id="main">
+      <h1>Privacy policy</h1>
+      <p class="note">Last updated 6 December 2026</p>
+
+      <p>Ahaarly is a food logging app. It has no servers of its own, no account system, no
+      analytics and no ads. This page explains exactly where your data goes.</p>
+
+      <h2>Stored on your phone</h2>
+      <p>Your daily chats, photos you add, the food entries you confirm, your saved foods, short
+      summaries of your eating habits, and a log of API token usage. All of it lives in the app's
+      private storage. Photos are deleted after 30 days by default (you can change this). Android
+      system backup is turned off for the app; you can export a backup file yourself.</p>
+      <p>Your Anthropic API key is encrypted with a key held in the Android Keystore. It is never
+      logged, never put in backups and never sent anywhere except to Anthropic.</p>
+
+      <h2>Sent to Anthropic</h2>
+      <p>When you send a message, the app sends that day's chat (text and photos), a short summary
+      of your habits, and your saved foods to Anthropic's API, using your own API key, so Claude
+      can estimate the nutrition. Anthropic's handling of that data is covered by your agreement
+      with Anthropic and their privacy policy.</p>
+
+      <h2>Written to Health Connect</h2>
+      <p>Food entries you confirm are written to Health Connect on your phone, as nutrition
+      records. Apps you allow in Health Connect can read them. Ahaarly does not read any Health
+      Connect data.</p>
+
+      <h2>Update check</h2>
+      <p>About once a day the app downloads a small file from this website
+      (<code>latest.json</code>) to see if a newer version exists. The request carries the app
+      version and nothing about you. If you choose to update, the new version is downloaded from
+      GitHub Releases. You can turn the automatic check off in Settings.</p>
+
+      <h2>This website</h2>
+      <p>No cookies, no analytics, no tracking. Fonts load from Google Fonts. The site is hosted
+      on GitHub Pages.</p>
+
+      <h2>Contact</h2>
+      <p>Questions or problems: open an issue on
+      <a href="https://github.com/piyushdoorwar/ahaarly" rel="noreferrer">GitHub</a>, or report
+      security problems privately through
+      <a href="https://github.com/piyushdoorwar/ahaarly/security/advisories/new" rel="noreferrer">GitHub security advisories</a>.</p>
+    </main>
+    <footer>
+      <div class="wrap">
+        <span>Ahaarly by Piyush Doorwar</span>
+        <a href="../">Home</a>
+        <a href="https://github.com/piyushdoorwar/ahaarly" rel="noreferrer">Source</a>
+      </div>
+    </footer>
+  </body>
+</html>
