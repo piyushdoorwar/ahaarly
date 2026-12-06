@@ -17,6 +17,7 @@ import androidx.navigation.compose.rememberNavController
 import com.piyushdoorwar.ahaarly.ui.day.DayScreen
 import com.piyushdoorwar.ahaarly.ui.day.DayViewModel
 import com.piyushdoorwar.ahaarly.ui.privacy.PrivacyActivity
+import com.piyushdoorwar.ahaarly.ui.settings.AiSetupScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsViewModel
 import com.piyushdoorwar.ahaarly.ui.settings.UsageScreen
@@ -49,18 +50,25 @@ class MainActivity : ComponentActivity() {
                         val preferences by settings.settings.collectAsStateWithLifecycle()
                         val key by settings.key.collectAsStateWithLifecycle()
                         DayScreen(
-                            day, updates, { nav.navigate("settings") }, ::startActivity,
+                            day, updates,
+                            openSettings = { nav.navigate("settings") },
+                            openAiSetup = { nav.navigate("ai_setup") },
+                            openIntent = ::startActivity,
                             retentionDays = preferences?.photoDays ?: 30,
                             needsApiKey = !key.busy && key.ending == null,
                         )
                     }
                     composable("settings") {
                         SettingsScreen(
-                            settings, updates, { nav.popBackStack() },
-                            { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
-                            { nav.navigate("usage") }, ::startActivity,
+                            settings, updates,
+                            onBack = { nav.popBackStack() },
+                            onAiSetup = { nav.navigate("ai_setup") },
+                            onPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
+                            onUsage = { nav.navigate("usage") },
+                            openIntent = ::startActivity,
                         )
                     }
+                    composable("ai_setup") { AiSetupScreen(settings) { nav.popBackStack() } }
                     composable("usage") { UsageScreen(settings) { nav.popBackStack() } }
                 }
             }

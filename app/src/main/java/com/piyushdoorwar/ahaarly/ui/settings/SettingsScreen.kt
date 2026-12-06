@@ -34,7 +34,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,79 +63,21 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     vm: SettingsViewModel, updates: UpdateViewModel, onBack: () -> Unit,
-    onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
+    onAiSetup: () -> Unit, onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
 ) {
-    val key by vm.key.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val permissions by vm.permissions.collectAsStateWithLifecycle()
     val about by updates.about.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val launcher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { vm.refreshPermissions() }
-    val input = remember { TextFieldState() }
-    LaunchedEffect(key.message) {
-        if (key.message == "Key saved" || key.message == "Key removed") input.edit { replace(0, length, "") }
-    }
+
     SettingsPage("Settings", onBack) {
-        item {
-            SettingsSection("Anthropic API key", separated = false) {
-                val suffix = key.ending
-                if (suffix == null) {
-                    Text("Connect Claude to send meal descriptions and photos.", color = colors.muted,
-                        style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = colors.accent)
-                        Text("Key saved (ends in ...$suffix)", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                OutlinedSecureTextField(
-                    state = input,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(if (suffix == null) "API key" else "Replace API key") },
-                    enabled = !key.busy,
-                    shape = MaterialTheme.shapes.medium,
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    PrimaryButton(enabled = !key.busy && input.text.isNotBlank(), onClick = { vm.saveKey(input.text.toString()) }) {
-                        Text("Save key")
-                    }
-                    TextButton(
-                        enabled = !key.busy && suffix != null,
-                        onClick = vm::testKey,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        colors = ButtonDefaults.textButtonColors(disabledContentColor = colors.muted),
-                    ) { Text("Test key") }
-                    if (suffix != null || key.message == "Couldn't access the encrypted API key.") {
-                        TextButton(
-                            enabled = !key.busy, onClick = vm::removeKey,
-                            colors = ButtonDefaults.textButtonColors(contentColor = colors.danger, disabledContentColor = colors.muted),
-                        ) { Text("Remove key") }
-                    }
-                }
-                key.message?.takeUnless { it == "Key saved" }?.let {
-                    Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
+        item { SettingsRow("AI setup", onClick = onAiSetup, detail = "API key, models, and effort") }
         settings?.let { value ->
             item {
-                SettingsSection("Chat preferences") {
-                    val options = listOf(null to "Automatic") + value.models.map { it.id to it.name }
-                    val chatName = value.models.find { it.id == value.chatModel }?.name ?: value.chatModel
-                    val summaryName = value.models.find { it.id == value.summaryModel }?.name ?: value.summaryModel
-                    Choice("Chat model", chatName, options, enabled = !key.busy) { vm.selectModel(it, false) }
-                    if (value.missing(value.chatSelection)) {
-                        Text("The saved chat model is unavailable. Using $chatName.", color = colors.warning)
-                    }
-                    Choice("Summary model", summaryName, options, enabled = !key.busy) { vm.selectModel(it, true) }
-                    if (value.missing(value.summarySelection)) {
-                        Text("The saved summary model is unavailable. Using $summaryName.", color = colors.warning)
-                    }
-                    if (key.ending != null) TextButton(enabled = !key.busy, onClick = vm::testKey) { Text("Refresh models") }
-                    val efforts = listOf("low" to "Low", "medium" to "Medium", "high" to "High")
-                    Choice("Chat effort", efforts.first { it.first == value.effort }.second, efforts) { it?.let(vm::setEffort) }
-                    val photoDays = listOf("7" to "7 days", "30" to "30 days", "90" to "90 days", "0" to "Keep forever")
-                    Choice("Keep photos", photoDays.first { it.first == value.photoDays.toString() }.second, photoDays) {
+                SettingsSection("Photos") {
+                    val options = listOf("7" to "7 days", "30" to "30 days", "90" to "90 days", "0" to "Keep forever")
+                    Choice("Keep photos", options.first { it.first == value.photoDays.toString() }.second, options) {
                         it?.toInt()?.let(vm::setPhotoDays)
                     }
                 }
@@ -180,6 +121,84 @@ fun SettingsScreen(
                 SettingsRow("Source code and licence", onClick = {
                     openIntent(Intent(Intent.ACTION_VIEW, "https://github.com/piyushdoorwar/ahaarly".toUri()))
                 })
+            }
+        }
+    }
+}
+
+@Composable
+fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
+    val key by vm.key.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val colors = LocalAhaarlyColors.current
+    val input = remember { TextFieldState() }
+    val suffix = key.ending
+
+    SettingsPage("AI setup", onBack) {
+        item {
+            SettingsSection("Anthropic API key", separated = false) {
+                if (suffix == null) {
+                    Text("Connect Claude to send meal descriptions and photos.", color = colors.muted,
+                        style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = colors.accent)
+                        Text("Key saved (ends in ...$suffix)", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                OutlinedSecureTextField(
+                    state = input,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(if (suffix == null) "API key" else "Replace API key") },
+                    enabled = !key.busy,
+                    shape = MaterialTheme.shapes.medium,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PrimaryButton(enabled = !key.busy && input.text.isNotBlank(), onClick = {
+                        val entered = input.text.toString()
+                        if (entered.isNotBlank()) {
+                            input.edit { replace(0, length, "") }
+                            vm.saveKey(entered)
+                        }
+                    }) { Text("Save key") }
+                    if (suffix != null) {
+                        TextButton(enabled = !key.busy, onClick = vm::testKey, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Test key")
+                        }
+                    }
+                    if (suffix != null || key.message == "Couldn't access the encrypted API key.") {
+                        TextButton(
+                            enabled = !key.busy,
+                            onClick = {
+                                input.edit { replace(0, length, "") }
+                                vm.removeKey()
+                            },
+                            colors = ButtonDefaults.textButtonColors(contentColor = colors.danger, disabledContentColor = colors.muted),
+                        ) { Text("Remove key") }
+                    }
+                }
+                key.message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
+        val value = settings
+        if (suffix != null && value != null) {
+            item {
+                SettingsSection("Chat preferences") {
+                    val options = listOf(null to "Automatic") + value.models.map { it.id to it.name }
+                    val chatName = value.models.find { it.id == value.chatModel }?.name ?: value.chatModel
+                    val summaryName = value.models.find { it.id == value.summaryModel }?.name ?: value.summaryModel
+                    Choice("Chat model", chatName, options, enabled = !key.busy) { vm.selectModel(it, false) }
+                    if (value.missing(value.chatSelection)) {
+                        Text("The saved chat model is unavailable. Using $chatName.", color = colors.warning)
+                    }
+                    Choice("Summary model", summaryName, options, enabled = !key.busy) { vm.selectModel(it, true) }
+                    if (value.missing(value.summarySelection)) {
+                        Text("The saved summary model is unavailable. Using $summaryName.", color = colors.warning)
+                    }
+                    TextButton(enabled = !key.busy, onClick = vm::testKey) { Text("Refresh models") }
+                    val efforts = listOf("low" to "Low", "medium" to "Medium", "high" to "High")
+                    Choice("Chat effort", efforts.first { it.first == value.effort }.second, efforts) { it?.let(vm::setEffort) }
+                }
             }
         }
     }

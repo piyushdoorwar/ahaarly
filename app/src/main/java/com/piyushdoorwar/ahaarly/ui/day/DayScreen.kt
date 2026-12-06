@@ -66,6 +66,7 @@ fun DayScreen(
     vm: DayViewModel,
     updates: UpdateViewModel,
     openSettings: () -> Unit,
+    openAiSetup: () -> Unit,
     openIntent: (Intent) -> Unit,
     retentionDays: Int,
     needsApiKey: Boolean,
@@ -121,7 +122,7 @@ fun DayScreen(
         ) {
             if (messages.isEmpty()) item {
                 val empty = if (!showStatus && otherNutrition.isEmpty()) Modifier.fillParentMaxHeight() else Modifier
-                ConversationPrompt(needsApiKey && !action.needsKey, openSettings, empty)
+                ConversationPrompt(needsApiKey && !action.needsKey, openAiSetup, empty)
             }
             items(messages, key = { it.id }) { message ->
                 val proposal = byMessage[message.id].orEmpty().filter { it.status == "proposed" }
@@ -161,7 +162,7 @@ fun DayScreen(
                 }
             }
             if (showStatus) item {
-                ChatStatus(action, awaiting, openSettings, onRetry = { vm.send(retry = true) })
+                ChatStatus(action, awaiting, openAiSetup, onRetry = { vm.send(retry = true) })
             }
         }
         ChatComposer(
@@ -264,7 +265,7 @@ private fun DayHeader(
 private fun pickerDay(utc: Long): LocalDate = Instant.ofEpochMilli(utc).atOffset(ZoneOffset.UTC).toLocalDate()
 
 @Composable
-private fun ConversationPrompt(needsApiKey: Boolean, openSettings: () -> Unit, modifier: Modifier = Modifier) {
+private fun ConversationPrompt(needsApiKey: Boolean, openAiSetup: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalAhaarlyColors.current
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(
@@ -276,7 +277,7 @@ private fun ConversationPrompt(needsApiKey: Boolean, openSettings: () -> Unit, m
             Text("What did you eat?", textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
             Text("Describe a meal or add a photo.", textAlign = TextAlign.Center, color = colors.muted)
             if (needsApiKey) {
-                TextButton(onClick = openSettings) { Text("Set up API key") }
+                TextButton(onClick = openAiSetup) { Text("Set up API key") }
             }
         }
     }
@@ -313,7 +314,7 @@ private fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (
 }
 
 @Composable
-private fun ChatStatus(action: ChatAction, awaiting: Boolean, openSettings: () -> Unit, onRetry: () -> Unit) {
+private fun ChatStatus(action: ChatAction, awaiting: Boolean, openAiSetup: () -> Unit, onRetry: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (action.sending) Row(
@@ -326,7 +327,7 @@ private fun ChatStatus(action: ChatAction, awaiting: Boolean, openSettings: () -
             val error = action.error ?: if (awaiting) "This message is waiting for a reply." else null
             error?.let { Text(it, color = colors.body, style = MaterialTheme.typography.bodyMedium) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (action.needsKey) TextButton(onClick = openSettings) { Text("Open Settings") }
+                if (action.needsKey) TextButton(onClick = openAiSetup) { Text("Open AI setup") }
                 if (awaiting) TextButton(onClick = onRetry) { Text("Retry") }
             }
         }

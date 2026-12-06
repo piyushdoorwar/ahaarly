@@ -45,27 +45,36 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun saveKey(text: String) = runKeyAction {
         val value = text.trim()
         container.keys.save(value)
+        val saved = it.copy(ending = value.takeLast(4))
+        _key.value = saved.copy(busy = true)
         container.settings.clearModels()
-        it.copy(ending = container.keys.ending(), message = "Key saved")
+        refreshModels(value, saved)
     }
 
     fun testKey() = runKeyAction {
         val saved = container.keys.useSaved() ?: return@runKeyAction it.copy(message = "Save a key first.")
-        try {
+        refreshModels(saved, it)
+    }
+
+    private suspend fun refreshModels(saved: String, state: KeyState): KeyState {
+        _key.value = state.copy(busy = true, message = "Loading models…")
+        return try {
             val models = container.claude.models(saved)
             container.settings.cacheModels(models)
-            it.copy(message = "Key accepted. ${models.size} models available.")
+            state.copy(message = "Key accepted. ${models.size} models available.")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            it.copy(message = claudeError(e, testing = true))
+            state.copy(message = claudeError(e, testing = true))
         }
     }
 
     fun removeKey() = runKeyAction {
         container.keys.clear()
+        val removed = it.copy(ending = null)
+        _key.value = removed.copy(busy = true)
         container.settings.clearModels()
-        it.copy(ending = null, message = "Key removed")
+        removed.copy(message = "Key removed")
     }
 
     fun selectModel(id: String?, summary: Boolean) {
@@ -94,7 +103,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                state.copy(busy = false, message = "Couldn't access the encrypted API key.")
+                _key.value.copy(busy = false, message = "Couldn't access the encrypted API key.")
             }
         }
     }
