@@ -115,7 +115,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun search(query: String) = dao.searchMessages(query)
     fun openChat(id: String, jump: String? = null) {
         if (_action.value.busy) return
-        _selected.value = ChatSelection(id, jump = jump)
+        // Spec 14: a reopened default chat stays tied to its day.
+        val daily = id.takeIf { it.startsWith("day:") }?.let { runCatching { LocalDate.parse(it.removePrefix("day:")) }.getOrNull() }
+        _selected.value = ChatSelection(id, daily, jump)
         _action.value = ChatAction()
         viewModelScope.launch { dao.touchConversation(id, System.currentTimeMillis()) }
     }

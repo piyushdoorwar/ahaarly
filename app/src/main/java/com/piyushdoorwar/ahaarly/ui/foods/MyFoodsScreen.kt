@@ -71,15 +71,16 @@ fun MyFoodsScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openChat: (FoodRefer
     val visible = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(q) }
         .sortedBy { it.food.name?.lowercase() }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        SectionHeader("My Foods", onBack)
+        SectionHeader("My Foods", onBack) {
+            HeaderIcon(R.drawable.ic_add, "Add food") { openChat(null) }
+        }
         LazyColumn(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search saved foods") }, singleLine = true)
-                PrimaryButton({ openChat(null) }, Modifier.padding(top = 10.dp)) { Text("Add food") }
                 error?.let { Text(it, color = colors.warning) }
             }
-            if (visible.isEmpty()) item { Text(if (q.isEmpty()) "Your saved foods will appear here." else "No matching foods.", color = colors.muted) }
+            if (visible.isEmpty()) item { Text(if (q.isEmpty()) "No saved foods yet. Tap + to add one." else "No matching foods.", color = colors.muted) }
             items(visible, key = { it.id }) { ref ->
                 Surface(Modifier.fillMaxWidth().clickable { selectedId = ref.id }, shape = MaterialTheme.shapes.medium,
                     color = colors.surface, border = BorderStroke(1.dp, colors.border)) {
@@ -230,10 +231,11 @@ internal fun FoodLabel(food: MyFood) {
 }
 
 @Composable
-internal fun SectionHeader(title: String, onBack: () -> Unit) {
+internal fun SectionHeader(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically) {
         HeaderIcon(R.drawable.ic_back, "Back", onBack)
-        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        actions()
     }
 }

@@ -71,12 +71,14 @@ import com.piyushdoorwar.ahaarly.ui.update.UpdateBanner
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import java.io.File
 import java.time.Instant
+import androidx.compose.ui.text.style.TextOverflow
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 @Composable
@@ -98,7 +100,10 @@ fun DayScreen(
         onPauseOrDispose { vm.hideDay(today) }
     }
     val content by vm.content.collectAsStateWithLifecycle()
-    val todayLog by remember(today) { vm.log(today) }.collectAsStateWithLifecycle(emptyList())
+    // Spec 14: the totals strip follows the open default chat's day; a manual chat has none.
+    val dayLog by remember(chat.daily) { chat.daily?.let(vm::log) ?: flowOf(emptyList()) }
+        .collectAsStateWithLifecycle(emptyList())
+    val conversations by vm.conversations.collectAsStateWithLifecycle()
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val drafts by vm.drafts.collectAsStateWithLifecycle()
@@ -108,7 +113,13 @@ fun DayScreen(
     val messages = content.messages.takeIf { content.chatId == chat.id }.orEmpty()
     val entries = content.entries.takeIf { content.chatId == chat.id }.orEmpty()
     val byMessage = remember(entries) { entries.groupBy(FoodEntry::proposal_message_id) }
-    val logged = remember(todayLog) { todayLog.filter(FoodEntry::isLogged) }
+    val logged = remember(dayLog) { dayLog.filter(FoodEntry::isLogged) }
+    val dateLabel = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
+    val subtitle = when (val day = chat.daily) {
+        today -> "Today · ${today.format(dateLabel)}"
+        null -> conversations.find { it.id == chat.id }?.title ?: "New chat"
+        else -> day.format(dateLabel)
+    }
     val awaiting = messages.lastOrNull()?.awaiting_reply == true
     val draft = drafts[chat.id] ?: ChatDraft()
     var reviewing by remember(chat.id) { mutableStateOf<String?>(null) }
@@ -121,7 +132,7 @@ fun DayScreen(
         }
     }) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            ChatHeader(today, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods, onSettings = openSettings)
+            ChatHeader(subtitle, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods, onSettings = openSettings)
             UpdateBanner(
                 state = updateState,
                 onUpdate = updates::update,
@@ -241,7 +252,7 @@ fun DayScreen(
 }
 
 @Composable
-private fun ChatHeader(today: LocalDate, onMenu: () -> Unit, onFoods: () -> Unit, onSettings: () -> Unit) {
+private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit, onSettings: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     Box(
         Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
@@ -250,7 +261,8 @@ private fun ChatHeader(today: LocalDate, onMenu: () -> Unit, onFoods: () -> Unit
         HeaderIcon(R.drawable.ic_menu, "Chat menu", Modifier.align(Alignment.CenterStart), onClick = onMenu)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Ahaarly", style = MaterialTheme.typography.titleLarge)
-            Text(today.format(DateTimeFormatter.ofPattern("EEE, d MMM")), style = MaterialTheme.typography.labelSmall, color = colors.muted)
+            Text(subtitle, Modifier.widthIn(max = 220.dp), style = MaterialTheme.typography.labelSmall, color = colors.muted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(Modifier.align(Alignment.CenterEnd)) {
             HeaderIcon(R.drawable.ic_list, "My Foods", onFoods)
