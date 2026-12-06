@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Built
+Status: Approved
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -14,7 +14,13 @@ unless a requirement names one of them. They govern chat behavior when they over
   on the same food day and offers a fresh chat on the next food day. Show a short
   prompt in a fresh daily chat so the change is clear. Add the chat to history
   once I send a message.
-- The header shows the current date. A conversation can continue across dates, with
+- The header shows what the open chat is: "Today" with the date for today's default
+  chat, the date (such as `Thu, 3 Dec`) for an earlier day's default chat, and the chat
+  title for a chat I started manually. Reopening a default chat from history keeps it
+  tied to its day. The totals strip under the header shows the logged totals for the
+  open default chat's day and is hidden in a manually started chat, so **New chat**
+  opens clean. The **Food log** has totals for any day.
+- A conversation can continue across dates, with
   a date divider above the first message of each new food day. A day change while I
   am in a conversation keeps that conversation and its draft open.
 - **New chat** opens a blank conversation on demand. I can reopen and continue a

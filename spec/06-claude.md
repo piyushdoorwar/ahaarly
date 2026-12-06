@@ -122,7 +122,12 @@ phone. No proxy.
   pinned SDK version supports it; logged in `decisions.md` either way.
 - CL-12 SDK typed exceptions map to messages: 401 "Key rejected, check Settings", 429
   "Rate limited, try again shortly", 5xx/overloaded "Claude is busy, Retry", network
-  "No connection". The SDK's own retries (default 2) stay on.
+  "No connection". The SDK's own retries (default 2) stay on. An overloaded error
+  that arrives mid-stream also shows "Claude is busy". Any other API error shows
+  "Claude rejected the request (<status>): <the API's error message>", trimmed to 200
+  characters, so a bad request can be diagnosed from the screen. The API message never
+  contains the key and is not logged. A failure inside the app before or after the
+  call shows "Claude could not process the request (<error kind>)".
 - CL-13 Every successful call writes a `usage_log` row (spec 10).
 
 ## Summary calls (spec 08)
