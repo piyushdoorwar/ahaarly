@@ -71,7 +71,10 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   Send on the right. Photo previews sit above the row. Send appears only when there is
   something to send and uses a muted fill while disabled. The panel sits above the
   keyboard and system navigation bar.
-- **Message copy**: tapping a message reveals a Copy icon beside its timestamp.
+- **Message actions**: long press opens a bottom sheet (Copy, Share) with icon rows; no
+  inline action buttons under messages.
+- **Photo viewer**: full screen, dark backdrop, close X top left, pinch and double-tap
+  zoom, swipe between a message's photos.
 - **Action hierarchy**: a screen or dialog has at most one full-width primary button.
   Frequent secondary actions are icons (pencil for edit, trash for delete, refresh for
   reload) with labels for accessibility. Close is an X icon in the header, not a text

@@ -178,3 +178,9 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - **Show the API's error message for rejected requests.** Why: "Claude could not process
   the request" hid every 4xx cause, and an Update food failure could not be diagnosed.
   The API message describes the request, never the key, and is only shown, not logged.
+
+## 2026-12-06 Long press for message actions; full-screen photos
+
+- **Long press, not tap, for Copy.** Why: tap-to-reveal fired while scrolling and differs
+  from chat apps (Claude, messaging apps), where long press opens message actions.
+- **Photo viewer.** Why: thumbnails were too small to check a label or a portion.

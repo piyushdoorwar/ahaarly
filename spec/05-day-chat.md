@@ -39,6 +39,10 @@ Status: Approved
   talk to Claude with text alone, photos alone, or both. If I need a key, the chat opens
   **AI setup** from its setup link and keeps the draft.
 - DC-09 Up to 4 photos per message, shown as removable thumbnails before sending.
+- DC-16 Tapping a photo in a message, in the draft, or in the My Foods chat opens it full
+  screen on a dark backdrop with a close X. I can pinch or double-tap to zoom, pan while
+  zoomed, and swipe between the photos of the same message. A removed photo has nothing
+  to open.
 - DC-15 The header, composer, date picker, attachment menu, Settings, and nutrition review
   follow the system's light or dark mode. On a small handset, the filled Send button, gear,
   body text, and text field remain legible in both themes with the keyboard open or closed.

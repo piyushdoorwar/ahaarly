@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Built
+Status: Approved
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -98,9 +98,9 @@ unless a requirement names one of them. They govern chat behavior when they over
   or restarting the app displays the same formatting.
 - User messages and completed assistant replies with text have a **Copy** action.
   It copies the readable text to the system clipboard. A nutrition proposal can also
-  be copied as a readable text summary. The Copy button stays hidden until I tap the
-  message, appears beside its timestamp, and hides again when I tap the message once
-  more or copy it.
+  be copied as a readable text summary. Messages show no action buttons: a long press
+  on a message opens a bottom sheet with **Copy** and **Share** (the Android share sheet
+  with the same readable text). A single tap does nothing.
 - A message with photos and no text sends only the photos (and any app context) to
   Claude; the app never sends an empty text block.
 - Both chats show each message's timestamp, including for photo messages, using the
