@@ -293,7 +293,7 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun SettingsPage(title: String, onBack: () -> Unit, items: LazyListScope.() -> Unit) {
+internal fun SettingsPage(title: String, onBack: () -> Unit, items: LazyListScope.() -> Unit) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
@@ -376,48 +376,3 @@ private fun Choice(
         }
     }
 }
-
-@Composable
-fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
-    val calls by vm.usage.collectAsStateWithLifecycle()
-    val colors = LocalAhaarlyColors.current
-    var confirm by remember { mutableStateOf(false) }
-    val zone = ZoneId.systemDefault()
-    val today = DayBoundary.dayOf(Instant.now(), zone)
-    val dateFormat = remember { DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ENGLISH) }
-    SettingsPage("Usage", onBack) {
-        item {
-            SettingsSection("Token totals", separated = false) {
-                for ((label, days) in listOf("Today" to 1L, "Last 7 days" to 7L, "Last 30 days" to 30L)) {
-                    val start = DayBoundary.startOf(today.minusDays(days - 1), zone).toInstant().toEpochMilli()
-                    Column {
-                        Text(label, style = MaterialTheme.typography.titleSmall)
-                        Text(usageText(calls.filter { it.created_at >= start }), color = colors.muted,
-                            style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        }
-        if (calls.isEmpty()) item {
-            Text("No Claude calls yet.", color = colors.muted, modifier = Modifier.padding(horizontal = 4.dp))
-        }
-        items(calls, key = { it.id }) { call ->
-            val whenCalled = Instant.ofEpochMilli(call.created_at).atZone(zone).format(dateFormat)
-            SettingsSection("$whenCalled · ${call.purpose.replace('_', ' ')}") {
-                Text(call.model, style = MaterialTheme.typography.labelLarge)
-                Text(usageText(listOf(call)), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        if (calls.isNotEmpty()) item { TextButton(onClick = { confirm = true }) { Text("Clear usage log") } }
-    }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false }, title = { Text("Clear usage log?") },
-        text = { Text("This removes all saved API usage rows.") },
-        confirmButton = { TextButton(onClick = { vm.clearUsage(); confirm = false }) { Text("Clear") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
-    )
-}
-
-private fun usageText(calls: List<UsageRow>): String =
-    "Input ${calls.sumOf { it.input_tokens }} · Output ${calls.sumOf { it.output_tokens }}" +
-        " · Cache write ${calls.sumOf { it.cache_creation_tokens }} · Cache read ${calls.sumOf { it.cache_read_tokens }}"
