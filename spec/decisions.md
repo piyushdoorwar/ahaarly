@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+
+## 2026-12-06 Install result reaches the banner (UP-04a)
+
+- Found on the emulator: after Android refused a differently-signed APK (as it must), the
+  banner stayed on "Confirm the update in the Android prompt" forever. The installer's
+  status is now passed back to the banner, with a message per outcome.
 ## 2026-12-06 Site redesign and Cloudflare Web Analytics
 
 - **Site brought up to yamlet/dockyard level** (SU-02): HTML/CSS product mock-ups instead

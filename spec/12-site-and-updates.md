@@ -78,6 +78,12 @@ and can update itself.
   (`PackageInstaller` session). Android then asks me to confirm; it refuses any APK not
   signed with the same key as the installed app, so a tampered download cannot install.
   A hash mismatch deletes the file and shows "Download was corrupted, try again".
+- UP-04a The installer's result comes back to the banner. Cancelled at the Android prompt:
+  "Update cancelled" with Try again. Refused because the signature differs: "This update
+  is signed with a different key and cannot be installed over this app" (no retry; it
+  would fail again). Any other failure: "Update could not be installed" with Try again.
+  The banner never stays on "Confirm the update" after the prompt is gone.
+  *(test: status code to message mapping)*
 - UP-05 This needs `REQUEST_INSTALL_PACKAGES`. The first time, Android sends me to "Install
   unknown apps" for Ahaarly; the app explains this in one line before opening that screen.
 - UP-06 Downloaded APKs are deleted after install, on failure, and on the next start.
