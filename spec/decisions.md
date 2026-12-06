@@ -191,3 +191,10 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   rejected `draft_my_food` with 400 "enum value g does not match the declared type" for
   `{"type": ["string", "null"], "enum": ["g", "ml", null]}`, so every My Foods chat
   failed. A test now checks every tool schema for that pattern.
+
+## 2026-12-06 Claude writes chat titles
+
+- **Short AI titles from the summary model.** Why: titles copied the first message, so the
+  chat list repeated what I typed. A low-effort Haiku call costs little, runs at most twice
+  per chat, and matches how chat apps name conversations. A sparkle in Rename asks again
+  on demand.

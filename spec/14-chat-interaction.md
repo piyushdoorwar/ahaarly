@@ -57,6 +57,17 @@ unless a requirement names one of them. They govern chat behavior when they over
   available. Use **New chat** while there is too little context. As a conversation
   develops, the app may refine the automatic title. **Rename** lets me set the title
   myself, and a custom title takes precedence over later automatic suggestions.
+- Claude writes the automatic title: a 2 to 5 word phrase about the chat (such as
+  "Millet bowl lunch" or "Weekend snacks"), not a copy of my first message. The app asks
+  after the first completed reply and once more after the third, using the summary model
+  at effort `low` with no tools and the visible text of recent messages. The title is
+  plain text with no quotes, trailing punctuation, or emoji, at most 40 characters.
+  Until Claude answers, or if the call fails, the chat keeps its current title.
+  *(test: title clean-up)*
+- The **Rename** dialog has a **Suggest a title** icon (sparkle) that asks Claude for a
+  title from the whole chat and puts it in the field for me to edit or save. It shows
+  progress while waiting and a short error if the call fails. Saving makes it a custom
+  title.
 
 ## Request context
 

@@ -2,7 +2,7 @@
 
 Status: Approved
 
-- UL-01 Every completed API call (chat, day summary, profile) writes one `usage_log` row
+- UL-01 Every completed API call (chat, My Foods, chat title, day summary, profile) writes one `usage_log` row
   from the response's `usage` and `model` (spec 02). Failed calls write nothing.
 - UL-02 Settings > Usage shows: totals for today, last 7 days and last 30 days (input,
   output, cache write, cache read tokens), then a list of calls newest first with time,
