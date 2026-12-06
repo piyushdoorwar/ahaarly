@@ -5,8 +5,9 @@ Guidance for working in the Ahaarly codebase.
 ## What Ahaarly is
 
 A personal, sideloaded Android app (single user, Play Store possible later) that logs food,
-with every nutrient Health Connect accepts, into Health Connect. One chat per day; Claude (the user's own API key) estimates what
-was eaten, the user edits a confirmation card, Confirm writes `NutritionRecord`s.
+with every nutrient Health Connect accepts, into Health Connect. Each food day has a default chat,
+and older conversations can continue across days. Claude uses the user's own API key to estimate
+what was eaten. The user reviews the proposal before Ahaarly writes `NutritionRecord`s.
 Package `com.piyushdoorwar.ahaarly`. The repo is public; user data never is.
 
 ## Spec-first (SDD): the hard rule
@@ -32,8 +33,8 @@ Package `com.piyushdoorwar.ahaarly`. The repo is public; user data never is.
   bumping a dependency; pin in `gradle/libs.versions.toml`. Stable releases only.
 - **Tool schemas for Claude are hand-written JSON.** Never generate schemas from classes
   (crashes on Android).
-- **The Claude thread is append-only.** Never edit or drop earlier messages or content
-  blocks in what is sent.
+- **Stored Claude turns are append-only.** Keep completed content blocks intact within the
+  bounded request window described in [spec 14](spec/14-chat-interaction.md).
 - **Colours, type, shapes come from `ui/theme` tokens** ([DESIGN.md](DESIGN.md)). Never
   hard-code a colour in a composable.
 - **No emojis** in UI text, code, docs or commits. Icons are Material Symbols.
