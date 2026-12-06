@@ -86,6 +86,18 @@ class ClaudeServiceTest {
         }
     }
 
+    @Test fun `CL-12 a rejected request shows the API's own message`() = runBlocking {
+        withServer("/v1/messages", status = 400, response = { _, _ ->
+            """{"type":"error","error":{"type":"invalid_request_error","message":"messages.0.content.1: invented problem"}}"""
+        }) { service ->
+            val data = Settings(emptyList(), null, null, null, "medium", 30)
+            val error = runCatching {
+                service.foodReply("fixture", data, listOf(JsonObjectMessage("""{"role":"user","content":"An invented label"}"""))) {}
+            }.exceptionOrNull() as Exception
+            assertEquals("Claude rejected the request (400): messages.0.content.1: invented problem", claudeError(error))
+        }
+    }
+
     @Test fun `ST-06 SDK fetches every Models API page in API order`() = runBlocking {
         withServer("/v1/models", response = { _, exchange ->
             val first = !exchange.requestURI.query.orEmpty().contains("after_id")
@@ -100,6 +112,7 @@ class ClaudeServiceTest {
     private suspend fun withServer(
         path: String,
         contentType: String = "application/json",
+        status: Int = 200,
         response: (String, HttpExchange) -> String,
         check: suspend (ClaudeService) -> Unit,
     ) {
@@ -109,7 +122,7 @@ class ClaudeServiceTest {
                 val data = response(exchange.requestMethod, exchange).encodeToByteArray()
                 exchange.responseHeaders.add("Content-Type", contentType)
                 exchange.responseHeaders.add("request-id", "req_fixture")
-                exchange.sendResponseHeaders(200, data.size.toLong())
+                exchange.sendResponseHeaders(status, data.size.toLong())
                 exchange.responseBody.write(data)
             }
         }

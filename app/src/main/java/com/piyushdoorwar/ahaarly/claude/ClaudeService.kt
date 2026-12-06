@@ -148,13 +148,18 @@ internal class InterruptedReply : IllegalStateException()
 
 /** CL-12/ST-04: SDK exception messages can include API bodies. Surface fixed messages only. */
 fun claudeError(error: Exception, testing: Boolean = false): String = when (error) {
-    is AnthropicServiceException -> when (error.statusCode()) {
-        401, 403 -> if (testing) "Key rejected" else "Key rejected, check Settings"
-        429 -> "Rate limited, try again shortly"
-        in 500..599 -> "Claude is busy. Try again."
-        else -> "Claude could not process the request."
+    is AnthropicServiceException -> {
+        val type = error.errorType().map { it.asString() }.orElse(null)
+        when {
+            error.statusCode() in setOf(401, 403) -> if (testing) "Key rejected" else "Key rejected, check Settings"
+            error.statusCode() == 429 || type == "rate_limit_error" -> "Rate limited, try again shortly"
+            error.statusCode() in 500..599 || type in setOf("overloaded_error", "api_error") -> "Claude is busy. Try again."
+            // CL-12: the API's own message describes what was wrong with the request. Shown, never logged.
+            else -> "Claude rejected the request (${error.statusCode()}): " +
+                error.apiMessage().orElse(type ?: "no details").take(200)
+        }
     }
     is AnthropicIoException -> "No connection"
     is InterruptedReply -> "Reply was interrupted. Try again."
-    else -> "Claude could not process the request."
+    else -> "Claude could not process the request (${error::class.java.simpleName.ifBlank { "unknown" }})."
 }
