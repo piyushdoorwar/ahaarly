@@ -14,7 +14,7 @@
       "portion": {"type": ["number", "null"]},
       "unit": {"type": ["string", "null"]},
       "equivalent_amount": {"type": ["number", "null"]},
-      "equivalent_unit": {"type": ["string", "null"], "enum": ["g", "ml", null]},
+      "equivalent_unit": {"anyOf": [{"type": "string", "enum": ["g", "ml"]}, {"type": "null"}]},
       "values": {
         "type": "array",
         "items": {

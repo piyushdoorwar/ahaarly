@@ -25,6 +25,21 @@ class ChatPolicyTest {
         assertTrue(system[2].jsonObject.getValue("text").jsonPrimitive.content.endsWith("A saved food"))
     }
 
+    @Test fun `tool schemas never pair a type list with an enum`() {
+        // The API rejects {"type": ["string", "null"], "enum": [...]}; nullable enums use anyOf.
+        fun walk(element: kotlinx.serialization.json.JsonElement): Unit = when (element) {
+            is kotlinx.serialization.json.JsonObject -> {
+                assertFalse(element["type"] is kotlinx.serialization.json.JsonArray && "enum" in element)
+                element.values.forEach(::walk)
+            }
+            is kotlinx.serialization.json.JsonArray -> element.forEach(::walk)
+            else -> Unit
+        }
+        java.io.File("src/main/assets").listFiles { file -> file.extension == "json" }.orEmpty().also {
+            assertTrue(it.isNotEmpty())
+        }.forEach { walk(Json.parseToJsonElement(RequestPlan.toolSchema(it.readText()))) }
+    }
+
     @Test fun `a photo-only message carries no empty text block`() {
         val blocks = RequestPlan.textBlocks("Current editable draft:\n{}", "", "  ")
         assertEquals(1, blocks.size)

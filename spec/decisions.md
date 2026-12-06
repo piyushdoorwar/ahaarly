@@ -184,3 +184,10 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - **Long press, not tap, for Copy.** Why: tap-to-reveal fired while scrolling and differs
   from chat apps (Claude, messaging apps), where long press opens message actions.
 - **Photo viewer.** Why: thumbnails were too small to check a label or a portion.
+
+## 2026-12-06 Nullable enums in tool schemas use anyOf
+
+- **`anyOf` of a string enum and `null`, not a type list with an enum.** Why: the API
+  rejected `draft_my_food` with 400 "enum value g does not match the declared type" for
+  `{"type": ["string", "null"], "enum": ["g", "ml", null]}`, so every My Foods chat
+  failed. A test now checks every tool schema for that pattern.
