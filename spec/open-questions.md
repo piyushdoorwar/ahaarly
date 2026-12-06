@@ -6,7 +6,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| -- | None right now | -- | -- |
+| Q-12 | Which additional requirements belong in M2? | Use the approved M2 scope if there are no additions | [04 Settings](04-settings.md), [M2 milestone](00-product.md#milestones-build-order) |
 
 ## Answered (2026-12-06)
 

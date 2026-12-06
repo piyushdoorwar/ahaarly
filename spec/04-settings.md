@@ -2,6 +2,20 @@
 
 Status: Approved
 
+## M2 acceptance checks
+
+- Save a key, restart the app, and verify Settings shows only its last four characters.
+  **Test key** still works after restart. Remove the key and verify it is cleared after
+  restarting again (ST-01 to ST-05).
+- Test with a valid key, a rejected key, and while offline. Verify the model count covers
+  all pages and that failures show the safe messages in ST-04. Check that the key is absent
+  from the app's logs and verify the Android backup exclusions (ST-03, ST-04, ST-06).
+- Select chat and summary models independently. Refresh the model list with a saved model
+  missing and verify the warning and fallback for that selection (ST-06 to ST-08).
+- Verify About shows the update status and offers the manual check and automatic-check
+  switch described in [spec 12](12-site-and-updates.md#in-app-update-check) (UP-01, UP-03,
+  UP-07).
+
 ## API key
 
 - ST-01 I paste the key into a password field. The field never shows the saved key again;
@@ -18,7 +32,8 @@ Status: Approved
 
 ## Model
 
-- ST-06 The model list comes from `GET /v1/models` (paginated through the SDK), shown by
+- ST-06 The model list comes from [Anthropic's Models API](https://platform.claude.com/docs/en/api/java/models/list)
+  (`GET /v1/models`, paginated through the SDK), shown by
   `display_name`, newest first. Cached in DataStore with the fetch time; refreshed on demand.
 - ST-07 Default model: the newest model whose id starts with `claude-sonnet-` in the list
   (today `claude-sonnet-5-5`). If the list cannot be fetched, the default is
