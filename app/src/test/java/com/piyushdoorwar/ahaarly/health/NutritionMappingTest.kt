@@ -1,0 +1,68 @@
+package com.piyushdoorwar.ahaarly.health
+
+import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.units.Energy
+import androidx.health.connect.client.units.Mass
+import com.piyushdoorwar.ahaarly.core.model.FoodItem
+import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.core.model.NutritionRules
+import java.time.Instant
+import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NutritionMappingTest {
+    private fun item(nutrients: Map<String, Double> = emptyMap(), kcal: Double = 250.0) = FoodItem(
+        id = "11111111-2222-3333-4444-555555555555",
+        name = "Masala oats",
+        brand = "Test brand",
+        quantity = 1.0,
+        unit = "bowl",
+        mealType = MealType.BREAKFAST,
+        eatenAt = Instant.parse("2026-12-06T03:00:00Z"),
+        eatenAtOffset = ZoneOffset.ofHoursMinutes(5, 30),
+        kcal = kcal, proteinG = 8.0, carbsG = 40.0, fatG = 6.5, fiberG = 5.0,
+        nutrients = nutrients,
+        hcVersion = 3,
+    )
+
+    @Test fun `02 catalog covers every NutritionRecord nutrient exactly once`() {
+        val hcFields = NutritionRecord::class.java.methods
+            .filter { it.parameterCount == 0 && (it.returnType == Mass::class.java || it.returnType == Energy::class.java) }
+            .map { it.name.removePrefix("get").replaceFirstChar(Char::lowercaseChar) }
+            .toSet()
+        val catalogFields = NutrientCatalog.all.map { it.hcField }
+        assertEquals("duplicate hcField in catalog", catalogFields.size, catalogFields.toSet().size)
+        assertEquals(42, hcFields.size)
+        assertEquals(hcFields, catalogFields.toSet())
+        assertEquals(37, NutrientCatalog.extras.size)
+    }
+
+    @Test fun `HC-05 core values, units, time and metadata map onto the record`() {
+        val r = NutritionRecordMapper.toRecord(
+            item(mapOf("sodium" to 480.0, "vitamin_b12" to 1.2, "sugar" to 3.0, "energy_from_fat" to 58.5)),
+        )
+        assertEquals("Masala oats (Test brand)", r.name)
+        assertEquals(250.0, r.energy!!.inKilocalories, 1e-9)
+        assertEquals(8.0, r.protein!!.inGrams, 1e-9)
+        assertEquals(40.0, r.totalCarbohydrate!!.inGrams, 1e-9)
+        assertEquals(0.48, r.sodium!!.inGrams, 1e-9)
+        assertEquals(1.2e-6, r.vitaminB12!!.inGrams, 1e-15)
+        assertEquals(3.0, r.sugar!!.inGrams, 1e-9)
+        assertEquals(58.5, r.energyFromFat!!.inKilocalories, 1e-9)
+        assertNull("unknown stays absent, never zero", r.calcium)
+        assertEquals(Instant.parse("2026-12-06T03:01:00Z"), r.endTime)
+        assertEquals(ZoneOffset.ofHoursMinutes(5, 30), r.startZoneOffset)
+        assertEquals("11111111-2222-3333-4444-555555555555", r.metadata.clientRecordId)
+        assertEquals(3L, r.metadata.clientRecordVersion)
+    }
+
+    @Test fun `HC-11 out-of-range values are reported, not clamped`() {
+        assertTrue(NutritionRules.violations(item(mapOf("sodium" to 480.0))).isEmpty())
+        val v = NutritionRules.violations(item(mapOf("sodium" to 200_000.0, "iron" to -1.0), kcal = Double.NaN))
+        assertEquals(setOf("sodium", "iron", "kcal"), v.map { it.nutrient.key }.toSet())
+    }
+}

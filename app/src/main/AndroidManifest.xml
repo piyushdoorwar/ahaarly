@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- RL-15: only the permissions the app needs. Health permissions arrive with M1. -->
+    <!-- RL-15: only the permissions the app needs. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- HC-01: write nutrition only. -->
+    <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
     <!-- UP-05: self-update from the site build only (UP-09). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -26,6 +28,27 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- HC-02: Health Connect opens this to explain why the app wants access. -->
+        <activity
+            android:name=".ui.privacy.PrivacyActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+
+        <!-- HC-02: Android 14+ privacy dashboard entry for health permissions. -->
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".ui.privacy.PrivacyActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <receiver
             android:name=".data.update.InstallResultReceiver"

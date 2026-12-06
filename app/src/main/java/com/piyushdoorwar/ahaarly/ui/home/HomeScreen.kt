@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import com.piyushdoorwar.ahaarly.ui.health.HealthCard
+import com.piyushdoorwar.ahaarly.ui.health.HealthViewModel
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateBanner
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
@@ -24,7 +26,7 @@ import java.time.format.DateTimeFormatter
 
 /** Placeholder home: proves theme, day boundary and the update banner. Replaced by the day screen. */
 @Composable
-fun HomeScreen(updates: UpdateViewModel, openIntent: (Intent) -> Unit) {
+fun HomeScreen(updates: UpdateViewModel, health: HealthViewModel, openIntent: (Intent) -> Unit) {
     val colors = LocalAhaarlyColors.current
     val updateState by updates.state.collectAsStateWithLifecycle()
     val today = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
@@ -48,5 +50,6 @@ fun HomeScreen(updates: UpdateViewModel, openIntent: (Intent) -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             color = colors.muted,
         )
+        HealthCard(health)
     }
 }
