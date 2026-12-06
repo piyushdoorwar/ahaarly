@@ -4,7 +4,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.text.format.DateFormat
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -189,7 +192,7 @@ fun DayScreen(
                                 "${row.name} · ${row.quantity} ${row.unit} · ${formatEnergy(row.kcal)} kcal" +
                                     " · ${row.protein_g} g protein · ${row.carbs_g} g carbs · ${row.fat_g} g fat"
                             }
-                            MessageMeta(message.created_at, summary)
+                            CopyableMessage(message.created_at, summary) {}
                         } else if (messageActions.isNotEmpty()) {
                             MessageMeta(message.created_at, null)
                         }
@@ -343,7 +346,7 @@ private fun ConversationPrompt(needsApiKey: Boolean, openAiSetup: () -> Unit, mo
 internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (String) -> File) {
     val colors = LocalAhaarlyColors.current
     if (message.role == "user") {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        CopyableMessage(message.created_at, message.text, Modifier.fillMaxWidth(), Alignment.End) {
             Box(Modifier.fillMaxWidth(0.85f), contentAlignment = Alignment.CenterEnd) {
                 Surface(shape = MaterialTheme.shapes.large, color = colors.primaryTint, contentColor = colors.ink) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -363,29 +366,46 @@ internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: 
                     }
                 }
             }
-            MessageMeta(message.created_at, message.text)
         }
     } else {
-        Column {
+        CopyableMessage(message.created_at, message.text?.let(::readableMarkdown)) {
             message.text?.let {
                 ChatMarkdown(it, Modifier.padding(end = 12.dp))
             }
-            MessageMeta(message.created_at, message.text?.let(::readableMarkdown))
         }
     }
 }
 
+/** Spec 14: tapping a message reveals its Copy action beside the timestamp. */
 @Composable
-internal fun MessageMeta(at: Long, text: String?) {
+internal fun CopyableMessage(
+    at: Long, text: String?, modifier: Modifier = Modifier,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var revealed by remember { mutableStateOf(false) }
+    val tap = if (text.isNullOrBlank()) Modifier else Modifier.clickable(
+        interactionSource = remember { MutableInteractionSource() }, indication = null,
+        onClickLabel = if (revealed) "Hide copy" else "Show copy",
+    ) { revealed = !revealed }
+    Column(modifier.then(tap), horizontalAlignment = horizontalAlignment) {
+        content()
+        MessageMeta(at, text, revealed) { revealed = false }
+    }
+}
+
+@Composable
+internal fun MessageMeta(at: Long, text: String?, showCopy: Boolean = false, onCopied: () -> Unit = {}) {
     val context = LocalContext.current
     val colors = LocalAhaarlyColors.current
     val time = DateFormat.getTimeFormat(context).format(Date(at))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(time, color = colors.muted, style = MaterialTheme.typography.labelSmall)
-        if (!text.isNullOrBlank()) {
+        if (showCopy && !text.isNullOrBlank()) {
             IconButton(onClick = {
                 context.getSystemService(ClipboardManager::class.java)
                     .setPrimaryClip(ClipData.newPlainText("Ahaarly message", text))
+                onCopied()
             }) {
                 Icon(painterResource(R.drawable.ic_copy), "Copy message", Modifier.size(17.dp), tint = colors.muted)
             }

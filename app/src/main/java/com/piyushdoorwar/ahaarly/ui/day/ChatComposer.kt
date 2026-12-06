@@ -64,12 +64,13 @@ fun ChatComposer(
 ) {
     var menu by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
-    var dictating by remember { mutableStateOf(false) }
+    val dictation = remember(draftId) { DictationStatus() }
     var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
     var attachmentDraft by rememberSaveable { mutableStateOf(draftId) }
     val colors = LocalAhaarlyColors.current
     val slots = PhotoPolicy.MAX_ATTACHMENTS - draft.photos.size
-    val canSend = enabled && !dictating && (draft.text.isNotBlank() || draft.photos.isNotEmpty())
+    val hasContent = draft.text.isNotBlank() || draft.photos.isNotEmpty()
+    val canSend = enabled && !dictation.listening && hasContent
     val single = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.attach(attachmentDraft, listOf(uri))
     }
@@ -90,10 +91,10 @@ fun ChatComposer(
         shape = MaterialTheme.shapes.extraLarge,
         border = BorderStroke(1.dp, if (focused) colors.accent else colors.borderStrong),
     ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+        Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
             if (draft.photos.isNotEmpty()) {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 5.dp, end = 5.dp, top = 5.dp),
+                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     draft.photos.forEachIndexed { index, file ->
@@ -121,29 +122,11 @@ fun ChatComposer(
                     }
                 }
             }
-            BasicTextField(
-                value = draft.text,
-                onValueChange = vm::type,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink),
-                cursorBrush = SolidColor(colors.accent),
-                minLines = 1,
-                maxLines = 5,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                decorationBox = { edit ->
-                    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 6.dp, vertical = 10.dp)) {
-                        if (draft.text.isEmpty()) {
-                            Text("Message Ahaarly", color = colors.muted, style = MaterialTheme.typography.bodyLarge)
-                        }
-                        edit()
-                    }
-                },
-            )
+            DictationStatusLine(dictation, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.Bottom,
             ) {
                 Box {
                     FilledIconButton(
@@ -201,13 +184,32 @@ fun ChatComposer(
                         )
                     }
                 }
+                BasicTextField(
+                    value = draft.text,
+                    onValueChange = vm::type,
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink),
+                    cursorBrush = SolidColor(colors.accent),
+                    minLines = 1,
+                    maxLines = 5,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    decorationBox = { edit ->
+                        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 12.dp)) {
+                            if (draft.text.isEmpty()) {
+                                Text("Message Ahaarly", color = colors.muted, style = MaterialTheme.typography.bodyLarge)
+                            }
+                            edit()
+                        }
+                    },
+                )
                 key(draftId) {
                     DictationControls(
-                        enabled, onTranscript = { vm.appendDictation(draftId, it) }, onListening = { dictating = it },
-                        modifier = Modifier.weight(1f, fill = false),
+                        enabled, dictation, onTranscript = { vm.appendDictation(draftId, it) },
+                        modifier = Modifier.size(48.dp),
                     )
                 }
-                FilledIconButton(
+                if (hasContent) FilledIconButton(
                     onClick = { vm.send() },
                     enabled = canSend,
                     modifier = Modifier.size(48.dp).semantics { contentDescription = "Send" }.then(

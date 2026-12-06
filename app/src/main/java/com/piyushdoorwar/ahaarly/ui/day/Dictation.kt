@@ -18,11 +18,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -32,45 +34,56 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
+/** Dictation state shared by the mic button and the status line above the composer row. */
+@Stable
+internal class DictationStatus {
+    var listening by mutableStateOf(false)
+        internal set
+    var finishing by mutableStateOf(false)
+        internal set
+    var error by mutableStateOf<String?>(null)
+        internal set
+    internal var stop: () -> Unit = {}
+    internal var cancel: () -> Unit = {}
+}
+
+/** The mic button. While listening it hides; [DictationStatusLine] shows Stop and Cancel. */
 @Composable
 internal fun DictationControls(
     enabled: Boolean,
+    status: DictationStatus,
     onTranscript: (String) -> Unit,
-    onListening: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val colors = LocalAhaarlyColors.current
     val insertTranscript by rememberUpdatedState(onTranscript)
-    val listeningChanged by rememberUpdatedState(onListening)
     var recognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
-    var finishing by remember { mutableStateOf(false) }
     var offerFallback by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
 
     fun close() {
         val active = recognizer
         recognizer = null
-        finishing = false
+        status.finishing = false
         active?.destroy()
-        listeningChanged(false)
+        status.listening = false
     }
 
     fun start(onDevice: Boolean) {
-        error = null
+        status.error = null
         offerFallback = false
         try {
             val active = if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
                 else SpeechRecognizer.createSpeechRecognizer(context)
             recognizer = active
-            listeningChanged(true)
+            status.listening = true
             active.setRecognitionListener(object : RecognitionListener {
                 override fun onResults(results: Bundle?) {
                     if (recognizer !== active) return
                     val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()?.trim().orEmpty()
                     close()
-                    if (text.isBlank()) error = "No speech was recognized. Try again."
+                    if (text.isBlank()) status.error = "No speech was recognized. Try again."
                     else insertTranscript(text)
                 }
 
@@ -82,7 +95,7 @@ internal fun DictationControls(
                     if (onDevice && unavailable && SpeechRecognizer.isRecognitionAvailable(context)) {
                         offerFallback = true
                     } else {
-                        error = when (code) {
+                        status.error = when (code) {
                             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
                                 "No speech was recognized. Try again."
                             else -> "Dictation is unavailable. Try again or type your message."
@@ -94,7 +107,7 @@ internal fun DictationControls(
                 override fun onBeginningOfSpeech() = Unit
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
-                override fun onEndOfSpeech() { if (recognizer === active) finishing = true }
+                override fun onEndOfSpeech() { if (recognizer === active) status.finishing = true }
                 override fun onPartialResults(partialResults: Bundle?) = Unit
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
             })
@@ -104,44 +117,37 @@ internal fun DictationControls(
         } catch (_: Exception) {
             close()
             if (onDevice && SpeechRecognizer.isRecognitionAvailable(context)) offerFallback = true
-            else error = "Dictation is unavailable. Try again or type your message."
+            else status.error = "Dictation is unavailable. Try again or type your message."
         }
     }
 
     fun chooseService() {
         if (!enabled) return
-        error = null
+        status.error = null
         when {
             SpeechRecognizer.isOnDeviceRecognitionAvailable(context) -> start(onDevice = true)
             SpeechRecognizer.isRecognitionAvailable(context) -> offerFallback = true
-            else -> error = "Speech recognition is unavailable on this device."
+            else -> status.error = "Speech recognition is unavailable on this device."
         }
     }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) chooseService() else error = "Allow microphone access to dictate."
+        if (granted) chooseService() else status.error = "Allow microphone access to dictate."
     }
     LifecycleResumeEffect(Unit) {
         onPauseOrDispose { close(); offerFallback = false }
     }
 
-    Column(modifier) {
-        if (recognizer == null) {
-            IconButton(enabled = enabled, onClick = {
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                    chooseService()
-                } else permission.launch(Manifest.permission.RECORD_AUDIO)
-            }) {
-                Icon(painterResource(R.drawable.ic_mic), "Dictate", Modifier.size(22.dp), tint = colors.muted)
-            }
-        } else {
-            Text(if (finishing) "Transcribing…" else "Listening…", color = colors.muted)
-            Row {
-                if (!finishing) TextButton(onClick = { finishing = true; recognizer?.stopListening() }) { Text("Stop") }
-                TextButton(onClick = ::close) { Text("Cancel") }
-            }
+    status.stop = { status.finishing = true; recognizer?.stopListening() }
+    status.cancel = ::close
+    if (recognizer == null) {
+        IconButton(enabled = enabled, modifier = modifier, onClick = {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                chooseService()
+            } else permission.launch(Manifest.permission.RECORD_AUDIO)
+        }) {
+            Icon(painterResource(R.drawable.ic_mic), "Dictate", Modifier.size(22.dp), tint = colors.muted)
         }
-        error?.let { Text(it, color = colors.warning) }
     }
     if (offerFallback) AlertDialog(
         onDismissRequest = { offerFallback = false },
@@ -150,4 +156,19 @@ internal fun DictationControls(
         confirmButton = { TextButton(onClick = { start(onDevice = false) }) { Text("Continue") } },
         dismissButton = { TextButton(onClick = { offerFallback = false }) { Text("Cancel") } },
     )
+}
+
+/** Spec 14: the listening state and any dictation error sit above the composer row. */
+@Composable
+internal fun DictationStatusLine(status: DictationStatus, modifier: Modifier = Modifier) {
+    val colors = LocalAhaarlyColors.current
+    if (!status.listening && status.error == null) return
+    Column(modifier) {
+        if (status.listening) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (status.finishing) "Transcribing…" else "Listening…", Modifier.weight(1f), color = colors.muted)
+            if (!status.finishing) TextButton(onClick = { status.stop() }) { Text("Stop") }
+            TextButton(onClick = { status.cancel() }) { Text("Cancel") }
+        }
+        status.error?.let { Text(it, color = colors.warning) }
+    }
 }

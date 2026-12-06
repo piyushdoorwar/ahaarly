@@ -52,7 +52,7 @@ import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.day.ChatComposer
 import com.piyushdoorwar.ahaarly.ui.day.ChatMarkdown
 import com.piyushdoorwar.ahaarly.ui.day.ChatStatus
-import com.piyushdoorwar.ahaarly.ui.day.MessageMeta
+import com.piyushdoorwar.ahaarly.ui.day.CopyableMessage
 import com.piyushdoorwar.ahaarly.ui.day.PhotoThumbnail
 import com.piyushdoorwar.ahaarly.ui.day.readableMarkdown
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -157,7 +157,8 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
         LazyColumn(Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(session.turns, key = { index, _ -> index }) { _, turn ->
-                Column(horizontalAlignment = if (turn.user) Alignment.End else Alignment.Start, modifier = Modifier.fillMaxWidth()) {
+                CopyableMessage(turn.sentAt, if (turn.user) turn.text else readableMarkdown(turn.text), Modifier.fillMaxWidth(),
+                    if (turn.user) Alignment.End else Alignment.Start) {
                     turn.photos.chunked(2).forEach { group ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             group.forEach { PhotoThumbnail(it, Modifier.size(96.dp)) }
@@ -168,7 +169,6 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
                             Text(turn.text, Modifier.padding(10.dp))
                         } else ChatMarkdown(turn.text)
                     }
-                    MessageMeta(turn.sentAt, if (turn.user) turn.text else readableMarkdown(turn.text))
                 }
             }
             if (session.hasProposal) item {
