@@ -101,7 +101,8 @@ phone. No proxy.
 - CL-08 A `tool_use` block must be answered in the next user turn sent to Claude. The
   app prepends a `tool_result` for each open `tool_use` to the next message I send:
   `{"status":"confirmed"|"discarded"|"pending", "items":[final values]}`. This tells
-  Claude what I actually logged, including my edits. Review, Save, and Discard work
+  Claude what I actually logged, including my edits. Only a confirmed result includes
+  item values (D-04). Review, Save, and Discard work
   locally. Once sent, the tool result stays fixed in the recorded user turn.
 - CL-09 Assistant content blocks (including thinking blocks) are stored verbatim in
   `message.api_content` and replayed unchanged. The thread is append-only: no earlier

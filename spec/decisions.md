@@ -9,6 +9,8 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - Save and Discard apply locally. The next message carries the resulting tool feedback
   (CL-08), so approving an entry does not require another network call. User image blocks
   replay from their retained JPEGs so retention can remove the image bytes completely.
+  Pending tool results carry no item values so edits to unapproved entries stay local
+  (D-04).
 - The M1 test button came before the review flow. The chat build removes it so every
   write starts from the approved values in the review (HC-12). The local message stores
   whether it is awaiting a reply, so a retry reuses the user turn after an app restart.
