@@ -112,21 +112,24 @@ fun DayScreen(
             logged,
             Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 9.dp),
         )
-        val list = rememberLazyListState()
+        val list = key(day) { rememberLazyListState() }
         val showStatus = action.sending || action.error != null || awaiting
-        LaunchedEffect(day, messages.size, showStatus) {
-            withFrameNanos { }
-            val lastIndex = list.layoutInfo.totalItemsCount - 1
-            if (lastIndex >= 0 && showStatus) list.scrollToItem(lastIndex)
-            else if (messages.isNotEmpty() && lastIndex >= 0) list.scrollToItem(messages.lastIndex.coerceAtMost(lastIndex))
-        }
+        val latestMessage = messages.lastOrNull()
+        var seenMessageId by remember(day) { mutableStateOf<String?>(null) }
         val wasAtBottom = !list.canScrollForward
-        LaunchedEffect(action.replyText) {
-            if (action.replyText.isNotEmpty() && wasAtBottom) {
-                withFrameNanos { }
-                val layout = list.layoutInfo
-                val last = layout.visibleItemsInfo.lastOrNull() ?: return@LaunchedEffect
-                val overflow = last.offset + last.size + layout.afterContentPadding - layout.viewportEndOffset
+        LaunchedEffect(day, latestMessage?.id, showStatus, action.replyText) {
+            val sent = latestMessage?.role == "user" && latestMessage.id != seenMessageId
+            seenMessageId = latestMessage?.id
+            if ((!wasAtBottom && !sent) || (latestMessage == null && !showStatus)) return@LaunchedEffect
+            withFrameNanos { }
+            if (list.isScrollInProgress) return@LaunchedEffect
+            val layout = list.layoutInfo
+            val index = if (showStatus) layout.totalItemsCount - 1 else messages.lastIndex
+            if (index < 0 || index >= layout.totalItemsCount) return@LaunchedEffect
+            val target = layout.visibleItemsInfo.firstOrNull { it.index == index }
+            if (target == null) list.scrollToItem(index)
+            else {
+                val overflow = target.offset + target.size + layout.afterContentPadding - layout.viewportEndOffset
                 if (overflow > 0) list.scrollBy(overflow.toFloat())
             }
         }
