@@ -47,4 +47,16 @@ class MyFoodTest {
         assertTrue(MyFoodMatcher.unresolvedVariants(second, choices, "I had house custard").isEmpty())
         assertEquals(2, MyFoodMatcher.unresolvedVariants(first, choices, "I had the Other one").size)
     }
+
+    @Test fun `spec 13 every catalog nutrient except calories appears once on the label`() {
+        val shown = NutrientCatalog.labelMain.map { it.nutrient.key } + NutrientCatalog.labelRest.map { it.key }
+        org.junit.Assert.assertEquals(NutrientCatalog.all.map { it.key }.filter { it != "kcal" }.sorted(), shown.sorted())
+    }
+
+    @Test fun `spec 13 macro split uses 4, 4 and 9 kcal per gram`() {
+        val split = macroSplit(mapOf("protein_g" to 10.0, "carbs_g" to 10.0, "fat_g" to 0.0))
+        org.junit.Assert.assertEquals(listOf(40.0, 40.0, 0.0), split.map { it.kcal })
+        org.junit.Assert.assertEquals(0.5, split[0].share, 1e-9)
+        org.junit.Assert.assertEquals(0.0, macroSplit(emptyMap()).sumOf { it.share }, 0.0)
+    }
 }

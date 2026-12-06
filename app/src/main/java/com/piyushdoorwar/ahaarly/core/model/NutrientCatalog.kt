@@ -91,4 +91,32 @@ object NutrientCatalog {
     val required: List<Nutrient> = all.filter { it.core && it.key != "fiber_g" }
 
     operator fun get(key: String): Nutrient? = byKey[key]
+
+    /** Spec 13: the nutrition facts label. Main lines in label order, children indented under a parent. */
+    val labelMain: List<LabelLine> = listOf(
+        "fat_g" to listOf("saturated_fat", "trans_fat", "polyunsaturated_fat", "monounsaturated_fat", "unsaturated_fat"),
+        "cholesterol" to emptyList(),
+        "sodium" to emptyList(),
+        "carbs_g" to listOf("fiber_g", "sugar"),
+        "protein_g" to emptyList(),
+    ).flatMap { (parent, children) ->
+        listOf(LabelLine(byKey.getValue(parent), indented = false)) + children.map { LabelLine(byKey.getValue(it), indented = true) }
+    }
+
+    /** Spec 13: everything else below the heavy rule, in catalog order. Calories have their own line. */
+    val labelRest: List<Nutrient> = all.filter { it.key != "kcal" && labelMain.none { line -> line.nutrient == it } }
+}
+
+data class LabelLine(val nutrient: Nutrient, val indented: Boolean)
+
+/** Spec 13: calories from each macro (4, 4 and 9 kcal per gram) and their share of that sum. */
+data class MacroShare(val nutrient: Nutrient, val grams: Double, val kcal: Double, val share: Double)
+
+fun macroSplit(nutrients: Map<String, Double>): List<MacroShare> {
+    val parts = listOf("protein_g" to 4.0, "carbs_g" to 4.0, "fat_g" to 9.0).map { (key, factor) ->
+        val grams = nutrients[key] ?: 0.0
+        Triple(NutrientCatalog[key]!!, grams, grams * factor)
+    }
+    val total = parts.sumOf { it.third }
+    return parts.map { (nutrient, grams, kcal) -> MacroShare(nutrient, grams, kcal, if (total > 0) kcal / total else 0.0) }
 }

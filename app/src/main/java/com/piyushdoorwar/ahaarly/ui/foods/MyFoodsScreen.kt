@@ -71,7 +71,10 @@ fun MyFoodsScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openChat: (FoodRefer
     val q = folded(query)
     val visible = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(q) }
         .sortedBy { it.food.name?.lowercase() }
-    Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val selected = foods.firstOrNull { it.id == selectedId }
+    if (selected != null) FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
+        onDelete = { deleting = true }, onUpdate = { selectedId = null; openChat(selected) })
+    else Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("My Foods", onBack) {
             HeaderIcon(R.drawable.ic_add, "Add food") { openChat(null) }
         }
@@ -93,7 +96,7 @@ fun MyFoodsScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openChat: (FoodRefer
             }
         }
     }
-    foods.firstOrNull { it.id == selectedId }?.let { selected ->
+    selected?.let { selected ->
         when {
             edit -> MyFoodEditor(selected.food, onDismiss = { edit = false },
                 onSave = { vm.store(it, selected.id, { edit = false }, { error = "Couldn't save the food." }) }, title = "Edit saved food")
@@ -106,26 +109,7 @@ fun MyFoodsScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openChat: (FoodRefer
                     }
                 }) { Text("Delete", color = colors.danger) } },
                 dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } })
-            else -> Dialog(onDismissRequest = { selectedId = null }) {
-                Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
-                    Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DialogHeader("Saved food", onClose = { selectedId = null }) {
-                            HeaderIcon(R.drawable.ic_edit, "Edit ${selected.food.label}") { edit = true }
-                            HeaderIcon(R.drawable.ic_delete, "Delete ${selected.food.label}", Modifier, tint = colors.danger) {
-                                deleting = true
-                            }
-                        }
-                        Column(Modifier.weight(1f, fill = false).heightIn(max = 440.dp).padding(horizontal = 8.dp)
-                            .verticalScroll(rememberScrollState())) {
-                            FoodLabel(selected.food)
-                        }
-                        PrimaryButton({ selectedId = null; openChat(selected) }, Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-                            Text("Update with AI")
-                        }
-                    }
-                }
-            }
+            else -> Unit
         }
     }
 }
@@ -181,12 +165,13 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
                 }
             }
             if (session.hasProposal) item {
-                Surface(shape = MaterialTheme.shapes.large, color = colors.surface, border = BorderStroke(1.dp, colors.border)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FoodLabel(session.food)
-                        val issues = session.food.issues()
-                        if (issues.isNotEmpty()) Text("Check: ${issues.joinToString(", ")}", color = colors.warning)
-                        PrimaryButton({ review = true }, enabled = !session.action.busy && !saving) { Text("Review draft") }
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(session.food.label.ifBlank { "New food" }, style = MaterialTheme.typography.titleLarge)
+                    NutritionFactsLabel(session.food)
+                    val issues = session.food.issues()
+                    if (issues.isNotEmpty()) Text("Check: ${issues.joinToString(", ")}", color = colors.warning)
+                    PrimaryButton({ review = true }, Modifier.fillMaxWidth(), enabled = !session.action.busy && !saving) {
+                        Text("Review draft")
                     }
                 }
             }
@@ -213,24 +198,6 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
         text = { Text("This clears the temporary conversation and its photos.") },
         confirmButton = { TextButton(onClick = { vm.end(); onBack() }) { Text("Discard") } },
         dismissButton = { TextButton(onClick = { discard = false }) { Text("Keep editing") } })
-}
-
-@Composable
-internal fun FoodLabel(food: MyFood) {
-    val colors = LocalAhaarlyColors.current
-    Text(food.label.ifBlank { "New food" }, style = MaterialTheme.typography.titleLarge)
-    if (food.serving.isNotBlank()) Text("Per ${food.serving}", color = colors.muted)
-    food.equivalent_amount?.let { Text("Reference portion = ${displayAmount(it)} ${food.equivalent_unit.orEmpty()}", color = colors.muted) }
-    if (food.aliases.isNotEmpty()) Text("Also called ${food.aliases.joinToString(", ")}", color = colors.muted)
-    NutrientCatalog.all.forEach { nutrient ->
-        food.nutrients[nutrient.key]?.let { value ->
-            HorizontalDivider(Modifier.padding(vertical = 3.dp), color = colors.border)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(nutrient.label, Modifier.weight(1f))
-                Text("${displayAmount(value)} ${nutrient.unit.symbol}", style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    }
 }
 
 @Composable
