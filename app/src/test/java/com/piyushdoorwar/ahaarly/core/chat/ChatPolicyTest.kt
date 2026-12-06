@@ -1,0 +1,59 @@
+package com.piyushdoorwar.ahaarly.core.chat
+
+import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.core.time.EntryTime
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ChatPolicyTest {
+    @Test fun `CL-01 only the profile block has an explicit cache breakpoint`() {
+        val system = RequestPlan.system("Profile", "A saved food")
+        assertEquals(3, system.size)
+        assertEquals(listOf(false, true, false), system.map { "cache_control" in it.jsonObject })
+        assertTrue(system[1].jsonObject.getValue("text").jsonPrimitive.content.endsWith("Profile"))
+        assertTrue(system[2].jsonObject.getValue("text").jsonPrimitive.content.endsWith("A saved food"))
+    }
+
+    @Test fun `CL-05a enum comes from the catalog with stable order`() {
+        val template = """{"enum":["__NUTRIENT_KEYS__"]}"""
+        val compiled = RequestPlan.toolSchema(template)
+        val keys = Json.parseToJsonElement(compiled).jsonObject.getValue("enum").jsonArray
+        assertEquals(NutrientCatalog.extras.map { it.key }, keys.map { it.jsonPrimitive.content })
+        assertEquals(compiled, RequestPlan.toolSchema(template))
+    }
+
+    @Test fun `DC-11 downscales the long edge without enlarging small images`() {
+        assertEquals(1568 to 882, PhotoPolicy.dimensions(4000, 2250))
+        assertEquals(300 to 1568, PhotoPolicy.dimensions(600, 3136))
+        assertEquals(1 to 1568, PhotoPolicy.dimensions(1, 8000))
+        assertEquals(800 to 500, PhotoPolicy.dimensions(800, 500))
+    }
+
+    @Test fun `DC-14 expires by food day and keep forever overrides age`() {
+        val today = LocalDate.of(2026, 12, 6)
+        assertTrue(PhotoPolicy.expired(today.minusDays(31), today, 30))
+        assertFalse(PhotoPolicy.expired(today.minusDays(30), today, 30))
+        assertFalse(PhotoPolicy.expired(today.minusYears(1), today, PhotoPolicy.KEEP_FOREVER))
+    }
+
+    @Test fun `DC-13 explicit early hours belong to the end of the chosen day`() {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val day = LocalDate.of(2026, 12, 5)
+        val now = Instant.parse("2026-12-06T06:00:00Z")
+        assertEquals("2026-12-06T02:00+05:30[Asia/Kolkata]",
+            EntryTime.resolve(day, LocalTime.of(2, 0), MealType.SNACK, now, zone).toString())
+        assertEquals(LocalTime.of(8, 30), EntryTime.resolve(day, null, MealType.BREAKFAST, now, zone).toLocalTime())
+        assertEquals(now, EntryTime.resolve(day.plusDays(1), null, MealType.BREAKFAST, now, zone).toInstant())
+    }
+}

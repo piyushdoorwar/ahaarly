@@ -1,25 +1,64 @@
 package com.piyushdoorwar.ahaarly
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.piyushdoorwar.ahaarly.ui.health.HealthViewModel
-import com.piyushdoorwar.ahaarly.ui.home.HomeScreen
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.piyushdoorwar.ahaarly.ui.day.DayScreen
+import com.piyushdoorwar.ahaarly.ui.day.DayViewModel
+import com.piyushdoorwar.ahaarly.ui.privacy.PrivacyActivity
+import com.piyushdoorwar.ahaarly.ui.settings.SettingsScreen
+import com.piyushdoorwar.ahaarly.ui.settings.SettingsViewModel
+import com.piyushdoorwar.ahaarly.ui.settings.UsageScreen
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyTheme
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val updates: UpdateViewModel by viewModels()
-    private val health: HealthViewModel by viewModels()
+    private val day: DayViewModel by viewModels()
+    private val settings: SettingsViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    day.refreshDate(active = true)
+                    delay(1000L * (60 - java.time.ZonedDateTime.now().second))
+                }
+            }
+        }
         setContent {
             AhaarlyTheme {
-                HomeScreen(updates = updates, health = health, openIntent = ::startActivity)
+                val nav = rememberNavController()
+                NavHost(nav, startDestination = "day") {
+                    composable("day") {
+                        val preferences by settings.settings.collectAsStateWithLifecycle()
+                        DayScreen(day, updates, { nav.navigate("settings") }, ::startActivity,
+                            retentionDays = preferences?.photoDays ?: 30)
+                    }
+                    composable("settings") {
+                        SettingsScreen(
+                            settings, updates, { nav.popBackStack() },
+                            { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
+                            { nav.navigate("usage") }, ::startActivity,
+                        )
+                    }
+                    composable("usage") { UsageScreen(settings) { nav.popBackStack() } }
+                }
             }
         }
     }
@@ -27,6 +66,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         updates.onResume()
-        health.refresh()
+        settings.refreshPermissions()
+    }
+
+    override fun onPause() {
+        day.refreshDate(active = false)
+        super.onPause()
     }
 }

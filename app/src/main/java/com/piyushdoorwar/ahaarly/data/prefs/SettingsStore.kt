@@ -1,0 +1,74 @@
+package com.piyushdoorwar.ahaarly.data.prefs
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+private val Context.settingsStore by preferencesDataStore("settings")
+
+@Serializable
+data class ClaudeModel(val id: String, val name: String)
+
+data class Settings(
+    val models: List<ClaudeModel>,
+    val fetchedAt: Long?,
+    val chatSelection: String?,
+    val summarySelection: String?,
+    val effort: String,
+    val photoDays: Int,
+) {
+    val chatModel get() = resolve(chatSelection, "sonnet", "claude-sonnet-5-5")
+    val summaryModel get() = resolve(summarySelection, "haiku", "claude-haiku-5-5")
+
+    fun missing(selection: String?): Boolean =
+        selection != null && fetchedAt != null && models.none { it.id == selection }
+
+    private fun resolve(selection: String?, family: String, fallback: String): String =
+        selection?.takeUnless(::missing)
+            ?: models.firstOrNull { it.id.startsWith("claude-$family-") }?.id
+            ?: fallback
+}
+
+class SettingsStore(private val context: Context) {
+    private val chat = stringPreferencesKey("chat_model")
+    private val summary = stringPreferencesKey("summary_model")
+    private val effort = stringPreferencesKey("chat_effort")
+    private val photoDays = intPreferencesKey("photo_retention_days")
+    private val models = stringPreferencesKey("models")
+    private val fetchedAt = longPreferencesKey("models_fetched_at")
+
+    val values = context.settingsStore.data.map {
+        Settings(
+            models = it[models]?.let { saved -> Json.decodeFromString<List<ClaudeModel>>(saved) }.orEmpty(),
+            fetchedAt = it[fetchedAt],
+            chatSelection = it[chat],
+            summarySelection = it[summary],
+            effort = it[effort] ?: "medium",
+            photoDays = it[photoDays] ?: 30,
+        )
+    }
+
+    suspend fun cacheModels(list: List<ClaudeModel>) = context.settingsStore.edit {
+        it[models] = Json.encodeToString(list)
+        it[fetchedAt] = System.currentTimeMillis()
+    }
+
+    suspend fun clearModels() = context.settingsStore.edit {
+        it.remove(models)
+        it.remove(fetchedAt)
+    }
+
+    suspend fun selectModel(id: String?, forSummary: Boolean) = context.settingsStore.edit {
+        val pref = if (forSummary) summary else chat
+        if (id == null) it.remove(pref) else it[pref] = id
+    }
+
+    suspend fun setEffort(value: String) = context.settingsStore.edit { it[effort] = value }
+    suspend fun setPhotoDays(value: Int) = context.settingsStore.edit { it[photoDays] = value }
+}

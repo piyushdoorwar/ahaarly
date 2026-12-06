@@ -1,0 +1,78 @@
+package com.piyushdoorwar.ahaarly.data.images
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.net.Uri
+import androidx.core.content.FileProvider
+import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
+import java.io.File
+import java.io.IOException
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class PhotoStore(private val context: Context) {
+    private val images = File(context.filesDir, "images")
+    private val drafts = File(context.cacheDir, "draft-photos")
+    private val cameraDir = File(context.cacheDir, "camera")
+
+    fun cameraTarget(): Uri {
+        cameraDir.mkdirs()
+        val file = File.createTempFile("photo-", ".jpg", cameraDir)
+        return FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
+    }
+
+    fun deleteCameraTarget(uri: Uri) {
+        uri.lastPathSegment?.let { File(cameraDir, it).delete() }
+    }
+
+    /** DC-11: software decoder applies EXIF orientation, and a new JPEG keeps no metadata. */
+    suspend fun stage(uri: Uri): File = withContext(Dispatchers.IO) {
+        drafts.mkdirs()
+        val target = File(drafts, "${UUID.randomUUID()}.jpg")
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val (width, height) = PhotoPolicy.dimensions(info.size.width, info.size.height)
+            decoder.setTargetSize(width, height)
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        try {
+            target.outputStream().use {
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it)) throw IOException()
+            }
+            target
+        } catch (e: IOException) {
+            target.delete()
+            throw e
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    suspend fun retain(day: LocalDate, files: List<File>): List<String> = withContext(Dispatchers.IO) {
+        val paths = files.map { "$day/${it.name}" }
+        try {
+            files.zip(paths).forEach { (staged, path) -> staged.copyTo(file(path), overwrite = true) }
+            paths
+        } catch (e: IOException) {
+            paths.forEach { file(it).delete() }
+            throw e
+        }
+    }
+
+    fun file(relativePath: String): File = File(images, relativePath)
+
+    suspend fun prune(today: LocalDate, retentionDays: Int) = withContext(Dispatchers.IO) {
+        images.listFiles().orEmpty().forEach { dir ->
+            val day = try {
+                LocalDate.parse(dir.name)
+            } catch (_: DateTimeParseException) {
+                return@forEach
+            }
+            if (PhotoPolicy.expired(day, today, retentionDays)) dir.deleteRecursively()
+        }
+    }
+}

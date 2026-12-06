@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.ui.update
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.piyushdoorwar.ahaarly.core.update.AppVersion
 import com.piyushdoorwar.ahaarly.core.update.LatestRelease
 import com.piyushdoorwar.ahaarly.core.update.UpdatePolicy
 import com.piyushdoorwar.ahaarly.core.update.InstallOutcome
@@ -12,6 +13,7 @@ import com.piyushdoorwar.ahaarly.data.update.UpdateClient
 import com.piyushdoorwar.ahaarly.data.update.UpdateStore
 import java.io.File
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,7 +28,14 @@ sealed interface UpdateUiState {
     data class Failed(val release: LatestRelease, val message: String, val canRetry: Boolean = true) : UpdateUiState
 }
 
-/** UP-01..UP-06: daily check, banner state, download, verify, install. */
+data class UpdateAbout(
+    val version: String,
+    val automatic: Boolean = true,
+    val checking: Boolean = false,
+    val status: String = "No update checked yet",
+)
+
+/** UP-01..UP-07: daily check, banner state, download, verify, install. */
 class UpdateViewModel(app: Application) : AndroidViewModel(app) {
     private val installed: String? = runCatching {
         app.packageManager.getPackageInfo(app.packageName, 0).versionName
@@ -38,9 +47,11 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow<UpdateUiState>(UpdateUiState.Hidden)
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
 
+    private val _about = MutableStateFlow(UpdateAbout(version = installed ?: "Unknown version"))
+    val about: StateFlow<UpdateAbout> = _about.asStateFlow()
+
     init {
         ApkInstaller.clearDownloads(app)
-        viewModelScope.launch { refresh() }
         // UP-04a: the installer's answer replaces "Confirm the update in the Android prompt".
         viewModelScope.launch {
             InstallEvents.outcome.collect { outcome ->
@@ -53,19 +64,59 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun refresh() {
-        val now = Instant.now()
-        var release = store.cachedManifest()?.let(LatestRelease::parse)
-        if (UpdatePolicy.isCheckDue(store.lastCheck(), now)) {
-            // UP-01: failures are silent; keep showing what we knew.
-            runCatching { client.fetchLatest() }.onSuccess { fresh ->
-                store.recordCheck(now, fresh?.let { manifestJson(it) })
-                release = fresh
+    private fun refresh(manual: Boolean = false) {
+        if (_about.value.checking) return
+        _about.value = _about.value.copy(checking = true)
+        viewModelScope.launch {
+            var failure = false
+            try {
+                val auto = store.automatic()
+                val now = Instant.now()
+                var release = store.cachedManifest()?.let(LatestRelease::parse)
+                if (manual || (auto && UpdatePolicy.isCheckDue(store.lastCheck(), now))) {
+                    store.recordAttempt(now)
+                    try {
+                        val fresh = client.fetchLatest() ?: error("Invalid release manifest")
+                        store.recordCheck(now, manifestJson(fresh))
+                        release = fresh
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        failure = true
+                    }
+                }
+                val current = installed?.let(AppVersion::parse)
+                val isNewer = release != null && current != null && release.appVersion > current
+                val status = when {
+                    failure && manual -> "Couldn't check for updates. Try again."
+                    release == null -> "No update checked yet"
+                    current == null -> "Latest published version is ${release.version}"
+                    isNewer -> "Ahaarly ${release.version} is available"
+                    else -> "Ahaarly is up to date"
+                }
+                _about.value = _about.value.copy(automatic = auto, status = status)
+                if (_state.value is UpdateUiState.Hidden || _state.value is UpdateUiState.Available) {
+                    _state.value = if (release != null && UpdatePolicy.shouldOffer(installed, release.appVersion, store.dismissedVersion())) {
+                        UpdateUiState.Available(release)
+                    } else UpdateUiState.Hidden
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (manual) _about.value = _about.value.copy(status = "Couldn't check for updates. Try again.")
+            } finally {
+                _about.value = _about.value.copy(checking = false)
             }
         }
-        val r = release ?: return
-        if (UpdatePolicy.shouldOffer(installed, r.appVersion, store.dismissedVersion())) {
-            _state.value = UpdateUiState.Available(r)
+    }
+
+    fun checkManually() = refresh(manual = true)
+
+    fun setAutomatic(enabled: Boolean) {
+        _about.value = _about.value.copy(automatic = enabled)
+        viewModelScope.launch {
+            store.setAutomatic(enabled)
+            if (enabled) refresh()
         }
     }
 
@@ -103,6 +154,7 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
     fun onResume() {
         val s = _state.value
         if (s is UpdateUiState.NeedsPermission && installer.canInstall()) update()
+        refresh()
     }
 
     private fun currentRelease(): LatestRelease? = when (val s = _state.value) {

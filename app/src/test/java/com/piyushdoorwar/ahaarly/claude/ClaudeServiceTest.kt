@@ -1,0 +1,105 @@
+package com.piyushdoorwar.ahaarly.claude
+
+import com.anthropic.client.okhttp.AnthropicOkHttpClient
+import com.anthropic.core.LogLevel
+import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import java.io.File
+import java.net.InetSocketAddress
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ClaudeServiceTest {
+    @Test fun `CL-01 SDK sends image and tool blocks with stable cache controls and reports usage`() = runBlocking {
+        val requests = LinkedBlockingQueue<Pair<String?, String>>()
+        withServer("/v1/messages", { _, exchange ->
+            val body = exchange.requestBody.bufferedReader().use { it.readText() }
+            requests.add(exchange.requestHeaders.getFirst("anthropic-beta") to body)
+            """
+            {"id":"msg_fixture","type":"message","role":"assistant","model":"claude-sonnet-5-5",
+             "content":[{"type":"text","text":"I can estimate that."},
+                        {"type":"tool_use","id":"toolu_fixture","name":"propose_food_entries","input":{"items":[]}}],
+             "stop_reason":"tool_use","stop_sequence":null,
+             "usage":{"input_tokens":30,"output_tokens":12,"cache_creation_input_tokens":11,"cache_read_input_tokens":4}}
+            """.trimIndent()
+        }) { service ->
+            val data = Settings(emptyList(), null, null, null, "medium", 30)
+            val turns = listOf(
+                JsonObjectMessage("""{"role":"user","content":[{"type":"text","text":"An invented bowl"}]}"""),
+                JsonObjectMessage("""{"role":"assistant","content":[{"type":"thinking","thinking":"example","signature":"fixture"},{"type":"tool_use","id":"toolu_earlier","name":"propose_food_entries","input":{"items":[]}}]}"""),
+                JsonObjectMessage("""{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_earlier","content":"{}"},{"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"AA=="}}]}"""),
+            )
+            val result = service.reply("fixture", data, turns)
+            val (beta, encoded) = requireNotNull(requests.poll(5, TimeUnit.SECONDS))
+            assertTrue(beta.orEmpty().contains("server-side-fallback-2026-07-01"))
+            val body = Json.parseToJsonElement(encoded).jsonObject
+            assertEquals("default", body.getValue("fallbacks").jsonPrimitive.content)
+            assertEquals("ephemeral", body.getValue("cache_control").jsonObject.getValue("type").jsonPrimitive.content)
+            assertTrue("cache_control" in body.getValue("system").jsonArray[1].jsonObject)
+            assertEquals("true", body.getValue("tools").jsonArray.single().jsonObject.getValue("strict").jsonPrimitive.content)
+            assertEquals(Json.parseToJsonElement(turns[1].json), body.getValue("messages").jsonArray[1])
+            assertEquals(Json.parseToJsonElement(turns[2].json), body.getValue("messages").jsonArray[2])
+            assertEquals("tool_use", result.stopReason)
+            assertEquals("propose_food_entries", result.blocks[1].jsonObject.getValue("name").jsonPrimitive.content)
+            assertEquals(30L, result.inputTokens)
+            assertEquals(12L, result.outputTokens)
+            assertEquals(11L, result.cacheWrite)
+            assertEquals(4L, result.cacheRead)
+            assertEquals("req_fixture", result.requestId)
+        }
+    }
+
+    @Test fun `ST-06 SDK fetches every Models API page in API order`() = runBlocking {
+        withServer("/v1/models", { _, exchange ->
+            val first = !exchange.requestURI.query.orEmpty().contains("after_id")
+            val id = if (first) "first" else "second"
+            """{"data":[{"type":"model","id":"$id","display_name":"Model $id","created_at":"2026-12-01T00:00:00Z"}],
+                "has_more":$first,"first_id":"$id","last_id":"$id"}""".trimIndent()
+        }) { service ->
+            assertEquals(listOf("first", "second"), service.models("fixture").map { it.id })
+        }
+    }
+
+    private suspend fun withServer(
+        path: String,
+        response: (String, HttpExchange) -> String,
+        check: suspend (ClaudeService) -> Unit,
+    ) {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext(path) { exchange ->
+            exchange.use {
+                val data = response(exchange.requestMethod, exchange).encodeToByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.responseHeaders.add("request-id", "req_fixture")
+                exchange.sendResponseHeaders(200, data.size.toLong())
+                exchange.responseBody.write(data)
+            }
+        }
+        server.start()
+        try {
+            val service = ClaudeService(
+                loadTool = { File("src/main/assets/propose_food_entries.json").readText() },
+                connect = { key ->
+                    AnthropicOkHttpClient.builder()
+                        .baseUrl("http://127.0.0.1:${server.address.port}")
+                        .apiKey(key)
+                        .maxRetries(0)
+                        .logLevel(LogLevel.OFF)
+                        .build()
+                },
+            )
+            check(service)
+        } finally {
+            server.stop(0)
+        }
+    }
+}

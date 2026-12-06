@@ -11,6 +11,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -58,6 +59,22 @@ class NutritionMappingTest {
         assertEquals(ZoneOffset.ofHoursMinutes(5, 30), r.startZoneOffset)
         assertEquals("11111111-2222-3333-4444-555555555555", r.metadata.clientRecordId)
         assertEquals(3L, r.metadata.clientRecordVersion)
+    }
+
+    @Test fun `CF-11 review and write use the same name time and nutrient amounts`() {
+        val food = item(mapOf("sodium" to 480.0))
+        val preview = NutritionRecordMapper.review(food)
+        val record = NutritionRecordMapper.toRecord(food)
+        assertEquals(preview.name, record.name)
+        assertEquals(preview.time.toInstant(), record.startTime)
+        assertEquals(preview.time.offset, record.startZoneOffset)
+        assertEquals(preview.nutrients.getValue("sodium"), record.sodium!!.inGrams * 1000, 1e-9)
+    }
+
+    @Test fun `HC-16 read back checks all core values`() {
+        val food = item()
+        assertTrue(NutritionRecordMapper.coreMatches(food, NutritionRecordMapper.toRecord(food)))
+        assertFalse(NutritionRecordMapper.coreMatches(food, NutritionRecordMapper.toRecord(food.copy(proteinG = 7.0))))
     }
 
     @Test fun `HC-11 out-of-range values are reported, not clamped`() {

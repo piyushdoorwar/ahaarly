@@ -10,13 +10,28 @@ import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.NutrientUnit
 import java.time.Duration
+import java.time.OffsetDateTime
+import kotlin.math.abs
 
 /** HC-05: one food item -> one NutritionRecord, upserted by client record id (HC-06). */
 object NutritionRecordMapper {
     private val RECORD_LENGTH: Duration = Duration.ofMinutes(1)
 
+    data class RecordValues(
+        val name: String,
+        val time: OffsetDateTime,
+        val meal: MealType,
+        val nutrients: Map<String, Double>,
+    )
+
+    /** CF-11: the review and the actual write share the same record values. */
+    fun review(item: FoodItem) = RecordValues(
+        item.recordName, item.eatenAt.atOffset(item.eatenAtOffset), item.mealType, item.allValues(),
+    )
+
     fun toRecord(item: FoodItem): NutritionRecord {
-        val values = item.allValues()
+        val preview = review(item)
+        val values = preview.nutrients
         fun mass(hcField: String): Mass? {
             val n = NutrientCatalog.all.first { it.hcField == hcField }
             val v = values[n.key] ?: return null
@@ -28,13 +43,13 @@ object NutritionRecordMapper {
             return values[n.key]?.let(Energy::kilocalories)
         }
         return NutritionRecord(
-            startTime = item.eatenAt,
-            startZoneOffset = item.eatenAtOffset,
-            endTime = item.eatenAt.plus(RECORD_LENGTH),
-            endZoneOffset = item.eatenAtOffset,
+            startTime = preview.time.toInstant(),
+            startZoneOffset = preview.time.offset,
+            endTime = preview.time.plus(RECORD_LENGTH).toInstant(),
+            endZoneOffset = preview.time.offset,
             metadata = Metadata.manualEntry(clientRecordId = item.id, clientRecordVersion = item.hcVersion),
-            name = item.recordName,
-            mealType = mealType(item.mealType),
+            name = preview.name,
+            mealType = mealType(preview.meal),
             energy = energy("energy"),
             energyFromFat = energy("energyFromFat"),
             protein = mass("protein"),
@@ -79,6 +94,17 @@ object NutritionRecordMapper {
             vitaminK = mass("vitaminK"),
         )
     }
+
+    /** HC-16: Health Connect can normalize units during the round trip. */
+    fun coreMatches(expected: FoodItem, stored: NutritionRecord): Boolean =
+        sameAmount(expected.kcal, stored.energy?.inKilocalories) &&
+            sameAmount(expected.proteinG, stored.protein?.inGrams) &&
+            sameAmount(expected.carbsG, stored.totalCarbohydrate?.inGrams) &&
+            sameAmount(expected.fatG, stored.totalFat?.inGrams) &&
+            sameAmount(expected.fiberG, stored.dietaryFiber?.inGrams)
+
+    private fun sameAmount(expected: Double, actual: Double?): Boolean =
+        actual != null && abs(expected - actual) <= 0.000001
 
     fun mealType(m: MealType): Int = when (m) {
         MealType.BREAKFAST -> HcMealType.MEAL_TYPE_BREAKFAST

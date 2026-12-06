@@ -98,6 +98,11 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.datastore.preferences)
+    implementation(libs.tink.android)
+    implementation(libs.anthropic.java)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
     implementation(libs.health.connect)
 
     debugImplementation(libs.compose.ui.tooling)

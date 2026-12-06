@@ -1,0 +1,117 @@
+package com.piyushdoorwar.ahaarly.claude
+
+import android.content.Context
+import com.anthropic.client.AnthropicClient
+import com.anthropic.client.okhttp.AnthropicOkHttpClient
+import com.anthropic.core.LogLevel
+import com.anthropic.core.jsonMapper
+import com.anthropic.errors.AnthropicIoException
+import com.anthropic.errors.AnthropicServiceException
+import com.anthropic.models.beta.messages.BetaCacheControlEphemeral
+import com.anthropic.models.beta.messages.BetaFallbacksParam
+import com.anthropic.models.beta.messages.BetaMessage
+import com.anthropic.models.beta.messages.BetaMessageParam
+import com.anthropic.models.beta.messages.BetaOutputConfig
+import com.anthropic.models.beta.messages.BetaTextBlockParam
+import com.anthropic.models.beta.messages.BetaToolChoiceAuto
+import com.anthropic.models.beta.messages.BetaToolUnion
+import com.anthropic.models.beta.messages.MessageCreateParams
+import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
+import com.piyushdoorwar.ahaarly.data.prefs.ClaudeModel
+import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+
+data class ClaudeReply(
+    val stopReason: String?,
+    val blocks: JsonArray,
+    val model: String,
+    val inputTokens: Long,
+    val outputTokens: Long,
+    val cacheWrite: Long,
+    val cacheRead: Long,
+    val requestId: String?,
+)
+
+class ClaudeService internal constructor(
+    loadTool: () -> String,
+    private val connect: (String) -> AnthropicClient,
+) {
+    constructor(context: Context) : this(
+        loadTool = { context.assets.open("propose_food_entries.json").bufferedReader().use { it.readText() } },
+        connect = { AnthropicOkHttpClient.builder().apiKey(it).logLevel(LogLevel.OFF).build() },
+    )
+
+    private val mapper by lazy { jsonMapper() }
+    private val tool by lazy { mapper.readValue(RequestPlan.toolSchema(loadTool()), BetaToolUnion::class.java) }
+
+    suspend fun models(key: String): List<ClaudeModel> = withContext(Dispatchers.IO) {
+        val client = connect(key)
+        try {
+            client.models().list().autoPager().map { ClaudeModel(it.id(), it.displayName()) }
+        } finally {
+            client.close()
+        }
+    }
+
+    suspend fun reply(key: String, settings: Settings, messages: List<JsonObjectMessage>): ClaudeReply =
+        withContext(Dispatchers.IO) {
+            val params = MessageCreateParams.builder()
+                .model(settings.chatModel)
+                .maxTokens(16000)
+                .tools(listOf(tool))
+                .toolChoice(BetaToolChoiceAuto.builder().disableParallelToolUse(true).build())
+                .systemOfBetaTextBlockParams(RequestPlan.system().map {
+                    mapper.readValue(it.toString(), BetaTextBlockParam::class.java)
+                })
+                .messages(messages.map { mapper.readValue(it.json, BetaMessageParam::class.java) })
+                .cacheControl(BetaCacheControlEphemeral.builder().build())
+                .addBeta("server-side-fallback-2026-07-01")
+                .fallbacks(BetaFallbacksParam.ofDefault())
+                .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(settings.effort)).build())
+                .build()
+            val client = connect(key)
+            try {
+                client.beta().messages().withRawResponse().create(params).use { raw ->
+                    val body = raw.body().bufferedReader().use { it.readText() }
+                    val reply = mapper.readValue(body, BetaMessage::class.java)
+                    val usage = reply.usage()
+                    val reason = reply.stopReason().map { it.asString() }.orElse(null)
+                    val blocks = if (reason == "end_turn" || reason == "tool_use") {
+                        Json.parseToJsonElement(body).jsonObject.getValue("content").jsonArray
+                    } else JsonArray(emptyList())
+                    ClaudeReply(
+                        stopReason = reason,
+                        blocks = blocks,
+                        model = reply.model().asString(),
+                        inputTokens = usage.inputTokens(),
+                        outputTokens = usage.outputTokens(),
+                        cacheWrite = usage.cacheCreationInputTokens().orElse(0),
+                        cacheRead = usage.cacheReadInputTokens().orElse(0),
+                        requestId = raw.headers().values("request-id").firstOrNull(),
+                    )
+                }
+            } finally {
+                client.close()
+            }
+        }
+}
+
+@JvmInline
+value class JsonObjectMessage(val json: String)
+
+/** CL-12/ST-04: SDK exception messages can include API bodies. Surface fixed messages only. */
+fun claudeError(error: Exception, testing: Boolean = false): String = when (error) {
+    is AnthropicServiceException -> when (error.statusCode()) {
+        401, 403 -> if (testing) "Key rejected" else "Key rejected, check Settings"
+        429 -> "Rate limited, try again shortly"
+        in 500..599 -> "Claude is busy. Try again."
+        else -> "Claude could not process the request."
+    }
+    is AnthropicIoException -> "No connection"
+    else -> "Claude could not process the request."
+}

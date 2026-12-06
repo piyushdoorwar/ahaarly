@@ -16,10 +16,18 @@ class HealthConnectGateway(private val context: Context) {
     enum class Availability { AVAILABLE, NEEDS_UPDATE, UNAVAILABLE }
 
     /** HC-01: write and read nutrition, nothing else. */
-    val permissions: Set<String> = setOf(
-        HealthPermission.getWritePermission(NutritionRecord::class),
-        HealthPermission.getReadPermission(NutritionRecord::class),
-    )
+    val writePermission = HealthPermission.getWritePermission(NutritionRecord::class)
+    val readPermission = HealthPermission.getReadPermission(NutritionRecord::class)
+    val permissions = setOf(writePermission, readPermission)
+
+    val ownPackageName: String get() = context.packageName
+
+    fun sourceLabel(packageName: String): String = try {
+        val manager = context.packageManager
+        manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)).toString()
+    } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+        packageName
+    }
 
     private val client by lazy { HealthConnectClient.getOrCreate(context) }
 
@@ -30,8 +38,11 @@ class HealthConnectGateway(private val context: Context) {
         else -> Availability.UNAVAILABLE
     }
 
-    suspend fun hasWritePermission(): Boolean =
-        client.permissionController.getGrantedPermissions().containsAll(permissions)
+    suspend fun grantedPermissions(): Set<String> =
+        if (availability() == Availability.AVAILABLE) client.permissionController.getGrantedPermissions()
+        else emptySet()
+
+    suspend fun hasWritePermission(): Boolean = writePermission in grantedPermissions()
 
     /** HC-03: hand this to `rememberLauncherForActivityResult`. */
     fun permissionContract() = PermissionController.createRequestPermissionResultContract()

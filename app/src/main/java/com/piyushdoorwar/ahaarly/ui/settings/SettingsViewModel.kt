@@ -1,0 +1,101 @@
+package com.piyushdoorwar.ahaarly.ui.settings
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.piyushdoorwar.ahaarly.AhaarlyApp
+import com.piyushdoorwar.ahaarly.claude.claudeError
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class KeyState(val ending: String? = null, val busy: Boolean = false, val message: String? = null)
+
+class SettingsViewModel(app: Application) : AndroidViewModel(app) {
+    private val container = (app as AhaarlyApp).container
+    val gateway = container.health
+    val settings = container.settings.values.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val usage = container.database.dayDao().observeUsage()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _key = MutableStateFlow(KeyState())
+    val key = _key.asStateFlow()
+    private val _permissions = MutableStateFlow<Set<String>>(emptySet())
+    val permissions = _permissions.asStateFlow()
+
+    init {
+        runKeyAction { it.copy(ending = container.keys.ending()) }
+    }
+
+    fun refreshPermissions() {
+        viewModelScope.launch {
+            try {
+                _permissions.value = gateway.grantedPermissions()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _permissions.value = emptySet()
+            }
+        }
+    }
+
+    fun saveKey(text: String) = runKeyAction {
+        val value = text.trim()
+        container.keys.save(value)
+        container.settings.clearModels()
+        it.copy(ending = container.keys.ending(), message = "Key saved")
+    }
+
+    fun testKey() = runKeyAction {
+        val saved = container.keys.useSaved() ?: return@runKeyAction it.copy(message = "Save a key first.")
+        try {
+            val models = container.claude.models(saved)
+            container.settings.cacheModels(models)
+            it.copy(message = "Key accepted. ${models.size} models available.")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            it.copy(message = claudeError(e, testing = true))
+        }
+    }
+
+    fun removeKey() = runKeyAction {
+        container.keys.clear()
+        container.settings.clearModels()
+        it.copy(ending = null, message = "Key removed")
+    }
+
+    fun selectModel(id: String?, summary: Boolean) {
+        viewModelScope.launch { container.settings.selectModel(id, summary) }
+    }
+
+    fun setEffort(effort: String) {
+        viewModelScope.launch { container.settings.setEffort(effort) }
+    }
+
+    fun setPhotoDays(days: Int) {
+        viewModelScope.launch { container.settings.setPhotoDays(days) }
+    }
+
+    fun clearUsage() {
+        viewModelScope.launch { container.database.dayDao().clearUsage() }
+    }
+
+    private fun runKeyAction(run: suspend (KeyState) -> KeyState) {
+        val state = _key.value
+        if (state.busy) return
+        _key.value = state.copy(busy = true, message = null)
+        viewModelScope.launch {
+            _key.value = try {
+                run(state).copy(busy = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                state.copy(busy = false, message = "Couldn't access the encrypted API key.")
+            }
+        }
+    }
+}
