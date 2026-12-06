@@ -21,16 +21,10 @@ import org.junit.Test
 class ClaudeServiceTest {
     @Test fun `CL-01 SDK sends image and tool blocks with stable cache controls and reports usage`() = runBlocking {
         val requests = LinkedBlockingQueue<Pair<String?, String>>()
-        withServer("/v1/messages", { _, exchange ->
+        withServer("/v1/messages", contentType = "text/event-stream", response = { _, exchange ->
             val body = exchange.requestBody.bufferedReader().use { it.readText() }
             requests.add(exchange.requestHeaders.getFirst("anthropic-beta") to body)
-            """
-            {"id":"msg_fixture","type":"message","role":"assistant","model":"claude-sonnet-5-5",
-             "content":[{"type":"text","text":"I can estimate that."},
-                        {"type":"tool_use","id":"toolu_fixture","name":"propose_food_entries","input":{"items":[]}}],
-             "stop_reason":"tool_use","stop_sequence":null,
-             "usage":{"input_tokens":30,"output_tokens":12,"cache_creation_input_tokens":11,"cache_read_input_tokens":4}}
-            """.trimIndent()
+            streamFixture()
         }) { service ->
             val data = Settings(emptyList(), null, null, null, "medium", 30)
             val turns = listOf(
@@ -38,10 +32,13 @@ class ClaudeServiceTest {
                 JsonObjectMessage("""{"role":"assistant","content":[{"type":"thinking","thinking":"example","signature":"fixture"},{"type":"tool_use","id":"toolu_earlier","name":"propose_food_entries","input":{"items":[]}}]}"""),
                 JsonObjectMessage("""{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_earlier","content":"{}"},{"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"AA=="}}]}"""),
             )
-            val result = service.reply("fixture", data, turns)
+            val deltas = mutableListOf<String>()
+            val result = service.reply("fixture", data, turns, deltas::add)
             val (beta, encoded) = requireNotNull(requests.poll(5, TimeUnit.SECONDS))
             assertTrue(beta.orEmpty().contains("server-side-fallback-2026-07-01"))
             val body = Json.parseToJsonElement(encoded).jsonObject
+            assertEquals("true", body.getValue("stream").jsonPrimitive.content)
+            assertEquals(listOf("I can ", "estimate that."), deltas)
             assertEquals("default", body.getValue("fallbacks").jsonPrimitive.content)
             assertEquals("ephemeral", body.getValue("cache_control").jsonObject.getValue("type").jsonPrimitive.content)
             assertTrue("cache_control" in body.getValue("system").jsonArray[1].jsonObject)
@@ -58,8 +55,19 @@ class ClaudeServiceTest {
         }
     }
 
+    @Test fun `chat streaming rejects a turn without a message stop for retry`() = runBlocking {
+        withServer("/v1/messages", contentType = "text/event-stream", response = { _, _ ->
+            streamFixture().substringBefore("event: message_stop")
+        }) { service ->
+            val data = Settings(emptyList(), null, null, null, "medium", 30)
+            val turns = listOf(JsonObjectMessage("""{"role":"user","content":"An invented meal"}"""))
+            val error = runCatching { service.reply("fixture", data, turns) }.exceptionOrNull()
+            assertTrue(error is InterruptedReply)
+        }
+    }
+
     @Test fun `ST-06 SDK fetches every Models API page in API order`() = runBlocking {
-        withServer("/v1/models", { _, exchange ->
+        withServer("/v1/models", response = { _, exchange ->
             val first = !exchange.requestURI.query.orEmpty().contains("after_id")
             val id = if (first) "first" else "second"
             """{"data":[{"type":"model","id":"$id","display_name":"Model $id","created_at":"2026-12-01T00:00:00Z"}],
@@ -71,6 +79,7 @@ class ClaudeServiceTest {
 
     private suspend fun withServer(
         path: String,
+        contentType: String = "application/json",
         response: (String, HttpExchange) -> String,
         check: suspend (ClaudeService) -> Unit,
     ) {
@@ -78,7 +87,7 @@ class ClaudeServiceTest {
         server.createContext(path) { exchange ->
             exchange.use {
                 val data = response(exchange.requestMethod, exchange).encodeToByteArray()
-                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.responseHeaders.add("Content-Type", contentType)
                 exchange.responseHeaders.add("request-id", "req_fixture")
                 exchange.sendResponseHeaders(200, data.size.toLong())
                 exchange.responseBody.write(data)
@@ -102,4 +111,17 @@ class ClaudeServiceTest {
             server.stop(0)
         }
     }
+
+    private fun streamFixture(): String = listOf(
+        """{"type":"message_start","message":{"id":"msg_fixture","type":"message","role":"assistant","model":"claude-sonnet-5-5","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":30,"output_tokens":0,"cache_creation_input_tokens":11,"cache_read_input_tokens":4}}}""",
+        """{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}""",
+        """{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"I can "}}""",
+        """{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"estimate that."}}""",
+        """{"type":"content_block_stop","index":0}""",
+        """{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_fixture","name":"propose_food_entries","input":{}}}""",
+        """{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"items\":[]}"}}""",
+        """{"type":"content_block_stop","index":1}""",
+        """{"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"output_tokens":12}}""",
+        """{"type":"message_stop"}""",
+    ).joinToString("") { "event: ${Json.parseToJsonElement(it).jsonObject.getValue("type").jsonPrimitive.content}\ndata: $it\n\n" }
 }

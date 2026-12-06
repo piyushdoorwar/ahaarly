@@ -100,6 +100,8 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.tink.android)
     implementation(libs.anthropic.java)
+    implementation(libs.commonmark.core)
+    implementation(libs.commonmark.tables)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)

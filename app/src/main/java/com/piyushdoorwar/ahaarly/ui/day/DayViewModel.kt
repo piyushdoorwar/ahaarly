@@ -42,6 +42,7 @@ data class ChatAction(
     val sending: Boolean = false,
     val error: String? = null,
     val needsKey: Boolean = false,
+    val replyText: String = "",
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -197,7 +198,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
                 _drafts.value = _drafts.value - day
             }
             val error = try {
-                container.chat.complete(day, key, container.settings.values.first(), now)
+                val text = StringBuilder()
+                container.chat.complete(day, key, container.settings.values.first(), now) { chunk ->
+                    _action.value = _action.value.copy(replyText = text.append(chunk).toString())
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

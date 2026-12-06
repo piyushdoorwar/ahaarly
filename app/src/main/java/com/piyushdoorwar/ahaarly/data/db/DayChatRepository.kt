@@ -11,6 +11,7 @@ import com.piyushdoorwar.ahaarly.core.time.EntryTime
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.Base64
@@ -63,11 +64,19 @@ class DayChatRepository(
         staged.forEach(File::delete)
     }
 
-    suspend fun complete(day: LocalDate, key: String, settings: Settings, now: ZonedDateTime): String? {
+    suspend fun complete(
+        day: LocalDate,
+        key: String,
+        settings: Settings,
+        now: ZonedDateTime,
+        onText: (String) -> Unit,
+    ): String? {
         val history = dao.messages(day.toString())
         val waiting = history.lastOrNull()?.takeIf { it.awaiting_reply } ?: return null
-        val plan = withContext(Dispatchers.IO) { replay(history, settings.photoDays) }
-        val reply = claude.reply(key, settings, plan)
+        val first = history.indices.reversed().asSequence().filter { history[it].role == "user" }
+            .drop(12).firstOrNull() ?: 0
+        val plan = withContext(Dispatchers.IO) { replay(history.subList(first, history.size), settings.photoDays) }
+        val reply = claude.reply(key, settings, plan, onText)
         val usage = reply.usage(day, now.toInstant().toEpochMilli())
         when (reply.stopReason) {
             "refusal" -> {
@@ -112,7 +121,8 @@ class DayChatRepository(
                     created_at = System.currentTimeMillis(),
                 ),
             )
-            if (items.isNotEmpty()) dao.insertEntries(items.map { it.toEntry(assistantId, day, now) })
+            val sentAt = Instant.ofEpochMilli(waiting.created_at).atZone(now.zone)
+            if (items.isNotEmpty()) dao.insertEntries(items.map { it.toEntry(assistantId, day, sentAt) })
         }
         return null
     }
@@ -178,7 +188,10 @@ class DayChatRepository(
                             })
                         }
                     }
-                    val safeBlocks = if (hasMissing) blocks.filter { it.jsonObject.field("type") != "tool_result" } else blocks
+                    // The first retained user turn cannot reference a tool from a dropped exchange.
+                    val safeBlocks = if (hasMissing || index == 0) {
+                        blocks.filter { it.jsonObject.field("type") != "tool_result" }
+                    } else blocks
                     JsonArray(safeBlocks + hydrated)
                 }
                 else -> blocks

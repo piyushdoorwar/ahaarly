@@ -7,9 +7,9 @@ import com.anthropic.core.LogLevel
 import com.anthropic.core.jsonMapper
 import com.anthropic.errors.AnthropicIoException
 import com.anthropic.errors.AnthropicServiceException
+import com.anthropic.helpers.BetaMessageAccumulator
 import com.anthropic.models.beta.messages.BetaCacheControlEphemeral
 import com.anthropic.models.beta.messages.BetaFallbacksParam
-import com.anthropic.models.beta.messages.BetaMessage
 import com.anthropic.models.beta.messages.BetaMessageParam
 import com.anthropic.models.beta.messages.BetaOutputConfig
 import com.anthropic.models.beta.messages.BetaTextBlockParam
@@ -20,6 +20,7 @@ import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.data.prefs.ClaudeModel
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -58,7 +59,12 @@ class ClaudeService internal constructor(
         }
     }
 
-    suspend fun reply(key: String, settings: Settings, messages: List<JsonObjectMessage>): ClaudeReply =
+    suspend fun reply(
+        key: String,
+        settings: Settings,
+        messages: List<JsonObjectMessage>,
+        onText: (String) -> Unit = {},
+    ): ClaudeReply =
         withContext(Dispatchers.IO) {
             val params = MessageCreateParams.builder()
                 .model(settings.chatModel)
@@ -76,13 +82,36 @@ class ClaudeService internal constructor(
                 .build()
             val client = connect(key)
             try {
-                client.beta().messages().withRawResponse().create(params).use { raw ->
-                    val body = raw.body().bufferedReader().use { it.readText() }
-                    val reply = mapper.readValue(body, BetaMessage::class.java)
+                client.beta().messages().withRawResponse().createStreaming(params).use { raw ->
+                    val accumulator = BetaMessageAccumulator.create()
+                    var finished = false
+                    var shownText = false
+                    raw.parse().use { stream ->
+                        val events = stream.stream().iterator()
+                        while (events.hasNext()) {
+                            coroutineContext.ensureActive()
+                            val event = events.next()
+                            accumulator.accumulate(event)
+                            event.contentBlockStart().orElse(null)?.contentBlock()?.text()?.orElse(null)?.let {
+                                if (shownText) onText("\n\n")
+                                shownText = true
+                                if (it.text().isNotEmpty()) onText(it.text())
+                            }
+                            event.contentBlockDelta().orElse(null)?.delta()?.text()?.orElse(null)?.let {
+                                onText(it.text())
+                            }
+                            if (event.messageStop().isPresent) {
+                                finished = true
+                                break
+                            }
+                        }
+                    }
+                    if (!finished) throw InterruptedReply()
+                    val reply = accumulator.message()
                     val usage = reply.usage()
                     val reason = reply.stopReason().map { it.asString() }.orElse(null)
                     val blocks = if (reason == "end_turn" || reason == "tool_use") {
-                        Json.parseToJsonElement(body).jsonObject.getValue("content").jsonArray
+                        Json.parseToJsonElement(mapper.writeValueAsString(reply)).jsonObject.getValue("content").jsonArray
                     } else JsonArray(emptyList())
                     ClaudeReply(
                         stopReason = reason,
@@ -104,6 +133,8 @@ class ClaudeService internal constructor(
 @JvmInline
 value class JsonObjectMessage(val json: String)
 
+internal class InterruptedReply : IllegalStateException()
+
 /** CL-12/ST-04: SDK exception messages can include API bodies. Surface fixed messages only. */
 fun claudeError(error: Exception, testing: Boolean = false): String = when (error) {
     is AnthropicServiceException -> when (error.statusCode()) {
@@ -113,5 +144,6 @@ fun claudeError(error: Exception, testing: Boolean = false): String = when (erro
         else -> "Claude could not process the request."
     }
     is AnthropicIoException -> "No connection"
+    is InterruptedReply -> "Reply was interrupted. Try again."
     else -> "Claude could not process the request."
 }

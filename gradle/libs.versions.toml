@@ -18,6 +18,7 @@ tink = "1.24.0"
 anthropic = "3.17.0"
 kotlinxSerialization = "1.13.0"
 coroutines = "1.11.0"
+commonmark = "0.33.0"
 junit = "4.13.2"
 
 [libraries]
@@ -42,6 +43,8 @@ tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "
 anthropic-java = { module = "com.anthropic:anthropic-java", version.ref = "anthropic" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+commonmark-core = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
+commonmark-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

@@ -1,6 +1,9 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -39,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -59,6 +64,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Date
 import java.util.Locale
 
 @Composable
@@ -114,6 +120,16 @@ fun DayScreen(
             if (lastIndex >= 0 && showStatus) list.scrollToItem(lastIndex)
             else if (messages.isNotEmpty() && lastIndex >= 0) list.scrollToItem(messages.lastIndex.coerceAtMost(lastIndex))
         }
+        val wasAtBottom = !list.canScrollForward
+        LaunchedEffect(action.replyText) {
+            if (action.replyText.isNotEmpty() && wasAtBottom) {
+                withFrameNanos { }
+                val layout = list.layoutInfo
+                val last = layout.visibleItemsInfo.lastOrNull() ?: return@LaunchedEffect
+                val overflow = last.offset + last.size + layout.afterContentPadding - layout.viewportEndOffset
+                if (overflow > 0) list.scrollBy(overflow.toFloat())
+            }
+        }
         LazyColumn(
             modifier = Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(),
             state = list,
@@ -130,6 +146,12 @@ fun DayScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (message.text != null || message.image_paths != null) {
                         MessageBubble(message, retentionDays, vm.photos::file)
+                    } else if (proposal.isNotEmpty() || saved.isNotEmpty()) {
+                        val summary = (proposal + saved).joinToString("\n") { row ->
+                            "${row.name} · ${row.quantity} ${row.unit} · ${formatEnergy(row.kcal)} kcal" +
+                                " · ${row.protein_g} g protein · ${row.carbs_g} g carbs · ${row.fat_g} g fat"
+                        }
+                        MessageMeta(message.created_at, summary)
                     }
                     if (proposal.isNotEmpty()) ProposalCard(
                         rows = proposal, enabled = !action.busy,
@@ -287,7 +309,7 @@ private fun ConversationPrompt(needsApiKey: Boolean, openAiSetup: () -> Unit, mo
 private fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (String) -> File) {
     val colors = LocalAhaarlyColors.current
     if (message.role == "user") {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
             Box(Modifier.fillMaxWidth(0.85f), contentAlignment = Alignment.CenterEnd) {
                 Surface(shape = MaterialTheme.shapes.large, color = colors.primaryTint, contentColor = colors.ink) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -307,9 +329,33 @@ private fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (
                     }
                 }
             }
+            MessageMeta(message.created_at, message.text)
         }
     } else {
-        message.text?.let { Text(it, Modifier.padding(end = 12.dp), color = colors.body, style = MaterialTheme.typography.bodyLarge) }
+        Column {
+            message.text?.let {
+                ChatMarkdown(it, Modifier.padding(end = 12.dp))
+            }
+            MessageMeta(message.created_at, message.text?.let(::readableMarkdown))
+        }
+    }
+}
+
+@Composable
+private fun MessageMeta(at: Long, text: String?) {
+    val context = LocalContext.current
+    val colors = LocalAhaarlyColors.current
+    val time = DateFormat.getTimeFormat(context).format(Date(at))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(time, color = colors.muted, style = MaterialTheme.typography.labelSmall)
+        if (!text.isNullOrBlank()) {
+            IconButton(onClick = {
+                context.getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("Ahaarly message", text))
+            }) {
+                Icon(painterResource(R.drawable.ic_copy), "Copy message", Modifier.size(17.dp), tint = colors.muted)
+            }
+        }
     }
 }
 
@@ -317,12 +363,14 @@ private fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (
 private fun ChatStatus(action: ChatAction, awaiting: Boolean, openAiSetup: () -> Unit, onRetry: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (action.sending) Row(
+        if (action.sending && action.replyText.isNotEmpty()) {
+            ChatMarkdown(action.replyText)
+        } else if (action.sending) Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Text("Claude is working on your message", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+            Text("Working on your request…", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
         } else {
             val error = action.error ?: if (awaiting) "This message is waiting for a reply." else null
             error?.let { Text(it, color = colors.body, style = MaterialTheme.typography.bodyMedium) }
