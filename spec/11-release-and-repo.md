@@ -19,11 +19,19 @@ Status: Approved
 - RL-04 Build `assembleRelease` with R8 on, signed with the keystore from repo secrets:
   `THALI_KEYSTORE_BASE64`, `THALI_KEYSTORE_PASSWORD`, `THALI_KEY_ALIAS`,
   `THALI_KEY_PASSWORD`. The keystore is decoded to the runner temp dir and deleted at the end.
-- RL-05 Create a GitHub Release for the tag with the APK attached as `thali-<version>.apk`
-  and its SHA-256.
+- RL-05 Create a GitHub Release for the tag with `thali-<version>.apk`, `thali-<version>.aab`
+  and `SHA256SUMS` attached, and notes generated from the commits since the previous tag.
+  The APK signature is checked with `apksigner verify` before upload. Tags below `v1.0.0`
+  are marked pre-release.
+- RL-05a Tags are `vMAJOR.MINOR.PATCH` only; any other tag fails the workflow. Tags are cut
+  from `main` after CI is green.
 - RL-06 Without the secrets (forks), the release job fails early with a clear message.
-- RL-07 README documents creating the keystore with `keytool`, base64-encoding it, adding the
-  four secrets, and backing the keystore up offline (losing it means uninstalling to upgrade).
+- RL-07 README documents creating the keystore and adding the four secrets, and backing the
+  keystore up offline (losing it means uninstalling to upgrade).
+  `scripts/create_release_keystore.sh` does it interactively: `keytool` prompts for the
+  passwords, the keystore is written outside the repo, and the secrets are set with
+  `gh secret set` reading from stdin, so no secret lands in a file in the repo or in shell
+  history.
 
 ## Google Play readiness (later, but not blocked now)
 
@@ -53,3 +61,15 @@ Status: Approved
 - RL-12 Community files: `SECURITY.md` (how to report), `CONTRIBUTING.md` (spec-first loop),
   issue templates, Dependabot. A project site comes later (not v1).
 - RL-13 Commits carry only my name. No co-author or "generated with" lines.
+
+## GitHub repository settings
+
+- RL-18 The repo is private for now and run as if public: nothing may be committed that
+  could not be public (RL-08..RL-11 apply from the first commit).
+- RL-19 Settings, set with `gh`: description, topics, no wiki and no projects (the spec
+  lives in the repo), issues on, merge commits off (trunk on `main`), Dependabot alerts and
+  security updates on.
+- RL-20 Before switching to public: run `public_guard.py --history`; review open issues;
+  enable private vulnerability reporting (only available on public repos, and SECURITY.md
+  links to it); enable secret scanning and push protection; add a branch rule on `main`
+  blocking force pushes and deletion; set the homepage once the site exists.

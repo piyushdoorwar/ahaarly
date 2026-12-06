@@ -46,13 +46,14 @@ passing.
 | M | Milestone | Done when |
 |---|---|---|
 | M0 | Repo scaffold, public guard, CI build of debug APK | `./gradlew assembleDebug test` passes in CI |
+| M0b | Release pipeline (brought forward from M7) | Tag `v0.0.1` produces a signed APK and AAB on a GitHub Release |
 | M1 | Health Connect write with a hardcoded record | The record, with extra nutrients, shows in Health Connect's data view on my phone; writing twice leaves one record. Samsung Health on the same phone checked and the result logged (R-01) |
 | M2 | Settings + encrypted API key + model list | Models load with my key; key survives restart; key never in logs |
 | M3 | Day chat + Claude call (text and photo) | Claude replies in the day thread; usage row written |
 | M4 | Confirmation card + review table + sync | Confirmed items appear in Health Connect with all their nutrients; re-saving does not duplicate; edits and deletes propagate |
 | M5 | Memory layers | My foods offered and sent; summaries regenerate when leaving a day |
 | M6 | Backup export/import | Round-trip on device restores everything except the API key |
-| M7 | CI release | Tag `v0.1.0` produces a signed APK on a GitHub Release |
+| M7 | First usable release | Tag `v0.1.0` after M6, release notes describe the features |
 
 ## Risks
 
