@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -64,11 +65,12 @@ fun ChatComposer(
 ) {
     var menu by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
+    var dictating by remember { mutableStateOf(false) }
     var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
     var attachmentDay by rememberSaveable { mutableStateOf(day.toString()) }
     val colors = LocalAhaarlyColors.current
     val slots = PhotoPolicy.MAX_ATTACHMENTS - draft.photos.size
-    val canSend = enabled && (draft.text.isNotBlank() || draft.photos.isNotEmpty())
+    val canSend = enabled && !dictating && (draft.text.isNotBlank() || draft.photos.isNotEmpty())
     val single = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.attach(LocalDate.parse(attachmentDay), listOf(uri))
     }
@@ -199,6 +201,12 @@ fun ChatComposer(
                             },
                         )
                     }
+                }
+                key(day) {
+                    DictationControls(
+                        enabled, onTranscript = { vm.appendDictation(day, it) }, onListening = { dictating = it },
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                 }
                 FilledIconButton(
                     onClick = { vm.send() },

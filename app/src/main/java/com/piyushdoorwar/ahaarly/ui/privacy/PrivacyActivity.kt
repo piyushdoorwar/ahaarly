@@ -59,6 +59,7 @@ private fun PrivacyScreen(onOpenSite: () -> Unit) {
             "Why Health Connect" to "Ahaarly saves approved nutrition to Health Connect. With read permission, it can read the selected day and verify its writes. Records read from Health Connect stay on your phone.",
             "On your phone" to "Your chats, photos, food entries and saved foods stay in the app's private storage. Android backup is off.",
             "Sent to Anthropic" to "Text and photos you send go to Anthropic's API with your own API key, so Claude can estimate nutrition. The key is encrypted on the phone and never sent anywhere else.",
+            "Dictation" to "Android turns speech into text. If on-device dictation is unavailable, you can choose a speech service that may process audio online. Ahaarly saves the text you send as a message.",
             "Update check" to "About once a day the app reads a small version file from the Ahaarly website. No analytics, no ads, no backend.",
         ).forEach { (title, body) ->
             Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)

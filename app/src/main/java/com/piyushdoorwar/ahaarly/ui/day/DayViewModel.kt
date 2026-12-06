@@ -144,6 +144,13 @@ class DayViewModel(app: Application) : AndroidViewModel(app) {
 
     fun type(text: String) = updateDraft(_day.value) { it.copy(text = text) }
 
+    fun appendDictation(day: LocalDate, transcript: String) {
+        updateDraft(day) { draft ->
+            val separator = if (draft.text.isNotEmpty() && !draft.text.last().isWhitespace()) " " else ""
+            draft.copy(text = draft.text + separator + transcript)
+        }
+    }
+
     fun removePhoto(file: File) {
         updateDraft(_day.value) { it.copy(photos = it.photos - file) }
         file.delete()
