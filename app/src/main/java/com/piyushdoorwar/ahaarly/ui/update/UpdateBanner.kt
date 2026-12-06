@@ -71,8 +71,9 @@ fun UpdateBanner(
                             is UpdateUiState.NeedsPermission ->
                                 Button(onClick = onOpenPermission, colors = primary, shape = MaterialTheme.shapes.medium) { Text("Allow installs") }
                             is UpdateUiState.Installing -> Unit
-                            is UpdateUiState.Failed ->
+                            is UpdateUiState.Failed -> if (state.canRetry) {
                                 Button(onClick = onUpdate, colors = primary, shape = MaterialTheme.shapes.medium) { Text("Try again") }
+                            }
                             else ->
                                 Button(onClick = onUpdate, colors = primary, shape = MaterialTheme.shapes.medium) { Text("Update") }
                         }

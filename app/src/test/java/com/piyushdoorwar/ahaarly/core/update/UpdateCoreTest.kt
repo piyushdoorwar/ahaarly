@@ -90,3 +90,22 @@ class UpdateCoreTest {
         assertNull(LatestRelease.parse(manifest(size = 0)))
     }
 }
+
+class InstallOutcomeTest {
+    @Test fun `UP-04a installer statuses map to banner messages`() {
+        assertEquals(InstallOutcome.Succeeded, InstallOutcome.fromStatus(0))
+        assertEquals(InstallOutcome.Failed("Update cancelled", canRetry = true), InstallOutcome.fromStatus(3))
+        val conflict = InstallOutcome.fromStatus(5) as InstallOutcome.Failed
+        assertFalse(conflict.canRetry)
+        assertTrue(conflict.message.contains("different key"))
+        assertEquals(InstallOutcome.Failed("Update could not be installed", canRetry = true), InstallOutcome.fromStatus(1))
+    }
+
+    @Test fun `UP-04a status constants match the Android SDK`() {
+        // Values of android.content.pm.PackageInstaller.STATUS_*; they are frozen public API.
+        assertEquals(0, InstallOutcome.STATUS_SUCCESS)
+        assertEquals(3, InstallOutcome.STATUS_FAILURE_ABORTED)
+        assertEquals(5, InstallOutcome.STATUS_FAILURE_CONFLICT)
+        assertEquals(7, InstallOutcome.STATUS_FAILURE_INCOMPATIBLE)
+    }
+}

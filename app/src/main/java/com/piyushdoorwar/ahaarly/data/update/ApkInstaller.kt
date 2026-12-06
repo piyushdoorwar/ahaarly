@@ -7,7 +7,10 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import androidx.core.net.toUri
 import android.provider.Settings
+import com.piyushdoorwar.ahaarly.core.update.InstallOutcome
 import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * UP-04, UP-05: hands a verified APK to the system installer. Android shows its own
@@ -54,16 +57,28 @@ class ApkInstaller(private val context: Context) {
     }
 }
 
+/** UP-04a: the latest installer outcome, read by the update banner. */
+object InstallEvents {
+    private val _outcome = MutableStateFlow<InstallOutcome?>(null)
+    val outcome: StateFlow<InstallOutcome?> = _outcome
+    fun publish(o: InstallOutcome) { _outcome.value = o }
+    fun consume() { _outcome.value = null }
+}
+
 /** Receives the install session status; launches Android's confirmation screen when asked. */
 class InstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
                 val confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
                 confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let(context::startActivity)
             }
-            else -> ApkInstaller.clearDownloads(context)
+            else -> {
+                ApkInstaller.clearDownloads(context)
+                InstallEvents.publish(InstallOutcome.fromStatus(status))
+            }
         }
     }
 }

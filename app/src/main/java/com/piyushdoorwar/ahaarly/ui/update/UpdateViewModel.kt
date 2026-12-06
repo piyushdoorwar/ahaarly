@@ -5,7 +5,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.core.update.LatestRelease
 import com.piyushdoorwar.ahaarly.core.update.UpdatePolicy
+import com.piyushdoorwar.ahaarly.core.update.InstallOutcome
 import com.piyushdoorwar.ahaarly.data.update.ApkInstaller
+import com.piyushdoorwar.ahaarly.data.update.InstallEvents
 import com.piyushdoorwar.ahaarly.data.update.UpdateClient
 import com.piyushdoorwar.ahaarly.data.update.UpdateStore
 import java.io.File
@@ -21,7 +23,7 @@ sealed interface UpdateUiState {
     data class NeedsPermission(val release: LatestRelease) : UpdateUiState
     data class Downloading(val release: LatestRelease, val progress: Float) : UpdateUiState
     data class Installing(val release: LatestRelease) : UpdateUiState
-    data class Failed(val release: LatestRelease, val message: String) : UpdateUiState
+    data class Failed(val release: LatestRelease, val message: String, val canRetry: Boolean = true) : UpdateUiState
 }
 
 /** UP-01..UP-06: daily check, banner state, download, verify, install. */
@@ -39,6 +41,16 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
     init {
         ApkInstaller.clearDownloads(app)
         viewModelScope.launch { refresh() }
+        // UP-04a: the installer's answer replaces "Confirm the update in the Android prompt".
+        viewModelScope.launch {
+            InstallEvents.outcome.collect { outcome ->
+                val s = _state.value
+                if (outcome is InstallOutcome.Failed && s is UpdateUiState.Installing) {
+                    _state.value = UpdateUiState.Failed(s.release, outcome.message, outcome.canRetry)
+                    InstallEvents.consume()
+                }
+            }
+        }
     }
 
     private suspend fun refresh() {
@@ -74,6 +86,7 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 _state.value = UpdateUiState.Downloading(r, 0f)
                 client.downloadApk(r, apk) { p -> _state.value = UpdateUiState.Downloading(r, p.coerceIn(0f, 1f)) }
+                InstallEvents.consume()
                 _state.value = UpdateUiState.Installing(r)
                 installer.install(apk)
             } catch (e: UpdateClient.UpdateException) {
