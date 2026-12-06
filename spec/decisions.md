@@ -152,3 +152,13 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - **Confidence as `low|medium|high`, not 0..1.** Why: easier for the model to be
   consistent and for me to read.
 - **Spec-first workflow in `spec/`, requirement IDs cited by tests.** Why: requested (SDD).
+
+## 2026-12-06 Lighter chat chrome
+
+- **One-row composer and Send only with content.** Why: the two-row composer took space
+  from the conversation; a single row with plus, field, mic and Send is the familiar chat
+  layout, and a Send button with nothing to send added noise.
+- **Copy on tap.** Why: a Copy icon under every message cluttered the thread. The action
+  stays one tap away.
+- **No empty text blocks.** Why: the API rejects a text block with empty text, so a
+  photo-only message in the My Foods chat failed with an error.

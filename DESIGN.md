@@ -66,10 +66,12 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - **Text button**: `primary` text, no container.
 - **Card**: `surface`, 1dp `border`, 16dp radius, no shadow.
 - **Text field**: outlined, 1dp `borderStrong`, `accent` when focused, 12dp radius.
-- **Composer**: a single rounded panel with a border, a multiline field without an inner
-  outline, previews above the actions, a plus on the left, and a filled up-arrow button on
-  the right. Send stays visible with a muted fill when disabled. The panel sits above the
+- **Composer**: a single rounded panel with a border and one row of controls: a plus on
+  the left, a multiline field without an inner outline, then the mic and a filled up-arrow
+  Send on the right. Photo previews sit above the row. Send appears only when there is
+  something to send and uses a muted fill while disabled. The panel sits above the
   keyboard and system navigation bar.
+- **Message copy**: tapping a message reveals a Copy icon beside its timestamp.
 - **Chip** (meal type): 6dp radius, `border` outline; selected uses `primaryTint` with
   `primary` text.
 - **User message**: right-aligned, `primaryTint` background, 16dp radius, max 85% width.

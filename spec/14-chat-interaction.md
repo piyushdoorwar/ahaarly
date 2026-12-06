@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Built
+Status: Approved
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -92,17 +92,22 @@ unless a requirement names one of them. They govern chat behavior when they over
   or restarting the app displays the same formatting.
 - User messages and completed assistant replies with text have a **Copy** action.
   It copies the readable text to the system clipboard. A nutrition proposal can also
-  be copied as a readable text summary.
+  be copied as a readable text summary. The Copy button stays hidden until I tap the
+  message, appears beside its timestamp, and hides again when I tap the message once
+  more or copy it.
+- A message with photos and no text sends only the photos (and any app context) to
+  Claude; the app never sends an empty text block.
 - Both chats show each message's timestamp, including for photo messages, using the
   device's local time format. A retry preserves the original send time.
 
 ## Mic dictation
 
-- Add a **Dictate** microphone button to the composer in the food-logging chat and
+- Add a **Dictate** microphone button beside **Send** on the composer row in the food-logging chat and
   the temporary My Foods chat. I can tap to speak and see a listening state with
   **Stop** and **Cancel**. Put the transcript in the existing editable draft so I
   can check quantities, units, and food names before tapping **Send**. Keep any
-  text or photos already in the draft.
+  text or photos already in the draft. The listening state and any dictation error
+  show on a line above the composer row.
 - Start listening after I tap the mic and grant permission when requested. End the
   session when I stop or cancel, leave the composer, or the speech service finishes.
   Cancel and recognition errors preserve the original draft. Show a concise error

@@ -30,10 +30,12 @@ Status: Approved
 
 ## Composer
 
-- DC-08 A rounded composer sits below the conversation and above the keyboard. Its bottom
-  row has an **Attach photo** plus that opens **Take photo** and **Choose photos**, and a
-  filled up-arrow **Send** button. Send stays visibly muted when disabled and is enabled
-  with text or at least one photo. I can
+- DC-08 A rounded composer sits below the conversation and above the keyboard. Its controls
+  share one row with the text field: an **Attach photo** plus on the left that opens
+  **Take photo** and **Choose photos**, the field in the middle, then the **Dictate** mic
+  and a filled up-arrow **Send** button on the right. Photo thumbnails sit above that row.
+  Send appears only when the draft has text or at least one photo, and stays visibly
+  muted while a call is in flight or dictation is listening. I can
   talk to Claude with text alone, photos alone, or both. If I need a key, the chat opens
   **AI setup** from its setup link and keeps the draft.
 - DC-09 Up to 4 photos per message, shown as removable thumbnails before sending.
