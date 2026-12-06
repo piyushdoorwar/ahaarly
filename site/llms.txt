@@ -1,0 +1,39 @@
+# Ahaarly
+
+> Ahaarly is a free, open-source Android app (Android 14 or newer) that logs food into Health Connect by chat. You describe a meal or photograph it, Claude estimates the nutrition using your own Anthropic API key, you review and edit every value in a table, and only then are nutrition records written to Health Connect. There is no account, no backend, and no analytics or ads in the app.
+
+## How it works
+
+1. Each day has one chat (a day runs from 04:00 to 04:00 local time). Type what you ate, add up to four photos, or both.
+2. Claude proposes each item with energy, protein, carbohydrate, fat and fibre, plus any of 37 further nutrients Health Connect accepts (vitamins, minerals, fat types) when it has a basis. Low-confidence items are tagged "check this". Every value is editable; changing a quantity scales the nutrients.
+3. A review sheet titled "Save to Health Connect" shows exactly the records that will be written, with every nutrient and unit. Out-of-range values block saving. Save writes one NutritionRecord per item.
+
+## Features
+
+- My foods: saved foods with exact values; Claude uses them, scaled to the portion.
+- Day summaries and a habit profile, written by a cheaper model (Haiku by default), improve later estimates. Your own notes are never rewritten.
+- Choose the chat model and the summary model from the models your key can use.
+- Usage log of input, output and cache tokens per call.
+- Backup export and import as one JSON file (never contains the API key).
+- Saved entries can be edited or deleted later; Health Connect is updated through the same review.
+- Self-update: the app reads https://ahaarly.piyushdoorwar.com/latest.json about once a day, downloads the APK from GitHub Releases, checks its SHA-256 and hands it to Android's installer, which requires the same signing key.
+
+## Privacy
+
+- Stored only on the phone: chats, photos (deleted after 30 days by default, EXIF and location removed), entries, my foods, summaries, usage log. Android system backup is off.
+- Sent to Anthropic with your key: that day's chat and photos, a habit summary, relevant my foods.
+- Written to Health Connect: confirmed nutrition records. The app does not read Health Connect.
+- The API key is encrypted with the Android Keystore and never logged or backed up.
+- The website uses cookieless Cloudflare Web Analytics; the app has none.
+
+## Install
+
+Download the signed APK from https://ahaarly.piyushdoorwar.com/ on an Android phone, allow your browser to install apps, then add an Anthropic API key in Settings and allow Health Connect access.
+
+## Links
+
+- [Home](https://ahaarly.piyushdoorwar.com/): overview, features and install
+- [Releases](https://ahaarly.piyushdoorwar.com/releases/): versions and release notes
+- [Privacy policy](https://ahaarly.piyushdoorwar.com/privacy/)
+- [Source code](https://github.com/piyushdoorwar/ahaarly)
+- [Issues](https://github.com/piyushdoorwar/ahaarly/issues)
