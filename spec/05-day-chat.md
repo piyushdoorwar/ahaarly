@@ -4,8 +4,9 @@ Status: Approved
 
 ## Date
 
-- DC-01 The top bar shows the selected date ("Today", "Yesterday", or `Sat, 5 Dec`), with
-  previous/next arrows and a tap to open a Material date picker. Default is today.
+- DC-01 Below the Ahaarly wordmark, the top bar shows the selected date ("Today",
+  "Yesterday", or `Sat, 5 Dec`), with previous/next arrows and a tap to open a Material
+  date picker. Default is today. A labeled gear opens Settings, with the API key first.
 - DC-02 Future dates cannot be selected.
 - DC-03 A day runs from 04:00 to 04:00 local time in the phone's current zone. Between
   00:00 and 03:59, "Today" is still the previous calendar date: the app opens on it, and
@@ -17,8 +18,8 @@ Status: Approved
 
 ## Thread
 
-- DC-05 Each date has exactly one thread. Opening a date shows its messages oldest first;
-  a date with none shows an empty state hint ("Tell me what you ate, or add a photo").
+- DC-05 Each date has exactly one thread. Opening a date shows its messages oldest first.
+  An empty date asks what I ate, offers text or a photo, and links to API key setup if needed.
 - DC-06 Assistant messages show Claude's text. A proposal renders as a confirmation card
   inside the thread (spec 07). Confirmed and synced entries also appear in a compact
   "Logged today" list grouped by meal.
@@ -27,12 +28,16 @@ Status: Approved
 
 ## Composer
 
-- DC-08 The composer sits below the conversation. An **Attach photo** icon beside the
-  multiline field opens a menu with **Take photo** and **Choose photos**, and the Send
-  button sits beside the field. Send is enabled with text or at least one photo. I can
+- DC-08 A rounded composer sits below the conversation and above the keyboard. Its bottom
+  row has an **Attach photo** plus that opens **Take photo** and **Choose photos**, and a
+  filled up-arrow **Send** button. Send stays visibly muted when disabled and is enabled
+  with text or at least one photo. I can
   talk to Claude with text alone, photos alone, or both. If I need a key, the chat offers
   a link to Settings and keeps the draft.
 - DC-09 Up to 4 photos per message, shown as removable thumbnails before sending.
+- DC-15 The header, composer, date picker, attachment menu, Settings, and nutrition review
+  follow the system's light or dark mode. On a small handset, the filled Send button, gear,
+  body text, and text field remain legible in both themes with the keyboard open or closed.
 
 ## Photos
 

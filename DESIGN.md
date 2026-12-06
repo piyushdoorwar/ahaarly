@@ -1,8 +1,9 @@
 # DESIGN.md
 
-Ahaarly's visual system, matching yamlet.piyushdoorwar.com. Calm, minimal, low-energy: lots
-of whitespace, subtle borders instead of shadows, one green accent. Light and dark follow
-the system setting; there is no in-app theme switch.
+Ahaarly uses the green, quiet borders, and DM Sans of its own [product site](https://ahaarly.piyushdoorwar.com/).
+The phone mock-up in [site/styles.css](site/styles.css) is the reference for the day bar,
+conversation, nutrition cards, and filled Send control. The Android app uses wider spacing,
+larger touch targets, and its own bowl mark. Light and dark follow the system setting.
 
 All values live in `ui/theme/` as tokens. Composables use tokens only.
 
@@ -10,31 +11,37 @@ All values live in `ui/theme/` as tokens. Composables use tokens only.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `primary` | `#0E7A43` | `#15904F` | Primary buttons, selected states, links |
+| `primary` | `#0E7A43` | `#0E7A43` | Filled primary buttons and the logo tile |
 | `onPrimary` | `#FFFFFF` | `#FFFFFF` | Text/icons on primary |
+| `accent` | `#0E7A43` | `#3CC27A` | Links, focus indicators, selected states |
+| `onAccent` | `#FFFFFF` | `#071C12` | Text/icons on bright accent controls |
 | `primaryTint` | `#EEF7F1` | `#1B2A21` | Selected chip, user message bubble |
 | `background` | `#FCFCFC` | `#141414` | Screen background |
 | `surface` | `#FFFFFF` | `#1E1E1E` | Cards, sheets, fields |
 | `surfaceSubtle` | `#FAFBFA` | `#232323` | Assistant message, quiet rows |
+| `surfaceRaised` | `#F3F6F4` | `#262727` | Secondary controls and disabled buttons |
 | `ink` | `#0F1A14` | `#F2F3F2` | Headings, primary text |
 | `body` | `#253029` | `#D7D9D8` | Body text |
-| `muted` | `#78857D` | `#8E9290` | Secondary text, notes, timestamps |
+| `muted` | `#65736B` | `#A1A7A3` | Secondary text, notes, timestamps |
 | `border` | `#DDE5E0` | `#303131` | Card and field borders (1dp) |
 | `borderStrong` | `#C5D0C9` | `#424443` | Focused field border |
-| `danger` | `#BA0724` | `#DE4058` | Errors, destructive buttons |
-| `warning` | `#B26A00` | `#E3A443` | "Check this" (low confidence), sync failed |
+| `danger` | `#BA0724` | `#ED7181` | Errors, destructive buttons |
+| `warning` | `#805000` | `#E3A443` | "Check this" (low confidence), sync failed |
 
-Mapped onto the Material 3 `ColorScheme` (primary, onPrimary, background, surface,
-surfaceContainer*, onSurface, onSurfaceVariant, outline, outlineVariant, error) so stock
-components inherit them. Dynamic colour is off.
+The Material 3 primary role uses `accent` so text buttons, focus, date picker, and switches
+read clearly in dark mode. Branded filled buttons use `primary` and white. Shells, fields,
+menus, and sheets use the current theme's background and surface roles. System bars follow
+the same mode. Dynamic colour and Android's automatic recolouring are disabled.
 
 ## Typography
 
-DM Sans (bundled, OFL), weights 400, 500, 600. No other family.
+DM Sans (bundled, OFL), weights 400, 500, 600. The original font and licence come from
+[Google Fonts](https://github.com/google/fonts/tree/main/ofl/dmsans).
 
 | Style | Size / line | Weight | Use |
 |---|---|---|---|
-| `titleLarge` | 22 / 28 | 600 | Screen titles |
+| `headlineMedium` | 30 / 36 | 600 | Empty conversation prompt |
+| `titleLarge` | 23 / 30 | 600 | Screen titles and app wordmark |
 | `titleMedium` | 17 / 24 | 600 | Card titles, date |
 | `bodyLarge` | 16 / 24 | 400 | Messages, inputs |
 | `bodyMedium` | 14 / 20 | 400 | Rows, secondary content |
@@ -45,31 +52,40 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 
 ## Shape and spacing
 
-- Corner radius: 8dp for buttons, cards, fields, sheets' top corners; 6dp for small elements
-  (chips, tags, thumbnails, the confidence tag).
+- Corner radius: 12dp for buttons and fields, 16dp for cards, and 24dp for composer and
+  sheets' top corners. Compact tags and thumbnails use 6–8dp. The composer actions are round.
 - Borders 1dp `border`; no elevation shadows anywhere (tonal elevation 0).
-- Spacing scale 4, 8, 12, 16, 24, 32dp. Screen side padding 16dp; card padding 16dp; 12dp
-  between cards.
+- Spacing scale 4, 8, 12, 16, 20, 24, 32dp. The conversation and composer share a centered
+  column with 20dp side insets and a 640dp maximum width. Settings uses the same width.
 - Minimum touch target 48dp.
 
 ## Components
 
-- **Primary button**: filled `primary`, `onPrimary` text, 8dp radius, 44dp tall.
+- **Primary button**: filled `primary`, `onPrimary` text, 12dp radius, 48dp touch target.
 - **Secondary button**: `surface` with 1dp `border`, `ink` text.
 - **Text button**: `primary` text, no container.
-- **Card**: `surface`, 1dp `border`, 8dp radius, no shadow.
-- **Text field**: outlined, 1dp `border`, `borderStrong` when focused, 8dp radius.
+- **Card**: `surface`, 1dp `border`, 16dp radius, no shadow.
+- **Text field**: outlined, 1dp `borderStrong`, `accent` when focused, 12dp radius.
+- **Composer**: a single rounded panel with a border, a multiline field without an inner
+  outline, previews above the actions, a plus on the left, and a filled up-arrow button on
+  the right. Send stays visible with a muted fill when disabled. The panel sits above the
+  keyboard and system navigation bar.
 - **Chip** (meal type): 6dp radius, `border` outline; selected uses `primaryTint` with
   `primary` text.
-- **User message**: right-aligned, `primaryTint` background, 8dp radius, max 85% width.
+- **User message**: right-aligned, `primaryTint` background, 16dp radius, max 85% width.
 - **Assistant message**: left-aligned, plain text on `background`, no bubble, `body` colour.
 - **Proposal card**: card with rows (name + quantity on the left, kcal on the right, P/C/F/Fi
   line in `muted` below). Totals row at the bottom, then Confirm (primary) and Discard
   (text button).
 - **Confidence tag**: low only, "check this" in `warning` text on 6dp outlined tag.
 - **Sync state**: small text + icon in `muted`; failed state in `warning` with Retry.
-- **Top bar**: date in `titleMedium`, chevrons either side, settings icon at the end. No
-  colour fill, a 1dp `border` line below.
+- **Top bar**: bowl mark and Ahaarly wordmark on the left, an outlined gear button on the
+  right, and the date picker centered between day navigation arrows on the row below.
+  A quiet divider separates the header from the conversation.
+- **Empty conversation**: a centered bowl mark, meal prompt, and an API key shortcut when
+  setup is needed.
+- **Settings**: the API key is the first card. Group model and effort controls, health and
+  privacy controls, and release information with the same surfaces and contrast as chat.
 
 ## Motion
 

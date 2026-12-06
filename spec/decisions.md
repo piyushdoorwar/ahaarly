@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-06 Android chat styling and dark mode
+
+- The Android chat follows Ahaarly's product site. A single composer panel holds the photo
+  menu and a prominent filled Send button. The header keeps API key settings one tap away.
+  Larger touch targets and a centered conversation column adapt the site mock-up to Android.
+- Dark mode separates the bright text accent from the filled green button, and all screens
+  use the same system theme surfaces. Bundle the DM Sans font already used on the site.
+
 ## 2026-12-06 Chat composer and proposal approval
 
 - The composer groups camera and gallery under one attachment icon (DC-08). The editable
