@@ -110,8 +110,12 @@ fun DayScreen(
     val action by vm.action.collectAsStateWithLifecycle()
     val updateState by updates.banner.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
-    val messages = content.messages.takeIf { content.chatId == chat.id }.orEmpty()
     val entries = content.entries.takeIf { content.chatId == chat.id }.orEmpty()
+    // LT-03: lookup calls and results are stored for replay but are not shown.
+    val messages = content.messages.takeIf { content.chatId == chat.id }.orEmpty().filter { message ->
+        message.text != null || message.image_paths != null || message.awaiting_reply ||
+            entries.any { it.proposal_message_id == message.id } || content.actions.any { it.message_id == message.id }
+    }
     val byMessage = remember(entries) { entries.groupBy(FoodEntry::proposal_message_id) }
     val logged = remember(dayLog) { dayLog.filter(FoodEntry::isLogged) }
     val dateLabel = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)

@@ -298,9 +298,13 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val settings = container.settings.values.first()
             val error = try {
                 val text = StringBuilder()
-                container.chat.complete(chat.id, key, settings, now) { chunk ->
-                    _action.value = _action.value.copy(replyText = text.append(chunk).toString())
-                }
+                container.chat.complete(chat.id, key, settings, now, onText = { chunk ->
+                    _action.value = _action.value.copy(replyText = text.append(chunk).toString(), status = null)
+                }, onStatus = { status ->
+                    // LT-02: name the lookup while it runs; the next reply streams fresh.
+                    text.clear()
+                    _action.value = _action.value.copy(replyText = "", status = status)
+                })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

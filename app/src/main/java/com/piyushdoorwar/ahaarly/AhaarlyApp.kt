@@ -24,6 +24,6 @@ class AppContainer(app: Application) {
     val settings = SettingsStore(app)
     val claude = ClaudeService(app)
     val health = HealthConnectGateway(app)
-    val chat = DayChatRepository(database, photos, claude)
+    val chat = DayChatRepository(database, photos, claude, health)
     val sync = EntrySyncRepository(database.dayDao(), health)
 }

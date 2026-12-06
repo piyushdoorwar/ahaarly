@@ -5,6 +5,8 @@ import com.piyushdoorwar.ahaarly.claude.ClaudeReply
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
+import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.chat.RequestedAction
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
@@ -36,10 +38,12 @@ class DayChatRepository(
     private val db: AhaarlyDatabase,
     private val photos: PhotoStore,
     private val claude: ClaudeService,
+    health: HealthConnectGateway,
 ) {
     private val dao = db.dayDao()
     private val foods = MyFoodRepository(dao)
     private val actions = ChatActions(dao)
+    private val lookups = ChatLookups(dao, health)
 
     suspend fun startTurn(chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime) {
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
@@ -82,40 +86,73 @@ class DayChatRepository(
         settings: Settings,
         now: ZonedDateTime,
         onText: (String) -> Unit,
+        onStatus: (String) -> Unit = {},
     ): String? {
         val history = dao.messages(chat)
         val waiting = history.lastOrNull()?.takeIf { it.awaiting_reply } ?: return null
         val day = LocalDate.parse(waiting.date)
         val sentAt = Instant.ofEpochMilli(waiting.created_at).atZone(now.zone)
-        val first = history.indices.reversed().asSequence().filter { history[it].role == "user" }
+        // Hidden lookup results (LT-03) are not exchanges; count only the messages I sent.
+        val first = history.indices.reversed().asSequence().filter { history[it].isSentByMe() }
             .drop(12).firstOrNull() ?: 0
         val plan = withContext(Dispatchers.IO) { replay(history.subList(first, history.size), settings.photoDays) }
         val library = foods.snapshot()
-        val candidates = MyFoodMatcher.matches(library, history.subList(first, history.size).joinToString(" ") { it.text.orEmpty() })
-        val savedContext = candidates.joinToString("\n") { ref ->
-            val food = ref.food
-            val equivalent = if (food.equivalent_amount != null) " = ${food.equivalent_amount} ${food.equivalent_unit}" else ""
-            Json.encodeToString(listOf(ref.id, food.label, food.serving + equivalent, food.aliases.joinToString(", ")))
+        // LT-05, LT-06: a cached list while the library is small; past that, Claude searches.
+        val savedContext = if (library.size <= MyFoodMatcher.LIMIT) {
+            library.sortedBy(FoodReference::id).joinToString("\n", transform = MyFoodMatcher::contextLine)
+        } else "${library.size} saved foods, not listed here. Call search_my_foods to find one."
+        val system = RequestPlan.system(profile = settings.aboutMe.promptText(), myFoods = savedContext, stableFoods = true)
+        // LT-02: run read-only lookups in the same turn, up to the per-message limit.
+        val extra = mutableListOf<JsonObjectMessage>()
+        val hidden = mutableListOf<ChatMessage>()
+        val usages = mutableListOf<UsageRow>()
+        var used = 0
+        var reply: ClaudeReply
+        while (true) {
+            reply = claude.reply(key, settings, plan + extra, onText, system)
+            usages += reply.usage(day, System.currentTimeMillis())
+            val lookup = reply.blocks.map { it.jsonObject }.takeIf { reply.stopReason == "tool_use" }
+                ?.firstOrNull { it.field("type") == "tool_use" && it.field("name") in Lookups.names } ?: break
+            if (used > Lookups.MAX_PER_MESSAGE) {
+                usages.forEach { dao.insertUsage(it) }
+                return "Claude kept looking things up. Try again."
+            }
+            val name = requireNotNull(lookup.field("name"))
+            val result = if (used == Lookups.MAX_PER_MESSAGE) Lookups.limitReached else {
+                onStatus(lookups.status(name))
+                lookups.run(name, lookup["input"]?.jsonObject ?: JsonObject(emptyMap()), library, settings,
+                    DayBoundary.dayOf(now.toInstant(), now.zone), now.zone)
+            }
+            used++
+            val results = JsonArray(listOf(buildJsonObject {
+                put("type", "tool_result")
+                put("tool_use_id", requireNotNull(lookup.field("id")))
+                put("content", result)
+            }))
+            extra += JsonObjectMessage(buildJsonObject { put("role", "assistant"); put("content", reply.blocks) }.toString())
+            extra += JsonObjectMessage(buildJsonObject { put("role", "user"); put("content", results) }.toString())
+            val said = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "text" }.mapNotNull { it.field("text") }
+                .joinToString("\n\n").ifBlank { null }
+            hidden += ChatMessage(id = UUID.randomUUID().toString(), date = day.toString(), role = "assistant", text = said,
+                api_content = reply.blocks.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
+            hidden += ChatMessage(id = UUID.randomUUID().toString(), date = day.toString(), role = "user", text = null,
+                api_content = results.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
         }
-        val reply = claude.reply(key, settings, plan, onText, RequestPlan.system(
-            myFoods = savedContext, stableFoods = library.size <= MyFoodMatcher.LIMIT,
-        ))
-        val usage = reply.usage(day, now.toInstant().toEpochMilli())
         when (reply.stopReason) {
             "refusal" -> {
                 db.withTransaction {
-                    dao.insertUsage(usage)
+                    usages.forEach { dao.insertUsage(it) }
                     dao.update(waiting.copy(awaiting_reply = false))
                 }
                 return "Claude couldn't help with that message"
             }
             "max_tokens", "model_context_window_exceeded" -> {
-                dao.insertUsage(usage)
+                usages.forEach { dao.insertUsage(it) }
                 return "Reply was cut off"
             }
             "end_turn", "tool_use" -> Unit
             else -> {
-                dao.insertUsage(usage)
+                usages.forEach { dao.insertUsage(it) }
                 return "Claude did not finish the reply"
             }
         }
@@ -126,7 +163,7 @@ class DayChatRepository(
                 ProposalParser.parse(requireNotNull(it["input"]).toString())
             }
         } catch (_: IllegalArgumentException) {
-            dao.insertUsage(usage)
+            usages.forEach { dao.insertUsage(it) }
             return "Couldn't read Claude's estimate"
         }
         val requested = try {
@@ -134,19 +171,18 @@ class DayChatRepository(
                 Json.decodeFromString<RequestedAction>(requireNotNull(it["input"]).toString())
             }
         } catch (_: IllegalArgumentException) {
-            dao.insertUsage(usage)
+            usages.forEach { dao.insertUsage(it) }
             return "Couldn't read the requested action"
         }
         val action = requested?.let { actions.resolve(it, history, assistantId, day) }
-        val references = candidates.associateBy(FoodReference::id)
         val recent = history.asReversed().filter { it.role == "user" }.take(3)
         val recentText = recent.joinToString(" ") { it.text.orEmpty() }
         val hasRecentPhoto = recent.any { turn -> turn.imagePaths().any { photos.file(it).isFile } }
         val resolved = items.map { item ->
-            val variants = if (hasRecentPhoto) emptyList() else references[item.myFoodId]?.let {
-                MyFoodMatcher.unresolvedVariants(it, references.values, recentText)
+            val variants = if (hasRecentPhoto) emptyList() else MyFoodMatcher.resolve(library, item.myFoodId)?.let {
+                MyFoodMatcher.unresolvedVariants(it, library, recentText)
             }.orEmpty()
-            if (variants.isEmpty()) item.toEntry(assistantId, day, sentAt, references)
+            if (variants.isEmpty()) item.toEntry(assistantId, day, sentAt, library)
             else null to "Which saved ${item.name} did you have? ${variants.joinToString(" or ")}"
         }
         val warnings = resolved.mapNotNull { it.second }
@@ -155,8 +191,9 @@ class DayChatRepository(
         val visibleText = (replyText + warnings)
             .joinToString("\n\n").ifBlank { null }
         db.withTransaction {
-            dao.insertUsage(usage)
+            usages.forEach { dao.insertUsage(it) }
             dao.update(waiting.copy(awaiting_reply = false))
+            hidden.forEach { dao.insert(it) }
             dao.insert(
                 ChatMessage(
                     id = assistantId,
@@ -181,8 +218,8 @@ class DayChatRepository(
 
     /** Spec 14: Claude titles a chat after its first and third completed replies. */
     suspend fun autoTitleIfDue(chat: String, key: String, settings: Settings) {
-        val replies = dao.messages(chat).count { it.role == "assistant" && !it.awaiting_reply }
-        if (replies != 1 && replies != 3) return
+        val sent = dao.messages(chat).count(ChatMessage::isSentByMe)
+        if (sent != 1 && sent != 3) return
         if (dao.conversation(chat)?.renamed != false) return
         suggestTitle(chat, key, settings)?.let { dao.autoTitle(chat, it) }
     }
@@ -281,11 +318,11 @@ class DayChatRepository(
     }
 
     private fun EstimatedFood.toEntry(
-        messageId: String, fallback: LocalDate, now: ZonedDateTime, references: Map<String, FoodReference>,
+        messageId: String, fallback: LocalDate, now: ZonedDateTime, library: List<FoodReference>,
     ): Pair<FoodEntry?, String?> {
         val day = foodDate ?: fallback
         if (day > fallback) return null to "I can log $name once its food date is today or earlier. What day did you eat it?"
-        val ref = myFoodId?.let(references::get)
+        val ref = MyFoodMatcher.resolve(library, myFoodId)
         val saved = ref?.food
         val values = saved?.scale(quantity, unit)
         if (myFoodId != null && values == null) {
@@ -307,6 +344,9 @@ class DayChatRepository(
         ) to null
     }
 }
+
+/** LT-03: lookup results are stored as user turns with no text or photo; they are not mine. */
+fun ChatMessage.isSentByMe(): Boolean = role == "user" && (text != null || image_paths != null)
 
 fun ChatMessage.imagePaths(): List<String> = image_paths?.let { Json.decodeFromString<List<String>>(it) }.orEmpty()
 

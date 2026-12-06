@@ -18,6 +18,7 @@ import com.anthropic.models.beta.messages.BetaToolUnion
 import com.anthropic.models.beta.messages.MessageCreateParams
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
+import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.data.prefs.ClaudeModel
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +51,9 @@ class ClaudeService internal constructor(
 
     private val mapper by lazy { jsonMapper() }
     private fun tool(name: String) = mapper.readValue(RequestPlan.toolSchema(loadTool(name)), BetaToolUnion::class.java)
-    private val logTools by lazy { listOf(tool(RequestPlan.PROPOSAL_TOOL), tool(RequestPlan.APP_ACTION_TOOL)) }
+    private val logTools by lazy {
+        listOf(tool(RequestPlan.PROPOSAL_TOOL), tool(RequestPlan.APP_ACTION_TOOL)) + Lookups.names.sorted().map(::tool)
+    }
     private val editorTools by lazy { listOf(tool(RequestPlan.MY_FOOD_TOOL)) }
 
     suspend fun models(key: String): List<ClaudeModel> = withContext(Dispatchers.IO) {

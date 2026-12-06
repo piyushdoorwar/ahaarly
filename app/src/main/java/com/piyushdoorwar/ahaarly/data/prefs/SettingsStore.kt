@@ -5,6 +5,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
+import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -22,6 +25,8 @@ data class Settings(
     val summarySelection: String?,
     val effort: String,
     val photoDays: Int,
+    val aboutMe: AboutMe = AboutMe(),
+    val sharedKinds: Set<HealthKind> = emptySet(),
 ) {
     val chatModel get() = resolve(chatSelection, "sonnet", "claude-sonnet-5-5")
     val summaryModel get() = resolve(summarySelection, "haiku", "claude-haiku-5-5")
@@ -42,6 +47,8 @@ class SettingsStore(private val context: Context) {
     private val photoDays = intPreferencesKey("photo_retention_days")
     private val models = stringPreferencesKey("models")
     private val fetchedAt = longPreferencesKey("models_fetched_at")
+    private val aboutMe = stringPreferencesKey("about_me")
+    private val shared = stringSetPreferencesKey("shared_health_kinds")
 
     val values = context.settingsStore.data.map {
         Settings(
@@ -51,6 +58,8 @@ class SettingsStore(private val context: Context) {
             summarySelection = it[summary],
             effort = it[effort] ?: "medium",
             photoDays = it[photoDays] ?: 30,
+            aboutMe = it[aboutMe]?.let { saved -> runCatching { Json.decodeFromString<AboutMe>(saved) }.getOrNull() } ?: AboutMe(),
+            sharedKinds = it[shared].orEmpty().mapNotNull(HealthKind::of).toSet(),
         )
     }
 
@@ -71,4 +80,9 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setEffort(value: String) = context.settingsStore.edit { it[effort] = value }
     suspend fun setPhotoDays(value: Int) = context.settingsStore.edit { it[photoDays] = value }
+    suspend fun setAboutMe(value: AboutMe) = context.settingsStore.edit { it[aboutMe] = Json.encodeToString(value) }
+    suspend fun setShared(kind: HealthKind, on: Boolean) = context.settingsStore.edit {
+        val current = it[shared].orEmpty()
+        it[shared] = if (on) current + kind.key else current - kind.key
+    }
 }
