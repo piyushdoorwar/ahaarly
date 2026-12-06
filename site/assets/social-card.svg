@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
+  <title id="title">Ahaarly</title>
+  <desc id="description">Log food to Health Connect by chatting</desc>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#DDE5E0" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FCFCFC" stop-opacity="1"/>
+      <stop offset="0.45" stop-color="#FCFCFC" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#FCFCFC" stop-opacity="0.2"/>
+    </linearGradient>
+    <clipPath id="screen"><rect x="12" y="12" width="356" height="600" rx="26"/></clipPath>
+  </defs>
+  <rect width="1200" height="630" fill="#FCFCFC"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <rect width="1200" height="630" fill="url(#fade)"/>
+  <!-- Logo mark (same drawing as ahaarly.svg) -->
+  <g transform="translate(100 104) scale(1.04)">
+    <rect width="108" height="108" rx="24" fill="#0E7A43"/>
+    <g fill="#FFFFFF">
+      <path d="M27 53h54a27 24 0 0 1-27 24a27 24 0 0 1-27-24z"/>
+      <path d="M46.25 80h15.5a2.25 2.25 0 0 1 0 4.5h-15.5a2.25 2.25 0 0 1 0-4.5z"/>
+      <path d="M54.5 49c0-11 6-19 17-21c-1 12-7 19-17 21z"/>
+      <path d="M53.5 49c-1-8-6-13-14-15c0 8 6 13 14 15z"/>
+    </g>
+  </g>
+  <text x="94" y="320" fill="#0F1A14" font-family="DM Sans, Inter, Segoe UI, sans-serif" font-size="100" font-weight="700" letter-spacing="-3">Ahaarly</text>
+  <text x="100" y="384" fill="#253029" font-family="DM Sans, Inter, Segoe UI, sans-serif" font-size="31" font-weight="500">Log what you ate by just saying it.</text>
+  <text x="100" y="428" fill="#253029" font-family="DM Sans, Inter, Segoe UI, sans-serif" font-size="31" font-weight="500">You check it, then it goes to Health Connect.</text>
+  <g font-family="DM Sans, Inter, Segoe UI, sans-serif" font-size="22" font-weight="600" fill="#0E7A43">
+    <rect x="100" y="476" width="132" height="44" rx="22" fill="#0E7A43" fill-opacity="0.1"/>
+    <text x="166" y="505" text-anchor="middle">Android</text>
+    <rect x="246" y="476" width="172" height="44" rx="22" fill="#0E7A43" fill-opacity="0.1"/>
+    <text x="332" y="505" text-anchor="middle">Your own key</text>
+    <rect x="432" y="476" width="152" height="44" rx="22" fill="#0E7A43" fill-opacity="0.1"/>
+    <text x="508" y="505" text-anchor="middle">No backend</text>
+  </g>
+
+  <!-- Mini phone: the day's chat with a proposal card (invented food) -->
+  <g transform="translate(790 56)" font-family="DM Sans, Inter, Segoe UI, sans-serif">
+    <rect x="0" y="0" width="380" height="680" rx="36" fill="#E4EBE7" stroke="#C5D0C9" stroke-width="2"/>
+    <g clip-path="url(#screen)">
+      <rect x="12" y="12" width="356" height="660" fill="#FCFCFC"/>
+      <circle cx="190" cy="34" r="6" fill="#0F1A14" fill-opacity="0.8"/>
+      <text x="190" y="104" text-anchor="middle" fill="#0F1A14" font-size="19" font-weight="600">Today</text>
+      <text x="190" y="126" text-anchor="middle" fill="#6F7C74" font-size="13">310 kcal · P 12 · C 44 · F 9</text>
+      <line x1="12" y1="142" x2="368" y2="142" stroke="#DDE5E0" stroke-width="1.5"/>
+
+      <rect x="132" y="160" width="220" height="62" rx="8" fill="#EEF7F1"/>
+      <text x="146" y="186" fill="#0F1A14" font-size="15">Two rotis, dal and</text>
+      <text x="146" y="207" fill="#0F1A14" font-size="15">a bowl of curd</text>
+
+      <rect x="28" y="238" width="324" height="236" rx="8" fill="#FFFFFF" stroke="#DDE5E0" stroke-width="1.5"/>
+      <g font-size="15">
+        <text x="42" y="268" fill="#0F1A14" font-weight="600">Roti</text>
+        <text x="338" y="268" text-anchor="end" fill="#0F1A14" font-weight="600">240 kcal</text>
+        <text x="42" y="288" fill="#6F7C74" font-size="12.5">P 8 · C 46 · F 3.4 · Fi 7.8</text>
+        <line x1="28" y1="302" x2="352" y2="302" stroke="#DDE5E0" stroke-width="1.5"/>
+        <text x="42" y="328" fill="#0F1A14" font-weight="600">Dal tadka</text>
+        <text x="338" y="328" text-anchor="end" fill="#0F1A14" font-weight="600">190 kcal</text>
+        <text x="42" y="348" fill="#6F7C74" font-size="12.5">P 10 · C 26 · F 5.6 · Fi 6.4</text>
+        <line x1="28" y1="362" x2="352" y2="362" stroke="#DDE5E0" stroke-width="1.5"/>
+        <text x="42" y="388" fill="#0F1A14" font-weight="600">Curd</text>
+        <text x="338" y="388" text-anchor="end" fill="#0F1A14" font-weight="600">92 kcal</text>
+        <text x="42" y="408" fill="#6F7C74" font-size="12.5">P 5.2 · C 7 · F 4.8 · Fi 0</text>
+      </g>
+      <rect x="42" y="424" width="150" height="36" rx="8" fill="#0E7A43"/>
+      <text x="117" y="447" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="600">Review and save</text>
+      <text x="236" y="447" text-anchor="middle" fill="#0E7A43" font-size="14" font-weight="600">Discard</text>
+    </g>
+  </g>
+  <rect x="0" y="0" width="1200" height="8" fill="#0E7A43"/>
+</svg>
