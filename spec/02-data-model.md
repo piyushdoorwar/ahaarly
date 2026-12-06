@@ -62,7 +62,7 @@ Invariants *(test)*:
 | role | TEXT | `user` `assistant` |
 | text | TEXT? | Visible text |
 | image_paths | TEXT? | **(new)** JSON array of app-private relative paths (a turn can hold several photos) |
-| api_content | TEXT? | **(new)** Exact JSON content blocks sent or received, replayed verbatim (see CL-09) |
+| api_content | TEXT? | **(new)** Exact assistant content blocks. User turns store their sent text, tool results, and ordered image paths, which reconstruct the same image blocks while photos are retained (CL-03, CL-09). |
 | created_at | INTEGER | |
 
 ## my_food

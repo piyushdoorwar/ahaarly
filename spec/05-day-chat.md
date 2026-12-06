@@ -27,8 +27,11 @@ Status: Approved
 
 ## Composer
 
-- DC-08 Multiline text field, a photo button (camera or gallery), and Send. Send is enabled
-  with text or at least one photo.
+- DC-08 The composer sits below the conversation. An **Attach photo** icon beside the
+  multiline field opens a menu with **Take photo** and **Choose photos**, and the Send
+  button sits beside the field. Send is enabled with text or at least one photo. I can
+  talk to Claude with text alone, photos alone, or both. If I need a key, the chat offers
+  a link to Settings and keeps the draft.
 - DC-09 Up to 4 photos per message, shown as removable thumbnails before sending.
 
 ## Photos

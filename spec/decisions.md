@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-06 Chat composer and proposal approval
+
+- The composer groups camera and gallery under one attachment icon (DC-08). The editable
+  proposal and the final Health Connect review stay in the conversation flow (CF-05, CF-11).
+- Save and Discard apply locally. The next message carries the resulting tool feedback
+  (CL-08), so approving an entry does not require another network call. User image blocks
+  replay from their retained JPEGs so retention can remove the image bytes completely.
 
 
 ## 2026-12-06 Read nutrition in v1 (HC-13..HC-17)
