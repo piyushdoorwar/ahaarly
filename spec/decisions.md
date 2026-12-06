@@ -2,6 +2,21 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-06 Site redesign and Cloudflare Web Analytics
+
+- **Site brought up to yamlet/dockyard level** (SU-02): HTML/CSS product mock-ups instead
+  of screenshots (no real data can leak, both themes for free), a releases page fed by
+  the existing `releases.json`, `llms.txt`, a social card. Still plain HTML/CSS/JS, no
+  build step; `latest.json` and the generator contract are unchanged, since the app reads
+  them.
+- **Cloudflare Web Analytics on the site, not the app** (SU-04, RL-16). Why: I want to
+  know whether anyone visits and from where, as on my other sites. It is cookieless and
+  aggregate, so no consent banner is needed. Same beacon token as yamlet and dockyard.
+  Alternatives: none (keeps the site blind), GoatCounter or Plausible (another account
+  and service for the same numbers). The app stays analytics-free.
+- **Social card PNG pinned by checksum** (RL-10). Why: link previews mostly ignore SVG
+  `og:image`. The PNG is rendered from the committed SVG and holds only invented content.
+
 ## 2026-12-06 Renamed Thali to Ahaarly
 
 - **Name: Ahaarly** (from *ahaar*, food), package `com.piyushdoorwar.ahaarly`, repo

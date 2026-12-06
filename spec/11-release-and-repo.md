@@ -44,7 +44,9 @@ Status: Approved
   text and photos I send, which go to Anthropic's API with my own key; nutrition goes to
   Health Connect; once a day the app reads a small version file from the Ahaarly site to
   check for updates (can be turned off); no analytics, no ads, no backend. The same text
-  is the public privacy policy at `https://ahaarly.piyushdoorwar.com/privacy/` (SU-02).
+  is the public privacy policy at `https://ahaarly.piyushdoorwar.com/privacy/` (SU-02),
+  which adds one section about the website itself: no cookies, Cloudflare Web Analytics
+  (cookieless, aggregate page views, SU-04), Google Fonts, hosted on GitHub Pages.
 - RL-17 `targetSdk` tracks the latest stable level so a Play upload is never blocked by it.
 
 ## Public repo hygiene
@@ -55,8 +57,9 @@ Status: Approved
   and keystore files, private-key headers, token patterns (including `sk-ant-`), populated
   secret assignments, unapproved binaries, and media other than approved assets. Runs in the
   pre-commit hook (staged), pre-push hook (full history) and CI.
-- RL-10 Approved binaries are listed with SHA-256 in the guard: the Gradle wrapper jar and the
-  DM Sans font files (OFL, licence text committed next to them).
+- RL-10 Approved binaries are listed with SHA-256 in the guard: the Gradle wrapper jar, the
+  DM Sans font files (OFL, licence text committed next to them) and the site's social card
+  PNG (rendered from its SVG, invented content only).
 - RL-11 No real food logs, screenshots with my data, backups or API responses are committed.
   Test fixtures use invented foods.
 - RL-12 Community files: `SECURITY.md` (how to report), `CONTRIBUTING.md` (spec-first loop),

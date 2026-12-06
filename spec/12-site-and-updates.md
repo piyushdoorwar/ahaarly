@@ -12,13 +12,28 @@ and can update itself.
   Pages at `https://ahaarly.piyushdoorwar.com/`, in the house style of my other product
   sites: DM Sans, light by default with dark tokens under `prefers-color-scheme`, Ahaarly
   green accent (DESIGN.md colours).
-- SU-02 Pages (v1): Home (what it is, how it works in three steps, privacy in one
-  paragraph, Download button with version and size, install steps), Privacy policy
-  (`/privacy/`, the RL-16 text), 404. `robots.txt` and `sitemap.xml`.
+- SU-02 Pages, at the level of my other product sites (yamlet, dockyard):
+  - Home: hero with the Download button (version, size, date from SU-03) and a phone
+    mock-up of a day's chat drawn in HTML/CSS (invented foods, no screenshots); how it works
+    in three steps; the review table before Health Connect, as a second mock-up; features
+    (every nutrient Health Connect accepts, photos, my foods memory, daily summaries,
+    backup, self-update); privacy in short; install steps with the APK's SHA-256; a closing
+    call to action.
+  - Releases (`/releases/`): every release from `releases.json` (SU-05) with version, date,
+    pre-release badge, release notes and a link to GitHub; the latest one has the download.
+  - Privacy policy (`/privacy/`, the RL-16 text).
+  - 404 (self-contained, works at any base path).
+  - `robots.txt`, `sitemap.xml`, `llms.txt` (plain-text summary for language models),
+    Open Graph and Twitter meta with a 1200x630 social card (`assets/social-card.svg`,
+    rendered once to `social-card.png`, pinned in the public guard, RL-10).
 - SU-03 The Download button and version label come from `latest.json` (SU-05). If it
   cannot be loaded, the button falls back to the GitHub Releases page.
-- SU-04 The site never collects anything: no analytics, no cookies, no third-party scripts.
-  Google Fonts CSS is the only external request.
+- SU-04 The site sets no cookies and collects nothing about visitors beyond Cloudflare Web
+  Analytics: the cookieless beacon (`static.cloudflareinsights.com`) on every page except
+  the 404, which counts page views, referrers, country and browser in aggregate, with no
+  fingerprinting and no cross-site tracking. No other analytics or third-party scripts.
+  Google Fonts CSS and the beacon are the only external requests. The app itself has no
+  analytics (RL-16).
 
 ## Release manifest
 
