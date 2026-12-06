@@ -59,4 +59,10 @@ class MyFoodTest {
         org.junit.Assert.assertEquals(0.5, split[0].share, 1e-9)
         org.junit.Assert.assertEquals(0.0, macroSplit(emptyMap()).sumOf { it.share }, 0.0)
     }
+
+    @Test fun `HX-05 About me sends only what is set`() {
+        org.junit.Assert.assertEquals("", AboutMe().promptText())
+        org.junit.Assert.assertEquals("Goal: lose weight\nDaily protein target: 90 g\nNotes: vegetarian",
+            AboutMe(goal = "lose", proteinTarget = 90, notes = " vegetarian ").promptText())
+    }
 }

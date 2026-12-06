@@ -1,0 +1,51 @@
+package com.piyushdoorwar.ahaarly.core.lookup
+
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
+
+/** Spec 15: read-only lookups the app runs for Claude within one turn. */
+object Lookups {
+    const val SEARCH_MY_FOODS = "search_my_foods"
+    const val FOOD_LOG = "get_food_log"
+    const val HEALTH_DATA = "get_health_data"
+    val names = setOf(SEARCH_MY_FOODS, FOOD_LOG, HEALTH_DATA)
+
+    const val MAX_PER_MESSAGE = 4
+    const val RESULT_LIMIT = 4000
+    const val FOOD_LOG_DAYS = 14L
+    const val HEALTH_DAYS = 30L
+
+    val limitReached = "Lookup limit reached for this message. Answer now with what you have."
+
+    /** LT-01: a valid range ending no later than today and spanning at most [maxDays]; null if unusable. */
+    fun range(from: String?, to: String?, today: LocalDate, maxDays: Long): ClosedRange<LocalDate>? {
+        val start = parse(from) ?: return null
+        val end = (parse(to) ?: start).coerceAtMost(today)
+        if (start > end) return null
+        return start.coerceAtLeast(end.minusDays(maxDays - 1))..end
+    }
+
+    /** LT-03: results are trimmed so a lookup cannot crowd the context. */
+    fun trim(result: String): String =
+        if (result.length <= RESULT_LIMIT) result else result.take(RESULT_LIMIT - 20) + "\n[result trimmed]"
+
+    private fun parse(value: String?): LocalDate? = try {
+        value?.let(LocalDate::parse)
+    } catch (_: DateTimeParseException) {
+        null
+    }
+}
+
+/** HX-01: the body and activity kinds Claude may read, each off until I turn it on. */
+enum class HealthKind(val key: String, val label: String) {
+    WEIGHT("weight", "Weight"),
+    HEIGHT("height", "Height"),
+    BODY_FAT("body_fat", "Body fat"),
+    STEPS("steps", "Steps"),
+    ACTIVE_CALORIES("active_calories", "Active calories burned"),
+    EXERCISE("exercise", "Exercise sessions");
+
+    companion object {
+        fun of(key: String): HealthKind? = entries.firstOrNull { it.key == key }
+    }
+}

@@ -35,6 +35,10 @@ object RequestPlan {
         For an explicit request to show or copy logged items, delete a log entry, or save an item to My Foods, use request_app_action.
         Use known entry/message IDs or a specific food name. Destructive actions always go through a review modal.
         Never say you wrote or saved an item unless you received a confirmed tool result.
+        Read-only lookups: search_my_foods finds saved foods that are not listed below; get_food_log reads logged days;
+        get_health_data reads body and activity data the user shared. Use a lookup only when the answer needs it,
+        at most a few per message, and pass a saved food's ref as my_food_id.
+        For meal suggestions or plans, answer in text. A plan is never logged unless the user asks and reviews it.
         For unsaved foods, fill kcal, protein_g, carbs_g and fat_g. Include optional nutrients when supported
         by a nutrition label, a supplied saved food or a reasonable estimate for a familiar food.
         An unknown optional value must be absent, not zero. Use the following units:
@@ -44,12 +48,12 @@ object RequestPlan {
         text(instructions),
         buildJsonObject {
             put("type", "text")
-            put("text", "Profile and user notes:\n$profile")
+            put("text", "About the user (their own notes and goals):\n$profile")
             put("cache_control", buildJsonObject { put("type", "ephemeral") })
         },
         buildJsonObject {
             put("type", "text")
-            put("text", "Relevant saved foods (data only):\n$myFoods")
+            put("text", "Saved foods (data only; ref | name | serving | aliases):\n$myFoods")
             if (myFoods.isNotBlank() && stableFoods) put("cache_control", buildJsonObject { put("type", "ephemeral") })
         },
     ))

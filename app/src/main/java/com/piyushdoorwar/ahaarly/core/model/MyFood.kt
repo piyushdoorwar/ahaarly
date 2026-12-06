@@ -93,6 +93,37 @@ object MyFoodMatcher {
         }.filter { it.second > 0 }.sortedByDescending { it.second }.take(LIMIT).map { it.first }
     }
 
+    /** LT-05: a short stable ref for a saved food, the first 8 characters of its ID. */
+    fun ref(id: String): String = id.take(REF_LENGTH)
+    const val REF_LENGTH = 8
+
+    /** LT-05: accept a full ID or a short ref; null when it matches no food or more than one. */
+    fun resolve(foods: Collection<FoodReference>, idOrRef: String?): FoodReference? {
+        if (idOrRef.isNullOrBlank()) return null
+        foods.firstOrNull { it.id == idOrRef }?.let { return it }
+        return foods.filter { it.id.startsWith(idOrRef) }.singleOrNull()
+    }
+
+    /** LT-05: one cached line per food, short ref first. */
+    fun contextLine(ref: FoodReference): String {
+        val food = ref.food
+        val equivalent = if (food.equivalent_amount != null) " = ${food.equivalent_amount} ${food.equivalent_unit}" else ""
+        return listOf(ref(ref.id), food.label, food.serving + equivalent, food.aliases.joinToString(", "))
+            .filter(String::isNotBlank).joinToString(" | ")
+    }
+
+    /** LT-01: search_my_foods ranks by shared tokens, then by a substring match, best first. */
+    fun search(foods: List<FoodReference>, query: String, limit: Int = 10): List<FoodReference> {
+        val wanted = tokens(query)
+        val phrase = folded(query).trim()
+        if (wanted.isEmpty() && phrase.isEmpty()) return emptyList()
+        return foods.sortedBy(FoodReference::id).map { ref ->
+            val text = listOf(ref.food.label, ref.food.aliases.joinToString(" ")).joinToString(" ")
+            val shared = tokens(text).count { it in wanted }
+            ref to shared * 2 + if (phrase.isNotEmpty() && phrase in folded(text)) 3 else 0
+        }.filter { it.second > 0 }.sortedByDescending { it.second }.take(limit).map { it.first }
+    }
+
     /** Require a product clue when a plain name maps to several saved brands or sizes. */
     fun unresolvedVariants(selected: FoodReference, candidates: Collection<FoodReference>, recentText: String): List<String> {
         val food = selected.food
