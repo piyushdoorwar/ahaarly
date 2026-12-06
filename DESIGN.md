@@ -79,13 +79,16 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   (text button).
 - **Confidence tag**: low only, "check this" in `warning` text on 6dp outlined tag.
 - **Sync state**: small text + icon in `muted`; failed state in `warning` with Retry.
-- **Top bar**: bowl mark and Ahaarly wordmark on the left, an outlined gear button on the
-  right, and the date picker centered between day navigation arrows on the row below.
-  A quiet divider separates the header from the conversation.
+- **Top bar**: bowl mark and Ahaarly wordmark on the left and a standalone gear on the
+  right. Date text and day navigation arrows sit directly on the background in the row
+  below. A quiet divider separates the header from the conversation.
+- **Day totals and saved entries**: compact text rows on the conversation background, with
+  the nutrient values and sync state clearly visible.
 - **Empty conversation**: a centered bowl mark, meal prompt, and an API key shortcut when
   setup is needed.
-- **Settings**: the API key is the first card. Group model and effort controls, health and
-  privacy controls, and release information with the same surfaces and contrast as chat.
+- **Settings**: the API key is the first section. Group model and effort controls, health
+  and privacy controls, and release information with whitespace and dividers. Use a border
+  for the secure field and standard outlined actions.
 
 ## Motion
 

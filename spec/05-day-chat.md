@@ -6,7 +6,8 @@ Status: Approved
 
 - DC-01 Below the Ahaarly wordmark, the top bar shows the selected date ("Today",
   "Yesterday", or `Sat, 5 Dec`), with previous/next arrows and a tap to open a Material
-  date picker. Default is today. A labeled gear opens Settings, with the API key first.
+  date picker. The date and arrows sit directly on the screen background. Default is today.
+  A standalone, labeled gear opens Settings, with the API key first.
 - DC-02 Future dates cannot be selected.
 - DC-03 A day runs from 04:00 to 04:00 local time in the phone's current zone. Between
   00:00 and 03:59, "Today" is still the previous calendar date: the app opens on it, and

@@ -9,6 +9,9 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   Larger touch targets and a centered conversation column adapt the site mock-up to Android.
 - Dark mode separates the bright text accent from the filled green button, and all screens
   use the same system theme surfaces. Bundle the DM Sans font already used on the site.
+- Keep the day navigation and gear visually independent. Use dividers and spacing to group
+  header and Settings content, with borders reserved for the composer, nutrition proposal,
+  and controls that need them.
 
 ## 2026-12-06 Chat composer and proposal approval
 
