@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Built
+Status: Approved
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -12,12 +12,20 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
 - A list icon beside Settings on the chat header opens **My Foods**. The screen has
   a searchable list of saved foods and an **Add food** plus icon at the right of its
   header.
-- Tapping a saved food opens a nutrition-label-style detail view. It shows the name,
-  any brand and size, the serving basis, calories, and all saved nutrients with their
-  units. Its header has a **Close** icon on the left and **Edit** (pencil) and
-  **Delete** (trash, danger colour) icons on the right. **Update with AI** is the single
-  full-width primary action below the label. **Edit** opens the food editor; **Delete**
-  asks for confirmation.
+- Tapping a saved food opens its own full screen (not a popup). The header has **Back**
+  on the left and **Edit** (pencil) and **Delete** (trash, danger colour) icons on the
+  right. The page shows the name, then brand, size and aliases, then a macro split: a
+  thin segmented bar of the calories from protein, carbohydrate and fat (4, 4 and 9 kcal
+  per gram) with a row per macro giving grams and share. Below it is a nutrition facts
+  label in the app's colours: a bordered panel titled **Nutrition facts**, the serving
+  size, a heavy rule, a large **Calories** figure, then fat (with saturated, trans,
+  polyunsaturated, monounsaturated and unsaturated indented), cholesterol, sodium,
+  carbohydrate (with fibre and sugar indented) and protein, each separated by thin
+  rules, then a heavy rule and the remaining vitamins, minerals and other nutrients.
+  Only saved values appear. The label order comes from the nutrient catalog.
+  *(test: every catalog nutrient except calories appears once on the label)*
+  **Update with AI** is the single full-width primary action pinned at the bottom.
+  **Edit** opens the food editor; **Delete** asks for confirmation.
 - The food editor has a header with its title and a **Close** icon; **Save** is a
   full-width primary action at the bottom.
 

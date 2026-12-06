@@ -29,6 +29,15 @@ All values live in `ui/theme/` as tokens. Composables use tokens only.
 | `warning` | `#805000` | `#E3A443` | "Check this" (low confidence), sync failed |
 | `scrim` | `#000000` | `#000000` | Full-screen photo viewer backdrop |
 | `onScrim` | `#FFFFFF` | `#FFFFFF` | Icons on the photo viewer backdrop |
+| `series1` | `#2A78D6` | `#3987E5` | Chart category 1 (protein, input tokens) |
+| `series2` | `#EB6834` | `#D95926` | Chart category 2 (carbohydrate, output tokens) |
+| `series3` | `#1BAF7A` | `#199E70` | Chart category 3 (fat, cache write) |
+| `series4` | `#EDA100` | `#C98500` | Chart category 4 (cache read) |
+
+Chart series take `series1` to `series4` in that fixed order and always sit beside a
+labelled row with the figure (the light-mode aqua and yellow are under 3:1 against the
+surface). Single-series charts use `accent`. Part-to-whole splits are thin segmented
+bars, never pies or donuts.
 
 The Material 3 primary role uses `accent` so text buttons, focus, date picker, and switches
 read clearly in dark mode. Branded filled buttons use `primary` and white. Shells, fields,

@@ -198,3 +198,12 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   chat list repeated what I typed. A low-effort Haiku call costs little, runs at most twice
   per chat, and matches how chat apps name conversations. A sparkle in Rename asks again
   on demand.
+
+## 2026-12-06 Food label page and a usage chart
+
+- **A full page with a nutrition facts label for a saved food.** Why: the popup crammed
+  the label and actions together; a page with a familiar label (as in health apps) reads
+  faster and has room for the macro split.
+- **Segmented bar, not a pie, for the token and macro split.** Why: shares laid on one bar
+  beside labelled figures are read more accurately than pie angles; a per-day bar chart
+  shows when usage happened.
