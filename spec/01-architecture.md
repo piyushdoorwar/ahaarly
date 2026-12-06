@@ -17,7 +17,8 @@ Status: Approved
 | Claude | Official Anthropic Java SDK (`com.anthropic:anthropic-java`) | Works on Android, see R-02 |
 | JSON (ours) | kotlinx.serialization | Backup file, tool input parsing |
 | Images | Platform `ImageDecoder` / `Bitmap` | No image library needed |
-| Background | WorkManager | Summary regeneration only |
+| Background | WorkManager | Drive backup (BK-12) |
+| Google sign-in and Drive | Credential Manager with Sign in with Google, Google Identity authorization API, Drive REST v3 over HTTPS | Versions checked on their release pages when added (M6b) |
 | Tests | JUnit 4 on the JVM (`src/test`) | Pure Kotlin logic kept Android-free so it tests on the JVM |
 
 ## Versions policy

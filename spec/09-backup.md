@@ -16,10 +16,10 @@ Status: Approved
   "messages": [],
   "my_foods": [],
   "day_summaries": [],
-  "profile": {},
+  "profile": {"name": "Asha", "about_me": {}},
   "usage_log": [],
   "settings": {"model": "claude-sonnet-5-5", "effort": "medium"},
-  "images": {"2026-12-06/abc.jpg": "<base64>"}
+  "images": {"2026-12-06/abc.jpg": "<base64>", "profile/photo.jpg": "<base64>"}
 }
 ```
 
@@ -27,7 +27,8 @@ Status: Approved
 - BK-04 Photos still on the device (within retention) are included as base64 under
   `images`. Export streams the JSON to the file so a large backup does not need to fit in
   memory; import reads it the same way.
-- BK-08 Later (not v1): optional sync of the backup to my Google Drive.
+- BK-08 The backup includes the Profile name, photo, and About me (PR-07). The profile
+  photo is stored under `images` as `profile/photo.jpg`.
 - BK-05 Import opens a file through the system picker, validates `format` and `version`,
   shows counts ("212 entries, 48 days, 15 my foods"), and asks to **replace** all local data.
   Import is all-or-nothing in one Room transaction; on any error nothing changes.
@@ -35,3 +36,59 @@ Status: Approved
   record ids are the entry ids, a later Retry sync cannot duplicate records.
 - BK-07 Older backup versions are migrated forward by `BackupMigrations`; a newer version
   than the app knows is refused with a clear message. *(test)*
+
+## Google Drive backup
+
+The device stays the working copy: chat, review, and Health Connect sync read and write
+local storage, offline included. Drive holds automatic copies of the backup file so a
+reinstall or a new phone loses nothing. There is no live sync and no server.
+
+- BK-09 Drive backup is optional and off until I turn it on in Settings > Backup.
+  **Connect Google Drive** signs in with my Google account (Credential Manager, Sign in
+  with Google) and then asks for Drive access through Google's authorization API. If I
+  decline either step, nothing changes and manual export and import (BK-01, BK-05) still
+  work.
+- BK-10 The only Drive scope is `https://www.googleapis.com/auth/drive.file`: the app can
+  see only files it created, never the rest of my Drive. Backups go in a visible folder
+  **Ahaarly backups** in My Drive, so I can see and download them from Drive myself.
+- BK-11 A Drive backup is the same file as a manual export (BK-02 to BK-04, BK-08), named
+  `ahaarly-backup-<date>-<time>.json`, uploaded with a resumable upload and streamed from
+  disk. It never contains the API key, the Tink keyset, or any Google token (BK-03).
+- BK-12 With Drive connected, a WorkManager job backs up once a day when the device has an
+  unmetered network and the battery is not low. It skips the upload when nothing has
+  changed since the last successful backup. **Back up now** runs it immediately on any
+  network.
+- BK-13 Drive keeps the newest 5 backups; after a successful upload the app deletes older
+  Ahaarly backups in the folder. A failed upload never deletes anything.
+- BK-14 Settings > Backup shows the connected account's email, the last successful backup
+  time and size, and the last error if the latest attempt failed ("No connection", "Drive
+  is full", "Access was removed; connect again"). There are no notifications.
+- BK-15 **Restore from Drive** lists the backups in the folder (date, size) and, after I
+  pick one, shows the counts and asks to replace local data, exactly as BK-05 to BK-07.
+  On a fresh install with no local data, the empty chat offers **Restore from Google
+  Drive** once, beside the API key shortcut.
+- BK-16 **Disconnect** stops backups and revokes the app's Drive access. The backups
+  already in Drive stay there. A separate **Delete backups from Drive** asks for
+  confirmation, says it cannot be undone, and deletes the app's backup files.
+- BK-17 Google access tokens are held by Google Play services, never stored by the app,
+  never logged, and never put in a URL. Request and response bodies of Drive calls are
+  never logged (as CL-15). Without Google Play services, the Drive section explains that
+  it is unavailable and manual backup still works.
+- BK-18 Backups in Drive are not encrypted by the app in this version; they are private
+  to my Google account. The privacy text says what is uploaded, where, and how to remove
+  it.
+- BK-19 Setup: a Google Cloud project with Android OAuth clients for the release and debug
+  signing certificates and the Drive API enabled. An Android OAuth client has no client
+  secret, so nothing secret enters the repo. The OAuth consent screen is published to
+  production so access does not expire after a few days; `drive.file` needs no security
+  assessment, which keeps a later Play release open.
+
+## Drive acceptance
+
+- Connect Drive, run **Back up now**, and see the file in **Ahaarly backups** in Drive's
+  web view. Run it twice more without changes and check no new file appears.
+- Make 6 backups across changes and check only the newest 5 remain.
+- Uninstall, reinstall, connect Drive, restore, and check chats, entries, My Foods,
+  profile, and photos are back, the API key is not, and Health Connect has no duplicates.
+- Revoke the app's access in the Google account settings, then check Backup shows
+  "Access was removed; connect again".

@@ -25,16 +25,16 @@ Single user, sideloaded, no backend. The source code is public; my data never is
 | P-08 | Per-call usage log | 10 |
 | P-09 | Signed release APK built by GitHub Actions on tag push | 11 |
 | P-10 | Download site and in-app update from the latest release | 12 |
+| P-11 | Optional automatic backup to my Google Drive, restore on reinstall | 09 |
 
 ## Out of scope (v1)
 
 Web search, barcode scanning, reading Health Connect beyond the selected day's nutrition,
 widgets, notifications, any backend, multiple users, multiple conversations per day,
-cloud sync, localisation (UI is English only).
+live cloud sync (Drive holds backup copies only, P-11), localisation (UI is English only).
 
 ## Later (designed not to block)
 
-- Backup to / sync with my Google Drive (BK-08).
 - Water logging as Health Connect hydration records (HC-L1).
 - Publishing on Google Play (RL-14..RL-17, UP-09). v1 is distributed from the site
   (spec 12), but nothing in v1 may rule Play out.
@@ -55,6 +55,7 @@ passing.
 | M4 | Confirmation card + review table + sync | Confirmed items appear in Health Connect with all their nutrients; re-saving does not duplicate; edits and deletes propagate |
 | M5 | Memory layers | My foods offered and sent; summaries regenerate when leaving a day |
 | M6 | Backup export/import | Round-trip on device restores everything except the API key |
+| M6b | Google Drive backup | Daily backup appears in Drive; reinstall and restore brings everything back except the API key |
 | M7 | First usable release | Tag `v0.1.0` after M6, release notes describe the features |
 
 ## Risks
