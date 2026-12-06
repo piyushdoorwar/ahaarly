@@ -1,0 +1,55 @@
+# 11 Release and public repo
+
+Status: Approved
+
+## Identity
+
+- RL-01 `applicationId` and `namespace` are `com.piyushdoorwar.thali`, fixed forever
+  (changing it breaks upgrades and Health Connect permissions).
+- RL-02 Version name comes from the git tag (`v0.1.0` -> `0.1.0`); version code is derived
+  as `major*10000 + minor*100 + patch`. Local builds use `0.0.0-dev` / 1.
+
+## CI (`ci.yml`, every push and PR)
+
+- RL-03 Gradle wrapper validation, public guard (`--history`), `assembleDebug`,
+  `testDebugUnitTest`, `lintDebug`. Upload the debug APK as an artifact (14 days).
+
+## Release (`release.yml`, on tag `v*`)
+
+- RL-04 Build `assembleRelease` with R8 on, signed with the keystore from repo secrets:
+  `THALI_KEYSTORE_BASE64`, `THALI_KEYSTORE_PASSWORD`, `THALI_KEY_ALIAS`,
+  `THALI_KEY_PASSWORD`. The keystore is decoded to the runner temp dir and deleted at the end.
+- RL-05 Create a GitHub Release for the tag with the APK attached as `thali-<version>.apk`
+  and its SHA-256.
+- RL-06 Without the secrets (forks), the release job fails early with a clear message.
+- RL-07 README documents creating the keystore with `keytool`, base64-encoding it, adding the
+  four secrets, and backing the keystore up offline (losing it means uninstalling to upgrade).
+
+## Google Play readiness (later, but not blocked now)
+
+- RL-14 The release keystore is created so it can later serve as the Play upload key (Play
+  App Signing). The release workflow also builds an `.aab` alongside the APK.
+- RL-15 Only permissions Play allows for this use: `INTERNET`, `WRITE_NUTRITION` (and
+  `READ_NUTRITION` in v1.1). No storage permissions (Photo Picker and SAF are used), no
+  install-packages or query-all-packages.
+- RL-16 The in-app privacy page (HC-02) states plainly: data stays on the device, except
+  text and photos I send, which go to Anthropic's API with my own key; nutrition goes to
+  Health Connect; no analytics, no ads, no backend. The same text becomes the public
+  privacy policy URL on the future site, as Play and the Health Connect declaration need.
+- RL-17 `targetSdk` tracks the latest stable level so a Play upload is never blocked by it.
+
+## Public repo hygiene
+
+- RL-08 `.gitignore` covers keystores (`*.jks`, `*.keystore`), `local.properties`,
+  `keystore.properties`, `.env*`, build output, APKs/AABs, logs, captures.
+- RL-09 `scripts/public_guard.py` (same approach as my other public repos) fails on: key
+  and keystore files, private-key headers, token patterns (including `sk-ant-`), populated
+  secret assignments, unapproved binaries, and media other than approved assets. Runs in the
+  pre-commit hook (staged), pre-push hook (full history) and CI.
+- RL-10 Approved binaries are listed with SHA-256 in the guard: the Gradle wrapper jar and the
+  DM Sans font files (OFL, licence text committed next to them).
+- RL-11 No real food logs, screenshots with my data, backups or API responses are committed.
+  Test fixtures use invented foods.
+- RL-12 Community files: `SECURITY.md` (how to report), `CONTRIBUTING.md` (spec-first loop),
+  issue templates, Dependabot. A project site comes later (not v1).
+- RL-13 Commits carry only my name. No co-author or "generated with" lines.

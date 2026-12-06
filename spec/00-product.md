@@ -1,0 +1,83 @@
+# 00 Product
+
+Status: Approved
+
+## Goal
+
+A personal Android app for logging what I eat into Health Connect. Health Connect is the
+target; Samsung Health (and any other app reading Health Connect) picks it up from there,
+which is checked later. One chat per day: I describe or photograph food, Claude (my own API key)
+estimates it, I correct the estimate on a card, and Confirm writes `NutritionRecord`s.
+
+Single user, sideloaded, no backend. The source code is public; my data never is.
+
+## In scope (v1)
+
+| ID | Feature | Spec |
+|---|---|---|
+| P-01 | Health Connect nutrition write, idempotent | 03 |
+| P-02 | Settings: API key (encrypted), model list from the Models API | 04 |
+| P-03 | Date picker; one chat thread per date; text and photos | 05 |
+| P-04 | Claude returns structured food proposals through tool use | 06 |
+| P-05 | Editable confirmation card; Confirm writes to Health Connect | 07 |
+| P-06 | Memory: day messages, my foods, day summaries, profile summary | 08 |
+| P-07 | Full backup export/import as JSON | 09 |
+| P-08 | Per-call usage log | 10 |
+| P-09 | Signed release APK built by GitHub Actions on tag push | 11 |
+
+## Out of scope (v1)
+
+Web search, barcode scanning, reading Health Connect history (READ_NUTRITION is v1.1),
+widgets, notifications, any backend, multiple users, multiple conversations per day,
+cloud sync, localisation (UI is English only).
+
+## Later (designed not to block)
+
+- Backup to / sync with my Google Drive (BK-08).
+- Publishing on Google Play (RL-14..RL-17). v1 is sideloaded, but nothing in v1 may rule
+  Play out.
+- A project site.
+
+## Milestones (build order)
+
+Each milestone is one or more small commits; each ends with the app building and tests
+passing.
+
+| M | Milestone | Done when |
+|---|---|---|
+| M0 | Repo scaffold, public guard, CI build of debug APK | `./gradlew assembleDebug test` passes in CI |
+| M1 | Health Connect write with a hardcoded record | The record, with extra nutrients, shows in Health Connect's data view on my phone; writing twice leaves one record. Samsung Health on the same phone checked and the result logged (R-01) |
+| M2 | Settings + encrypted API key + model list | Models load with my key; key survives restart; key never in logs |
+| M3 | Day chat + Claude call (text and photo) | Claude replies in the day thread; usage row written |
+| M4 | Confirmation card + review table + sync | Confirmed items appear in Health Connect with all their nutrients; re-saving does not duplicate; edits and deletes propagate |
+| M5 | Memory layers | My foods offered and sent; summaries regenerate when leaving a day |
+| M6 | Backup export/import | Round-trip on device restores everything except the API key |
+| M7 | CI release | Tag `v0.1.0` produces a signed APK on a GitHub Release |
+
+## Risks
+
+- **R-01 Samsung Health may not show third-party nutrition (non-blocking).** Samsung
+  documents two-way `NutritionRecord` sync with Health Connect, but there are recent user
+  reports of Samsung Health ignoring nutrition written by other apps. Samsung Health is
+  installed on my Xiaomi 17, so M1 also checks it there. Health Connect is the target: if
+  Samsung Health does not show the records, the build continues and the finding is logged
+  in `decisions.md`.
+- **R-02 Anthropic Java SDK on Android.** It works (community-verified on minSdk 26 with
+  R8), but needs keep rules and must not use schema generation from Java classes
+  (reflection on `AnnotatedType`, absent on Android). Tool schemas are hand-written JSON.
+  See 01 and 06.
+- **R-03 Estimates are estimates.** The app always shows confidence and lets me edit
+  before anything is written. Micronutrient estimates are especially rough, so Claude leaves
+  them out unless it has a real basis (CL-05b).
+- **R-04 Aggressive battery management (HyperOS).** Xiaomi's OS can delay or kill
+  background work. Summaries therefore also catch up on app start (MM-06); nothing that
+  matters (Health Connect writes) runs in the background.
+
+## Glossary
+
+- **Day**: a local calendar date (`LocalDate` in the phone's zone). Owns one thread.
+- **Proposal**: a set of food items Claude suggests through the `propose_food_entries` tool.
+- **Entry**: one food item in my log (`food_entry`), proposed then confirmed then synced.
+- **My food**: an exact item I eat repeatedly, with known serving and macros.
+- **Day summary**: a short note describing one day's eating, written by Claude.
+- **Profile summary**: compact prose about my habits and preferences, built from day summaries.

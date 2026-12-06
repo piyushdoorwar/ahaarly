@@ -1,0 +1,39 @@
+# 07 Confirmation card
+
+Status: Approved
+
+- CF-01 A proposal renders as a table card in the thread, one row per item. Columns: item
+  (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small
+  "check this" tag; Claude's `note` shows in muted text under the name. If an item has extra
+  nutrients, the row shows "+5 more".
+- CF-02 Every cell is editable: tapping a row opens an editor with all fields: name,
+  quantity, unit, meal type, time, the five core values, and a "More nutrients" section
+  listing every catalog nutrient (filled ones first, the rest empty and addable). Numeric
+  fields accept decimals and reject negatives.
+- CF-03 Changing quantity offers to scale the macros proportionally ("Scale macros?" toggle,
+  on by default). *(test: scaling)*
+- CF-04 Each row has Remove. A card totals line updates live.
+- CF-05 Buttons: **Review and save** (primary) and **Discard**. Review opens the review
+  sheet (CF-11). Discard deletes the proposed rows. Both close the open `tool_use` with the
+  right `tool_result` on the next call (CL-08).
+- CF-11 **Review sheet: confirm before saving.** A full-height sheet titled "Save to Health
+  Connect" shows a table of exactly what will be written: one row per record with time,
+  meal, name, and every non-empty nutrient with its unit, plus a totals row. Values are
+  still editable here. Out-of-range values (HC-11) are highlighted and block saving.
+  **Save** moves the items to `confirmed` and writes them (HC-07); **Back** returns to the
+  card with nothing written. *(test: the sheet's rows are built from the same mapper that
+  builds the NutritionRecords)*
+- CF-12 Edits and deletes of synced entries go through the same sheet, showing before ->
+  after for edits and the records to remove for deletes.
+- CF-06 After Confirm the card collapses to a summary row ("Logged 3 items, 640 kcal") with
+  a sync state: synced, syncing, or failed with Retry.
+- CF-07 "Save as my food" appears on each confirmed row whose `source` is `claude`. It saves
+  name, brand (optional prompt), serving = quantity, unit, core values and extra nutrients
+  to `my_food`.
+- CF-08 The app also suggests it: when I have confirmed an item with the same normalised
+  name 3 or more times and it is not a my food, a quiet chip "Save as my food?" appears.
+  *(test: suggestion rule)*
+- CF-09 A confirmed entry can be edited or deleted later from the "Logged today" list
+  (HC-09, HC-10).
+- CF-10 I can add an entry manually (no Claude call) from the "Logged today" list, from a
+  my food or from scratch. `source = my_food` or `manual`.

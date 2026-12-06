@@ -1,0 +1,53 @@
+# 05 Day chat
+
+Status: Approved
+
+## Date
+
+- DC-01 The top bar shows the selected date ("Today", "Yesterday", or `Sat, 5 Dec`), with
+  previous/next arrows and a tap to open a Material date picker. Default is today.
+- DC-02 Future dates cannot be selected.
+- DC-03 A day runs from 04:00 to 04:00 local time in the phone's current zone. Between
+  00:00 and 03:59, "Today" is still the previous calendar date: the app opens on it, and
+  food logged then belongs to it. The entry's `eaten_at` (and the Health Connect record
+  time) is the real clock time; only the `date` it is filed under follows the cut-off.
+  The 04:00 cut-off is a constant, not a setting. *(test: 23:59, 00:00, 03:59, 04:00, and
+  a DST change night)*
+- DC-04 Under the date, a quiet totals line: kcal and P/C/F for confirmed + synced entries.
+
+## Thread
+
+- DC-05 Each date has exactly one thread. Opening a date shows its messages oldest first;
+  a date with none shows an empty state hint ("Tell me what you ate, or add a photo").
+- DC-06 Assistant messages show Claude's text. A proposal renders as a confirmation card
+  inside the thread (spec 07). Confirmed and synced entries also appear in a compact
+  "Logged today" list grouped by meal.
+- DC-07 While a call is in flight the composer is disabled and a subtle progress row shows.
+  Errors appear inline under the last user message with Retry.
+
+## Composer
+
+- DC-08 Multiline text field, a photo button (camera or gallery), and Send. Send is enabled
+  with text or at least one photo.
+- DC-09 Up to 4 photos per message, shown as removable thumbnails before sending.
+
+## Photos
+
+- DC-10 Camera uses the system camera via `TakePicture` into an app-private file
+  (`FileProvider`); gallery uses the system Photo Picker. No storage permissions requested.
+- DC-11 Before storing, each photo is decoded with EXIF orientation applied, downscaled so
+  the long edge is at most 1568 px (never upscaled), and re-encoded as JPEG quality 85.
+  EXIF metadata (including location) is dropped. *(test: size math in pure code)*
+- DC-12 Only the downscaled copy is kept, under `filesDir/images/<date>/`. The camera's
+  temporary full-size file is deleted.
+- DC-14 Photos older than the retention setting (ST-10, default 30 days, counted from the
+  day's date) are deleted on app start and once a day. The message keeps its text and shows
+  "Photo removed after 30 days" where the thumbnail was. Entries are never affected.
+  *(test: which files are due)*
+
+## Default time for an entry
+
+- DC-13 If Claude or I give a time, use it; a time between 00:00 and 03:59 means the early
+  hours after that day's date (DC-03). Otherwise for today: now. For a past date:
+  breakfast 08:30, lunch 13:30, snack 17:00, dinner 20:30, unknown 12:00, local time.
+  *(test)*

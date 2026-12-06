@@ -1,0 +1,71 @@
+# CLAUDE.md
+
+Guidance for working in the Thali codebase.
+
+## What Thali is
+
+A personal, sideloaded Android app (single user, Play Store possible later) that logs food,
+with every nutrient Health Connect accepts, into Health Connect. One chat per day; Claude (the user's own API key) estimates what
+was eaten, the user edits a confirmation card, Confirm writes `NutritionRecord`s.
+Package `com.piyushdoorwar.thali`. The repo is public; user data never is.
+
+## Spec-first (SDD): the hard rule
+
+`spec/` is the source of truth. Read [spec/README.md](spec/README.md) first.
+
+- Any change in behaviour starts as a spec edit, committed on its own (`spec: ...`),
+  before the code. Never implement behaviour the spec does not describe.
+- If code and spec disagree, stop and ask; then fix the spec first and log why in
+  `spec/decisions.md`.
+- Tests for acceptance criteria marked *(test)* name the requirement ID
+  (`fun ``CL-06 rejects negative macros``()`).
+- Open questions go in `spec/open-questions.md`, not in code comments.
+
+## Hard rules
+
+- **Never log, print, persist outside `ApiKeyStore`, back up, or put in a URL the API key.**
+  Never log request/response bodies or images (CL-15).
+- **No real personal data in the repo**: no food logs, backups, screenshots with real data,
+  API responses, keystores. Fixtures use invented foods. Run the public guard before commits.
+- **Never commit the keystore or signing passwords.** Signing comes from CI secrets only.
+- **No versions or model names from memory.** Check official release pages before adding or
+  bumping a dependency; pin in `gradle/libs.versions.toml`. Stable releases only.
+- **Tool schemas for Claude are hand-written JSON.** Never generate schemas from classes
+  (crashes on Android).
+- **The Claude thread is append-only.** Never edit or drop earlier messages or content
+  blocks in what is sent.
+- **Colours, type, shapes come from `ui/theme` tokens** ([DESIGN.md](DESIGN.md)). Never
+  hard-code a colour in a composable.
+- **No emojis** in UI text, code, docs or commits. Icons are Material Symbols.
+- **Commits carry only the user's name.** No co-author trailers, no "generated with" lines.
+  Small commits, one feature or spec change each, directly on `main` (no feature branches).
+- **Nothing reaches Health Connect without the review table** (CF-11). Nutrients go through
+  `NutrientCatalog`; never hard-code a nutrient list anywhere else.
+
+## Commands
+
+Filled in at M0 when the Gradle project exists.
+
+```bash
+./gradlew assembleDebug          # debug APK
+./gradlew testDebugUnitTest      # JVM unit tests
+./gradlew lintDebug
+./gradlew installDebug           # to a connected phone (adb)
+python3 scripts/public_guard.py --staged    # also run by .githooks/pre-commit
+git config core.hooksPath .githooks         # once per clone
+```
+
+## Architecture
+
+See [spec/01-architecture.md](spec/01-architecture.md) for the stack and package layout.
+In short: Compose + MVVM, Room, DataStore, Tink-encrypted API key, Health Connect client,
+Anthropic Java SDK, WorkManager for summaries, manual DI in `AppContainer`.
+
+`core/` is pure Kotlin with no Android imports, so parsing, memory policy, prompt
+assembly and backup encoding are tested on the JVM.
+
+## Build order
+
+M0 scaffold -> M1 Health Connect hardcoded write (checked in Health Connect's data view) -> M2
+settings + key -> M3 chat + Claude -> M4 confirm card -> M5 memory -> M6 backup ->
+M7 CI release. Details in [spec/00-product.md](spec/00-product.md).

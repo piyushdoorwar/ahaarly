@@ -1,0 +1,44 @@
+# Thali specification
+
+Thali is built spec-first (SDD). This folder is the source of truth for what the app does.
+Code follows the spec, never the other way round.
+
+## The loop
+
+1. **Spec first.** Any new behaviour or change to existing behaviour starts as an edit to
+   the relevant file here: requirements, acceptance criteria, data model. Open questions go
+   in [open-questions.md](open-questions.md); decisions with a reason go in
+   [decisions.md](decisions.md).
+2. **Commit the spec change on its own** (`spec: ...`), before any code for it.
+3. **Implement** against the requirement IDs. Code comments and test names cite IDs where it
+   helps (`HC-04`, `CL-07`).
+4. **Tests prove the acceptance criteria.** Each criterion marked *(test)* has a unit test
+   that names its ID.
+5. **If implementation shows the spec is wrong**, stop, fix the spec (and say why in
+   `decisions.md`), then continue. The spec and the code must never disagree on `main`.
+
+## Status values
+
+`Draft` (under discussion) -> `Approved` (ready to build) -> `Built` (code matches, tests
+pass). A spec edited after `Built` goes back to `Approved` until the code catches up.
+
+## Index
+
+| # | File | Area | Status |
+|---|---|---|---|
+| 00 | [00-product.md](00-product.md) | Goal, scope, milestones, glossary | Approved |
+| 01 | [01-architecture.md](01-architecture.md) | Stack, versions, packages, file layout | Approved |
+| 02 | [02-data-model.md](02-data-model.md) | Room schema and invariants | Approved |
+| 03 | [03-health-connect.md](03-health-connect.md) | Permissions, write, update, delete | Approved |
+| 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Approved |
+| 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Approved |
+| 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved |
+| 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync | Approved |
+| 08 | [08-memory.md](08-memory.md) | My foods, day summaries, profile summary | Approved |
+| 09 | [09-backup.md](09-backup.md) | Export and import | Approved |
+| 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log | Approved |
+| 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved |
+| -- | [open-questions.md](open-questions.md) | Questions waiting on an answer | -- |
+| -- | [decisions.md](decisions.md) | Decision log | -- |
+
+Design tokens and components live in [../DESIGN.md](../DESIGN.md).

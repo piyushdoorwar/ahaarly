@@ -1,0 +1,51 @@
+# Decisions
+
+Newest first. Each entry: date, decision, why, alternatives considered.
+
+## 2026-12-06 Answers to the first questions
+
+- **Day cut-off at 04:00.** Late-night food belongs to the day I'm still living in; the
+  record keeps its real time in Health Connect.
+- **Health Connect is the target; Samsung Health deferred.** My phone is a Xiaomi 17. M1's
+  go/no-go is now "visible in Health Connect".
+- **All Health Connect nutrients, as core columns + a catalog-driven JSON map.** Why: 42
+  fields as columns would bloat the schema, the tool, and the UI. Five core values are
+  always filled; the 37 extras are optional and only sent when Claude has a basis. One
+  `NutrientCatalog` drives storage, tool enum, prompt units, HC mapping and range checks.
+- **Two-step save (card, then review table).** Why: requested; nothing reaches Health
+  Connect without seeing the exact values that will be written. Also covers edits and
+  deletes.
+- **Summaries on Haiku by default.** Why: summaries are simple and frequent; chat quality
+  matters more. Both models are choosable.
+- **Photo retention 30 days; plain-text replay for days past retention.** Why: requested
+  default; replaying old history without its photos is an edit, so it is sent in a
+  simplified form (CL-09a), to be verified against the API at M3.
+- **Play-ready from day one.** Keystore usable as an upload key, AAB built, minimal
+  permissions, privacy text written now.
+
+## 2026-12-06 Initial proposals (approved with the answers above)
+
+- **DataStore + Tink + Keystore for the API key, not EncryptedSharedPreferences.**
+  Why: `androidx.security:security-crypto` (EncryptedSharedPreferences) is deprecated as of
+  1.1.0; Google points to DataStore with Tink. Same protection (Keystore-wrapped key,
+  AES-GCM), maintained path.
+- **Official Anthropic Java SDK, not raw OkHttp.** Why: the brief prefers it, and it is
+  verified to work on Android (minSdk 26+, R8 with keep rules). Constraint: hand-written
+  tool schemas only. Fallback: OkHttp + kotlinx.serialization if it breaks.
+- **`tool_choice: auto` + `strict: true`, not forced tool use.** Why: current models reject
+  forced `tool_choice` (`any` / `tool`). Auto also lets Claude ask a clarifying question in
+  plain text when a meal is ambiguous.
+- **Replay assistant content verbatim; thread is append-only.** Why: current models tie
+  thinking blocks to the conversation and check that history is not edited; it also keeps
+  the prompt cache prefix stable.
+- **Prompt cache breakpoint after the profile summary; my foods after it.** Why: profile
+  changes at most once a day; relevant my foods change per message. Current Sonnet caches
+  prefixes from 512 tokens, so system prompt + profile is enough to cache.
+- **minSdk 34.** Why: Health Connect is built into Android 14+, single user on a modern
+  phone (Xiaomi 17).
+- **Manual DI, no Hilt.** Why: a handful of singletons; Hilt adds build time and ceremony.
+- **WorkManager for summaries.** Why: summaries run after I leave a day, often as the app
+  goes to the background; WorkManager survives process death and waits for network.
+- **Confidence as `low|medium|high`, not 0..1.** Why: easier for the model to be
+  consistent and for me to read.
+- **Spec-first workflow in `spec/`, requirement IDs cited by tests.** Why: requested (SDD).

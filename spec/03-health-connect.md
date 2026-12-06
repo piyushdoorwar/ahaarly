@@ -1,0 +1,68 @@
+# 03 Health Connect
+
+Status: Approved
+
+## Permissions
+
+- HC-01 The manifest declares `android.permission.health.WRITE_NUTRITION` only. (READ_NUTRITION
+  arrives with v1.1.)
+- HC-02 The app declares the permission-rationale entry points Health Connect requires:
+  an activity handling `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE`, and on
+  Android 14+ an `activity-alias` with `android.intent.action.VIEW_PERMISSION_USAGE` and
+  category `android.intent.category.HEALTH_PERMISSIONS`. Both open the in-app privacy page.
+- HC-03 On first launch, and whenever a write fails for lack of permission, the app shows a
+  short screen explaining why it needs the permission, then launches the Health Connect
+  permission contract. If declined, the app still works; Confirm keeps entries as
+  `sync_failed` with "Health Connect permission not granted" and a button to grant it.
+- HC-04 On launch the app checks `HealthConnectClient.getSdkStatus`; if unavailable it shows
+  a plain message and disables sync (logging still works).
+
+## Writing
+
+- HC-05 One `food_entry` maps to one `NutritionRecord` *(test: mapper)*:
+
+| NutritionRecord | From |
+|---|---|
+| `name` | `name` (+ " (brand)" when brand set) |
+| `mealType` | `meal_type` -> `MEAL_TYPE_BREAKFAST/LUNCH/DINNER/SNACK/UNKNOWN` |
+| `startTime` / `startZoneOffset` | `eaten_at` / `eaten_at_offset` |
+| `endTime` / `endZoneOffset` | `eaten_at + 1 minute` (Health Connect requires end > start) |
+| `energy` | `kcal` as kilocalories |
+| `protein`, `totalCarbohydrate`, `totalFat`, `dietaryFiber` | grams |
+| every other nutrient field | `nutrients[key]` converted from the catalog unit (02); absent keys stay null |
+| `metadata` | manual entry, `clientRecordId = id`, `clientRecordVersion = hc_version` |
+
+- HC-06 Writes use `insertRecords`. Because `clientRecordId` is set, Health Connect upserts:
+  writing the same entry twice leaves one record. A higher `clientRecordVersion` replaces the
+  old values; an equal or lower one is ignored. *(test: idempotency covered by version logic)*
+- HC-07 Confirm writes all items of a proposal in one `insertRecords` call. On success each
+  entry stores the returned record id, `synced_at`, `status=synced`. On failure all stay
+  `sync_failed` with the error text; nothing is half-marked.
+- HC-08 A "Retry sync" action writes every `sync_failed` and `confirmed` entry for the day.
+- HC-11 Before writing, every value is checked against Health Connect's valid ranges (02,
+  Nutrient catalog). An out-of-range value blocks Confirm and is highlighted in the review
+  table; it is never silently clamped. *(test)*
+- HC-12 Nothing is written to Health Connect without the review step (CF-11): I see a table
+  of exactly what will be written, changed or deleted, and approve it.
+
+## Editing and deleting after sync
+
+- HC-09 Editing a synced entry and pressing Save re-writes it with `hc_version + 1` (D-03).
+- HC-10 Deleting a synced entry calls `deleteRecords` by client record id, then deletes the
+  row. If the HC delete fails, the row stays as `pending_delete` and is retried with HC-08.
+
+## Not done
+
+- No reads from Health Connect in v1. Health Connect data written by other apps (including
+  Samsung Health's own food log) is never touched.
+- No background sync. Writes happen in the foreground on Confirm, Save, Delete or Retry.
+
+## Acceptance (M1 spike)
+
+A debug button writes one hardcoded record ("Thali test", 100 kcal, now, plus a few extra
+nutrients such as sugar, sodium and vitamin C) with a fixed client record id. On my phone
+(Xiaomi 17, recent Android), pressing it twice shows one record in Health Connect's own data
+view (Settings > Health Connect > Data and access > Nutrition), with the extra nutrients.
+Then, in Samsung Health on the same phone (Settings > Health Connect, Nutrition read
+allowed), the food tracker is refreshed and checked for the record. The result, shown or
+not, is logged in `decisions.md`; it does not block M2 (R-01).

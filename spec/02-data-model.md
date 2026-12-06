@@ -1,0 +1,151 @@
+# 02 Data model
+
+Status: Approved
+
+Room database `thali.db`, app-private. Times are stored as epoch millis (UTC) plus the zone
+offset in seconds where the local time matters. Dates are ISO `yyyy-MM-dd` strings. IDs
+are UUID v4 strings unless noted. Macros are `Double`, never negative.
+
+Refinements over the brief are marked **(new)**.
+
+## food_entry
+
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | UUID. Also the Health Connect `clientRecordId` |
+| date | TEXT | Day this entry belongs to |
+| eaten_at | INTEGER | Epoch millis |
+| eaten_at_offset | INTEGER | **(new)** Zone offset seconds at `eaten_at` |
+| meal_type | TEXT | `breakfast` `lunch` `dinner` `snack` `unknown` |
+| name | TEXT | |
+| brand | TEXT? | **(new)** Copied from my_food when matched |
+| quantity | REAL | |
+| unit | TEXT | Free text (`g`, `ml`, `piece`, `katori`, ...) |
+| kcal, protein_g, carbs_g, fat_g, fiber_g | REAL | Core nutrients, always present |
+| nutrients | TEXT | **(new)** JSON map of extra nutrients, key = catalog key, value in catalog unit. Only known values; absent = unknown. `{}` when none |
+| confidence | TEXT | **(new)** `low` `medium` `high` from Claude; `high` for my_food / manual |
+| note | TEXT? | **(new)** Claude's assumption ("assumed 1 tsp ghee") |
+| source | TEXT | **(new)** `claude` `my_food` `manual` |
+| proposal_message_id | TEXT? | **(new)** Assistant message that proposed it |
+| my_food_id | TEXT? | **(new)** FK my_food, if matched |
+| status | TEXT | See state machine |
+| hc_record_id | TEXT? | Health Connect record UID returned on insert |
+| hc_version | INTEGER | **(new)** `clientRecordVersion`; starts at 1, +1 per edit after sync |
+| synced_at | INTEGER? | **(new)** |
+| sync_error | TEXT? | **(new)** Last failure, shown on the entry |
+| created_at, updated_at | INTEGER | |
+
+### Entry status machine
+
+```
+proposed --confirm--> confirmed --write ok--> synced
+    |                    |  ^                   |
+ discard            write fails            edit (version+1)
+    v                    v  | retry             v
+ (row deleted)      sync_failed            confirmed (re-upsert)
+                                                |
+synced --delete--> pending_delete --HC delete ok--> (row deleted)
+```
+
+Invariants *(test)*:
+- D-01 Only `confirmed` and `sync_failed` entries are written to Health Connect.
+- D-02 An entry's `id` never changes, so repeated writes upsert the same HC record.
+- D-03 Editing a `synced` entry sets `status=confirmed` and increments `hc_version`.
+- D-04 `proposed` entries never leave the device except inside a backup.
+
+## message
+
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| date | TEXT | Thread key |
+| role | TEXT | `user` `assistant` |
+| text | TEXT? | Visible text |
+| image_paths | TEXT? | **(new)** JSON array of app-private relative paths (a turn can hold several photos) |
+| api_content | TEXT? | **(new)** Exact JSON content blocks sent or received, replayed verbatim (see CL-09) |
+| created_at | INTEGER | |
+
+## my_food
+
+| Column | Type | Notes |
+|---|---|---|
+| id | TEXT PK | |
+| name | TEXT | |
+| brand | TEXT? | |
+| serving | REAL | Serving size quantity |
+| unit | TEXT | |
+| kcal, protein_g, carbs_g, fat_g, fiber_g | REAL | Per serving |
+| nutrients | TEXT | **(new)** Extra nutrients per serving, same JSON map as food_entry |
+| aliases | TEXT? | **(new)** Comma-separated alternative names for matching |
+| times_used | INTEGER | |
+| last_used_at | INTEGER? | **(new)** |
+| created_at, updated_at | INTEGER | |
+
+## day_summary
+
+| Column | Type | Notes |
+|---|---|---|
+| date | TEXT PK | |
+| text | TEXT | <= ~120 words |
+| content_hash | TEXT | **(new)** Hash of the day's messages + confirmed entries it was built from |
+| updated_at | INTEGER | |
+
+## profile_summary
+
+Single row, `id = 1`.
+
+| Column | Type | Notes |
+|---|---|---|
+| text | TEXT | <= ~400 words, generated |
+| my_notes | TEXT? | **(new)** Text I write myself (goals, diet). Never overwritten by regeneration; sent alongside |
+| built_from | TEXT | **(new)** Latest day_summary date included |
+| updated_at | INTEGER | |
+
+## usage_log **(new table, spec 10)**
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER PK autoincrement | |
+| created_at | INTEGER | |
+| purpose | TEXT | `chat` `day_summary` `profile` |
+| date | TEXT? | Day the call was for |
+| model | TEXT | Model ID actually used (from the response) |
+| input_tokens, output_tokens | INTEGER | |
+| cache_creation_tokens, cache_read_tokens | INTEGER | |
+| stop_reason | TEXT? | |
+| request_id | TEXT? | For debugging with Anthropic support |
+
+## Nutrient catalog
+
+Every value Health Connect's `NutritionRecord` accepts is loggable (checked against the
+connect-client reference on 2026-12-06: `energy`, `energyFromFat` and 40 `Mass` fields).
+The catalog lives in `core/model/NutrientCatalog.kt` and is the single place that knows a
+nutrient's key, display name, unit, and Health Connect field. *(test: every HC field has
+exactly one catalog entry; every entry maps to an HC field)*
+
+Core (columns on the row): `kcal` -> energy, `protein_g` -> protein, `carbs_g` ->
+totalCarbohydrate, `fat_g` -> totalFat, `fiber_g` -> dietaryFiber.
+
+Extras (in the `nutrients` map), with the unit the app and Claude use:
+
+| Unit | Keys (Health Connect field in camelCase) |
+|---|---|
+| kcal | `energy_from_fat` |
+| g | `sugar`, `saturated_fat`, `trans_fat`, `monounsaturated_fat`, `polyunsaturated_fat`, `unsaturated_fat` |
+| mg | `cholesterol`, `sodium`, `potassium`, `calcium`, `iron`, `magnesium`, `phosphorus`, `zinc`, `copper`, `manganese`, `chloride`, `caffeine`, `vitamin_c`, `vitamin_e`, `niacin`, `pantothenic_acid`, `riboflavin`, `thiamin`, `vitamin_b6` |
+| mcg | `biotin`, `chromium`, `folate`, `folic_acid`, `iodine`, `molybdenum`, `selenium`, `vitamin_a`, `vitamin_b12`, `vitamin_d`, `vitamin_k` |
+
+Health Connect valid ranges (validated before any write, HC-11): energy and energy from
+fat 0-100000 kcal; protein, carbohydrate, fat, fibre, sugar and the fat subtypes
+0-100000 g; every other nutrient 0-100 g (after unit conversion).
+
+## Not stored in Room
+
+- API key: `ApiKeyStore` (spec 04). Never in Room, logs, backup or crash output.
+- Selected model, effort: DataStore.
+- Photos: files under `filesDir/images/<date>/<uuid>.jpg`, already downscaled.
+
+## Migrations
+
+Schema is exported. Every version bump ships a Room migration and a migration test.
+Destructive migration is never enabled.
