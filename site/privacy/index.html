@@ -103,9 +103,11 @@
 
           <section class="prose-card">
             <h2><svg class="ic" aria-hidden="true"><use href="../assets/icons.svg#i-chat" /></svg>Sent to Anthropic</h2>
-            <p>When you send a message, the app sends that day's chat (text and photos), a short
-            summary of your habits, and your relevant saved foods to Anthropic's API, using your own
-            API key, so Claude can estimate the nutrition. Photos are resized and stripped of EXIF
+            <p>When you send a message, the app sends recent messages of that chat (text and photos),
+            what you entered under About me, and your saved foods (or, with a large library, only the
+            ones Claude searches for) to Anthropic's API, using your own API key, so Claude can
+            estimate the nutrition. When Claude needs more, the app answers its lookups from your
+            phone: your food log for up to 14 days, and body and activity data you chose to share. Photos are resized and stripped of EXIF
             data, including location, before they are stored or sent. Anthropic's handling of that
             data is covered by your agreement with Anthropic and their privacy policy.</p>
             <p>If you dictate, Android turns your speech into text. You can choose to use
@@ -117,8 +119,12 @@
             <h2><svg class="ic" aria-hidden="true"><use href="../assets/icons.svg#i-heart" /></svg>Health Connect</h2>
             <p>Food entries you confirm are written to Health Connect on your phone, as nutrition
             records. Apps you allow in Health Connect can read them. With nutrition read permission,
-            Ahaarly reads the day on screen and checks its own writes. Records read from
-            Health Connect stay on your phone.</p>
+            Ahaarly reads the day on screen and checks its own writes.</p>
+            <p>Body and activity data is off by default. Under Settings, you can let Claude read
+            weight, height, body fat, steps, active calories burned, and exercise sessions, each
+            separately. Ahaarly reads a kind only when Claude asks for it during a chat, and sends
+            Claude per-day summaries (such as steps per day), not raw readings. The summary becomes
+            part of that chat's history; Ahaarly keeps no other copy.</p>
           </section>
 
           <section class="prose-card">
