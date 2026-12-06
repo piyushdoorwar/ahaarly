@@ -1,16 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A plate seen from above: rim, with three small bowls (katoris). Placeholder mark. -->
+<!-- Ahaarly mark (DESIGN.md, Logo): bowl, base and a two-leaf sprout. Also the monochrome layer. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:pathData="M54,30a24,24 0,1 0,0.01 0z"
-        android:strokeWidth="3.5"
-        android:strokeColor="#FFFFFF"
-        android:fillColor="#00000000" />
-    <path android:fillColor="#FFFFFF" android:pathData="M45,40a5,5 0,1 0,0.01 0z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M63,40a5,5 0,1 0,0.01 0z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M54,56a6,6 0,1 0,0.01 0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M27 53h54a27 24 0 0 1-27 24a27 24 0 0 1-27-24z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M46.25 80h15.5a2.25 2.25 0 0 1 0 4.5h-15.5a2.25 2.25 0 0 1 0-4.5z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M54.5 49c0-11 6-19 17-21c-1 12-7 19-17 21z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M53.5 49c-1-8-6-13-14-15c0 8 6 13 14 15z" />
 </vector>
