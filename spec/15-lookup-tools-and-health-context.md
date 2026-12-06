@@ -1,0 +1,87 @@
+# 15 Lookup tools and health context
+
+Status: Draft
+
+Claude gets data when it asks for it, instead of in every request. The same mechanism
+lets it read my body and activity data from Health Connect, so it can answer questions
+such as "what should I eat tomorrow?" with my log, goals, and activity in view.
+
+These requirements would govern the saved-food context in
+[13 My Foods](13-my-foods.md#use-a-food-in-chat) and [08 Memory](08-memory.md) MM-03.
+
+## Why lookups, and where they do not pay
+
+- A saved-food line costs about 40 tokens, mostly its full ID. With 40 foods the list
+  is about 1,600 tokens, and because it sits in the cached prefix a turn pays about a
+  tenth of that (cache read).
+- A lookup is not free: Claude stops, the app answers, and a second request re-sends the
+  conversation (mostly cached) and waits for a new reply. That is an extra call and a
+  few seconds per lookup.
+- So a small library stays cheaper as a cached list, and lookups pay off for a large
+  library and for data that is rarely needed (history, weight, activity).
+
+## Lookup tools
+
+- LT-01 The food-logging chat offers read-only lookup tools alongside
+  `propose_food_entries` and `request_app_action`. Their schemas are hand-written JSON.
+  - `search_my_foods(query)`: up to 10 saved foods matching a name, brand, alias, or
+    size, each with its ref, name, brand, size, serving, and calories, protein,
+    carbohydrate, and fat.
+  - `get_food_log(from, to)`: logged entries and per-day totals for up to 14 food days.
+  - `get_health_data(kinds, from, to)`: daily summaries (not raw samples) for up to 30
+    days of the kinds I have shared (HX-01).
+- LT-02 The app runs a lookup itself, without a review step, because it only reads. It
+  sends the result back in the same turn and Claude continues. A message allows up to 4
+  lookups; after that the app tells Claude to answer with what it has. While a lookup
+  runs, the status line names it ("Checking your saved foods…", "Reading your activity…").
+- LT-03 Lookup calls and their results are stored with the turn, append-only like other
+  content blocks, and replayed inside the 12-exchange window. A result is trimmed to
+  4,000 characters.
+- LT-04 Every request in a lookup loop writes its own usage row (purpose `chat`), so
+  Usage shows the real cost of lookups.
+
+## Saved-food context
+
+- LT-05 With 40 or fewer saved foods, keep the cached list in the system prompt (cheaper
+  than lookups), but each line uses a short stable ref (the first 8 characters of the
+  food ID) instead of the full ID. The app resolves the ref back to the food.
+- LT-06 With more than 40, send no list. Claude calls `search_my_foods` when a message
+  might mention a saved food. This replaces the local 40-match selection in MM-03.
+
+## Health context
+
+- HX-01 Sharing body and activity data is off by default. Settings > Health Connect gets
+  a **Body and activity** section with a switch per kind: weight, height, body fat,
+  steps, active calories burned, and exercise sessions. Turning one on requests that
+  Health Connect read permission. Turning it off stops lookups for that kind (the
+  permission itself is revoked in Health Connect).
+- HX-02 The app reads only when Claude calls `get_health_data`, only for kinds that are
+  on and granted, and only in the foreground. It sends per-day summaries: latest weight,
+  height and body fat, steps per day, active calories per day, and exercise minutes and
+  types per day.
+- HX-03 Health data enters Claude's context only as a lookup result in the turn that
+  asked for it. Ahaarly keeps no separate copy; the result stays in that chat's history
+  like any other message content, and so is included in backups of that chat.
+- HX-04 The privacy text lists each kind and why it is read. A Play release would need
+  the Health Connect declaration for each read permission.
+
+## About me and goals
+
+- HX-05 Settings gets an **About me** page, all optional: birth year, sex (for energy
+  estimates), goal (lose, maintain, or gain weight), daily calorie and protein targets,
+  and diet notes (such as vegetarian or no peanuts). It is stored on the device and
+  sent as a short block in the cached system prompt, so it costs almost nothing per
+  turn.
+
+## Planning
+
+- HX-06 For "what should I eat tomorrow?" or "how am I doing this week?", Claude may use
+  the lookups and answers in chat. A suggested plan is text only; nothing is logged or
+  written to Health Connect from a plan. Logging still goes through the review.
+
+## Release checks
+
+- With 10 and with 60 saved foods, mention a saved food and check the usage rows: one
+  call for 10 foods, one lookup round for 60, and the right food in the review.
+- Turn on weight and steps, ask "how active was I this week?", and check that only
+  those kinds were read and that turning them off stops the lookups.
