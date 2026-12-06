@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-06 Health Connect link, older history, water later
+
+- **Manage in Health Connect row.** Why: Settings told me to revoke permissions in Health
+  Connect but gave no way to get there.
+- **Older history is a separate, optional permission.** Why: without it Health Connect
+  limits reads to about 30 days before the first grant, so long-range questions (weight
+  since summer) see nothing. Keeping it a switch keeps the default request small.
+- **Water later, as hydration records.** Why: Health Connect stores water outside
+  `NutritionRecord`, so it needs its own write permission and review row; it is useful
+  but not urgent.
+
 ## 2026-12-06 Profile and Settings move to the chat menu footer (spec 16)
 
 - **Settings leaves the header for the menu footer, beside a small profile.** Why: I open

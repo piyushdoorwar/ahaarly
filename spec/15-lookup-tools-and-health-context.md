@@ -53,8 +53,9 @@ These requirements would govern the saved-food context in
 - HX-01 Sharing body and activity data is off by default. Settings > Health Connect gets
   a **Body and activity** section with a switch per kind: weight, height, body fat,
   steps, active calories burned, and exercise sessions. Turning one on requests that
-  Health Connect read permission. Turning it off stops lookups for that kind (the
-  permission itself is revoked in Health Connect).
+  Health Connect read permission. Turning it off stops lookups for that kind. The
+  permission itself is revoked in Health Connect, which **Manage in Health Connect**
+  opens (HC-18).
 - HX-02 The app reads only when Claude calls `get_health_data`, only for kinds that are
   on and granted, and only in the foreground. It sends per-day summaries: latest weight,
   height and body fat, steps per day, active calories per day, and exercise minutes and
@@ -62,7 +63,15 @@ These requirements would govern the saved-food context in
 - HX-03 Health data enters Claude's context only as a lookup result in the turn that
   asked for it. Ahaarly keeps no separate copy; the result stays in that chat's history
   like any other message content, and so is included in backups of that chat.
-- HX-04 The privacy text lists each kind and why it is read. A Play release would need
+- HX-07 **Body and activity** ends with an **Older history** switch, off by default.
+  Turning it on requests `android.permission.health.READ_HEALTH_DATA_HISTORY`, so reads
+  can reach records from before the default limit (about 30 days before access was first
+  granted). It covers the shared kinds and the selected-day nutrition reads (HC-13). The
+  switch is shown only when Health Connect reports the history-read feature as available.
+  Each lookup keeps its 30-day range limit (LT-01). With the switch off, a
+  `get_health_data` result whose range starts more than 30 days ago notes that older data
+  may be missing and that **Older history** in Settings allows it.
+- HX-04 The privacy text lists each kind, the history permission, and why each is read. A Play release would need
   the Health Connect declaration for each read permission.
 
 ## About me and goals

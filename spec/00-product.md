@@ -35,6 +35,7 @@ cloud sync, localisation (UI is English only).
 ## Later (designed not to block)
 
 - Backup to / sync with my Google Drive (BK-08).
+- Water logging as Health Connect hydration records (HC-L1).
 - Publishing on Google Play (RL-14..RL-17, UP-09). v1 is distributed from the site
   (spec 12), but nothing in v1 may rule Play out.
 

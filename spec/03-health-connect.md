@@ -5,7 +5,9 @@ Status: Approved
 ## Permissions
 
 - HC-01 The manifest declares `android.permission.health.WRITE_NUTRITION` and
-  `android.permission.health.READ_NUTRITION`. Nothing else. Both are requested together.
+  `android.permission.health.READ_NUTRITION`, requested together. The only other Health
+  Connect permissions are the optional body, activity, and history reads in spec 15
+  (HX-01, HX-07), each requested only when I turn it on.
 - HC-02 The app declares the permission-rationale entry points Health Connect requires:
   an activity handling `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE`, and on
   Android 14+ an `activity-alias` with `android.intent.action.VIEW_PERMISSION_USAGE` and
@@ -16,6 +18,10 @@ Status: Approved
   `sync_failed` with "Health Connect permission not granted" and a button to grant it.
 - HC-04 On launch the app checks `HealthConnectClient.getSdkStatus`; if unavailable it shows
   a plain message and disables sync (logging still works).
+- HC-18 When Health Connect is available, Settings > Health Connect has a **Manage in
+  Health Connect** row. It opens Health Connect's data and access screen for Ahaarly
+  (`HealthConnectClient.getHealthConnectManageDataIntent`), where I can review data and
+  revoke permissions. The row is shown whether or not permissions are granted.
 
 ## Writing
 
@@ -69,8 +75,16 @@ Status: Approved
 
 ## Not done
 
-- No background reads. No reading of any other data type. No history beyond what Health
-  Connect allows by default (about 30 days before access was first granted).
+- No background reads. No reading of data types other than those in HC-01 and spec 15.
+  History beyond what Health Connect allows by default (about 30 days before access was
+  first granted) only with the optional history permission (HX-07).
+
+## Later
+
+- HC-L1 Water: log drinks as Health Connect `HydrationRecord`s (`WRITE_HYDRATION`),
+  shown as their own row in the review table (CF-11) and synced like food entries. Water
+  is a separate record type, not a `NutritionRecord` nutrient, so it stays outside
+  `NutrientCatalog`. Needs its own spec section before it is built.
 
 ## Acceptance (M1 spike)
 

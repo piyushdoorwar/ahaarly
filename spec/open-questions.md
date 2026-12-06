@@ -12,6 +12,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Answer | Landed in |
 |---|---|---|
+| HC-Q1 | Add a link from Settings into Health Connect and an optional older-history read; water logging is in scope for later | 03 HC-18, HC-L1; 15 HX-07 |
 | PR-Q1 | Settings moves to the bottom of the chat menu beside a small profile (name and photo); the header keeps My Foods | 16 |
 | Q-13 | Weight, height, body fat, steps, active calories burned, exercise sessions; each off until turned on | 15 HX-01 |
 | Q-14 | About me asks for birth year and sex, both optional | 15 HX-05 |
