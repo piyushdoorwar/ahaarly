@@ -1,4 +1,4 @@
-package com.piyushdoorwar.thali.ui.home
+package com.piyushdoorwar.ahaarly.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,8 +11,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.piyushdoorwar.thali.core.time.DayBoundary
-import com.piyushdoorwar.thali.ui.theme.LocalThaliColors
+import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -20,7 +20,7 @@ import java.time.format.DateTimeFormatter
 /** M0 placeholder: proves the theme and the day boundary are wired. Replaced by the day screen. */
 @Composable
 fun HomeScreen() {
-    val colors = LocalThaliColors.current
+    val colors = LocalAhaarlyColors.current
     val today = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
     Column(
         modifier = Modifier
@@ -30,7 +30,7 @@ fun HomeScreen() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Thali", style = MaterialTheme.typography.titleLarge, color = colors.ink)
+        Text("Ahaarly", style = MaterialTheme.typography.titleLarge, color = colors.ink)
         Text(
             today.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
             style = MaterialTheme.typography.bodyLarge,

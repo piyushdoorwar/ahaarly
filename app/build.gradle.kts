@@ -5,40 +5,40 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// RL-02: version name from the release tag (CI sets THALI_VERSION from `v1.2.3`),
+// RL-02: version name from the release tag (CI sets AHAARLY_VERSION from `v1.2.3`),
 // version code = major*10000 + minor*100 + patch. Local builds are 0.0.0-dev / 1.
-val thaliVersion: String = System.getenv("THALI_VERSION") ?: "0.0.0-dev"
-val thaliVersionCode: Int = Regex("""^(\d+)\.(\d+)\.(\d+)$""").matchEntire(thaliVersion)
+val ahaarlyVersion: String = System.getenv("AHAARLY_VERSION") ?: "0.0.0-dev"
+val ahaarlyVersionCode: Int = Regex("""^(\d+)\.(\d+)\.(\d+)$""").matchEntire(ahaarlyVersion)
     ?.destructured?.let { (major, minor, patch) -> major.toInt() * 10000 + minor.toInt() * 100 + patch.toInt() }
     ?: 1
 
 // RL-04: release signing only from CI secrets, passed as environment variables.
-val signingEnv = listOf("THALI_KEYSTORE_FILE", "THALI_KEYSTORE_PASSWORD", "THALI_KEY_ALIAS", "THALI_KEY_PASSWORD")
+val signingEnv = listOf("AHAARLY_KEYSTORE_FILE", "AHAARLY_KEYSTORE_PASSWORD", "AHAARLY_KEY_ALIAS", "AHAARLY_KEY_PASSWORD")
     .associateWith { System.getenv(it) }
 val hasReleaseSigning = signingEnv.values.all { !it.isNullOrBlank() }
 
 android {
-    namespace = "com.piyushdoorwar.thali"
+    namespace = "com.piyushdoorwar.ahaarly"
     // Compose 1.13 needs compileSdk 37.1+; the newest stable platform is 37.2.
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "com.piyushdoorwar.thali"
+        applicationId = "com.piyushdoorwar.ahaarly"
         minSdk = 34
         targetSdk = 37
-        versionCode = thaliVersionCode
-        versionName = thaliVersion
+        versionCode = ahaarlyVersionCode
+        versionName = ahaarlyVersion
     }
 
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
-                storeFile = file(signingEnv.getValue("THALI_KEYSTORE_FILE")!!)
-                storePassword = signingEnv["THALI_KEYSTORE_PASSWORD"]
-                keyAlias = signingEnv["THALI_KEY_ALIAS"]
-                keyPassword = signingEnv["THALI_KEY_PASSWORD"]
+                storeFile = file(signingEnv.getValue("AHAARLY_KEYSTORE_FILE")!!)
+                storePassword = signingEnv["AHAARLY_KEYSTORE_PASSWORD"]
+                keyAlias = signingEnv["AHAARLY_KEY_ALIAS"]
+                keyPassword = signingEnv["AHAARLY_KEY_PASSWORD"]
             }
         }
     }

@@ -1,4 +1,4 @@
-package com.piyushdoorwar.thali.core.time
+package com.piyushdoorwar.ahaarly.core.time
 
 import java.time.LocalDate
 import java.time.LocalDateTime

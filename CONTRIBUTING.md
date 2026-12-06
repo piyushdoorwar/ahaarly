@@ -1,6 +1,6 @@
 # Contributing
 
-Thali is built spec-first. `spec/` is the source of truth; start with
+Ahaarly is built spec-first. `spec/` is the source of truth; start with
 [spec/README.md](spec/README.md).
 
 1. Describe the behaviour change as an edit to the relevant spec file, and commit it on

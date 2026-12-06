@@ -1,13 +1,13 @@
 # CLAUDE.md
 
-Guidance for working in the Thali codebase.
+Guidance for working in the Ahaarly codebase.
 
-## What Thali is
+## What Ahaarly is
 
 A personal, sideloaded Android app (single user, Play Store possible later) that logs food,
 with every nutrient Health Connect accepts, into Health Connect. One chat per day; Claude (the user's own API key) estimates what
 was eaten, the user edits a confirmation card, Confirm writes `NutritionRecord`s.
-Package `com.piyushdoorwar.thali`. The repo is public; user data never is.
+Package `com.piyushdoorwar.ahaarly`. The repo is public; user data never is.
 
 ## Spec-first (SDD): the hard rule
 

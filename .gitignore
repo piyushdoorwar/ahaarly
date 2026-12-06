@@ -26,4 +26,4 @@ __pycache__/
 *.pyc
 
 # Personal data never belongs here: backups, exports, screenshots of real logs
-thali-backup-*.json
+ahaarly-backup-*.json

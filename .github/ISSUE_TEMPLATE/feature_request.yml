@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thali is built spec-first: a change starts as an edit to the files in `spec/`. Describe the behaviour you want; it will be written into the spec before any code.
+        Ahaarly is built spec-first: a change starts as an edit to the files in `spec/`. Describe the behaviour you want; it will be written into the spec before any code.
   - type: textarea
     id: problem
     attributes:

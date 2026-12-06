@@ -1,4 +1,4 @@
-package com.piyushdoorwar.thali.ui.theme
+package com.piyushdoorwar.ahaarly.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 
 /** Colour tokens from DESIGN.md. Composables read these, never raw colours. */
 @Immutable
-data class ThaliColors(
+data class AhaarlyColors(
     val primary: Color,
     val onPrimary: Color,
     val primaryTint: Color,
@@ -22,7 +22,7 @@ data class ThaliColors(
     val warning: Color,
 )
 
-val LightThaliColors = ThaliColors(
+val LightAhaarlyColors = AhaarlyColors(
     primary = Color(0xFF0E7A43),
     onPrimary = Color(0xFFFFFFFF),
     primaryTint = Color(0xFFEEF7F1),
@@ -38,7 +38,7 @@ val LightThaliColors = ThaliColors(
     warning = Color(0xFFB26A00),
 )
 
-val DarkThaliColors = ThaliColors(
+val DarkAhaarlyColors = AhaarlyColors(
     primary = Color(0xFF15904F),
     onPrimary = Color(0xFFFFFFFF),
     primaryTint = Color(0xFF1B2A21),
@@ -54,4 +54,4 @@ val DarkThaliColors = ThaliColors(
     warning = Color(0xFFE3A443),
 )
 
-val LocalThaliColors = staticCompositionLocalOf { LightThaliColors }
+val LocalAhaarlyColors = staticCompositionLocalOf { LightAhaarlyColors }

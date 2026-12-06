@@ -25,7 +25,7 @@ PRIVATE_PATH = re.compile(
     r'|(^|/)(local|keystore)\.properties$'
     r'|(^|/)\.env'
     r'|\.(jks|keystore|p12|pem|apk|aab|log)$'
-    r'|(^|/)thali-backup-[^/]*\.json$'
+    r'|(^|/)ahaarly-backup-[^/]*\.json$'
 )
 MEDIA = ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.heic', '.mp4', '.mp3', '.pdf')
 SECRET = re.compile(

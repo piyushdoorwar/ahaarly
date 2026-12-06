@@ -1,4 +1,4 @@
-package com.piyushdoorwar.thali.ui.theme
+package com.piyushdoorwar.ahaarly.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,7 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 
 /** 8dp for buttons, cards, fields; 6dp for small elements (DESIGN.md). */
-val ThaliShapes = Shapes(
+val AhaarlyShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(6.dp),
     medium = RoundedCornerShape(8.dp),
@@ -21,8 +21,8 @@ val ThaliShapes = Shapes(
 
 /** Light and dark follow the system; dynamic colour is off. */
 @Composable
-fun ThaliTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val c = if (darkTheme) DarkThaliColors else LightThaliColors
+fun AhaarlyTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val c = if (darkTheme) DarkAhaarlyColors else LightAhaarlyColors
     val base = if (darkTheme) darkColorScheme() else lightColorScheme()
     val scheme = base.copy(
         primary = c.primary,
@@ -44,7 +44,7 @@ fun ThaliTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable 
         outlineVariant = c.border,
         error = c.danger,
     )
-    CompositionLocalProvider(LocalThaliColors provides c) {
-        MaterialTheme(colorScheme = scheme, typography = ThaliTypography, shapes = ThaliShapes, content = content)
+    CompositionLocalProvider(LocalAhaarlyColors provides c) {
+        MaterialTheme(colorScheme = scheme, typography = AhaarlyTypography, shapes = AhaarlyShapes, content = content)
     }
 }

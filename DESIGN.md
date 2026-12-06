@@ -1,6 +1,6 @@
 # DESIGN.md
 
-Thali's visual system, matching yamlet.piyushdoorwar.com. Calm, minimal, low-energy: lots
+Ahaarly's visual system, matching yamlet.piyushdoorwar.com. Calm, minimal, low-energy: lots
 of whitespace, subtle borders instead of shadows, one green accent. Light and dark follow
 the system setting; there is no in-app theme switch.
 
