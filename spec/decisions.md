@@ -9,6 +9,9 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - Save and Discard apply locally. The next message carries the resulting tool feedback
   (CL-08), so approving an entry does not require another network call. User image blocks
   replay from their retained JPEGs so retention can remove the image bytes completely.
+- The M1 test button came before the review flow. The chat build removes it so every
+  write starts from the approved values in the review (HC-12). The local message stores
+  whether it is awaiting a reply, so a retry reuses the user turn after an app restart.
 
 
 ## 2026-12-06 Read nutrition in v1 (HC-13..HC-17)

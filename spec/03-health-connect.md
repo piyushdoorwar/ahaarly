@@ -74,10 +74,13 @@ Status: Approved
 
 ## Acceptance (M1 spike)
 
-A debug button writes one hardcoded record ("Ahaarly test", 100 kcal, now, plus a few extra
+The M1 milestone build's test button writes one hardcoded record ("Ahaarly test", 100 kcal, now, plus a few extra
 nutrients such as sugar, sodium and vitamin C) with a fixed client record id. On my phone
 (Xiaomi 17, recent Android), pressing it twice shows one record in Health Connect's own data
 view (Settings > Health Connect > Data and access > Nutrition), with the extra nutrients.
 Then, in Samsung Health on the same phone (Settings > Health Connect, Nutrition read
 allowed), the food tracker is refreshed and checked for the record. The result, shown or
 not, is logged in `decisions.md`; it does not block M2 (R-01).
+
+The chat build removes that test button. To verify a write in the chat build, review and
+save an invented meal through CF-11, then check the resulting records in Health Connect.
