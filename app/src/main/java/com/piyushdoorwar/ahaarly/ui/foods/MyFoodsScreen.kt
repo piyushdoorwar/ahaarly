@@ -46,6 +46,7 @@ import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
+import com.piyushdoorwar.ahaarly.ui.components.DialogHeader
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
@@ -101,19 +102,24 @@ fun MyFoodsScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openChat: (FoodRefer
                         deleting = false
                         if (removed) selectedId = null else error = "Couldn't delete the food."
                     }
-                }) { Text("Delete") } },
+                }) { Text("Delete", color = colors.danger) } },
                 dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } })
             else -> Dialog(onDismissRequest = { selectedId = null }) {
                 Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f, fill = false).heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DialogHeader("Saved food", onClose = { selectedId = null }) {
+                            HeaderIcon(R.drawable.ic_edit, "Edit ${selected.food.label}") { edit = true }
+                            HeaderIcon(R.drawable.ic_delete, "Delete ${selected.food.label}", Modifier, tint = colors.danger) {
+                                deleting = true
+                            }
+                        }
+                        Column(Modifier.weight(1f, fill = false).heightIn(max = 440.dp).padding(horizontal = 8.dp)
+                            .verticalScroll(rememberScrollState())) {
                             FoodLabel(selected.food)
                         }
-                        TextButton(onClick = { edit = true }) { Text("Edit") }
-                        TextButton(onClick = { selectedId = null; openChat(selected) }) { Text("Update with AI") }
-                        Row {
-                            TextButton(onClick = { deleting = true }) { Text("Delete", color = colors.warning) }
-                            TextButton(onClick = { selectedId = null }) { Text("Close") }
+                        PrimaryButton({ selectedId = null; openChat(selected) }, Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                            Text("Update with AI")
                         }
                     }
                 }

@@ -247,7 +247,7 @@ private fun ChatHeader(today: LocalDate, onMenu: () -> Unit, onFoods: () -> Unit
         Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        HeaderIcon(R.drawable.ic_menu, "Chat menu", Modifier.align(Alignment.CenterStart), onMenu)
+        HeaderIcon(R.drawable.ic_menu, "Chat menu", Modifier.align(Alignment.CenterStart), onClick = onMenu)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Ahaarly", style = MaterialTheme.typography.titleLarge)
             Text(today.format(DateTimeFormatter.ofPattern("EEE, d MMM")), style = MaterialTheme.typography.labelSmall, color = colors.muted)

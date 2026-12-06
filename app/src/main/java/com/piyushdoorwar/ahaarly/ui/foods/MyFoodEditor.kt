@@ -27,6 +27,7 @@ import androidx.compose.ui.window.Dialog
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.ui.components.DialogHeader
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
@@ -58,9 +59,9 @@ fun MyFoodEditor(initial: MyFood, onDismiss: () -> Unit, onSave: (MyFood) -> Uni
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge)
-                Column(Modifier.weight(1f, fill = false).heightIn(max = 530.dp).verticalScroll(rememberScrollState()),
+            Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                DialogHeader(title, onDismiss)
+                Column(Modifier.weight(1f, fill = false).heightIn(max = 530.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (problems.isNotEmpty()) Text("Check: ${problems.joinToString(", ")}", color = colors.warning)
                     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Food name") }, singleLine = true)
@@ -83,9 +84,8 @@ fun MyFoodEditor(initial: MyFood, onDismiss: () -> Unit, onSave: (MyFood) -> Uni
                     }
                     TextButton(onClick = { more = !more }) { Text(if (more) "Show fewer fields" else "More nutrients") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(enabled = problems.isEmpty(), onClick = { onSave(food) }) { Text("Save") }
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                PrimaryButton(enabled = problems.isEmpty(), onClick = { onSave(food) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                    Text("Save")
                 }
             }
         }
