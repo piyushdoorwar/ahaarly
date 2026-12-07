@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Ahaarly is an Android app that logs food into Health Connect by chat. Describe or photograph a meal, Claude estimates every nutrient with your own API key, you review the table, then it is saved. No account, no backend."
+      content="Ahaarly is an Android app that logs food into Health Connect by chat. Describe or photograph a meal, Claude estimates every nutrient with your own API key, you review the table, then it is saved. Your food log stays on your phone."
     />
     <meta name="author" content="Piyush Doorwar" />
     <meta name="application-name" content="Ahaarly" />
@@ -98,7 +98,7 @@
               then is it saved to Health Connect, where your other health apps can see it.
             </p>
             <div class="actions">
-              <a class="btn btn-primary" data-download href="https://github.com/piyushdoorwar/ahaarly/releases">
+              <a class="btn btn-primary" data-download href="releases/">
                 <svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-download" /></svg>
                 <span class="btn-label">
                   <span>Download for Android</span>
@@ -111,8 +111,7 @@
               </a>
             </div>
             <ul class="checks">
-              <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg>No account</li>
-              <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg>No backend</li>
+              <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg>Local food log</li>
               <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg>No ads or analytics in the app</li>
               <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg>Your own key</li>
             </ul>
@@ -328,7 +327,7 @@
             <article class="card" data-reveal style="--d: 0.04s">
               <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-database" /></svg></div>
               <h3>Backup you hold</h3>
-              <p>Export chats, entries, my foods and summaries to one JSON file, and import it on a new phone. The API key is never included.</p>
+              <p>Export a JSON backup or connect Google Drive for automatic copies. Restore chats, entries and saved foods on a new phone. The API key stays on your device.</p>
             </article>
             <article class="card" data-reveal style="--d: 0.08s">
               <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-restart" /></svg></div>
@@ -346,8 +345,8 @@
             <span class="eyebrow">Privacy</span>
             <h2>Your food log lives on your phone.</h2>
             <p>
-              There is no Ahaarly server and no account. Data leaves the phone in exactly two
-              ways: to Anthropic when you send a message, and to Health Connect when you save.
+              Sign in with Google. Ahaarly uses its server for your account and barcode
+              lookups. You can choose to back up your food log to your own Google Drive.
             </p>
             <div class="actions" style="margin-top:24px">
               <a class="btn btn-secondary" href="privacy/">
@@ -360,17 +359,17 @@
             <div class="flow-item home">
               <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-android" /></svg></div>
               <h3>On your phone <small>stays here</small></h3>
-              <p>Daily chats, photos, entries, my foods, summaries and the usage log, in app-private storage. Android system backup is off.</p>
+              <p>Chats, photos, food and drink entries, saved foods and the usage log, in app-private storage. Android system backup is off.</p>
             </div>
             <div class="flow-item">
               <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-chat" /></svg></div>
               <h3>Anthropic <small>when you send a message</small></h3>
-              <p>That day's chat and photos, your habit summary and the relevant my foods, sent with your own key.</p>
+              <p>Recent chat messages and photos, your About me details and saved foods, sent with your own key.</p>
             </div>
             <div class="flow-item">
               <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-heart" /></svg></div>
               <h3>Health Connect <small>when you press Save</small></h3>
-              <p>Nutrition records you confirmed. Ahaarly writes them and never reads Health Connect data.</p>
+              <p>Ahaarly writes approved entries and can read nutrition, hydration and activity with your permission.</p>
             </div>
             <div class="flow-item">
               <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-globe" /></svg></div>
@@ -393,7 +392,7 @@
             <ol class="install-steps">
               <li data-reveal>
                 <h3>Download the APK on your phone</h3>
-                <p>Use the Download button on your Android phone. The file comes from the project's GitHub Releases.</p>
+                <p>Use the Download button on your Android phone to get the signed APK.</p>
               </li>
               <li data-reveal style="--d: 0.05s">
                 <h3>Allow the install</h3>
@@ -415,7 +414,7 @@
                   <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg><span>An Android phone on Android 14 or newer (Health Connect is built in).</span></li>
                   <li><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-check" /></svg><span>An Anthropic API key from <a href="https://console.anthropic.com/" rel="noreferrer">console.anthropic.com</a>. You pay Anthropic for what you use.</span></li>
                 </ul>
-                <a class="btn btn-primary" data-download href="https://github.com/piyushdoorwar/ahaarly/releases">
+                <a class="btn btn-primary" data-download href="releases/">
                   <svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-download" /></svg>
                   <span class="btn-label">
                     <span>Download for Android</span>
@@ -442,7 +441,7 @@
               <p>Free and open source. Bring your own Anthropic key.</p>
             </div>
             <div class="actions">
-              <a class="btn btn-primary" data-download href="https://github.com/piyushdoorwar/ahaarly/releases">
+              <a class="btn btn-primary" data-download href="releases/">
                 <svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-download" /></svg>
                 <span class="btn-label">
                   <span>Download for Android</span>

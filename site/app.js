@@ -17,7 +17,7 @@
   }
 
   // SU-03: every Download button points at the APK from latest.json. If the manifest is
-  // missing or empty (before the first release, or offline), the GitHub Releases link stays.
+  // missing or empty, the link in the page stays available.
   const base = document.documentElement.dataset.base || "";
   const downloads = document.querySelectorAll("[data-download]");
   if (downloads.length) {

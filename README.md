@@ -5,10 +5,11 @@ photograph what you ate, and Claude (with your own Anthropic API key) estimates 
 review and edit the estimate in a table, and only then is it written to Health Connect,
 where other health apps can read it.
 
-- One chat per day, text and photos
+- A daily chat with text and photos, plus conversations you can resume across days
 - Every nutrient Health Connect accepts, with an editable review before anything is saved
 - Remembers your regular foods and habits to make better estimates
-- No backend, no analytics; data stays on the phone except what you send to Claude
+- Google sign-in and packaged food lookup through the Ahaarly API
+- Local food logs with manual export and optional Google Drive backup
 
 Status: early development. The behaviour is specified in [spec/](spec/).
 
@@ -26,9 +27,9 @@ Pushing a tag `vMAJOR.MINOR.PATCH` on `main` builds a signed APK and AAB and att
 with `SHA256SUMS`, to a GitHub Release. The version name comes from the tag; the version
 code is `major*10000 + minor*100 + patch`.
 
-Signing uses four repository secrets: `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`,
-`AHAARLY_KEY_ALIAS`, `AHAARLY_KEY_PASSWORD`. Create the keystore and set them in one go
-(needs a JDK and a logged-in `gh`):
+Keep using the same Android signing key for updates. Signing uses four repository secrets: `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`,
+`AHAARLY_KEY_ALIAS`, `AHAARLY_KEY_PASSWORD`. For a first release, create the keystore and set
+the secrets together (needs a JDK and a logged-in `gh`):
 
 ```bash
 scripts/create_release_keystore.sh
@@ -43,6 +44,9 @@ Then release:
 ```bash
 git tag v0.0.1 && git push origin v0.0.1
 ```
+
+The website, API and APK mirror use the same origin after the AWS cutover.
+See [backend deployment and verification](backend/README.md) for the cutover order.
 
 ## Licence
 

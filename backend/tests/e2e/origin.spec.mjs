@@ -72,6 +72,16 @@ test("PB-08 / PB-09 / SU-03 / SU-04: home page hydrates download button, runs in
   expect(errors).toEqual([]);
 });
 
+test("SU-03: missing version manifest leaves a local release link", async ({ page, baseURL }) => {
+  guardExternalRequests(page, baseURL);
+  await page.route("**/latest.json", (route) => route.fulfill({ json: {} }));
+  await page.goto("/");
+  const download = page.locator("[data-download]").first();
+  await expect(download).toHaveAttribute("href", "releases/");
+  await download.click();
+  await expect(page).toHaveURL(new URL("/releases/", baseURL).href);
+});
+
 test("PB-08 / PB-09 / SU-02: releases page renders release notes, SHA-256 checksum, and omits GitHub link when html_url is null", async ({
   page,
   baseURL,
@@ -111,6 +121,9 @@ test("PB-08 / SU-02 / SU-04: privacy page, SEO/static assets, and beacon-free cu
   const privacyRes = await page.goto("/privacy/");
   expect(privacyRes?.status()).toBe(200);
   await expect(page.locator("h1")).toContainText("Where your data goes");
+  await expect(page.getByRole("heading", { name: "Google sign-in and your Ahaarly account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Barcode lookups" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Google Drive backup" })).toBeVisible();
   expect(errors).toEqual([]);
 
   beaconRequests.length = 0;

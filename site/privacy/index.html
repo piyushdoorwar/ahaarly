@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Ahaarly privacy policy. The app has no server, no account, no analytics and no ads; your food log stays on your phone. This website uses cookieless Cloudflare Web Analytics." />
+    <meta name="description" content="Ahaarly privacy policy. How Ahaarly handles Google sign-in, your local food log, barcode lookups, optional Drive backups, and Health Connect." />
     <meta name="author" content="Piyush Doorwar" />
     <meta name="application-name" content="Ahaarly" />
     <meta name="robots" content="index, follow" />
@@ -16,7 +16,7 @@
     <meta property="og:site_name" content="Ahaarly" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:title" content="Ahaarly privacy policy" />
-    <meta property="og:description" content="No server, no account, no analytics or ads in the app. What Ahaarly stores, what it sends, and to whom." />
+    <meta property="og:description" content="How Ahaarly handles your account, local food log, barcode lookups, and optional Google Drive backups." />
     <meta property="og:url" content="https://ahaarly.piyushdoorwar.com/privacy/" />
     <meta property="og:image" content="https://ahaarly.piyushdoorwar.com/assets/social-card.png" />
     <meta property="og:image:type" content="image/png" />
@@ -26,7 +26,7 @@
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Ahaarly privacy policy" />
-    <meta name="twitter:description" content="No server, no account, no analytics or ads in the app. What Ahaarly stores, what it sends, and to whom." />
+    <meta name="twitter:description" content="How Ahaarly handles your account, local food log, barcode lookups, and optional Google Drive backups." />
     <meta name="twitter:image" content="https://ahaarly.piyushdoorwar.com/assets/social-card.png" />
     <meta name="twitter:image:alt" content="Ahaarly, an Android app that logs food to Health Connect by chat" />
 
@@ -70,8 +70,8 @@
           <span class="eyebrow">Privacy policy</span>
           <h1>Where your data goes</h1>
           <p>
-            Ahaarly is a food logging app with no servers of its own, no account system, no
-            analytics and no ads. This page explains exactly what it stores and what it sends.
+            Ahaarly keeps your food log on your phone and asks for a verified Google account
+            to sign in. This policy covers the app and its download site.
           </p>
           <p class="updated">Last updated 7 December 2026</p>
         </div>
@@ -82,23 +82,56 @@
           <section class="prose-card callout">
             <h2><svg class="ic" aria-hidden="true"><use href="../assets/icons.svg#i-shield" /></svg>In short</h2>
             <ul>
-              <li>Your food and drink logs stay on your phone.</li>
+              <li>Your food and drink logs stay on your phone. You can opt in to backups in your own Google Drive.</li>
               <li>Text and photos you send go to Anthropic's API, with your own API key, so Claude can estimate nutrition.</li>
               <li>Nutrition you confirm is written to Health Connect on your phone.</li>
               <li>Once a day the app reads a small version file from this website to check for updates. You can turn this off.</li>
-              <li>The app has no analytics, no ads and no backend. This website counts visits with cookieless Cloudflare Web Analytics.</li>
+              <li>The app has no analytics or ads. This website counts visits with cookieless Cloudflare Web Analytics.</li>
             </ul>
           </section>
 
           <section class="prose-card">
             <h2><svg class="ic" aria-hidden="true"><use href="../assets/icons.svg#i-android" /></svg>Stored on your phone</h2>
             <p>Your daily chats, photos you add, the food and drink entries you confirm, your saved foods,
-            your profile and targets, and a log of API token usage. All of it lives in
+            a copy of your profile and targets, and a log of API token usage. These live in
             the app's private storage. Photos are deleted after 30 days by default (you can change
             this). Android system backup is turned off for the app; you can export a backup file
             yourself.</p>
             <p>Your Anthropic API key is encrypted with a key held in the Android Keystore. It is
             never logged, never put in backups and never sent anywhere except to Anthropic.</p>
+          </section>
+
+          <section class="prose-card">
+            <h2>Google sign-in and your Ahaarly account</h2>
+            <p>Google verifies your sign-in. Ahaarly's server on AWS stores your Google account
+            ID, email address, name and profile picture link. It also stores basic profile
+            details you choose to add, including birth year, sex, goals, daily targets and diet
+            notes. The server records which setup prompts you've seen, how often you've signed
+            in, and when you last used your account. It stores a hash of each session token.
+            This installation's food log is tied to the first verified account that signs in.
+            Signing out revokes the session when the app can reach the server.</p>
+            <p>Your chat history, food and drink logs, photos, Health Connect records and
+            Anthropic API key stay out of Ahaarly's server.</p>
+          </section>
+
+          <section class="prose-card">
+            <h2>Barcode lookups</h2>
+            <p>When the app needs to check the catalog, it sends the barcode and your Ahaarly
+            session token to the server. The server uses the code to check its catalog and, if
+            needed, asks Open Food Facts for the product. Ahaarly keeps aggregate lookup counts
+            without building a history of the products you look up.</p>
+          </section>
+
+          <section class="prose-card">
+            <h2>Google Drive backup</h2>
+            <p>If you connect Drive in Settings, the app can put copies of your local backup
+            file in the Ahaarly backups folder in your Drive. Copies can contain chats, logs,
+            saved foods, photos, profile details and settings. The app has permission to access
+            files it creates. Your backups are private to your Google account and have no
+            additional encryption from Ahaarly. Backup files exclude your Anthropic API key,
+            sign-in tokens and Health Connect records.</p>
+            <p>Disconnecting stops new backups. To remove existing copies, delete them from
+            Backup settings or directly in Drive.</p>
           </section>
 
           <section class="prose-card">
@@ -110,7 +143,7 @@
             phone: your food log for up to 14 days, and body and activity data you chose to share. Photos are resized and stripped of EXIF
             data, including location, before they are stored or sent. Anthropic's handling of that
             data is covered by your agreement with Anthropic and their privacy policy.</p>
-            <p>Your profile name and avatar stay on the device unless you export a backup.</p>
+            <p>The app keeps your profile name and avatar out of Claude requests.</p>
             <p>If you dictate, Android turns your speech into text. You can choose to use
             Android's online-capable speech service when on-device recognition is unavailable.
             Ahaarly sends the transcript when you send the message and stores it as text.</p>
@@ -140,7 +173,7 @@
             <p>About once a day the app downloads a small file from this website
             (<code>latest.json</code>) to see if a newer version exists. The request carries the app
             version and nothing about you. If you choose to update, the new version is downloaded
-            from GitHub Releases. You can turn the automatic check off in Settings.</p>
+            using the download link published in that file. You can turn the automatic check off in Settings.</p>
           </section>
 
           <section class="prose-card">
@@ -151,9 +184,10 @@
             totals. It does not use cookies or local storage, does not fingerprint you and does not
             track you across sites. See
             <a href="https://www.cloudflare.com/privacypolicy/" rel="noreferrer">Cloudflare's privacy policy</a>.</p>
-            <p>Fonts load from Google Fonts. The site is hosted on GitHub Pages, which keeps
-            standard server logs. The app never loads this script; its update check fetches only
-            <code>latest.json</code>.</p>
+            <p>Fonts load from Google Fonts. During the hosting transition, GitHub Pages
+            serves the website and GitHub Releases provides downloads. After the move, Cloudflare
+            routes website and download traffic to Ahaarly's server on AWS. The app never loads
+            the analytics script.</p>
           </section>
 
           <section class="prose-card">

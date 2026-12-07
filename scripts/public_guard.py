@@ -21,6 +21,11 @@ APPROVED_BINARY = {
     # Original DM Sans variable TTF from google/fonts, OFL in app/src/main/assets.
     'app/src/main/res/font/dm_sans.ttf': '8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d',
     # Site social card, rendered from site/assets/social-card.svg (invented content only).
+    'site/assets/social-card.png': '38af6fcafa8844540daf57ee1023b9c7dece955f2a8eface1e1e804357e3f737',
+}
+
+# The previous public social card remains valid in historical commits only.
+HISTORICAL_BINARY = {
     'site/assets/social-card.png': '0a9775ba13ecdd0af3f8b43f37b6d4da44542ea77415fef29a31c0a1badd3d00',
 }
 
@@ -51,12 +56,13 @@ def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT)
 
 
-def problems(path, data):
+def problems(path, data, history=False):
     reasons = []
     if PRIVATE_PATH.search(path):
         reasons.append('private or generated path')
     if path in APPROVED_BINARY:
-        if hashlib.sha256(data).hexdigest() != APPROVED_BINARY[path]:
+        digest = hashlib.sha256(data).hexdigest()
+        if digest != APPROVED_BINARY[path] and not (history and digest == HISTORICAL_BINARY.get(path)):
             reasons.append('approved binary changed: verify provenance, then update its checksum')
         return reasons
     if path.lower().endswith(MEDIA):
@@ -94,7 +100,7 @@ def main():
                     continue
                 seen.add((path, oid))
                 reasons = (['symlink or submodule'] if mode_ in (b'120000', b'160000')
-                           else problems(path, git('cat-file', 'blob', oid.decode())))
+                           else problems(path, git('cat-file', 'blob', oid.decode()), history=True))
                 if reasons:
                     failures.append((f'{rev[:8]}:{path}', reasons))
     else:

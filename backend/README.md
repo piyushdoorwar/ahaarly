@@ -2,8 +2,8 @@
 
 The [backend specification](../spec/18-packaged-food-backend.md) defines the API,
 database, and release cutover. The ASP.NET Core application serves the existing
-`site/` files at `/` and the public barcode API under `/api`. `GET /api/health`
-checks PostgreSQL readiness.
+`site/` files at `/` and the authenticated barcode API under `/api/v1`.
+The public `GET /api/health` endpoint checks PostgreSQL readiness.
 
 ## Local verification
 
@@ -56,19 +56,22 @@ For a destructive schema change, plan a reviewed database restore procedure firs
 
 ## Cloudflare and release cutover
 
-1. Import and compare the domain's DNS records before changing the GoDaddy
-   nameservers. Preserve email, DNS verification, and the other sites' records.
-2. Set up Cloudflare Tunnel on Lightsail to reach `http://127.0.0.1:8080`.
-   Configure Cloudflare Access on `/admin` and the Cloudflare-managed WAF rules
-   for the public hostname. Route the production hostname to the tunnel after
-   checking the site, health endpoint, and API on the origin. Use a temporary
-   hostname to verify the public Cloudflare route before changing the existing
-   site record. GoDaddy remains the registrar.
-3. While GitHub Releases are still public, publish a transition APK that accepts
-   same-domain `/downloads/` URLs. Allow existing installs to take that update.
-   After switching DNS, verify `/`, `/latest.json`, the signed APK, and an
-   in-app update with the original signing key. Keep the GitHub Pages fallback
-   until these checks pass. Repo visibility can then change independently.
+1. While GitHub Releases and Pages remain active, tag and publish a signed transition
+   APK from the updater-only change (`e78b8dc`) with the existing release key. It accepts
+   same-domain `/downloads/` URLs. Verify a device running the current release can install
+   it and keep its data. The build with mandatory sign-in should be offered after the
+   public API is reachable.
+2. Deploy the backend and test the origin through a temporary Cloudflare Tunnel hostname.
+   Verify readiness, manifests, the mirrored transition APK's size and SHA-256, and
+   Cloudflare Access on `/admin`. Restore a PostgreSQL backup into a separate database.
+3. Before changing the GoDaddy nameservers, import and compare the DNS records in
+   Cloudflare. Preserve email, domain verification and other sites' records. GoDaddy
+   remains the registrar. Route the production hostname to the tunnel at
+   `http://127.0.0.1:8080` and verify `/`, `/latest.json`, the APK, and `/api/health`.
+4. Verify Google sign-in on a phone running the new signed build, including a returning
+   account, then check barcode lookup, Drive backup/restore, and an in-app update from
+   the transition APK. Keep Pages and the transition APK available until these checks
+   pass. Repo visibility can then change independently.
 
 The Tunnel and public DNS setup use Cloudflare's controls. GitHub deploy jobs
 use OIDC and publish builds through AWS; keep production runtime credentials and

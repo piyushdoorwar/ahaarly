@@ -61,7 +61,7 @@ private fun PrivacyScreen(onOpenSite: () -> Unit) {
             "On your phone" to "Your chats, photos, food entries, saved foods, and profile are stored privately on the device. Android backup is off. Your profile name and avatar stay on the device unless you export a backup file.",
             "Sent to Anthropic" to "Text and photos you send, About me, and your saved foods go to Anthropic's API with your own API key, so Claude can estimate nutrition. Claude can also look up your food log and the body and activity data you share. The key is encrypted on the phone and never sent anywhere else.",
             "Dictation" to "Android turns speech into text. If on-device dictation is unavailable, you can choose a speech service that may process audio online. Ahaarly saves the text you send as a message.",
-            "Update check" to "About once a day the app reads a small version file from the Ahaarly website. No analytics, no ads, no backend.",
+            "Update check" to "About once a day the app reads a small version file from the Ahaarly website. You can turn off automatic checks. The app has no analytics or ads.",
         ).forEach { (title, body) ->
             Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
             Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.body)
