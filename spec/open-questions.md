@@ -14,6 +14,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 |---|---|---|
 | REL-Q1 | Keep direct Claude API calls with the user's own key. Hosted AI waits for payments. | [00 Product](00-product.md) |
 | GA-Q1 | Tie this installation's data to the first verified Google account. | [19 Google sign-in](19-google-auth.md), GA-08 |
+| GA-Q2 | Defer in-app deletion requests until before the Play release. Confirm the request, suspend access, then review, delete and respond manually. | [19 Google sign-in](19-google-auth.md), GA-L1..GA-L3 |
 | DH-Q1 | The dashboard reads steps, nutrition, and hydration from Health Connect, including meals and drinks logged in other apps. | [17 Dashboard and hydration](17-dashboard-and-hydration.md), DH-06 and DH-07 |
 
 ## Answered (2026-12-06)

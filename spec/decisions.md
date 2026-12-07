@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-07 Account deletion requests before Google Play
+
+- Add the request flow before a Google Play release. The first version confirms
+  the request in the app, records it for review, and suspends account access.
+  An operator deletes the account and sends a confirmation. Keep automation for
+  a later release.
+
 ## 2026-12-07 Release scope and local account ownership
 
 - Keep Claude API calls on the phone using the user's Anthropic key. Hosted AI waits

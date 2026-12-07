@@ -92,3 +92,23 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   backup for this installation. Show a message asking the user to sign in with the
   original account. Reinstalling or clearing app storage starts with a new local
   library. An explicitly selected manual backup can be restored as before. *(test)*
+
+## Account deletion request, before Google Play
+
+Status: Deferred for the sideload release. Required before publishing on Google Play.
+
+- GA-L1 Add **Request account deletion** in Settings. Explain that Ahaarly will
+  suspend access while the request is reviewed. Explain that local data and files
+  in the user's Drive remain under their control. Ask for confirmation before
+  submitting the request.
+- GA-L2 Verify the session, create a pending request in PostgreSQL and suspend the
+  account in the same transaction. Revoke its active sessions. Keep one open request
+  per account so a retry cannot create a duplicate. Return a receipt with the
+  request reference and show it before returning to the sign-in screen. A failed
+  submission shows how to retry. A subsequent sign-in for a pending request explains
+  that access is suspended during review. *(test)*
+- GA-L3 An operator reviews pending requests, deletes the Ahaarly account and
+  its server-stored profile and session data, and sends a confirmation to the
+  verified account email. The request records when review and deletion happened.
+  Set the retention and cleanup rules for request records before implementation.
+  Automated review and deletion can follow later.
