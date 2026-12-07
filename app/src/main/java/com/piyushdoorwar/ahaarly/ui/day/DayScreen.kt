@@ -87,6 +87,7 @@ fun DayScreen(
     updates: UpdateViewModel,
     openSettings: () -> Unit,
     openProfile: () -> Unit,
+    requestNutritionPermission: () -> Unit,
     openAiSetup: () -> Unit,
     openFoods: () -> Unit,
     openFoodLog: () -> Unit,
@@ -95,6 +96,7 @@ fun DayScreen(
     needsApiKey: Boolean,
     profileName: String,
     profilePhoto: java.io.File?,
+    healthAvailable: Boolean,
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
@@ -141,6 +143,9 @@ fun DayScreen(
     }) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             ChatHeader(subtitle, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods)
+            if (!healthAvailable) Text("Health Connect is unavailable. Food logs stay on this device.",
+                modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             UpdateBanner(
                 state = updateState,
                 onUpdate = updates::update,
@@ -222,7 +227,8 @@ fun DayScreen(
                             onDiscard = { vm.discard(message.id) },
                         )
                         if (saved.isNotEmpty()) SavedProposal(
-                            saved, enabled = !action.busy, retry = { vm.retrySync(saved) }, openSettings = openSettings,
+                            saved, enabled = !action.busy, retry = { vm.retrySync(saved) },
+                            requestNutritionPermission = requestNutritionPermission,
                         )
                         messageActions.forEach { row ->
                             ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy)

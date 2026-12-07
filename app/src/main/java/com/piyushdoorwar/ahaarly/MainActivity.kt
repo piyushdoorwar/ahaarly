@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -10,7 +11,14 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -19,6 +27,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.DefaultNavTransitions
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.ui.day.DayScreen
 import com.piyushdoorwar.ahaarly.ui.day.DayViewModel
 import com.piyushdoorwar.ahaarly.ui.day.FoodLogScreen
@@ -68,6 +77,31 @@ class MainActivity : ComponentActivity() {
                     return@AhaarlyTheme
                 }
                 val nav = rememberNavController()
+                val preferences by settings.settings.collectAsStateWithLifecycle()
+                val healthAvailable = settings.gateway.availability() == HealthConnectGateway.Availability.AVAILABLE
+                var askForNutrition by rememberSaveable { mutableStateOf(false) }
+                val permissionLauncher = rememberLauncherForActivityResult(settings.gateway.permissionContract()) {
+                    settings.refreshPermissions()
+                }
+                LaunchedEffect(preferences?.nutritionPromptSeen) {
+                    if (preferences?.nutritionPromptSeen == false) {
+                        if (settings.offerNutritionPermission()) askForNutrition = true
+                        else if (healthAvailable) settings.markNutritionPromptSeen()
+                    }
+                }
+                val closeNutritionPrompt = {
+                    askForNutrition = false
+                    settings.markNutritionPromptSeen()
+                }
+                if (askForNutrition && healthAvailable) {
+                    AlertDialog(onDismissRequest = closeNutritionPrompt, title = { Text("Connect nutrition") },
+                        text = { Text("Ahaarly uses Health Connect to save the food entries you approve and verify that they synced.") },
+                        confirmButton = { TextButton(onClick = {
+                            closeNutritionPrompt()
+                            permissionLauncher.launch(settings.gateway.permissions)
+                        }) { Text("Continue") } },
+                        dismissButton = { TextButton(onClick = closeNutritionPrompt) { Text("Not now") } })
+                }
                 NavHost(
                     nav,
                     startDestination = "day",
@@ -82,12 +116,12 @@ class MainActivity : ComponentActivity() {
                     },
                 ) {
                     composable("day") {
-                        val preferences by settings.settings.collectAsStateWithLifecycle()
                         val key by settings.key.collectAsStateWithLifecycle()
                         DayScreen(
                             day, updates,
                             openSettings = { nav.navigate("settings") },
                             openProfile = { nav.navigate("profile") },
+                            requestNutritionPermission = { askForNutrition = true },
                             openAiSetup = { nav.navigate("ai_setup") },
                             openFoods = { nav.navigate("my_foods") },
                             openFoodLog = { nav.navigate("food_log") },
@@ -96,9 +130,12 @@ class MainActivity : ComponentActivity() {
                             needsApiKey = !key.busy && key.ending == null,
                             profileName = preferences?.profileName.orEmpty(),
                             profilePhoto = preferences?.profilePhoto?.let(settings::profilePhoto),
+                            healthAvailable = healthAvailable,
                         )
                     }
-                    composable("food_log") { FoodLogScreen(day) { nav.popBackStack() } }
+                    composable("food_log") {
+                        FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true }) { nav.popBackStack() }
+                    }
                     composable("my_foods") {
                         MyFoodsScreen(foods, { nav.popBackStack() }) { ref ->
                             foods.start(ref)

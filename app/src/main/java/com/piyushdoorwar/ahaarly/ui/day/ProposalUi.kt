@@ -225,7 +225,7 @@ fun ReviewSheet(
 }
 
 @Composable
-fun SavedProposal(rows: List<FoodEntry>, enabled: Boolean, retry: () -> Unit, openSettings: () -> Unit) {
+fun SavedProposal(rows: List<FoodEntry>, enabled: Boolean, retry: () -> Unit, requestNutritionPermission: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     val failure = rows.firstNotNullOfOrNull(FoodEntry::sync_error)
     val synced = rows.all { it.status == "synced" }
@@ -248,7 +248,7 @@ fun SavedProposal(rows: List<FoodEntry>, enabled: Boolean, retry: () -> Unit, op
         if (!synced) Row {
             TextButton(enabled = enabled, onClick = retry) { Text("Retry sync") }
             if (failure == "Health Connect permission not granted") {
-                TextButton(enabled = enabled, onClick = openSettings) { Text("Open Settings") }
+                TextButton(enabled = enabled, onClick = requestNutritionPermission) { Text("Allow Health Connect") }
             }
         }
     }

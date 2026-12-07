@@ -2,13 +2,16 @@ package com.piyushdoorwar.ahaarly.data.db
 
 import com.piyushdoorwar.ahaarly.core.model.NutritionRules
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
 import java.time.LocalDate
+import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 
-class EntrySyncRepository(private val dao: DayDao, private val gateway: HealthConnectGateway) {
+class EntrySyncRepository(private val dao: DayDao, private val gateway: HealthConnectGateway, private val settings: SettingsStore) {
     suspend fun approve(
         reviewed: List<FoodEntry>,
         zone: ZoneId,
@@ -44,6 +47,11 @@ class EntrySyncRepository(private val dao: DayDao, private val gateway: HealthCo
         val pending = current.copy(status = "pending_delete", sync_error = null)
         dao.updateEntries(listOf(pending))
         return try {
+            if (gateway.availability() != HealthConnectGateway.Availability.AVAILABLE) {
+                val reason = "Health Connect is unavailable"
+                dao.updateEntries(listOf(pending.copy(sync_error = reason)))
+                return reason
+            }
             if (!gateway.hasWritePermission()) throw SecurityException()
             gateway.delete(pending.id)
             dao.finishDelete(pending.id)
@@ -58,8 +66,10 @@ class EntrySyncRepository(private val dao: DayDao, private val gateway: HealthCo
     }
 
     suspend fun retry(day: LocalDate, zone: ZoneId, canRead: (LocalDate) -> Boolean) {
-        val pending = dao.entries(day.toString()).filter { it.status in setOf("confirmed", "sync_failed") }
+        val rows = dao.entries(day.toString())
+        val pending = rows.filter { it.status in setOf("confirmed", "sync_failed") }
         if (pending.isNotEmpty()) sync(pending, zone, canRead)
+        rows.filter { it.status == "pending_delete" }.forEach { delete(it) }
     }
 
     private suspend fun sync(
@@ -69,14 +79,20 @@ class EntrySyncRepository(private val dao: DayDao, private val gateway: HealthCo
     ) {
         val items = entries.map(FoodEntry::foodItem)
         val now = System.currentTimeMillis()
+        if (gateway.availability() != HealthConnectGateway.Availability.AVAILABLE) {
+            dao.updateEntries(entries.map { it.failed("Health Connect is unavailable") })
+            return
+        }
         val updated = try {
             val grants = gateway.grantedPermissions()
             if (gateway.writePermission !in grants) {
                 entries.map { it.failed("Health Connect permission not granted") }
             } else {
                 val ids = gateway.write(items)
+                val today = DayBoundary.dayOf(Instant.ofEpochMilli(now), zone)
+                val limit = gateway.historyLimit(settings.values.first().olderHistory, grants, today)
                 val days = if (gateway.readPermission in grants) entries.map { LocalDate.parse(it.date) }
-                    .distinct().filter(canRead) else emptyList()
+                    .distinct().filter { (limit == null || it >= limit) && canRead(it) } else emptyList()
                 val records = days.flatMap { day ->
                     if (!canRead(day)) return@flatMap emptyList()
                     gateway.readRange(

@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.claudeError
+import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -48,6 +49,19 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 _permissions.value = emptySet()
             }
         }
+    }
+
+    suspend fun offerNutritionPermission(): Boolean = try {
+        gateway.availability() == HealthConnectGateway.Availability.AVAILABLE &&
+            gateway.writePermission !in gateway.grantedPermissions()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
+    fun markNutritionPromptSeen() {
+        viewModelScope.launch { container.settings.markNutritionPromptSeen() }
     }
 
     fun saveKey(text: String) = runKeyAction {

@@ -33,6 +33,7 @@ data class Settings(
     val olderHistory: Boolean = false,
     val profileName: String = "",
     val profilePhoto: String? = null,
+    val nutritionPromptSeen: Boolean = false,
 ) {
     val chatModel get() = resolve(chatSelection, "sonnet", "claude-sonnet-5-5")
     val summaryModel get() = resolve(summarySelection, "haiku", "claude-haiku-5-5")
@@ -58,6 +59,7 @@ class SettingsStore(private val context: Context) {
     private val history = booleanPreferencesKey("older_health_history")
     private val profileName = stringPreferencesKey("profile_name")
     private val profilePhoto = stringPreferencesKey("profile_photo")
+    private val nutritionPromptSeen = booleanPreferencesKey("nutrition_prompt_seen")
 
     val values = context.settingsStore.data.map {
         Settings(
@@ -72,6 +74,7 @@ class SettingsStore(private val context: Context) {
             olderHistory = it[history] ?: false,
             profileName = it[profileName].orEmpty(),
             profilePhoto = it[profilePhoto],
+            nutritionPromptSeen = it[nutritionPromptSeen] ?: false,
         )
     }
 
@@ -93,6 +96,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setEffort(value: String) = context.settingsStore.edit { it[effort] = value }
     suspend fun setPhotoDays(value: Int) = context.settingsStore.edit { it[photoDays] = value }
     suspend fun setOlderHistory(on: Boolean) = context.settingsStore.edit { it[history] = on }
+    suspend fun markNutritionPromptSeen() = context.settingsStore.edit { it[nutritionPromptSeen] = true }
     suspend fun saveProfile(name: String, about: AboutMe) = context.settingsStore.edit {
         it[profileName] = name
         it[aboutMe] = Json.encodeToString(about)

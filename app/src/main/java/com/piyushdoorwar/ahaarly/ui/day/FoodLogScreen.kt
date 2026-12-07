@@ -50,7 +50,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun FoodLogScreen(vm: DayViewModel, onBack: () -> Unit) {
+fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, onBack: () -> Unit) {
     val today by vm.today.collectAsStateWithLifecycle()
     var date by rememberSaveable { mutableStateOf(today.toString()) }
     val day = LocalDate.parse(date)
@@ -92,6 +92,9 @@ fun FoodLogScreen(vm: DayViewModel, onBack: () -> Unit) {
                         val time = Instant.ofEpochMilli(entry.eaten_at).atOffset(ZoneOffset.ofTotalSeconds(entry.eaten_at_offset))
                         Text(time.format(clock), color = colors.muted)
                         entry.sync_error?.let { Text(it, color = colors.warning) }
+                        if (entry.sync_error == "Health Connect permission not granted") {
+                            TextButton(enabled = !action.busy, onClick = requestNutritionPermission) { Text("Allow Health Connect") }
+                        }
                         logIssues[entry.id]?.let {
                             Text(it, color = colors.warning)
                             TextButton(enabled = !action.busy, onClick = { review = entry to entry }) { Text("Review and re-save") }
@@ -111,6 +114,9 @@ fun FoodLogScreen(vm: DayViewModel, onBack: () -> Unit) {
             items(rows.filter { it.status == "pending_delete" }, key = { it.id }) { pending ->
                 Text("${pending.summary()} · Removal pending", color = colors.warning)
                 pending.sync_error?.let { Text(it, color = colors.muted) }
+                if (pending.sync_error == "Health Connect permission not granted") {
+                    TextButton(enabled = !action.busy, onClick = requestNutritionPermission) { Text("Allow Health Connect") }
+                }
                 TextButton(enabled = !action.busy, onClick = { vm.removeLogged(pending) }) { Text("Retry removal") }
             }
             if (others.isNotEmpty()) item {
