@@ -51,6 +51,7 @@ data class FoodSession(
     val turns: List<FoodTurn> = emptyList(),
     val food: MyFood = MyFood(),
     val hasProposal: Boolean = false,
+    val labelPhotoRequested: Boolean = false,
     val awaiting: Boolean = false,
     val action: ChatAction = ChatAction(),
 )
@@ -58,16 +59,21 @@ data class FoodSession(
 class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val container = (app as AhaarlyApp).container
     private val dao = container.database.dayDao()
-    private val repository = MyFoodRepository(dao)
+    private val repository = MyFoodRepository(container.database)
     val foods = repository.foods
     private val _session = MutableStateFlow(FoodSession())
     val session = _session.asStateFlow()
     private var job: Job? = null
 
-    fun start(food: FoodReference? = null) {
+    fun start(food: FoodReference? = null, seed: MyFood? = null, labelPhoto: Boolean = false) {
         end()
-        _session.value = FoodSession(foodId = food?.id, food = food?.food ?: MyFood(), hasProposal = food != null)
+        _session.value = FoodSession(
+            foodId = food?.id, food = seed ?: food?.food ?: MyFood(),
+            hasProposal = food != null || seed != null, labelPhotoRequested = labelPhoto,
+        )
     }
+
+    fun clearLabelPhotoRequest() = update { it.copy(labelPhotoRequested = false) }
 
     fun end() {
         job?.cancel()
@@ -164,7 +170,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     } }
                 val original = before.draft
                 val text = RequestPlan.textBlocks(
-                    "Current editable draft:\n${Json.encodeToString(before.food)}", original.text.trim(),
+                    "Current editable draft:\n${Json.encodeToString(before.food.copy(barcode = null))}", original.text.trim(),
                 )
                 val turn = FoodTurn(System.currentTimeMillis(), true, original.text.trim(),
                     JsonArray(prefix + text), original.photos)
@@ -206,7 +212,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val text = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "text" }
                 .mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("\n\n")
             update { state -> state.copy(
-                food = proposed ?: state.food, hasProposal = state.hasProposal || proposed != null,
+                food = proposed?.copy(barcode = state.food.barcode) ?: state.food, hasProposal = state.hasProposal || proposed != null,
                 turns = state.turns + FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
                 awaiting = false, action = ChatAction(),
             ) }

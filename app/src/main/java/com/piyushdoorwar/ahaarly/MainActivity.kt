@@ -168,6 +168,7 @@ class MainActivity : ComponentActivity() {
                             profilePhoto = preferences?.profilePhoto?.let(settings::profilePhoto),
                             healthAvailable = healthAvailable,
                             hydrationSync = preferences?.hydrationSync == true,
+                            onUnauthorized = auth::rejectSession,
                         )
                     }
                     composable("food_log") {
@@ -185,8 +186,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     composable("my_foods") {
-                        MyFoodsScreen(foods, { nav.popBackStack() }) { ref ->
-                            foods.start(ref)
+                        MyFoodsScreen(foods, { nav.popBackStack() }, auth::rejectSession) { ref, seed, labelPhoto ->
+                            foods.start(ref, seed, labelPhoto)
                             nav.navigate("food_editor_chat")
                         }
                     }

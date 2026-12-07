@@ -212,7 +212,9 @@ internal class BackupRepository(
                 throw InvalidBackup("The backup contains an invalid food entry.")
             }
         }
-        if (data.foods.any { Json.decodeFromString<MyFood>(it.data).issues().isNotEmpty() }) {
+        val foods = data.foods.map { Json.decodeFromString<MyFood>(it.data) }
+        val barcodes = foods.mapNotNull(MyFood::barcode)
+        if (barcodes.size != barcodes.toSet().size || foods.any { it.issues().isNotEmpty() }) {
             throw InvalidBackup("The backup contains an invalid saved food.")
         }
         data.images.forEach { (path, file) ->

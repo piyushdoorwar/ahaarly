@@ -32,7 +32,10 @@ import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 @Composable
-fun MyFoodEditor(initial: MyFood, onDismiss: () -> Unit, onSave: (MyFood) -> Unit, title: String = "Save to My Foods") {
+fun MyFoodEditor(
+    initial: MyFood, onDismiss: () -> Unit, onSave: (MyFood) -> Unit, title: String = "Save to My Foods",
+    onBarcode: (() -> Unit)? = null, catalogNote: String? = null, onEstimate: (() -> Unit)? = null,
+) {
     var name by remember(initial) { mutableStateOf(initial.name.orEmpty()) }
     var brand by remember(initial) { mutableStateOf(initial.brand.orEmpty()) }
     var size by remember(initial) { mutableStateOf(initial.size.orEmpty()) }
@@ -47,7 +50,7 @@ fun MyFoodEditor(initial: MyFood, onDismiss: () -> Unit, onSave: (MyFood) -> Uni
     } }
     val food = MyFood(name.optional(), brand.optional(), size.optional(), aliases.split(',').mapNotNull { it.optional() }.distinct(),
         portion.number(), unit.optional(), equivalent.number(), equivalentUnit.optional(),
-        values.mapNotNull { (key, raw) -> raw.number()?.let { key to it } }.toMap())
+        values.mapNotNull { (key, raw) -> raw.number()?.let { key to it } }.toMap(), initial.barcode)
     val invalid = values.filter { (key, raw) ->
         raw.isNotBlank() && raw.number()?.let { value -> NutrientCatalog[key]?.let { value in 0.0..it.max } } != true
     }
@@ -63,6 +66,10 @@ fun MyFoodEditor(initial: MyFood, onDismiss: () -> Unit, onSave: (MyFood) -> Uni
                 DialogHeader(title, onDismiss)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 530.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    catalogNote?.let { Text(it, color = colors.muted) }
+                    initial.barcode?.let { Text("Barcode $it", color = colors.muted) }
+                    if (onBarcode != null) TextButton(onClick = onBarcode) { Text("Scan barcode") }
+                    if (onEstimate != null) TextButton(onClick = onEstimate) { Text("Estimate from label photo with AI") }
                     if (problems.isNotEmpty()) Text("Check: ${problems.joinToString(", ")}", color = colors.warning)
                     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Food name") }, singleLine = true)
                     OutlinedTextField(brand, { brand = it }, Modifier.fillMaxWidth(), label = { Text("Brand") }, singleLine = true)
@@ -80,7 +87,9 @@ fun MyFoodEditor(initial: MyFood, onDismiss: () -> Unit, onSave: (MyFood) -> Uni
                     fields.forEach { nutrient ->
                         OutlinedTextField(values[nutrient.key].orEmpty(), { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
                             label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, keyboardOptions = decimals,
-                            singleLine = true, isError = nutrient.key in invalid)
+                            isError = nutrient.key in invalid || (catalogNote != null &&
+                                nutrient in NutrientCatalog.required && nutrient.key !in food.nutrients),
+                            singleLine = true)
                     }
                     TextButton(onClick = { more = !more }) { Text(if (more) "Show fewer fields" else "More nutrients") }
                 }

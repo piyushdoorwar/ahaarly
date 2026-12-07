@@ -44,7 +44,7 @@ class DayChatRepository(
     health: HealthConnectGateway,
 ) {
     private val dao = db.dayDao()
-    private val foods = MyFoodRepository(dao)
+    private val foods = MyFoodRepository(db)
     private val actions = ChatActions(dao)
     private val lookups = ChatLookups(dao, health)
 

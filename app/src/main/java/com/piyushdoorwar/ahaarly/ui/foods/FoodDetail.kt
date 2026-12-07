@@ -19,6 +19,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun FoodDetailPage(
     ref: FoodReference, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onUpdate: () -> Unit,
+    barcodeMatch: Boolean = false, onRecheck: (() -> Unit)? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     val food = ref.food
@@ -65,6 +67,8 @@ internal fun FoodDetailPage(
                 if (food.aliases.isNotEmpty()) Text("Also called ${food.aliases.joinToString(", ")}",
                     style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             }
+            if (barcodeMatch) Text("This barcode is already in My Foods.", color = colors.muted)
+            if (onRecheck != null) TextButton(onClick = onRecheck) { Text("Re-check catalog") }
             MacroSplit(food)
             NutritionFactsLabel(food)
         }

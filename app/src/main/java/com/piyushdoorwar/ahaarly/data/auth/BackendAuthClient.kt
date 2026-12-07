@@ -6,6 +6,8 @@ import com.piyushdoorwar.ahaarly.core.auth.AuthUrls
 import com.piyushdoorwar.ahaarly.core.auth.GoogleSignInResult
 import com.piyushdoorwar.ahaarly.core.auth.RemoteUserSummary
 import com.piyushdoorwar.ahaarly.core.auth.UpdateProfilePayload
+import com.piyushdoorwar.ahaarly.core.barcode.BarcodeProduct
+import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -51,6 +53,12 @@ class BackendAuthClient(
                 jsonBody = AuthCodec.encodeProfileUpdate(update),
             )
             AuthCodec.decodeUserSummary(response)
+        }
+
+    internal suspend fun lookupBarcode(code: String, sessionToken: String): BarcodeProduct =
+        withContext(Dispatchers.IO) {
+            require(canonicalBarcode(code) == code)
+            BarcodeProduct.decode(request("GET", "/api/v1/products/$code", sessionToken, null), code)
         }
 
     suspend fun logout(sessionToken: String) = withContext(Dispatchers.IO) {

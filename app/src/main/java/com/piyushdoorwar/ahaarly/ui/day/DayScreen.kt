@@ -69,6 +69,10 @@ import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeLookup
+import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
+import com.piyushdoorwar.ahaarly.ui.barcode.PackagedPortion
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
@@ -105,9 +109,15 @@ fun DayScreen(
     profilePhoto: java.io.File?,
     healthAvailable: Boolean,
     hydrationSync: Boolean,
+    onUnauthorized: (Int, String) -> Unit,
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
+    var barcodeOpen by remember(chat.id) { mutableStateOf(false) }
+    var labelPhoto by remember(chat.id) { mutableStateOf(false) }
+    var barcodeMatch by remember(chat.id) { mutableStateOf<BarcodeMatch?>(null) }
+    var barcodeReview by remember(chat.id) { mutableStateOf<Pair<FoodEntry, MyFood?>?>(null) }
+    var editBarcodeEntry by remember(chat.id) { mutableStateOf(false) }
     LifecycleResumeEffect(today) {
         vm.showDay(today)
         onPauseOrDispose { vm.hideDay(today) }
@@ -271,7 +281,42 @@ fun DayScreen(
             ChatComposer(
                 draft = draft, enabled = !action.busy && !awaiting, vm = vm, draftId = chat.id,
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),
+                onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
+                onLabelPhotoRequested = { labelPhoto = false },
             )
+        }
+    }
+    if (barcodeOpen) BarcodeLookup(
+        onDismiss = { barcodeOpen = false },
+        onMatch = { barcodeOpen = false; barcodeMatch = it },
+        onCamera = { barcodeOpen = false; labelPhoto = true },
+        onUnauthorized = onUnauthorized,
+    )
+    barcodeMatch?.let { product ->
+        PackagedPortion(product, chat.daily ?: today, today,
+            onDismiss = { barcodeMatch = null },
+            onCamera = { barcodeMatch = null; labelPhoto = true },
+            onReview = { match, amount, date, time, meal, save ->
+                val unit = match.food.unit.orEmpty()
+                val entry = vm.manualEntry(match.food, match.savedId, date, amount, unit, meal, time)
+                if (entry != null) {
+                    barcodeMatch = null
+                    barcodeReview = entry to match.food.takeIf { save }
+                }
+            },
+        )
+    }
+    barcodeReview?.let { (entry, saveFood) ->
+        if (editBarcodeEntry) {
+            FoodEditor(entry, onDismiss = { editBarcodeEntry = false }, onSave = {
+                barcodeReview = it to saveFood
+                editBarcodeEntry = false
+            })
+        } else {
+            ReviewSheet(listOf(entry), onDismiss = { barcodeReview = null },
+                onEdit = { editBarcodeEntry = true },
+                onApprove = { barcodeReview = null; vm.approveManual(entry, saveFood) },
+                enabled = !action.busy)
         }
     }
     if (reviewRows.isNotEmpty() || reviewDrinks.isNotEmpty()) ReviewSheet(
@@ -383,7 +428,9 @@ internal fun FoodDatePicker(day: LocalDate, today: LocalDate, enabled: Boolean, 
 private fun pickerDay(utc: Long): LocalDate = Instant.ofEpochMilli(utc).atOffset(ZoneOffset.UTC).toLocalDate()
 
 @Composable
-private fun ConversationPrompt(needsApiKey: Boolean, openAiSetup: () -> Unit, modifier: Modifier = Modifier, freshDaily: Boolean = false) {
+private fun ConversationPrompt(
+    needsApiKey: Boolean, openAiSetup: () -> Unit, modifier: Modifier = Modifier, freshDaily: Boolean = false,
+) {
     val colors = LocalAhaarlyColors.current
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(

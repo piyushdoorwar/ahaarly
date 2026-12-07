@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.core.model
 
+import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import java.text.Normalizer
 import java.util.Locale
 import kotlinx.serialization.Serializable
@@ -15,9 +16,11 @@ data class MyFood(
     val equivalent_amount: Double? = null,
     val equivalent_unit: String? = null,
     val nutrients: Map<String, Double> = emptyMap(),
+    val barcode: String? = null,
 ) {
     fun issues(): List<String> = buildList {
         if (name.isNullOrBlank()) add("Name")
+        if (barcode != null && canonicalBarcode(barcode) != barcode) add("Barcode")
         if (!portion.positive() || unit.isNullOrBlank()) add("Reference portion")
         if (equivalent_unit != null || equivalent_amount != null) {
             if (!equivalent_amount.positive() || measure(equivalent_unit).group !in setOf("mass", "volume")) {

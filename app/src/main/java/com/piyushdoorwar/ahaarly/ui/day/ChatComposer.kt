@@ -37,6 +37,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +64,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ChatComposer(
     draft: ChatDraft, enabled: Boolean, vm: DraftActions, draftId: String, modifier: Modifier = Modifier,
+    onBarcode: (() -> Unit)? = null, requestLabelPhoto: Boolean = false, onLabelPhotoRequested: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
@@ -86,6 +88,27 @@ fun ChatComposer(
             else vm.deleteCameraTarget(uri)
         }
         cameraUri = null
+    }
+
+    fun takePhoto() {
+        attachmentDraft = draftId
+        val uri = vm.prepareCamera() ?: return
+        cameraUri = uri.toString()
+        try {
+            camera.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            vm.deleteCameraTarget(uri)
+            cameraUri = null
+            vm.showError("No camera app is available.")
+        }
+    }
+
+    LaunchedEffect(requestLabelPhoto) {
+        if (requestLabelPhoto) {
+            onLabelPhotoRequested()
+            if (enabled && slots > 0) takePhoto()
+            else vm.showError("Remove a photo before adding another.")
+        }
     }
 
     Surface(
@@ -134,8 +157,8 @@ fun ChatComposer(
                 Box {
                     FilledIconButton(
                         onClick = { menu = true },
-                        enabled = enabled && slots > 0,
-                        modifier = Modifier.size(48.dp).semantics { contentDescription = "Attach photo" },
+                        enabled = enabled && (slots > 0 || onBarcode != null),
+                        modifier = Modifier.size(48.dp).semantics { contentDescription = if (onBarcode == null) "Attach photo" else "Add attachment" },
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = colors.surfaceRaised,
@@ -157,23 +180,16 @@ fun ChatComposer(
                     ) {
                         DropdownMenuItem(
                             text = { Text("Take photo") },
+                            enabled = slots > 0,
                             leadingIcon = { Icon(painterResource(R.drawable.ic_camera), null, tint = colors.accent) },
                             onClick = {
                                 menu = false
-                                attachmentDraft = draftId
-                                val uri = vm.prepareCamera() ?: return@DropdownMenuItem
-                                cameraUri = uri.toString()
-                                try {
-                                    camera.launch(uri)
-                                } catch (_: ActivityNotFoundException) {
-                                    vm.deleteCameraTarget(uri)
-                                    cameraUri = null
-                                    vm.showError("No camera app is available.")
-                                }
+                                takePhoto()
                             },
                         )
                         DropdownMenuItem(
                             text = { Text("Choose photos") },
+                            enabled = slots > 0,
                             leadingIcon = { Icon(painterResource(R.drawable.ic_photos), null, tint = colors.accent) },
                             onClick = {
                                 menu = false
@@ -184,6 +200,11 @@ fun ChatComposer(
                                     multiple.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly, maxItems = slots))
                                 }
                             },
+                        )
+                        if (onBarcode != null) DropdownMenuItem(
+                            text = { Text("Scan barcode") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_barcode), null, tint = colors.accent) },
+                            onClick = { menu = false; onBarcode() },
                         )
                     }
                 }

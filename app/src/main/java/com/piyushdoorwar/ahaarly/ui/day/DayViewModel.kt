@@ -11,6 +11,7 @@ import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
+import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
@@ -26,6 +27,7 @@ import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import java.io.File
 import java.time.Instant
+import java.time.LocalTime
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -91,7 +93,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val _selected = MutableStateFlow(ChatSelection.today(_today.value))
     val selected = _selected.asStateFlow()
     val conversations = dao.conversations().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    private val foodRepository = MyFoodRepository(dao)
+    private val foodRepository = MyFoodRepository(container.database)
     private val chatActions = ChatActions(dao)
     val foods = foodRepository.foods
     private val _drafts = MutableStateFlow<Map<String, ChatDraft>>(emptyMap())
@@ -372,9 +374,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun approveManual(row: FoodEntry) = runAction(status = "Updating Health Connect…") {
+    fun approveManual(row: FoodEntry, saveFood: MyFood? = null) = runAction(status = "Updating Health Connect…") {
         container.sync.approveNew(row, ZoneId.systemDefault(), ::canRead)
         visibleDay?.let(::refreshOtherNutrition)
+        if (saveFood != null) container.database.withTransaction {
+            if (saveFood.barcode?.let { foodRepository.findByBarcode(it) } == null) foodRepository.save(saveFood)
+        }
     }
 
     fun approveLogEdit(original: FoodEntry, edited: FoodEntry, linked: DrinkEntry?) = runAction(status = "Updating Health Connect…") {
@@ -432,18 +437,22 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     val foodDraft = _foodDraft.asStateFlow()
     fun clearFoodDraft() { _foodDraft.value = null }
 
-    fun manualFood(ref: FoodReference, day: LocalDate, amount: Double, unit: String): FoodEntry? {
-        val food = ref.food
+    fun manualFood(ref: FoodReference, day: LocalDate, amount: Double, unit: String) =
+        manualEntry(ref.food, ref.id, day, amount, unit, MealType.UNKNOWN, null)
+
+    fun manualEntry(
+        food: MyFood, savedId: String?, day: LocalDate, amount: Double, unit: String, meal: MealType, time: LocalTime?,
+    ): FoodEntry? {
+        if (food.issues().isNotEmpty()) return null
         val values = food.scale(amount, unit) ?: return null
         val now = ZonedDateTime.now()
-        val eaten = com.piyushdoorwar.ahaarly.core.time.EntryTime.resolve(day, null,
-            com.piyushdoorwar.ahaarly.core.model.MealType.UNKNOWN, now.toInstant(), now.zone)
+        val eaten = com.piyushdoorwar.ahaarly.core.time.EntryTime.resolve(day, time, meal, now.toInstant(), now.zone)
         return FoodEntry(id = UUID.randomUUID().toString(), date = day.toString(), eaten_at = eaten.toInstant().toEpochMilli(),
-            eaten_at_offset = eaten.offset.totalSeconds, meal_type = "unknown", name = requireNotNull(food.name),
+            eaten_at_offset = eaten.offset.totalSeconds, meal_type = meal.key, name = requireNotNull(food.name),
             brand = food.brand, quantity = amount, unit = unit, kcal = values.getValue("kcal"),
             protein_g = values.getValue("protein_g"), carbs_g = values.getValue("carbs_g"), fat_g = values.getValue("fat_g"),
             fiber_g = values["fiber_g"], nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }),
-            confidence = "high", note = null, source = "my_food", proposal_message_id = null, my_food_id = ref.id,
+            confidence = "high", note = null, source = if (savedId != null) "my_food" else "barcode", proposal_message_id = null, my_food_id = savedId,
             created_at = now.toInstant().toEpochMilli(), updated_at = now.toInstant().toEpochMilli(), product_size = food.size)
     }
 

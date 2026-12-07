@@ -44,6 +44,9 @@ import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
+import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeLookup
+import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
+import com.piyushdoorwar.ahaarly.ui.barcode.catalogNote
 import com.piyushdoorwar.ahaarly.ui.day.ChatComposer
 import com.piyushdoorwar.ahaarly.ui.day.ChatMarkdown
 import com.piyushdoorwar.ahaarly.ui.day.ChatStatus
@@ -54,7 +57,10 @@ import com.piyushdoorwar.ahaarly.ui.day.readableMarkdown
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 @Composable
-fun MyFoodsScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openChat: (FoodReference?) -> Unit) {
+fun MyFoodsScreen(
+    vm: MyFoodsViewModel, onBack: () -> Unit, onUnauthorized: (Int, String) -> Unit,
+    openChat: (FoodReference?, MyFood?, Boolean) -> Unit,
+) {
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
     val colors = LocalAhaarlyColors.current
     var query by rememberSaveable { mutableStateOf("") }
@@ -62,15 +68,25 @@ fun MyFoodsScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openChat: (FoodRefer
     var edit by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var barcodeOpen by remember { mutableStateOf(false) }
+    var recheck by remember { mutableStateOf<FoodReference?>(null) }
+    var match by remember { mutableStateOf<BarcodeMatch?>(null) }
+    var matchedSavedId by rememberSaveable { mutableStateOf<String?>(null) }
     val q = folded(query)
     val visible = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(q) }
         .sortedBy { it.food.name?.lowercase() }
     val selected = foods.firstOrNull { it.id == selectedId }
     if (selected != null) FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
-        onDelete = { deleting = true }, onUpdate = { selectedId = null; openChat(selected) })
+        onDelete = { deleting = true }, onUpdate = { selectedId = null; openChat(selected, null, false) },
+        barcodeMatch = selected.id == matchedSavedId,
+        onRecheck = if (selected.food.barcode != null) {
+            { recheck = selected; barcodeOpen = true }
+        } else null,
+    )
     else Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("My Foods", onBack) {
-            HeaderIcon(R.drawable.ic_add, "Add food") { openChat(null) }
+            HeaderIcon(R.drawable.ic_barcode, "Barcode") { barcodeOpen = true }
+            HeaderIcon(R.drawable.ic_add, "Add food") { openChat(null, null, false) }
         }
         LazyColumn(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -87,8 +103,11 @@ fun MyFoodsScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openChat: (FoodRefer
     }
     selected?.let { selected ->
         when {
-            edit -> MyFoodEditor(selected.food, onDismiss = { edit = false },
-                onSave = { vm.store(it, selected.id, { edit = false }, { error = "Couldn't save the food." }) }, title = "Edit saved food")
+            edit && match == null -> MyFoodEditor(
+                selected.food, onDismiss = { edit = false },
+                onSave = { vm.store(it, selected.id, { edit = false }, { error = "Couldn't save the food." }) },
+                title = "Edit saved food", onBarcode = { barcodeOpen = true },
+            )
             deleting -> AlertDialog(onDismissRequest = { deleting = false }, title = { Text("Delete saved food?") },
                 text = { Text("${selected.food.label}. Past food log entries keep their saved values.") },
                 confirmButton = { TextButton(onClick = {
@@ -101,6 +120,37 @@ fun MyFoodsScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openChat: (FoodRefer
             else -> Unit
         }
     }
+    if (barcodeOpen) BarcodeLookup(
+        onDismiss = { barcodeOpen = false; recheck = null },
+        onMatch = { result ->
+            barcodeOpen = false
+            if (result.savedId != null && !result.fromCatalog && result.food.name != null) {
+                edit = false
+                selectedId = result.savedId
+                matchedSavedId = result.savedId
+            } else {
+                match = if (edit && selected != null) result.copy(savedId = selected.id) else result
+                edit = false
+            }
+            recheck = null
+        },
+        onCamera = { code ->
+            barcodeOpen = false
+            openChat(recheck ?: selected?.takeIf { edit }, MyFood(barcode = code), true)
+            recheck = null
+        },
+        onUnauthorized = onUnauthorized,
+        recheck = recheck,
+    )
+    match?.let { result ->
+        MyFoodEditor(result.food, onDismiss = { match = null }, onSave = { food ->
+            vm.store(food, result.savedId, { match = null }, { error = "Couldn't save the food."; match = null })
+        }, catalogNote = result.catalogNote(), onBarcode = { match = null; barcodeOpen = true },
+            onEstimate = { match = null; openChat(selected?.takeIf { it.id == result.savedId }, result.food, true) })
+    }
+    if (error != null && selected != null) AlertDialog(onDismissRequest = { error = null },
+        text = { Text(error.orEmpty()) }, confirmButton = { TextButton(onClick = { error = null }) { Text("Close") } })
+
 }
 
 @Composable
@@ -195,7 +245,8 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
             }
         }
         ChatComposer(session.draft, !session.action.busy && !session.awaiting && !saving, vm, session.id,
-            Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 16.dp, vertical = 8.dp))
+            Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 16.dp, vertical = 8.dp),
+            requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest)
     }
     viewing?.let { (files, start) -> PhotoViewer(files, start) { viewing = null } }
     if (review) MyFoodEditor(session.food, onDismiss = { if (!saving) review = false }, onSave = { food ->

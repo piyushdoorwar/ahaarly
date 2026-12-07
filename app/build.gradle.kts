@@ -109,6 +109,7 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services)
     implementation(libs.google.id)
+    implementation(libs.google.code.scanner)
 
     debugImplementation(libs.compose.ui.tooling)
 
