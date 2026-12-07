@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -27,9 +30,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.model.MealType
@@ -66,7 +71,10 @@ private enum class DrinkType {
 @Composable
 internal fun DrinkQuickAdd(vm: DashboardViewModel, date: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?) {
     var add by rememberSaveable(date.toString()) { mutableStateOf(false) }
-    PrimaryButton(onClick = { vm.clearError(); add = true }) { Text("Add drink") }
+    PrimaryButton(onClick = { vm.clearError(); add = true }) {
+        Icon(painterResource(R.drawable.ic_add), null, Modifier.size(18.dp))
+        Text("Add drink", Modifier.padding(start = 6.dp))
+    }
     if (add) DrinkEditor(vm, date, today, zone, settings, null) { add = false }
 }
 
@@ -85,13 +93,14 @@ internal fun DrinkLogScreen(
 
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("Drinks", back)
-        LazyColumn(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth), contentPadding = PaddingValues(16.dp),
+        LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                Text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM")), style = MaterialTheme.typography.titleMedium)
-                if (shown.none { it.isLoggedDrink() } && external.isEmpty()) Text("No drinks logged")
-                DrinkQuickAdd(vm, date, today, zone, settings)
-                action.error?.let { Text(it, color = colors.warning) }
+                DashboardCard(date.format(dashboardDate), R.drawable.ic_water_drop, DashboardMetric.FLUIDS.chartColor()) {
+                    if (shown.none { it.isLoggedDrink() } && external.isEmpty()) DashboardNote("No drinks logged")
+                    DrinkQuickAdd(vm, date, today, zone, settings)
+                    action.error?.let { Text(it, color = colors.warning) }
+                }
             }
             items(shown, key = { it.id }) { row ->
                 DashboardCard(row.label) {

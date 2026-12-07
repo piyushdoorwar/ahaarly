@@ -1,0 +1,241 @@
+package com.piyushdoorwar.ahaarly.ui.dashboard
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
+import com.piyushdoorwar.ahaarly.core.dashboard.weeklyInsight
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import java.text.NumberFormat
+import java.time.LocalDate
+
+@Composable
+internal fun WeeklyCard(
+    metric: DashboardMetric, points: List<MetricDay>, date: LocalDate, today: LocalDate,
+    select: (LocalDate) -> Unit, actions: @Composable () -> Unit,
+) {
+    val insight = weeklyInsight(points, today)
+    val colors = LocalAhaarlyColors.current
+    val number = dashboardNumberFormat()
+    val selected = points.first { it.date == date }
+    var showValues by rememberSaveable { mutableStateOf(false) }
+
+    DashboardCard(metric.label) {
+        val average = insight.average
+        if (average != null) {
+            Text(
+                number.amount(average, metric.unit), color = colors.ink,
+                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+            )
+            DashboardNote("Daily average · ${insight.dataDays} of ${points.count { it.date < today }} completed days")
+        } else {
+            DashboardNote("No data on completed days")
+        }
+        if (insight.targetDays > 0 && metric != DashboardMetric.CALORIES) {
+            DashboardNote("Target reached on ${insight.reachedDays} of ${insight.targetDays} days with data and a target")
+        }
+
+        WeekChart(metric, points, date, today, number, select)
+        SelectedDay(metric, selected, today, number)
+
+        DashboardActions {
+            TextButton(
+                onClick = { showValues = !showValues },
+                modifier = Modifier.heightIn(min = 48.dp).semantics {
+                    stateDescription = if (showValues) "Expanded" else "Collapsed"
+                },
+            ) {
+                Text("Daily values")
+                Icon(
+                    painterResource(R.drawable.ic_next), null,
+                    Modifier.padding(start = 4.dp).size(16.dp).rotate(if (showValues) 270f else 90f),
+                )
+            }
+            actions()
+        }
+        if (showValues) {
+            Column(Modifier.selectableGroup()) {
+                points.forEach { point ->
+                    HorizontalDivider(color = colors.border)
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .background(if (point.date == date) colors.primaryTint else colors.surface)
+                            .selectable(point.date == date, role = Role.RadioButton, onClick = { select(point.date) })
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            point.dayLabel(today), Modifier.weight(1f),
+                            color = if (point.date == date) colors.accent else colors.ink,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                            Text(point.actualLabel(metric, number), style = MaterialTheme.typography.titleSmall,
+                                textAlign = TextAlign.End)
+                            Text(point.targetLabel(metric, number), color = colors.muted,
+                                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalDate, number: NumberFormat) {
+    val colors = LocalAhaarlyColors.current
+    val actual = point.actual
+    val target = point.target
+    Column(
+        Modifier.fillMaxWidth().background(colors.primaryTint, MaterialTheme.shapes.medium).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(point.dayLabel(today), color = colors.accent, style = MaterialTheme.typography.titleSmall)
+        Text(
+            point.actualLabel(metric, number), color = colors.ink,
+            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+        )
+        DashboardNote(point.targetLabel(metric, number))
+        if (actual != null && target != null) DashboardNote(metric.difference(actual, target, number))
+    }
+}
+
+@Composable
+private fun WeekChart(
+    metric: DashboardMetric, points: List<MetricDay>, date: LocalDate, today: LocalDate,
+    number: NumberFormat, select: (LocalDate) -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    val color = metric.chartColor()
+    val max = points.maxOf { maxOf(it.actual ?: 0.0, it.target?.toDouble() ?: 0.0) }.coerceAtLeast(1.0)
+    val shape = MaterialTheme.shapes.medium
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.fillMaxWidth()) {
+            Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+                for (line in 1..3) {
+                    val y = size.height * line / 4
+                    drawLine(colors.border, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                points.forEach { point ->
+                    val selected = point.date == date
+                    Column(
+                        Modifier.weight(1f).clip(shape)
+                            .background(if (selected) colors.primaryTint else Color.Transparent)
+                            .selectable(selected, role = Role.RadioButton, onClick = { select(point.date) })
+                            .semantics {
+                                contentDescription = "${point.dayLabel(today)}, ${metric.label}, " +
+                                    "${point.actualLabel(metric, number)}, ${point.targetLabel(metric, number)}"
+                            }
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Canvas(Modifier.fillMaxWidth().height(88.dp)) {
+                            val baseline = size.height - 2.dp.toPx()
+                            val plotHeight = baseline - 2.dp.toPx()
+                            val barWidth = size.width * 0.56f
+                            val barLeft = (size.width - barWidth) / 2
+                            val actual = point.actual
+                            if (actual != null) {
+                                val barHeight = (plotHeight * (actual / max).toFloat()).coerceAtLeast(3.dp.toPx())
+                                drawRoundRect(
+                                    color = if (selected) color else color.copy(alpha = 0.68f),
+                                    topLeft = Offset(barLeft, baseline - barHeight),
+                                    size = Size(barWidth, barHeight),
+                                    cornerRadius = CornerRadius(3.dp.toPx().coerceAtMost(barHeight / 2)),
+                                )
+                            } else {
+                                drawLine(
+                                    color = colors.muted,
+                                    start = Offset(size.width * 0.40f, baseline),
+                                    end = Offset(size.width * 0.60f, baseline),
+                                    strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round,
+                                )
+                            }
+                            point.target?.let { target ->
+                                val y = baseline - plotHeight * (target / max).toFloat()
+                                drawLine(
+                                    color = colors.ink,
+                                    start = Offset(size.width * 0.17f, y),
+                                    end = Offset(size.width * 0.83f, y),
+                                    strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
+                                )
+                            }
+                        }
+                        Text(
+                            number.format(point.date.dayOfMonth), Modifier.clearAndSetSemantics {},
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) colors.accent else colors.muted,
+                        )
+                    }
+                }
+            }
+        }
+        if (points.any { it.target != null }) {
+            Row(
+                Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Canvas(Modifier.size(width = 14.dp, height = 2.dp)) {
+                    drawLine(colors.ink, Offset(0f, center.y), Offset(size.width, center.y),
+                        strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                }
+                DashboardNote("Target")
+            }
+        }
+    }
+}
+
+private fun MetricDay.dayLabel(today: LocalDate): String =
+    if (date == today) "Today · So far" else date.format(dashboardDate)
+
+private fun MetricDay.actualLabel(metric: DashboardMetric, number: NumberFormat): String =
+    actual?.let { number.amount(it, metric.unit) } ?: "No data"
+
+private fun MetricDay.targetLabel(metric: DashboardMetric, number: NumberFormat): String =
+    target?.let { "Target ${number.amount(it, metric.unit)}" } ?: "No target recorded"
