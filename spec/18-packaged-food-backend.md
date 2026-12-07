@@ -74,3 +74,18 @@ Status: Approved (backend API, PostgreSQL schema, container stack, transition up
   existing installs, verify `/`, `/latest.json`, `/downloads/*.apk`, Google Sign-In,
   and barcode lookup over Cloudflare -> AWS, and only then retire GitHub Pages or
   change repository visibility. *(test)*
+
+## Edge observability, after cutover
+
+Status: Deferred until after the AWS and Cloudflare cutover.
+
+- PB-L1 Enable Cloudflare Tunnel Health Alerts (free Zero Trust notification) so
+  tunnel disconnects or degraded status send an operator alert, and use Cloudflare
+  Edge Analytics alongside `/admin` (`PB-04`) and `/api/health` for request volume,
+  status codes, WAF blocks, and catalog lookup latency.
+- PB-L2 Optional edge request logs use Cloudflare Logpush (`HTTP requests` dataset,
+  within the Free plan's 25 GB monthly allowance) delivered to a dedicated `logs/`
+  prefix in private S3 (or Cloudflare R2 free tier) with a 7-to-14-day lifecycle
+  expiration. Exclude `Authorization`, cookies, session or ID tokens, and request
+  or response bodies (`CL-15`, `GA-01`), and keep barcode lookups unlinked to user
+  accounts (`RL-16`).

@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-07 Edge observability on Cloudflare Free (spec 18)
+
+- **Use free Cloudflare Tunnel Health Alerts, Edge Analytics, and optional Logpush
+  after cutover (`PB-L1`, `PB-L2`).** Why: all public traffic already terminates at
+  Cloudflare before reaching the Lightsail Tunnel. Tunnel Health Alerts and Edge
+  Analytics are included at no cost, and self-service Logpush includes 25 GB/month
+  free to private object storage without paying for Cloudflare Log Explorer or Pro
+  standalone Health Checks. Keep tokens and request/response bodies out of logs.
+
 ## 2026-12-07 Account deletion requests before Google Play
 
 - Add the request flow before a Google Play release. The first version confirms
