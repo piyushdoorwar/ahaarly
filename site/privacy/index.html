@@ -73,7 +73,7 @@
             Ahaarly is a food logging app with no servers of its own, no account system, no
             analytics and no ads. This page explains exactly what it stores and what it sends.
           </p>
-          <p class="updated">Last updated 6 December 2026</p>
+          <p class="updated">Last updated 7 December 2026</p>
         </div>
       </section>
 
@@ -82,7 +82,7 @@
           <section class="prose-card callout">
             <h2><svg class="ic" aria-hidden="true"><use href="../assets/icons.svg#i-shield" /></svg>In short</h2>
             <ul>
-              <li>Your food log stays on your phone.</li>
+              <li>Your food and drink logs stay on your phone.</li>
               <li>Text and photos you send go to Anthropic's API, with your own API key, so Claude can estimate nutrition.</li>
               <li>Nutrition you confirm is written to Health Connect on your phone.</li>
               <li>Once a day the app reads a small version file from this website to check for updates. You can turn this off.</li>
@@ -92,8 +92,8 @@
 
           <section class="prose-card">
             <h2><svg class="ic" aria-hidden="true"><use href="../assets/icons.svg#i-android" /></svg>Stored on your phone</h2>
-            <p>Your daily chats, photos you add, the food entries you confirm, your saved foods,
-            your profile, and a log of API token usage. All of it lives in
+            <p>Your daily chats, photos you add, the food and drink entries you confirm, your saved foods,
+            your profile and targets, and a log of API token usage. All of it lives in
             the app's private storage. Photos are deleted after 30 days by default (you can change
             this). Android system backup is turned off for the app; you can export a backup file
             yourself.</p>
@@ -121,7 +121,11 @@
             <p>Food entries you confirm are written to Health Connect on your phone, as nutrition
             records. Apps you allow in Health Connect can read them. With nutrition read permission,
             Ahaarly reads the day on screen and checks its own writes.</p>
-            <p>Body and activity data is off by default. Under Settings, you can let Claude read
+            <p>You can connect the dashboard to read steps, nutrition and drinks from Health
+            Connect. Ahaarly uses those readings on your phone to show daily and seven-day totals.
+            You can also turn on hydration sync to write the drinks you approve to Health Connect.
+            Manage these choices separately under Settings.</p>
+            <p>Sharing body and activity data with Claude is off by default. Under Settings, you can let Claude read
             weight, height, body fat, steps, active calories burned, and exercise sessions, each
             separately. Ahaarly reads a kind only when Claude asks for it during a chat, and sends
             Claude per-day summaries (such as steps per day), not raw readings. The summary becomes

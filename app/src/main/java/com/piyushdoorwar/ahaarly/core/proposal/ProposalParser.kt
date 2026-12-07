@@ -58,6 +58,8 @@ object ProposalParser {
         )
     }
 
+    fun drinks(input: String): List<DrinkProposal> = json.decodeFromString<Payload>(input).drinks
+
     private fun checked(value: Double): Double {
         require(value.isFinite() && value >= 0)
         return value
@@ -75,7 +77,7 @@ object ProposalParser {
         }
     }
 
-    @Serializable private data class Payload(val items: List<Item>)
+    @Serializable private data class Payload(val items: List<Item>, val drinks: List<DrinkProposal> = emptyList())
     @Serializable private data class Extra(val nutrient: String, val amount: Double)
     @Serializable private data class Item(
         val name: String,

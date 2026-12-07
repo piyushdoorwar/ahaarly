@@ -1,5 +1,13 @@
 package com.piyushdoorwar.ahaarly.data.backup
 
+import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
+import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
+import com.piyushdoorwar.ahaarly.data.db.DRINK_LOCAL
+import com.piyushdoorwar.ahaarly.data.db.DRINK_PENDING
+import com.piyushdoorwar.ahaarly.data.db.DRINK_PROPOSED
+import com.piyushdoorwar.ahaarly.data.db.DRINK_SYNCED
+import java.time.ZoneOffset
+
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -61,7 +69,7 @@ internal class BackupRepository(
                     BackupSnapshot(backup.entries(), backup.conversations(), messages, day.foods(),
                         backup.actions(), backup.usage(), BackupProfile(preferences.profileName, preferences.aboutMe),
                         BackupPreferences(preferences.chatSelection, preferences.summarySelection,
-                            preferences.effort, preferences.photoDays), images)
+                            preferences.effort, preferences.photoDays, preferences.dashboard), images, database.drinkDao().all())
                 }
                 val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
                 val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException()
@@ -121,12 +129,14 @@ internal class BackupRepository(
                         backup.clearActions()
                         backup.clearMessages()
                         backup.clearConversations()
+                        database.drinkDao().clear()
                         backup.clearEntries()
                         backup.clearFoods()
                         day.clearUsage()
                         backup.insertConversations(data.conversations)
                         backup.insertMessages(restoredMessages)
                         day.insertEntries(data.entries)
+                        database.drinkDao().restore(data.drinks)
                         backup.insertFoods(data.foods)
                         backup.insertActions(data.actions)
                         backup.insertUsage(data.usage)
@@ -171,6 +181,30 @@ internal class BackupRepository(
         data.messages.forEach {
             LocalDate.parse(it.date)
             if (Json.parseToJsonElement(it.api_content) !is JsonArray) throw InvalidBackup("The backup contains an invalid message.")
+        }
+        val foodIds = data.entries.map { it.id }.toSet()
+        if (data.drinks.distinctBy { it.id }.size != data.drinks.size ||
+            data.drinks.mapNotNull { it.foodEntryId }.let { it.distinct().size != it.size }
+        ) throw InvalidBackup("The backup contains repeated drinks.")
+        data.drinks.forEach {
+            LocalDate.parse(it.date)
+            ZoneOffset.ofTotalSeconds(it.offsetSeconds)
+            if (it.id.isBlank() || it.label.isBlank() || !validDrinkMl(it.volumeMl) || it.syncVersion < 1 ||
+                it.status !in setOf(DRINK_PROPOSED, DRINK_LOCAL, DRINK_PENDING, DRINK_SYNCED, DRINK_DELETING) ||
+                it.foodEntryId?.let { id -> id !in foodIds } == true ||
+                it.proposalMessageId?.let { id -> id !in messages } == true
+            ) throw InvalidBackup("The backup contains an invalid drink.")
+        }
+        data.settings.dashboard?.let { dashboard ->
+            if (dashboard.bottleMl != null && !validDrinkMl(dashboard.bottleMl)) {
+                throw InvalidBackup("The backup contains an invalid bottle size.")
+            }
+            dashboard.targets.forEach { (date, targets) ->
+                LocalDate.parse(date)
+                if (listOfNotNull(targets.calories, targets.protein, targets.fluids, targets.steps).any { it < 1 }) {
+                    throw InvalidBackup("The backup contains an invalid dashboard target.")
+                }
+            }
         }
         data.entries.forEach {
             LocalDate.parse(it.date)

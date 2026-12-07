@@ -49,6 +49,8 @@ import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.NutritionRules
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
+import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
+import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.foodItem
 import com.piyushdoorwar.ahaarly.data.db.summary
@@ -61,6 +63,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 
@@ -91,6 +94,7 @@ fun DayTotals(rows: List<FoodEntry>, modifier: Modifier = Modifier) {
 fun ProposalCard(
     rows: List<FoodEntry>, enabled: Boolean, onEdit: (FoodEntry) -> Unit,
     onReview: () -> Unit, onDiscard: () -> Unit,
+    drinks: List<DrinkEntry> = emptyList(), onEditDrink: (DrinkEntry) -> Unit = {},
 ) {
     val colors = LocalAhaarlyColors.current
     Surface(
@@ -98,7 +102,12 @@ fun ProposalCard(
         border = BorderStroke(1.dp, colors.border), shape = MaterialTheme.shapes.large,
     ) {
         Column {
-            Text("Nutrition estimate", Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
+            val title = when {
+                rows.isEmpty() -> "Drinks to review"
+                drinks.isEmpty() -> "Nutrition estimate"
+                else -> "Food and drinks to review"
+            }
+            Text(title, Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
                 style = MaterialTheme.typography.titleMedium)
             HorizontalDivider(color = colors.border)
             rows.forEach { row ->
@@ -134,7 +143,16 @@ fun ProposalCard(
                 }
                 HorizontalDivider(color = colors.border)
             }
-            Row(
+            drinks.forEach { row ->
+                Row(Modifier.fillMaxWidth().clickable(enabled = enabled, onClickLabel = "Edit ${row.label}") {
+                    onEditDrink(row)
+                }.padding(horizontal = 14.dp, vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    Text("${d(row.volumeMl)} mL · ${row.date}")
+                }
+                HorizontalDivider(color = colors.border)
+            }
+            if (rows.isNotEmpty()) Row(
                 Modifier.fillMaxWidth().background(colors.surfaceSubtle).padding(horizontal = 14.dp, vertical = 9.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -155,6 +173,8 @@ fun ProposalCard(
 fun ReviewSheet(
     rows: List<FoodEntry>, onDismiss: () -> Unit, onEdit: (FoodEntry) -> Unit, onApprove: () -> Unit, enabled: Boolean,
     previous: FoodEntry? = null,
+    drinks: List<DrinkEntry> = emptyList(), hydrationSync: Boolean = false,
+    onEditDrink: ((DrinkEntry) -> Unit)? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     val records = remember(rows) { rows.map { NutritionRecordMapper.review(it.foodItem()) } }
@@ -165,14 +185,19 @@ fun ReviewSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface, contentColor = colors.ink, tonalElevation = 0.dp,
         sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Save to Health Connect", style = MaterialTheme.typography.titleLarge)
+            val title = when {
+                drinks.isEmpty() -> "Save to Health Connect"
+                records.isEmpty() && !hydrationSync -> "Review drinks"
+                else -> "Review and save"
+            }
+            Text(title, style = MaterialTheme.typography.titleLarge)
             previous?.let {
                 Text("Previously logged · ${it.summary()} · ${it.date}", color = colors.muted)
             }
-            Text("Tap an item to edit it. Scroll across to see all nutrients.", color = colors.muted,
+            if (records.isNotEmpty()) Text("Tap an item to edit it. Scroll across to see all nutrients.", color = colors.muted,
                 style = MaterialTheme.typography.bodyMedium)
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 540.dp)) {
-                item {
+                if (records.isNotEmpty()) item {
                     val nutrients = totals.keys.filter { totals[it] != null }
                     val scroll = rememberScrollState()
                     Column(Modifier.horizontalScroll(scroll).width((152 + nutrients.size * 102).dp)) {
@@ -208,6 +233,18 @@ fun ReviewSheet(
                         }
                     }
                 }
+                if (drinks.isNotEmpty()) item {
+                    Text(if (hydrationSync) "Drinks · Sync to Health Connect" else "Drinks · Save to Ahaarly",
+                        style = MaterialTheme.typography.titleSmall)
+                    drinks.forEach { row ->
+                        val time = Instant.ofEpochMilli(row.consumedAt)
+                            .atOffset(ZoneOffset.ofTotalSeconds(row.offsetSeconds)).format(clockFormat)
+                        val summary = "${row.label} · ${d(row.volumeMl)} mL · ${row.date} at $time"
+                        if (onEditDrink == null) Text(summary, Modifier.padding(vertical = 6.dp))
+                        else TextButton(onClick = { onEditDrink(row) }) { Text(summary) }
+                        if (!validDrinkMl(row.volumeMl)) Text("Drink volume is outside the supported range", color = colors.danger)
+                    }
+                }
                 items(rows) { row ->
                     val invalid = issues[rows.indexOf(row)]
                     if (invalid.isNotEmpty()) {
@@ -217,7 +254,7 @@ fun ReviewSheet(
                 }
             }
             Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(onClick = onApprove, enabled = enabled && issues.all { it.isEmpty() }) { Text("Save") }
+                PrimaryButton(onClick = onApprove, enabled = enabled && issues.all { it.isEmpty() } && drinks.all { validDrinkMl(it.volumeMl) }) { Text("Save") }
                 TextButton(onClick = onDismiss) { Text("Back") }
             }
         }

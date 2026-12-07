@@ -56,6 +56,7 @@ private fun PrivacyScreen(onOpenSite: () -> Unit) {
     ) {
         Text("Privacy", style = MaterialTheme.typography.titleLarge, color = colors.ink)
         listOf(
+            "Dashboard and drinks" to "You can connect the dashboard to read steps, nutrition and hydration from Health Connect. Dashboard totals stay on your device and are not sent to Claude. Ahaarly can also write the drinks you approve if you turn on hydration sync.",
             "Why Health Connect" to "Ahaarly saves approved nutrition to Health Connect. With read permission, it can read the selected day and verify its writes. Body and activity data (weight, height, body fat, steps, active calories, exercise) is off until you turn each kind on. Claude gets per-day summaries only when a chat needs them. The optional Older history permission lets Ahaarly read earlier nutrition records and earlier data for the kinds you share.",
             "On your phone" to "Your chats, photos, food entries, saved foods, and profile are stored privately on the device. Android backup is off. Your profile name and avatar stay on the device unless you export a backup file.",
             "Sent to Anthropic" to "Text and photos you send, About me, and your saved foods go to Anthropic's API with your own API key, so Claude can estimate nutrition. Claude can also look up your food log and the body and activity data you share. The key is encrypted on the phone and never sent anywhere else.",

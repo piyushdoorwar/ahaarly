@@ -60,6 +60,8 @@ import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
+import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
+import com.piyushdoorwar.ahaarly.ui.dashboard.DashboardViewModel
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
@@ -73,8 +75,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun SettingsScreen(
-    vm: SettingsViewModel, updates: UpdateViewModel, onBack: () -> Unit,
+internal fun SettingsScreen(
+    vm: SettingsViewModel, updates: UpdateViewModel, dashboard: DashboardViewModel, onBack: () -> Unit,
     onAiSetup: () -> Unit, onBackup: () -> Unit, onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -93,6 +95,16 @@ fun SettingsScreen(
         vm.refreshPermissions()
     }
 
+    var pendingSource by rememberSaveable { mutableStateOf<DashboardSource?>(null) }
+    val dashboardLauncher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { granted ->
+        pendingSource?.let { dashboard.setSource(it, vm.gateway.dashboardPermission(it) in granted) }
+        pendingSource = null
+        vm.refreshPermissions()
+    }
+    val hydrationLauncher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { granted ->
+        dashboard.setSync(vm.gateway.hydrationWritePermission in granted)
+        vm.refreshPermissions()
+    }
     SettingsPage("Settings", onBack) {
         item { SettingsRow("AI setup", onClick = onAiSetup, detail = "API key, models, and effort") }
         item { SettingsRow("Backup", onClick = onBackup, detail = "Export or restore a local backup file") }
@@ -131,6 +143,25 @@ fun SettingsScreen(
                         }
                     })
                     if (manageError) Text("Couldn't open Health Connect.", color = colors.warning)
+                    Text("Dashboard", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+                    DashboardSource.entries.forEach { source ->
+                        val permission = vm.gateway.dashboardPermission(source)
+                        val on = source in settings?.dashboardSources.orEmpty()
+                        HealthSwitch(source.label, on, enabled = settings != null) { wanted ->
+                            if (!wanted || permission in permissions) dashboard.setSource(source, wanted)
+                            else { pendingSource = source; dashboardLauncher.launch(setOf(permission)) }
+                        }
+                        if (on && permission !in permissions) Text("Reconnect from Dashboard to restore access.", color = colors.muted)
+                    }
+                    HealthSwitch("Sync drinks to Health Connect", settings?.hydrationSync == true, enabled = settings != null) { wanted ->
+                        if (!wanted || vm.gateway.hydrationWritePermission in permissions) dashboard.setSync(wanted)
+                        else hydrationLauncher.launch(setOf(vm.gateway.hydrationWritePermission))
+                    }
+                    if (settings?.hydrationSync == true && vm.gateway.hydrationWritePermission !in permissions) {
+                        TextButton(onClick = { hydrationLauncher.launch(setOf(vm.gateway.hydrationWritePermission)) }) {
+                            Text("Restore hydration write access")
+                        }
+                    }
                     // HX-01: each kind is off until I turn it on; Claude reads it only when it asks.
                     Text("Body and activity", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
                     Text("Let Claude read these when a question needs them, such as planning meals around your activity.",

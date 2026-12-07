@@ -5,7 +5,13 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.HydrationRecord
+import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.units.Volume
 import androidx.health.connect.client.records.NutritionRecord
+import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
+import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
+import java.time.ZoneOffset
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
@@ -45,6 +51,37 @@ class HealthConnectGateway(private val context: Context) {
         HealthKind.ACTIVE_CALORIES -> ActiveCaloriesBurnedRecord::class
         HealthKind.EXERCISE -> ExerciseSessionRecord::class
     })
+
+    val hydrationReadPermission = HealthPermission.getReadPermission(HydrationRecord::class)
+    val hydrationWritePermission = HealthPermission.getWritePermission(HydrationRecord::class)
+
+    fun dashboardPermission(source: DashboardSource): String = when (source) {
+        DashboardSource.NUTRITION -> readPermission
+        DashboardSource.HYDRATION -> hydrationReadPermission
+        DashboardSource.STEPS -> permission(HealthKind.STEPS)
+    }
+
+    suspend fun readHydration(start: Instant, end: Instant): List<HydrationRecord> =
+        if (start < end) records(HydrationRecord::class, start, end) else emptyList()
+
+    suspend fun steps(start: Instant, end: Instant): Long? =
+        if (start < end) client.aggregate(
+            AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start, end)),
+        )[StepsRecord.COUNT_TOTAL] else null
+
+    suspend fun writeDrink(drink: DrinkEntry) {
+        val time = Instant.ofEpochMilli(drink.consumedAt)
+        val offset = ZoneOffset.ofTotalSeconds(drink.offsetSeconds)
+        client.insertRecords(listOf(HydrationRecord(
+            startTime = time, startZoneOffset = offset,
+            endTime = time.plusMillis(1), endZoneOffset = offset,
+            volume = Volume.liters(drink.volumeMl / 1000),
+            metadata = Metadata.manualEntry(clientRecordId = drink.id, clientRecordVersion = drink.syncVersion),
+        )))
+    }
+
+    suspend fun deleteDrink(id: String) =
+        client.deleteRecords(HydrationRecord::class, emptyList(), listOf(id))
 
     val ownPackageName: String get() = context.packageName
 
@@ -108,11 +145,12 @@ class HealthConnectGateway(private val context: Context) {
                 .map { (date, rows) -> "$date: ${round(rows.maxBy(HeightRecord::time).height.inMeters * 100)} cm" }
             HealthKind.STEPS, HealthKind.ACTIVE_CALORIES -> generateSequence(days.start) { it.plusDays(1) }
                 .takeWhile { it <= days.endInclusive }.toList().map { date ->
-                    val range = TimeRangeFilter.between(DayBoundary.startOf(date, zone).toInstant(),
-                        DayBoundary.endExclusive(date, zone).toInstant())
+                    val from = DayBoundary.startOf(date, zone).toInstant()
+                    val to = DayBoundary.endExclusive(date, zone).toInstant()
                     val result = if (kind == HealthKind.STEPS) {
-                        client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), range))[StepsRecord.COUNT_TOTAL]?.let { "$it steps" }
+                        steps(from, to)?.let { "$it steps" }
                     } else {
+                        val range = TimeRangeFilter.between(from, to)
                         client.aggregate(AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), range))[
                             ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { "${round(it.inKilocalories)} kcal active" }
                     }

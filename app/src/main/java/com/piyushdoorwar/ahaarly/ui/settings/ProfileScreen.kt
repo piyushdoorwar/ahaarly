@@ -45,6 +45,9 @@ import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
+import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import java.time.Instant
+import java.time.ZoneId
 import java.time.Year
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -66,12 +69,17 @@ fun ProfileScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     var goal by rememberSaveable { mutableStateOf(saved.goal) }
     var calories by rememberSaveable { mutableStateOf(saved.calorieTarget?.toString().orEmpty()) }
     var protein by rememberSaveable { mutableStateOf(saved.proteinTarget?.toString().orEmpty()) }
+    val dashboardTargets = settings.dashboard.targetsOn(DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault()))
+    var fluids by rememberSaveable { mutableStateOf(dashboardTargets.fluids?.toString().orEmpty()) }
+    var steps by rememberSaveable { mutableStateOf(dashboardTargets.steps?.toString().orEmpty()) }
     var notes by rememberSaveable { mutableStateOf(saved.notes) }
     val thisYear = Year.now().value
     val year = birthYear.trim().toIntOrNull()
     val yearInvalid = birthYear.isNotBlank() && (year == null || year !in 1900..thisYear)
     val caloriesInvalid = calories.isNotBlank() && calories.trim().toIntOrNull()?.let { it in 500..10000 } != true
     val proteinInvalid = protein.isNotBlank() && protein.trim().toIntOrNull()?.let { it in 1..1000 } != true
+    val fluidsInvalid = fluids.isNotBlank() && (fluids.trim().toIntOrNull() ?: 0) <= 0
+    val stepsInvalid = steps.isNotBlank() && (steps.trim().toIntOrNull() ?: 0) <= 0
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
 
     SettingsPage("Profile", onBack) {
@@ -118,14 +126,22 @@ fun ProfileScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         }
         item {
+            Text("Dashboard targets", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(fluids, { fluids = it }, Modifier.fillMaxWidth(), label = { Text("Fluids per day") },
+                singleLine = true, keyboardOptions = numbers, isError = fluidsInvalid, suffix = { Text("mL") })
+            OutlinedTextField(steps, { steps = it }, Modifier.fillMaxWidth(), label = { Text("Steps per day") },
+                singleLine = true, keyboardOptions = numbers, isError = stepsInvalid)
+        }
+        item {
             action.error?.let { Text(it, color = colors.warning) }
             PrimaryButton(
                 onClick = {
                     vm.saveProfile(name,
-                        AboutMe(year, sex, goal, calories.trim().toIntOrNull(), protein.trim().toIntOrNull(), notes.trim()), onBack)
+                        AboutMe(year, sex, goal, calories.trim().toIntOrNull(), protein.trim().toIntOrNull(), notes.trim()),
+                        fluids.trim().toIntOrNull(), steps.trim().toIntOrNull(), onBack)
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !action.busy && !yearInvalid && !caloriesInvalid && !proteinInvalid,
+                enabled = !action.busy && !yearInvalid && !caloriesInvalid && !proteinInvalid && !fluidsInvalid && !stepsInvalid,
             ) { Text("Save") }
         }
     }

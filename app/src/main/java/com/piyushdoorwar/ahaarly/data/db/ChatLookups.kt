@@ -51,7 +51,7 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
             if (rows.isEmpty()) "$day: nothing logged"
             else rows.joinToString("\n", prefix = "$day:\n") { row ->
                 "- ${row.meal_type}: ${row.name} ${displayAmount(row.quantity)} ${row.unit} | ${displayAmount(row.kcal)} kcal " +
-                    "P${displayAmount(row.protein_g)} C${displayAmount(row.carbs_g)} F${displayAmount(row.fat_g)}"
+                    "P${displayAmount(row.protein_g)} C${displayAmount(row.carbs_g)} F${displayAmount(row.fat_g)} [entry ${row.id}]"
             } + "\n  total ${displayAmount(rows.sumOf { it.kcal })} kcal P${displayAmount(rows.sumOf { it.protein_g })} " +
                 "C${displayAmount(rows.sumOf { it.carbs_g })} F${displayAmount(rows.sumOf { it.fat_g })}"
         }.joinToString("\n")

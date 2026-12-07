@@ -31,7 +31,12 @@ object RequestPlan {
         Ask a short question if an unclear date, amount, brand, product size, or source changes the estimate.
         For exact matches in saved foods, return the given my_food_id and reported amount/unit, and leave all nutrient values
         null or empty: the app uses the stored values. If two saved foods match, ask which one.
-        Call propose_food_entries for foods the user ate. The user reviews every item before saving.
+        Call propose_food_entries for foods the user ate and measured nonalcoholic drinks. The user reviews every item before saving.
+        Use drinks for water and plain coffee or tea. For a drink with nutrition, include the food item and link it by its index.
+        If the user identifies a drink already in the food log, look up its exact entry ID and use existing_food_id without proposing that food again.
+        Never estimate a consumed volume. Ask how much was drunk when it is unclear. Convert stated liters to mL.
+        For "I finished my bottle", use my_bottle_fraction=1 for the saved water bottle; the app resolves its capacity and asks if unset.
+        A bottle or cup seen in a photo needs both a readable capacity and the portion drunk. Leave alcohol and moisture in food out of drinks.
         For an explicit request to show or copy logged items, delete a log entry, or save an item to My Foods, use request_app_action.
         Use known entry/message IDs or a specific food name. Destructive actions always go through a review modal.
         Never say you wrote or saved an item unless you received a confirmed tool result.

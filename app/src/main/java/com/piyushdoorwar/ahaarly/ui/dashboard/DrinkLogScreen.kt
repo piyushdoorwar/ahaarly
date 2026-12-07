@@ -1,0 +1,257 @@
+package com.piyushdoorwar.ahaarly.ui.dashboard
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
+import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
+import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.core.time.EntryTime
+import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
+import com.piyushdoorwar.ahaarly.data.db.DRINK_PENDING
+import com.piyushdoorwar.ahaarly.data.db.DRINK_SYNCED
+import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
+import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
+import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
+import com.piyushdoorwar.ahaarly.ui.foods.SectionHeader
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+
+internal val drinkClock: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private enum class DrinkType {
+    WATER, COFFEE, OTHER;
+    val label get() = when (this) {
+        WATER -> "Water"
+        COFFEE -> "Coffee or tea"
+        OTHER -> "Other nonalcoholic drink"
+    }
+}
+
+@Composable
+internal fun DrinkQuickAdd(vm: DashboardViewModel, date: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?) {
+    var add by rememberSaveable(date.toString()) { mutableStateOf(false) }
+    PrimaryButton(onClick = { vm.clearError(); add = true }) { Text("Add drink") }
+    if (add) DrinkEditor(vm, date, today, zone, settings, null) { add = false }
+}
+
+@Composable
+internal fun DrinkLogScreen(
+    vm: DashboardViewModel, date: LocalDate, today: LocalDate, zone: ZoneId, drinks: List<DrinkEntry>,
+    external: List<ExternalDrink>, settings: Settings?, status: SourceStatus?,
+    back: () -> Unit, connect: () -> Unit, retry: () -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    val action by vm.action.collectAsStateWithLifecycle()
+    val shown = drinks.filter { it.isLoggedDrink() || it.status == DRINK_DELETING }
+    var editing by remember(date) { mutableStateOf<DrinkEntry?>(null) }
+    var deleting by remember(date) { mutableStateOf<DrinkEntry?>(null) }
+    var syncReview by remember(date) { mutableStateOf<List<DrinkEntry>?>(null) }
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        SectionHeader("Drinks", back)
+        LazyColumn(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth), contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM")), style = MaterialTheme.typography.titleMedium)
+                if (shown.none { it.isLoggedDrink() } && external.isEmpty()) Text("No drinks logged")
+                DrinkQuickAdd(vm, date, today, zone, settings)
+                action.error?.let { Text(it, color = colors.warning) }
+            }
+            items(shown, key = { it.id }) { row ->
+                DashboardCard(row.label) {
+                    Text("${displayAmount(row.volumeMl)} mL · ${row.loggedTime()} · Ahaarly")
+                    when (row.status) {
+                        DRINK_SYNCED -> Text("Synced to Health Connect", color = colors.muted)
+                        DRINK_PENDING, DRINK_DELETING -> {
+                            Text(row.syncError ?: if (settings?.hydrationSync == true) "Health Connect update pending"
+                                else "Health Connect update paused", color = colors.warning)
+                            if (settings?.hydrationSync == true) {
+                                TextButton(onClick = { vm.retryDrink(row.id) }, enabled = !action.busy) { Text("Retry sync") }
+                            }
+                        }
+                    }
+                    if (row.foodEntryId != null) Text("Linked to Food log", color = colors.muted)
+                    if (row.isLoggedDrink()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { vm.clearError(); editing = row }, enabled = !action.busy) { Text("Edit") }
+                            TextButton(onClick = { deleting = row }, enabled = !action.busy) { Text("Delete") }
+                        }
+                    }
+                }
+            }
+            items(external.sortedBy { it.time }) { record ->
+                DashboardCard(record.source) {
+                    Text("${displayAmount(record.volume)} mL · ${record.time.atZone(zone).toLocalTime().format(drinkClock)}")
+                    Text("Health Connect", color = colors.muted)
+                }
+            }
+            item {
+                SourceMessage(DashboardSource.HYDRATION, status, connect, retry)
+                if (settings?.hydrationSync == true) {
+                    TextButton(onClick = { vm.loadExistingDrinks { syncReview = it } }, enabled = !action.busy) {
+                        Text("Sync existing drinks")
+                    }
+                }
+            }
+        }
+    }
+
+    editing?.let { DrinkEditor(vm, date, today, zone, settings, it) { editing = null } }
+    deleting?.let { row ->
+        AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete drink?") },
+            text = { Text("${row.label} · ${displayAmount(row.volumeMl)} mL · $date at ${row.loggedTime()}") },
+            confirmButton = { TextButton(onClick = { vm.deleteDrink(row); deleting = null }) { Text("Delete", color = colors.danger) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } })
+    }
+    syncReview?.let { rows ->
+        AlertDialog(onDismissRequest = { syncReview = null }, title = { Text("Sync existing drinks") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (rows.isEmpty()) Text("All eligible drinks are already synced.")
+                rows.forEach {
+                    val operation = if (it.status == DRINK_DELETING) "Remove" else "Save"
+                    Text("$operation ${it.label} · ${displayAmount(it.volumeMl)} mL · ${it.date} ${it.loggedTime()}")
+                }
+            } },
+            confirmButton = { TextButton(onClick = { vm.syncExisting(rows); syncReview = null }, enabled = rows.isNotEmpty()) { Text("Sync") } },
+            dismissButton = { TextButton(onClick = { syncReview = null }) { Text("Cancel") } })
+    }
+}
+
+private fun DrinkEntry.loggedTime(): String =
+    Instant.ofEpochMilli(consumedAt).atOffset(ZoneOffset.ofTotalSeconds(offsetSeconds)).toLocalTime().format(drinkClock)
+
+@Composable
+private fun DrinkEditor(
+    vm: DashboardViewModel, date: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?,
+    original: DrinkEntry?, close: () -> Unit,
+) {
+    val action by vm.action.collectAsStateWithLifecycle()
+    val id = rememberSaveable(original?.id) { original?.id ?: UUID.randomUUID().toString() }
+    var type by remember(original) { mutableStateOf(when {
+        original == null || original.plainWater -> DrinkType.WATER
+        else -> DrinkType.OTHER
+    }) }
+    var label by remember(original) { mutableStateOf(original?.label.orEmpty()) }
+    var amount by remember(original) { mutableStateOf(original?.volumeMl?.toBigDecimal()?.stripTrailingZeros()?.toPlainString().orEmpty()) }
+    var drinkDate by remember(original) { mutableStateOf(date.toString()) }
+    var time by remember(original) { mutableStateOf(original?.loggedTime().orEmpty()) }
+    var choosingBottle by remember { mutableStateOf(false) }
+    var rememberBottle by remember { mutableStateOf(false) }
+    var bottle by remember(settings?.dashboard?.bottleMl) {
+        mutableStateOf(settings?.dashboard?.bottleMl?.toBigDecimal()?.stripTrailingZeros()?.toPlainString().orEmpty())
+    }
+    var half by remember { mutableStateOf(false) }
+    val displayName = when (type) {
+        DrinkType.WATER -> "Water"
+        DrinkType.COFFEE, DrinkType.OTHER -> label.trim().ifBlank { type.label }
+    }
+    val parsedBottle = bottle.trim().toDoubleOrNull()
+    val volume = if (choosingBottle) parsedBottle?.let { if (half) it / 2 else it } else amount.trim().toDoubleOrNull()
+    val parsedDate = runCatching { LocalDate.parse(drinkDate.trim()) }.getOrNull()
+    val parsedTime = runCatching { LocalTime.parse(time.trim()) }.getOrNull()
+    val now = Instant.now()
+    val consumed = when {
+        original != null && time == original.loggedTime() && parsedDate?.toString() == original.date ->
+            Instant.ofEpochMilli(original.consumedAt).atOffset(ZoneOffset.ofTotalSeconds(original.offsetSeconds))
+        parsedTime != null && parsedDate != null -> EntryTime.resolve(parsedDate, parsedTime, MealType.UNKNOWN, now, zone).toOffsetDateTime()
+        time.isBlank() && parsedDate == today -> now.atZone(zone).toOffsetDateTime()
+        else -> null
+    }
+    val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    val valid = validDrinkMl(volume) && (!choosingBottle || validDrinkMl(parsedBottle)) &&
+        consumed != null && !consumed.toInstant().isAfter(now)
+    AlertDialog(
+        onDismissRequest = { if (!action.busy) close() },
+        title = { Text(if (original == null) "Add drink" else "Edit drink") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DrinkType.entries.forEach { option ->
+                        FilterChip(type == option, { type = option; label = "" }, { Text(option.label) })
+                    }
+                }
+                if (type != DrinkType.WATER) {
+                    OutlinedTextField(label, { label = it.take(80) }, singleLine = true, label = { Text("Drink name") })
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!choosingBottle && amount == "250", { choosingBottle = false; amount = "250" }, { Text("250 mL") })
+                    FilterChip(choosingBottle, {
+                        choosingBottle = true
+                        if (settings?.dashboard?.bottleMl == null) rememberBottle = true
+                    }, { Text("My bottle") })
+                    FilterChip(!choosingBottle && amount != "250", { choosingBottle = false }, { Text("Custom amount") })
+                }
+                if (choosingBottle) {
+                    OutlinedTextField(bottle, { bottle = it; rememberBottle = true }, singleLine = true,
+                        label = { Text("Bottle capacity in mL") }, keyboardOptions = decimal,
+                        isError = bottle.isNotBlank() && !validDrinkMl(parsedBottle))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!half, { half = false }, { Text("Full bottle") })
+                        FilterChip(half, { half = true }, { Text("Half bottle") })
+                    }
+                } else {
+                    OutlinedTextField(amount, { amount = it }, singleLine = true, label = { Text("Amount drunk in mL") },
+                        keyboardOptions = decimal, isError = amount.isNotBlank() && !validDrinkMl(volume))
+                }
+                if (original != null) OutlinedTextField(drinkDate, { drinkDate = it }, singleLine = true,
+                    label = { Text("Food day (YYYY-MM-DD)") }, isError = parsedDate == null || parsedDate > today)
+                OutlinedTextField(time, { time = it }, singleLine = true,
+                    label = { Text(if (date == today) "Time (HH:mm, defaults to now)" else "Time (HH:mm)") },
+                    isError = time.isNotBlank() && (consumed == null || consumed.toInstant().isAfter(now)))
+                if (valid) Text("$displayName · ${displayAmount(requireNotNull(volume))} mL · $parsedDate at " +
+                    requireNotNull(consumed).toLocalTime().format(drinkClock))
+                if (original?.foodEntryId != null && valid &&
+                    (parsedDate?.toString() != original.date || original.consumedAt != consumed.toInstant().toEpochMilli())
+                ) Text("This also updates the linked Food log entry's date and time.")
+                if (settings?.hydrationSync == true) Text("Saves to Ahaarly and syncs to Health Connect.")
+                action.error?.let { Text(it, color = LocalAhaarlyColors.current.warning) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valid && !action.busy, onClick = {
+                val at = requireNotNull(consumed)
+                val row = DrinkEntry(id, requireNotNull(parsedDate).toString(), at.toInstant().toEpochMilli(), at.offset.totalSeconds,
+                    displayName, type == DrinkType.WATER, requireNotNull(volume), original?.foodEntryId,
+                    original?.proposalMessageId, syncVersion = original?.syncVersion ?: 1)
+                vm.saveDrink(row, parsedBottle.takeIf { choosingBottle && rememberBottle }, close)
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = close, enabled = !action.busy) { Text("Cancel") } },
+    )
+}

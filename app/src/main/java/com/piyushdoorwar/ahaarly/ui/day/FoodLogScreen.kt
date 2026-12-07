@@ -35,6 +35,8 @@ import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
+import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
+import com.piyushdoorwar.ahaarly.data.db.withFoodEdit
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.summary
@@ -50,11 +52,12 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, onBack: () -> Unit) {
+fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, initialDate: String? = null, hydrationSync: Boolean = false, onBack: () -> Unit) {
     val today by vm.today.collectAsStateWithLifecycle()
-    var date by rememberSaveable { mutableStateOf(today.toString()) }
+    var date by rememberSaveable { mutableStateOf(initialDate ?: today.toString()) }
     val day = LocalDate.parse(date)
     val rows by remember(day) { vm.log(day) }.collectAsStateWithLifecycle(emptyList())
+    val linkedDrinks by remember(day) { vm.linkedDrinks(day) }.collectAsStateWithLifecycle(emptyList())
     val others by vm.otherNutrition.collectAsStateWithLifecycle()
     val logIssues by vm.logIssues.collectAsStateWithLifecycle()
     val foods by vm.foods.collectAsStateWithLifecycle(emptyList())
@@ -156,14 +159,17 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, onBa
         })
     }
     review?.takeIf { editing == null }?.let { (original, edited) ->
+        val linked = linkedDrinks.firstOrNull { it.foodEntryId == original?.id && it.status != DRINK_DELETING }
+        val revised = linked?.withFoodEdit(requireNotNull(original), edited)?.takeUnless { it == linked }
         ReviewSheet(listOf(edited), onDismiss = { review = null }, onEdit = { editing = it },
             onApprove = {
                 review = null
-                if (original == null) vm.approveManual(edited) else vm.approveLogEdit(original, edited)
-            }, enabled = !action.busy, previous = original)
+                if (original == null) vm.approveManual(edited) else vm.approveLogEdit(original, edited, linked)
+            }, enabled = !action.busy, previous = original, drinks = listOfNotNull(revised), hydrationSync = hydrationSync)
     }
     deleting?.let { entry ->
-        DeleteLogDialog(entry, { deleting = null }, { deleting = null; vm.removeLogged(entry) })
+        val linked = linkedDrinks.firstOrNull { it.foodEntryId == entry.id && it.status != DRINK_DELETING }
+        DeleteLogDialog(entry, { deleting = null }, linked) { deleting = null; vm.removeLogged(entry, linked = linked) }
     }
     foodDraft?.let { initial -> MyFoodEditor(initial, onDismiss = vm::clearFoodDraft, onSave = { vm.clearFoodDraft(); vm.saveFood(it) }) }
 }

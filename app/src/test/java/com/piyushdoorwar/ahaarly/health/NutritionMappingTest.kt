@@ -71,6 +71,15 @@ class NutritionMappingTest {
         assertEquals(preview.nutrients.getValue("sodium"), record.sodium!!.inGrams * 1000, 1e-9)
     }
 
+    @Test fun `DH-06 reads all catalog nutrients and preserves absent versus measured zero`() {
+        val values = NutrientCatalog.extras.associate { it.key to 1.0 }
+        val original = item(values, kcal = 0.0).copy(fiberG = null)
+        val read = NutritionRecordMapper.readNutrients(NutritionRecordMapper.toRecord(original))
+        assertEquals(original.allValues().keys, read.keys)
+        original.allValues().forEach { (key, value) -> assertEquals(value, read.getValue(key), 1e-9) }
+        assertNull(read["fiber_g"])
+    }
+
     @Test fun `HC-16 read back checks all core values`() {
         val food = item()
         assertTrue(NutritionRecordMapper.coreMatches(food, NutritionRecordMapper.toRecord(food)))

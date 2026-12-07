@@ -1,0 +1,185 @@
+package com.piyushdoorwar.ahaarly.data.db
+
+import androidx.room.withTransaction
+import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
+import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
+import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+internal const val DRINK_PROPOSED = "proposed"
+internal const val DRINK_LOCAL = "local"
+internal const val DRINK_PENDING = "pending"
+internal const val DRINK_SYNCED = "synced"
+internal const val DRINK_DELETING = "pending_delete"
+
+fun DrinkEntry.isLoggedDrink(): Boolean = status != DRINK_PROPOSED && status != DRINK_DELETING
+
+class DrinkRepository(
+    private val database: AhaarlyDatabase,
+    private val health: HealthConnectGateway,
+    private val settings: SettingsStore,
+) {
+    private val dao = database.drinkDao()
+    private val mutex = Mutex()
+
+    suspend fun save(entry: DrinkEntry): FoodEntry? = mutex.withLock {
+        require(validDrinkMl(entry.volumeMl) && entry.label.isNotBlank() && entry.consumedAt <= Instant.now().toEpochMilli())
+        val syncEnabled = settings.values.first().hydrationSync
+        val (saved, changedFood) = database.withTransaction {
+            val current = dao.entry(entry.id)
+            check(current == null || (current.isLoggedDrink() && current.syncVersion == entry.syncVersion))
+            val saved = if (current == null) entry.copy(status = if (syncEnabled) DRINK_PENDING else DRINK_LOCAL)
+                else editedDrink(current, entry, syncEnabled)
+            val food = current?.foodEntryId?.let { database.dayDao().entry(it) }
+            val changed = food?.takeIf { it.date != saved.date || it.eaten_at != saved.consumedAt ||
+                it.eaten_at_offset != saved.offsetSeconds }?.let {
+                check(it.isLogged())
+                it.copy(date = saved.date, eaten_at = saved.consumedAt, eaten_at_offset = saved.offsetSeconds,
+                    status = "confirmed", hc_version = it.hc_version + 1, updated_at = System.currentTimeMillis())
+                    .also { row -> database.dayDao().updateEntries(listOf(row)) }
+            }
+            if (current == null) dao.insert(saved) else dao.update(saved)
+            saved to changed
+        }
+        if (saved.status == DRINK_PENDING && syncEnabled) sync(saved)
+        changedFood
+    }
+
+    private fun editedDrink(original: DrinkEntry, edited: DrinkEntry, syncEnabled: Boolean): DrinkEntry {
+        require(validDrinkMl(edited.volumeMl) && edited.consumedAt <= Instant.now().toEpochMilli())
+        return edited.copy(
+            status = when {
+                original.status == DRINK_PROPOSED -> DRINK_PROPOSED
+                syncEnabled || original.mayBeSynced -> DRINK_PENDING
+                else -> DRINK_LOCAL
+            },
+            syncVersion = original.syncVersion + 1,
+            mayBeSynced = original.mayBeSynced,
+            syncError = null,
+        )
+    }
+
+    suspend fun editWithFood(original: FoodEntry, edited: FoodEntry, reviewed: DrinkEntry?, commitFood: suspend () -> Unit) =
+        mutex.withLock {
+            val enabled = settings.values.first().hydrationSync
+            val changed = database.withTransaction {
+                val current = dao.linked(original.id)?.takeUnless { it.status == DRINK_DELETING }
+                check(current == reviewed)
+                commitFood()
+                val revised = current?.withFoodEdit(original, edited)?.takeUnless { it == current }
+                revised?.let { editedDrink(requireNotNull(current), it, enabled).also { row -> dao.update(row) } }
+            }
+            if (changed?.status == DRINK_PENDING && enabled) sync(changed)
+        }
+
+    suspend fun removeFood(original: FoodEntry, reviewed: DrinkEntry?, commitFood: suspend () -> Unit) =
+        mutex.withLock {
+            val enabled = settings.values.first().hydrationSync
+            val pending = database.withTransaction {
+                val linked = dao.linked(original.id)?.takeUnless { it.status == DRINK_DELETING }
+                check(linked == reviewed)
+                commitFood()
+                linked?.let { removeLocal(it) }
+            }
+            if (pending != null && enabled) sync(pending)
+        }
+
+    suspend fun removeProposalFood(id: String, commitFood: suspend () -> Unit) = mutex.withLock {
+        database.withTransaction {
+            dao.linked(id)?.takeIf { it.status == DRINK_PROPOSED }?.let { dao.delete(it.id) }
+            commitFood()
+        }
+    }
+
+    /** DH-13: commit both parts of a drink in one local transaction before any sync. */
+    suspend fun <T> approveWithFood(entries: List<DrinkEntry>, commitFood: suspend () -> T): T = mutex.withLock {
+        val enabled = settings.values.first().hydrationSync
+        val (result, approved) = database.withTransaction {
+            val foodResult = commitFood()
+            val drinks = entries.map { row ->
+                check(dao.entry(row.id) == row && row.status == DRINK_PROPOSED && validDrinkMl(row.volumeMl))
+                row.foodEntryId?.let { id ->
+                    val food = database.dayDao().entry(id)
+                    check(food != null && food.isLogged() && food.date == row.date && food.eaten_at == row.consumedAt)
+                }
+                row.copy(status = if (enabled) DRINK_PENDING else DRINK_LOCAL).also { dao.update(it) }
+            }
+            foodResult to drinks
+        }
+        if (enabled) approved.forEach { sync(it) }
+        result
+    }
+
+    suspend fun updateProposalDrink(original: DrinkEntry, updated: DrinkEntry) = mutex.withLock {
+        check(dao.entry(original.id) == original && original.status == DRINK_PROPOSED)
+        check(updated.id == original.id && updated.foodEntryId == original.foodEntryId && validDrinkMl(updated.volumeMl))
+        dao.update(updated)
+    }
+
+    suspend fun removeProposalDrink(row: DrinkEntry) = mutex.withLock {
+        if (dao.entry(row.id) == row && row.status == DRINK_PROPOSED) dao.delete(row.id)
+    }
+
+    suspend fun retry(id: String): Unit = mutex.withLock {
+        val row = dao.entry(id) ?: return@withLock
+        if (row.status in setOf(DRINK_PENDING, DRINK_DELETING) && settings.values.first().hydrationSync) sync(row)
+    }
+
+    suspend fun delete(entry: DrinkEntry) = mutex.withLock {
+        val current = dao.entry(entry.id) ?: return@withLock
+        if (current.syncVersion != entry.syncVersion || current.status == DRINK_PROPOSED) return@withLock
+        val pending = removeLocal(current)
+        if (pending != null && settings.values.first().hydrationSync) sync(pending)
+    }
+
+    private suspend fun removeLocal(current: DrinkEntry): DrinkEntry? {
+        if (!current.mayBeSynced) {
+            dao.delete(current.id)
+            return null
+        }
+        return current.copy(status = DRINK_DELETING, foodEntryId = null, syncError = null).also { dao.update(it) }
+    }
+
+    suspend fun reviewedExisting(entries: List<DrinkEntry>) = mutex.withLock {
+        for (reviewed in entries) {
+            if (!settings.values.first().hydrationSync) break
+            val current = dao.entry(reviewed.id) ?: continue
+            if (current.syncVersion != reviewed.syncVersion || current.status != reviewed.status ||
+                current.status !in setOf(DRINK_LOCAL, DRINK_PENDING, DRINK_DELETING)
+            ) continue
+            val pending = current.copy(
+                status = if (current.status == DRINK_DELETING) DRINK_DELETING else DRINK_PENDING,
+                syncError = null,
+            )
+            dao.update(pending)
+            sync(pending)
+        }
+    }
+
+    private suspend fun sync(entry: DrinkEntry) {
+        try {
+            check(health.hydrationWritePermission in health.grantedPermissions()) {
+                "Health Connect hydration write permission is unavailable."
+            }
+            if (entry.status == DRINK_DELETING) {
+                health.deleteDrink(entry.id)
+                dao.delete(entry.id)
+            } else {
+                val attempted = entry.copy(mayBeSynced = true)
+                dao.update(attempted)
+                health.writeDrink(attempted)
+                dao.update(attempted.copy(status = DRINK_SYNCED, syncError = null))
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            val current = dao.entry(entry.id) ?: return
+            val message = if (error is IllegalStateException) error.message else null
+            dao.update(current.copy(syncError = message ?: "Couldn't update Health Connect."))
+        }
+    }
+}

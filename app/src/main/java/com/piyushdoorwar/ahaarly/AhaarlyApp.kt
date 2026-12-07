@@ -6,6 +6,8 @@ import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.data.backup.BackupRepository
 import com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase
 import com.piyushdoorwar.ahaarly.data.db.conversationMigration
+import com.piyushdoorwar.ahaarly.data.db.drinkMigration
+import com.piyushdoorwar.ahaarly.data.db.DrinkRepository
 import com.piyushdoorwar.ahaarly.data.db.backupRestoreMigration
 import com.piyushdoorwar.ahaarly.data.db.DayChatRepository
 import com.piyushdoorwar.ahaarly.data.db.EntrySyncRepository
@@ -20,13 +22,14 @@ class AhaarlyApp : Application() {
 
 class AppContainer(app: Application) {
     val database = Room.databaseBuilder(app, AhaarlyDatabase::class.java, "ahaarly.db")
-        .addMigrations(conversationMigration(app), backupRestoreMigration(app)).build()
+        .addMigrations(conversationMigration(app), backupRestoreMigration(app), drinkMigration(app)).build()
     val photos = PhotoStore(app)
     val keys = ApiKeyStore(app)
     val settings = SettingsStore(app)
     val claude = ClaudeService(app)
     val health = HealthConnectGateway(app)
     internal val backup = BackupRepository(app, database, settings, photos)
+    val drinks = DrinkRepository(database, health, settings)
     val chat = DayChatRepository(database, photos, claude, health)
-    val sync = EntrySyncRepository(database.dayDao(), health, settings)
+    val sync = EntrySyncRepository(database.dayDao(), health, settings, drinks)
 }

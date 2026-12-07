@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.data.backup
 
+import com.piyushdoorwar.ahaarly.core.dashboard.DailyTargets
+import com.piyushdoorwar.ahaarly.core.dashboard.DashboardPreferences
+import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.Conversation
@@ -35,17 +38,39 @@ class BackupCodecTest {
 
     @Test fun `BK-03 writes only backed up settings and profile fields`() {
         val json = encode(snapshot()).decodeToString()
-        listOf("api_key", "tink_keyset", "shared_health_kinds", "older_health_history", "health_records").forEach {
+        listOf("api_key", "tink_keyset", "shared_health_kinds", "older_health_history", "health_records", "dashboard_sources", "hydration_sync").forEach {
             assertFalse(json.contains("\"$it\""))
         }
     }
 
     @Test fun `BK-07 rejects unsupported versions with a clear reason`() {
-        val json = encode(snapshot()).decodeToString().replace("\"version\":1", "\"version\":2")
+        val json = encode(snapshot()).decodeToString().replace("\"version\":${BackupMigrations.CURRENT}", "\"version\":${BackupMigrations.CURRENT + 1}")
         val error = assertThrows(InvalidBackup::class.java) {
             BackupCodec.read(json.byteInputStream(), temporary.newFolder())
         }
         assertEquals("This backup needs a newer version of Ahaarly.", error.message)
+    }
+
+    @Test fun `DH-15 restores old backups with no drink records or target history`() {
+        val source = """{"format":"ahaarly-backup","version":1,"food_entries":[],"messages":[],"my_foods":[],
+            "usage_log":[],"profile":{"name":"Asha","about_me":{"proteinTarget":60}}}"""
+        val restored = BackupCodec.read(source.byteInputStream(), temporary.newFolder())
+        assertEquals(60, restored.profile.about_me.proteinTarget)
+        assertEquals(emptyList<DrinkEntry>(), restored.drinks)
+        assertEquals(null, restored.settings.dashboard)
+    }
+
+    @Test fun `DH-15 backs up local drinks including retry state and dated targets`() {
+        val original = snapshot().let { sample ->
+            sample.copy(
+                drinks = listOf(DrinkEntry("drink", "2026-12-07", 1000L, 0, "Water", true, 500.0,
+                    status = "pending", syncVersion = 3L, mayBeSynced = true)),
+                settings = sample.settings.copy(
+                    dashboard = DashboardPreferences(mapOf("2026-12-07" to DailyTargets(fluids = 2000)), bottleMl = 500.0),
+                ),
+            )
+        }
+        assertEquals(original, BackupCodec.read(encode(original).inputStream(), temporary.newFolder()))
     }
 
     @Test fun `BK-05 rejects invalid photo paths before staging a file`() {

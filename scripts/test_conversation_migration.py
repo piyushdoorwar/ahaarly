@@ -34,6 +34,23 @@ class ConversationMigrationTest(unittest.TestCase):
             self.assertEqual(database.execute("PRAGMA table_info('backup_restore')").fetchall(),
                              expected.execute("PRAGMA table_info('backup_restore')").fetchall())
 
+    def test_schema_4_preserves_existing_data_and_adds_the_drink_log(self):
+        with sqlite3.connect(":memory:") as database, sqlite3.connect(":memory:") as expected:
+            create(database, 3)
+            create(expected, 4)
+            conversation = ("invented-chat", None, 100, 200, "Lunch ideas", 0)
+            database.execute("INSERT INTO conversation VALUES (?, ?, ?, ?, ?, ?)", conversation)
+            database.executescript((ROOT / "app/src/main/assets/migration_3_4.sql").read_text())
+
+            self.assertEqual(database.execute("SELECT * FROM conversation").fetchone(), conversation)
+            self.assertEqual(database.execute("SELECT * FROM drink_entry").fetchall(), [])
+            for pragma in ("table_info('drink_entry')", "index_list('drink_entry')",
+                           "index_info('index_drink_entry_foodEntryId')",
+                           "index_info('index_drink_entry_proposalMessageId')",
+                           "index_info('index_drink_entry_date')"):
+                self.assertEqual(database.execute(f"PRAGMA {pragma}").fetchall(),
+                                 expected.execute(f"PRAGMA {pragma}").fetchall())
+
     def test_preserves_legacy_threads_proposals_photos_and_sync_ids(self):
         with sqlite3.connect(":memory:") as database, sqlite3.connect(":memory:") as expected:
             create(database, 1)

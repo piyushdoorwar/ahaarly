@@ -1,0 +1,181 @@
+package com.piyushdoorwar.ahaarly.ui.dashboard
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.piyushdoorwar.ahaarly.AhaarlyApp
+import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
+import com.piyushdoorwar.ahaarly.core.dashboard.ExternalRecord
+import com.piyushdoorwar.ahaarly.core.dashboard.dashboardDates
+import com.piyushdoorwar.ahaarly.core.dashboard.otherRecords
+import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
+import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
+import com.piyushdoorwar.ahaarly.data.db.DRINK_LOCAL
+import com.piyushdoorwar.ahaarly.data.db.DRINK_PENDING
+import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
+import com.piyushdoorwar.ahaarly.health.HealthConnectGateway.Availability
+import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+internal enum class SourceStatus { DISABLED, UNAVAILABLE, REVOKED, LOADING, READY, FAILED }
+
+internal data class ExternalNutrition(
+    val date: LocalDate, val time: Instant, val source: String, val label: String, val nutrients: Map<String, Double>,
+)
+
+internal data class ExternalDrink(val date: LocalDate, val time: Instant, val source: String, val volume: Double)
+
+internal data class DashboardHealth(
+    val statuses: Map<DashboardSource, SourceStatus> = emptyMap(),
+    val nutrition: List<ExternalNutrition> = emptyList(),
+    val drinks: List<ExternalDrink> = emptyList(),
+    val steps: Map<LocalDate, Long?> = emptyMap(),
+)
+
+internal data class DrinkAction(val busy: Boolean = false, val error: String? = null)
+
+internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
+    private val container = (app as AhaarlyApp).container
+    val settings = container.settings.values.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val gateway = container.health
+    private val _health = MutableStateFlow(DashboardHealth())
+    private var lastRange: Pair<LocalDate, ZoneId>? = null
+    val health = _health.asStateFlow()
+    private val _action = MutableStateFlow(DrinkAction())
+    val action = _action.asStateFlow()
+
+    fun meals(first: LocalDate, last: LocalDate) =
+        container.database.dayDao().observeRange(first.toString(), last.toString())
+
+    fun drinks(first: LocalDate, last: LocalDate) =
+        container.database.drinkDao().observeRange(first.toString(), last.toString())
+
+    fun setSource(source: DashboardSource, enabled: Boolean) {
+        viewModelScope.launch { container.settings.setDashboardSource(source, enabled) }
+    }
+
+    fun setSync(enabled: Boolean) {
+        viewModelScope.launch { container.settings.setHydrationSync(enabled) }
+    }
+
+    suspend fun refresh(sources: Set<DashboardSource>, today: LocalDate, zone: ZoneId, now: Instant) = coroutineScope {
+        val dates = dashboardDates(today)
+        val start = DayBoundary.startOf(dates.first(), zone).toInstant()
+        val available = gateway.availability() == Availability.AVAILABLE
+        val permissions = if (available && sources.isNotEmpty()) read { gateway.grantedPermissions() } else emptySet()
+        val status = DashboardSource.entries.associateWith {
+            when {
+                !available -> SourceStatus.UNAVAILABLE
+                it !in sources -> SourceStatus.DISABLED
+                permissions == null -> SourceStatus.FAILED
+                gateway.dashboardPermission(it) !in permissions -> SourceStatus.REVOKED
+                else -> SourceStatus.LOADING
+            }
+        }
+        val previous = _health.value
+        val sameRange = lastRange == (today to zone)
+        lastRange = today to zone
+        fun keep(source: DashboardSource) = sameRange && status[source] == SourceStatus.LOADING &&
+            previous.statuses[source] == SourceStatus.READY
+        _health.value = DashboardHealth(
+            status.mapValues { (source, state) -> if (keep(source)) SourceStatus.READY else state },
+            previous.nutrition.takeIf { keep(DashboardSource.NUTRITION) }.orEmpty(),
+            previous.drinks.takeIf { keep(DashboardSource.HYDRATION) }.orEmpty(),
+            previous.steps.takeIf { keep(DashboardSource.STEPS) }.orEmpty(),
+        )
+        val meals = async {
+            if (status[DashboardSource.NUTRITION] != SourceStatus.LOADING) return@async null
+            read {
+                otherRecords(gateway.readRange(start, now).map {
+                    val app = it.metadata.dataOrigin.packageName
+                    ExternalRecord(app, it.metadata.id, ExternalNutrition(
+                        DayBoundary.dayOf(it.startTime, zone), it.startTime,
+                        gateway.sourceLabel(app), it.name?.takeIf(String::isNotBlank) ?: "Nutrition entry",
+                        NutritionRecordMapper.readNutrients(it),
+                    ))
+                }, gateway.ownPackageName).filter { it.date in dates }
+            }
+        }
+        val hydration = async {
+            if (status[DashboardSource.HYDRATION] != SourceStatus.LOADING) return@async null
+            read {
+                otherRecords(gateway.readHydration(start, now).map {
+                    val app = it.metadata.dataOrigin.packageName
+                    ExternalRecord(app, it.metadata.id, ExternalDrink(
+                        DayBoundary.dayOf(it.startTime, zone), it.startTime,
+                        gateway.sourceLabel(app), it.volume.inLiters * 1000,
+                    ))
+                }, gateway.ownPackageName).filter { it.date in dates }
+            }
+        }
+        val steps = async {
+            if (status[DashboardSource.STEPS] != SourceStatus.LOADING) return@async null
+            read {
+                dates.associateWith { day ->
+                    gateway.steps(DayBoundary.startOf(day, zone).toInstant(),
+                        minOf(now, DayBoundary.endExclusive(day, zone).toInstant()))
+                }
+            }
+        }
+        val externalMeals = meals.await()
+        val externalDrinks = hydration.await()
+        val externalSteps = steps.await()
+        val success = mapOf(
+            DashboardSource.NUTRITION to (externalMeals != null),
+            DashboardSource.HYDRATION to (externalDrinks != null),
+            DashboardSource.STEPS to (externalSteps != null),
+        )
+        _health.value = DashboardHealth(status.mapValues { (source, state) ->
+            if (state != SourceStatus.LOADING) state
+            else if (success.getValue(source)) SourceStatus.READY else SourceStatus.FAILED
+        }, externalMeals.orEmpty(), externalDrinks.orEmpty(), externalSteps.orEmpty())
+    }
+
+    fun saveDrink(entry: DrinkEntry, bottle: Double?, done: () -> Unit) = act {
+        if (bottle != null && validDrinkMl(bottle)) container.settings.setBottleSize(bottle)
+        container.drinks.save(entry)?.let { container.sync.syncAfterDrink(it, ZoneId.systemDefault()) }
+        done()
+    }
+
+    fun deleteDrink(entry: DrinkEntry) = act { container.drinks.delete(entry) }
+    fun retryDrink(id: String) = act { container.drinks.retry(id) }
+    fun loadExistingDrinks(show: (List<DrinkEntry>) -> Unit) = act {
+        show(container.database.drinkDao().all().filter { it.status in setOf(DRINK_LOCAL, DRINK_PENDING, DRINK_DELETING) })
+    }
+    fun syncExisting(entries: List<DrinkEntry>) = act { container.drinks.reviewedExisting(entries) }
+    fun clearError() { if (!_action.value.busy) _action.value = DrinkAction() }
+
+    private fun act(block: suspend () -> Unit) {
+        if (_action.value.busy) return
+        _action.value = DrinkAction(busy = true)
+        viewModelScope.launch {
+            try {
+                block()
+                _action.value = DrinkAction()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _action.value = DrinkAction(error = "Couldn't update the drink log. Try again.")
+            }
+        }
+    }
+
+    private suspend fun <T> read(block: suspend () -> T): T? = try {
+        block()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
+    }
+}

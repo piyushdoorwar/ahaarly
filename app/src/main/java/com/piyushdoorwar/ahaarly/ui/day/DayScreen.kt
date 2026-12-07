@@ -61,6 +61,12 @@ import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.isLogged
+import com.piyushdoorwar.ahaarly.data.db.DRINK_PENDING
+import com.piyushdoorwar.ahaarly.data.db.DRINK_PROPOSED
+import com.piyushdoorwar.ahaarly.data.db.DRINK_SYNCED
+import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
+import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
+import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
@@ -90,6 +96,7 @@ fun DayScreen(
     requestNutritionPermission: () -> Unit,
     openAiSetup: () -> Unit,
     openFoods: () -> Unit,
+    openDashboard: () -> Unit,
     openFoodLog: () -> Unit,
     openIntent: (Intent) -> Unit,
     retentionDays: Int,
@@ -97,6 +104,7 @@ fun DayScreen(
     profileName: String,
     profilePhoto: java.io.File?,
     healthAvailable: Boolean,
+    hydrationSync: Boolean,
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
@@ -116,10 +124,15 @@ fun DayScreen(
     val updateState by updates.banner.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val entries = content.entries.takeIf { content.chatId == chat.id }.orEmpty()
+    val drinksByMessage = remember(content) {
+        content.drinks.takeIf { content.chatId == chat.id }.orEmpty().groupBy(DrinkEntry::proposalMessageId)
+    }
     // LT-03: lookup calls and results are stored for replay but are not shown.
     val messages = content.messages.takeIf { content.chatId == chat.id }.orEmpty().filter { message ->
         message.text != null || message.image_paths != null || message.awaiting_reply ||
-            entries.any { it.proposal_message_id == message.id } || content.actions.any { it.message_id == message.id }
+            entries.any { it.proposal_message_id == message.id } || drinksByMessage[message.id].orEmpty().any {
+                it.status == DRINK_PROPOSED || it.isLoggedDrink()
+            } || content.actions.any { it.message_id == message.id }
     }
     val byMessage = remember(entries) { entries.groupBy(FoodEntry::proposal_message_id) }
     val logged = remember(dayLog) { dayLog.filter(FoodEntry::isLogged) }
@@ -133,11 +146,13 @@ fun DayScreen(
     val draft = drafts[chat.id] ?: ChatDraft()
     var reviewing by remember(chat.id) { mutableStateOf<String?>(null) }
     var editing by remember(chat.id) { mutableStateOf<String?>(null) }
+    var editingDrink by remember(chat.id) { mutableStateOf<DrinkEntry?>(null) }
+    val reviewDrinks = reviewing?.let { drinksByMessage[it] }.orEmpty().filter { it.status == DRINK_PROPOSED }
     val reviewRows = reviewing?.let { byMessage[it] }.orEmpty().filter { it.status == "proposed" }
 
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
         ModalDrawerSheet(drawerState = drawer) {
-            ChatMenu(vm, close = { scope.launch { drawer.close() } }, openFoodLog = openFoodLog,
+            ChatMenu(vm, close = { scope.launch { drawer.close() } }, openFoodLog = openFoodLog, openDashboard = openDashboard,
                 profileName = profileName, profilePhoto = profilePhoto, openProfile = openProfile, openSettings = openSettings)
         }
     }) {
@@ -201,6 +216,8 @@ fun DayScreen(
                 itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
                     val proposal = byMessage[message.id].orEmpty().filter { it.status == "proposed" }
                     val saved = byMessage[message.id].orEmpty().filter(FoodEntry::isLogged)
+                    val proposedDrinks = drinksByMessage[message.id].orEmpty().filter { it.status == DRINK_PROPOSED }
+                    val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
                     val messageActions = content.actions.filter { it.message_id == message.id }
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         val date = DayBoundary.dayOf(Instant.ofEpochMilli(message.created_at), ZoneId.systemDefault())
@@ -220,16 +237,28 @@ fun DayScreen(
                         } else if (messageActions.isNotEmpty()) {
                             MessageMeta(message.created_at)
                         }
-                        if (proposal.isNotEmpty()) ProposalCard(
+                        if (proposal.isNotEmpty() || proposedDrinks.isNotEmpty()) ProposalCard(
                             rows = proposal, enabled = !action.busy,
                             onEdit = { editing = it.id },
                             onReview = { reviewing = message.id },
                             onDiscard = { vm.discard(message.id) },
+                            drinks = proposedDrinks, onEditDrink = { editingDrink = it },
                         )
                         if (saved.isNotEmpty()) SavedProposal(
                             saved, enabled = !action.busy, retry = { vm.retrySync(saved) },
                             requestNutritionPermission = requestNutritionPermission,
                         )
+                        savedDrinks.forEach { drink ->
+                            Text("Logged ${drink.label} · ${displayAmount(drink.volumeMl)} mL",
+                                style = MaterialTheme.typography.labelLarge)
+                            if (drink.status == DRINK_SYNCED) Text("Synced to Health Connect", color = colors.muted)
+                            if (drink.status == DRINK_PENDING) {
+                                Text(drink.syncError ?: "Waiting to sync", color = colors.warning)
+                                if (hydrationSync) TextButton(enabled = !action.busy, onClick = { vm.retryDrink(drink.id) }) {
+                                    Text("Retry sync")
+                                }
+                            }
+                        }
                         messageActions.forEach { row ->
                             ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy)
                         }
@@ -245,16 +274,23 @@ fun DayScreen(
             )
         }
     }
-    if (reviewRows.isNotEmpty()) ReviewSheet(
+    if (reviewRows.isNotEmpty() || reviewDrinks.isNotEmpty()) ReviewSheet(
         rows = reviewRows,
         onDismiss = { reviewing = null },
         onEdit = { editing = it.id },
         onApprove = {
             reviewing = null
-            vm.approve(reviewRows)
+            vm.approve(reviewRows, reviewDrinks)
         },
-        enabled = !action.busy && editing == null,
+        enabled = !action.busy && editing == null && editingDrink == null,
+        drinks = reviewDrinks, hydrationSync = hydrationSync, onEditDrink = { editingDrink = it },
     )
+    editingDrink?.let { row ->
+        DrinkProposalEditor(row, onDismiss = { editingDrink = null }, onSave = {
+            vm.editDrink(row, it)
+            editingDrink = null
+        }, onRemove = { vm.removeDrink(row); editingDrink = null })
+    }
     entries.firstOrNull { it.id == editing && it.status == "proposed" }?.let { row ->
         FoodEditor(
             row = row,

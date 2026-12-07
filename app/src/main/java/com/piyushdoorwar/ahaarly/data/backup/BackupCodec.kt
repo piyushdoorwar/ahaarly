@@ -4,11 +4,13 @@ import com.fasterxml.jackson.core.JsonFactory
 import com.fasterxml.jackson.core.JsonGenerator
 import com.fasterxml.jackson.core.JsonParser
 import com.fasterxml.jackson.core.JsonToken
+import com.piyushdoorwar.ahaarly.core.dashboard.DashboardPreferences
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.Conversation
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
+import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.StoredFood
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
 import java.io.ByteArrayOutputStream
@@ -30,6 +32,7 @@ internal data class BackupPreferences(
     @SerialName("summary_model") val summaryModel: String? = null,
     val effort: String = "medium",
     @SerialName("photo_retention_days") val photoDays: Int = 30,
+    val dashboard: DashboardPreferences? = null,
 )
 
 internal data class BackupSnapshot(
@@ -42,16 +45,17 @@ internal data class BackupSnapshot(
     val profile: BackupProfile,
     val settings: BackupPreferences,
     val images: Map<String, File>,
+    val drinks: List<DrinkEntry> = emptyList(),
 )
 
 internal class InvalidBackup(message: String) : IllegalArgumentException(message)
 
 internal object BackupMigrations {
-    const val CURRENT = 1
+    const val CURRENT = 2
 
     fun validate(version: Int) {
         if (version > CURRENT) throw InvalidBackup("This backup needs a newer version of Ahaarly.")
-        if (version != CURRENT) throw InvalidBackup("This backup version isn't supported.")
+        if (version !in 1..CURRENT) throw InvalidBackup("This backup version isn't supported.")
     }
 }
 
@@ -79,6 +83,7 @@ internal object BackupCodec {
             writer.writeStringField("exported_at", exportedAt)
             writer.writeStringField("app_version", appVersion)
             writer.rows("food_entries", snapshot.entries)
+            writer.rows("drink_entries", snapshot.drinks)
             writer.rows("conversations", snapshot.conversations)
             writer.rows("messages", snapshot.messages)
             writer.rows("my_foods", snapshot.foods)
@@ -103,7 +108,9 @@ internal object BackupCodec {
     fun read(input: InputStream, stage: File): BackupSnapshot = factory.createParser(input).use { reader ->
         reader.expect(reader.nextToken(), JsonToken.START_OBJECT)
         val fields = mutableSetOf<String>()
+        var version = 0
         var entries = emptyList<FoodEntry>()
+        var drinks = emptyList<DrinkEntry>()
         var conversations = emptyList<Conversation>()
         var messages = emptyList<ChatMessage>()
         var foods = emptyList<StoredFood>()
@@ -121,9 +128,11 @@ internal object BackupCodec {
                 "format" -> if (reader.valueAsString != FORMAT) throw InvalidBackup("Choose an Ahaarly backup file.")
                 "version" -> {
                     reader.expect(reader.currentToken(), JsonToken.VALUE_NUMBER_INT)
-                    BackupMigrations.validate(reader.intValue)
+                    version = reader.intValue
+                    BackupMigrations.validate(version)
                 }
                 "food_entries" -> entries = reader.rows()
+                "drink_entries" -> drinks = reader.rows()
                 "conversations" -> conversations = reader.rows()
                 "messages" -> messages = reader.rows()
                 "my_foods" -> foods = reader.rows()
@@ -136,9 +145,9 @@ internal object BackupCodec {
             }
         }
         if (!fields.containsAll(setOf("format", "version", "food_entries", "messages", "my_foods", "usage_log")) ||
-            reader.nextToken() != null
+            (version >= 2 && "drink_entries" !in fields) || reader.nextToken() != null
         ) throw InvalidBackup("The backup file is incomplete or invalid.")
-        BackupSnapshot(entries, conversations, messages, foods, actions, usage, profile, settings, images)
+        BackupSnapshot(entries, conversations, messages, foods, actions, usage, profile, settings, images, drinks)
     }
 
     private inline fun <reified T> JsonGenerator.rows(name: String, rows: List<T>) {

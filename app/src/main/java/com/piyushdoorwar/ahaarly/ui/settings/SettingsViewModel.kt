@@ -36,6 +36,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val profileAction = _profileAction.asStateFlow()
 
     init {
+        viewModelScope.launch { container.settings.initializeDashboard() }
         runKeyAction { it.copy(ending = container.keys.ending()) }
     }
 
@@ -109,8 +110,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun profilePhoto(filename: String) = container.photos.profilePhoto(filename)
 
-    fun saveProfile(name: String, about: AboutMe, onSaved: () -> Unit) = runProfileAction("Couldn't save your profile.") {
-        container.settings.saveProfile(name.trim(), about)
+    fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?, onSaved: () -> Unit) = runProfileAction("Couldn't save your profile.") {
+        container.settings.saveProfile(name.trim(), about, fluids, steps)
         onSaved()
     }
 

@@ -1,12 +1,13 @@
 {
   "name": "propose_food_entries",
-  "description": "Propose food log entries for review. Ask a short question when serving, product, or date would materially change the estimate.",
+  "description": "Propose foods and drinks for review. Ask a short question when the serving, product, date, or consumed drink volume is unclear.",
   "strict": true,
   "input_schema": {
     "type": "object",
     "additionalProperties": false,
     "required": [
-      "items"
+      "items",
+      "drinks"
     ],
     "properties": {
       "items": {
@@ -155,6 +156,74 @@
                 "null"
               ],
               "description": "Product size when known."
+            }
+          }
+        }
+      },
+      "drinks": {
+        "type": "array",
+        "description": "Hydration records for nonalcoholic drinks. Return an empty array when there are none.",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "plain_water",
+            "volume_ml",
+            "my_bottle_fraction",
+            "food_item_index",
+            "existing_food_id",
+            "food_date",
+            "consumed_at_local"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "plain_water": {
+              "type": "boolean"
+            },
+            "volume_ml": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Explicit consumed volume in mL. Use null if using the saved bottle."
+            },
+            "my_bottle_fraction": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Fraction consumed (0 to 1) only when the user refers to their saved water bottle, with 1 for finished and 0.5 for half."
+            },
+            "food_item_index": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Zero-based index in items for a newly proposed drink with nutrients."
+            },
+            "existing_food_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Exact local Food log entry ID from get_food_log only if the user identifies an existing entry to link."
+            },
+            "food_date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Food day as YYYY-MM-DD, or null for the current turn food day."
+            },
+            "consumed_at_local": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "HH:mm if the user gave a time."
             }
           }
         }

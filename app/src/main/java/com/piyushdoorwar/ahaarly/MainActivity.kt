@@ -28,6 +28,8 @@ import androidx.navigation.compose.DefaultNavTransitions
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import com.piyushdoorwar.ahaarly.ui.dashboard.DashboardScreen
+import com.piyushdoorwar.ahaarly.ui.dashboard.DashboardViewModel
 import com.piyushdoorwar.ahaarly.ui.day.DayScreen
 import com.piyushdoorwar.ahaarly.ui.day.DayViewModel
 import com.piyushdoorwar.ahaarly.ui.day.FoodLogScreen
@@ -55,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private val day: DayViewModel by viewModels()
     private val settings: SettingsViewModel by viewModels()
     private val foods: MyFoodsViewModel by viewModels()
+    private val dashboard: DashboardViewModel by viewModels()
     private val backup: BackupViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -124,6 +127,7 @@ class MainActivity : ComponentActivity() {
                             requestNutritionPermission = { askForNutrition = true },
                             openAiSetup = { nav.navigate("ai_setup") },
                             openFoods = { nav.navigate("my_foods") },
+                            openDashboard = { nav.navigate("dashboard") },
                             openFoodLog = { nav.navigate("food_log") },
                             openIntent = ::startActivity,
                             retentionDays = preferences?.photoDays ?: 30,
@@ -131,10 +135,22 @@ class MainActivity : ComponentActivity() {
                             profileName = preferences?.profileName.orEmpty(),
                             profilePhoto = preferences?.profilePhoto?.let(settings::profilePhoto),
                             healthAvailable = healthAvailable,
+                            hydrationSync = preferences?.hydrationSync == true,
                         )
                     }
                     composable("food_log") {
-                        FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true }) { nav.popBackStack() }
+                        FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true },
+                            hydrationSync = preferences?.hydrationSync == true) { nav.popBackStack() }
+                    }
+                    composable("food_log/{date}") { entry ->
+                        val date = entry.arguments?.getString("date")
+                        FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true },
+                            initialDate = date, hydrationSync = preferences?.hydrationSync == true) { nav.popBackStack() }
+                    }
+                    composable("dashboard") {
+                        DashboardScreen(dashboard, { nav.popBackStack() }, { nav.navigate("profile") }) { date ->
+                            nav.navigate("food_log/$date")
+                        }
                     }
                     composable("my_foods") {
                         MyFoodsScreen(foods, { nav.popBackStack() }) { ref ->
@@ -147,7 +163,7 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("settings") {
                         SettingsScreen(
-                            settings, updates,
+                            settings, updates, dashboard,
                             onBack = { nav.popBackStack() },
                             onAiSetup = { nav.navigate("ai_setup") },
                             onBackup = { nav.navigate("backup") },

@@ -27,6 +27,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
+import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import com.piyushdoorwar.ahaarly.data.db.isLogged
@@ -113,9 +117,13 @@ internal fun ChatActionCard(row: ChatActionRow, vm: DayViewModel, latest: Boolea
             TextButton(onClick = { choose = false; scope.launch { select(target.id) } }) { Text(target.label) }
         } } }, confirmButton = { TextButton(onClick = ::dismiss) { Text("Cancel") } })
     review?.takeIf { open }?.let { entry ->
-        if (row.type == "delete_entry") DeleteLogDialog(entry, ::dismiss) {
-            review = null
-            vm.removeLogged(entry, row.id)
+        if (row.type == "delete_entry") {
+            val linked by remember(entry.id) { vm.linkedDrink(entry.id) }.collectAsStateWithLifecycle(null)
+            val drink = linked?.takeUnless { it.status == DRINK_DELETING }
+            DeleteLogDialog(entry, ::dismiss, drink) {
+                review = null
+                vm.removeLogged(entry, row.id, drink)
+            }
         } else MyFoodEditor(entry.asMyFood(), onDismiss = ::dismiss, onSave = {
             review = null
             vm.saveActionFood(row.id, it)
@@ -124,9 +132,12 @@ internal fun ChatActionCard(row: ChatActionRow, vm: DayViewModel, latest: Boolea
 }
 
 @Composable
-internal fun DeleteLogDialog(entry: FoodEntry, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun DeleteLogDialog(entry: FoodEntry, onDismiss: () -> Unit, drink: DrinkEntry?, onConfirm: () -> Unit) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Remove this entry?") },
-        text = { Text("${entry.summary()} · ${entry.date}\n\nThis removes the entry from the food log and Health Connect.") },
+        text = {
+            Text("${entry.summary()} · ${entry.date}\n\nThis removes the entry from the food log and Health Connect." +
+                if (drink == null) "" else "\n\nAlso removes ${displayAmount(drink.volumeMl)} mL of ${drink.label} from the drink log.")
+        },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Remove entry") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }

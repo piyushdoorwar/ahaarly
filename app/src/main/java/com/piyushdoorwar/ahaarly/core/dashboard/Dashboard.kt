@@ -1,0 +1,61 @@
+package com.piyushdoorwar.ahaarly.core.dashboard
+
+import java.time.LocalDate
+import kotlinx.serialization.Serializable
+
+enum class DashboardSource(val label: String) {
+    NUTRITION("Nutrition from Health Connect"),
+    HYDRATION("Drinks from Health Connect"),
+    STEPS("Steps from Health Connect"),
+}
+
+@Serializable
+data class DailyTargets(
+    val calories: Int? = null,
+    val protein: Int? = null,
+    val fluids: Int? = null,
+    val steps: Int? = null,
+)
+
+@Serializable
+data class DashboardPreferences(
+    val targets: Map<String, DailyTargets> = emptyMap(),
+    val bottleMl: Double? = null,
+) {
+    fun targetsOn(date: LocalDate): DailyTargets =
+        targets.entries.filter { it.key <= date.toString() }.maxByOrNull { it.key }?.value ?: DailyTargets()
+
+    fun withTargets(date: LocalDate, value: DailyTargets): DashboardPreferences =
+        if (value == targetsOn(date)) this else copy(targets = targets + (date.toString() to value))
+}
+
+data class ExternalRecord<T>(val app: String, val id: String, val value: T)
+
+fun <T> otherRecords(records: List<ExternalRecord<T>>, ownApp: String): List<T> =
+    records.asSequence().filter { it.app != ownApp }.distinctBy { it.app to it.id }.map { it.value }.toList()
+
+data class ReportedNutrient(val amount: Double, val isPartial: Boolean)
+
+fun sumNutrients(rows: List<Map<String, Double>>): Map<String, ReportedNutrient> =
+    rows.flatMap { it.entries }.groupBy({ it.key }, { it.value }).mapValues { (_, amounts) ->
+        ReportedNutrient(amounts.sum(), amounts.size < rows.size)
+    }
+
+fun dashboardDates(today: LocalDate): List<LocalDate> = (6L downTo 0L).map(today::minusDays)
+
+data class MetricDay(val date: LocalDate, val actual: Double?, val target: Int?)
+
+data class WeeklyInsight(val average: Double?, val dataDays: Int, val targetDays: Int, val reachedDays: Int)
+
+fun weeklyInsight(points: List<MetricDay>, today: LocalDate): WeeklyInsight {
+    val completed = points.filter { it.date < today }
+    val values = completed.mapNotNull { it.actual }
+    val comparable = completed.filter { it.actual != null && it.target != null }
+    return WeeklyInsight(
+        values.takeIf { it.isNotEmpty() }?.average(), values.size, comparable.size,
+        comparable.count { requireNotNull(it.actual) >= requireNotNull(it.target) },
+    )
+}
+
+const val MAX_DRINK_ML = 100_000.0
+fun validDrinkMl(value: Double?): Boolean = value != null && value.isFinite() && value > 0 && value <= MAX_DRINK_ML

@@ -10,42 +10,65 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-class EntrySyncRepository(private val dao: DayDao, private val gateway: HealthConnectGateway, private val settings: SettingsStore) {
+class EntrySyncRepository(
+    private val dao: DayDao, private val gateway: HealthConnectGateway, private val settings: SettingsStore,
+    private val drinks: DrinkRepository,
+) {
+    private val mutex = Mutex()
+
     suspend fun approve(
         reviewed: List<FoodEntry>,
+        drinkRows: List<DrinkEntry>,
         zone: ZoneId,
         canRead: (LocalDate) -> Boolean,
-    ) {
-        val approved = reviewed.map { row ->
-            check(dao.entry(row.id) == row && row.status == "proposed")
-            check(NutritionRules.violations(row.foodItem()).isEmpty())
-            row.copy(status = "confirmed", updated_at = System.currentTimeMillis())
+    ) = mutex.withLock {
+        val approved = drinks.approveWithFood(drinkRows) {
+            reviewed.map { row ->
+                check(dao.entry(row.id) == row && row.status == "proposed")
+                check(NutritionRules.violations(row.foodItem()).isEmpty())
+                row.copy(status = "confirmed", updated_at = System.currentTimeMillis())
+            }.also { if (it.isNotEmpty()) dao.updateEntries(it) }
         }
-        dao.updateEntries(approved)
-        sync(approved, zone, canRead)
+        if (approved.isNotEmpty()) sync(approved, zone, canRead)
     }
 
-    suspend fun approveNew(row: FoodEntry, zone: ZoneId, canRead: (LocalDate) -> Boolean) {
+    suspend fun approveNew(row: FoodEntry, zone: ZoneId, canRead: (LocalDate) -> Boolean) = mutex.withLock {
         check(NutritionRules.violations(row.foodItem()).isEmpty())
         val confirmed = row.copy(status = "confirmed")
         dao.insertEntries(listOf(confirmed))
         sync(listOf(confirmed), zone, canRead)
     }
 
-    suspend fun approveEdit(original: FoodEntry, edited: FoodEntry, zone: ZoneId, canRead: (LocalDate) -> Boolean) {
-        check(original.id == edited.id && dao.entry(original.id) == original && original.isLogged())
-        check(NutritionRules.violations(edited.foodItem()).isEmpty())
+    suspend fun approveEdit(
+        original: FoodEntry, edited: FoodEntry, reviewedDrink: DrinkEntry?, zone: ZoneId, canRead: (LocalDate) -> Boolean,
+    ) = mutex.withLock {
         val confirmed = edited.copy(status = "confirmed", hc_version = original.hc_version + 1)
-        dao.updateEntries(listOf(confirmed))
+        drinks.editWithFood(original, edited, reviewedDrink) {
+            check(original.id == edited.id && dao.entry(original.id) == original && original.isLogged())
+            check(NutritionRules.violations(edited.foodItem()).isEmpty())
+            dao.updateEntries(listOf(confirmed))
+        }
         sync(listOf(confirmed), zone, canRead)
     }
 
-    suspend fun delete(reviewed: FoodEntry): String? {
+    suspend fun syncAfterDrink(row: FoodEntry, zone: ZoneId) = mutex.withLock {
+        if (dao.entry(row.id) == row && row.status == "confirmed") sync(listOf(row), zone) { false }
+    }
+
+    suspend fun delete(reviewed: FoodEntry, linked: DrinkEntry?): String? =
+        mutex.withLock { deleteReviewed(reviewed, linked) }
+
+    private suspend fun deleteReviewed(reviewed: FoodEntry, linked: DrinkEntry?): String? {
         val current = dao.entry(reviewed.id) ?: return null
         check(current == reviewed && (current.isLogged() || current.status == "pending_delete"))
         val pending = current.copy(status = "pending_delete", sync_error = null)
-        dao.updateEntries(listOf(pending))
+        drinks.removeFood(current, linked) {
+            check(dao.entry(current.id) == current)
+            dao.updateEntries(listOf(pending))
+        }
         return try {
             if (gateway.availability() != HealthConnectGateway.Availability.AVAILABLE) {
                 val reason = "Health Connect is unavailable"
@@ -65,11 +88,11 @@ class EntrySyncRepository(private val dao: DayDao, private val gateway: HealthCo
         }
     }
 
-    suspend fun retry(day: LocalDate, zone: ZoneId, canRead: (LocalDate) -> Boolean) {
+    suspend fun retry(day: LocalDate, zone: ZoneId, canRead: (LocalDate) -> Boolean) = mutex.withLock {
         val rows = dao.entries(day.toString())
         val pending = rows.filter { it.status in setOf("confirmed", "sync_failed") }
         if (pending.isNotEmpty()) sync(pending, zone, canRead)
-        rows.filter { it.status == "pending_delete" }.forEach { delete(it) }
+        rows.filter { it.status == "pending_delete" }.forEach { deleteReviewed(it, null) }
     }
 
     private suspend fun sync(
@@ -80,7 +103,7 @@ class EntrySyncRepository(private val dao: DayDao, private val gateway: HealthCo
         val items = entries.map(FoodEntry::foodItem)
         val now = System.currentTimeMillis()
         if (gateway.availability() != HealthConnectGateway.Availability.AVAILABLE) {
-            dao.updateEntries(entries.map { it.failed("Health Connect is unavailable") })
+            applyIfCurrent(entries, entries.map { it.failed("Health Connect is unavailable") })
             return
         }
         val updated = try {
@@ -124,7 +147,14 @@ class EntrySyncRepository(private val dao: DayDao, private val gateway: HealthCo
         } catch (_: Exception) {
             entries.map { it.failed("Couldn't sync with Health Connect") }
         }
-        dao.updateEntries(updated)
+        applyIfCurrent(entries, updated)
+    }
+
+    private suspend fun applyIfCurrent(previous: List<FoodEntry>, updated: List<FoodEntry>) {
+        for ((before, after) in previous.zip(updated)) dao.replaceSyncResult(
+            id = before.id, version = before.hc_version, expectedStatus = before.status, status = after.status,
+            recordId = after.hc_record_id, syncedAt = after.synced_at, error = after.sync_error, updatedAt = after.updated_at,
+        )
     }
 
     private fun FoodEntry.failed(message: String): FoodEntry =

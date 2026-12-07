@@ -131,6 +131,16 @@ interface BackupDao {
 
 @Dao
 interface DayDao {
+    @Query("""UPDATE food_entry SET status = :status, hc_record_id = :recordId, synced_at = :syncedAt,
+        sync_error = :error, updated_at = :updatedAt WHERE id = :id AND hc_version = :version AND status = :expectedStatus""")
+    suspend fun replaceSyncResult(
+        id: String, version: Long, expectedStatus: String, status: String, recordId: String?,
+        syncedAt: Long?, error: String?, updatedAt: Long,
+    )
+
+    @Query("SELECT * FROM food_entry WHERE date BETWEEN :first AND :last")
+    fun observeRange(first: String, last: String): Flow<List<FoodEntry>>
+
     @Query("SELECT * FROM message WHERE chat_id = :chat ORDER BY rowid")
     fun observeMessages(chat: String): Flow<List<ChatMessage>>
 
@@ -202,9 +212,10 @@ interface DayDao {
     suspend fun clearUsage()
 }
 
-@Database(entities = [ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
-    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 3)
+@Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
+    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 4)
 abstract class AhaarlyDatabase : RoomDatabase() {
     abstract fun dayDao(): DayDao
+    abstract fun drinkDao(): DrinkDao
     abstract fun backupDao(): BackupDao
 }

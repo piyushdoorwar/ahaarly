@@ -7,6 +7,12 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.piyushdoorwar.ahaarly.core.dashboard.DailyTargets
+import com.piyushdoorwar.ahaarly.core.dashboard.DashboardPreferences
+import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
+import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import java.time.Instant
+import java.time.ZoneId
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.data.backup.BackupPreferences
@@ -34,6 +40,9 @@ data class Settings(
     val profileName: String = "",
     val profilePhoto: String? = null,
     val nutritionPromptSeen: Boolean = false,
+    val dashboard: DashboardPreferences = DashboardPreferences(),
+    val dashboardSources: Set<DashboardSource> = emptySet(),
+    val hydrationSync: Boolean = false,
 ) {
     val chatModel get() = resolve(chatSelection, "sonnet", "claude-sonnet-5-5")
     val summaryModel get() = resolve(summarySelection, "haiku", "claude-haiku-5-5")
@@ -61,6 +70,15 @@ class SettingsStore(private val context: Context) {
     private val profilePhoto = stringPreferencesKey("profile_photo")
     private val nutritionPromptSeen = booleanPreferencesKey("nutrition_prompt_seen")
 
+    private val dashboard = stringPreferencesKey("dashboard_preferences")
+    private val dashboardSources = stringSetPreferencesKey("dashboard_sources")
+    private val hydrationSync = booleanPreferencesKey("hydration_sync")
+
+    private fun readDashboard(value: String?) =
+        value?.let { Json.decodeFromString<DashboardPreferences>(it) } ?: DashboardPreferences()
+
+    private fun today() = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
+
     val values = context.settingsStore.data.map {
         Settings(
             models = it[models]?.let { saved -> Json.decodeFromString<List<ClaudeModel>>(saved) }.orEmpty(),
@@ -75,6 +93,9 @@ class SettingsStore(private val context: Context) {
             profileName = it[profileName].orEmpty(),
             profilePhoto = it[profilePhoto],
             nutritionPromptSeen = it[nutritionPromptSeen] ?: false,
+            dashboard = readDashboard(it[dashboard]),
+            dashboardSources = DashboardSource.entries.filter { source -> source.name in it[dashboardSources].orEmpty() }.toSet(),
+            hydrationSync = it[hydrationSync] ?: false,
         )
     }
 
@@ -97,7 +118,29 @@ class SettingsStore(private val context: Context) {
     suspend fun setPhotoDays(value: Int) = context.settingsStore.edit { it[photoDays] = value }
     suspend fun setOlderHistory(on: Boolean) = context.settingsStore.edit { it[history] = on }
     suspend fun markNutritionPromptSeen() = context.settingsStore.edit { it[nutritionPromptSeen] = true }
-    suspend fun saveProfile(name: String, about: AboutMe) = context.settingsStore.edit {
+    suspend fun initializeDashboard() = context.settingsStore.edit {
+        if (it[dashboard] == null) {
+            val about = it[aboutMe]?.let { stored -> Json.decodeFromString<AboutMe>(stored) } ?: AboutMe()
+            it[dashboard] = Json.encodeToString(
+                DashboardPreferences().withTargets(today(), DailyTargets(about.calorieTarget, about.proteinTarget)),
+            )
+        }
+    }
+
+    suspend fun setDashboardSource(source: DashboardSource, enabled: Boolean) = context.settingsStore.edit {
+        val current = it[dashboardSources].orEmpty()
+        it[dashboardSources] = if (enabled) current + source.name else current - source.name
+    }
+
+    suspend fun setHydrationSync(enabled: Boolean) = context.settingsStore.edit { it[hydrationSync] = enabled }
+
+    suspend fun setBottleSize(value: Double) = context.settingsStore.edit {
+        it[dashboard] = Json.encodeToString(readDashboard(it[dashboard]).copy(bottleMl = value))
+    }
+
+    suspend fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?) = context.settingsStore.edit {
+        val targets = DailyTargets(about.calorieTarget, about.proteinTarget, fluids, steps)
+        it[dashboard] = Json.encodeToString(readDashboard(it[dashboard]).withTargets(today(), targets))
         it[profileName] = name
         it[aboutMe] = Json.encodeToString(about)
     }
@@ -119,6 +162,9 @@ class SettingsStore(private val context: Context) {
             it[photoDays] = value.photoDays
             it[profileName] = profile.name
             it[aboutMe] = Json.encodeToString(profile.about_me)
+            it[dashboard] = Json.encodeToString(value.dashboard ?: DashboardPreferences().withTargets(
+                today(), DailyTargets(profile.about_me.calorieTarget, profile.about_me.proteinTarget),
+            ))
             if (photo == null) it.remove(profilePhoto) else it[profilePhoto] = photo
         }
     suspend fun setShared(kind: HealthKind, on: Boolean) = context.settingsStore.edit {

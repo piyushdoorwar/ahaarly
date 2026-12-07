@@ -21,6 +21,8 @@ import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import com.piyushdoorwar.ahaarly.data.db.copyText
 import com.piyushdoorwar.ahaarly.data.db.foodItem
 import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
+import androidx.room.withTransaction
+import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import java.io.File
 import java.time.Instant
@@ -52,6 +54,7 @@ data class DayContent(
     val messages: List<ChatMessage> = emptyList(),
     val entries: List<FoodEntry> = emptyList(),
     val actions: List<ChatActionRow> = emptyList(),
+    val drinks: List<DrinkEntry> = emptyList(),
 )
 
 data class OtherNutrition(val id: String, val name: String, val source: String, val time: ZonedDateTime, val kcal: Double?)
@@ -106,10 +109,14 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private var cleanupSetting: Int? = null
 
     val content = _selected.flatMapLatest { chat ->
-        combine(dao.observeMessages(chat.id), dao.observeChatEntries(chat.id), dao.observeActions(chat.id)) { messages, entries, actions ->
-            DayContent(chat.id, messages, entries, actions)
+        combine(dao.observeMessages(chat.id), dao.observeChatEntries(chat.id), dao.observeActions(chat.id),
+            container.database.drinkDao().observeChat(chat.id)) { messages, entries, actions, drinks ->
+            DayContent(chat.id, messages, entries, actions, drinks)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DayContent(_selected.value.id))
+
+    fun linkedDrinks(day: LocalDate) = container.database.drinkDao().observeLinkedOn(day.toString())
+    fun linkedDrink(entryId: String) = container.database.drinkDao().observeLinked(entryId)
 
     fun log(day: LocalDate) = dao.observeEntries(day.toString())
     fun search(query: String) = dao.searchMessages(query)
@@ -335,17 +342,31 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun edit(row: FoodEntry) = runAction {
         val stored = dao.entry(row.id)
-        if (stored?.status == "proposed") dao.updateEntries(listOf(row))
+        if (stored?.status == "proposed") {
+            val linked = container.database.drinkDao().linked(row.id)
+            container.drinks.editWithFood(stored, row, linked) { dao.updateEntries(listOf(row)) }
+        }
     }
 
-    fun removeItem(id: String) = runAction { dao.removeProposalItem(id) }
+    fun removeItem(id: String) = runAction {
+        container.drinks.removeProposalFood(id) { dao.removeProposalItem(id) }
+    }
 
-    fun discard(messageId: String) = runAction { dao.discardProposal(messageId) }
+    fun discard(messageId: String) = runAction {
+        container.database.withTransaction {
+            dao.discardProposal(messageId)
+            container.database.drinkDao().discard(messageId)
+        }
+    }
 
-    fun approve(entries: List<FoodEntry>) {
+    fun editDrink(original: DrinkEntry, edited: DrinkEntry) = runAction { container.drinks.updateProposalDrink(original, edited) }
+    fun removeDrink(row: DrinkEntry) = runAction { container.drinks.removeProposalDrink(row) }
+    fun retryDrink(id: String) = runAction { container.drinks.retry(id) }
+
+    fun approve(entries: List<FoodEntry>, drinkRows: List<DrinkEntry>) {
         val chat = _selected.value.id
         runAction(status = "Updating Health Connect…") {
-            container.sync.approve(entries, ZoneId.systemDefault(), ::canRead)
+            container.sync.approve(entries, drinkRows, ZoneId.systemDefault(), ::canRead)
             val library = dao.foods()
             entries.forEach { chatActions.suggest(chat, it, library) }
         }
@@ -356,8 +377,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         visibleDay?.let(::refreshOtherNutrition)
     }
 
-    fun approveLogEdit(original: FoodEntry, edited: FoodEntry) = runAction(status = "Updating Health Connect…") {
-        container.sync.approveEdit(original, edited, ZoneId.systemDefault(), ::canRead)
+    fun approveLogEdit(original: FoodEntry, edited: FoodEntry, linked: DrinkEntry?) = runAction(status = "Updating Health Connect…") {
+        container.sync.approveEdit(original, edited, linked, ZoneId.systemDefault(), ::canRead)
         visibleDay?.let(::refreshOtherNutrition)
     }
 
@@ -367,8 +388,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun removeLogged(reviewed: FoodEntry, actionId: String? = null) = runAction(status = "Updating Health Connect…") {
-        val error = container.sync.delete(reviewed)
+    fun removeLogged(reviewed: FoodEntry, actionId: String? = null, linked: DrinkEntry? = null) = runAction(status = "Updating Health Connect…") {
+        val error = container.sync.delete(reviewed, linked)
         if (error == null && actionId != null) resolveAction(actionId, "confirmed")
         if (error != null) showError(error)
         visibleDay?.let(::refreshOtherNutrition)

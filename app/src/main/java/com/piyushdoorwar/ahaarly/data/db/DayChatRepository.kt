@@ -9,9 +9,11 @@ import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.chat.RequestedAction
+import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFoodMatcher
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import com.piyushdoorwar.ahaarly.core.proposal.DrinkProposal
 import com.piyushdoorwar.ahaarly.core.proposal.EstimatedFood
 import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
@@ -19,6 +21,7 @@ import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import java.io.File
 import java.time.Instant
+import java.time.LocalTime
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.Base64
@@ -56,7 +59,7 @@ class DayChatRepository(
                 dao.touchConversation(chat, at)
                 check(previous?.awaiting_reply != true)
                 val results = previous?.takeIf { it.role == "assistant" }?.let {
-                    toolResults(it, dao.proposalEntries(it.id), dao.actionsForMessage(it.id))
+                    toolResults(it, dao.proposalEntries(it.id), db.drinkDao().proposal(it.id), dao.actionsForMessage(it.id))
                 }.orEmpty()
                 val blocks = JsonArray(results + RequestPlan.userText(day, now, text))
                 dao.insert(
@@ -185,8 +188,25 @@ class DayChatRepository(
             if (variants.isEmpty()) item.toEntry(assistantId, day, sentAt, library)
             else null to "Which saved ${item.name} did you have? ${variants.joinToString(" or ")}"
         }
-        val warnings = resolved.mapNotNull { it.second }
         val entries = resolved.mapNotNull { it.first }
+        val linkedFoods = mutableSetOf<String>()
+        val warnings = resolved.mapNotNull { it.second }.toMutableList()
+        val drinks = try {
+            blocks.filter { it.isProposal() }.flatMap { tool ->
+                ProposalParser.drinks(requireNotNull(tool["input"]).toString())
+            }.mapNotNull { drink ->
+                val (entry, warning) = resolveDrink(drink, assistantId, day, sentAt, settings.dashboard.bottleMl,
+                    resolved.map { it.first })
+                if (warning != null) warnings += warning
+                if (entry?.foodEntryId != null && !linkedFoods.add(entry.foodEntryId)) {
+                    warnings += "Review the total amount for ${entry.label} in one drink entry."
+                    null
+                } else entry
+            }
+        } catch (_: IllegalArgumentException) {
+            usages.forEach { dao.insertUsage(it) }
+            return "Couldn't read Claude's drink proposal"
+        }
         val replyText = if (action == null) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
         val visibleText = (replyText + warnings)
             .joinToString("\n\n").ifBlank { null }
@@ -206,14 +226,44 @@ class DayChatRepository(
                 ),
             )
             if (entries.isNotEmpty()) dao.insertEntries(entries)
+            if (drinks.isNotEmpty()) db.drinkDao().restore(drinks)
             if (action != null) dao.insertAction(action)
-            val title = entries.firstOrNull()?.name ?: history.firstNotNullOfOrNull {
+            val title = entries.firstOrNull()?.name ?: drinks.firstOrNull()?.label ?: history.firstNotNullOfOrNull {
                 it.text?.trim()?.lineSequence()?.firstOrNull()?.take(56)?.takeIf(String::isNotBlank)
             }
             if (title != null) dao.titleConversation(chat, title)
             dao.touchConversation(chat, System.currentTimeMillis())
         }
         return null
+    }
+
+    private suspend fun resolveDrink(
+        drink: DrinkProposal, message: String, day: LocalDate, sentAt: ZonedDateTime,
+        bottleMl: Double?, foodItems: List<FoodEntry?>,
+    ): Pair<DrinkEntry?, String?> {
+        val name = drink.name.trim().take(80).ifBlank { "Drink" }
+        val volume = drink.volume(bottleMl) ?: return null to if (drink.my_bottle_fraction != null && bottleMl == null) {
+            "How much does your bottle hold? You can also set its capacity from Dashboard > Add drink."
+        } else "How much ${name.lowercase()} did you drink?"
+        val food = drink.food_item_index?.let { foodItems.getOrNull(it) }
+            ?: drink.existing_food_id?.let { dao.entry(it)?.takeIf(FoodEntry::isLogged) }
+        if ((drink.food_item_index != null || drink.existing_food_id != null) && food == null) {
+            return null to "Which food log entry should this drink be linked to?"
+        }
+        if (food != null && db.drinkDao().linked(food.id) != null) {
+            return null to "${food.name} already has a drink in the hydration log. You can edit it in Dashboard."
+        }
+        val date = food?.date?.let(LocalDate::parse) ?: if (drink.food_date == null) day
+            else runCatching { LocalDate.parse(drink.food_date) }.getOrNull()
+                ?: return null to "Which day did you drink $name?"
+        val statedTime = drink.consumed_at_local?.let {
+            runCatching { LocalTime.parse(it) }.getOrNull() ?: return null to "When did you drink $name?"
+        }
+        val time = if (food != null) food.foodItem().let { it.eatenAt.atOffset(it.eatenAtOffset) }
+            else EntryTime.resolve(date, statedTime, MealType.UNKNOWN, sentAt.toInstant(), sentAt.zone).toOffsetDateTime()
+        if (time.toInstant().isAfter(sentAt.toInstant())) return null to "When did you drink $name?"
+        return DrinkEntry(UUID.randomUUID().toString(), date.toString(), time.toInstant().toEpochMilli(),
+            time.offset.totalSeconds, name, drink.plain_water, volume, food?.id, message, DRINK_PROPOSED) to null
     }
 
     /** Spec 14: Claude titles a chat after its first and third completed replies. */
@@ -239,19 +289,26 @@ class DayChatRepository(
     }
 
     /** CL-08: the next sent user turn freezes the preceding proposal's result. */
-    private fun toolResults(previous: ChatMessage, entries: List<FoodEntry>, actions: List<ChatActionRow>): List<JsonObject> =
+    private fun toolResults(previous: ChatMessage, entries: List<FoodEntry>, drinks: List<DrinkEntry>, actions: List<ChatActionRow>): List<JsonObject> =
         Json.decodeFromString<JsonArray>(previous.api_content).map { it.jsonObject }
             .filter { it.isProposal() || it.isTool(RequestPlan.APP_ACTION_TOOL) }.map { tool ->
             val isAction = tool.isTool(RequestPlan.APP_ACTION_TOOL)
             val outcome = when {
                 isAction -> actions.firstOrNull { it.id == previous.id }?.state ?: "unavailable"
-                entries.isEmpty() -> "discarded"
-                entries.any { it.status == "proposed" } -> "pending"
+                entries.isEmpty() && drinks.none { it.status != DRINK_DELETING } -> "discarded"
+                entries.any { it.status == "proposed" } || drinks.any { it.status == DRINK_PROPOSED } -> "pending"
                 else -> "confirmed"
             }
             val result = buildJsonObject {
                 put("status", outcome)
                 val confirmed = entries.takeIf { !isAction && outcome == "confirmed" }.orEmpty()
+                if (!isAction && outcome == "confirmed") put("drinks", JsonArray(drinks.filter(DrinkEntry::isLoggedDrink).map {
+                    buildJsonObject {
+                        put("name", it.label)
+                        put("volume_ml", it.volumeMl)
+                        put("food_date", it.date)
+                    }
+                }))
                 put("items", JsonArray(confirmed.map { entry ->
                     val food = entry.foodItem()
                     buildJsonObject {

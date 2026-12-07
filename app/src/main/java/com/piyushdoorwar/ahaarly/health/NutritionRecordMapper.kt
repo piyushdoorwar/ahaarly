@@ -95,6 +95,63 @@ object NutritionRecordMapper {
         )
     }
 
+    /** DH-06: Preserve unknown fields and convert the remainder to catalog units. */
+    fun readNutrients(record: NutritionRecord): Map<String, Double> {
+        val masses = mapOf(
+            "protein" to record.protein,
+            "totalCarbohydrate" to record.totalCarbohydrate,
+            "totalFat" to record.totalFat,
+            "dietaryFiber" to record.dietaryFiber,
+            "sugar" to record.sugar,
+            "saturatedFat" to record.saturatedFat,
+            "transFat" to record.transFat,
+            "monounsaturatedFat" to record.monounsaturatedFat,
+            "polyunsaturatedFat" to record.polyunsaturatedFat,
+            "unsaturatedFat" to record.unsaturatedFat,
+            "cholesterol" to record.cholesterol,
+            "sodium" to record.sodium,
+            "potassium" to record.potassium,
+            "calcium" to record.calcium,
+            "iron" to record.iron,
+            "magnesium" to record.magnesium,
+            "phosphorus" to record.phosphorus,
+            "zinc" to record.zinc,
+            "copper" to record.copper,
+            "manganese" to record.manganese,
+            "chloride" to record.chloride,
+            "caffeine" to record.caffeine,
+            "vitaminC" to record.vitaminC,
+            "vitaminE" to record.vitaminE,
+            "niacin" to record.niacin,
+            "pantothenicAcid" to record.pantothenicAcid,
+            "riboflavin" to record.riboflavin,
+            "thiamin" to record.thiamin,
+            "vitaminB6" to record.vitaminB6,
+            "biotin" to record.biotin,
+            "chromium" to record.chromium,
+            "folate" to record.folate,
+            "folicAcid" to record.folicAcid,
+            "iodine" to record.iodine,
+            "molybdenum" to record.molybdenum,
+            "selenium" to record.selenium,
+            "vitaminA" to record.vitaminA,
+            "vitaminB12" to record.vitaminB12,
+            "vitaminD" to record.vitaminD,
+            "vitaminK" to record.vitaminK,
+        )
+        val energies = mapOf("energy" to record.energy, "energyFromFat" to record.energyFromFat)
+        return buildMap {
+            NutrientCatalog.all.forEach { nutrient ->
+                val amount = if (nutrient.unit == NutrientUnit.KCAL) {
+                    energies[nutrient.hcField]?.inKilocalories
+                } else {
+                    masses[nutrient.hcField]?.inGrams?.div(nutrient.unit.gramsPerUnit)
+                }
+                if (amount != null) put(nutrient.key, amount)
+            }
+        }
+    }
+
     /** HC-16: Health Connect can normalize units during the round trip. */
     fun coreMatches(expected: FoodItem, stored: NutritionRecord): Boolean =
         sameAmount(expected.kcal, stored.energy?.inKilocalories) &&
