@@ -163,3 +163,11 @@ product size, aliases, and a nutrient map. The map contains known values, includ
 explicit zeroes. Chat actions are recorded with their source message, validated target,
 and review outcome. A clipboard action is claimed before it is executed. Reviews can
 be reopened from chat until they are confirmed or dismissed.
+
+### Pending backup restore (schema 3)
+
+`backup_restore` is a singleton (`id = 1`, `data` is JSON). It records the profile,
+settings, and photos to reconcile after a local backup replaces the Room rows. The
+restore writes it in that same transaction and removes it after DataStore and photo
+cleanup finish. Ahaarly completes a pending restore before opening its main screens.
+The migration creates the table without changing existing records.
