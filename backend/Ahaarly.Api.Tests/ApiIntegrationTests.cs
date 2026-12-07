@@ -1,11 +1,13 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Ahaarly.Api.Catalog;
+using Ahaarly.Api.Identity;
 using Ahaarly.Api.Operations;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -23,8 +25,9 @@ namespace Ahaarly.Api.Tests;
 public sealed class ApiIntegrationTests
 {
     [Fact]
-    public async Task PB_01_and_PB_02_http_contract_covers_200_400_404_503_and_429_rate_limiting()
+    public async Task PB_01_PB_02_and_GA_04_http_contract_requires_auth_and_covers_200_400_404_503_and_429()
     {
+        using var googleKeys = new TestGoogleIssuer();
         await using var harness = await TestOrigin.CreateAsync(request =>
         {
             Assert.Contains("Ahaarly/1.0", request.Headers.UserAgent.ToString(), StringComparison.Ordinal);
@@ -47,8 +50,15 @@ public sealed class ApiIntegrationTests
                     }
                     """, Encoding.UTF8, "application/json"),
             };
-        });
+        }, googleIssuer: googleKeys);
         using var client = harness.Factory.CreateClient();
+
+        // GA-04 / PB-01: anonymous product lookup is rejected with 401.
+        var anon = await client.GetAsync("/api/v1/products/1234567890128");
+        Assert.Equal(HttpStatusCode.Unauthorized, anon.StatusCode);
+
+        var sessionToken = await harness.SignInAsync(client, googleKeys);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", sessionToken);
 
         var bad = await client.GetAsync("/api/v1/products/1234567890123");
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
@@ -161,16 +171,23 @@ public sealed class ApiIntegrationTests
         const string issuer = "https://ahaarly-team.cloudflareaccess.com";
         const string audience = "ahaarly-admin-audience-id";
 
+        using var googleKeys = new TestGoogleIssuer();
         await using var secured = await TestOrigin.CreateAsync(
             extraConfig: new Dictionary<string, string?>
             {
                 ["CloudflareAccess:Issuer"] = issuer,
                 ["CloudflareAccess:Audience"] = audience,
             },
-            documentRetriever: new StaticJwksRetriever(issuer + "/cdn-cgi/access/certs", jwksJson));
+            documentRetriever: new StaticJwksRetriever(issuer + "/cdn-cgi/access/certs", jwksJson),
+            googleIssuer: googleKeys);
 
         using var client = secured.Factory.CreateClient();
-        _ = await client.GetAsync("/api/v1/products/4006381333931");
+        var userToken = await secured.SignInAsync(client, googleKeys, email: "private.person@example.com");
+        using (var lookupReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/products/4006381333931"))
+        {
+            lookupReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", userToken);
+            _ = await client.SendAsync(lookupReq);
+        }
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/admin")).StatusCode);
 
@@ -202,9 +219,14 @@ public sealed class ApiIntegrationTests
         Assert.Equal(HttpStatusCode.OK, authorizedRes.StatusCode);
         Assert.Equal("no-store", authorizedRes.Headers.CacheControl?.ToString());
 
-        var metrics = await authorizedRes.Content.ReadFromJsonAsync<JsonElement>();
+        var rawAdmin = await authorizedRes.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("private.person@example.com", rawAdmin, StringComparison.OrdinalIgnoreCase);
+        var metrics = JsonDocument.Parse(rawAdmin).RootElement;
         Assert.Equal(1, metrics.GetProperty("recentSamples").GetInt32());
         Assert.Equal(1, metrics.GetProperty("outcomes").GetProperty("Missing").GetInt64());
+        Assert.Equal(1, metrics.GetProperty("totalUsers").GetInt32());
+        Assert.Equal(1, metrics.GetProperty("activeUsersLast30Days").GetInt32());
+        Assert.Equal(1, metrics.GetProperty("activeSessions").GetInt32());
     }
 
     [Fact]
@@ -322,7 +344,9 @@ internal sealed class TestOrigin : IAsyncDisposable
     internal static async Task<TestOrigin> CreateAsync(
         Func<HttpRequestMessage, HttpResponseMessage>? upstreamResponder = null,
         IReadOnlyDictionary<string, string?>? extraConfig = null,
-        IDocumentRetriever? documentRetriever = null)
+        IDocumentRetriever? documentRetriever = null,
+        IGoogleJwksRetriever? googleIssuer = null,
+        TimeProvider? timeProvider = null)
     {
         var sqlite = new SqliteConnection("Data Source=:memory:");
         await sqlite.OpenAsync();
@@ -344,6 +368,13 @@ internal sealed class TestOrigin : IAsyncDisposable
                     .ConfigurePrimaryHttpMessageHandler(() => handler);
                 if (documentRetriever is not null)
                     services.AddSingleton(documentRetriever);
+                if (googleIssuer is not null)
+                    services.AddSingleton(googleIssuer);
+                if (timeProvider is not null)
+                {
+                    services.RemoveAll<TimeProvider>();
+                    services.AddSingleton(timeProvider);
+                }
             });
         });
 
@@ -354,6 +385,16 @@ internal sealed class TestOrigin : IAsyncDisposable
         }
 
         return new TestOrigin(sqlite, factory);
+    }
+
+    internal async Task<string> SignInAsync(
+        HttpClient client, TestGoogleIssuer google, string sub = "user-1", string email = "user@example.com")
+    {
+        var res = await client.PostAsJsonAsync("/api/v1/auth/google",
+            new { idToken = google.MintIdToken(sub: sub, email: email) });
+        res.EnsureSuccessStatusCode();
+        var body = await res.Content.ReadFromJsonAsync<JsonElement>();
+        return body.GetProperty("sessionToken").GetString()!;
     }
 
     public async ValueTask DisposeAsync()

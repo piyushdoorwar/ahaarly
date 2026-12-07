@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using Ahaarly.Api.Catalog;
+using Ahaarly.Api.Identity;
 using Ahaarly.Api.Operations;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.StaticFiles;
@@ -24,6 +25,7 @@ builder.Services.AddScoped<ProductCatalog>();
 builder.Services.AddSingleton<LookupLocks>();
 builder.Services.AddSingleton<LookupSnapshot>();
 builder.Services.AddSingleton<UpstreamBudget>();
+builder.Services.AddSingleton<GoogleTokenVerifier>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition =
@@ -41,21 +43,21 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("public-lookup", http =>
-    {
-        // Production reaches this listener exclusively through the loopback Tunnel.
-        var client = http.Request.Headers["CF-Connecting-IP"].ToString();
-        if (!System.Net.IPAddress.TryParse(client, out var address))
-            address = http.Connection.RemoteIpAddress;
-        if (address is { IsIPv4MappedToIPv6: true })
-            address = address.MapToIPv4();
-        return RateLimitPartition.GetFixedWindowLimiter(address?.ToString() ?? "local",
+        RateLimitPartition.GetFixedWindowLimiter(ClientPartitionKey(http),
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 60,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
-            });
-    });
+            }));
+    options.AddPolicy("public-auth", http =>
+        RateLimitPartition.GetFixedWindowLimiter("auth:" + ClientPartitionKey(http),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
 });
 
 AdminAccess.Register(builder.Services);
@@ -72,10 +74,20 @@ app.UseExceptionHandler(error => error.Run(async context =>
 }));
 if (adminEnabled)
 {
-    app.MapGet("/admin", (LookupSnapshot metrics, HttpContext context) =>
+    app.MapGet("/admin", async (
+        LookupSnapshot metrics, CatalogDb database, TimeProvider time,
+        HttpContext context, CancellationToken cancellation) =>
     {
         context.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(metrics.Read());
+        var now = time.GetUtcNow();
+        var activeCutoff = now - TimeSpan.FromDays(30);
+        var totalUsers = await database.Users.CountAsync(cancellation);
+        var activeUsersLast30Days = await database.Users
+            .CountAsync(user => user.DisabledAt == null && user.LastSeenAt >= activeCutoff, cancellation);
+        var activeSessions = await database.Sessions
+            .CountAsync(session => session.RevokedAt == null && session.ExpiresAt > now &&
+                session.User.DisabledAt == null, cancellation);
+        return Results.Ok(metrics.Read(totalUsers, activeUsersLast30Days, activeSessions));
     }).RequireAuthorization();
 }
 
@@ -86,6 +98,7 @@ app.MapGet("/api/health", async (CatalogDb database, HttpContext context, Cancel
         ? Results.Ok(new { status = "ready" })
         : Results.Json(new { status = "unavailable" }, statusCode: 503);
 });
+app.MapUserAuth();
 app.MapProductLookup();
 
 var published = app.Configuration["ReleaseDirectory"];
@@ -131,6 +144,17 @@ app.MapFallback((HttpContext context) =>
     return Results.File(notFound, "text/html; charset=utf-8");
 });
 app.Run();
+
+static string ClientPartitionKey(HttpContext http)
+{
+    // Production reaches this listener exclusively through the loopback Tunnel.
+    var client = http.Request.Headers["CF-Connecting-IP"].ToString();
+    if (!System.Net.IPAddress.TryParse(client, out var address))
+        address = http.Connection.RemoteIpAddress;
+    if (address is { IsIPv4MappedToIPv6: true })
+        address = address.MapToIPv4();
+    return address?.ToString() ?? "local";
+}
 
 static IResult PublicManifest(IFileProvider provider, string name, HttpContext context)
 {

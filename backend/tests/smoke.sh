@@ -17,13 +17,15 @@ mkdir -m 755 "$temporary/public" "$temporary/public/downloads"
 chmod 755 "$temporary"
 cp "$deployment/compose.yaml" "$deployment/database.sh" "$temporary/"
 printf 'synthetic apk fixture\n' > "$temporary/public/downloads/ahaarly-1.2.3.apk"
-python3 - "$temporary/public" <<'PY'
-import hashlib, json, sys
+
+# Generate an ephemeral RS256 JWKS and signed Google ID token in temporary storage (never committed).
+AHAARLY_TEST_ID_TOKEN=$(python3 - "$temporary" <<'PY'
+import base64, hashlib, json, subprocess, sys, time
 from pathlib import Path
 
-pub = Path(sys.argv[1])
-apk = (pub / "downloads" / "ahaarly-1.2.3.apk").read_bytes()
-(pub / "latest.json").write_text(json.dumps({
+tmp = Path(sys.argv[1])
+apk = (tmp / "public" / "downloads" / "ahaarly-1.2.3.apk").read_bytes()
+(tmp / "public" / "latest.json").write_text(json.dumps({
     "schema": 1,
     "version": "1.2.3",
     "tag": "v1.2.3",
@@ -34,7 +36,7 @@ apk = (pub / "downloads" / "ahaarly-1.2.3.apk").read_bytes()
     "notes_url": "https://ahaarly.piyushdoorwar.com/releases/",
     "notes": "### Added\n- **Packaged food catalog** on PostgreSQL",
 }, indent=2) + "\n")
-(pub / "releases.json").write_text(json.dumps([{
+(tmp / "public" / "releases.json").write_text(json.dumps([{
     "version": "1.2.3",
     "tag": "v1.2.3",
     "published_at": "2026-12-07T10:00:00Z",
@@ -42,17 +44,68 @@ apk = (pub / "downloads" / "ahaarly-1.2.3.apk").read_bytes()
     "html_url": None,
     "notes": "### Added\n- **Packaged food catalog** on PostgreSQL",
 }], indent=2) + "\n")
+
+key_path = tmp / "ephemeral_rsa.key"
+subprocess.run(
+    ["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048", "-out", str(key_path)],
+    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+)
+mod_hex = subprocess.check_output(
+    ["openssl", "rsa", "-in", str(key_path), "-modulus", "-noout"],
+    stderr=subprocess.DEVNULL,
+).decode().strip().split("=", 1)[1]
+mod_bytes = bytes.fromhex(mod_hex)
+exp_bytes = (65537).to_bytes(3, "big")
+
+def b64u(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+(tmp / "jwks.json").write_text(json.dumps({"keys": [{
+    "kty": "RSA",
+    "use": "sig",
+    "alg": "RS256",
+    "kid": "smoke-kid-1",
+    "n": b64u(mod_bytes),
+    "e": b64u(exp_bytes),
+}]}))
+(tmp / "jwks.json").chmod(0o644)
+
+now = int(time.time())
+header = b64u(json.dumps({"alg": "RS256", "typ": "JWT", "kid": "smoke-kid-1"}).encode())
+claims = b64u(json.dumps({
+    "iss": "https://accounts.google.com",
+    "aud": "362336860135-t916ki1gq06j0uqjff09rs9fj1gvlcp0.apps.googleusercontent.com",
+    "sub": "smoke-google-sub-1",
+    "email": "smoke.user@example.com",
+    "email_verified": True,
+    "name": "Smoke User",
+    "iat": now - 10,
+    "nbf": now - 10,
+    "exp": now + 3600,
+}).encode())
+signing_input = f"{header}.{claims}".encode()
+sig = subprocess.check_output(
+    ["openssl", "dgst", "-sha256", "-sign", str(key_path)],
+    input=signing_input,
+)
+key_path.unlink()
+print(f"{header}.{claims}.{b64u(sig)}")
 PY
+)
+export AHAARLY_TEST_ID_TOKEN
+
 cat > "$temporary/fixture.yaml" <<YAML
 services:
   app:
     environment:
       OpenFoodFacts__BaseAddress: http://provider:8080/
+      GoogleAuth__CertsUrl: http://provider:8080/oauth2/v3/certs
   provider:
     image: python:3.13-alpine
     command: ["python", "/mock.py"]
     volumes:
       - "$source_dir/provider.py:/mock.py:ro"
+      - "$temporary/jwks.json:/jwks.json:ro"
     networks: [outbound]
 YAML
 
@@ -63,7 +116,7 @@ cleanup() {
     local result=$?
     if (( result != 0 )); then compose logs app postgres provider >&2; fi
     compose down -v >/dev/null
-    python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' "$temporary"
+    rm -rf -- "$temporary"
 }
 trap cleanup EXIT
 
@@ -76,54 +129,90 @@ for attempt in {1..25}; do
 done
 docker inspect "$(compose ps -q postgres)" --format '{{json .HostConfig.PortBindings}}' |
     python3 -c 'import json,sys; assert not json.load(sys.stdin), "PostgreSQL must have no host ports"'
-python3 - "$AHAARLY_PORT" <<'PY'
+
+SESSION_TOKEN=$(python3 - "$AHAARLY_PORT" "$AHAARLY_TEST_ID_TOKEN" <<'PY'
 import concurrent.futures
 import json
 import sys
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 base = f"http://127.0.0.1:{sys.argv[1]}"
+id_token = sys.argv[2]
 
 
-def get(path):
+def call(path, method="GET", bearer=None, payload=None):
+    headers = {}
+    body = None
+    if bearer:
+        headers["Authorization"] = f"Bearer {bearer}"
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+        body = json.dumps(payload).encode()
+    req = Request(base + path, data=body, headers=headers, method=method)
     try:
-        with urlopen(base + path, timeout=10) as response:
+        with urlopen(req, timeout=10) as response:
             return response.status, response.read()
     except HTTPError as error:
         return error.code, error.read()
 
 
-assert get("/")[0] == 200, "Site and API must share one origin"
-assert json.loads(get("/latest.json")[1])["version"] == "1.2.3"
-assert get("/downloads/ahaarly-1.2.3.apk")[0] == 200
-assert get("/api/health")[0] == 200
-assert get("/admin")[0] == 404, "Admin must be disabled without Access configuration"
-assert get("/api/v1/products/1234567890123")[0] == 400, "PB-01 invalid check digit"
-assert get("/api/v1/products/4006381333931")[0] == 404, "PB-01 upstream miss"
-assert get("/api/v1/products/4006381333931")[0] == 404, "PB-03 saved miss"
-assert get("/api/not-found")[0] == 404
+assert call("/")[0] == 200, "Site and API must share one origin"
+assert json.loads(call("/latest.json")[1])["version"] == "1.2.3"
+assert call("/downloads/ahaarly-1.2.3.apk")[0] == 200
+assert call("/api/health")[0] == 200
+assert call("/admin")[0] == 404, "Admin must be disabled without Access configuration"
+assert call("/api/v1/products/1234567890128")[0] == 401, "GA-04 anonymous barcode lookup forbidden"
+assert call("/api/v1/me")[0] == 401, "GA-03 anonymous profile forbidden"
+
+status, auth_body = call("/api/v1/auth/google", method="POST", payload={"idToken": id_token})
+assert status == 200, f"GA-01 Google sign-in failed: {status}"
+auth_json = json.loads(auth_body)
+assert auth_json["isNewUser"] is True
+session_bearer = auth_json["sessionToken"]
+
+status, profile_body = call(
+    "/api/v1/me/profile",
+    method="PUT",
+    bearer=session_bearer,
+    payload={
+        "displayName": "Asha",
+        "profile": {"calorieTarget": 2100, "proteinTarget": 120, "goal": "maintain"},
+        "seenNotices": ["welcome_v1"],
+    },
+)
+assert status == 200
+assert json.loads(profile_body)["displayName"] == "Asha"
+
+assert call("/api/v1/products/1234567890123", bearer=session_bearer)[0] == 400, "PB-01 invalid check digit"
+assert call("/api/v1/products/4006381333931", bearer=session_bearer)[0] == 404, "PB-01 upstream miss"
+assert call("/api/v1/products/4006381333931", bearer=session_bearer)[0] == 404, "PB-03 saved miss"
+assert call("/api/not-found")[0] == 404
 path = "/api/v1/products/1234567890128"
 with concurrent.futures.ThreadPoolExecutor() as workers:
-    results = list(workers.map(get, [path, path, path]))
-assert all(status == 200 for status, _ in results), "PB-03 coalesce concurrent misses"
-records = [json.loads(body) for _, body in results]
+    results = list(workers.map(lambda p: call(p, bearer=session_bearer), [path, path, path]))
+assert all(code == 200 for code, _ in results), "PB-03 coalesce concurrent misses"
+records = [json.loads(raw) for _, raw in results]
 assert all(data == records[0] for data in records)
 assert records[0]["product"]["nutrients"] == {"energy-kcal": 301, "salt": 0.5}
 assert records[0]["barcode"] == "01234567890128"
 assert records[0]["stale"] is False
+print(session_bearer)
 PY
+)
 
 if [[ $require_playwright == "--playwright" || -d "$source_dir/e2e/node_modules" ]]; then
-    AHAARLY_BASE_URL="http://127.0.0.1:$AHAARLY_PORT" npm --prefix "$source_dir/e2e" test
+    AHAARLY_BASE_URL="http://127.0.0.1:$AHAARLY_PORT" \
+    AHAARLY_TEST_ID_TOKEN="$AHAARLY_TEST_ID_TOKEN" \
+    npm --prefix "$source_dir/e2e" test
 fi
 
 compose exec -T postgres psql -U catalog_migrator -d ahaarly -v ON_ERROR_STOP=1 -c \
     'UPDATE products SET "CheckedAt" = now() - interval '\''31 days'\'', "NextCheckAt" = now() - interval '\''1 second'\'' WHERE "Barcode" = '\''01234567890128'\''' >/dev/null
-curl -fsS "http://127.0.0.1:$AHAARLY_PORT/api/v1/products/1234567890128" |
+curl -fsS -H "Authorization: Bearer $SESSION_TOKEN" "http://127.0.0.1:$AHAARLY_PORT/api/v1/products/1234567890128" |
     python3 -c 'import json,sys; product=json.load(sys.stdin); assert product["stale"], "PB-03 stale on upstream failure"; assert product["product"]["name"] == "Test rice crackers"'
 
-# PB-06: verify custom-format pg_dump and clean restore into an isolated database.
+# PB-06 / GA-02: verify custom-format pg_dump and clean restore of both products and users.
 compose exec -T postgres pg_dump -U catalog_migrator -d ahaarly --format=custom > "$temporary/catalog.dump"
 test -s "$temporary/catalog.dump"
 compose exec -T postgres psql -U catalog_migrator -d postgres -v ON_ERROR_STOP=1 -c \
@@ -132,3 +221,6 @@ compose exec -T postgres pg_restore -U catalog_migrator -d ahaarly_restore_check
 restored=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly_restore_check -tAc \
     'SELECT "Document"->>'\''name'\'' FROM products WHERE "Barcode" = '\''01234567890128'\'';')
 [[ $restored == "Test rice crackers" ]] || { echo "PB-06 restore check failed: $restored" >&2; exit 1; }
+restored_user=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly_restore_check -tAc \
+    'SELECT "DisplayName" FROM users WHERE "GoogleSub" = '\''smoke-google-sub-1'\'';')
+[[ $restored_user == "Asha" ]] || { echo "GA-02 user restore check failed: $restored_user" >&2; exit 1; }

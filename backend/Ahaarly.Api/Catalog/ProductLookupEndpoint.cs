@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Ahaarly.Api.Identity;
 using Ahaarly.Api.Operations;
 
 namespace Ahaarly.Api.Catalog;
@@ -24,5 +25,7 @@ internal static class ProductLookupEndpoint
                     statusCode: StatusCodes.Status503ServiceUnavailable),
                 _ => Results.Ok(result.Product),
             };
-        }).RequireRateLimiting("public-lookup");
+        })
+        .AddEndpointFilter<SessionAuthFilter>()
+        .RequireRateLimiting("public-lookup");
 }

@@ -130,7 +130,7 @@ test("PB-08 / SU-02 / SU-04: privacy page, SEO/static assets, and beacon-free cu
   expect(unexpected).toEqual([]);
 });
 
-test("PB-01..PB-04 / PB-09: live container API contract for health, manifests, immutable APK download, and GTIN lookup", async ({
+test("PB-01..PB-04 / PB-09 / GA-01..GA-04: live container API contract for Google sign-in, returning profile, logout, and authenticated GTIN lookup", async ({
   request,
 }) => {
   const health = await request.get("/api/health");
@@ -143,18 +143,45 @@ test("PB-01..PB-04 / PB-09: live container API contract for health, manifests, i
   expect(apk.headers()["content-type"]).toBe("application/vnd.android.package-archive");
   expect(apk.headers()["cache-control"]).toContain("immutable");
 
-  const invalid = await request.get("/api/v1/products/00000000");
+  // Anonymous app endpoints must return 401
+  expect((await request.get("/api/v1/products/1234567890128")).status()).toBe(401);
+  expect((await request.get("/api/v1/me")).status()).toBe(401);
+
+  const idToken = process.env.AHAARLY_TEST_ID_TOKEN;
+  expect(idToken, "AHAARLY_TEST_ID_TOKEN must be supplied by smoke.sh").toBeTruthy();
+
+  // Returning Google sign-in recovers saved profile and seenNotices
+  const signIn = await request.post("/api/v1/auth/google", {
+    data: { idToken },
+  });
+  expect(signIn.status()).toBe(200);
+  const auth = await signIn.json();
+  expect(auth.isNewUser).toBe(false);
+  expect(auth.user.displayName).toBe("Asha");
+  expect(auth.user.profile.calorieTarget).toBe(2100);
+  expect(auth.user.seenNotices).toContain("welcome_v1");
+
+  const headers = { Authorization: `Bearer ${auth.sessionToken}` };
+
+  const me = await request.get("/api/v1/me", { headers });
+  expect(me.status()).toBe(200);
+
+  const invalid = await request.get("/api/v1/products/00000000", { headers });
   expect(invalid.status()).toBe(400);
   expect(await invalid.json()).toEqual({ error: "invalid_barcode" });
 
-  const miss = await request.get("/api/v1/products/96385074");
+  const miss = await request.get("/api/v1/products/96385074", { headers });
   expect(miss.status()).toBe(404);
   expect(await miss.json()).toEqual({ error: "product_not_found" });
 
-  const hit = await request.get("/api/v1/products/1234567890128");
+  const hit = await request.get("/api/v1/products/1234567890128", { headers });
   expect(hit.status()).toBe(200);
   const body = await hit.json();
   expect(body.barcode).toBe("01234567890128");
   expect(body.source).toBe("Open Food Facts");
   expect(body.product.name).toBe("Test rice crackers");
+
+  const logout = await request.post("/api/v1/auth/logout", { headers });
+  expect(logout.status()).toBe(204);
+  expect((await request.get("/api/v1/me", { headers })).status()).toBe(401);
 });

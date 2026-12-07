@@ -21,7 +21,7 @@ internal sealed class LookupSnapshot
         }
     }
 
-    internal object Read()
+    internal object Read(int totalUsers = 0, int activeUsersLast30Days = 0, int activeSessions = 0)
     {
         lock (sync)
             return new
@@ -30,6 +30,9 @@ internal sealed class LookupSnapshot
                     value => counts[(int)value]),
                 recentSamples = samples,
                 meanRecentMilliseconds = samples > 0 ? Math.Round(recentMilliseconds.Sum() / samples, 2) : 0,
+                totalUsers,
+                activeUsersLast30Days,
+                activeSessions,
             };
     }
 }
