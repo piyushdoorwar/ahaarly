@@ -15,7 +15,7 @@ Status: Approved
 | Secret storage | DataStore + Tink AEAD, key in Android Keystore | `EncryptedSharedPreferences` is deprecated (security-crypto 1.1.0) |
 | Health | `androidx.health.connect:connect-client` | Stable 1.1.x |
 | Claude | Official Anthropic Java SDK (`com.anthropic:anthropic-java`) | Works on Android, see R-02 |
-| JSON (ours) | kotlinx.serialization | Backup file, tool input parsing |
+| JSON (ours) | kotlinx.serialization | Structured backup rows and tool input parsing. The backup streams its envelope and images with Jackson Core, which also ships with the Anthropic SDK. |
 | Images | Platform `ImageDecoder` / `Bitmap` | No image library needed |
 | Background | WorkManager | Drive backup (BK-12) |
 | Google sign-in and Drive | Credential Manager with Sign in with Google, Google Identity authorization API, Drive REST v3 over HTTPS | Versions checked on their release pages when added (M6b) |

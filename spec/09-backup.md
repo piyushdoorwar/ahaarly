@@ -13,9 +13,10 @@ Status: Approved
   "exported_at": "2026-12-06T13:05:00+05:30",
   "app_version": "0.1.0",
   "food_entries": [],
+  "conversations": [],
   "messages": [],
   "my_foods": [],
-  "day_summaries": [],
+  "chat_actions": [],
   "profile": {"name": "Asha", "about_me": {}},
   "usage_log": [],
   "settings": {"model": "claude-sonnet-5-5", "effort": "medium"},
@@ -23,7 +24,9 @@ Status: Approved
 }
 ```
 
-- BK-03 Never included: the API key, Health Connect data, the Tink keyset. *(test)*
+- BK-03 Never included: the API key, Health Connect records, the Tink keyset, or device
+  permission and sharing choices. The backup retains lookup results already stored in
+  chat history (HX-03). *(test)*
 - BK-04 Photos still on the device (within retention) are included as base64 under
   `images`. Export streams the JSON to the file so a large backup does not need to fit in
   memory; import reads it the same way.
@@ -31,11 +34,22 @@ Status: Approved
   photo is stored under `images` as `profile/photo.jpg`.
 - BK-05 Import opens a file through the system picker, validates `format` and `version`,
   shows counts ("212 entries, 48 days, 15 my foods"), and asks to **replace** all local data.
-  Import is all-or-nothing in one Room transaction; on any error nothing changes.
+  Stage and validate attachments before confirmation. Replace the Room rows in one
+  transaction. Keep the profile and settings restore in that same transaction as a
+  pending update, and finish applying it before opening the restored data. If the app
+  stops after the transaction, finish applying the update at next startup.
 - BK-06 Import does not write to Health Connect. Entries keep their status; because client
   record ids are the entry ids, a later Retry sync cannot duplicate records.
 - BK-07 Older backup versions are migrated forward by `BackupMigrations`; a newer version
   than the app knows is refused with a clear message. *(test)*
+
+## Manual backup acceptance
+
+- Open Settings > Backup. Export to a location chosen in the system picker, then
+  pick the same file to import. Cancel once and check the local library stays intact.
+- Restore a backup with conversations, a food entry, a saved food, usage, an attachment,
+  and a profile photo. Check the counts before replacing, then check the restored data
+  and that Health Connect is untouched. Try a malformed file and a newer version.
 
 ## Google Drive backup
 
