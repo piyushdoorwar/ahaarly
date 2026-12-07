@@ -5,7 +5,7 @@ namespace Ahaarly.Api.Operations;
 internal sealed class LookupSnapshot
 {
     private readonly long[] counts = new long[Enum.GetValues<LookupOutcome>().Length];
-    private readonly long[] recentMilliseconds = new long[128];
+    private readonly double[] recentMilliseconds = new double[128];
     private readonly object sync = new();
     private int cursor;
     private int samples;
@@ -15,7 +15,7 @@ internal sealed class LookupSnapshot
         lock (sync)
         {
             counts[(int)outcome]++;
-            recentMilliseconds[cursor] = (long)duration.TotalMilliseconds;
+            recentMilliseconds[cursor] = duration.TotalMilliseconds;
             cursor = (cursor + 1) % recentMilliseconds.Length;
             samples = Math.Min(recentMilliseconds.Length, samples + 1);
         }
@@ -29,7 +29,7 @@ internal sealed class LookupSnapshot
                 outcomes = Enum.GetValues<LookupOutcome>().ToDictionary(value => value.ToString(),
                     value => counts[(int)value]),
                 recentSamples = samples,
-                meanRecentMilliseconds = samples > 0 ? recentMilliseconds.Sum() / (double)samples : 0,
+                meanRecentMilliseconds = samples > 0 ? Math.Round(recentMilliseconds.Sum() / samples, 2) : 0,
             };
     }
 }

@@ -82,7 +82,7 @@ public sealed class ApiIntegrationTests
 
         using (var throttledReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/products/1234567890128"))
         {
-            throttledReq.Headers.Add("CF-Connecting-IP", "198.51.100.10");
+            throttledReq.Headers.Add("CF-Connecting-IP", "::ffff:198.51.100.10");
             using var throttledRes = await client.SendAsync(throttledReq);
             Assert.Equal(HttpStatusCode.TooManyRequests, throttledRes.StatusCode);
         }
@@ -106,6 +106,19 @@ public sealed class ApiIntegrationTests
         Assert.Equal("no-store", healthy.Headers.CacheControl?.ToString());
         var body = await healthy.Content.ReadAsStringAsync();
         Assert.Equal("""{"status":"ready"}""", body);
+
+        using var brokenFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<CatalogDb>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<CatalogDb>>();
+                services.AddDbContext<CatalogDb>(options =>
+                    options.UseSqlite("Data Source=/nonexistent_ahaarly_dir/missing.db;Mode=ReadOnly"));
+            }));
+        using var brokenClient = brokenFactory.CreateClient();
+        var unhealthy = await brokenClient.GetAsync("/api/health");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, unhealthy.StatusCode);
+        Assert.Equal("""{"status":"unavailable"}""", await unhealthy.Content.ReadAsStringAsync());
     }
 
     [Theory]

@@ -38,10 +38,16 @@ internal static class AdminAccess
                     settings.Issuer + "/cdn-cgi/access/certs", new SigningKeys(settings.Issuer), retriever);
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
+                    ValidateIssuer = true,
                     ValidIssuer = settings.Issuer,
+                    ValidateAudience = true,
                     ValidAudience = settings.Audience,
-                    ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
+                    ValidateLifetime = true,
+                    RequireExpirationTime = true,
+                    RequireSignedTokens = true,
                     ValidateIssuerSigningKey = true,
+                    ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
+                    ClockSkew = TimeSpan.FromMinutes(1),
                 };
                 options.Events = new JwtBearerEvents
                 {

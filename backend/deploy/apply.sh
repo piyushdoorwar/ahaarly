@@ -16,6 +16,7 @@ if [[ -L $root/current ]]; then
     previous=$(readlink "$root/current")
 fi
 
+rm -rf -- "$staging/publication"
 tar -xzf "$bundle" -C "$staging"
 docker load --input "$staging/app.tar"
 rm "$staging/app.tar"
@@ -43,7 +44,7 @@ check_ready() {
 compose "$staging" "$release" up -d --wait postgres
 
 if [[ -n $previous ]]; then
-    AWS_REGION=ap-southeast-2 /bin/bash "$staging/backup.sh" "$previous" "$(basename "$previous")"
+    AWS_REGION="${AWS_REGION:-ap-southeast-2}" /bin/bash "$staging/backup.sh" "$previous" "$(basename "$previous")"
 fi
 
 compose "$staging" "$release" run --rm migrate
@@ -58,6 +59,7 @@ fi
 
 if [[ -d $staging/publication/downloads ]]; then
     for apk in "$staging"/publication/downloads/*.apk; do
+        [[ -e $apk ]] || continue
         destination="$root/public/downloads/$(basename "$apk")"
         if [[ -e $destination ]]; then
             cmp --silent "$apk" "$destination"
@@ -79,5 +81,5 @@ for directory in "$root"/releases/*; do
     version=$(basename "$directory")
     [[ $version =~ ^[0-9a-f]{40}$ ]] || continue
     docker image rm "ahaarly:$version" >/dev/null 2>&1 || true
-    python3 -c 'import shutil, sys; shutil.rmtree(sys.argv[1])' "$directory"
+    rm -rf -- "$directory"
 done

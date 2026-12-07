@@ -46,6 +46,8 @@ builder.Services.AddRateLimiter(options =>
         var client = http.Request.Headers["CF-Connecting-IP"].ToString();
         if (!System.Net.IPAddress.TryParse(client, out var address))
             address = http.Connection.RemoteIpAddress;
+        if (address is { IsIPv4MappedToIPv6: true })
+            address = address.MapToIPv4();
         return RateLimitPartition.GetFixedWindowLimiter(address?.ToString() ?? "local",
             _ => new FixedWindowRateLimiterOptions
             {
