@@ -68,6 +68,7 @@ These requirements would govern the saved-food context in
   can reach records from before the default limit (about 30 days before access was first
   granted). It covers the shared kinds and the selected-day nutrition reads (HC-13). The
   switch is shown only when Health Connect reports the history-read feature as available.
+  Enable a nutrition or body and activity read permission before requesting older history.
   Each lookup keeps its 30-day range limit (LT-01). With the switch off, a
   `get_health_data` result whose range starts more than 30 days ago notes that older data
   may be missing and that **Older history** in Settings allows it. If the Android
