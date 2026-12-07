@@ -50,7 +50,7 @@ These requirements would govern the saved-food context in
 
 ## Health context
 
-Dashboard access to step totals is proposed separately in draft
+Dashboard access to step totals is covered separately in
 [17 Dashboard and hydration](17-dashboard-and-hydration.md). These requirements govern chat.
 
 - HX-01 Sharing body and activity data is off by default. Settings > Health Connect gets

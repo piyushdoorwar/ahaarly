@@ -6,7 +6,13 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| DH-Q1 | Should the dashboard also count drinks already logged in other Health Connect apps? | Count drinks logged in Ahaarly. Offer optional sync to Health Connect. | [17 Dashboard and hydration](17-dashboard-and-hydration.md) |
+| -- | None right now | -- | -- |
+
+## Answered (2026-12-07)
+
+| ID | Answer | Landed in |
+|---|---|---|
+| DH-Q1 | The dashboard reads steps, nutrition, and hydration from Health Connect, including meals and drinks logged in other apps. | [17 Dashboard and hydration](17-dashboard-and-hydration.md), DH-06 and DH-07 |
 
 ## Answered (2026-12-06)
 

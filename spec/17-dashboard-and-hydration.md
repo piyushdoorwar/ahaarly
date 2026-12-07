@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Draft
+Status: Approved
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -40,24 +40,30 @@ against my own targets today and how those same measures changed over the past s
 
 | Measure | What counts | Target |
 |---|---|---|
-| Calories and protein | Confirmed Ahaarly Food log entries, including entries awaiting or retrying sync | Existing daily targets in **Profile** |
-| Carbs, fat and fiber | The same Food log entries. If any fiber values are unknown, label the subtotal as logged fiber. If all are unknown, show **No fiber values logged** | — |
-| Fluids | Confirmed Ahaarly drink volumes, including entries awaiting or retrying sync. Plain water is a subtotal | Optional daily fluid target in mL |
+| Calories and protein | Confirmed Ahaarly Food log entries plus nutrition from other Health Connect apps when connected | Existing daily targets in **Profile** |
+| Carbs, fat and fiber | The same local and Health Connect entries. Label partially reported values as logged and leave wholly unreported values blank | — |
+| Fluids | Confirmed Ahaarly drink volumes plus hydration from other Health Connect apps when connected. Plain water is a subtotal of identifiable local entries | Optional daily fluid target in mL |
 | Steps | Health Connect's `StepsRecord.COUNT_TOTAL` for the food day | Optional daily step target |
 
-- DH-06 Local totals match the Food log and drink log. Discarded proposals and entries
-  pending deletion are excluded. Nutrition from other apps stays visible in the Food log's
-  separate Health Connect section (HC-14). The dashboard derives values on the device and
-  works without a Claude key. Show **No food logged** or **No drinks logged** on empty days and
-  preserve explicit zeros in saved entries.
-- DH-07 The Activity card offers **Connect steps** and opens the Health Connect permission
-  flow on demand. Settings > Health Connect has a dashboard step switch, off by default and
-  independent of the existing Claude sharing switch (HX-01). Both use the same Android
-  permission. Aggregate in the foreground using Health Connect's overlap handling for step
-  sources. Distinguish **Connect steps**, **Step access removed**, **No step data**,
-  **Health Connect unavailable**, and a retriable read error. A step read failure leaves the
-  nutrition and hydration data usable.
-  Dashboard reads send no data to Claude. [Android step tracking](https://developer.android.com/health-and-fitness/health-connect/features/steps) · [Health Connect aggregation](https://developer.android.com/health-and-fitness/health-connect/aggregate-data)
+- DH-06 Dashboard totals combine confirmed local entries, including entries awaiting sync,
+  with other apps' records from Health Connect when the corresponding read is enabled and
+  granted. Exclude proposals, pending deletions, and all Ahaarly-origin Health Connect copies.
+  Exclude any external record with the same app-qualified record ID if returned twice. Count
+  distinct records as logged and label sources in the nutrition and drink details so a meal or
+  drink recorded independently in two apps is visible. External records are read-only and stay
+  out of chat and backups. The dated Food log retains its separate external nutrition section
+  (HC-14). Sum only reported amounts per nutrient and show the available nutrients using the
+  existing catalog. Preserve explicit zeros. Health Connect hydration records lack a beverage
+  label, so show their volumes under the source app and omit them from the plain-water subtotal.
+- DH-07 Today and Last 7 days offer independent Health Connect connections for steps, external
+  nutrition and external hydration. Each is off until enabled on the dashboard or in Settings >
+  Health Connect. Use the existing nutrition read permission and request only the read permission
+  relevant to each connection. These controls are independent of Claude sharing (HX-01) and
+  hydration writes (DH-16). Read in the foreground for the displayed seven days. Aggregate
+  step totals through Health Connect's overlap handling. Distinguish disabled, permission
+  removed, Health Connect unavailable, empty and retriable read errors for each metric. Failed
+  or disconnected sources leave local totals usable and labelled. Dashboard calculations work
+  on the device without a Claude key. [Android step tracking](https://developer.android.com/health-and-fitness/health-connect/features/steps) · [Health Connect aggregation](https://developer.android.com/health-and-fitness/health-connect/aggregate-data)
 - DH-08 Keep all four optional targets editable in **Profile** and link to them from the
   dashboard. Start with the user's existing calorie and protein targets. Accept positive whole
   numbers in each target's displayed unit and let the user clear a target. The targets for
@@ -123,9 +129,8 @@ against my own targets today and how those same measures changed over the past s
   status and allow a foreground retry of reviewed writes and deletions. Enabling sync offers a
   reviewed **Sync existing drinks** action. Turning it off pauses writes and removals. Local
   edits or deletes of previously synced drinks show that the Health Connect copy still needs
-  updating, and retain enough state to retry after sync is reenabled. Health Connect reads
-  for external hydration are outside this draft ([DH-Q1](open-questions.md)). Update the privacy screen to cover
-  these controls. [Android HydrationRecord](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/HydrationRecord) · [Writing data to Health Connect](https://developer.android.com/health-and-fitness/health-connect/write-data)
+  updating, and retain enough state to retry after sync is reenabled. Health Connect hydration
+  reads use their own control under DH-07. Update the privacy screen to cover these controls. [Android HydrationRecord](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/HydrationRecord) · [Writing data to Health Connect](https://developer.android.com/health-and-fitness/health-connect/write-data)
 
 ## Acceptance
 
@@ -139,7 +144,8 @@ against my own targets today and how those same measures changed over the past s
   seven dates, the completed-day denominator and the goal achievement count with gaps.
 - For DH-07, grant dashboard step access without turning on Claude sharing. Read steps with two
   overlapping sources and verify the result matches the Health Connect aggregate. Revoke the
-  permission, test a read error, and verify local logs remain usable.
+  permission, test a read error, and verify local logs remain usable. Read external nutrition
+  and hydration, verify their sources, and check that Ahaarly copies never increase the totals.
 - For DH-08 to DH-09 *(test)*, set a new target today, change it twice, and clear it the following
   day. Check that older dates keep their target or show that none was recorded.
 - For DH-10 to DH-14 *(test)*, verify full and half bottle amounts, coffee with and without a known
@@ -151,10 +157,10 @@ against my own targets today and how those same measures changed over the past s
   delete the same drink and check Health Connect has one version and then no record. Exercise a
   partial sync failure on a mixed drink and verify local totals stay accurate.
 
-## Development sequence after approval
+## Development sequence
 
 1. Add dated targets and the Dashboard Today and Last 7 days views using local food and
-   Health Connect steps.
+   Health Connect steps, external nutrition and external hydration.
 2. Add drink storage, manual logging with the bottle preset, and hydration totals.
 3. Extend the chat review for drink proposals and linked food entries. Add hydration sync
    and verify backup, restore and retry before release.

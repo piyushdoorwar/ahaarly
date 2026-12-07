@@ -7,7 +7,8 @@ Status: Approved
 - HC-01 The manifest declares `android.permission.health.WRITE_NUTRITION` and
   `android.permission.health.READ_NUTRITION`, requested together. The only other Health
   Connect permissions are the optional body, activity, and history reads in spec 15
-  (HX-01, HX-07), each requested only when I turn it on.
+  (HX-01, HX-07), and the dashboard reads and hydration write in spec 17 (DH-07, DH-16),
+  each requested only when I turn it on.
 - HC-02 The app declares the permission-rationale entry points Health Connect requires:
   an activity handling `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE`, and on
   Android 14+ an `activity-alias` with `android.intent.action.VIEW_PERMISSION_USAGE` and
@@ -71,20 +72,20 @@ Status: Approved
 - HC-16 After every write, the app reads the written records back and checks the core
   values match; a mismatch marks the entry `sync_failed` with the reason. *(test: compare)*
 - HC-17 Reads only happen in the foreground (Health Connect rule) and only for the day on
-  screen. Without read permission the app still writes; HC-13..HC-16 are skipped.
+  screen in the Food log. The dashboard reads its own range under DH-07. Without read permission the app still writes; HC-13..HC-16 are skipped.
 
 ## Not done
 
-- No background reads. No reading of data types other than those in HC-01 and spec 15.
+- No background reads. No reading of data types other than those in HC-01 and specs 15 and 17.
   History beyond what Health Connect allows by default (about 30 days before access was
   first granted) only with the optional history permission (HX-07).
 
-## Later
+## Hydration
 
 - HC-L1 Water: log drinks as Health Connect `HydrationRecord`s (`WRITE_HYDRATION`),
   shown as their own row in the review table (CF-11) and synced like food entries. Water
   is a separate record type, not a `NutritionRecord` nutrient, so it stays outside
-  `NutrientCatalog`. The proposed behavior is in draft [17 Dashboard and hydration](17-dashboard-and-hydration.md).
+  `NutrientCatalog`. The proposed behavior is in [17 Dashboard and hydration](17-dashboard-and-hydration.md).
 
 ## Acceptance (M1 spike)
 

@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-07 Dashboard sources (spec 17)
+
+- **Read steps, nutrition and drinks from Health Connect.** The dashboard reflects activity
+  and intake logged across apps. It adds other apps' intake to Ahaarly's own confirmed log
+  and leaves out Ahaarly's synced copies so its entries contribute once.
+- **Separate dashboard connections from chat sharing.** Connecting a source to the dashboard
+  grants local visibility without sharing those readings with Claude.
+
 ## 2026-12-06 Google Drive backup, local data stays primary
 
 - **Drive holds backups; the device stays the working copy.** Why: reading the live app
