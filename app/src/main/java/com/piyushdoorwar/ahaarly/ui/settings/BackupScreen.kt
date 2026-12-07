@@ -18,8 +18,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.LocalDate
@@ -56,7 +59,11 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit, canRestore: Boolean, o
         AlertDialog(onDismissRequest = vm::cancelImport, title = { Text("Replace local data?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${counts.entries} entries across ${counts.days} days, ${counts.foods} saved foods, ${counts.chats} chats.")
+                    Text(stringResource(R.string.backup_counts,
+                        pluralStringResource(R.plurals.backup_entries, counts.entries, counts.entries),
+                        pluralStringResource(R.plurals.backup_days, counts.days, counts.days),
+                        pluralStringResource(R.plurals.backup_saved_foods, counts.foods, counts.foods),
+                        pluralStringResource(R.plurals.backup_chats, counts.chats, counts.chats)))
                     Text("This replaces the data currently on this device with the contents of the backup.")
                 }
             },

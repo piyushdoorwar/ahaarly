@@ -1,4 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ahaarly</string>
+    <string name="backup_counts">%1$s across %2$s, %3$s, %4$s.</string>
+    <plurals name="backup_entries">
+        <item quantity="one">%d entry</item>
+        <item quantity="other">%d entries</item>
+    </plurals>
+    <plurals name="backup_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="backup_saved_foods">
+        <item quantity="one">%d saved food</item>
+        <item quantity="other">%d saved foods</item>
+    </plurals>
+    <plurals name="backup_chats">
+        <item quantity="one">%d chat</item>
+        <item quantity="other">%d chats</item>
+    </plurals>
 </resources>
