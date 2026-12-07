@@ -5,13 +5,13 @@
   "input_schema": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["type", "date", "entry_id", "message_id", "query"],
+    "required": ["type"],
     "properties": {
       "type": {"type": "string", "enum": ["show_log", "copy_log", "copy_entry", "copy_message", "delete_entry", "save_food"]},
-      "date": {"type": ["string", "null"], "description": "Requested food day as YYYY-MM-DD, or null if unspecified"},
-      "entry_id": {"type": ["string", "null"]},
-      "message_id": {"type": ["string", "null"]},
-      "query": {"type": ["string", "null"], "description": "Exact phrase from the target message, or a food name or brand for local matching. Use null for a reference to the last message."}
+      "date": {"type": "string", "description": "Requested food day as YYYY-MM-DD. Omit if unspecified."},
+      "entry_id": {"type": "string"},
+      "message_id": {"type": "string"},
+      "query": {"type": "string", "description": "Exact phrase from the target message, or a food name or brand for local matching. Omit for a reference to the last message."}
     }
   }
 }

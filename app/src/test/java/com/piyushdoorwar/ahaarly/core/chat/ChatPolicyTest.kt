@@ -40,6 +40,51 @@ class ChatPolicyTest {
         }.forEach { walk(Json.parseToJsonElement(RequestPlan.toolSchema(it.readText()))) }
     }
 
+    @Test fun `CL-05c strict schemas in one request stay within the API limits`() {
+        // Union-typed and optional parameters are counted across every strict tool sent together.
+        fun counts(element: kotlinx.serialization.json.JsonElement): Pair<Int, Int> = when (element) {
+            is kotlinx.serialization.json.JsonObject -> {
+                val required = element["required"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty().toSet()
+                val properties = element["properties"]?.jsonObject.orEmpty()
+                val own = properties.entries.fold(0 to 0) { (unions, optional), (name, schema) ->
+                    val field = schema.jsonObject
+                    val union = field["type"] is kotlinx.serialization.json.JsonArray || "anyOf" in field
+                    (unions + if (union) 1 else 0) to (optional + if (name in required) 0 else 1)
+                }
+                element.values.map(::counts).fold(own) { a, b -> (a.first + b.first) to (a.second + b.second) }
+            }
+            is kotlinx.serialization.json.JsonArray ->
+                element.map(::counts).fold(0 to 0) { a, b -> (a.first + b.first) to (a.second + b.second) }
+            else -> 0 to 0
+        }
+        fun schema(name: String) = Json.parseToJsonElement(
+            RequestPlan.toolSchema(java.io.File("src/main/assets/$name.json").readText()),
+        ).jsonObject
+        val chat = listOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL) +
+            com.piyushdoorwar.ahaarly.core.lookup.Lookups.names
+        val editor = listOf(RequestPlan.MY_FOOD_TOOL)
+        listOf(chat, editor).forEach { names ->
+            val strict = names.map(::schema).filter { it["strict"]?.jsonPrimitive?.content == "true" }
+            val (unions, optional) = strict.map { counts(it.getValue("input_schema")) }
+                .fold(0 to 0) { a, b -> (a.first + b.first) to (a.second + b.second) }
+            assertTrue("$names: $unions union-typed parameters", unions <= 16)
+            assertTrue("$names: $optional optional parameters", optional <= 24)
+            assertTrue(strict.size <= 20)
+        }
+    }
+
+    @Test fun `a drink or app action with omitted optional fields parses as null`() {
+        val drink = com.piyushdoorwar.ahaarly.core.proposal.ProposalParser.drinks(
+            """{"items":[],"drinks":[{"name":"Water","plain_water":true,"volume_ml":250}]}""",
+        ).single()
+        assertEquals(250.0, drink.volume_ml!!, 0.0)
+        assertEquals(null, drink.food_date)
+        assertEquals(null, drink.my_bottle_fraction)
+        val action = Json.decodeFromString<RequestedAction>("""{"type":"show_log"}""")
+        assertEquals(null, action.date)
+        assertEquals(null, action.query)
+    }
+
     @Test fun `spec 14 title clean-up removes quotes, labels, punctuation and emoji`() {
         assertEquals("Millet bowl lunch", ChatTitle.clean("\"Millet bowl lunch.\""))
         assertEquals("Weekend snacks", ChatTitle.clean("Title: Weekend snacks!\nMore text"))

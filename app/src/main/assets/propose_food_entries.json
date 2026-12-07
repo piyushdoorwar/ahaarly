@@ -168,13 +168,7 @@
           "additionalProperties": false,
           "required": [
             "name",
-            "plain_water",
-            "volume_ml",
-            "my_bottle_fraction",
-            "food_item_index",
-            "existing_food_id",
-            "food_date",
-            "consumed_at_local"
+            "plain_water"
           ],
           "properties": {
             "name": {
@@ -184,45 +178,27 @@
               "type": "boolean"
             },
             "volume_ml": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "description": "Explicit consumed volume in mL. Use null if using the saved bottle."
+              "type": "number",
+              "description": "Explicit consumed volume in mL. Omit if using the saved bottle."
             },
             "my_bottle_fraction": {
-              "type": [
-                "number",
-                "null"
-              ],
+              "type": "number",
               "description": "Fraction consumed (0 to 1) only when the user refers to their saved water bottle, with 1 for finished and 0.5 for half."
             },
             "food_item_index": {
-              "type": [
-                "integer",
-                "null"
-              ],
+              "type": "integer",
               "description": "Zero-based index in items for a newly proposed drink with nutrients."
             },
             "existing_food_id": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": "string",
               "description": "Exact local Food log entry ID from get_food_log only if the user identifies an existing entry to link."
             },
             "food_date": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "description": "Food day as YYYY-MM-DD, or null for the current turn food day."
+              "type": "string",
+              "description": "Food day as YYYY-MM-DD. Omit for the current turn food day."
             },
             "consumed_at_local": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": "string",
               "description": "HH:mm if the user gave a time."
             }
           }
