@@ -70,7 +70,10 @@ These requirements would govern the saved-food context in
   switch is shown only when Health Connect reports the history-read feature as available.
   Each lookup keeps its 30-day range limit (LT-01). With the switch off, a
   `get_health_data` result whose range starts more than 30 days ago notes that older data
-  may be missing and that **Older history** in Settings allows it.
+  may be missing and that **Older history** in Settings allows it. If the Android
+  permission is still granted after the switch is turned off, Ahaarly limits these
+  lookups and selected-day nutrition reads to the last 30 days. Turning the switch
+  off leaves permission revocation to Health Connect.
 - HX-04 The privacy text lists each kind, the history permission, and why each is read. A Play release would need
   the Health Connect declaration for each read permission.
 
