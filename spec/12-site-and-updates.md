@@ -89,7 +89,8 @@ and can update itself.
 - UP-06 Downloaded APKs are deleted after install, on failure, and on the next start.
 - UP-07 Settings > About has a "Check for updates automatically" switch (default on). Until
   the Settings screen exists (M2), the check is always on and the manual check is absent.
-- UP-08 Only `https://` URLs on `ahaarly.piyushdoorwar.com` (manifest) and
+- UP-08 Only `https://` URLs on `ahaarly.piyushdoorwar.com` (manifest and, for
+  APK files under `/downloads/`, first-party APK download) and
   `github.com` / `objects.githubusercontent.com` / `release-assets.githubusercontent.com`
   (APK, including redirects) are fetched; anything else is refused. *(test: URL allow-list)*
 

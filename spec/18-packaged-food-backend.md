@@ -1,0 +1,53 @@
+# 18 Packaged food backend and hosting
+
+Status: Approved
+
+## Product lookup
+
+- PB-01 The beta exposes `GET /api/v1/products/{barcode}` to everyone. It accepts a
+  valid GTIN-8, GTIN-12, GTIN-13 or GTIN-14, using the check digit and a canonical
+  14-digit text key that preserves leading zeroes. Invalid input returns `400`.
+  An authoritative upstream miss returns `404`. Unavailable data returns `503`
+  when there is no saved product. Rate-limited clients receive `429`. *(test)*
+- PB-02 The response includes available product identity, quantity, ingredients,
+  per-100-unit nutrients, source attribution, last successful check, and stale status.
+  Unknown values stay absent. Products are fetched without an AI call. The catalog
+  contains public product data and does not store meal history or identities.
+- PB-03 Store the normalized public product data in PostgreSQL. Recheck a product on
+  the next request once 30 days have passed. A refresh failure preserves the last
+  successful record and backs off for 30 minutes. Cache upstream misses for six
+  hours. Concurrent requests for the same barcode share the upstream refresh, and
+  the first deployment limits upstream lookups across the single API process.
+  Open Food Facts receives the product code and Ahaarly User-Agent. *(test)*
+- PB-04 A public health endpoint returns service readiness, including database access,
+  without returning configuration. The admin surface is read-only and protected by
+  Cloudflare Access. It reports aggregate lookup outcomes and recent request latency.
+  App sign-in and Android barcode capture are separate product changes.
+
+## Code and deployment
+
+- PB-05 Use .NET 10 Minimal APIs in `backend/` and organize each feature using
+  Request, Endpoint, and Response (REPR). EF Core with Npgsql owns schema changes
+  via committed code-first migrations. Use a PostgreSQL container for development
+  and CI. Apply the migration bundle once during production deployment.
+- PB-06 The production origin runs on one AWS Lightsail Linux VM in `ap-southeast-2`.
+  One application container serves the website and API. PostgreSQL has its own
+  private container network and persistent volume. Cloudflare Tunnel connects to
+  the origin on loopback and handles the public origin. Back up PostgreSQL off the
+  host, and verify a restore before the DNS cutover.
+- PB-07 GitHub Actions runs backend checks before release and uses a repository- and
+  production-environment-scoped GitHub OIDC role to publish a versioned bundle to
+  private S3 and invoke the deploy on an AWS Systems Manager managed node. The
+  pipeline applies migrations, checks readiness, and keeps a previously healthy
+  application image available for rollback. Runtime secrets live on the VM. The
+  initial role and node registration are one-time AWS bootstrap steps.
+- PB-08 Public traffic uses `https://ahaarly.piyushdoorwar.com`. The existing website
+  is served at `/`, the API under `/api`, and the dashboard under `/admin`. Keep the
+  existing site assets and design. The shared origin allows future browser sign-in
+  to use same-origin cookies. Production DNS moves after release and preflight.
+- PB-09 Publish signed APKs and the release manifests from GitHub Actions to the AWS
+  origin. Keep public downloads independent of GitHub repository visibility. Keep
+  the existing GitHub Pages path active during validation. Publish a transition APK
+  that accepts same-domain downloads before the public cutover. After DNS, check
+  the site, manifest, signed APK, API, and existing-app update path before making
+  the repo private and retiring GitHub Pages.
