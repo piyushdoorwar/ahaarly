@@ -136,6 +136,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         _action.value = ChatAction()
     }
 
+    fun resetAfterRestore() {
+        _drafts.value.values.flatMap(ChatDraft::photos).forEach(File::delete)
+        _drafts.value = emptyMap()
+        openToday()
+    }
+
     /** Spec 14: the Rename dialog's sparkle. Reports a title or an error message. */
     fun suggestTitle(id: String, onResult: (title: String?, error: String?) -> Unit) {
         viewModelScope.launch {

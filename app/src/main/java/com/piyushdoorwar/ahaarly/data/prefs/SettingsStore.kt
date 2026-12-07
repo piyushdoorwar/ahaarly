@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
+import com.piyushdoorwar.ahaarly.data.backup.BackupPreferences
+import com.piyushdoorwar.ahaarly.data.backup.BackupProfile
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -104,6 +106,17 @@ class SettingsStore(private val context: Context) {
         }
         return previous
     }
+
+    internal suspend fun restoreBackup(value: BackupPreferences, profile: BackupProfile, photo: String?) =
+        context.settingsStore.edit {
+            if (value.model == null) it.remove(chat) else it[chat] = value.model
+            if (value.summaryModel == null) it.remove(summary) else it[summary] = value.summaryModel
+            it[effort] = value.effort
+            it[photoDays] = value.photoDays
+            it[profileName] = profile.name
+            it[aboutMe] = Json.encodeToString(profile.about_me)
+            if (photo == null) it.remove(profilePhoto) else it[profilePhoto] = photo
+        }
     suspend fun setShared(kind: HealthKind, on: Boolean) = context.settingsStore.edit {
         val current = it[shared].orEmpty()
         it[shared] = if (on) current + kind.key else current - kind.key

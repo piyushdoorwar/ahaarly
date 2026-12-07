@@ -75,7 +75,7 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     vm: SettingsViewModel, updates: UpdateViewModel, onBack: () -> Unit,
-    onAiSetup: () -> Unit, onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
+    onAiSetup: () -> Unit, onBackup: () -> Unit, onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val permissions by vm.permissions.collectAsStateWithLifecycle()
@@ -95,6 +95,7 @@ fun SettingsScreen(
 
     SettingsPage("Settings", onBack) {
         item { SettingsRow("AI setup", onClick = onAiSetup, detail = "API key, models, and effort") }
+        item { SettingsRow("Backup", onClick = onBackup, detail = "Export or restore a local backup file") }
         settings?.let { value ->
             item {
                 SettingsSection("Photos") {

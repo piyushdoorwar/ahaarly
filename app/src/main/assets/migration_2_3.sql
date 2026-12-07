@@ -1,0 +1,1 @@
+CREATE TABLE backup_restore (id INTEGER NOT NULL PRIMARY KEY, data TEXT NOT NULL);

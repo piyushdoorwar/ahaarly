@@ -28,12 +28,17 @@ import com.piyushdoorwar.ahaarly.ui.foods.MyFoodsViewModel
 import com.piyushdoorwar.ahaarly.ui.privacy.PrivacyActivity
 import com.piyushdoorwar.ahaarly.ui.settings.ProfileScreen
 import com.piyushdoorwar.ahaarly.ui.settings.AiSetupScreen
+import com.piyushdoorwar.ahaarly.ui.settings.BackupRecoveryScreen
+import com.piyushdoorwar.ahaarly.ui.settings.BackupScreen
+import com.piyushdoorwar.ahaarly.ui.settings.BackupStartup
+import com.piyushdoorwar.ahaarly.ui.settings.BackupViewModel
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsViewModel
 import com.piyushdoorwar.ahaarly.ui.settings.UsageScreen
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyTheme
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -41,12 +46,14 @@ class MainActivity : ComponentActivity() {
     private val day: DayViewModel by viewModels()
     private val settings: SettingsViewModel by viewModels()
     private val foods: MyFoodsViewModel by viewModels()
+    private val backup: BackupViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                backup.startup.first { it == BackupStartup.READY }
                 while (true) {
                     day.refreshDate(active = true)
                     delay(1000L * (60 - java.time.ZonedDateTime.now().second))
@@ -55,6 +62,11 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             AhaarlyTheme {
+                val backupStartup by backup.startup.collectAsStateWithLifecycle()
+                if (backupStartup != BackupStartup.READY) {
+                    BackupRecoveryScreen(backupStartup == BackupStartup.FAILED, backup::recover)
+                    return@AhaarlyTheme
+                }
                 val nav = rememberNavController()
                 NavHost(
                     nav,
@@ -101,6 +113,7 @@ class MainActivity : ComponentActivity() {
                             settings, updates,
                             onBack = { nav.popBackStack() },
                             onAiSetup = { nav.navigate("ai_setup") },
+                            onBackup = { nav.navigate("backup") },
                             onPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
                             onUsage = { nav.navigate("usage") },
                             openIntent = ::startActivity,
@@ -111,6 +124,17 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("usage") { UsageScreen(settings) { nav.popBackStack() } }
                     composable("profile") { ProfileScreen(settings) { nav.popBackStack() } }
+                    composable("backup") {
+                        val chatAction by day.action.collectAsStateWithLifecycle()
+                        val foodSession by foods.session.collectAsStateWithLifecycle()
+                        val profileAction by settings.profileAction.collectAsStateWithLifecycle()
+                        BackupScreen(backup, { nav.popBackStack() },
+                            canRestore = !chatAction.busy && !foodSession.action.busy && !profileAction.busy) {
+                            day.resetAfterRestore()
+                            foods.end()
+                            nav.popBackStack("day", inclusive = false)
+                        }
+                    }
                 }
             }
         }

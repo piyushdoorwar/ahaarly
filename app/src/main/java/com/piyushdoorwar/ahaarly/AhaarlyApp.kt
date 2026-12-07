@@ -3,8 +3,10 @@ package com.piyushdoorwar.ahaarly
 import android.app.Application
 import androidx.room.Room
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
+import com.piyushdoorwar.ahaarly.data.backup.BackupRepository
 import com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase
 import com.piyushdoorwar.ahaarly.data.db.conversationMigration
+import com.piyushdoorwar.ahaarly.data.db.backupRestoreMigration
 import com.piyushdoorwar.ahaarly.data.db.DayChatRepository
 import com.piyushdoorwar.ahaarly.data.db.EntrySyncRepository
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
@@ -18,12 +20,13 @@ class AhaarlyApp : Application() {
 
 class AppContainer(app: Application) {
     val database = Room.databaseBuilder(app, AhaarlyDatabase::class.java, "ahaarly.db")
-        .addMigrations(conversationMigration(app)).build()
+        .addMigrations(conversationMigration(app), backupRestoreMigration(app)).build()
     val photos = PhotoStore(app)
     val keys = ApiKeyStore(app)
     val settings = SettingsStore(app)
     val claude = ClaudeService(app)
     val health = HealthConnectGateway(app)
+    internal val backup = BackupRepository(app, database, settings, photos)
     val chat = DayChatRepository(database, photos, claude, health)
     val sync = EntrySyncRepository(database.dayDao(), health)
 }

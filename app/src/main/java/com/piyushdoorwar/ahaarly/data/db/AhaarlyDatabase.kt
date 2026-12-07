@@ -12,8 +12,10 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
 
 @Entity(tableName = "message", indices = [Index("date"), Index("chat_id")])
+@Serializable
 data class ChatMessage(
     @PrimaryKey val id: String,
     val date: String,
@@ -27,6 +29,7 @@ data class ChatMessage(
 )
 
 @Entity(tableName = "conversation")
+@Serializable
 data class Conversation(
     @PrimaryKey val id: String,
     val daily_date: String?,
@@ -39,15 +42,18 @@ data class Conversation(
 data class ChatSearchHit(val chat_id: String, val message_id: String, val title: String, val excerpt: String)
 
 @Entity(tableName = "my_food")
+@Serializable
 data class StoredFood(@PrimaryKey val id: String, val data: String, val updated_at: Long)
 
 @Entity(tableName = "chat_action", indices = [Index("message_id")])
+@Serializable
 data class ChatActionRow(
     @PrimaryKey val id: String, val message_id: String, val type: String, val payload: String,
     val state: String = "ready",
 )
 
 @Entity(tableName = "food_entry", indices = [Index("date"), Index("proposal_message_id")])
+@Serializable
 data class FoodEntry(
     @PrimaryKey val id: String,
     val date: String,
@@ -80,6 +86,7 @@ data class FoodEntry(
 )
 
 @Entity(tableName = "usage_log")
+@Serializable
 data class UsageRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val created_at: Long,
@@ -93,6 +100,34 @@ data class UsageRow(
     val stop_reason: String?,
     val request_id: String?,
 )
+
+@Entity(tableName = "backup_restore")
+data class PendingBackupRestore(@PrimaryKey val id: Int = 1, val data: String)
+
+@Dao
+interface BackupDao {
+    @Query("SELECT * FROM conversation ORDER BY rowid") suspend fun conversations(): List<Conversation>
+    @Query("SELECT * FROM message ORDER BY rowid") suspend fun messages(): List<ChatMessage>
+    @Query("SELECT * FROM food_entry ORDER BY rowid") suspend fun entries(): List<FoodEntry>
+    @Query("SELECT * FROM chat_action ORDER BY rowid") suspend fun actions(): List<ChatActionRow>
+    @Query("SELECT * FROM usage_log ORDER BY id") suspend fun usage(): List<UsageRow>
+
+    @Query("DELETE FROM conversation") suspend fun clearConversations()
+    @Query("DELETE FROM message") suspend fun clearMessages()
+    @Query("DELETE FROM food_entry") suspend fun clearEntries()
+    @Query("DELETE FROM my_food") suspend fun clearFoods()
+    @Query("DELETE FROM chat_action") suspend fun clearActions()
+
+    @Insert suspend fun insertConversations(rows: List<Conversation>)
+    @Insert suspend fun insertMessages(rows: List<ChatMessage>)
+    @Insert suspend fun insertFoods(rows: List<StoredFood>)
+    @Insert suspend fun insertActions(rows: List<ChatActionRow>)
+    @Insert suspend fun insertUsage(rows: List<UsageRow>)
+
+    @Query("SELECT * FROM backup_restore WHERE id = 1") suspend fun pendingRestore(): PendingBackupRestore?
+    @Insert suspend fun insertRestore(row: PendingBackupRestore)
+    @Query("DELETE FROM backup_restore WHERE id = 1") suspend fun finishRestore()
+}
 
 @Dao
 interface DayDao {
@@ -168,7 +203,8 @@ interface DayDao {
 }
 
 @Database(entities = [ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
-    StoredFood::class, ChatActionRow::class], version = 2)
+    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 3)
 abstract class AhaarlyDatabase : RoomDatabase() {
     abstract fun dayDao(): DayDao
+    abstract fun backupDao(): BackupDao
 }

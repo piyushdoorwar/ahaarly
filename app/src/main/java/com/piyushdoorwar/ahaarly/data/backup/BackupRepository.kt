@@ -1,0 +1,197 @@
+package com.piyushdoorwar.ahaarly.data.backup
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.room.withTransaction
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase
+import com.piyushdoorwar.ahaarly.data.db.PendingBackupRestore
+import com.piyushdoorwar.ahaarly.data.db.imagePaths
+import com.piyushdoorwar.ahaarly.data.images.PhotoStore
+import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.time.OffsetDateTime
+import java.time.LocalDate
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+
+internal data class BackupPreview(val data: BackupSnapshot, val staging: File)
+
+@Serializable
+private data class RestorePreferences(
+    val settings: BackupPreferences,
+    val profile: BackupProfile,
+    val photo: String?,
+    val previousPhoto: String?,
+    val previousChatPhotos: List<String>,
+)
+
+internal class BackupRepository(
+    private val context: Context,
+    private val database: AhaarlyDatabase,
+    private val settings: SettingsStore,
+    private val photos: PhotoStore,
+) {
+    private val backup = database.backupDao()
+    private val day = database.dayDao()
+    private val operation = Mutex()
+
+    suspend fun export(uri: Uri) = withContext(Dispatchers.IO) {
+        operation.withLock {
+            photos.keepRetainedPhotos {
+                val preferences = settings.values.first()
+                val snapshot = database.withTransaction {
+                    val messages = backup.messages()
+                    val images = messages.asSequence().flatMap { it.imagePaths().asSequence() }.distinct()
+                        .filter(::isChatImagePath).map { it to photos.file(it) }.filter { it.second.isFile }.toMap().toMutableMap()
+                    preferences.profilePhoto?.let(photos::profilePhoto)?.takeIf(File::isFile)?.let {
+                        images[BackupCodec.PROFILE_IMAGE] = it
+                    }
+                    BackupSnapshot(backup.entries(), backup.conversations(), messages, day.foods(),
+                        backup.actions(), backup.usage(), BackupProfile(preferences.profileName, preferences.aboutMe),
+                        BackupPreferences(preferences.chatSelection, preferences.summarySelection,
+                            preferences.effort, preferences.photoDays), images)
+                }
+                val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+                val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException()
+                output.buffered().use { BackupCodec.write(it, snapshot, OffsetDateTime.now().toString(), version) }
+            }
+        }
+    }
+
+    suspend fun inspect(uri: Uri): BackupPreview = withContext(Dispatchers.IO) {
+        val staging = Files.createTempDirectory(context.cacheDir.toPath(), "import-").toFile()
+        try {
+            val input = context.contentResolver.openInputStream(uri) ?: throw IOException()
+            val data = input.buffered().use { BackupCodec.read(it, staging) }
+            validate(data)
+            BackupPreview(data, staging)
+        } catch (e: Exception) {
+            staging.deleteRecursively()
+            throw e
+        }
+    }
+
+    suspend fun discard(preview: BackupPreview) = withContext(Dispatchers.IO) { preview.staging.deleteRecursively() }
+
+    /** BK-05/BK-06: install new files at unique paths, then commit their references with the Room rows. */
+    suspend fun restore(preview: BackupPreview) = withContext(Dispatchers.IO + NonCancellable) {
+        operation.withLock {
+            photos.keepRetainedPhotos {
+                check(backup.pendingRestore() == null)
+                val data = preview.data
+                val newFiles = mutableListOf<File>()
+                val photoPaths = mutableMapOf<String, String>()
+                fun storeImage(original: String, target: File) {
+                    val source = data.images[original] ?: return
+                    target.parentFile?.mkdirs()
+                    newFiles.add(target)
+                    source.copyTo(target)
+                }
+                try {
+                    val restoredMessages = data.messages.map { message ->
+                        val paths = message.imagePaths().map { original ->
+                            photoPaths.getOrPut(original) {
+                                val path = "${original.substringBefore('/')}/${UUID.randomUUID()}.jpg"
+                                storeImage(original, photos.file(path))
+                                path
+                            }
+                        }
+                        message.copy(image_paths = paths.takeIf(List<String>::isNotEmpty)?.let { Json.encodeToString(it) })
+                    }
+                    val profilePhoto = if (BackupCodec.PROFILE_IMAGE in data.images) {
+                        "${UUID.randomUUID()}.jpg".also { storeImage(BackupCodec.PROFILE_IMAGE, photos.profilePhoto(it)) }
+                    } else null
+                    val previousProfilePhoto = settings.values.first().profilePhoto
+                    database.withTransaction {
+                        val previousChatPhotos = backup.messages().flatMap { it.imagePaths() }.distinct().filter(::isChatImagePath)
+                        val restore = RestorePreferences(data.settings, data.profile, profilePhoto,
+                            previousProfilePhoto, previousChatPhotos)
+                        backup.clearActions()
+                        backup.clearMessages()
+                        backup.clearConversations()
+                        backup.clearEntries()
+                        backup.clearFoods()
+                        day.clearUsage()
+                        backup.insertConversations(data.conversations)
+                        backup.insertMessages(restoredMessages)
+                        day.insertEntries(data.entries)
+                        backup.insertFoods(data.foods)
+                        backup.insertActions(data.actions)
+                        backup.insertUsage(data.usage)
+                        backup.insertRestore(PendingBackupRestore(data = Json.encodeToString(restore)))
+                    }
+                } catch (e: Exception) {
+                    newFiles.forEach(File::delete)
+                    throw e
+                } finally {
+                    preview.staging.deleteRecursively()
+                }
+                applyPendingRestore()
+            }
+        }
+    }
+
+    suspend fun recover() = withContext(Dispatchers.IO) { operation.withLock { applyPendingRestore() } }
+    suspend fun hasPendingRestore() = backup.pendingRestore() != null
+
+    private suspend fun applyPendingRestore() {
+        val pending = backup.pendingRestore() ?: return
+        val value = Json.decodeFromString<RestorePreferences>(pending.data)
+        settings.restoreBackup(value.settings, value.profile, value.photo)
+        value.previousPhoto?.let(photos::profilePhoto)?.delete()
+        value.previousChatPhotos.forEach { photos.file(it).delete() }
+        backup.finishRestore()
+    }
+
+    private fun validate(data: BackupSnapshot) {
+        val chats = data.conversations.map { it.id }.toSet()
+        val messages = data.messages.map { it.id }.toSet()
+        val chatPhotoPaths = data.messages.flatMap { it.imagePaths() }.toSet()
+        if (data.settings.effort !in setOf("low", "medium", "high") || data.settings.photoDays !in setOf(0, 7, 30, 90) ||
+            data.messages.any { it.chat_id !in chats } || data.actions.any { it.message_id !in messages } ||
+            chatPhotoPaths.any { !isChatImagePath(it) }
+        ) throw InvalidBackup("The backup contains inconsistent data.")
+        if (chats.size != data.conversations.size || messages.size != data.messages.size ||
+            data.entries.distinctBy { it.id }.size != data.entries.size || data.foods.distinctBy { it.id }.size != data.foods.size ||
+            data.actions.distinctBy { it.id }.size != data.actions.size || data.usage.distinctBy { it.id }.size != data.usage.size
+        ) throw InvalidBackup("The backup contains repeated records.")
+        data.conversations.forEach { it.daily_date?.let(LocalDate::parse) }
+        data.messages.forEach {
+            LocalDate.parse(it.date)
+            if (Json.parseToJsonElement(it.api_content) !is JsonArray) throw InvalidBackup("The backup contains an invalid message.")
+        }
+        data.entries.forEach {
+            LocalDate.parse(it.date)
+            if (Json.decodeFromString<Map<String, Double>>(it.nutrients).values.any { value -> !value.isFinite() }) {
+                throw InvalidBackup("The backup contains an invalid food entry.")
+            }
+        }
+        if (data.foods.any { Json.decodeFromString<MyFood>(it.data).issues().isNotEmpty() }) {
+            throw InvalidBackup("The backup contains an invalid saved food.")
+        }
+        data.images.forEach { (path, file) ->
+            val info = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, info)
+            val isProfile = path == BackupCodec.PROFILE_IMAGE
+            val validSize = if (isProfile) info.outWidth in 1..512 && info.outWidth == info.outHeight
+                else info.outWidth in 1..1568 && info.outHeight in 1..1568
+            if (!validSize || info.outMimeType != "image/jpeg" || (!isProfile && path !in chatPhotoPaths)) {
+                throw InvalidBackup("The backup contains an invalid photo.")
+            }
+        }
+    }
+
+    private fun isChatImagePath(path: String) = path != BackupCodec.PROFILE_IMAGE && BackupCodec.imagePathValid(path)
+}

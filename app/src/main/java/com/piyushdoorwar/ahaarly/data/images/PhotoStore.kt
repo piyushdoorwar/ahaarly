@@ -14,6 +14,8 @@ import java.time.format.DateTimeParseException
 import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class PhotoStore(private val context: Context) {
@@ -21,6 +23,7 @@ class PhotoStore(private val context: Context) {
     private val drafts = File(context.cacheDir, "draft-photos")
     private val cameraDir = File(context.cacheDir, "camera")
     private val profileDir = File(context.filesDir, "profile")
+    private val retentionLock = Mutex()
     // Staged attachments are in-memory drafts. A cold launch can clear orphaned staging files.
     init { drafts.listFiles().orEmpty().forEach(File::delete) }
 
@@ -72,6 +75,8 @@ class PhotoStore(private val context: Context) {
 
     fun profilePhoto(filename: String): File = File(profileDir, filename)
 
+    suspend fun <T> keepRetainedPhotos(action: suspend () -> T): T = retentionLock.withLock { action() }
+
     /** PR-06: orient, centre-crop and strip metadata by encoding a new JPEG. */
     suspend fun saveProfilePhoto(uri: Uri): File = withContext(Dispatchers.IO) {
         val source = ImageDecoder.createSource(context.contentResolver, uri)
@@ -103,13 +108,15 @@ class PhotoStore(private val context: Context) {
     }
 
     suspend fun prune(today: LocalDate, retentionDays: Int) = withContext(Dispatchers.IO) {
-        images.listFiles().orEmpty().forEach { dir ->
-            val day = try {
-                LocalDate.parse(dir.name)
-            } catch (_: DateTimeParseException) {
-                return@forEach
+        keepRetainedPhotos {
+            images.listFiles().orEmpty().forEach { dir ->
+                val day = try {
+                    LocalDate.parse(dir.name)
+                } catch (_: DateTimeParseException) {
+                    return@forEach
+                }
+                if (PhotoPolicy.expired(day, today, retentionDays)) dir.deleteRecursively()
             }
-            if (PhotoPolicy.expired(day, today, retentionDays)) dir.deleteRecursively()
         }
     }
 }

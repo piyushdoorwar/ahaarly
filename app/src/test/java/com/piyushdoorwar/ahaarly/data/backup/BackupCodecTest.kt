@@ -1,0 +1,74 @@
+package com.piyushdoorwar.ahaarly.data.backup
+
+import com.piyushdoorwar.ahaarly.core.model.AboutMe
+import com.piyushdoorwar.ahaarly.data.db.ChatMessage
+import com.piyushdoorwar.ahaarly.data.db.Conversation
+import com.piyushdoorwar.ahaarly.data.db.StoredFood
+import java.io.ByteArrayOutputStream
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class BackupCodecTest {
+    @get:Rule val temporary = TemporaryFolder()
+
+    @Test fun `BK-02 round trips saved data and streams photos`() {
+        val photo = temporary.newFile("avatar.jpg").apply { writeBytes(ByteArray(32_000) { it.toByte() }) }
+        val chatPhoto = temporary.newFile("chat.jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val original = snapshot().copy(images = mapOf(
+            "2026-12-07/food.jpg" to chatPhoto,
+            BackupCodec.PROFILE_IMAGE to photo,
+        ))
+        val bytes = encode(original)
+        val restored = BackupCodec.read(bytes.inputStream(), temporary.newFolder())
+
+        assertEquals(original.copy(images = emptyMap()), restored.copy(images = emptyMap()))
+        assertEquals(original.images.keys, restored.images.keys)
+        original.images.forEach { (path, file) ->
+            assertArrayEquals(file.readBytes(), restored.images.getValue(path).readBytes())
+        }
+    }
+
+    @Test fun `BK-03 writes only backed up settings and profile fields`() {
+        val json = encode(snapshot()).decodeToString()
+        listOf("api_key", "tink_keyset", "shared_health_kinds", "older_health_history", "health_records").forEach {
+            assertFalse(json.contains("\"$it\""))
+        }
+    }
+
+    @Test fun `BK-07 rejects unsupported versions with a clear reason`() {
+        val json = encode(snapshot()).decodeToString().replace("\"version\":1", "\"version\":2")
+        val error = assertThrows(InvalidBackup::class.java) {
+            BackupCodec.read(json.byteInputStream(), temporary.newFolder())
+        }
+        assertEquals("This backup needs a newer version of Ahaarly.", error.message)
+    }
+
+    @Test fun `BK-05 rejects invalid photo paths before staging a file`() {
+        val json = encode(snapshot()).decodeToString().replace("\"images\":{}", "\"images\":{\"../photo.jpg\":\"AQID\"}")
+        val staging = temporary.newFolder()
+        assertThrows(InvalidBackup::class.java) { BackupCodec.read(json.byteInputStream(), staging) }
+        assertEquals(emptyList<String>(), staging.list().orEmpty().toList())
+    }
+
+    private fun encode(data: BackupSnapshot) = ByteArrayOutputStream().also {
+        BackupCodec.write(it, data, "2026-12-07T10:00:00+05:30", "0.0.0-dev")
+    }.toByteArray()
+
+    private fun snapshot() = BackupSnapshot(
+        entries = emptyList(),
+        conversations = listOf(Conversation("chat", null, 1, 2, "Lunch")),
+        messages = listOf(ChatMessage("message", "2026-12-07", "user", "Vegetable wrap",
+            image_paths = "[\"2026-12-07/food.jpg\"]", api_content = "[]", created_at = 1, chat_id = "chat")),
+        foods = listOf(StoredFood("food", """{"name":"Vegetable wrap"}""", 3)),
+        actions = emptyList(),
+        usage = emptyList(),
+        profile = BackupProfile("Asha", AboutMe(proteinTarget = 60)),
+        settings = BackupPreferences(model = "chat-model", summaryModel = "summary-model", photoDays = 90),
+        images = emptyMap(),
+    )
+}

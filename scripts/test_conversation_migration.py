@@ -21,6 +21,19 @@ def create(db, version):
 
 
 class ConversationMigrationTest(unittest.TestCase):
+    def test_schema_3_preserves_data_and_starts_without_a_pending_restore(self):
+        with sqlite3.connect(":memory:") as database, sqlite3.connect(":memory:") as expected:
+            create(database, 2)
+            create(expected, 3)
+            conversation = ("invented-chat", None, 100, 200, "Lunch ideas", 0)
+            database.execute("INSERT INTO conversation VALUES (?, ?, ?, ?, ?, ?)", conversation)
+            database.executescript((ROOT / "app/src/main/assets/migration_2_3.sql").read_text())
+
+            self.assertEqual(database.execute("SELECT * FROM conversation").fetchone(), conversation)
+            self.assertEqual(database.execute("SELECT * FROM backup_restore").fetchall(), [])
+            self.assertEqual(database.execute("PRAGMA table_info('backup_restore')").fetchall(),
+                             expected.execute("PRAGMA table_info('backup_restore')").fetchall())
+
     def test_preserves_legacy_threads_proposals_photos_and_sync_ids(self):
         with sqlite3.connect(":memory:") as database, sqlite3.connect(":memory:") as expected:
             create(database, 1)
