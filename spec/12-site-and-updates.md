@@ -2,14 +2,15 @@
 
 Status: Approved
 
-Ahaarly is distributed from its own site, not an app store (for now). The site links the
-latest signed APK from GitHub Releases, and the app checks the site for newer versions
-and can update itself.
+Ahaarly is distributed from its own site, not an app store (for now). The site serves the
+latest signed APK from its own `/downloads/` path (PB-09), and the app checks the site for
+newer versions and can update itself.
 
 ## Site
 
-- SU-01 Static site in `site/` (plain HTML, CSS, JS; no build step), deployed to GitHub
-  Pages at `https://ahaarly.piyushdoorwar.com/`, in the house style of my other product
+- SU-01 Static site in `site/` (plain HTML, CSS, JS; no build step), served by the
+  Ahaarly backend container through Cloudflare at `https://ahaarly.piyushdoorwar.com/`
+  (PB-06, PB-08; GitHub Pages only until the DNS cutover), in the house style of my other product
   sites: DM Sans, light by default with dark tokens under `prefers-color-scheme`, Ahaarly
   green accent (DESIGN.md colours).
 - SU-02 Pages, at the level of my other product sites (yamlet, dockyard):
@@ -20,14 +21,15 @@ and can update itself.
     backup, self-update); privacy in short; install steps with the APK's SHA-256; a closing
     call to action.
   - Releases (`/releases/`): every release from `releases.json` (SU-05) with version, date,
-    pre-release badge, release notes and a link to GitHub; the latest one has the download.
+    pre-release badge and release notes. Show the GitHub link when the manifest includes
+    one. The latest release has the download.
   - Privacy policy (`/privacy/`, the RL-16 text).
   - 404 (self-contained, works at any base path).
   - `robots.txt`, `sitemap.xml`, `llms.txt` (plain-text summary for language models),
     Open Graph and Twitter meta with a 1200x630 social card (`assets/social-card.svg`,
     rendered once to `social-card.png`, pinned in the public guard, RL-10).
 - SU-03 The Download button and version label come from `latest.json` (SU-05). If it
-  cannot be loaded, the button falls back to the GitHub Releases page.
+  cannot be loaded, the button falls back to the Releases page (`/releases/`).
 - SU-04 The site sets no cookies and collects nothing about visitors beyond Cloudflare Web
   Analytics: the cookieless beacon (`static.cloudflareinsights.com`) on every page except
   the 404, which counts page views, referrers, country and browser in aggregate, with no
@@ -48,18 +50,20 @@ and can update itself.
   "version": "0.0.2",
   "tag": "v0.0.2",
   "published_at": "2026-12-08T10:00:00Z",
-  "apk_url": "https://github.com/piyushdoorwar/ahaarly/releases/download/v0.0.2/ahaarly-0.0.2.apk",
+  "apk_url": "https://ahaarly.piyushdoorwar.com/downloads/ahaarly-0.0.2.apk",
   "apk_sha256": "<64 hex>",
   "apk_size": 1254439,
-  "notes_url": "https://github.com/piyushdoorwar/ahaarly/releases/tag/v0.0.2",
+  "notes_url": "https://ahaarly.piyushdoorwar.com/releases/",
   "notes": "Release notes markdown, at most 2000 characters"
 }
 ```
 
 - SU-06 The Pages workflow deploys on pushes to `main` touching `site/**` or the generator,
   after every completed Release workflow (`workflow_run`), and manually.
-- SU-07 The custom domain is set in the repository's Pages settings, with a DNS `CNAME`
-  record `ahaarly` -> `piyushdoorwar.github.io` (my side, once).
+- SU-07 Until the cutover the custom domain is set in the repository's Pages settings,
+  with a DNS `CNAME` record `ahaarly` -> `piyushdoorwar.github.io`. After the cutover
+  (PB-08, PB-09) `ahaarly` routes to the Cloudflare Tunnel and the Pages workflow is
+  retired (my side, once).
 
 ## In-app update check
 

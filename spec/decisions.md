@@ -50,12 +50,11 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   and forwards traffic over Tunnel to loopback, so the VM firewall opens zero public
   application or database ports. PostgreSQL runs on an internal-only container network
   with separate migration and runtime roles and off-host S3 backups.
-- **Transition APK first; hold privacy and hosting copy updates until DNS cutover.**
-  Why: installed builds enforce `UP-08`, so a signed transition release accepting
-  `https://ahaarly.piyushdoorwar.com/downloads/ahaarly-<version>.apk` must ship while
-  GitHub Releases and GitHub Pages are still active. Deferring the `RL-16`, `SU-01`, and
-  privacy policy hosting/download wording updates until DNS cutover keeps the live policy
-  accurate while Pages still serves production traffic.
+- **Publish the transition APK before the sign-in release.** Installed builds enforce
+  `UP-08`, so a signed transition APK that accepts the first-party download path ships
+  while GitHub Pages and GitHub Releases are still active. Prepare the privacy and site
+  changes before the push and describe both hosting stages in the policy. Offer the
+  sign-in APK once the API is reachable at the public hostname.
 - **Three-layer automated verification (`dotnet test`, Docker/Postgres contract smoke,
   Playwright browser E2E).** Why: spec-first AI development depends on deterministic
   checks across requirement-named unit/HTTP contract tests, real PostgreSQL container

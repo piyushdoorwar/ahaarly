@@ -50,10 +50,27 @@ Status: Approved
   and reads nutrition for the day on screen (HC-13 to HC-17). Data read from Health
   Connect for the dashboard stays on the device. The user can also enable writes of
   reviewed hydration entries (DH-16). Once a day the app reads a small version file from the Ahaarly site to
-  check for updates (can be turned off); no analytics, no ads, no backend. The same text
-  is the public privacy policy at `https://ahaarly.piyushdoorwar.com/privacy/` (SU-02),
-  which adds one section about the website itself: no cookies, Cloudflare Web Analytics
-  (cookieless, aggregate page views, SU-04), Google Fonts, hosted on GitHub Pages.
+  check for updates (can be turned off) and downloads updates from the same site. No
+  analytics, no ads.
+  - **Account (GA-01..GA-06):** sign-in with a verified Google account is required. The
+    Ahaarly server (AWS, behind Cloudflare) stores the Google account ID, email, name,
+    and picture URL, optional basic profile fields (birth year, sex, goal, daily targets,
+    diet notes), onboarding flags, sign-in count and timestamps, and hashed session tokens.
+    It never stores chats, meal or drink logs, photos, Health Connect data, or the
+    Anthropic API key. Sign out revokes the session when the server is reachable.
+    An in-app deletion request is planned before the Play release (GA-L1..GA-L3).
+  - **Barcode lookup (BC-04, PB-03):** a scanned or typed barcode is sent with the session
+    to the Ahaarly server, which looks it up in its public product catalog and, when
+    needed, asks Open Food Facts for that code only. The server keeps aggregate lookup
+    counts, not which user looked up which product.
+  - **Google Drive backup (BK-09..BK-18):** optional and off by default. When connected,
+    backups of the on-device data (as in a manual export) go to an **Ahaarly backups**
+    folder in the user's own Drive with the `drive.file` scope, unencrypted by the app,
+    and can be deleted from Settings or Drive.
+  The same text is the public privacy policy at `https://ahaarly.piyushdoorwar.com/privacy/`
+  (SU-02), which adds one section about the website itself: no cookies, Cloudflare Web
+  Analytics (cookieless, aggregate page views, SU-04), Google Fonts, served through
+  Cloudflare from the Ahaarly server on AWS (PB-06, PB-08).
 - RL-17 `targetSdk` tracks the latest stable level so a Play upload is never blocked by it.
 
 ## Public repo hygiene
