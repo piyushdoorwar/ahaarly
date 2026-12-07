@@ -106,6 +106,11 @@ data class PendingBackupRestore(@PrimaryKey val id: Int = 1, val data: String)
 
 @Dao
 interface BackupDao {
+    @Query("""SELECT EXISTS(SELECT 1 FROM message)
+        OR EXISTS(SELECT 1 FROM food_entry) OR EXISTS(SELECT 1 FROM drink_entry)
+        OR EXISTS(SELECT 1 FROM my_food) OR EXISTS(SELECT 1 FROM usage_log)""")
+    suspend fun hasLocalData(): Boolean
+
     @Query("SELECT * FROM conversation ORDER BY rowid") suspend fun conversations(): List<Conversation>
     @Query("SELECT * FROM message ORDER BY rowid") suspend fun messages(): List<ChatMessage>
     @Query("SELECT * FROM food_entry ORDER BY rowid") suspend fun entries(): List<FoodEntry>

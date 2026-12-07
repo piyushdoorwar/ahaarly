@@ -110,6 +110,9 @@ fun DayScreen(
     healthAvailable: Boolean,
     hydrationSync: Boolean,
     onUnauthorized: (Int, String) -> Unit,
+    showDriveRestore: Boolean,
+    onDriveRestore: () -> Unit,
+    onDismissDriveRestore: () -> Unit,
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
@@ -221,7 +224,10 @@ fun DayScreen(
             ) {
                 if (messages.isEmpty()) item {
                     val empty = if (!showStatus) Modifier.fillParentMaxHeight() else Modifier
-                    ConversationPrompt(needsApiKey && !action.needsKey, openAiSetup, empty, freshDaily = chat.daily == today)
+                    ConversationPrompt(needsApiKey && !action.needsKey, openAiSetup, empty, freshDaily = chat.daily == today,
+                        showDriveRestore = showDriveRestore && chat.daily == today,
+                        onDriveRestore = onDriveRestore,
+                        onDismissDriveRestore = onDismissDriveRestore)
                 }
                 itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
                     val proposal = byMessage[message.id].orEmpty().filter { it.status == "proposed" }
@@ -289,7 +295,7 @@ fun DayScreen(
     if (barcodeOpen) BarcodeLookup(
         onDismiss = { barcodeOpen = false },
         onMatch = { barcodeOpen = false; barcodeMatch = it },
-        onCamera = { barcodeOpen = false; labelPhoto = true },
+        onCamera = { _ -> barcodeOpen = false; labelPhoto = true },
         onUnauthorized = onUnauthorized,
     )
     barcodeMatch?.let { product ->
@@ -301,7 +307,7 @@ fun DayScreen(
                 val entry = vm.manualEntry(match.food, match.savedId, date, amount, unit, meal, time)
                 if (entry != null) {
                     barcodeMatch = null
-                    barcodeReview = entry to match.food.takeIf { save }
+                    barcodeReview = entry to if (save) match.food else null
                 }
             },
         )
@@ -314,7 +320,7 @@ fun DayScreen(
             })
         } else {
             ReviewSheet(listOf(entry), onDismiss = { barcodeReview = null },
-                onEdit = { editBarcodeEntry = true },
+                onEdit = { _ -> editBarcodeEntry = true },
                 onApprove = { barcodeReview = null; vm.approveManual(entry, saveFood) },
                 enabled = !action.busy)
         }
@@ -430,6 +436,9 @@ private fun pickerDay(utc: Long): LocalDate = Instant.ofEpochMilli(utc).atOffset
 @Composable
 private fun ConversationPrompt(
     needsApiKey: Boolean, openAiSetup: () -> Unit, modifier: Modifier = Modifier, freshDaily: Boolean = false,
+    showDriveRestore: Boolean,
+    onDriveRestore: () -> Unit,
+    onDismissDriveRestore: () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -443,6 +452,10 @@ private fun ConversationPrompt(
             Text(if (freshDaily) "New day, new chat. Tell me what you ate." else "Describe a meal or add a photo.", textAlign = TextAlign.Center, color = colors.muted)
             if (needsApiKey) {
                 TextButton(onClick = openAiSetup) { Text("Set up API key") }
+            }
+            if (showDriveRestore) {
+                TextButton(onClick = onDriveRestore) { Text("Restore from Google Drive") }
+                TextButton(onClick = onDismissDriveRestore) { Text("Not now") }
             }
         }
     }

@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     composable("day") {
                         val key by settings.key.collectAsStateWithLifecycle()
+                        val offerDriveRestore by backup.offerDriveRestore.collectAsStateWithLifecycle()
                         DayScreen(
                             day, updates,
                             openSettings = { nav.navigate("settings") },
@@ -169,6 +170,12 @@ class MainActivity : ComponentActivity() {
                             healthAvailable = healthAvailable,
                             hydrationSync = preferences?.hydrationSync == true,
                             onUnauthorized = auth::rejectSession,
+                            showDriveRestore = offerDriveRestore,
+                            onDriveRestore = {
+                                backup.dismissDriveRestoreOffer()
+                                nav.navigate("backup")
+                            },
+                            onDismissDriveRestore = backup::dismissDriveRestoreOffer,
                         )
                     }
                     composable("food_log") {
@@ -226,7 +233,7 @@ class MainActivity : ComponentActivity() {
                         val chatAction by day.action.collectAsStateWithLifecycle()
                         val foodSession by foods.session.collectAsStateWithLifecycle()
                         val profileAction by settings.profileAction.collectAsStateWithLifecycle()
-                        BackupScreen(backup, { nav.popBackStack() },
+                        BackupScreen(backup, signedIn.account, { nav.popBackStack() },
                             canRestore = !chatAction.busy && !foodSession.action.busy && !profileAction.busy) {
                             day.resetAfterRestore()
                             foods.end()

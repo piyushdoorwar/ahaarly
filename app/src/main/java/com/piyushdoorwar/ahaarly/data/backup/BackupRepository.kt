@@ -20,6 +20,9 @@ import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
 import java.nio.file.Files
 import java.time.OffsetDateTime
 import java.time.LocalDate
@@ -55,7 +58,19 @@ internal class BackupRepository(
     private val day = database.dayDao()
     private val operation = Mutex()
 
-    suspend fun export(uri: Uri) = withContext(Dispatchers.IO) {
+    suspend fun export(uri: Uri) = write({
+        context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException()
+    })
+
+    suspend fun export(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        write(file::outputStream, digest)
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    suspend fun hasLocalData() = backup.hasLocalData()
+
+    private suspend fun write(outputStream: () -> OutputStream, digest: MessageDigest? = null) = withContext(Dispatchers.IO) {
         operation.withLock {
             photos.keepRetainedPhotos {
                 val preferences = settings.values.first()
@@ -72,17 +87,19 @@ internal class BackupRepository(
                             preferences.effort, preferences.photoDays, preferences.dashboard), images, database.drinkDao().all())
                 }
                 val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-                val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException()
-                output.buffered().use { BackupCodec.write(it, snapshot, OffsetDateTime.now().toString(), version) }
+                outputStream().buffered().use { BackupCodec.write(it, snapshot, OffsetDateTime.now().toString(), version, digest) }
             }
         }
     }
 
-    suspend fun inspect(uri: Uri): BackupPreview = withContext(Dispatchers.IO) {
+    suspend fun inspect(uri: Uri) = inspect { context.contentResolver.openInputStream(uri) ?: throw IOException() }
+
+    suspend fun inspect(file: File) = inspect(file::inputStream)
+
+    private suspend fun inspect(inputStream: () -> InputStream): BackupPreview = withContext(Dispatchers.IO) {
         val staging = Files.createTempDirectory(context.cacheDir.toPath(), "import-").toFile()
         try {
-            val input = context.contentResolver.openInputStream(uri) ?: throw IOException()
-            val data = input.buffered().use { BackupCodec.read(it, staging) }
+            val data = inputStream().buffered().use { BackupCodec.read(it, staging) }
             validate(data)
             BackupPreview(data, staging)
         } catch (e: Exception) {

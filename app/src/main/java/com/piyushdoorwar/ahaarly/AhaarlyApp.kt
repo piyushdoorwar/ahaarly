@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.room.Room
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.data.backup.BackupRepository
+import com.piyushdoorwar.ahaarly.data.drive.DriveBackup
 import com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase
 import com.piyushdoorwar.ahaarly.data.db.conversationMigration
 import com.piyushdoorwar.ahaarly.data.db.drinkMigration
@@ -35,6 +36,7 @@ class AppContainer(app: Application) {
     val claude = ClaudeService(app)
     val health = HealthConnectGateway(app)
     internal val backup = BackupRepository(app, database, settings, photos)
+    internal val drive = DriveBackup(app, backup, settings)
     val drinks = DrinkRepository(database, health, settings)
     val chat = DayChatRepository(database, photos, claude, health)
     val sync = EntrySyncRepository(database.dayDao(), health, settings, drinks)

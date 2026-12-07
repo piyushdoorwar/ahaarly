@@ -19,6 +19,8 @@ import java.io.FilterOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDate
+import java.security.DigestOutputStream
+import java.security.MessageDigest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -75,13 +77,20 @@ internal object BackupCodec {
             photoName.matches(parts[1])
     }
 
-    fun write(output: OutputStream, snapshot: BackupSnapshot, exportedAt: String, appVersion: String) {
-        factory.createGenerator(output).use { writer ->
+    fun write(
+        output: OutputStream, snapshot: BackupSnapshot, exportedAt: String, appVersion: String,
+        contentDigest: MessageDigest? = null,
+    ) {
+        val digestStream = contentDigest?.let { DigestOutputStream(output, it).apply { on(false) } }
+        factory.createGenerator(digestStream ?: output).use { writer ->
             writer.writeStartObject()
             writer.writeStringField("format", FORMAT)
             writer.writeNumberField("version", BackupMigrations.CURRENT)
             writer.writeStringField("exported_at", exportedAt)
             writer.writeStringField("app_version", appVersion)
+            // BK-12: an export's timestamp and app version change independently of backup data.
+            writer.flush()
+            digestStream?.on(true)
             writer.rows("food_entries", snapshot.entries)
             writer.rows("drink_entries", snapshot.drinks)
             writer.rows("conversations", snapshot.conversations)
@@ -94,7 +103,7 @@ internal object BackupCodec {
             writer.writeFieldName("settings")
             writer.writeRawValue(json.encodeToString(snapshot.settings))
             writer.writeObjectFieldStart("images")
-            snapshot.images.forEach { (path, file) ->
+            snapshot.images.toSortedMap().forEach { (path, file) ->
                 file.inputStream().use { photo ->
                     writer.writeFieldName(path)
                     writer.writeBinary(photo, -1)

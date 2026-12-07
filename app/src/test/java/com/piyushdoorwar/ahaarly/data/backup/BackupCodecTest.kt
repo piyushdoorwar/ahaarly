@@ -8,6 +8,7 @@ import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.Conversation
 import com.piyushdoorwar.ahaarly.data.db.StoredFood
 import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,7 +39,9 @@ class BackupCodecTest {
 
     @Test fun `BK-03 writes only backed up settings and profile fields`() {
         val json = encode(snapshot()).decodeToString()
-        listOf("api_key", "tink_keyset", "shared_health_kinds", "older_health_history", "health_records", "dashboard_sources", "hydration_sync").forEach {
+        listOf("api_key", "tink_keyset", "shared_health_kinds", "older_health_history", "health_records",
+            "dashboard_sources", "hydration_sync", "signed_in_account", "verified_local_owner", "session_ciphertext",
+            "drive_backup").forEach {
             assertFalse(json.contains("\"$it\""))
         }
     }
@@ -78,6 +81,18 @@ class BackupCodecTest {
         val staging = temporary.newFolder()
         assertThrows(InvalidBackup::class.java) { BackupCodec.read(json.byteInputStream(), staging) }
         assertEquals(emptyList<String>(), staging.list().orEmpty().toList())
+    }
+
+    @Test fun `BK-12 backup content digest ignores export time and version and detects changes`() {
+        fun digest(snapshot: BackupSnapshot, at: String, version: String): ByteArray {
+            val hash = MessageDigest.getInstance("SHA-256")
+            BackupCodec.write(ByteArrayOutputStream(), snapshot, at, version, hash)
+            return hash.digest()
+        }
+        val data = snapshot()
+        val hash = digest(data, "2026-12-07T12:00:00+05:30", "0.2.4")
+        assertArrayEquals(hash, digest(data, "2026-12-08T12:00:00+05:30", "0.2.5"))
+        assertFalse(hash.contentEquals(digest(data.copy(profile = BackupProfile(name = "Asha")), "", "")))
     }
 
     private fun encode(data: BackupSnapshot) = ByteArrayOutputStream().also {

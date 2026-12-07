@@ -1,15 +1,21 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
 import android.app.Application
+import android.app.PendingIntent
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.AhaarlyApp
+import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.data.backup.BackupPreview
+import com.piyushdoorwar.ahaarly.data.drive.DriveBackupFile
+import com.piyushdoorwar.ahaarly.data.drive.DriveFailure
 import com.piyushdoorwar.ahaarly.data.backup.InvalidBackup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 enum class BackupStartup { RESTORING, READY, FAILED }
@@ -24,7 +30,18 @@ data class BackupUiState(
 )
 
 class BackupViewModel(app: Application) : AndroidViewModel(app) {
-    private val repository = (app as AhaarlyApp).container.backup
+    private val container = (app as AhaarlyApp).container
+    private val repository = container.backup
+    private val drive = container.drive
+    internal val driveStatus = drive.status
+    internal val driveAvailable get() = drive.authorization.available()
+    private val _authorization = MutableStateFlow<PendingIntent?>(null)
+    internal val authorization = _authorization.asStateFlow()
+    private val _files = MutableStateFlow<List<DriveBackupFile>?>(null)
+    internal val files = _files.asStateFlow()
+    private val _offerDriveRestore = MutableStateFlow(false)
+    val offerDriveRestore = _offerDriveRestore.asStateFlow()
+    private var connecting: SignedInAccount? = null
     private val _startup = MutableStateFlow(BackupStartup.RESTORING)
     val startup = _startup.asStateFlow()
     private val _state = MutableStateFlow(BackupUiState())
@@ -39,6 +56,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _startup.value = try {
                 repository.recover()
+                _offerDriveRestore.value = driveAvailable && !drive.restoreOffered.first() && !repository.hasLocalData()
                 if (retry) _state.value = BackupUiState(message = "Backup restored.")
                 BackupStartup.READY
             } catch (e: CancellationException) {
@@ -55,11 +73,73 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun inspect(uri: Uri) = runBackup("Couldn't read this backup file.") {
-        val inspected = repository.inspect(uri)
+        showPreview(repository.inspect(uri))
+    }
+
+    private fun showPreview(inspected: BackupPreview) {
         preview = inspected
         val data = inspected.data
-        val days = (data.entries.map { it.date } + data.messages.map { it.date }).toSet().size
-        _state.value = BackupUiState(counts = BackupCounts(data.entries.size, days, data.foods.size, data.conversations.size))
+        val days = (data.entries.map { it.date } + data.drinks.map { it.date } + data.messages.map { it.date }).toSet().size
+        _state.value = BackupUiState(counts = BackupCounts(data.entries.size + data.drinks.size,
+            days, data.foods.size, data.conversations.size))
+    }
+
+    fun dismissDriveRestoreOffer() {
+        _offerDriveRestore.value = false
+        viewModelScope.launch { drive.dismissRestoreOffer() }
+    }
+
+    internal fun connectDrive(account: SignedInAccount) = runBackup("Couldn't connect Google Drive.") {
+        val authorization = drive.authorization.request(account.email)
+        val resolution = authorization.pendingIntent
+        if (authorization.hasResolution() && resolution != null) {
+            connecting = account
+            _authorization.value = resolution
+        } else {
+            drive.connect(account, drive.authorization.access(authorization, account.email))
+            _state.value = BackupUiState(message = "Google Drive connected.")
+        }
+    }
+
+    internal fun authorizationStarted() { _authorization.value = null }
+
+    internal fun finishDriveConnection(intent: Intent?) {
+        val account = connecting ?: return
+        connecting = null
+        _state.value = BackupUiState()
+        if (intent == null) return
+        runBackup("Couldn't connect Google Drive.") {
+            val authorization = drive.authorization.result(intent)
+            drive.connect(account, drive.authorization.access(authorization, account.email))
+            _state.value = BackupUiState(message = "Google Drive connected.")
+        }
+    }
+
+    internal fun backUpNow() = runBackup("Couldn't back up to Drive.") {
+        val uploaded = drive.backUp()
+        _state.value = BackupUiState(message = if (uploaded) "Backed up to Google Drive." else "Your Drive backup is up to date.")
+    }
+
+    internal fun listDriveBackups(account: SignedInAccount) = runBackup("Couldn't list Drive backups.") {
+        _files.value = drive.list(account)
+        _state.value = BackupUiState()
+    }
+
+    internal fun hideDriveBackups() { _files.value = null }
+
+    internal fun inspectDrive(account: SignedInAccount, file: DriveBackupFile) = runBackup("Couldn't read this Drive backup.") {
+        hideDriveBackups()
+        showPreview(drive.inspect(account, file))
+    }
+
+    internal fun disconnectDrive(account: SignedInAccount) = runBackup("Couldn't revoke Drive access. Try Disconnect again.") {
+        drive.disconnect(account)
+        _state.value = BackupUiState(message = "Google Drive disconnected.")
+    }
+
+    internal fun deleteDriveBackups(account: SignedInAccount) = runBackup("Couldn't delete the Drive backups.") {
+        drive.deleteAll(account)
+        _state.value = BackupUiState(message = "Drive backups deleted.")
     }
 
     fun cancelImport() {
@@ -96,6 +176,8 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: InvalidBackup) {
+                _state.value = BackupUiState(message = e.message, failed = true)
+            } catch (e: DriveFailure) {
                 _state.value = BackupUiState(message = e.message, failed = true)
             } catch (_: Exception) {
                 _state.value = BackupUiState(message = error, failed = true)

@@ -64,7 +64,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ChatComposer(
     draft: ChatDraft, enabled: Boolean, vm: DraftActions, draftId: String, modifier: Modifier = Modifier,
-    onBarcode: (() -> Unit)? = null, requestLabelPhoto: Boolean = false, onLabelPhotoRequested: () -> Unit = {},
+    onBarcode: (() -> Unit)? = null, requestLabelPhoto: Boolean = false, onLabelPhotoRequested: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
@@ -105,7 +105,7 @@ fun ChatComposer(
 
     LaunchedEffect(requestLabelPhoto) {
         if (requestLabelPhoto) {
-            onLabelPhotoRequested()
+            onLabelPhotoRequested?.invoke()
             if (enabled && slots > 0) takePhoto()
             else vm.showError("Remove a photo before adding another.")
         }
