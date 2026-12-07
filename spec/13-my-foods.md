@@ -12,6 +12,11 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
 - A list icon on the right of the chat header (PR-01) opens **My Foods**. The screen has
   a searchable list of saved foods and an **Add food** plus icon at the right of its
   header.
+- Each compact row puts the food name first, with the optional brand and product size
+  in smaller text below. Calories sit at the trailing edge, with their saved reference
+  serving directly beneath them. For example, `162.75 kcal` above `1 pack` describes
+  the saved one-pack serving. Package size is separate from that serving. Omit empty
+  metadata and let long names and serving labels wrap. The whole row opens the food.
 - Tapping a saved food opens its own full screen (not a popup). The header has **Back**
   on the left and **Edit** (pencil) and **Delete** (trash, danger colour) icons on the
   right. The page shows the name, then brand, size and aliases, then a macro split: a
@@ -90,6 +95,9 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
 
 ## Release checks
 
+- Check a branded food, a food with no brand, and a product whose package size differs
+  from its serving. Verify the calories and serving read together and the row stays
+  legible with long names and larger text.
 - Save a label-derived food with one cup equal to 85 g, explicitly enter a zero,
   and leave an unknown optional nutrient blank. Log 2 cups and 170 g and verify the
   same nutrient totals in both reviews. Change the saved food and check past entries.

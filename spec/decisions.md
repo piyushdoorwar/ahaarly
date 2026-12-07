@@ -256,3 +256,9 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   requests and lets me share exactly what I choose.
 - **Drop day and profile summaries.** Why: they were never built; About me plus the food
   log lookup give Claude the same context with less background work.
+
+## 2026-12-07 Compact My Foods rows
+
+- The food name leads, with the brand and product size below. A trailing column pairs
+  calories with their reference serving so a package size can differ from the serving
+  without implying different nutrition values.

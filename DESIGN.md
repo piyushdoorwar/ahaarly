@@ -105,6 +105,10 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   below. A quiet divider separates the header from the conversation.
 - **Day totals and saved entries**: compact text rows on the conversation background, with
   the nutrient values and sync state clearly visible.
+- **My Foods row** uses a compact outlined card. The food name uses `titleMedium`, with
+  the brand and product size in muted `labelMedium` below. At the trailing edge,
+  `labelLarge` calories sit above the muted `labelMedium` reference serving. Rows are
+  spaced 8dp apart and the whole card is a touch target.
 - **Empty conversation**: a centered bowl mark, meal prompt, and an API key shortcut when
   setup is needed.
 - **Settings**: a single AI setup row opens a dedicated page for the key, models, and
