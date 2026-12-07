@@ -2,7 +2,6 @@ package com.piyushdoorwar.ahaarly.ui.foods
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,20 +79,15 @@ fun MyFoodsScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openChat: (FoodRefer
             HeaderIcon(R.drawable.ic_add, "Add food") { openChat(null) }
         }
         LazyColumn(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth), contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search saved foods") }, singleLine = true)
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    label = { Text("Search saved foods") }, singleLine = true)
                 error?.let { Text(it, color = colors.warning) }
             }
             if (visible.isEmpty()) item { Text(if (q.isEmpty()) "No saved foods yet. Tap + to add one." else "No matching foods.", color = colors.muted) }
             items(visible, key = { it.id }) { ref ->
-                Surface(Modifier.fillMaxWidth().clickable { selectedId = ref.id }, shape = MaterialTheme.shapes.medium,
-                    color = colors.surface, border = BorderStroke(1.dp, colors.border)) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(ref.food.label, style = MaterialTheme.typography.titleMedium)
-                        Text("${ref.food.serving} · ${displayAmount(ref.food.nutrients.getValue("kcal"))} kcal", color = colors.muted)
-                    }
-                }
+                SavedFoodRow(ref.food) { selectedId = ref.id }
             }
         }
     }
@@ -110,6 +105,31 @@ fun MyFoodsScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openChat: (FoodRefer
                 }) { Text("Delete", color = colors.danger) } },
                 dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } })
             else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    val type = MaterialTheme.typography
+    val product = listOfNotNull(food.brand, food.size).filter(String::isNotBlank).joinToString(", ")
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        shape = MaterialTheme.shapes.medium, color = colors.surface, border = BorderStroke(1.dp, colors.border)) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(food.name.orEmpty(), style = type.titleMedium)
+                if (product.isNotEmpty()) Text(product, style = type.labelMedium, color = colors.muted)
+            }
+            Column(Modifier.widthIn(max = 112.dp), horizontalAlignment = Alignment.End) {
+                food.nutrients["kcal"]?.let {
+                    Text("${displayAmount(it)} kcal", style = type.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        textAlign = TextAlign.End)
+                }
+                if (food.serving.isNotBlank()) Text(food.serving, style = type.labelMedium,
+                    color = colors.muted, textAlign = TextAlign.End)
+            }
         }
     }
 }
