@@ -11,7 +11,7 @@ Parameters:
     Description: Update with the registered Lightsail Systems Manager node ID.
   GitHubSubject:
     Type: String
-    Default: 'repo:piyushdoorwar/ahaarly:environment:production'
+    Default: 'repo:piyushdoorwar@42506914/ahaarly@1485585655:environment:production'
     Description: Exact GitHub OIDC subject for this repository and deploy environment.
   ExistingGitHubOidcProviderArn:
     Type: String
