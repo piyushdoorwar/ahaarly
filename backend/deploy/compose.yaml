@@ -1,0 +1,55 @@
+name: ahaarly
+services:
+  app:
+    image: ${AHAARLY_IMAGE:?Set the deployed application image}
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Catalog: Host=postgres;Database=ahaarly;Username=catalog_app;Password=${CATALOG_APP_PASSWORD:?Set the application database password};Timeout=3;GSS Encryption Mode=Disable
+      CloudflareAccess__Issuer: ${CLOUDFLARE_ACCESS_ISSUER:-}
+      CloudflareAccess__Audience: ${CLOUDFLARE_ACCESS_AUDIENCE:-}
+      ReleaseDirectory: /app/releases
+    ports:
+      - "127.0.0.1:${AHAARLY_PORT:-8080}:8080"
+    volumes:
+      - ./public:/app/releases:ro
+    networks: [database, outbound]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ahaarly
+      POSTGRES_USER: catalog_migrator
+      POSTGRES_PASSWORD: ${CATALOG_MIGRATOR_PASSWORD:?Set the migration database password}
+      CATALOG_APP_PASSWORD: ${CATALOG_APP_PASSWORD:?Set the application database password}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./database.sh:/docker-entrypoint-initdb.d/10-catalog-app.sh:ro
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: ${AHAARLY_IMAGE:?Set the deployed application image}
+    profiles: [operations]
+    entrypoint: ["/app/efbundle"]
+    environment:
+      ConnectionStrings__Catalog: Host=postgres;Database=ahaarly;Username=catalog_migrator;Password=${CATALOG_MIGRATOR_PASSWORD:?Set the migration database password};Timeout=3;GSS Encryption Mode=Disable
+    networks: [database]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+
+networks:
+  database:
+    internal: true
+  outbound:

@@ -1,0 +1,10 @@
+**
+!site/
+!site/**
+!backend/
+!backend/global.json
+!backend/dotnet-tools.json
+!backend/Ahaarly.Api/
+!backend/Ahaarly.Api/**
+backend/Ahaarly.Api/bin
+backend/Ahaarly.Api/obj

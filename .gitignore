@@ -11,6 +11,11 @@ local.properties
 .gradle/
 .kotlin/
 **/build/
+backend/**/bin/
+backend/**/obj/
+node_modules/
+playwright-report/
+test-results/
 *.apk
 *.aab
 captures/

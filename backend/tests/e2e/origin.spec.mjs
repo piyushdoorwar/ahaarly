@@ -1,0 +1,160 @@
+import { test, expect } from "@playwright/test";
+
+const ALLOWED_EXTERNAL_HOSTS = new Set([
+  "fonts.googleapis.com",
+  "fonts.gstatic.com",
+  "static.cloudflareinsights.com",
+]);
+
+function guardExternalRequests(page, baseURL) {
+  const originHost = new URL(baseURL).host;
+  const unexpected = [];
+  const errors = [];
+
+  page.on("pageerror", (err) => errors.push(err.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+
+  page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.protocol === "data:" || url.host === originHost) {
+      await route.continue();
+      return;
+    }
+    if (ALLOWED_EXTERNAL_HOSTS.has(url.hostname)) {
+      const contentType = url.pathname.endsWith(".js")
+        ? "text/javascript; charset=utf-8"
+        : "text/css; charset=utf-8";
+      await route.fulfill({ status: 200, contentType, body: "" });
+      return;
+    }
+    unexpected.push(url.href);
+    await route.abort();
+  });
+
+  return { unexpected, errors };
+}
+
+test("PB-08 / PB-09 / SU-03 / SU-04: home page hydrates download button, runs interactive review mock, and makes no unexpected external requests", async ({
+  page,
+  baseURL,
+}) => {
+  const { unexpected, errors } = guardExternalRequests(page, baseURL);
+
+  const response = await page.goto("/");
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveTitle(/Ahaarly/i);
+
+  const primaryDownload = page.locator("[data-download]").first();
+  await expect(primaryDownload).toHaveAttribute(
+    "href",
+    "https://ahaarly.piyushdoorwar.com/downloads/ahaarly-1.2.3.apk"
+  );
+  await expect(page.locator("[data-download-meta]").first()).toContainText("Version 1.2.3");
+
+  // Interactive hero phone mock-up flow
+  await page.locator("#mockReview").click();
+  await expect(page.locator("#screen")).toHaveClass(/reviewing/);
+  await page.locator("#mockSave").click();
+  await expect(page.locator("#proposal")).toHaveClass(/done/);
+  await expect(page.locator("#dayTotals")).toContainText("832 kcal");
+
+  // Responsive mobile navigation drawer
+  await page.setViewportSize({ width: 390, height: 844 });
+  const navToggle = page.locator(".nav-toggle");
+  await navToggle.click();
+  await expect(navToggle).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(navToggle).toHaveAttribute("aria-expanded", "false");
+
+  expect(unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("PB-08 / PB-09 / SU-02: releases page renders release notes, SHA-256 checksum, and omits GitHub link when html_url is null", async ({
+  page,
+  baseURL,
+}) => {
+  const { unexpected, errors } = guardExternalRequests(page, baseURL);
+
+  const response = await page.goto("/releases/");
+  expect(response?.status()).toBe(200);
+
+  const latestCard = page.locator("article.release.latest");
+  await expect(latestCard).toBeVisible();
+  await expect(latestCard.locator("h3")).toHaveText("Ahaarly 1.2.3");
+  await expect(latestCard.locator(".badge-latest")).toHaveText("Latest");
+  await expect(latestCard.locator(".changelog .md")).toContainText("Packaged food catalog");
+  await expect(latestCard.locator('.release-links a[href*="ahaarly-1.2.3.apk"]')).toBeVisible();
+  await expect(latestCard.locator(".release-links a", { hasText: "Release on GitHub" })).toHaveCount(0);
+
+  const checksum = page.locator("[data-checksum]");
+  await expect(checksum).toBeVisible();
+  await expect(page.locator("[data-checksum-value]")).toHaveText(/^[0-9a-f]{64}$/);
+
+  expect(unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("PB-08 / SU-02 / SU-04: privacy page, SEO/static assets, and beacon-free custom 404 fallback", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const beaconRequests = [];
+  page.on("request", (req) => {
+    if (req.url().includes("cloudflareinsights.com")) beaconRequests.push(req.url());
+  });
+  const { unexpected, errors } = guardExternalRequests(page, baseURL);
+
+  const privacyRes = await page.goto("/privacy/");
+  expect(privacyRes?.status()).toBe(200);
+  await expect(page.locator("h1")).toContainText("Where your data goes");
+  expect(errors).toEqual([]);
+
+  beaconRequests.length = 0;
+  const notFoundRes = await page.goto("/definitely-not-a-page");
+  expect(notFoundRes?.status()).toBe(404);
+  await expect(page.locator(".code")).toHaveText("404");
+  expect(beaconRequests).toEqual([]);
+  expect(
+    errors.filter((msg) => !msg.includes("status of 404"))
+  ).toEqual([]);
+
+  for (const asset of ["/assets/social-card.png", "/robots.txt", "/sitemap.xml", "/llms.txt"]) {
+    const res = await request.get(asset);
+    expect(res.status(), `Asset ${asset} must return 200`).toBe(200);
+  }
+
+  expect(unexpected).toEqual([]);
+});
+
+test("PB-01..PB-04 / PB-09: live container API contract for health, manifests, immutable APK download, and GTIN lookup", async ({
+  request,
+}) => {
+  const health = await request.get("/api/health");
+  expect(health.status()).toBe(200);
+  expect(health.headers()["cache-control"]).toContain("no-store");
+  expect(await health.json()).toEqual({ status: "ready" });
+
+  const apk = await request.get("/downloads/ahaarly-1.2.3.apk");
+  expect(apk.status()).toBe(200);
+  expect(apk.headers()["content-type"]).toBe("application/vnd.android.package-archive");
+  expect(apk.headers()["cache-control"]).toContain("immutable");
+
+  const invalid = await request.get("/api/v1/products/00000000");
+  expect(invalid.status()).toBe(400);
+  expect(await invalid.json()).toEqual({ error: "invalid_barcode" });
+
+  const miss = await request.get("/api/v1/products/96385074");
+  expect(miss.status()).toBe(404);
+  expect(await miss.json()).toEqual({ error: "product_not_found" });
+
+  const hit = await request.get("/api/v1/products/1234567890128");
+  expect(hit.status()).toBe(200);
+  const body = await hit.json();
+  expect(body.barcode).toBe("01234567890128");
+  expect(body.source).toBe("Open Food Facts");
+  expect(body.product.name).toBe("Test rice crackers");
+});

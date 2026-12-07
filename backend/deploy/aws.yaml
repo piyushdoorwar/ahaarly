@@ -1,0 +1,180 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private artifact storage and short-lived GitHub deployment access for Ahaarly
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+Parameters:
+  ManagedNodeId:
+    Type: String
+    Default: mi-pending
+    AllowedPattern: 'mi-(pending|[0-9a-f]+)'
+    Description: Update with the registered Lightsail Systems Manager node ID.
+  GitHubSubject:
+    Type: String
+    Default: 'repo:piyushdoorwar/ahaarly:environment:production'
+    Description: Exact GitHub OIDC subject for this repository and deploy environment.
+  ExistingGitHubOidcProviderArn:
+    Type: String
+    Default: ''
+    Description: ARN of the GitHub OIDC provider if one is already registered.
+Conditions:
+  CreateGitHubProvider: !Equals [!Ref ExistingGitHubOidcProviderArn, '']
+Resources:
+  Artifacts:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Stores versioned deployment bundles and off-host PostgreSQL dumps for the single Lightsail origin.
+        must: Remain strictly private with TLS-only access, encryption at rest, versioning, and retention on stack delete.
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeploymentArtifacts
+            Prefix: deploy/
+            Status: Enabled
+            ExpirationInDays: 7
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 7
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+          - Id: CatalogBackups
+            Prefix: backups/
+            Status: Enabled
+            ExpirationInDays: 30
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+  BucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Artifacts
+      PolicyDocument:
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource:
+              - !GetAtt Artifacts.Arn
+              - !Sub '${Artifacts.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+  GitHubOidc:
+    Condition: CreateGitHubProvider
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+  NodeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ssm.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:*'
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore'
+      Policies:
+        - PolicyName: AhaarlyArtifactReadAndBackup
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub '${Artifacts.Arn}/deploy/*'
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub '${Artifacts.Arn}/backups/*'
+  DeployDocument:
+    Type: AWS::SSM::Document
+    Properties:
+      DocumentType: Command
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: '2.2'
+        description: Deploy an Ahaarly release from the private artifact bucket
+        parameters:
+          Release:
+            type: String
+            allowedPattern: '^[a-f0-9]{40}$'
+            interpolationType: ENV_VAR
+          Run:
+            type: String
+            allowedPattern: '^[0-9]+-[0-9]+$'
+            interpolationType: ENV_VAR
+        mainSteps:
+          - action: aws:runShellScript
+            name: deploy
+            inputs:
+              timeoutSeconds: '540'
+              runCommand:
+                - !Sub |
+                  set -eu
+                  umask 077
+                  export AWS_REGION='${AWS::Region}'
+                  mkdir -p /opt/ahaarly
+                  printf '%s\n' '${Artifacts}' > /opt/ahaarly/backup-bucket
+                  work=$(mktemp -d)
+                  trap 'find "$work" -maxdepth 1 -type f -delete; rmdir "$work"' EXIT
+                  aws s3 cp "s3://${Artifacts}/deploy/$SSM_Release/$SSM_Run.tar.gz" "$work/bundle.tar.gz" --only-show-errors
+                  tar -xOzf "$work/bundle.tar.gz" ./apply.sh > "$work/apply.sh"
+                  bash "$work/apply.sh" "$work/bundle.tar.gz" "$SSM_Release"
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If [CreateGitHubProvider, !GetAtt GitHubOidc.Arn, !Ref ExistingGitHubOidcProviderArn]
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref GitHubSubject
+      Policies:
+        - PolicyName: AhaarlyProductionDeploy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:PutObject, s3:AbortMultipartUpload]
+                Resource: !Sub '${Artifacts.Arn}/deploy/*'
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${DeployDocument}'
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:managed-instance/${ManagedNodeId}'
+              - Effect: Allow
+                Action: ssm:GetCommandInvocation
+                Resource: '*'
+Outputs:
+  DeploymentRoleArn:
+    Value: !GetAtt DeployRole.Arn
+  ArtifactsBucket:
+    Value: !Ref Artifacts
+  DeployDocumentName:
+    Value: !Ref DeployDocument
+  NodeRoleName:
+    Value: !Ref NodeRole

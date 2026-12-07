@@ -1,0 +1,351 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Ahaarly.Api.Catalog;
+using Ahaarly.Api.Operations;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Ahaarly.Api.Tests;
+
+public sealed class ApiIntegrationTests
+{
+    [Fact]
+    public async Task PB_01_and_PB_02_http_contract_covers_200_400_404_503_and_429_rate_limiting()
+    {
+        await using var harness = await TestOrigin.CreateAsync(request =>
+        {
+            Assert.Contains("Ahaarly/1.0", request.Headers.UserAgent.ToString(), StringComparison.Ordinal);
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/4006381333931", StringComparison.Ordinal))
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            if (path.EndsWith("/036000291452", StringComparison.Ordinal))
+                return new HttpResponseMessage(HttpStatusCode.BadGateway);
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""
+                    {
+                      "product": {
+                        "product_name": "Masala Chana",
+                        "brands": "Invented Foods",
+                        "nutrition_data_per": "100g",
+                        "nutriments": { "energy-kcal_100g": 380, "proteins_100g": 21.5 }
+                      }
+                    }
+                    """, Encoding.UTF8, "application/json"),
+            };
+        });
+        using var client = harness.Factory.CreateClient();
+
+        var bad = await client.GetAsync("/api/v1/products/1234567890123");
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        Assert.Equal("no-store", bad.Headers.CacheControl?.ToString());
+
+        var miss = await client.GetAsync("/api/v1/products/4006381333931");
+        Assert.Equal(HttpStatusCode.NotFound, miss.StatusCode);
+
+        var unavailable = await client.GetAsync("/api/v1/products/036000291452");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+
+        var ok = await client.GetAsync("/api/v1/products/1234567890128");
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var json = await ok.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("01234567890128", json.GetProperty("barcode").GetString());
+        Assert.Equal("Open Food Facts", json.GetProperty("source").GetString());
+        Assert.False(json.GetProperty("stale").GetBoolean());
+        var product = json.GetProperty("product");
+        Assert.Equal("Masala Chana", product.GetProperty("name").GetString());
+        Assert.False(product.TryGetProperty("quantity", out _), "PB-02 unknown values stay absent");
+        Assert.False(product.TryGetProperty("ingredients", out _), "PB-02 unknown values stay absent");
+
+        // PB-01: rate-limited clients receive 429 after 60 requests/min per client IP.
+        for (var i = 0; i < 60; i++)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, "/api/v1/products/1234567890128");
+            req.Headers.Add("CF-Connecting-IP", "198.51.100.10");
+            using var res = await client.SendAsync(req);
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        }
+
+        using (var throttledReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/products/1234567890128"))
+        {
+            throttledReq.Headers.Add("CF-Connecting-IP", "198.51.100.10");
+            using var throttledRes = await client.SendAsync(throttledReq);
+            Assert.Equal(HttpStatusCode.TooManyRequests, throttledRes.StatusCode);
+        }
+
+        using (var otherIpReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/products/1234567890128"))
+        {
+            otherIpReq.Headers.Add("CF-Connecting-IP", "198.51.100.11");
+            using var otherIpRes = await client.SendAsync(otherIpReq);
+            Assert.Equal(HttpStatusCode.OK, otherIpRes.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task PB_04_health_reports_readiness_without_leaking_configuration()
+    {
+        await using var harness = await TestOrigin.CreateAsync();
+        using var client = harness.Factory.CreateClient();
+
+        var healthy = await client.GetAsync("/api/health");
+        Assert.Equal(HttpStatusCode.OK, healthy.StatusCode);
+        Assert.Equal("no-store", healthy.Headers.CacheControl?.ToString());
+        var body = await healthy.Content.ReadAsStringAsync();
+        Assert.Equal("""{"status":"ready"}""", body);
+    }
+
+    [Theory]
+    [InlineData(null, "aud-1")]
+    [InlineData("https://team.cloudflareaccess.com", "")]
+    [InlineData("http://team.cloudflareaccess.com", "aud-1")]
+    [InlineData("https://evil.example.com", "aud-1")]
+    [InlineData("https://team.cloudflareaccess.com/extra", "aud-1")]
+    [InlineData("https://team.cloudflareaccess.com?x=1", "aud-1")]
+    [InlineData("https://user@team.cloudflareaccess.com", "aud-1")]
+    public void PB_04_rejects_invalid_cloudflare_access_settings(string? issuer, string? audience)
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["CloudflareAccess:Issuer"] = issuer,
+                ["CloudflareAccess:Audience"] = audience,
+            })
+            .Build();
+        Assert.Null(AdminAccess.ReadSettings(config));
+    }
+
+    [Fact]
+    public async Task PB_04_admin_is_disabled_by_default_and_verifies_cloudflare_access_jwt_when_enabled()
+    {
+        await using (var unconfigured = await TestOrigin.CreateAsync())
+        {
+            using var publicClient = unconfigured.Factory.CreateClient();
+            var hidden = await publicClient.GetAsync("/admin");
+            Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+            Assert.Empty(await hidden.Content.ReadAsByteArrayAsync());
+        }
+
+        using var rsa = RSA.Create(2048);
+        var key = new RsaSecurityKey(rsa) { KeyId = "cf-test-key-1" };
+        var publicJwk = JsonWebKeyConverter.ConvertFromRSASecurityKey(
+            new RsaSecurityKey(rsa.ExportParameters(includePrivateParameters: false)) { KeyId = key.KeyId });
+        var jwksJson = JsonSerializer.Serialize(new { keys = new[] { publicJwk } });
+
+        const string issuer = "https://ahaarly-team.cloudflareaccess.com";
+        const string audience = "ahaarly-admin-audience-id";
+
+        await using var secured = await TestOrigin.CreateAsync(
+            extraConfig: new Dictionary<string, string?>
+            {
+                ["CloudflareAccess:Issuer"] = issuer,
+                ["CloudflareAccess:Audience"] = audience,
+            },
+            documentRetriever: new StaticJwksRetriever(issuer + "/cdn-cgi/access/certs", jwksJson));
+
+        using var client = secured.Factory.CreateClient();
+        _ = await client.GetAsync("/api/v1/products/4006381333931");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/admin")).StatusCode);
+
+        using (var duplicate = new HttpRequestMessage(HttpMethod.Get, "/admin"))
+        {
+            var validToken = MintRs256Jwt(key, issuer, audience, DateTime.UtcNow.AddMinutes(5));
+            duplicate.Headers.TryAddWithoutValidation("Cf-Access-Jwt-Assertion", [validToken, validToken]);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(duplicate)).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            await SendAdminWithTokenAsync(client, MintRs256Jwt(key, issuer, "wrong-aud", DateTime.UtcNow.AddMinutes(5))));
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            await SendAdminWithTokenAsync(client, MintRs256Jwt(key, "https://other.cloudflareaccess.com", audience, DateTime.UtcNow.AddMinutes(5))));
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            await SendAdminWithTokenAsync(client, MintRs256Jwt(key, issuer, audience, DateTime.UtcNow.AddMinutes(-10))));
+
+        var hsKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("0123456789abcdef0123456789abcdef"));
+        var hsToken = new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
+            issuer: issuer, audience: audience, claims: [new Claim("sub", "op")],
+            notBefore: DateTime.UtcNow.AddMinutes(-1), expires: DateTime.UtcNow.AddMinutes(5),
+            signingCredentials: new SigningCredentials(hsKey, SecurityAlgorithms.HmacSha256)));
+        Assert.Equal(HttpStatusCode.Unauthorized, await SendAdminWithTokenAsync(client, hsToken));
+
+        using var authorizedReq = new HttpRequestMessage(HttpMethod.Get, "/admin");
+        authorizedReq.Headers.Add("Cf-Access-Jwt-Assertion",
+            MintRs256Jwt(key, issuer, audience, DateTime.UtcNow.AddMinutes(5)));
+        using var authorizedRes = await client.SendAsync(authorizedReq);
+        Assert.Equal(HttpStatusCode.OK, authorizedRes.StatusCode);
+        Assert.Equal("no-store", authorizedRes.Headers.CacheControl?.ToString());
+
+        var metrics = await authorizedRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, metrics.GetProperty("recentSamples").GetInt32());
+        Assert.Equal(1, metrics.GetProperty("outcomes").GetProperty("Missing").GetInt64());
+    }
+
+    [Fact]
+    public async Task PB_08_and_PB_09_shared_origin_serves_site_pages_404_manifests_and_immutable_apks()
+    {
+        var releaseDir = Directory.CreateTempSubdirectory("ahaarly-releases-").FullName;
+        try
+        {
+            // Verify startup succeeds even before downloads/ exists, and missing manifests return 503.
+            await using (var emptyOrigin = await TestOrigin.CreateAsync(extraConfig: new Dictionary<string, string?>
+            {
+                ["ReleaseDirectory"] = releaseDir,
+            }))
+            {
+                using var emptyClient = emptyOrigin.Factory.CreateClient();
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, (await emptyClient.GetAsync("/latest.json")).StatusCode);
+            }
+
+            Directory.CreateDirectory(Path.Combine(releaseDir, "downloads"));
+            await File.WriteAllTextAsync(Path.Combine(releaseDir, "latest.json"),
+                """{"schema":1,"version":"0.2.4","apk_url":"https://ahaarly.piyushdoorwar.com/downloads/ahaarly-0.2.4.apk"}""");
+            await File.WriteAllTextAsync(Path.Combine(releaseDir, "releases.json"),
+                """[{"version":"0.2.4","tag":"v0.2.4"}]""");
+            await File.WriteAllBytesAsync(Path.Combine(releaseDir, "downloads", "ahaarly-0.2.4.apk"),
+                "signed-apk-fixture"u8.ToArray());
+
+            await using var harness = await TestOrigin.CreateAsync(extraConfig: new Dictionary<string, string?>
+            {
+                ["ReleaseDirectory"] = releaseDir,
+            });
+            using var client = harness.Factory.CreateClient();
+
+            foreach (var page in new[] { "/", "/releases/", "/privacy/" })
+            {
+                using var res = await client.GetAsync(page);
+                Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+                Assert.Equal("text/html", res.Content.Headers.ContentType?.MediaType);
+            }
+
+            using (var site404 = await client.GetAsync("/no-such-page"))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, site404.StatusCode);
+                Assert.Equal("text/html", site404.Content.Headers.ContentType?.MediaType);
+            }
+
+            using (var api404 = await client.GetAsync("/api/no-such-endpoint"))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, api404.StatusCode);
+                Assert.Null(api404.Content.Headers.ContentType);
+            }
+
+            using (var latest = await client.GetAsync("/latest.json"))
+            {
+                Assert.Equal(HttpStatusCode.OK, latest.StatusCode);
+                Assert.Contains("no-cache", latest.Headers.CacheControl?.ToString() ?? "", StringComparison.Ordinal);
+                var payload = await latest.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.Equal("0.2.4", payload.GetProperty("version").GetString());
+            }
+
+            using (var apk = await client.GetAsync("/downloads/ahaarly-0.2.4.apk"))
+            {
+                Assert.Equal(HttpStatusCode.OK, apk.StatusCode);
+                Assert.Equal("application/vnd.android.package-archive", apk.Content.Headers.ContentType?.MediaType);
+                Assert.Contains("immutable", apk.Headers.CacheControl?.ToString() ?? "", StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            Directory.Delete(releaseDir, recursive: true);
+        }
+    }
+
+    private static async Task<HttpStatusCode> SendAdminWithTokenAsync(HttpClient client, string token)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/admin");
+        req.Headers.Add("Cf-Access-Jwt-Assertion", token);
+        using var res = await client.SendAsync(req);
+        return res.StatusCode;
+    }
+
+    private static string MintRs256Jwt(RsaSecurityKey key, string issuer, string audience, DateTime expiresUtc)
+    {
+        var start = expiresUtc > DateTime.UtcNow ? DateTime.UtcNow.AddMinutes(-1) : expiresUtc.AddMinutes(-5);
+        var jwt = new JwtSecurityToken(
+            issuer: issuer,
+            audience: audience,
+            claims: [new Claim("sub", "operator@example.com")],
+            notBefore: start,
+            expires: expiresUtc,
+            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.RsaSha256));
+        return new JwtSecurityTokenHandler().WriteToken(jwt);
+    }
+}
+
+internal sealed class StaticJwksRetriever(string expectedAddress, string jwksJson) : IDocumentRetriever
+{
+    public Task<string> GetDocumentAsync(string address, CancellationToken cancel)
+    {
+        Assert.Equal(expectedAddress, address);
+        return Task.FromResult(jwksJson);
+    }
+}
+
+internal sealed class TestOrigin : IAsyncDisposable
+{
+    private readonly SqliteConnection sqlite;
+    internal WebApplicationFactory<Program> Factory { get; }
+
+    private TestOrigin(SqliteConnection sqlite, WebApplicationFactory<Program> factory)
+    {
+        this.sqlite = sqlite;
+        Factory = factory;
+    }
+
+    internal static async Task<TestOrigin> CreateAsync(
+        Func<HttpRequestMessage, HttpResponseMessage>? upstreamResponder = null,
+        IReadOnlyDictionary<string, string?>? extraConfig = null,
+        IDocumentRetriever? documentRetriever = null)
+    {
+        var sqlite = new SqliteConnection("Data Source=:memory:");
+        await sqlite.OpenAsync();
+
+        var handler = new RecordingHttpHandler(upstreamResponder
+            ?? (_ => new HttpResponseMessage(HttpStatusCode.NotFound)));
+
+        var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            if (extraConfig is not null)
+                builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(extraConfig));
+
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<CatalogDb>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<CatalogDb>>();
+                services.AddDbContext<CatalogDb>(options => options.UseSqlite(sqlite));
+                services.AddHttpClient<OpenFoodFacts>()
+                    .ConfigurePrimaryHttpMessageHandler(() => handler);
+                if (documentRetriever is not null)
+                    services.AddSingleton(documentRetriever);
+            });
+        });
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            await db.Database.EnsureCreatedAsync();
+        }
+
+        return new TestOrigin(sqlite, factory);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await Factory.DisposeAsync();
+        await sqlite.DisposeAsync();
+    }
+}
