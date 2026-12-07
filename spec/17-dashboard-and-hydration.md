@@ -18,12 +18,15 @@ against my own targets today and how those same measures changed over the past s
   amount remaining below target. Show **Set target** if one is missing. Calories use neutral
   language such as **150 kcal above target**. Protein, fluids and steps can show **Target
   reached**. Values above target remain visible even when the progress bar is full.
+  Put calories and protein together at the top, with secondary nutrients below them. Group
+  drink logging and activity in separate cards, with the drink action beside its context.
 - DH-03 **Last 7 days** shows today and the previous six food days with the date range in
   the header. Show seven daily bars per measure for calories, protein, fluids and steps.
   Mark today's value **So far** and show the target for each day that has one. Selecting a
-  bar or its date shows the actual, target and difference, with **Open food log** for nutrition
-  and **View drinks** for fluids. Each chart has a readable list of dates and values for
-  TalkBack and large text. Missing data appears as a gap with a text label.
+  bar or its date highlights that date across charts and shows its actual, target and difference
+  directly below each chart. Keep **Open food log** and nutrition details available for nutrition,
+  and **View drinks** for fluids. Each chart has an expandable **Daily values** list for TalkBack
+  and large text. Missing data appears as a gap with a text label.
 - DH-04 Weekly insights use completed days with data. Show the mean and coverage together,
   such as **6,820 steps per day across 4 of 6 completed days**. For protein, fluids and steps,
   show how many completed days met the target out of the completed days with both data and a
