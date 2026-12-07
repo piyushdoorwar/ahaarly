@@ -4,6 +4,8 @@
 Runs in the Pages workflow. Stdlib only. The newest non-draft vMAJOR.MINOR.PATCH release
 (pre-releases included) becomes latest.json; its APK hash comes from the SHA256SUMS asset.
 """
+import argparse
+import hashlib
 import json
 import os
 import re
@@ -48,6 +50,11 @@ def releases():
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--publish-dir", type=Path, help="Mirror the current signed APK and manifests")
+    publish_dir = parser.parse_args().publish_dir
+    output = publish_dir or SITE
+    output.mkdir(parents=True, exist_ok=True)
     tagged = []
     for r in releases():
         m = TAG.match(r.get("tag_name") or "")
@@ -60,10 +67,10 @@ def main():
         "tag": r["tag_name"],
         "published_at": r.get("published_at"),
         "prerelease": r.get("prerelease", False),
-        "html_url": r["html_url"],
+        "html_url": None if publish_dir else r["html_url"],
         "notes": (r.get("body") or "")[:4000],
     } for _, r in tagged]
-    (SITE / "releases.json").write_text(json.dumps(listing, indent=2) + "\n")
+    (output / "releases.json").write_text(json.dumps(listing, indent=2) + "\n")
 
     latest = {}
     for _, r in tagged:
@@ -74,22 +81,34 @@ def main():
         if not apk or not sums:
             continue  # e.g. releases from before the rename
         text = get(sums["url"], accept="application/octet-stream").decode()
-        sha = next((line.split()[0] for line in text.splitlines() if line.endswith(apk["name"])), None)
+        sha = next((match[1] for line in text.splitlines()
+                    if (match := re.fullmatch(r"([a-f0-9]{64}) [ *]" + re.escape(apk["name"]), line))), None)
         if not sha:
             continue
+        apk_url = apk["browser_download_url"]
+        if publish_dir:
+            content = get(apk["url"], accept="application/octet-stream")
+            if hashlib.sha256(content).hexdigest() != sha or len(content) != apk["size"]:
+                raise ValueError(f"Signed release asset failed verification: {apk['name']}")
+            downloads = output / "downloads"
+            downloads.mkdir(exist_ok=True)
+            (downloads / apk["name"]).write_bytes(content)
+            apk_url = f"https://ahaarly.piyushdoorwar.com/downloads/{apk['name']}"
         latest = {
             "schema": 1,
             "version": version,
             "tag": r["tag_name"],
             "published_at": r.get("published_at"),
-            "apk_url": apk["browser_download_url"],
+            "apk_url": apk_url,
             "apk_sha256": sha,
             "apk_size": apk["size"],
-            "notes_url": r["html_url"],
+            "notes_url": "https://ahaarly.piyushdoorwar.com/releases/" if publish_dir else r["html_url"],
             "notes": (r.get("body") or "")[:2000],
         }
         break
-    (SITE / "latest.json").write_text(json.dumps(latest, indent=2) + "\n")
+    if publish_dir and not latest:
+        raise ValueError("There is no signed APK release to publish")
+    (output / "latest.json").write_text(json.dumps(latest, indent=2) + "\n")
     print(f"releases: {len(listing)}, latest: {latest.get('version', 'none')}")
 
 
