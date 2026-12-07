@@ -93,7 +93,7 @@ class HealthConnectGateway(private val context: Context) {
 
     /**
      * HX-02: per-food-day summaries for one kind, as short text lines. Foreground only.
-     * Weight and body fat give the last reading of each day; height gives the latest reading.
+     * Weight, height, and body fat give the last reading of each day.
      */
     suspend fun summary(kind: HealthKind, days: ClosedRange<LocalDate>, zone: ZoneId): List<String> {
         val start = DayBoundary.startOf(days.start, zone).toInstant()
@@ -104,9 +104,8 @@ class HealthConnectGateway(private val context: Context) {
                 .map { (date, rows) -> "$date: ${round(rows.maxBy(WeightRecord::time).weight.inKilograms)} kg" }
             HealthKind.BODY_FAT -> records(BodyFatRecord::class, start, end).groupBy { day(it.time) }.toSortedMap()
                 .map { (date, rows) -> "$date: ${round(rows.maxBy(BodyFatRecord::time).percentage.value)} %" }
-            HealthKind.HEIGHT -> client.readRecords(ReadRecordsRequest(HeightRecord::class,
-                TimeRangeFilter.between(start, end), ascendingOrder = false, pageSize = 1)).records
-                .map { "latest (${day(it.time)}): ${round(it.height.inMeters * 100)} cm" }
+            HealthKind.HEIGHT -> records(HeightRecord::class, start, end).groupBy { day(it.time) }.toSortedMap()
+                .map { (date, rows) -> "$date: ${round(rows.maxBy(HeightRecord::time).height.inMeters * 100)} cm" }
             HealthKind.STEPS, HealthKind.ACTIVE_CALORIES -> generateSequence(days.start) { it.plusDays(1) }
                 .takeWhile { it <= days.endInclusive }.toList().map { date ->
                     val range = TimeRangeFilter.between(DayBoundary.startOf(date, zone).toInstant(),
@@ -135,7 +134,7 @@ class HealthConnectGateway(private val context: Context) {
         do {
             val response = client.readRecords(ReadRecordsRequest(type, TimeRangeFilter.between(start, end), pageToken = pageToken))
             out += response.records
-            pageToken = response.pageToken
+            pageToken = response.pageToken?.takeIf(String::isNotEmpty)
         } while (pageToken != null)
         return out
     }
@@ -163,20 +162,5 @@ class HealthConnectGateway(private val context: Context) {
     private fun round(value: Double): String = "%.1f".format(java.util.Locale.ROOT, value).removeSuffix(".0")
 
     /** HC-13: every nutrition record in [start, end), from any app. Foreground only (HC-17). */
-    suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> {
-        val out = mutableListOf<NutritionRecord>()
-        var pageToken: String? = null
-        do {
-            val response = client.readRecords(
-                ReadRecordsRequest(
-                    recordType = NutritionRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(start, end),
-                    pageToken = pageToken,
-                ),
-            )
-            out += response.records
-            pageToken = response.pageToken
-        } while (pageToken != null)
-        return out
-    }
+    suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> = records(NutritionRecord::class, start, end)
 }
