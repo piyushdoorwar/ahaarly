@@ -153,12 +153,16 @@ fun SettingsScreen(
                     if (vm.gateway.supportsOlderHistory()) {
                         val granted = vm.gateway.historyPermission in permissions
                         val on = settings?.olderHistory == true && granted
-                        HealthSwitch("Older history", on, enabled = settings != null) { wanted ->
+                        val hasReadPermission = mayRead || HealthKind.entries.any { vm.gateway.permission(it) in permissions }
+                        HealthSwitch("Older history", on, enabled = settings != null && (on || hasReadPermission)) { wanted ->
                             if (wanted && !granted) historyLauncher.launch(setOf(vm.gateway.historyPermission))
                             else vm.setOlderHistory(wanted)
                         }
-                        Text("Read earlier nutrition records and shared body and activity data.",
-                            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            if (hasReadPermission || on) "Read earlier nutrition records and shared body and activity data."
+                            else "Allow nutrition or a body and activity read first.",
+                            color = colors.muted, style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 } else {
                     Text("Health Connect is unavailable on this device.", color = colors.muted)
