@@ -275,3 +275,12 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 - Use Navigation Compose's predictive pop transitions for Settings and AI setup so
   the exit slides left at full size with gesture progress and reverses on cancellation.
+
+## 2026-12-07 Strict schema limits (CL-05c)
+
+- **Optional fields for drinks and app actions, not nullable ones.** Why: the API caps
+  strict schemas at 16 union-typed parameters per request. Six nullable drink fields
+  brought the chat request to 21, so every chat turn failed with a 400. Optional fields
+  count against a separate limit of 24, and the parsers already treat a missing field
+  as null. Alternative: dropping `strict` from `request_app_action`; rejected because it
+  alone still leaves 17.

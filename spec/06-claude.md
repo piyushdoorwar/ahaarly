@@ -83,6 +83,11 @@ phone. No proxy.
 - CL-05a The nutrient enum and the unit table in the system prompt are generated from
   `NutrientCatalog` at build time of the request, so schema, prompt and storage cannot drift.
   The tool definition is still byte-identical between calls (cache-stable). *(test)*
+- CL-05c Every strict schema sent in one request stays within the API's grammar limits:
+  at most 16 union-typed parameters (type arrays or `anyOf`) and at most 24 optional
+  parameters, counted across all strict tools in the request. Prefer an optional
+  (non-required) field over a nullable one when the field is usually absent, and parse
+  a missing field the same as null. *(test)*
 - CL-05b The system prompt tells Claude to always fill the five core values, and to add
   extras only when it can estimate them sensibly: from a nutrition label in a photo, a my
   food that has them, or well-known values (sugar, saturated fat, sodium, cholesterol for
