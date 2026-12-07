@@ -9,17 +9,18 @@ Status: Approved
 ```json
 {
   "format": "ahaarly-backup",
-  "version": 1,
+  "version": 2,
   "exported_at": "2026-12-06T13:05:00+05:30",
   "app_version": "0.1.0",
   "food_entries": [],
+  "drink_entries": [],
   "conversations": [],
   "messages": [],
   "my_foods": [],
   "chat_actions": [],
   "profile": {"name": "Asha", "about_me": {}},
   "usage_log": [],
-  "settings": {"model": "claude-sonnet-5-5", "effort": "medium"},
+  "settings": {"model": "claude-sonnet-5-5", "effort": "medium", "dashboard": {"targets": {}, "bottleMl": 500}},
   "images": {"2026-12-06/abc.jpg": "<base64>", "profile/photo.jpg": "<base64>"}
 }
 ```
@@ -31,7 +32,9 @@ Status: Approved
   `images`. Export streams the JSON to the file so a large backup does not need to fit in
   memory; import reads it the same way.
 - BK-08 The backup includes the Profile name, photo, and About me (PR-07). The profile
-  photo is stored under `images` as `profile/photo.jpg`.
+  photo is stored under `images` as `profile/photo.jpg`. Version 2 also includes local drink
+  entries, target history, and the saved bottle capacity (DH-15). A version 1 backup restores
+  without drink entries or a saved bottle, using DH-09 for existing Profile targets.
 - BK-05 Import opens a file through the system picker, validates `format` and `version`,
   shows counts ("212 entries, 48 days, 15 my foods"), and asks to **replace** all local data.
   Stage and validate attachments before confirmation. Replace the Room rows in one

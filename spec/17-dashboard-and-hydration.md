@@ -65,8 +65,8 @@ against my own targets today and how those same measures changed over the past s
   or disconnected sources leave local totals usable and labelled. Dashboard calculations work
   on the device without a Claude key. [Android step tracking](https://developer.android.com/health-and-fitness/health-connect/features/steps) · [Health Connect aggregation](https://developer.android.com/health-and-fitness/health-connect/aggregate-data)
 - DH-08 Keep all four optional targets editable in **Profile** and link to them from the
-  dashboard. Start with the user's existing calorie and protein targets. Accept positive whole
-  numbers in each target's displayed unit and let the user clear a target. The targets for
+  dashboard. Keep the user's existing calorie and protein targets and their validation. Accept
+  positive whole numbers for fluids and steps. Let the user clear any target. The targets for
   fluids and steps stay local. The existing sharing behavior for calories and protein follows
   HX-05.
 - DH-09 Track the food day a target was set, changed or cleared. A change applies to the current
@@ -157,7 +157,7 @@ against my own targets today and how those same measures changed over the past s
   delete the same drink and check Health Connect has one version and then no record. Exercise a
   partial sync failure on a mixed drink and verify local totals stay accurate.
 
-## Development sequence
+## Implementation order
 
 1. Add dated targets and the Dashboard Today and Last 7 days views using local food and
    Health Connect steps, external nutrition and external hydration.
