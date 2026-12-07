@@ -97,6 +97,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.settings.setShared(kind, on) }
     }
 
+    fun setOlderHistory(on: Boolean) {
+        viewModelScope.launch { container.settings.setOlderHistory(on) }
+    }
+
     fun setPhotoDays(days: Int) {
         viewModelScope.launch { container.settings.setPhotoDays(days) }
     }

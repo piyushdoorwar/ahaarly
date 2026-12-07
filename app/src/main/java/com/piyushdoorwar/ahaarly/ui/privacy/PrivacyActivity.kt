@@ -56,7 +56,7 @@ private fun PrivacyScreen(onOpenSite: () -> Unit) {
     ) {
         Text("Privacy", style = MaterialTheme.typography.titleLarge, color = colors.ink)
         listOf(
-            "Why Health Connect" to "Ahaarly saves approved nutrition to Health Connect. With read permission, it can read the selected day and verify its writes. Body and activity data (weight, height, body fat, steps, active calories, exercise) is off until you turn each kind on; Claude then gets per-day summaries only when a chat needs them.",
+            "Why Health Connect" to "Ahaarly saves approved nutrition to Health Connect. With read permission, it can read the selected day and verify its writes. Body and activity data (weight, height, body fat, steps, active calories, exercise) is off until you turn each kind on. Claude gets per-day summaries only when a chat needs them. The optional Older history permission lets Ahaarly read earlier nutrition records and earlier data for the kinds you share.",
             "On your phone" to "Your chats, photos, food entries and saved foods stay in the app's private storage. Android backup is off.",
             "Sent to Anthropic" to "Text and photos you send, About me, and your saved foods go to Anthropic's API with your own API key, so Claude can estimate nutrition. Claude can also look up your food log and the body and activity data you share. The key is encrypted on the phone and never sent anywhere else.",
             "Dictation" to "Android turns speech into text. If on-device dictation is unavailable, you can choose a speech service that may process audio online. Ahaarly saves the text you send as a message.",

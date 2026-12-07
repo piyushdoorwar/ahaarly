@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.health
 
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.NutritionRecord
@@ -33,6 +34,7 @@ class HealthConnectGateway(private val context: Context) {
     val writePermission = HealthPermission.getWritePermission(NutritionRecord::class)
     val readPermission = HealthPermission.getReadPermission(NutritionRecord::class)
     val permissions = setOf(writePermission, readPermission)
+    val historyPermission = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
 
     /** HX-01: one read permission per body and activity kind, requested only when I turn it on. */
     fun permission(kind: HealthKind): String = HealthPermission.getReadPermission(when (kind) {
@@ -61,6 +63,15 @@ class HealthConnectGateway(private val context: Context) {
         HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> Availability.NEEDS_UPDATE
         else -> Availability.UNAVAILABLE
     }
+
+    fun manageDataIntent() = HealthConnectClient.getHealthConnectManageDataIntent(context)
+
+    fun supportsOlderHistory(): Boolean = availability() == Availability.AVAILABLE &&
+        client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) ==
+        HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+
+    fun historyLimit(enabled: Boolean, granted: Set<String>, today: LocalDate): LocalDate? =
+        if (!enabled && historyPermission in granted) today.minusDays(30) else null
 
     suspend fun grantedPermissions(): Set<String> =
         if (availability() == Availability.AVAILABLE) client.permissionController.getGrantedPermissions()
@@ -94,7 +105,7 @@ class HealthConnectGateway(private val context: Context) {
             HealthKind.BODY_FAT -> records(BodyFatRecord::class, start, end).groupBy { day(it.time) }.toSortedMap()
                 .map { (date, rows) -> "$date: ${round(rows.maxBy(BodyFatRecord::time).percentage.value)} %" }
             HealthKind.HEIGHT -> client.readRecords(ReadRecordsRequest(HeightRecord::class,
-                TimeRangeFilter.before(end), ascendingOrder = false, pageSize = 1)).records
+                TimeRangeFilter.between(start, end), ascendingOrder = false, pageSize = 1)).records
                 .map { "latest (${day(it.time)}): ${round(it.height.inMeters * 100)} cm" }
             HealthKind.STEPS, HealthKind.ACTIVE_CALORIES -> generateSequence(days.start) { it.plusDays(1) }
                 .takeWhile { it <= days.endInclusive }.toList().map { date ->

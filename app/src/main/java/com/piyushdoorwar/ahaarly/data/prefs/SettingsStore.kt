@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.data.prefs
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -27,6 +28,7 @@ data class Settings(
     val photoDays: Int,
     val aboutMe: AboutMe = AboutMe(),
     val sharedKinds: Set<HealthKind> = emptySet(),
+    val olderHistory: Boolean = false,
 ) {
     val chatModel get() = resolve(chatSelection, "sonnet", "claude-sonnet-5-5")
     val summaryModel get() = resolve(summarySelection, "haiku", "claude-haiku-5-5")
@@ -49,6 +51,7 @@ class SettingsStore(private val context: Context) {
     private val fetchedAt = longPreferencesKey("models_fetched_at")
     private val aboutMe = stringPreferencesKey("about_me")
     private val shared = stringSetPreferencesKey("shared_health_kinds")
+    private val history = booleanPreferencesKey("older_health_history")
 
     val values = context.settingsStore.data.map {
         Settings(
@@ -60,6 +63,7 @@ class SettingsStore(private val context: Context) {
             photoDays = it[photoDays] ?: 30,
             aboutMe = it[aboutMe]?.let { saved -> runCatching { Json.decodeFromString<AboutMe>(saved) }.getOrNull() } ?: AboutMe(),
             sharedKinds = it[shared].orEmpty().mapNotNull(HealthKind::of).toSet(),
+            olderHistory = it[history] ?: false,
         )
     }
 
@@ -80,6 +84,7 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setEffort(value: String) = context.settingsStore.edit { it[effort] = value }
     suspend fun setPhotoDays(value: Int) = context.settingsStore.edit { it[photoDays] = value }
+    suspend fun setOlderHistory(on: Boolean) = context.settingsStore.edit { it[history] = on }
     suspend fun setAboutMe(value: AboutMe) = context.settingsStore.edit { it[aboutMe] = Json.encodeToString(value) }
     suspend fun setShared(kind: HealthKind, on: Boolean) = context.settingsStore.edit {
         val current = it[shared].orEmpty()

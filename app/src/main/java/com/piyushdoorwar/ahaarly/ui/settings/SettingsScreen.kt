@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
@@ -9,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -43,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,10 +80,15 @@ fun SettingsScreen(
     val permissions by vm.permissions.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val launcher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { vm.refreshPermissions() }
-    var pendingKind by remember { mutableStateOf<HealthKind?>(null) }
+    var pendingKind by rememberSaveable { mutableStateOf<HealthKind?>(null) }
+    var manageError by rememberSaveable { mutableStateOf(false) }
     val kindLauncher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { granted ->
         pendingKind?.let { kind -> if (vm.gateway.permission(kind) in granted) vm.setShared(kind, true) }
         pendingKind = null
+        vm.refreshPermissions()
+    }
+    val historyLauncher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { granted ->
+        vm.setOlderHistory(vm.gateway.historyPermission in granted)
         vm.refreshPermissions()
     }
 
@@ -113,6 +121,15 @@ fun SettingsScreen(
                     if (!mayRead || !mayWrite) OutlinedButton(
                         onClick = { launcher.launch(vm.gateway.permissions) }, shape = MaterialTheme.shapes.medium,
                     ) { Text("Allow Health Connect") }
+                    SettingsRow("Manage in Health Connect", onClick = {
+                        manageError = try {
+                            openIntent(vm.gateway.manageDataIntent())
+                            false
+                        } catch (_: ActivityNotFoundException) {
+                            true
+                        }
+                    })
+                    if (manageError) Text("Couldn't open Health Connect.", color = colors.warning)
                     // HX-01: each kind is off until I turn it on; Claude reads it only when it asks.
                     Text("Body and activity", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
                     Text("Let Claude read these when a question needs them, such as planning meals around your activity.",
@@ -120,21 +137,28 @@ fun SettingsScreen(
                     HealthKind.entries.forEach { kind ->
                         val permission = vm.gateway.permission(kind)
                         val on = settings?.sharedKinds?.contains(kind) == true && permission in permissions
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(kind.label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                            Switch(checked = on, onCheckedChange = { wanted ->
-                                when {
-                                    !wanted -> vm.setShared(kind, false)
-                                    permission in permissions -> vm.setShared(kind, true)
-                                    else -> { pendingKind = kind; kindLauncher.launch(setOf(permission)) }
-                                }
-                            })
+                        HealthSwitch(kind.label, on, enabled = settings != null) { wanted ->
+                            when {
+                                !wanted -> vm.setShared(kind, false)
+                                permission in permissions -> vm.setShared(kind, true)
+                                else -> { pendingKind = kind; kindLauncher.launch(setOf(permission)) }
+                            }
                         }
                     }
                     if (settings?.sharedKinds.orEmpty().isNotEmpty()) Text(
                         "Turning a kind off stops Claude reading it. To remove the permission itself, use Health Connect.",
                         color = colors.muted, style = MaterialTheme.typography.bodySmall,
                     )
+                    if (vm.gateway.supportsOlderHistory()) {
+                        val granted = vm.gateway.historyPermission in permissions
+                        val on = settings?.olderHistory == true && granted
+                        HealthSwitch("Older history", on, enabled = settings != null) { wanted ->
+                            if (wanted && !granted) historyLauncher.launch(setOf(vm.gateway.historyPermission))
+                            else vm.setOlderHistory(wanted)
+                        }
+                        Text("Read earlier nutrition records and shared body and activity data.",
+                            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                    }
                 } else {
                     Text("Health Connect is unavailable on this device.", color = colors.muted)
                 }
@@ -150,6 +174,16 @@ fun SettingsScreen(
                 })
             }
         }
+    }
+}
+
+@Composable
+private fun HealthSwitch(label: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+        Switch(checked = on, onCheckedChange = null, enabled = enabled)
     }
 }
 

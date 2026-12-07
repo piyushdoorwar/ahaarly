@@ -69,13 +69,20 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
         } catch (_: Exception) {
             emptySet()
         }
-        return kinds.map { kind ->
+        val limit = health.historyLimit(settings.olderHistory, granted, today)
+        val readableStart = limit?.let(range.start::coerceAtLeast) ?: range.start
+        val olderDataNote = if ((!settings.olderHistory || health.historyPermission !in granted) &&
+            range.start < today.minusDays(30)
+        ) "Older data may be missing. Older history in Settings allows access when available.\n\n" else ""
+        return olderDataNote + kinds.map { kind ->
             val label = kind.label.lowercase()
             when {
                 kind !in settings.sharedKinds -> "$label: not shared by the user"
                 health.permission(kind) !in granted -> "$label: Health Connect permission not granted"
+                readableStart > range.endInclusive -> "$label: outside the allowed history"
                 else -> try {
-                    health.summary(kind, range, zone).ifEmpty { listOf("no data") }.joinToString("\n", prefix = "$label:\n")
+                    health.summary(kind, readableStart..range.endInclusive, zone)
+                        .ifEmpty { listOf("no data") }.joinToString("\n", prefix = "$label:\n")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

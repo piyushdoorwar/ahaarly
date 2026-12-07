@@ -193,7 +193,11 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         readJob = viewModelScope.launch {
             val health = container.health
             try {
-                if (health.readPermission !in health.grantedPermissions()) return@launch
+                val granted = health.grantedPermissions()
+                if (health.readPermission !in granted) return@launch
+                val settings = container.settings.values.first()
+                val limit = health.historyLimit(settings.olderHistory, granted, actualToday())
+                if (limit != null && date < limit) return@launch
                 val start = DayBoundary.startOf(date, zone).toInstant()
                 val end = DayBoundary.endExclusive(date, zone).toInstant()
                 val records = health.readRange(start, end)
