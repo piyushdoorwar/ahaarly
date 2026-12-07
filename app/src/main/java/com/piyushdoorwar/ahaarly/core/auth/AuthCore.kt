@@ -1,0 +1,196 @@
+package com.piyushdoorwar.ahaarly.core.auth
+
+import com.piyushdoorwar.ahaarly.core.dashboard.DailyTargets
+import com.piyushdoorwar.ahaarly.core.model.AboutMe
+import java.net.URI
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+object AuthConfig {
+    const val WEB_CLIENT_ID = "362336860135-t916ki1gq06j0uqjff09rs9fj1gvlcp0.apps.googleusercontent.com"
+    const val ORIGIN_HOST = "ahaarly.piyushdoorwar.com"
+    const val BASE_URL = "https://$ORIGIN_HOST"
+    const val NOTICE_NUTRITION_PROMPT = "nutrition_prompt_v1"
+    const val REFRESH_INTERVAL_MS = 6L * 60L * 60L * 1000L
+}
+
+object AuthUrls {
+    /** GA-05: auth and app API calls only target https://ahaarly.piyushdoorwar.com/api/v1/... without tokens in URLs. */
+    fun isAllowedApiUrl(url: String): Boolean = runCatching {
+        val uri = URI(url)
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (uri.userInfo != null || uri.fragment != null) return false
+        if (!uri.host.equals(AuthConfig.ORIGIN_HOST, ignoreCase = true)) return false
+        if (uri.port != -1 && uri.port != 443) return false
+        val rawPath = uri.rawPath ?: return false
+        if (!rawPath.startsWith("/api/v1/") || rawPath.contains("..") || rawPath.contains("%2e", ignoreCase = true)) {
+            return false
+        }
+        val query = uri.rawQuery
+        query == null || (!query.contains("token", ignoreCase = true) && !query.contains("key", ignoreCase = true))
+    }.getOrDefault(false)
+}
+
+@Serializable
+data class GoogleSignInRequestPayload(val idToken: String)
+
+@Serializable
+data class RemoteProfilePayload(
+    val birthYear: Int? = null,
+    val sex: String? = null,
+    val goal: String? = null,
+    val calorieTarget: Int? = null,
+    val proteinTarget: Int? = null,
+    val fluidsTarget: Int? = null,
+    val stepsTarget: Int? = null,
+    val notes: String? = null,
+)
+
+@Serializable
+data class UpdateProfilePayload(
+    val displayName: String? = null,
+    val profile: RemoteProfilePayload? = null,
+    val seenNotices: List<String>? = null,
+)
+
+@Serializable
+data class RemoteUserSummary(
+    val id: String,
+    val email: String,
+    val displayName: String,
+    val pictureUrl: String? = null,
+    val profile: RemoteProfilePayload? = null,
+    val seenNotices: List<String> = emptyList(),
+    val createdAt: String? = null,
+    val lastSeenAt: String? = null,
+)
+
+@Serializable
+data class GoogleSignInResult(
+    val sessionToken: String,
+    val expiresAt: String,
+    val isNewUser: Boolean,
+    val user: RemoteUserSummary,
+)
+
+@Serializable
+data class SignedInAccount(
+    val id: String,
+    val email: String,
+    val displayName: String,
+    val pictureUrl: String? = null,
+    val seenNotices: Set<String> = emptySet(),
+) {
+    companion object {
+        fun from(user: RemoteUserSummary) = SignedInAccount(
+            id = user.id,
+            email = user.email,
+            displayName = user.displayName,
+            pictureUrl = user.pictureUrl,
+            seenNotices = user.seenNotices.toSet(),
+        )
+    }
+}
+
+@Serializable
+internal data class ApiErrorPayload(val error: String? = null)
+
+object AuthCodec {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = false
+        explicitNulls = false
+    }
+
+    fun encodeGoogleSignIn(idToken: String): String =
+        json.encodeToString(GoogleSignInRequestPayload(idToken))
+
+    fun decodeGoogleSignIn(body: String): GoogleSignInResult =
+        json.decodeFromString(body)
+
+    fun decodeUserSummary(body: String): RemoteUserSummary =
+        json.decodeFromString(body)
+
+    fun encodeProfileUpdate(update: UpdateProfilePayload): String =
+        json.encodeToString(update)
+
+    fun decodeErrorCode(body: String?): String? =
+        body?.takeIf(String::isNotBlank)?.let {
+            runCatching { json.decodeFromString<ApiErrorPayload>(it).error }.getOrNull()
+        }
+}
+
+data class HydratedLocalProfile(
+    val profileName: String,
+    val aboutMe: AboutMe,
+    val targets: DailyTargets,
+    val nutritionPromptSeen: Boolean,
+) {
+    val hasLocalCustomizations: Boolean
+        get() = profileName.isNotBlank() ||
+            aboutMe != AboutMe() ||
+            targets != DailyTargets() ||
+            nutritionPromptSeen
+}
+
+object AuthPolicy {
+    /** GA-06: refresh /api/v1/me at most every 6 hours on resume, or if clock moved backward. */
+    fun isRefreshDue(lastCheckedEpochMs: Long?, nowEpochMs: Long): Boolean =
+        lastCheckedEpochMs == null ||
+            nowEpochMs < lastCheckedEpochMs ||
+            nowEpochMs - lastCheckedEpochMs >= AuthConfig.REFRESH_INTERVAL_MS
+
+    /** GA-06: only authoritative 401/403 clear the local session; offline/5xx/429 keep the user signed in. */
+    fun isAuthoritativeSignOutStatus(statusCode: Int): Boolean =
+        statusCode == 401 || statusCode == 403
+
+    /** GA-06: hydrate blank local profile fields from server without overwriting existing local values. */
+    fun mergeRemoteIntoLocal(
+        local: HydratedLocalProfile,
+        remote: RemoteUserSummary,
+    ): HydratedLocalProfile {
+        val rp = remote.profile
+        val mergedAbout = AboutMe(
+            birthYear = local.aboutMe.birthYear ?: rp?.birthYear,
+            sex = local.aboutMe.sex ?: rp?.sex?.takeIf { it in AboutMe.SEXES },
+            goal = local.aboutMe.goal ?: rp?.goal?.takeIf { it in AboutMe.GOALS },
+            calorieTarget = local.aboutMe.calorieTarget ?: rp?.calorieTarget,
+            proteinTarget = local.aboutMe.proteinTarget ?: rp?.proteinTarget,
+            notes = local.aboutMe.notes.ifBlank { rp?.notes?.trim().orEmpty() },
+        )
+        val mergedTargets = DailyTargets(
+            calories = local.targets.calories ?: mergedAbout.calorieTarget,
+            protein = local.targets.protein ?: mergedAbout.proteinTarget,
+            fluids = local.targets.fluids ?: rp?.fluidsTarget,
+            steps = local.targets.steps ?: rp?.stepsTarget,
+        )
+        return HydratedLocalProfile(
+            profileName = local.profileName.ifBlank { remote.displayName.trim() },
+            aboutMe = mergedAbout,
+            targets = mergedTargets,
+            nutritionPromptSeen = local.nutritionPromptSeen ||
+                AuthConfig.NOTICE_NUTRITION_PROMPT in remote.seenNotices,
+        )
+    }
+
+    fun toUpdatePayload(
+        profileName: String,
+        aboutMe: AboutMe,
+        fluidsTarget: Int?,
+        stepsTarget: Int?,
+        seenNotices: Set<String>,
+    ): UpdateProfilePayload = UpdateProfilePayload(
+        displayName = profileName.trim().takeIf(String::isNotEmpty),
+        profile = RemoteProfilePayload(
+            birthYear = aboutMe.birthYear,
+            sex = aboutMe.sex,
+            goal = aboutMe.goal,
+            calorieTarget = aboutMe.calorieTarget,
+            proteinTarget = aboutMe.proteinTarget,
+            fluidsTarget = fluidsTarget,
+            stepsTarget = stepsTarget,
+            notes = aboutMe.notes.trim().takeIf(String::isNotEmpty),
+        ),
+        seenNotices = seenNotices.sorted().takeIf(List<String>::isNotEmpty),
+    )
+}

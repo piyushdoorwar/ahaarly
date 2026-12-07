@@ -1,0 +1,70 @@
+package com.piyushdoorwar.ahaarly.data.secure
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.google.crypto.tink.Aead
+import com.google.crypto.tink.KeysetHandle
+import com.google.crypto.tink.RegistryConfiguration
+import com.google.crypto.tink.TinkProtoKeysetFormat
+import com.google.crypto.tink.aead.AeadConfig
+import com.google.crypto.tink.aead.PredefinedAeadParameters
+import com.google.crypto.tink.integration.android.AndroidKeystoreKmsClient
+import java.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+
+private val Context.authSessionStore by preferencesDataStore("auth_session")
+
+/** GA-05: Tink-encrypted Ahaarly bearer session token wrapped by Android Keystore; excluded from backups. */
+class SessionStore(private val context: Context) {
+    private val ciphertext = stringPreferencesKey("session_ciphertext")
+    private val keyset = stringPreferencesKey("session_keyset")
+    private val aad = "com.piyushdoorwar.ahaarly:session".encodeToByteArray()
+
+    suspend fun useSaved(): String? = withContext(Dispatchers.IO) {
+        val stored = context.authSessionStore.data.first()
+        val encrypted = stored[ciphertext] ?: return@withContext null
+        val savedKeyset = stored[keyset] ?: return@withContext null
+        primitive(savedKeyset).decrypt(Base64.getDecoder().decode(encrypted), aad).decodeToString()
+    }
+
+    suspend fun save(token: String) = withContext(Dispatchers.IO) {
+        require(token.isNotBlank())
+        context.authSessionStore.edit { prefs ->
+            val encryptedKeyset = prefs[keyset] ?: makeKeyset().also { prefs[keyset] = it }
+            val encrypted = primitive(encryptedKeyset).encrypt(token.encodeToByteArray(), aad)
+            prefs[ciphertext] = Base64.getEncoder().encodeToString(encrypted)
+        }
+    }
+
+    suspend fun clear() = withContext(Dispatchers.IO) {
+        context.authSessionStore.edit {
+            it.remove(ciphertext)
+            it.remove(keyset)
+        }
+    }
+
+    private fun primitive(encryptedKeyset: String): Aead {
+        AeadConfig.register()
+        return TinkProtoKeysetFormat.parseEncryptedKeyset(
+            Base64.getDecoder().decode(encryptedKeyset), masterKey(), aad, RegistryConfiguration.get(),
+        ).getPrimitive(RegistryConfiguration.get(), Aead::class.java)
+    }
+
+    private fun makeKeyset(): String {
+        AeadConfig.register()
+        val wrappingKey = AndroidKeystoreKmsClient.getOrGenerateNewAeadKey(MASTER_URI)
+        val handle = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, RegistryConfiguration.get())
+        val serialized = TinkProtoKeysetFormat.serializeEncryptedKeyset(handle, wrappingKey, aad)
+        return Base64.getEncoder().encodeToString(serialized)
+    }
+
+    private fun masterKey(): Aead = AndroidKeystoreKmsClient().getAead(MASTER_URI)
+
+    private companion object {
+        const val MASTER_URI = "android-keystore://ahaarly-session-key"
+    }
+}

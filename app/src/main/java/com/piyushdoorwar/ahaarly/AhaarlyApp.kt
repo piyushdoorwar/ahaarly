@@ -11,9 +11,11 @@ import com.piyushdoorwar.ahaarly.data.db.DrinkRepository
 import com.piyushdoorwar.ahaarly.data.db.backupRestoreMigration
 import com.piyushdoorwar.ahaarly.data.db.DayChatRepository
 import com.piyushdoorwar.ahaarly.data.db.EntrySyncRepository
+import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
 import com.piyushdoorwar.ahaarly.data.secure.ApiKeyStore
+import com.piyushdoorwar.ahaarly.data.secure.SessionStore
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 
 class AhaarlyApp : Application() {
@@ -25,6 +27,10 @@ class AppContainer(app: Application) {
         .addMigrations(conversationMigration(app), backupRestoreMigration(app), drinkMigration(app)).build()
     val photos = PhotoStore(app)
     val keys = ApiKeyStore(app)
+    val sessions = SessionStore(app)
+    val authClient = BackendAuthClient(
+        userAgent = "Ahaarly/${runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "dev"}",
+    )
     val settings = SettingsStore(app)
     val claude = ClaudeService(app)
     val health = HealthConnectGateway(app)

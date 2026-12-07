@@ -1,0 +1,120 @@
+package com.piyushdoorwar.ahaarly.data.auth
+
+import com.piyushdoorwar.ahaarly.core.auth.AuthCodec
+import com.piyushdoorwar.ahaarly.core.auth.AuthConfig
+import com.piyushdoorwar.ahaarly.core.auth.AuthUrls
+import com.piyushdoorwar.ahaarly.core.auth.GoogleSignInResult
+import com.piyushdoorwar.ahaarly.core.auth.RemoteUserSummary
+import com.piyushdoorwar.ahaarly.core.auth.UpdateProfilePayload
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** GA-05, GA-06: HTTPS client for Ahaarly auth and profile APIs. Never logs tokens or bodies. */
+class BackendAuthClient(
+    private val userAgent: String,
+    private val baseUrl: String = AuthConfig.BASE_URL,
+) {
+    class AuthHttpException(val statusCode: Int, val errorCode: String?) :
+        IOException("HTTP $statusCode")
+
+    suspend fun exchangeGoogleIdToken(idToken: String): GoogleSignInResult = withContext(Dispatchers.IO) {
+        val response = request(
+            method = "POST",
+            path = "/api/v1/auth/google",
+            bearerToken = null,
+            jsonBody = AuthCodec.encodeGoogleSignIn(idToken),
+        )
+        AuthCodec.decodeGoogleSignIn(response)
+    }
+
+    suspend fun fetchMe(sessionToken: String): RemoteUserSummary = withContext(Dispatchers.IO) {
+        val response = request(
+            method = "GET",
+            path = "/api/v1/me",
+            bearerToken = sessionToken,
+            jsonBody = null,
+        )
+        AuthCodec.decodeUserSummary(response)
+    }
+
+    suspend fun updateProfile(sessionToken: String, update: UpdateProfilePayload): RemoteUserSummary =
+        withContext(Dispatchers.IO) {
+            val response = request(
+                method = "PUT",
+                path = "/api/v1/me/profile",
+                bearerToken = sessionToken,
+                jsonBody = AuthCodec.encodeProfileUpdate(update),
+            )
+            AuthCodec.decodeUserSummary(response)
+        }
+
+    suspend fun logout(sessionToken: String) = withContext(Dispatchers.IO) {
+        request(
+            method = "POST",
+            path = "/api/v1/auth/logout",
+            bearerToken = sessionToken,
+            jsonBody = null,
+        )
+    }
+
+    private fun request(
+        method: String,
+        path: String,
+        bearerToken: String?,
+        jsonBody: String?,
+    ): String {
+        val fullUrl = baseUrl.trimEnd('/') + path
+        if (!AuthUrls.isAllowedApiUrl(fullUrl)) throw IOException("Blocked API host")
+
+        val conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            instanceFollowRedirects = false
+            connectTimeout = 15_000
+            readTimeout = 20_000
+            setRequestProperty("User-Agent", userAgent)
+            setRequestProperty("Accept", "application/json")
+            if (bearerToken != null) {
+                setRequestProperty("Authorization", "Bearer $bearerToken")
+            }
+            if (jsonBody != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+        }
+        try {
+            if (jsonBody != null) {
+                conn.outputStream.use { it.write(jsonBody.encodeToByteArray()) }
+            }
+            val code = conn.responseCode
+            if (code in 200..299) {
+                if (code == HttpURLConnection.HTTP_NO_CONTENT) return ""
+                return conn.inputStream.use { it.readBoundedString() }
+            }
+            val errorText = conn.errorStream?.use { it.readBoundedString() }
+            throw AuthHttpException(code, AuthCodec.decodeErrorCode(errorText))
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun InputStream.readBoundedString(): String {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8 * 1024)
+        while (true) {
+            val n = read(buf)
+            if (n < 0) break
+            if (out.size() + n > MAX_RESPONSE_BYTES) throw IOException("Response too large")
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray().decodeToString()
+    }
+
+    private companion object {
+        const val MAX_RESPONSE_BYTES = 64 * 1024
+    }
+}

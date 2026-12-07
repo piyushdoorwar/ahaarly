@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
@@ -71,12 +72,54 @@ import java.util.Locale
 
 @Composable
 internal fun SettingsScreen(
-    vm: SettingsViewModel, updates: UpdateViewModel, onBack: () -> Unit,
+    vm: SettingsViewModel, updates: UpdateViewModel,
+    account: SignedInAccount, signingOut: Boolean, onSignOut: () -> Unit,
+    onBack: () -> Unit,
     onAiSetup: () -> Unit, onHealthConnect: () -> Unit, onBackup: () -> Unit,
     onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val colors = LocalAhaarlyColors.current
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     SettingsPage("Settings", onBack) {
+        item {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.border),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.primaryTint,
+                        contentColor = colors.accent,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(painterResource(R.drawable.ic_person), null, Modifier.size(22.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(account.displayName, style = MaterialTheme.typography.labelLarge)
+                        Text(account.email, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    TextButton(
+                        enabled = !signingOut,
+                        onClick = { confirmSignOut = true },
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = colors.danger,
+                            disabledContentColor = colors.muted,
+                        ),
+                    ) {
+                        Text(if (signingOut) "Signing out..." else "Sign out")
+                    }
+                }
+            }
+        }
         item { SettingsRow("AI setup", onClick = onAiSetup, detail = "API key, models, and effort") }
         item { SettingsRow("Health Connect", onClick = onHealthConnect, detail = "Permissions, sync, and sharing") }
         item { SettingsRow("Backup", onClick = onBackup, detail = "Export or restore a local backup file") }
@@ -100,6 +143,24 @@ internal fun SettingsScreen(
                 })
             }
         }
+    }
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text("Sign out of Ahaarly?") },
+            text = {
+                Text("Your food log, chats, and saved foods stay on this phone. Sign in with Google again anytime to continue using Ahaarly.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSignOut = false
+                    onSignOut()
+                }) { Text("Sign out", color = colors.danger) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") }
+            },
+        )
     }
 }
 

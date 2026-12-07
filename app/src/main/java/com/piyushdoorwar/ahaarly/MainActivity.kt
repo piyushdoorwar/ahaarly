@@ -11,6 +11,10 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +32,9 @@ import androidx.navigation.compose.DefaultNavTransitions
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import com.piyushdoorwar.ahaarly.ui.auth.AuthGateState
+import com.piyushdoorwar.ahaarly.ui.auth.AuthViewModel
+import com.piyushdoorwar.ahaarly.ui.auth.SignInScreen
 import com.piyushdoorwar.ahaarly.ui.dashboard.DashboardScreen
 import com.piyushdoorwar.ahaarly.ui.dashboard.DashboardViewModel
 import com.piyushdoorwar.ahaarly.ui.day.DayScreen
@@ -48,12 +55,14 @@ import com.piyushdoorwar.ahaarly.ui.settings.SettingsScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsViewModel
 import com.piyushdoorwar.ahaarly.ui.settings.UsageScreen
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyTheme
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val auth: AuthViewModel by viewModels()
     private val updates: UpdateViewModel by viewModels()
     private val day: DayViewModel by viewModels()
     private val settings: SettingsViewModel by viewModels()
@@ -80,6 +89,24 @@ class MainActivity : ComponentActivity() {
                     BackupRecoveryScreen(backupStartup == BackupStartup.FAILED, backup::recover)
                     return@AhaarlyTheme
                 }
+                val authState by auth.state.collectAsStateWithLifecycle()
+                when (val gate = authState) {
+                    AuthGateState.Loading -> {
+                        Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
+                        return@AhaarlyTheme
+                    }
+                    is AuthGateState.SignedOut -> {
+                        SignInScreen(
+                            busy = gate.busy,
+                            error = gate.error,
+                            onContinueWithGoogle = { auth.signInWithGoogle(this@MainActivity) },
+                            onOpenPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
+                        )
+                        return@AhaarlyTheme
+                    }
+                    is AuthGateState.SignedIn -> Unit
+                }
+                val signedIn = authState as AuthGateState.SignedIn
                 val nav = rememberNavController()
                 val preferences by settings.settings.collectAsStateWithLifecycle()
                 val healthAvailable = settings.gateway.availability() == HealthConnectGateway.Availability.AVAILABLE
@@ -90,12 +117,16 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(preferences?.nutritionPromptSeen) {
                     if (preferences?.nutritionPromptSeen == false) {
                         if (settings.offerNutritionPermission()) askForNutrition = true
-                        else if (healthAvailable) settings.markNutritionPromptSeen()
+                        else if (healthAvailable) {
+                            settings.markNutritionPromptSeen()
+                            auth.syncLocalProfile()
+                        }
                     }
                 }
                 val closeNutritionPrompt = {
                     askForNutrition = false
                     settings.markNutritionPromptSeen()
+                    auth.syncLocalProfile()
                 }
                 if (askForNutrition && healthAvailable) {
                     AlertDialog(onDismissRequest = closeNutritionPrompt, title = { Text("Connect nutrition") },
@@ -165,6 +196,9 @@ class MainActivity : ComponentActivity() {
                     composable("settings") {
                         SettingsScreen(
                             settings, updates,
+                            account = signedIn.account,
+                            signingOut = signedIn.signingOut,
+                            onSignOut = auth::signOut,
                             onBack = { nav.popBackStack() },
                             onAiSetup = { nav.navigate("ai_setup") },
                             onHealthConnect = { nav.navigate("health_connect") },
@@ -181,7 +215,12 @@ class MainActivity : ComponentActivity() {
                         HealthConnectScreen(settings, dashboard, { nav.popBackStack() }, ::startActivity)
                     }
                     composable("usage") { UsageScreen(settings) { nav.popBackStack() } }
-                    composable("profile") { ProfileScreen(settings) { nav.popBackStack() } }
+                    composable("profile") {
+                        ProfileScreen(settings, onBack = { nav.popBackStack() }, onSaved = {
+                            auth.syncLocalProfile()
+                            nav.popBackStack()
+                        })
+                    }
                     composable("backup") {
                         val chatAction by day.action.collectAsStateWithLifecycle()
                         val foodSession by foods.session.collectAsStateWithLifecycle()
@@ -200,6 +239,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        auth.onResume()
         updates.onResume()
         settings.refreshPermissions()
     }

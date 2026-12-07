@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.piyushdoorwar.ahaarly.core.auth.HydratedLocalProfile
+import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.core.dashboard.DailyTargets
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardPreferences
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
@@ -43,6 +45,8 @@ data class Settings(
     val dashboard: DashboardPreferences = DashboardPreferences(),
     val dashboardSources: Set<DashboardSource> = emptySet(),
     val hydrationSync: Boolean = false,
+    val account: SignedInAccount? = null,
+    val accountCheckedAt: Long? = null,
 ) {
     val chatModel get() = resolve(chatSelection, "sonnet", "claude-sonnet-5-5")
     val summaryModel get() = resolve(summarySelection, "haiku", "claude-haiku-5-5")
@@ -73,6 +77,8 @@ class SettingsStore(private val context: Context) {
     private val dashboard = stringPreferencesKey("dashboard_preferences")
     private val dashboardSources = stringSetPreferencesKey("dashboard_sources")
     private val hydrationSync = booleanPreferencesKey("hydration_sync")
+    private val signedInAccount = stringPreferencesKey("signed_in_account")
+    private val accountCheckedAt = longPreferencesKey("signed_in_checked_at")
 
     private fun readDashboard(value: String?) =
         value?.let { Json.decodeFromString<DashboardPreferences>(it) } ?: DashboardPreferences()
@@ -96,6 +102,10 @@ class SettingsStore(private val context: Context) {
             dashboard = readDashboard(it[dashboard]),
             dashboardSources = DashboardSource.entries.filter { source -> source.name in it[dashboardSources].orEmpty() }.toSet(),
             hydrationSync = it[hydrationSync] ?: false,
+            account = it[signedInAccount]?.let { saved ->
+                runCatching { Json.decodeFromString<SignedInAccount>(saved) }.getOrNull()
+            },
+            accountCheckedAt = it[accountCheckedAt],
         )
     }
 
@@ -170,5 +180,22 @@ class SettingsStore(private val context: Context) {
     suspend fun setShared(kind: HealthKind, on: Boolean) = context.settingsStore.edit {
         val current = it[shared].orEmpty()
         it[shared] = if (on) current + kind.key else current - kind.key
+    }
+
+    suspend fun saveAccount(account: SignedInAccount, checkedAtEpochMs: Long) = context.settingsStore.edit {
+        it[signedInAccount] = Json.encodeToString(account)
+        it[accountCheckedAt] = checkedAtEpochMs
+    }
+
+    suspend fun clearAccount() = context.settingsStore.edit {
+        it.remove(signedInAccount)
+        it.remove(accountCheckedAt)
+    }
+
+    suspend fun applyHydratedProfile(hydrated: HydratedLocalProfile) = context.settingsStore.edit {
+        it[profileName] = hydrated.profileName
+        it[aboutMe] = Json.encodeToString(hydrated.aboutMe)
+        it[dashboard] = Json.encodeToString(readDashboard(it[dashboard]).withTargets(today(), hydrated.targets))
+        if (hydrated.nutritionPromptSeen) it[nutritionPromptSeen] = true
     }
 }

@@ -53,7 +53,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ProfileScreen(vm: SettingsViewModel, onBack: () -> Unit) {
+fun ProfileScreen(vm: SettingsViewModel, onBack: () -> Unit, onSaved: () -> Unit = onBack) {
     val preferences by vm.settings.collectAsStateWithLifecycle()
     val action by vm.profileAction.collectAsStateWithLifecycle()
     val settings = preferences ?: return
@@ -138,7 +138,7 @@ fun ProfileScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 onClick = {
                     vm.saveProfile(name,
                         AboutMe(year, sex, goal, calories.trim().toIntOrNull(), protein.trim().toIntOrNull(), notes.trim()),
-                        fluids.trim().toIntOrNull(), steps.trim().toIntOrNull(), onBack)
+                        fluids.trim().toIntOrNull(), steps.trim().toIntOrNull(), onSaved)
                 },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !action.busy && !yearInvalid && !caloriesInvalid && !proteinInvalid && !fluidsInvalid && !stepsInvalid,
