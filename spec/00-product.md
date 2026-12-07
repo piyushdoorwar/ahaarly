@@ -35,7 +35,8 @@ live cloud sync (Drive holds backup copies only, P-11), localisation (UI is Engl
 
 ## Later (designed not to block)
 
-- Water logging as Health Connect hydration records (HC-L1).
+- Dashboard and drink logging, including Health Connect hydration records (HC-L1).
+  See draft [17 Dashboard and hydration](17-dashboard-and-hydration.md).
 - Publishing on Google Play (RL-14..RL-17, UP-09). v1 is distributed from the site
   (spec 12), but nothing in v1 may rule Play out.
 

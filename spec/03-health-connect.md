@@ -84,7 +84,7 @@ Status: Approved
 - HC-L1 Water: log drinks as Health Connect `HydrationRecord`s (`WRITE_HYDRATION`),
   shown as their own row in the review table (CF-11) and synced like food entries. Water
   is a separate record type, not a `NutritionRecord` nutrient, so it stays outside
-  `NutrientCatalog`. Needs its own spec section before it is built.
+  `NutrientCatalog`. The proposed behavior is in draft [17 Dashboard and hydration](17-dashboard-and-hydration.md).
 
 ## Acceptance (M1 spike)
 

@@ -6,7 +6,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| -- | None right now | -- | -- |
+| DH-Q1 | Should the dashboard also count drinks already logged in other Health Connect apps? | Count drinks logged in Ahaarly. Offer optional sync to Health Connect. | [17 Dashboard and hydration](17-dashboard-and-hydration.md) |
 
 ## Answered (2026-12-06)
 

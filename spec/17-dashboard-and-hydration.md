@@ -1,0 +1,163 @@
+# 17 Dashboard and hydration
+
+Status: Draft
+
+The Dashboard answers four questions at a glance. How much have I eaten? How much protein
+have I logged? How much have I had to drink? How much have I walked? It shows progress
+against my own targets today and how those same measures changed over the past seven days.
+
+## Screens and navigation
+
+- DH-01 Add **Dashboard** as a top-level item above **Food log** in the left chat menu.
+  Opening it closes the menu. Back returns to the same conversation and draft. The dashboard
+  opens on **Today** and follows the current food day even when opened from an older chat.
+- DH-02 **Today** shows four figures in three groups. **Nutrition** shows calories and protein
+  against their targets, plus logged carbs, fat and fiber. **Hydration** shows total fluids,
+  how much was plain water, and **Add drink**. **Activity** shows steps and their target.
+  Show the logged amount against the target, for example **1,450 / 2,000 mL**, and the
+  amount remaining below target. Show **Set target** if one is missing. Calories use neutral
+  language such as **150 kcal above target**. Protein, fluids and steps can show **Target
+  reached**. Values above target remain visible even when the progress bar is full.
+- DH-03 **Last 7 days** shows today and the previous six food days with the date range in
+  the header. Show seven daily bars per measure for calories, protein, fluids and steps.
+  Mark today's value **So far** and show the target for each day that has one. Selecting a
+  bar or its date shows the actual, target and difference, with **Open food log** for nutrition
+  and **View drinks** for fluids. Each chart has a readable list of dates and values for
+  TalkBack and large text. Missing data appears as a gap with a text label.
+- DH-04 Weekly insights use completed days with data. Show the mean and coverage together,
+  such as **6,820 steps per day across 4 of 6 completed days**. For protein, fluids and steps,
+  show how many completed days met the target out of the completed days with both data and a
+  target. With no eligible days, leave the count and mean unavailable as applicable. Today is
+  visible in the chart and excluded from those calculations until the food day ends. Nutrition
+  and hydration averages describe amounts logged. A day with a log can still be incomplete.
+- DH-05 Use the existing 04:00-to-04:00 local food day (DC-03) across all three groups. Group
+  locally logged entries by saved food date and query steps with that day's bounds in the
+  phone's current time zone, through the current time for today. Refresh the view after saves,
+  on return to the foreground, and when the food day or time zone changes. Navigating across
+  time zones preserves the saved dates of local entries.
+
+## Sources and targets
+
+| Measure | What counts | Target |
+|---|---|---|
+| Calories and protein | Confirmed Ahaarly Food log entries, including entries awaiting or retrying sync | Existing daily targets in **Profile** |
+| Carbs, fat and fiber | The same Food log entries. If any fiber values are unknown, label the subtotal as logged fiber. If all are unknown, show **No fiber values logged** | — |
+| Fluids | Confirmed Ahaarly drink volumes, including entries awaiting or retrying sync. Plain water is a subtotal | Optional daily fluid target in mL |
+| Steps | Health Connect's `StepsRecord.COUNT_TOTAL` for the food day | Optional daily step target |
+
+- DH-06 Local totals match the Food log and drink log. Discarded proposals and entries
+  pending deletion are excluded. Nutrition from other apps stays visible in the Food log's
+  separate Health Connect section (HC-14). The dashboard derives values on the device and
+  works without a Claude key. Show **No food logged** or **No drinks logged** on empty days and
+  preserve explicit zeros in saved entries.
+- DH-07 The Activity card offers **Connect steps** and opens the Health Connect permission
+  flow on demand. Settings > Health Connect has a dashboard step switch, off by default and
+  independent of the existing Claude sharing switch (HX-01). Both use the same Android
+  permission. Aggregate in the foreground using Health Connect's overlap handling for step
+  sources. Distinguish **Connect steps**, **Step access removed**, **No step data**,
+  **Health Connect unavailable**, and a retriable read error. A step read failure leaves the
+  nutrition and hydration data usable.
+  Dashboard reads send no data to Claude. [Android step tracking](https://developer.android.com/health-and-fitness/health-connect/features/steps) · [Health Connect aggregation](https://developer.android.com/health-and-fitness/health-connect/aggregate-data)
+- DH-08 Keep all four optional targets editable in **Profile** and link to them from the
+  dashboard. Start with the user's existing calorie and protein targets. Accept positive whole
+  numbers in each target's displayed unit and let the user clear a target. The targets for
+  fluids and steps stay local. The existing sharing behavior for calories and protein follows
+  HX-05.
+- DH-09 Track the food day a target was set, changed or cleared. A change applies to the current
+  food day and later days, with the last saved value applying if it changes twice that day.
+  Earlier dates keep the targets effective then. When upgrading, use current Profile targets
+  from the first day the dashboard is available and show older dates as **No target recorded**
+  if there is no target history. Profile and Dashboard use the same stored targets.
+
+## Logging drinks
+
+- DH-10 **Add drink** opens a sheet with **Water** preselected, a beverage selector, and
+  **250 mL**, **My bottle**, and **Custom amount**. The **My bottle** preset uses a single
+  user-set capacity and offers to set it on first use. The sheet allows a full or half bottle,
+  or entry of the amount actually drunk in mL. Show the label, volume and food date/time in
+  the sheet before **Save**. Today defaults to now. On an earlier day's drink detail, use that
+  day and ask for the time. A drink can be logged at or before the current time. Manual and
+  chat entries require a finite volume above zero and within Health Connect's 100 L per-record
+  limit. Flag out-of-range values in the review. [Health Connect hydration volume range](https://developer.android.com/reference/android/health/connect/datatypes/HydrationRecord.Builder)
+- DH-11 The hydration total counts the consumed volume of plain water and explicitly logged
+  nonalcoholic drinks, including black coffee and unsweetened tea. Alcohol and moisture in
+  foods such as fruit or soup are outside this total. A 500 mL water bottle plus 200 mL black
+  coffee gives **700 mL fluids**, of which **500 mL** is plain water. Use the actual portion
+  consumed. Changing the saved bottle size affects future entries.
+- DH-12 Chat can propose a hydration-only row for **I had 200 mL black coffee** or **I
+  finished my bottle**. The app resolves **my bottle** against the preset. If the bottle
+  or amount is unclear, ask for the capacity and amount consumed, or accept a clearly
+  identified capacity from the current context and an explicit consumed portion. A bare
+  **coffee** or **bottle** without a known consumed amount does not create a volume. Preserve
+  the existing food-day rules for **yesterday** and for retrying the same turn (spec 14).
+  The review shows the drink, consumed volume and date/time before anything is logged.
+- DH-13 A drink with nutrition to log, such as a milk coffee, can have a nutrition row and a
+  linked hydration row in the same review. Save the pair in one local transaction. The
+  nutrition row contributes nutrients and the hydration row contributes volume once. Record
+  black coffee and water as hydration-only by default. When the drink is already logged,
+  connect the hydration row to the explicitly identified Food log entry instead of creating a
+  second food entry. Never create hydration entries by scanning old food or chat logs.
+- DH-14 **View drinks** lists a selected day's drinks by time and lets the user edit or delete
+  them. A linked drink represents one event. Edits to its date or time affect both parts. Edits
+  to a food serving expressed in volume update the linked fluid volume in the review. For
+  servings with no volume conversion, keep the reviewed amount editable. Deleting the food
+  entry reviews and removes the linked hydration entry too. Removing just the linked fluid
+  volume leaves the food entry. A repeated save or retry of one approved operation keeps the
+  same identifiers and contributes one volume to the total.
+
+## Storage, sync and privacy
+
+- DH-15 Persist each drink with a stable ID, saved food date, consumed instant and offset,
+  label, category, volume in mL, optional link to a food entry, and sync state. Allow at most
+  one hydration entry per linked food entry. Preserve the last reviewed volume as entered,
+  independent of the bottle preset. Back up local drinks, the bottle size and target history
+  through spec 09. Older backups restore with no drink history and unset step and fluid
+  targets. Apply the same migration rule as DH-09 to any restored calorie and protein targets
+  with no dated history. Restore makes no Health Connect writes.
+- DH-16 **Sync hydration to Health Connect** is off until enabled in Settings > Health Connect.
+  Request `WRITE_HYDRATION` at that point. The review shows the volume and time approved
+  for sync if enabled. Map each approved drink to one `HydrationRecord` using the consumed
+  time as the start of a short, positive interval and the stable drink ID as the client record
+  ID. Increment the version for edits and retry failures without creating a duplicate record.
+  Save locally when Health Connect is unavailable or permission is denied. Show the sync
+  status and allow a foreground retry of reviewed writes and deletions. Enabling sync offers a
+  reviewed **Sync existing drinks** action. Turning it off pauses writes and removals. Local
+  edits or deletes of previously synced drinks show that the Health Connect copy still needs
+  updating, and retain enough state to retry after sync is reenabled. Health Connect reads
+  for external hydration are outside this draft ([DH-Q1](open-questions.md)). Update the privacy screen to cover
+  these controls. [Android HydrationRecord](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/HydrationRecord) · [Writing data to Health Connect](https://developer.android.com/health-and-fitness/health-connect/write-data)
+
+## Acceptance
+
+- For DH-01 to DH-03, open Dashboard from a historical chat with an unsent draft. Check it shows
+  today's totals, then select a previous day in Last 7 days and open that day's Food log or
+  drinks. Navigate back and check the chat and draft are still there. Check that large text and
+  TalkBack expose the date, value, target and missing-data state for each chart point.
+- For DH-04 to DH-06 *(test)*, log 500 mL water and 200 mL black coffee at 03:59, another drink at
+  04:00, and a zero-calorie food entry. Verify day assignment and distinguish a measured zero,
+  an empty day, a partial day, pending deletion, and a local save awaiting sync. Verify the
+  seven dates, the completed-day denominator and the goal achievement count with gaps.
+- For DH-07, grant dashboard step access without turning on Claude sharing. Read steps with two
+  overlapping sources and verify the result matches the Health Connect aggregate. Revoke the
+  permission, test a read error, and verify local logs remain usable.
+- For DH-08 to DH-09 *(test)*, set a new target today, change it twice, and clear it the following
+  day. Check that older dates keep their target or show that none was recorded.
+- For DH-10 to DH-14 *(test)*, verify full and half bottle amounts, coffee with and without a known
+  volume, and one mixed drink with both rows. Cancel before save, then save and retry. Edit the
+  mixed drink's time and amount, delete both parts through the Food log, and verify totals and
+  records agree after each step.
+- For DH-15 to DH-16 *(test)*, restore an older backup and a backup with drinks and goals. Verify
+  restore leaves Health Connect alone. Retry after a denied or failed write, then edit and
+  delete the same drink and check Health Connect has one version and then no record. Exercise a
+  partial sync failure on a mixed drink and verify local totals stay accurate.
+
+## Development sequence after approval
+
+1. Add dated targets and the Dashboard Today and Last 7 days views using local food and
+   Health Connect steps.
+2. Add drink storage, manual logging with the bottle preset, and hydration totals.
+3. Extend the chat review for drink proposals and linked food entries. Add hydration sync
+   and verify backup, restore and retry before release.
+
+Exercise minutes, active calories, weight trends and other health measures can be considered
+after these daily measures are in use.
