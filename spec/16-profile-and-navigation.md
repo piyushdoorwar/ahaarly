@@ -1,6 +1,6 @@
 # 16 Profile and navigation
 
-Status: Approved
+Status: Built
 
 A small profile (name and photo) sits at the bottom of the chat menu, next to the way into
 Settings. The chat header keeps only what I use while logging. These requirements govern
