@@ -16,8 +16,11 @@ Status: Approved
 - Verify About shows the update status and offers the manual check and automatic-check
   switch described in [spec 12](12-site-and-updates.md#in-app-update-check) (UP-01, UP-03,
   UP-07).
-- On gesture navigation, swipe inward and release from the left edge in Settings and
-  AI setup. Check that the page slides left at full size, the previous page is revealed,
+- Open **Health Connect** from Settings. Check nutrition permissions, Dashboard reads, drink
+  sync, and Claude access on that page. Change a permission, return from Android, and check
+  the updated state. Verify that Usage and Privacy Policy open directly from Settings.
+- On gesture navigation, swipe inward and release from the left edge in Settings, AI setup,
+  and Health Connect. Check that the page slides left at full size, the previous page is revealed,
   and a cancelled swipe restores the current page. Check that the header Back button
   still returns to the same destination.
 
@@ -28,10 +31,14 @@ Status: Approved
   a key is saved. Photo retention stays in Settings.
 - ST-12 Settings opens from the gear in the chat menu's footer (PR-04), not from the chat
   header. About me moved to the Profile page (PR-08).
-- ST-13 System back from Settings or AI setup follows the horizontal gesture. The
+- ST-13 System back from Settings, AI setup, or Health Connect follows the horizontal gesture. The
   current page slides left at full size to reveal the previous page. Releasing a
   completed gesture returns to that page. Cancelling it restores the current page.
   The header Back button also returns to the previous page.
+- ST-14 Settings opens a dedicated **Health Connect** page for nutrition permissions, Dashboard
+  reads, drink sync, and Claude access. Show the current permission and switch states and
+  let users reconnect a paused Dashboard source on that page. Keep Usage and Privacy Policy
+  directly accessible from Settings.
 
 ## API key
 
@@ -82,5 +89,5 @@ Status: Approved
 
 ## Other settings screens
 
-Links from Settings: My foods (spec 08), Backup (spec 09), Usage (spec 10),
-Health Connect permissions (spec 03), Privacy, About (version, licence, source link).
+Settings links to Backup (spec 09), Usage (spec 10), Health Connect (spec 03), and Privacy
+Policy. About shows the version and links to the source code and licence.
