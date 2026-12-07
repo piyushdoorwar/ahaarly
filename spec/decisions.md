@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-07 Release scope and local account ownership
+
+- Keep Claude API calls on the phone using the user's Anthropic key. Hosted AI waits
+  until payments are available.
+- The first verified account claims an installation's local data. Keeping the
+  owner ID across sign-out prevents a different account from reading the local
+  library or receiving its profile. The existing manual backup flow can still
+  restore a file the user explicitly selects.
+
 ## 2026-12-07 Mandatory Google sign-in and basic user profile in PostgreSQL (spec 19)
 
 - **Require a verified Google account for app access and all app APIs (including

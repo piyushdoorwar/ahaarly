@@ -83,3 +83,12 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   `site/privacy/index.html`, and `PrivacyActivity`) in the pre-push / DNS-cutover
   checklist (`PB-09`) so all account and backend disclosures ship together before
   anything is pushed or cut over.
+
+- GA-08 The first verified Google account that signs in claims this installation's
+  local data, including data created before sign-in was required. Store its Ahaarly
+  user ID separately from the bearer session and signed-in account cache. Signing
+  out, revocation, expiry, and backup restore preserve this association. A different
+  account cannot unlock the local data, receive its profile preferences, or enable a
+  backup for this installation. Show a message asking the user to sign in with the
+  original account. Reinstalling or clearing app storage starts with a new local
+  library. An explicitly selected manual backup can be restored as before. *(test)*

@@ -41,7 +41,7 @@ Google Drive backup ([spec 09](09-backup.md)).
 
 Storing chat threads, meal logs, or photos in PostgreSQL (they stay on-device and back up to
 Google Drive, P-11), routing Claude API requests through the Ahaarly backend (Claude calls go
-directly from the device with the user's own API key, [spec 06](06-claude.md)), widgets,
+directly from the device with the user's own API key, [spec 06](06-claude.md)). Hosted AI is deferred until payments are available. Also out of scope are widgets,
 push notifications, live multi-device sync, localisation (UI is English only).
 
 ## Later (designed not to block)
