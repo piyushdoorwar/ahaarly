@@ -101,7 +101,8 @@ internal fun BarcodeLookup(
         GmsBarcodeScanning.getClient(context, options).startScan()
             .addOnSuccessListener { result ->
                 input = result.rawValue.orEmpty()
-                request = canonicalBarcode(input)
+                val isRetailFormat = result.format != Barcode.FORMAT_ITF || input.length == 14
+                request = if (isRetailFormat) canonicalBarcode(input) else null
                 if (request == null) error = "Couldn't read a valid retail barcode. Type the number below."
             }
             .addOnFailureListener { error = "The scanner is unavailable. Type the number below." }
