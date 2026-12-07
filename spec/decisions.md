@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-07 Mandatory Google sign-in and basic user profile in PostgreSQL (spec 19)
+
+- **Require a verified Google account for app access and all app APIs (including
+  barcode lookup).** Why: anonymous API endpoints invite bot traffic and prevent
+  knowing who uses the app. Requiring Sign in with Google on launch and bearer
+  sessions on `/api/v1/*` blocks anonymous scraping while keeping `/`, `/latest.json`,
+  `/downloads/*`, and `/api/health` public for distribution and health checks.
+- **Verify Google ID tokens directly against Google's JWKS; issue SHA-256-hashed
+  90-day Ahaarly session tokens.** Why: Google ID tokens expire after one hour and
+  need no client secret to verify via RS256 JWKS. Issuing an opaque 256-bit bearer
+  token (stored hashed in `user_sessions` and Tink-encrypted on Android) keeps users
+  signed in long-term, works offline after sign-in, and allows instant server-side
+  session revocation or account disabling.
+- **Store basic profile and seen-onboarding notices in PostgreSQL; keep chats, food
+  logs, and photos on-device.** Why: storing basic user identity, preferences, and
+  which onboarding notices were already shown lets returning installs pick up cleanly
+  at negligible database cost, while leaving large chat/photo backups to Google Drive
+  in a later round.
+
 ## 2026-12-07 Packaged food backend, same-domain origin, and cutover plan (spec 18)
 
 - **Public product catalog in PostgreSQL behind .NET 10 Minimal APIs (REPR).** Why:

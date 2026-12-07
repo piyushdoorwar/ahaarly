@@ -1,0 +1,83 @@
+# 19 Google sign-in and user accounts
+
+Status: Approved
+
+Ahaarly requires a verified Google account before entering the app or calling
+application APIs. PostgreSQL stores basic user account details, onboarding state,
+and hashed session tokens so returning installs recover their basic profile and
+we know who uses Ahaarly without storing chats, meal logs, or photos on the server.
+
+## Backend authentication and user records
+
+- GA-01 Configure the Google Web OAuth 2.0 Client ID in `GoogleAuth:WebClientId`
+  (no client secret in the repository or mobile app). Android OAuth clients are
+  registered in Google Cloud for the release and debug signing certificates of
+  `com.piyushdoorwar.ahaarly`. `POST /api/v1/auth/google` accepts `{"idToken":"..."}`
+  with per-IP rate limiting (`429`). Verify the RS256 Google ID token against
+  Google's OIDC JWKS (`https://www.googleapis.com/oauth2/v3/certs`), requiring a
+  valid signature, `iss` (`https://accounts.google.com` or `accounts.google.com`),
+  `aud` matching `GoogleAuth:WebClientId`, lifetime within a one-minute clock skew,
+  non-empty `sub` and `email`, and `email_verified == true`. Invalid or unverified
+  tokens return `401`; disabled users return `403`; malformed requests return `400`.
+  Never log ID tokens, session tokens, or request/response bodies. *(test)*
+- GA-02 Store user accounts and sessions in PostgreSQL via EF Core migrations:
+  - `users`: `Id`, unique `GoogleSub`, `Email`, `DisplayName`, `PictureUrl`,
+    `ProfileJson` (optional basic profile preferences: birth year, sex, goal,
+    daily calorie/protein/fluid/step targets, and diet notes up to 500 characters),
+    `SeenNoticesJson` (string keys recording onboarding or prompts already shown to
+    the user), `SignInCount`, `CreatedAt`, `LastSeenAt`, and `DisabledAt`.
+  - `user_sessions`: `Id`, `UserId`, unique `TokenHash` (SHA-256 hex digest of a
+    256-bit cryptographic bearer token; raw session tokens are never persisted in
+    PostgreSQL), `CreatedAt`, `LastSeenAt`, `ExpiresAt` (90-day sliding window,
+    extended when fewer than 60 days remain), and `RevokedAt`.
+  First sign-in creates the `users` row and returns `isNewUser: true`; returning
+  sign-ins increment `SignInCount`, update `Email` and `LastSeenAt`, preserve any
+  saved `DisplayName` and `ProfileJson`, and return `isNewUser: false` with the
+  stored profile and `seenNotices`. *(test)*
+- GA-03 Authenticated endpoints accept `Authorization: Bearer <session_token>`.
+  Missing, unknown, expired, or revoked tokens return `401`; disabled accounts
+  return `403`.
+  - `GET /api/v1/me` returns the signed-in user (`id`, `email`, `displayName`,
+    `pictureUrl`, `profile`, `seenNotices`, `createdAt`, `lastSeenAt`) and updates
+    `LastSeenAt`.
+  - `PUT /api/v1/me/profile` validates and updates `displayName`, basic `profile`
+    fields, and merged `seenNotices` keys (at most 64 keys of 1..64 ASCII characters),
+    returning the updated user summary. Invalid input returns `400`.
+  - `POST /api/v1/auth/logout` revokes the current session (`RevokedAt`) and
+    returns `204`. *(test)*
+- GA-04 No application API endpoint allows anonymous access: `GET /api/v1/products/{barcode}`
+  requires a valid `Authorization: Bearer <session_token>` (`401` when missing or
+  revoked, `403` when disabled). Only the public website, release manifests, signed
+  APK downloads, and `GET /api/health` remain unauthenticated. `/admin` (protected
+  by Cloudflare Access) includes aggregate counts (`totalUsers`,
+  `activeUsersLast30Days`, `activeSessions`) without returning personal emails or
+  tokens. *(test)*
+
+## Android mandatory sign-in and session persistence
+
+- GA-05 Gate `MainActivity` behind a signed-in Ahaarly session. When signed out,
+  show a dedicated **Sign in to Ahaarly** screen using `ui/theme` tokens, with the
+  app mark, a concise note that a verified Google account is required, a primary
+  **Continue with Google** button, and a **Privacy Policy** link. Use Jetpack
+  Credential Manager (`androidx.credentials` + `googleid`) with `serverClientId`
+  set to the Web OAuth Client ID, exchange the Google ID token at
+  `https://ahaarly.piyushdoorwar.com/api/v1/auth/google` (strict HTTPS host check),
+  and encrypt the returned session token with Tink AEAD backed by Android Keystore
+  (`SessionStore`). Never include the session token or ID token in logs, URLs, or
+  backups (`BK-03`). *(test)*
+- GA-06 Keep the user signed in across app restarts and temporary offline periods
+  so local chat, food/drink logging, and Health Connect sync continue offline once
+  authenticated. Hydrate blank local `profileName`, `AboutMe` / daily targets, and
+  seen onboarding flags (`nutritionPromptSeen`) from the returned account state on
+  sign-in, and sync local Profile edits and newly seen onboarding flags to
+  `PUT /api/v1/me/profile` in the background when online. Refresh `GET /api/v1/me`
+  on foreground resume at most once every six hours; transient network failures
+  preserve the local session, while an authoritative `401` or `403` clears the
+  session token and returns to the sign-in screen without deleting local logs.
+  Show the signed-in Google account and a confirmed **Sign out** action in Settings
+  that calls `POST /api/v1/auth/logout` (best-effort offline) and clears the local
+  session. *(test)*
+- GA-07 Hold the privacy policy and website copy updates (`RL-16`,
+  `site/privacy/index.html`, and `PrivacyActivity`) in the pre-push / DNS-cutover
+  checklist (`PB-09`) so all account and backend disclosures ship together before
+  anything is pushed or cut over.

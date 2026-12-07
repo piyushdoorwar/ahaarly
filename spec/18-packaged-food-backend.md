@@ -4,15 +4,18 @@ Status: Approved
 
 ## Product lookup
 
-- PB-01 The beta exposes `GET /api/v1/products/{barcode}` to everyone. It accepts a
-  valid GTIN-8, GTIN-12, GTIN-13 or GTIN-14, using the check digit and a canonical
+- PB-01 `GET /api/v1/products/{barcode}` requires a valid signed-in Ahaarly
+  session (`Authorization: Bearer <token>`, [spec 19](19-google-auth.md); `401`
+  when unauthenticated or revoked, `403` when disabled). It accepts a valid
+  GTIN-8, GTIN-12, GTIN-13 or GTIN-14, using the check digit and a canonical
   14-digit text key that preserves leading zeroes. Invalid input returns `400`.
   An authoritative upstream miss returns `404`. Unavailable data returns `503`
   when there is no saved product. Rate-limited clients receive `429`. *(test)*
 - PB-02 The response includes available product identity, quantity, ingredients,
   per-100-unit nutrients, source attribution, last successful check, and stale status.
-  Unknown values stay absent. Products are fetched without an AI call. The catalog
-  contains public product data and does not store meal history or identities. *(test)*
+  Unknown values stay absent. Products are fetched without an AI call. The product
+  catalog table contains public product data and does not store meal history; user
+  accounts and sessions follow [spec 19](19-google-auth.md). *(test)*
 - PB-03 Store the normalized public product data in PostgreSQL. Recheck a product on
   the next request once 30 days have passed. A refresh failure preserves the last
   successful record and backs off for 30 minutes. Cache upstream misses for six
@@ -21,8 +24,9 @@ Status: Approved
   Open Food Facts receives the product code and Ahaarly User-Agent. *(test)*
 - PB-04 A public health endpoint returns service readiness, including database access,
   without returning configuration. The admin surface is read-only and protected by
-  Cloudflare Access. It reports aggregate lookup outcomes and recent request latency.
-  App sign-in and Android barcode capture are separate product changes. *(test)*
+  Cloudflare Access. It reports aggregate lookup outcomes, recent request latency,
+  and aggregate user and session counts ([spec 19](19-google-auth.md)). Android
+  barcode capture is a separate product change. *(test)*
 
 ## Code and deployment
 
