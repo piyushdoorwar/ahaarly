@@ -73,6 +73,13 @@ class UpdateCoreTest {
         assertFalse(UpdateUrls.isAllowedManifestUrl("https://evil.example/latest.json"))
         assertTrue(UpdateUrls.isAllowedApkUrl("https://github.com/piyushdoorwar/ahaarly/releases/download/v1.0.0/a.apk"))
         assertTrue(UpdateUrls.isAllowedApkUrl("https://release-assets.githubusercontent.com/x?sig=1"))
+        assertTrue(UpdateUrls.isAllowedApkUrl("https://ahaarly.piyushdoorwar.com/downloads/ahaarly-1.0.0.apk"))
+        assertTrue(UpdateUrls.isAllowedApkUrl("https://ahaarly.piyushdoorwar.com/downloads/ahaarly-0.12.34.apk"))
+        assertFalse(UpdateUrls.isAllowedApkUrl("http://ahaarly.piyushdoorwar.com/downloads/ahaarly-1.0.0.apk"))
+        assertFalse(UpdateUrls.isAllowedApkUrl("https://ahaarly.piyushdoorwar.com/latest.json"))
+        assertFalse(UpdateUrls.isAllowedApkUrl("https://ahaarly.piyushdoorwar.com/downloads/../other.apk"))
+        assertFalse(UpdateUrls.isAllowedApkUrl("https://ahaarly.piyushdoorwar.com/downloads/%2e%2e/ahaarly-1.0.0.apk"))
+        assertFalse(UpdateUrls.isAllowedApkUrl("https://ahaarly.piyushdoorwar.com/downloads/ahaarly-1.0.0-rc1.apk"))
         assertFalse(UpdateUrls.isAllowedApkUrl("https://github.com.evil.example/a.apk"))
         assertFalse(UpdateUrls.isAllowedApkUrl("https://user@github.com/a.apk"))
         assertFalse(UpdateUrls.isAllowedApkUrl("not a url"))
@@ -85,6 +92,10 @@ class UpdateCoreTest {
         r!!
         assertEquals(AppVersion(0, 0, 2), r.appVersion)
         assertEquals(sha, r.apkSha256)
+        assertNotNull(
+            "PB-09 transition manifest accepts first-party download URL",
+            LatestRelease.parse(manifest(url = "https://ahaarly.piyushdoorwar.com/downloads/ahaarly-0.0.2.apk")),
+        )
     }
 
     @Test fun `SU-05 empty or invalid manifests are rejected`() {

@@ -16,7 +16,14 @@ object UpdateUrls {
     fun isAllowedManifestUrl(url: String): Boolean = httpsHost(url) in manifestHosts
 
     /** Checked for the APK URL and again for every redirect hop. */
-    fun isAllowedApkUrl(url: String): Boolean = httpsHost(url) in apkHosts
+    fun isAllowedApkUrl(url: String): Boolean {
+        if (httpsHost(url) in apkHosts) return true
+        if (httpsHost(url) !in manifestHosts) return false
+        val path = URI(url).rawPath ?: return false
+        return firstPartyApk.matches(path)
+    }
+
+    private val firstPartyApk = Regex("/downloads/ahaarly-[0-9]+\\.[0-9]+\\.[0-9]+\\.apk")
 
     private fun httpsHost(url: String): String? = runCatching {
         val uri = URI(url)
