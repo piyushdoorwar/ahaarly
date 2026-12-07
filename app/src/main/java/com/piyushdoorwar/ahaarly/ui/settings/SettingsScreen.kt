@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.shape.CircleShape
@@ -359,7 +360,8 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 @Composable
 internal fun SettingsPage(title: String, onBack: () -> Unit, items: LazyListScope.() -> Unit) {
     val colors = LocalAhaarlyColors.current
-    Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
