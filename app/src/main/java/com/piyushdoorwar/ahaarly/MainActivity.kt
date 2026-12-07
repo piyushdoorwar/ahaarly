@@ -118,15 +118,13 @@ class MainActivity : ComponentActivity() {
                     if (preferences?.nutritionPromptSeen == false) {
                         if (settings.offerNutritionPermission()) askForNutrition = true
                         else if (healthAvailable) {
-                            settings.markNutritionPromptSeen()
-                            auth.syncLocalProfile()
+                            settings.markNutritionPromptSeen(auth::syncLocalProfile)
                         }
                     }
                 }
                 val closeNutritionPrompt = {
                     askForNutrition = false
-                    settings.markNutritionPromptSeen()
-                    auth.syncLocalProfile()
+                    settings.markNutritionPromptSeen(auth::syncLocalProfile)
                 }
                 if (askForNutrition && healthAvailable) {
                     AlertDialog(onDismissRequest = closeNutritionPrompt, title = { Text("Connect nutrition") },
@@ -236,6 +234,7 @@ class MainActivity : ComponentActivity() {
                         BackupScreen(backup, signedIn.account, { nav.popBackStack() },
                             canRestore = !chatAction.busy && !foodSession.action.busy && !profileAction.busy) {
                             day.resetAfterRestore()
+                            auth.syncLocalProfile()
                             foods.end()
                             nav.popBackStack("day", inclusive = false)
                         }

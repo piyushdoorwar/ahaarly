@@ -61,8 +61,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         false
     }
 
-    fun markNutritionPromptSeen() {
-        viewModelScope.launch { container.settings.markNutritionPromptSeen() }
+    fun markNutritionPromptSeen(onSaved: () -> Unit) {
+        viewModelScope.launch {
+            container.settings.markNutritionPromptSeen()
+            onSaved()
+        }
     }
 
     fun saveKey(text: String) = runKeyAction {

@@ -37,6 +37,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     val state = _state.asStateFlow()
     private var refreshing = false
     private val sessionChanges = Mutex()
+    private val profileSync = Mutex()
 
     init {
         viewModelScope.launch {
@@ -68,6 +69,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
         _state.value = AuthGateState.SignedIn(cachedAccount)
         refreshIfDue()
+        pushPendingProfile()
     }
 
     fun signInWithGoogle(activityContext: Context) {
@@ -95,9 +97,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             container.sessions.save(result.sessionToken)
             val now = System.currentTimeMillis()
             container.settings.saveAccount(account, now)
-            val hadLocalEdits = hydrateLocalSettings(result.user)
+            if (hydrateLocalSettings(result.user)) container.settings.queueProfileSync()
             _state.value = AuthGateState.SignedIn(account)
-            if (hadLocalEdits) syncLocalProfile()
+            syncLocalProfile()
         } catch (e: CancellationException) {
             throw e
         } catch (e: BackendAuthClient.AuthHttpException) {
@@ -115,7 +117,10 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onResume() {
         if (_state.value is AuthGateState.SignedIn) {
-            viewModelScope.launch { refreshIfDue() }
+            viewModelScope.launch {
+                refreshIfDue()
+                pushPendingProfile()
+            }
         }
     }
 
@@ -151,40 +156,44 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     fun syncLocalProfile() {
         if (_state.value !is AuthGateState.SignedIn) return
-        viewModelScope.launch {
-            val token = runCatching { container.sessions.useSaved() }.getOrNull() ?: return@launch
-            val prefs = container.settings.values.first()
-            val today = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
-            val targets = prefs.dashboard.targetsOn(today)
-            val notices = buildSet {
-                prefs.account?.seenNotices?.let(::addAll)
-                if (prefs.nutritionPromptSeen) add(AuthConfig.NOTICE_NUTRITION_PROMPT)
+        viewModelScope.launch { pushPendingProfile() }
+    }
+
+    private suspend fun pushPendingProfile() = profileSync.withLock {
+        if (_state.value !is AuthGateState.SignedIn) return@withLock
+        val token = runCatching { container.sessions.useSaved() }.getOrNull() ?: return@withLock
+        val prefs = container.settings.values.first()
+        val version = prefs.profileSyncVersion ?: return@withLock
+        val today = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
+        val targets = prefs.dashboard.targetsOn(today)
+        val notices = buildSet {
+            prefs.account?.seenNotices?.let(::addAll)
+            if (prefs.nutritionPromptSeen) add(AuthConfig.NOTICE_NUTRITION_PROMPT)
+        }
+        val payload = AuthPolicy.toUpdatePayload(
+            profileName = prefs.profileName,
+            aboutMe = prefs.aboutMe,
+            fluidsTarget = targets.fluids,
+            stepsTarget = targets.steps,
+            seenNotices = notices,
+        )
+        try {
+            val remote = container.authClient.updateProfile(token, payload)
+            sessionChanges.withLock update@{
+                val current = matchingSession(token) ?: return@update
+                val updated = SignedInAccount.from(remote)
+                if (updated.id != current.account.id) return@update
+                container.settings.saveAccount(updated, System.currentTimeMillis(), syncedProfile = version)
+                _state.value = current.copy(account = updated)
             }
-            val payload = AuthPolicy.toUpdatePayload(
-                profileName = prefs.profileName,
-                aboutMe = prefs.aboutMe,
-                fluidsTarget = targets.fluids,
-                stepsTarget = targets.steps,
-                seenNotices = notices,
-            )
-            try {
-                val remote = container.authClient.updateProfile(token, payload)
-                sessionChanges.withLock {
-                    val current = matchingSession(token) ?: return@withLock
-                    val updated = SignedInAccount.from(remote)
-                    if (updated.id != current.account.id) return@withLock
-                    container.settings.saveAccount(updated, System.currentTimeMillis())
-                    _state.value = current.copy(account = updated)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: BackendAuthClient.AuthHttpException) {
-                if (AuthPolicy.isAuthoritativeSignOutStatus(e.statusCode)) {
-                    rejectSession(e.statusCode, token)
-                }
-            } catch (_: Exception) {
-                // Will re-sync on the next online profile save or refresh.
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: BackendAuthClient.AuthHttpException) {
+            if (AuthPolicy.isAuthoritativeSignOutStatus(e.statusCode)) {
+                rejectSession(e.statusCode, token)
             }
+        } catch (_: Exception) {
+            // Will re-sync on the next online profile save or refresh.
         }
     }
 
@@ -223,6 +232,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun hydrateLocalSettings(remote: RemoteUserSummary): Boolean {
         val prefs = container.settings.values.first()
+        if (prefs.profileSyncVersion != null) return true
         val today = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())
         val local = HydratedLocalProfile(
             profileName = prefs.profileName,

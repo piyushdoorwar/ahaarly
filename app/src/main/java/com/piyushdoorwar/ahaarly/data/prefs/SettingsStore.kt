@@ -16,6 +16,7 @@ import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import java.time.Instant
 import java.time.ZoneId
+import java.util.UUID
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.data.backup.BackupPreferences
@@ -48,6 +49,7 @@ data class Settings(
     val hydrationSync: Boolean = false,
     val account: SignedInAccount? = null,
     val accountCheckedAt: Long? = null,
+    val profileSyncVersion: String? = null,
 ) {
     val chatModel get() = resolve(chatSelection, "sonnet", "claude-sonnet-5-5")
     val summaryModel get() = resolve(summarySelection, "haiku", "claude-haiku-5-5")
@@ -81,6 +83,7 @@ class SettingsStore(private val context: Context) {
     private val localOwner = stringPreferencesKey("verified_local_owner")
     private val signedInAccount = stringPreferencesKey("signed_in_account")
     private val accountCheckedAt = longPreferencesKey("signed_in_checked_at")
+    private val profileSyncVersion = stringPreferencesKey("pending_profile_sync")
 
     private fun readDashboard(value: String?) =
         value?.let { Json.decodeFromString<DashboardPreferences>(it) } ?: DashboardPreferences()
@@ -108,6 +111,7 @@ class SettingsStore(private val context: Context) {
                 runCatching { Json.decodeFromString<SignedInAccount>(saved) }.getOrNull()
             },
             accountCheckedAt = it[accountCheckedAt],
+            profileSyncVersion = it[profileSyncVersion],
         )
     }
 
@@ -129,7 +133,16 @@ class SettingsStore(private val context: Context) {
     suspend fun setEffort(value: String) = context.settingsStore.edit { it[effort] = value }
     suspend fun setPhotoDays(value: Int) = context.settingsStore.edit { it[photoDays] = value }
     suspend fun setOlderHistory(on: Boolean) = context.settingsStore.edit { it[history] = on }
-    suspend fun markNutritionPromptSeen() = context.settingsStore.edit { it[nutritionPromptSeen] = true }
+    suspend fun markNutritionPromptSeen() = context.settingsStore.edit {
+        if (it[nutritionPromptSeen] != true) {
+            it[nutritionPromptSeen] = true
+            it[profileSyncVersion] = UUID.randomUUID().toString()
+        }
+    }
+
+    suspend fun queueProfileSync() = context.settingsStore.edit {
+        if (it[profileSyncVersion] == null) it[profileSyncVersion] = UUID.randomUUID().toString()
+    }
     suspend fun initializeDashboard() = context.settingsStore.edit {
         if (it[dashboard] == null) {
             val about = it[aboutMe]?.let { stored -> Json.decodeFromString<AboutMe>(stored) } ?: AboutMe()
@@ -155,6 +168,7 @@ class SettingsStore(private val context: Context) {
         it[dashboard] = Json.encodeToString(readDashboard(it[dashboard]).withTargets(today(), targets))
         it[profileName] = name
         it[aboutMe] = Json.encodeToString(about)
+        it[profileSyncVersion] = UUID.randomUUID().toString()
     }
 
     suspend fun setProfilePhoto(filename: String?): String? {
@@ -174,6 +188,7 @@ class SettingsStore(private val context: Context) {
             it[photoDays] = value.photoDays
             it[profileName] = profile.name
             it[aboutMe] = Json.encodeToString(profile.about_me)
+            it[profileSyncVersion] = UUID.randomUUID().toString()
             it[dashboard] = Json.encodeToString(value.dashboard ?: DashboardPreferences().withTargets(
                 today(), DailyTargets(profile.about_me.calorieTarget, profile.about_me.proteinTarget),
             ))
@@ -188,10 +203,12 @@ class SettingsStore(private val context: Context) {
         if (AuthPolicy.canUseLocalLibrary(prefs[localOwner], verifiedId)) prefs[localOwner] = verifiedId
     }[localOwner] == verifiedId
 
-    suspend fun saveAccount(account: SignedInAccount, checkedAtEpochMs: Long) = context.settingsStore.edit {
-        it[signedInAccount] = Json.encodeToString(account)
-        it[accountCheckedAt] = checkedAtEpochMs
-    }
+    suspend fun saveAccount(account: SignedInAccount, checkedAtEpochMs: Long, syncedProfile: String? = null) =
+        context.settingsStore.edit {
+            it[signedInAccount] = Json.encodeToString(account)
+            it[accountCheckedAt] = checkedAtEpochMs
+            if (syncedProfile != null && it[profileSyncVersion] == syncedProfile) it.remove(profileSyncVersion)
+        }
 
     suspend fun clearAccount() = context.settingsStore.edit {
         it.remove(signedInAccount)
