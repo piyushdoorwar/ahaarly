@@ -86,12 +86,15 @@ fun DayScreen(
     vm: DayViewModel,
     updates: UpdateViewModel,
     openSettings: () -> Unit,
+    openProfile: () -> Unit,
     openAiSetup: () -> Unit,
     openFoods: () -> Unit,
     openFoodLog: () -> Unit,
     openIntent: (Intent) -> Unit,
     retentionDays: Int,
     needsApiKey: Boolean,
+    profileName: String,
+    profilePhoto: java.io.File?,
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
@@ -132,11 +135,12 @@ fun DayScreen(
 
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
         ModalDrawerSheet(drawerState = drawer) {
-            ChatMenu(vm, close = { scope.launch { drawer.close() } }, openFoodLog = openFoodLog)
+            ChatMenu(vm, close = { scope.launch { drawer.close() } }, openFoodLog = openFoodLog,
+                profileName = profileName, profilePhoto = profilePhoto, openProfile = openProfile, openSettings = openSettings)
         }
     }) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            ChatHeader(subtitle, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods, onSettings = openSettings)
+            ChatHeader(subtitle, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods)
             UpdateBanner(
                 state = updateState,
                 onUpdate = updates::update,
@@ -256,7 +260,7 @@ fun DayScreen(
 }
 
 @Composable
-private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit, onSettings: () -> Unit) {
+private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     Box(
         Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
@@ -268,10 +272,7 @@ private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit
             Text(subtitle, Modifier.widthIn(max = 220.dp), style = MaterialTheme.typography.labelSmall, color = colors.muted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Row(Modifier.align(Alignment.CenterEnd)) {
-            HeaderIcon(R.drawable.ic_list, "My Foods", onFoods)
-            HeaderIcon(R.drawable.ic_settings, "Settings", onSettings)
-        }
+        HeaderIcon(R.drawable.ic_list, "My Foods", Modifier.align(Alignment.CenterEnd), onClick = onFoods)
     }
     HorizontalDivider(color = colors.border)
 }

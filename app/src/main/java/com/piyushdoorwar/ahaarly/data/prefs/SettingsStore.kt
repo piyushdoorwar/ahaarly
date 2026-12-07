@@ -29,6 +29,8 @@ data class Settings(
     val aboutMe: AboutMe = AboutMe(),
     val sharedKinds: Set<HealthKind> = emptySet(),
     val olderHistory: Boolean = false,
+    val profileName: String = "",
+    val profilePhoto: String? = null,
 ) {
     val chatModel get() = resolve(chatSelection, "sonnet", "claude-sonnet-5-5")
     val summaryModel get() = resolve(summarySelection, "haiku", "claude-haiku-5-5")
@@ -52,6 +54,8 @@ class SettingsStore(private val context: Context) {
     private val aboutMe = stringPreferencesKey("about_me")
     private val shared = stringSetPreferencesKey("shared_health_kinds")
     private val history = booleanPreferencesKey("older_health_history")
+    private val profileName = stringPreferencesKey("profile_name")
+    private val profilePhoto = stringPreferencesKey("profile_photo")
 
     val values = context.settingsStore.data.map {
         Settings(
@@ -64,6 +68,8 @@ class SettingsStore(private val context: Context) {
             aboutMe = it[aboutMe]?.let { saved -> runCatching { Json.decodeFromString<AboutMe>(saved) }.getOrNull() } ?: AboutMe(),
             sharedKinds = it[shared].orEmpty().mapNotNull(HealthKind::of).toSet(),
             olderHistory = it[history] ?: false,
+            profileName = it[profileName].orEmpty(),
+            profilePhoto = it[profilePhoto],
         )
     }
 
@@ -85,7 +91,19 @@ class SettingsStore(private val context: Context) {
     suspend fun setEffort(value: String) = context.settingsStore.edit { it[effort] = value }
     suspend fun setPhotoDays(value: Int) = context.settingsStore.edit { it[photoDays] = value }
     suspend fun setOlderHistory(on: Boolean) = context.settingsStore.edit { it[history] = on }
-    suspend fun setAboutMe(value: AboutMe) = context.settingsStore.edit { it[aboutMe] = Json.encodeToString(value) }
+    suspend fun saveProfile(name: String, about: AboutMe) = context.settingsStore.edit {
+        it[profileName] = name
+        it[aboutMe] = Json.encodeToString(about)
+    }
+
+    suspend fun setProfilePhoto(filename: String?): String? {
+        var previous: String? = null
+        context.settingsStore.edit {
+            previous = it[profilePhoto]
+            if (filename == null) it.remove(profilePhoto) else it[profilePhoto] = filename
+        }
+        return previous
+    }
     suspend fun setShared(kind: HealthKind, on: Boolean) = context.settingsStore.edit {
         val current = it[shared].orEmpty()
         it[shared] = if (on) current + kind.key else current - kind.key

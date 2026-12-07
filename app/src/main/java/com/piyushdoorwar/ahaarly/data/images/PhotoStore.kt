@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.data.images
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.graphics.Rect
 import android.net.Uri
 import androidx.core.content.FileProvider
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
@@ -11,6 +12,7 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -18,6 +20,7 @@ class PhotoStore(private val context: Context) {
     private val images = File(context.filesDir, "images")
     private val drafts = File(context.cacheDir, "draft-photos")
     private val cameraDir = File(context.cacheDir, "camera")
+    private val profileDir = File(context.filesDir, "profile")
     // Staged attachments are in-memory drafts. A cold launch can clear orphaned staging files.
     init { drafts.listFiles().orEmpty().forEach(File::delete) }
 
@@ -66,6 +69,38 @@ class PhotoStore(private val context: Context) {
     }
 
     fun file(relativePath: String): File = File(images, relativePath)
+
+    fun profilePhoto(filename: String): File = File(profileDir, filename)
+
+    /** PR-06: orient, centre-crop and strip metadata by encoding a new JPEG. */
+    suspend fun saveProfilePhoto(uri: Uri): File = withContext(Dispatchers.IO) {
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val (width, height) = info.size.width to info.size.height
+            val edge = minOf(width, height, 512)
+            val scale = edge.toDouble() / minOf(width, height)
+            val scaledWidth = (width * scale).roundToInt()
+            val scaledHeight = (height * scale).roundToInt()
+            val left = (scaledWidth - edge) / 2
+            val top = (scaledHeight - edge) / 2
+            decoder.setTargetSize(scaledWidth, scaledHeight)
+            decoder.crop = Rect(left, top, left + edge, top + edge)
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        try {
+            profileDir.mkdirs()
+            val file = File.createTempFile("avatar-", ".jpg", profileDir)
+            try {
+                file.outputStream().use { if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it)) throw IOException() }
+                file
+            } catch (e: IOException) {
+                file.delete()
+                throw e
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
 
     suspend fun prune(today: LocalDate, retentionDays: Int) = withContext(Dispatchers.IO) {
         images.listFiles().orEmpty().forEach { dir ->

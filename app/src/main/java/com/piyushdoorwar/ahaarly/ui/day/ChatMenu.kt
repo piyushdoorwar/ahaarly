@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,13 +29,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.data.db.Conversation
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
+import com.piyushdoorwar.ahaarly.ui.settings.ProfileAvatar
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -42,7 +47,10 @@ import java.time.format.FormatStyle
 import kotlinx.coroutines.flow.flowOf
 
 @Composable
-internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, openFoodLog: () -> Unit) {
+internal fun ChatMenu(
+    vm: DayViewModel, close: () -> Unit, openFoodLog: () -> Unit,
+    profileName: String, profilePhoto: File?, openProfile: () -> Unit, openSettings: () -> Unit,
+) {
     val chats by vm.conversations.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
@@ -55,17 +63,19 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, openFoodLog: () -> Un
     val hits by searchFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
 
-    Column(Modifier.padding(vertical = 12.dp)) {
-        MenuButton("New chat", R.drawable.ic_attach, !action.busy) { vm.newChat(); close() }
-        MenuButton("Today's chat", R.drawable.ic_calendar, !action.busy) { vm.openToday(); close() }
-        MenuButton("Search chats", R.drawable.ic_search, true) { searching = !searching; if (!searching) query = "" }
-        MenuButton("Food log", R.drawable.ic_plate, !action.busy) { close(); openFoodLog() }
-        if (searching) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            label = { Text("Search titles and messages") }, singleLine = true)
-        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.border)
+    Column(Modifier.fillMaxHeight().padding(vertical = 8.dp)) {
         val filtering = searching && query.isNotBlank()
         val shownChats = if (filtering) chats.filter { it.title.contains(query.trim(), ignoreCase = true) } else chats
-        LazyColumn {
+        LazyColumn(Modifier.weight(1f)) {
+            item {
+                MenuButton("New chat", R.drawable.ic_attach, !action.busy) { vm.newChat(); close() }
+                MenuButton("Today's chat", R.drawable.ic_calendar, !action.busy) { vm.openToday(); close() }
+                MenuButton("Search chats", R.drawable.ic_search, true) { searching = !searching; if (!searching) query = "" }
+                MenuButton("Food log", R.drawable.ic_plate, !action.busy) { close(); openFoodLog() }
+                if (searching) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    label = { Text("Search titles and messages") }, singleLine = true)
+                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.border)
+            }
             items(shownChats, key = { it.id }) { chat ->
                 val day = chat.daily_date?.let(LocalDate::parse)
                 val actual = Instant.ofEpochMilli(chat.created_at).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -107,6 +117,20 @@ internal fun ChatMenu(vm: DayViewModel, close: () -> Unit, openFoodLog: () -> Un
                     Text("No matching chats.", Modifier.padding(14.dp), color = colors.muted)
                 }
             }
+        }
+        HorizontalDivider(color = colors.border)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open Profile") {
+                close()
+                openProfile()
+            }.padding(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                ProfileAvatar(profileName, profilePhoto, 40.dp)
+                Text(profileName.ifBlank { "Add your name" }, style = MaterialTheme.typography.labelLarge,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            HeaderIcon(R.drawable.ic_settings, "Settings") { close(); openSettings() }
         }
     }
     renaming?.let { chat ->

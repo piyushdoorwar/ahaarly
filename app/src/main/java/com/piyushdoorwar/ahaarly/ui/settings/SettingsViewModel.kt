@@ -3,11 +3,14 @@ package com.piyushdoorwar.ahaarly.ui.settings
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.claudeError
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +18,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class KeyState(val ending: String? = null, val busy: Boolean = false, val message: String? = null)
+data class ProfileAction(val busy: Boolean = false, val error: String? = null)
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as AhaarlyApp).container
@@ -27,6 +31,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val key = _key.asStateFlow()
     private val _permissions = MutableStateFlow<Set<String>>(emptySet())
     val permissions = _permissions.asStateFlow()
+    private val _profileAction = MutableStateFlow(ProfileAction())
+    val profileAction = _profileAction.asStateFlow()
 
     init {
         runKeyAction { it.copy(ending = container.keys.ending()) }
@@ -87,9 +93,37 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.settings.setEffort(effort) }
     }
 
-    /** HX-05 */
-    fun setAboutMe(value: AboutMe) {
-        viewModelScope.launch { container.settings.setAboutMe(value) }
+    fun profilePhoto(filename: String) = container.photos.profilePhoto(filename)
+
+    fun saveProfile(name: String, about: AboutMe, onSaved: () -> Unit) = runProfileAction("Couldn't save your profile.") {
+        container.settings.saveProfile(name.trim(), about)
+        onSaved()
+    }
+
+    fun replaceProfilePhoto(uri: Uri?) = runProfileAction("Couldn't update your profile photo.") {
+        val replacement = uri?.let { container.photos.saveProfilePhoto(it) }
+        val previous = try {
+            container.settings.setProfilePhoto(replacement?.name)
+        } catch (e: Exception) {
+            withContext(Dispatchers.IO) { replacement?.delete() }
+            throw e
+        }
+        withContext(Dispatchers.IO) { previous?.let(::profilePhoto)?.delete() }
+    }
+
+    private fun runProfileAction(error: String, action: suspend () -> Unit) {
+        if (_profileAction.value.busy) return
+        _profileAction.value = ProfileAction(busy = true)
+        viewModelScope.launch {
+            _profileAction.value = try {
+                action()
+                ProfileAction()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ProfileAction(error = error)
+            }
+        }
     }
 
     /** HX-01: sharing a kind needs its Health Connect read permission. */

@@ -26,7 +26,7 @@ import com.piyushdoorwar.ahaarly.ui.foods.FoodEditorChatScreen
 import com.piyushdoorwar.ahaarly.ui.foods.MyFoodsScreen
 import com.piyushdoorwar.ahaarly.ui.foods.MyFoodsViewModel
 import com.piyushdoorwar.ahaarly.ui.privacy.PrivacyActivity
-import com.piyushdoorwar.ahaarly.ui.settings.AboutMeScreen
+import com.piyushdoorwar.ahaarly.ui.settings.ProfileScreen
 import com.piyushdoorwar.ahaarly.ui.settings.AiSetupScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsViewModel
@@ -75,12 +75,15 @@ class MainActivity : ComponentActivity() {
                         DayScreen(
                             day, updates,
                             openSettings = { nav.navigate("settings") },
+                            openProfile = { nav.navigate("profile") },
                             openAiSetup = { nav.navigate("ai_setup") },
                             openFoods = { nav.navigate("my_foods") },
                             openFoodLog = { nav.navigate("food_log") },
                             openIntent = ::startActivity,
                             retentionDays = preferences?.photoDays ?: 30,
                             needsApiKey = !key.busy && key.ending == null,
+                            profileName = preferences?.profileName.orEmpty(),
+                            profilePhoto = preferences?.profilePhoto?.let(settings::profilePhoto),
                         )
                     }
                     composable("food_log") { FoodLogScreen(day) { nav.popBackStack() } }
@@ -98,7 +101,6 @@ class MainActivity : ComponentActivity() {
                             settings, updates,
                             onBack = { nav.popBackStack() },
                             onAiSetup = { nav.navigate("ai_setup") },
-                            onAboutMe = { nav.navigate("about_me") },
                             onPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
                             onUsage = { nav.navigate("usage") },
                             openIntent = ::startActivity,
@@ -108,7 +110,7 @@ class MainActivity : ComponentActivity() {
                         AiSetupScreen(settings) { nav.popBackStack() }
                     }
                     composable("usage") { UsageScreen(settings) { nav.popBackStack() } }
-                    composable("about_me") { AboutMeScreen(settings) { nav.popBackStack() } }
+                    composable("profile") { ProfileScreen(settings) { nav.popBackStack() } }
                 }
             }
         }

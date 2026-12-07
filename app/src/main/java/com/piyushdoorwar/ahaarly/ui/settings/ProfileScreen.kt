@@ -1,42 +1,66 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import java.io.File
 import java.time.Year
-
-/** HX-05: optional facts and goals, sent as a short cached block with every chat. */
-@Composable
-fun AboutMeScreen(vm: SettingsViewModel, onBack: () -> Unit) {
-    val settings by vm.settings.collectAsStateWithLifecycle()
-    val saved = settings?.aboutMe ?: return
-    AboutMeForm(saved, onBack) { vm.setAboutMe(it); onBack() }
-}
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
-private fun AboutMeForm(saved: AboutMe, onBack: () -> Unit, onSave: (AboutMe) -> Unit) {
+fun ProfileScreen(vm: SettingsViewModel, onBack: () -> Unit) {
+    val preferences by vm.settings.collectAsStateWithLifecycle()
+    val action by vm.profileAction.collectAsStateWithLifecycle()
+    val settings = preferences ?: return
+    val saved = settings.aboutMe
     val colors = LocalAhaarlyColors.current
+    var name by rememberSaveable { mutableStateOf(settings.profileName) }
+    val photo = settings.profilePhoto?.let(vm::profilePhoto)
+    val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        uri?.let(vm::replaceProfilePhoto)
+    }
     var birthYear by rememberSaveable { mutableStateOf(saved.birthYear?.toString().orEmpty()) }
     var sex by rememberSaveable { mutableStateOf(saved.sex) }
     var goal by rememberSaveable { mutableStateOf(saved.goal) }
@@ -50,8 +74,26 @@ private fun AboutMeForm(saved: AboutMe, onBack: () -> Unit, onSave: (AboutMe) ->
     val proteinInvalid = protein.isNotBlank() && protein.trim().toIntOrNull()?.let { it in 1..1000 } != true
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
 
-    SettingsPage("About me", onBack) {
+    SettingsPage("Profile", onBack) {
         item {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ProfileAvatar(name, photo, 88.dp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                        enabled = !action.busy) { Text("Change photo") }
+                    if (photo != null) TextButton(onClick = { vm.replaceProfilePhoto(null) }, enabled = !action.busy) {
+                        Text("Remove photo")
+                    }
+                }
+            }
+        }
+        item {
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") },
+                singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+        }
+        item {
+            Text("About me", style = MaterialTheme.typography.titleMedium)
             Text("Claude sees this in every food chat to tailor estimates and suggestions. Everything is optional " +
                 "and stays on this phone until it is sent with a chat.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
         }
@@ -76,13 +118,36 @@ private fun AboutMeForm(saved: AboutMe, onBack: () -> Unit, onSave: (AboutMe) ->
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         }
         item {
+            action.error?.let { Text(it, color = colors.warning) }
             PrimaryButton(
                 onClick = {
-                    onSave(AboutMe(year, sex, goal, calories.trim().toIntOrNull(), protein.trim().toIntOrNull(), notes.trim()))
+                    vm.saveProfile(name,
+                        AboutMe(year, sex, goal, calories.trim().toIntOrNull(), protein.trim().toIntOrNull(), notes.trim()), onBack)
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !yearInvalid && !caloriesInvalid && !proteinInvalid,
+                enabled = !action.busy && !yearInvalid && !caloriesInvalid && !proteinInvalid,
             ) { Text("Save") }
+        }
+    }
+}
+
+@Composable
+internal fun ProfileAvatar(name: String, photo: File?, size: Dp) {
+    val colors = LocalAhaarlyColors.current
+    val bitmap by produceState<ImageBitmap?>(null, photo) {
+        value = null
+        if (photo != null) value = withContext(Dispatchers.IO) {
+            BitmapFactory.decodeFile(photo.path)?.asImageBitmap()
+        }
+    }
+    val initials = name.split(Regex("\\s+")).filter(String::isNotEmpty).take(2)
+        .joinToString("") { it.first().uppercase() }
+    Box(Modifier.size(size).clip(CircleShape).background(colors.primaryTint), contentAlignment = Alignment.Center) {
+        val image = bitmap
+        when {
+            image != null -> Image(image, contentDescription = null, Modifier.size(size), contentScale = ContentScale.Crop)
+            initials.isNotEmpty() -> Text(initials, style = MaterialTheme.typography.titleMedium, color = colors.accent)
+            else -> Icon(painterResource(R.drawable.ic_person), contentDescription = null, tint = colors.accent)
         }
     }
 }
