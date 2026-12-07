@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -231,6 +230,7 @@ internal fun DashboardActions(content: @Composable () -> Unit) {
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) { content() }
 }
@@ -259,7 +259,7 @@ internal fun DashboardOutlineAction(@DrawableRes icon: Int, label: String, enabl
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, if (enabled) colors.borderStrong else colors.border),
-        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Icon(painterResource(icon), null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
