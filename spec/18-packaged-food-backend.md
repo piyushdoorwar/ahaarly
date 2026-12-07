@@ -32,9 +32,12 @@ Status: Approved
   and CI. Apply the migration bundle once during production deployment.
 - PB-06 The production origin runs on one AWS Lightsail Linux VM in `ap-southeast-2`.
   One application container serves the website and API. PostgreSQL has its own
-  private container network and persistent volume. Cloudflare Tunnel connects to
-  the origin on loopback and handles the public origin. Back up PostgreSQL off the
-  host, and verify a restore before the DNS cutover.
+  private internal container network and persistent volume. PostgreSQL has no
+  published host port or public network route. Only the application, migration,
+  and backup jobs join that network. Cloudflare terminates public HTTPS, applies
+  its WAF rules, and forwards requests over Tunnel to the app listener on host
+  loopback. The instance firewall has no public application or database listeners.
+  Back up PostgreSQL off the host, and verify a restore before the DNS cutover.
 - PB-07 GitHub Actions runs backend checks before release and uses a repository- and
   production-environment-scoped GitHub OIDC role to publish a versioned bundle to
   private S3 and invoke the deploy on an AWS Systems Manager managed node. The
