@@ -2,6 +2,31 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-07 Packaged food backend, same-domain origin, and cutover plan (spec 18)
+
+- **Public product catalog in PostgreSQL behind .NET 10 Minimal APIs (REPR).** Why:
+  packaged food labels change slowly and Open Food Facts is public under ODbL, so
+  normalizing and caching products for 30 days (with a 6-hour miss cache, 30-minute
+  failure backoff serving stale records, single-flight coalescing per barcode, and an
+  upstream rate budget) avoids AI calls while keeping meal history and user identity
+  strictly off the server.
+- **Single Lightsail VM behind Cloudflare Tunnel and Access, private database network.**
+  Why: Cloudflare terminates HTTPS, enforces WAF rules, gates `/admin` with Access JWTs,
+  and forwards traffic over Tunnel to loopback, so the VM firewall opens zero public
+  application or database ports. PostgreSQL runs on an internal-only container network
+  with separate migration and runtime roles and off-host S3 backups.
+- **Transition APK first; hold privacy and hosting copy updates until DNS cutover.**
+  Why: installed builds enforce `UP-08`, so a signed transition release accepting
+  `https://ahaarly.piyushdoorwar.com/downloads/ahaarly-<version>.apk` must ship while
+  GitHub Releases and GitHub Pages are still active. Deferring the `RL-16`, `SU-01`, and
+  privacy policy hosting/download wording updates until DNS cutover keeps the live policy
+  accurate while Pages still serves production traffic.
+- **Three-layer automated verification (`dotnet test`, Docker/Postgres contract smoke,
+  Playwright browser E2E).** Why: spec-first AI development depends on deterministic
+  checks across requirement-named unit/HTTP contract tests, real PostgreSQL container
+  migrations and network isolation, and real Chromium browser checks of `/`, `/releases/`,
+  `/privacy/`, 404 handling, `latest.json` hydration, and `/downloads/*.apk` delivery.
+
 ## 2026-12-07 Dashboard sources (spec 17)
 
 - **Read steps, nutrition and drinks from Health Connect.** The dashboard reflects activity

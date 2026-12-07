@@ -12,7 +12,7 @@ Status: Approved
 - PB-02 The response includes available product identity, quantity, ingredients,
   per-100-unit nutrients, source attribution, last successful check, and stale status.
   Unknown values stay absent. Products are fetched without an AI call. The catalog
-  contains public product data and does not store meal history or identities.
+  contains public product data and does not store meal history or identities. *(test)*
 - PB-03 Store the normalized public product data in PostgreSQL. Recheck a product on
   the next request once 30 days have passed. A refresh failure preserves the last
   successful record and backs off for 30 minutes. Cache upstream misses for six
@@ -22,14 +22,18 @@ Status: Approved
 - PB-04 A public health endpoint returns service readiness, including database access,
   without returning configuration. The admin surface is read-only and protected by
   Cloudflare Access. It reports aggregate lookup outcomes and recent request latency.
-  App sign-in and Android barcode capture are separate product changes.
+  App sign-in and Android barcode capture are separate product changes. *(test)*
 
 ## Code and deployment
 
 - PB-05 Use .NET 10 Minimal APIs in `backend/` and organize each feature using
   Request, Endpoint, and Response (REPR). EF Core with Npgsql owns schema changes
   via committed code-first migrations. Use a PostgreSQL container for development
-  and CI. Apply the migration bundle once during production deployment.
+  and CI. Apply the migration bundle once during production deployment. Automated
+  checks cover unit and in-process HTTP integration tests (`dotnet test`), migrated
+  container and API contract verification (`backend/tests/smoke.sh`), and headless
+  Playwright browser checks against the served site, release manifests, and APK
+  download routes. *(test)*
 - PB-06 The production origin runs on one AWS Lightsail Linux VM in `ap-southeast-2`.
   One application container serves the website and API. PostgreSQL has its own
   private internal container network and persistent volume. PostgreSQL has no
@@ -51,6 +55,9 @@ Status: Approved
 - PB-09 Publish signed APKs and the release manifests from GitHub Actions to the AWS
   origin. Keep public downloads independent of GitHub repository visibility. Keep
   the existing GitHub Pages path active during validation. Publish a transition APK
-  that accepts same-domain downloads before the public cutover. After DNS, check
-  the site, manifest, signed APK, API, and existing-app update path before making
-  the repo private and retiring GitHub Pages.
+  that accepts same-domain downloads before the public cutover. Hold the hosting and
+  download wording updates in `RL-16`, `SU-01`..`SU-07`, `site/privacy/index.html`,
+  and the in-app privacy page (`HC-02`) until the DNS cutover so the live policy
+  matches GitHub Pages during validation. After DNS, check the site, manifest,
+  signed APK, API, and existing-app update path, update the hosting and privacy copy,
+  and only then make the repo private and retire GitHub Pages. *(test)*
