@@ -13,9 +13,9 @@ Status: Approved
   Android 14+ an `activity-alias` with `android.intent.action.VIEW_PERMISSION_USAGE` and
   category `android.intent.category.HEALTH_PERMISSIONS`. Both open the in-app privacy page.
 - HC-03 On first launch, and whenever a write fails for lack of permission, the app shows a
-  short screen explaining why it needs the permission, then launches the Health Connect
-  permission contract. If declined, the app still works; Confirm keeps entries as
-  `sync_failed` with "Health Connect permission not granted" and a button to grant it.
+  short explanation with actions to continue or dismiss. Continuing launches the Health
+  Connect permission contract. If declined, the app still works. Confirm keeps entries as
+  `sync_failed` with "Health Connect permission not granted" and an action to grant it.
 - HC-04 On launch the app checks `HealthConnectClient.getSdkStatus`; if unavailable it shows
   a plain message and disables sync (logging still works).
 - HC-18 When Health Connect is available, Settings > Health Connect has a **Manage in
