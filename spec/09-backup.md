@@ -1,6 +1,6 @@
 # 09 Backup
 
-Status: Approved
+Status: Approved (manual JSON export/import `BK-01`..`BK-08` is Built; Google Drive backup `BK-09`..`BK-19` is Approved)
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
   permission). Default name `ahaarly-backup-2026-12-06.json`.
@@ -25,9 +25,10 @@ Status: Approved
 }
 ```
 
-- BK-03 Never included: the API key, Health Connect records, the Tink keyset, or device
-  permission and sharing choices. The backup retains lookup results already stored in
-  chat history (HX-03). *(test)*
+- BK-03 Never included: the Anthropic API key, the Ahaarly session token (`SessionStore`),
+  any Google token, Health Connect records, the Tink keysets, or device permission and
+  sharing choices. The backup retains lookup results already stored in chat history (HX-03).
+  *(test)*
 - BK-04 Photos still on the device (within retention) are included as base64 under
   `images`. Export streams the JSON to the file so a large backup does not need to fit in
   memory; import reads it the same way.
@@ -58,13 +59,14 @@ Status: Approved
 
 The device stays the working copy: chat, review, and Health Connect sync read and write
 local storage, offline included. Drive holds automatic copies of the backup file so a
-reinstall or a new phone loses nothing. There is no live sync and no server.
+reinstall or a new phone loses nothing. Chats, meal logs, and photos are never stored in
+PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup files.
 
-- BK-09 Drive backup is optional and off until I turn it on in Settings > Backup.
-  **Connect Google Drive** signs in with my Google account (Credential Manager, Sign in
-  with Google) and then asks for Drive access through Google's authorization API. If I
-  decline either step, nothing changes and manual export and import (BK-01, BK-05) still
-  work.
+- BK-09 Drive backup is optional and off until I turn it on in Settings > Backup. Because I
+  am already signed in with Google ([spec 19](19-google-auth.md)), **Connect Google Drive**
+  uses Google's authorization API (`AuthorizationClient`) for my signed-in Google account
+  (or lets me pick the account if needed) to request Drive access. If I decline, nothing
+  changes and manual export and import (BK-01, BK-05) still work.
 - BK-10 The only Drive scope is `https://www.googleapis.com/auth/drive.file`: the app can
   see only files it created, never the rest of my Drive. Backups go in a visible folder
   **Ahaarly backups** in My Drive, so I can see and download them from Drive myself.
@@ -94,11 +96,13 @@ reinstall or a new phone loses nothing. There is no live sync and no server.
 - BK-18 Backups in Drive are not encrypted by the app in this version; they are private
   to my Google account. The privacy text says what is uploaded, where, and how to remove
   it.
-- BK-19 Setup: a Google Cloud project with Android OAuth clients for the release and debug
-  signing certificates and the Drive API enabled. An Android OAuth client has no client
-  secret, so nothing secret enters the repo. The OAuth consent screen is published to
-  production so access does not expire after a few days; `drive.file` needs no security
-  assessment, which keeps a later Play release open.
+- BK-19 Setup (completed in Google Cloud project `362336860135` alongside
+  [spec 19](19-google-auth.md)): Android OAuth clients registered for the release and debug
+  signing certificates of `com.piyushdoorwar.ahaarly`, Web OAuth client
+  `362336860135-t916ki1gq06j0uqjff09rs9fj1gvlcp0.apps.googleusercontent.com` registered,
+  OAuth consent screen published to production, and Google Drive API enabled. An Android
+  OAuth client has no client secret, so nothing secret enters the repo; `drive.file` needs
+  no security assessment, which keeps a later Play release open.
 
 ## Drive acceptance
 

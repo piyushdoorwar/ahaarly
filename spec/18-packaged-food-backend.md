@@ -1,6 +1,6 @@
 # 18 Packaged food backend and hosting
 
-Status: Approved
+Status: Approved (backend API, PostgreSQL schema, container stack, transition updater `UP-08`, and CI/CD workflows `PB-01`..`PB-05` are Built and tested; AWS Lightsail VM, Cloudflare Tunnel, and domain cutover `PB-06`..`PB-09` are Approved for deployment)
 
 ## Product lookup
 
@@ -26,7 +26,7 @@ Status: Approved
   without returning configuration. The admin surface is read-only and protected by
   Cloudflare Access. It reports aggregate lookup outcomes, recent request latency,
   and aggregate user and session counts ([spec 19](19-google-auth.md)). Android
-  barcode capture is a separate product change. *(test)*
+  barcode capture and search UX follow [spec 20](20-barcode-lookup.md). *(test)*
 
 ## Code and deployment
 
@@ -52,16 +52,25 @@ Status: Approved
   pipeline applies migrations, checks readiness, and keeps a previously healthy
   application image available for rollback. Runtime secrets live on the VM. The
   initial role and node registration are one-time AWS bootstrap steps.
-- PB-08 Public traffic uses `https://ahaarly.piyushdoorwar.com`. The existing website
-  is served at `/`, the API under `/api`, and the dashboard under `/admin`. Keep the
-  existing site assets and design. The shared origin allows future browser sign-in
-  to use same-origin cookies. Production DNS moves after release and preflight.
+- PB-08 Public traffic uses `https://ahaarly.piyushdoorwar.com`. Transfer DNS control
+  for `piyushdoorwar.com` from GoDaddy nameservers to Cloudflare (importing and
+  verifying all existing DNS records first; GoDaddy remains the registrar), route
+  `ahaarly.piyushdoorwar.com` to the Lightsail Cloudflare Tunnel (`127.0.0.1:8080`),
+  enable Cloudflare-managed WAF rules, and protect `/admin` with Cloudflare Access.
+  The existing website is served at `/`, the authenticated app and catalog API under
+  `/api`, signed release assets under `/downloads`, and the operator metrics under
+  `/admin`. Keep the existing site assets and design. The shared origin allows future
+  browser sign-in to use same-origin cookies. Production DNS moves after release and
+  preflight. *(test)*
 - PB-09 Publish signed APKs and the release manifests from GitHub Actions to the AWS
-  origin. Keep public downloads independent of GitHub repository visibility. Keep
-  the existing GitHub Pages path active during validation. Publish a transition APK
-  that accepts same-domain downloads before the public cutover. Hold the hosting and
-  download wording updates in `RL-16`, `SU-01`..`SU-07`, `site/privacy/index.html`,
-  and the in-app privacy page (`HC-02`) until the DNS cutover so the live policy
-  matches GitHub Pages during validation. After DNS, check the site, manifest,
-  signed APK, API, and existing-app update path, update the hosting and privacy copy,
-  and only then make the repo private and retire GitHub Pages. *(test)*
+  origin (`ahaarly-deployment` CloudFormation stack is active in `ap-southeast-2`;
+  provision the Lightsail Ubuntu 24.04 VM, enroll its SSM `mi-...` node ID in the
+  stack, set `/opt/ahaarly/runtime.env` and the backup timer, and configure the
+  GitHub `production` environment variables). Keep public downloads independent of
+  GitHub repository visibility. Before pushing and cutting over DNS, update the
+  hosting, Google Sign-In, and barcode lookup disclosures in `RL-16`,
+  `SU-01`..`SU-07`, `site/privacy/index.html`, and `PrivacyActivity` (`HC-02`,
+  `GA-07`). Publish a transition APK while GitHub Pages remains active if upgrading
+  existing installs, verify `/`, `/latest.json`, `/downloads/*.apk`, Google Sign-In,
+  and barcode lookup over Cloudflare -> AWS, and only then retire GitHub Pages or
+  change repository visibility. *(test)*

@@ -4,12 +4,18 @@ Status: Approved
 
 ## Goal
 
-A personal Android app for logging what I eat into Health Connect. Health Connect is the
-target; Samsung Health (and any other app reading Health Connect) picks it up from there,
-which is checked later. One chat per day: I describe or photograph food, Claude (my own API key)
-estimates it, I correct the estimate on a card, and Confirm writes `NutritionRecord`s.
+An Android app for logging what I eat and drink into Health Connect. Health Connect is the
+target; Samsung Health (and any other app reading Health Connect) picks it up from there.
+Each food day has a default chat: I describe or photograph food, Claude (using my own
+Anthropic API key directly from the phone, [spec 06](06-claude.md)) estimates it, I review
+every figure, and Confirm writes `NutritionRecord`s (and optional `HydrationRecord`s).
 
-Single user, sideloaded, no backend. The source code is public; my data never is.
+Users sign in with a verified Google account ([spec 19](19-google-auth.md)). A small
+first-party backend on AWS Lightsail + PostgreSQL ([spec 18](18-packaged-food-backend.md))
+serves the website, signed APK downloads, user account/session records, basic profile
+preferences, and packaged food barcode lookups ([spec 20](20-barcode-lookup.md)). Daily
+chats, food and drink logs, and photos stay on the phone, with local JSON export/import and
+Google Drive backup ([spec 09](09-backup.md)).
 
 ## In scope (v1)
 
@@ -26,12 +32,17 @@ Single user, sideloaded, no backend. The source code is public; my data never is
 | P-09 | Signed release APK built by GitHub Actions on tag push | 11 |
 | P-10 | Download site and in-app update from the latest release | 12 |
 | P-11 | Optional automatic backup to my Google Drive, restore on reinstall | 09 |
+| P-12 | Dashboard, daily targets, and drink / hydration logging | 17 |
+| P-13 | Packaged food catalog backend, PostgreSQL, and same-domain AWS origin | 18 |
+| P-14 | Mandatory Google Sign-In, user sessions, and basic profile sync | 19 |
+| P-15 | Android barcode scanning and manual GTIN lookup in My Foods and chat | 20 |
 
-## Out of scope (v1)
+## Out of scope
 
-Web search, barcode scanning, reading Health Connect beyond the selected day's nutrition,
-widgets, notifications, any backend, multiple users, multiple conversations per day,
-live cloud sync (Drive holds backup copies only, P-11), localisation (UI is English only).
+Storing chat threads, meal logs, or photos in PostgreSQL (they stay on-device and back up to
+Google Drive, P-11), routing Claude API requests through the Ahaarly backend (Claude calls go
+directly from the device with the user's own API key, [spec 06](06-claude.md)), widgets,
+push notifications, live multi-device sync, localisation (UI is English only).
 
 ## Later (designed not to block)
 

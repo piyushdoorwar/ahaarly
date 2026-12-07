@@ -1,0 +1,90 @@
+# 20 Android barcode lookup and packaged food UX
+
+Status: Approved
+
+Packaged foods can be found by scanning or typing a barcode in **My Foods** or in the
+food-logging chat. Barcode lookup uses the signed-in Ahaarly session ([spec 19](19-google-auth.md))
+and the PostgreSQL / Open Food Facts catalog ([spec 18](18-packaged-food-backend.md))
+without making or modifying any Claude API call ([spec 06](06-claude.md)). Nothing
+reaches Health Connect without the existing review table ([spec 07](07-confirmation.md),
+CF-11).
+
+## Entry points and capture
+
+- BC-01 **My Foods** ([spec 13](13-my-foods.md)) adds a **Barcode** icon button beside
+  **Add food** in its top bar, and a **Scan barcode** action inside the manual food
+  editor. The food-logging composer ([spec 05](05-day-chat.md), DC-08) adds **Scan
+  barcode** to its existing `+` attachment menu alongside **Take photo** and **Choose
+  photo**, keeping the single-row composer layout unchanged.
+- BC-02 Selecting a barcode action opens the scanner via Google Play services Code
+  Scanner (`com.google.android.gms:play-services-code-scanner`), limited to retail
+  GTIN formats (EAN-8, UPC-A, EAN-13, ITF-14) so **no `CAMERA` permission** is added
+  to `AndroidManifest.xml` ([spec 11](11-release-and-repo.md), RL-15). Always offer a
+  **Type barcode** sheet alongside or in place of the camera scanner (and fall back to
+  it automatically when Play services code scanning is unavailable or still downloading).
+  Validate typed or scanned input locally with the exact GTIN-8/12/13/14 check-digit and
+  canonical 14-digit rule from `PB-01` before any network request; show inline feedback
+  for an incomplete or invalid code. *(test)*
+
+## Local match, authenticated lookup, and nutrient mapping
+
+- BC-03 A saved food in **My Foods** may store an optional canonical 14-digit `barcode`
+  (unique when present, preserved in local Room storage and backup/restore,
+  [spec 09](09-backup.md)). Before calling the server, check **My Foods** for that
+  canonical barcode:
+  - In **My Foods**, an existing match opens that saved food's detail page with a banner
+    noting it is already in My Foods (from where I can edit it or re-check the catalog).
+  - In **Day Chat**, an existing match opens the portion sheet pre-filled from my saved
+    food immediately, even offline. *(test)*
+- BC-04 When no saved food matches locally, request
+  `GET https://ahaarly.piyushdoorwar.com/api/v1/products/{barcode}` with
+  `Authorization: Bearer <sessionToken>` from `SessionStore` (`GA-05`, strict HTTPS host
+  check via `AuthUrls`, tokens never logged or placed in URLs). Show a non-blocking
+  loading sheet ("Looking up barcode...") with **Cancel**.
+  Map the response through `NutrientCatalog` ([spec 02](02-data-model.md)) only:
+  - `energy-kcal` -> `kcal` (`kcal`)
+  - `proteins` -> `protein_g` (`g`)
+  - `carbohydrates` -> `carbs_g` (`g`)
+  - `fat` -> `fat_g` (`g`)
+  - `fiber` -> `fiber_g` (`g`)
+  - `sugars` -> `sugar` (`g`)
+  - `saturated-fat` -> `saturated_fat` (`g`)
+  - `trans-fat` -> `trans_fat` (`g`)
+  - `sodium` (reported in grams per 100 units by Open Food Facts) -> `sodium` (`mg`,
+    multiplied by `1000`); when `sodium` is absent and `salt` (grams) is present, derive
+    `sodium` (`mg`, `salt * 400`).
+  Leave any absent nutrient blank (`PB-02`). Set the reference portion from `basis`
+  (`100 g` -> `100 g`, `100 mL` -> `100 ml`). *(test)*
+
+## Review, saving, and fallback UX
+
+- BC-05 **Product preview and portion sheet** (using `ui/theme` tokens and Material
+  Symbols, no hardcoded colours or emojis):
+  - **From My Foods:** pre-fill the existing food editor with the product name, brand,
+    package quantity (`size`), canonical `barcode`, `100 g` / `100 ml` reference portion,
+    and mapped nutrients. Display Open Food Facts ODbL attribution and, when
+    `stale == true`, a quiet note that cached catalog figures are shown. If Open Food
+    Facts omitted a required macro (`kcal`, `protein_g`, `carbs_g`, or `fat_g`,
+    [spec 13](13-my-foods.md)), highlight the missing required field so I can type it
+    from the packet or switch to **Estimate from label photo with AI** before **Save**
+    enables.
+  - **From Day Chat:** show a compact **Log packaged food** sheet with the product name,
+    brand, package quantity, per-100 nutrition summary, an editable **Amount eaten**
+    (`g` or `ml`, defaulting to `100` or a parsed single-pack weight/volume when
+    unambiguous), meal type and date/time (defaulting to the open chat's food day,
+    [spec 14](14-chat-interaction.md)), and an optional **Save to My Foods** switch (off
+    when already saved). If required macros are missing from the catalog entry, let me
+    fill them in or jump to **Snap nutrition label for AI**. Confirming scales every
+    mapped nutrient locally by `amount / 100` and opens the standard **Health Connect
+    review table (`CF-11`)** before writing locally and syncing to Health Connect.
+    Claude chat turns, prompt assembly, and tool schemas (`spec 06`) are untouched.
+    *(test)*
+- BC-06 **Clear error and miss states:**
+  - `404` (`product_not_found`): show "This barcode isn't in the catalog yet" with two
+    clear actions: **Scan or photograph label with AI** (opening the existing photo flow)
+    and **Enter manually** (opening the food editor with the barcode pre-filled).
+  - `401` / `403`: route through `AuthPolicy.isAuthoritativeSignOutStatus` (`GA-06`) so
+    revoked or disabled sessions return cleanly to **Sign in to Ahaarly** without losing
+    local data.
+  - `429`, `503`, or offline: keep the typed/scanned barcode, explain that lookup is
+    temporarily unavailable, and offer **Try again** or **Enter manually**.

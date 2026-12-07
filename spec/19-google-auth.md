@@ -1,6 +1,6 @@
 # 19 Google sign-in and user accounts
 
-Status: Approved
+Status: Approved (backend OIDC/PostgreSQL `GA-01`..`GA-04` and Android Credential Manager gate `GA-05`..`GA-06` are Built and tested; pre-push privacy disclosure update and live origin verification `GA-07` are Approved)
 
 Ahaarly requires a verified Google account before entering the app or calling
 application APIs. PostgreSQL stores basic user account details, onboarding state,
@@ -10,9 +10,11 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
 ## Backend authentication and user records
 
 - GA-01 Configure the Google Web OAuth 2.0 Client ID in `GoogleAuth:WebClientId`
-  (no client secret in the repository or mobile app). Android OAuth clients are
-  registered in Google Cloud for the release and debug signing certificates of
-  `com.piyushdoorwar.ahaarly`. `POST /api/v1/auth/google` accepts `{"idToken":"..."}`
+  (`362336860135-t916ki1gq06j0uqjff09rs9fj1gvlcp0.apps.googleusercontent.com`; no
+  client secret in the repository or mobile app). Android OAuth clients are
+  registered in Google Cloud project `362336860135` for the release and debug
+  signing certificates of `com.piyushdoorwar.ahaarly`, with the OAuth consent screen
+  published to production. `POST /api/v1/auth/google` accepts `{"idToken":"..."}`
   with per-IP rate limiting (`429`). Verify the RS256 Google ID token against
   Google's OIDC JWKS (`https://www.googleapis.com/oauth2/v3/certs`), requiring a
   valid signature, `iss` (`https://accounts.google.com` or `accounts.google.com`),

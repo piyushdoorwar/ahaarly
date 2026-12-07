@@ -12,14 +12,16 @@ Status: Approved
 | DI | Manual (`AppContainer`) | App is small; no Hilt |
 | Local DB | Room (KSP) | Schema exported to `app/schemas/` and committed |
 | Settings | Jetpack DataStore (Preferences) | |
-| Secret storage | DataStore + Tink AEAD, key in Android Keystore | `EncryptedSharedPreferences` is deprecated (security-crypto 1.1.0) |
+| Secret storage | DataStore + Tink AEAD, key in Android Keystore | `ApiKeyStore` (Anthropic key) and `SessionStore` (Ahaarly session token); `EncryptedSharedPreferences` is deprecated |
 | Health | `androidx.health.connect:connect-client` | Stable 1.1.x |
-| Claude | Official Anthropic Java SDK (`com.anthropic:anthropic-java`) | Works on Android, see R-02 |
-| JSON (ours) | kotlinx.serialization | Structured backup rows and tool input parsing. The backup streams its envelope and images with Jackson Core, which also ships with the Anthropic SDK. |
+| Claude | Official Anthropic Java SDK (`com.anthropic:anthropic-java`) | Direct from device with user's API key (untouched by backend), see R-02 |
+| JSON (ours) | kotlinx.serialization | Structured backup rows, auth/catalog wire models, and tool input parsing. Backup streams envelope and images with Jackson Core. |
 | Images | Platform `ImageDecoder` / `Bitmap` | No image library needed |
 | Background | WorkManager | Drive backup (BK-12) |
-| Google sign-in and Drive | Credential Manager with Sign in with Google, Google Identity authorization API, Drive REST v3 over HTTPS | Versions checked on their release pages when added (M6b) |
-| Tests | JUnit 4 on the JVM (`src/test`) | Pure Kotlin logic kept Android-free so it tests on the JVM |
+| Google Sign-In & Drive | Jetpack Credential Manager (`androidx.credentials` 1.6.0, `googleid` 1.2.1), Google Identity authorization API, Drive REST v3 over HTTPS | Mandatory sign-in (`spec 19`, built); Drive backup (`spec 09`, approved) |
+| Barcode scanning | Google Play services Code Scanner (`play-services-code-scanner`) + manual GTIN entry | Zero `CAMERA` manifest permission (`spec 20`, approved) |
+| Backend & DB | .NET 10 Minimal APIs (REPR), EF Core 10 + Npgsql, PostgreSQL 17 | Single container serving `site/` and `/api` behind Cloudflare Tunnel & Access on AWS Lightsail (`spec 18`, `spec 19`) |
+| Automated tests | JUnit 4 (Android JVM), xUnit + `WebApplicationFactory` (.NET 10), Docker Compose + PostgreSQL 17 smoke, Playwright Chromium E2E | Every `*(test)*` criterion covered by ID |
 
 ## Versions policy
 
@@ -92,14 +94,18 @@ app/src/test/java/...      JVM unit tests mirroring core/ and data mappers
 ## Repository layout (proposed)
 
 ```
-.github/workflows/ci.yml        build, unit tests, lint, public guard (push + PR)
-.github/workflows/release.yml   signed release APK on tag v*
+.github/workflows/ci.yml          Android build, unit tests, lint, public guard (push + PR)
+.github/workflows/backend-ci.yml  .NET xUnit, Docker + PostgreSQL 17 + backup restore, Playwright E2E
+.github/workflows/release.yml     signed release APK + AAB on tag v*
+.github/workflows/deploy-aws.yml  OIDC -> private S3 -> SSM deployment to AWS Lightsail
 .github/dependabot.yml
-.githooks/pre-commit            public guard on staged files
-.githooks/pre-push              public guard on full history
-scripts/public_guard.py         fails on keystores, keys, personal data patterns
-spec/                           this specification
-app/                            the Android app module
+.githooks/pre-commit              public guard on staged files
+.githooks/pre-push                public guard on full history
+scripts/public_guard.py           fails on keystores, keys, personal data patterns
+spec/                             this specification
+app/                              the Android app module
+backend/                          .NET 10 Minimal API, EF Core migrations, deploy scripts, E2E tests
+site/                             static website and privacy policy served from the shared origin
 gradle/libs.versions.toml
 CLAUDE.md  DESIGN.md  README.md  SECURITY.md  CONTRIBUTING.md  LICENSE
 ```
