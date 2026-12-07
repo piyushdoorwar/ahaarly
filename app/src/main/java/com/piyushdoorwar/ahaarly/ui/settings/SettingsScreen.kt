@@ -1,8 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.material3.Surface
@@ -11,7 +9,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -53,16 +50,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.R
-import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
-import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
-import com.piyushdoorwar.ahaarly.ui.dashboard.DashboardViewModel
-import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
@@ -76,38 +71,17 @@ import java.util.Locale
 
 @Composable
 internal fun SettingsScreen(
-    vm: SettingsViewModel, updates: UpdateViewModel, dashboard: DashboardViewModel, onBack: () -> Unit,
-    onAiSetup: () -> Unit, onBackup: () -> Unit, onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
+    vm: SettingsViewModel, updates: UpdateViewModel, onBack: () -> Unit,
+    onAiSetup: () -> Unit, onHealthConnect: () -> Unit, onBackup: () -> Unit,
+    onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val permissions by vm.permissions.collectAsStateWithLifecycle()
-    val colors = LocalAhaarlyColors.current
-    val launcher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { vm.refreshPermissions() }
-    var pendingKind by rememberSaveable { mutableStateOf<HealthKind?>(null) }
-    var manageError by rememberSaveable { mutableStateOf(false) }
-    val kindLauncher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { granted ->
-        pendingKind?.let { kind -> if (vm.gateway.permission(kind) in granted) vm.setShared(kind, true) }
-        pendingKind = null
-        vm.refreshPermissions()
-    }
-    val historyLauncher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { granted ->
-        vm.setOlderHistory(vm.gateway.historyPermission in granted)
-        vm.refreshPermissions()
-    }
-
-    var pendingSource by rememberSaveable { mutableStateOf<DashboardSource?>(null) }
-    val dashboardLauncher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { granted ->
-        pendingSource?.let { dashboard.setSource(it, vm.gateway.dashboardPermission(it) in granted) }
-        pendingSource = null
-        vm.refreshPermissions()
-    }
-    val hydrationLauncher = rememberLauncherForActivityResult(vm.gateway.permissionContract()) { granted ->
-        dashboard.setSync(vm.gateway.hydrationWritePermission in granted)
-        vm.refreshPermissions()
-    }
     SettingsPage("Settings", onBack) {
         item { SettingsRow("AI setup", onClick = onAiSetup, detail = "API key, models, and effort") }
+        item { SettingsRow("Health Connect", onClick = onHealthConnect, detail = "Permissions, sync, and sharing") }
         item { SettingsRow("Backup", onClick = onBackup, detail = "Export or restore a local backup file") }
+        item { SettingsRow("Usage", onClick = onUsage) }
+        item { SettingsRow("Privacy Policy", onClick = onPrivacy) }
         settings?.let { value ->
             item {
                 SettingsSection("Photos") {
@@ -119,90 +93,6 @@ internal fun SettingsScreen(
             }
         }
         item {
-            SettingsSection("Health Connect") {
-                if (vm.gateway.availability() == HealthConnectGateway.Availability.AVAILABLE) {
-                    val mayWrite = vm.gateway.writePermission in permissions
-                    val mayRead = vm.gateway.readPermission in permissions
-                    Text(
-                        when {
-                            mayWrite && mayRead -> "Nutrition read and write access is enabled."
-                            mayWrite -> "Ahaarly can save nutrition. Read access lets it verify saved records."
-                            else -> "Allow nutrition access to save approved items and check what Health Connect stored."
-                        },
-                        color = colors.muted, style = MaterialTheme.typography.bodyMedium,
-                    )
-                    if (!mayRead || !mayWrite) OutlinedButton(
-                        onClick = { launcher.launch(vm.gateway.permissions) }, shape = MaterialTheme.shapes.medium,
-                    ) { Text("Allow Health Connect") }
-                    SettingsRow("Manage in Health Connect", onClick = {
-                        manageError = try {
-                            openIntent(vm.gateway.manageDataIntent())
-                            false
-                        } catch (_: ActivityNotFoundException) {
-                            true
-                        }
-                    })
-                    if (manageError) Text("Couldn't open Health Connect.", color = colors.warning)
-                    Text("Dashboard", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
-                    DashboardSource.entries.forEach { source ->
-                        val permission = vm.gateway.dashboardPermission(source)
-                        val on = source in settings?.dashboardSources.orEmpty()
-                        HealthSwitch(source.label, on, enabled = settings != null) { wanted ->
-                            if (!wanted || permission in permissions) dashboard.setSource(source, wanted)
-                            else { pendingSource = source; dashboardLauncher.launch(setOf(permission)) }
-                        }
-                        if (on && permission !in permissions) Text("Reconnect from Dashboard to restore access.", color = colors.muted)
-                    }
-                    HealthSwitch("Sync drinks to Health Connect", settings?.hydrationSync == true, enabled = settings != null) { wanted ->
-                        if (!wanted || vm.gateway.hydrationWritePermission in permissions) dashboard.setSync(wanted)
-                        else hydrationLauncher.launch(setOf(vm.gateway.hydrationWritePermission))
-                    }
-                    if (settings?.hydrationSync == true && vm.gateway.hydrationWritePermission !in permissions) {
-                        TextButton(onClick = { hydrationLauncher.launch(setOf(vm.gateway.hydrationWritePermission)) }) {
-                            Text("Restore hydration write access")
-                        }
-                    }
-                    // HX-01: each kind is off until I turn it on; Claude reads it only when it asks.
-                    Text("Body and activity", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
-                    Text("Let Claude read these when a question needs them, such as planning meals around your activity.",
-                        color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                    HealthKind.entries.forEach { kind ->
-                        val permission = vm.gateway.permission(kind)
-                        val on = settings?.sharedKinds?.contains(kind) == true && permission in permissions
-                        HealthSwitch(kind.label, on, enabled = settings != null) { wanted ->
-                            when {
-                                !wanted -> vm.setShared(kind, false)
-                                permission in permissions -> vm.setShared(kind, true)
-                                else -> { pendingKind = kind; kindLauncher.launch(setOf(permission)) }
-                            }
-                        }
-                    }
-                    if (settings?.sharedKinds.orEmpty().isNotEmpty()) Text(
-                        "Turning a kind off stops Claude reading it. To remove the permission itself, use Health Connect.",
-                        color = colors.muted, style = MaterialTheme.typography.bodySmall,
-                    )
-                    if (vm.gateway.supportsOlderHistory()) {
-                        val granted = vm.gateway.historyPermission in permissions
-                        val on = settings?.olderHistory == true && granted
-                        val hasReadPermission = mayRead || HealthKind.entries.any { vm.gateway.permission(it) in permissions }
-                        HealthSwitch("Older history", on, enabled = settings != null && (on || hasReadPermission)) { wanted ->
-                            if (wanted && !granted) historyLauncher.launch(setOf(vm.gateway.historyPermission))
-                            else vm.setOlderHistory(wanted)
-                        }
-                        Text(
-                            if (hasReadPermission || on) "Read earlier nutrition records and shared body and activity data."
-                            else "Allow nutrition or a body and activity read first.",
-                            color = colors.muted, style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                } else {
-                    Text("Health Connect is unavailable on this device.", color = colors.muted)
-                }
-                SettingsRow("Usage", onClick = onUsage)
-                SettingsRow("Privacy", onClick = onPrivacy)
-            }
-        }
-        item {
             SettingsSection("About") {
                 AppUpdates(updates, openIntent)
                 SettingsRow("Source code and licence", onClick = {
@@ -210,16 +100,6 @@ internal fun SettingsScreen(
                 })
             }
         }
-    }
-}
-
-@Composable
-private fun HealthSwitch(label: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-        Switch(checked = on, onCheckedChange = null, enabled = enabled)
     }
 }
 
@@ -416,7 +296,7 @@ internal fun SettingsPage(title: String, onBack: () -> Unit, items: LazyListScop
 }
 
 @Composable
-private fun SettingsSection(
+internal fun SettingsSection(
     title: String,
     separated: Boolean = true,
     action: (@Composable () -> Unit)? = null,
@@ -426,7 +306,7 @@ private fun SettingsSection(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (separated) HorizontalDivider(Modifier.padding(bottom = 8.dp), color = colors.border)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             action?.invoke()
         }
         content()
@@ -434,7 +314,7 @@ private fun SettingsSection(
 }
 
 @Composable
-private fun SettingsRow(
+internal fun SettingsRow(
     title: String,
     onClick: () -> Unit,
     detail: String? = null,

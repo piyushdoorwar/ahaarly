@@ -111,16 +111,17 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   spaced 8dp apart and the whole card is a touch target.
 - **Empty conversation**: a centered bowl mark, meal prompt, and an API key shortcut when
   setup is needed.
-- **Settings**: a single AI setup row opens a dedicated page for the key, models, and
-  effort. The main screen uses whitespace and dividers to group photo retention, health
-  and privacy controls, and release information. The secure key field has an outline.
+- **Settings**: AI setup and Health Connect each have a row that opens a dedicated page.
+  Health Connect groups nutrition permissions, Dashboard reads, drink sync, and Claude access.
+  Backup, Usage, Privacy Policy, photo retention, and release information stay on the main screen.
+  The secure key field has an outline.
 
 ## Motion
 
 Minimal: default Material transitions, 150-200ms fades for card state changes, no bouncing.
 Respect the system "remove animations" setting.
 
-From Settings and AI setup, the predictive back gesture slides the current page left
+From Settings, AI setup, and Health Connect, the predictive back gesture slides the current page left
 at full size and reveals the previous page in place.
 
 ## Logo

@@ -43,6 +43,7 @@ import com.piyushdoorwar.ahaarly.ui.settings.BackupRecoveryScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupScreen
 import com.piyushdoorwar.ahaarly.ui.settings.BackupStartup
 import com.piyushdoorwar.ahaarly.ui.settings.BackupViewModel
+import com.piyushdoorwar.ahaarly.ui.settings.HealthConnectScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsScreen
 import com.piyushdoorwar.ahaarly.ui.settings.SettingsViewModel
 import com.piyushdoorwar.ahaarly.ui.settings.UsageScreen
@@ -163,9 +164,10 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("settings") {
                         SettingsScreen(
-                            settings, updates, dashboard,
+                            settings, updates,
                             onBack = { nav.popBackStack() },
                             onAiSetup = { nav.navigate("ai_setup") },
+                            onHealthConnect = { nav.navigate("health_connect") },
                             onBackup = { nav.navigate("backup") },
                             onPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
                             onUsage = { nav.navigate("usage") },
@@ -174,6 +176,9 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("ai_setup") {
                         AiSetupScreen(settings) { nav.popBackStack() }
+                    }
+                    composable("health_connect") {
+                        HealthConnectScreen(settings, dashboard, { nav.popBackStack() }, ::startActivity)
                     }
                     composable("usage") { UsageScreen(settings) { nav.popBackStack() } }
                     composable("profile") { ProfileScreen(settings) { nav.popBackStack() } }
@@ -205,4 +210,4 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val settingsBackRoutes = setOf("settings", "ai_setup")
+private val settingsBackRoutes = setOf("settings", "ai_setup", "health_connect")
