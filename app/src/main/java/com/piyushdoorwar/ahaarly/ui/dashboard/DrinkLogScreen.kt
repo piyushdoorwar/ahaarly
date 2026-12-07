@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -103,7 +104,18 @@ internal fun DrinkLogScreen(
                 }
             }
             items(shown, key = { it.id }) { row ->
-                DashboardCard(row.label) {
+                DashboardCard(row.label, headerActions = {
+                    if (row.isLoggedDrink()) {
+                        Row {
+                            DashboardIconAction(R.drawable.ic_edit, "Edit ${row.label}", enabled = !action.busy) {
+                                vm.clearError()
+                                editing = row
+                            }
+                            DashboardIconAction(R.drawable.ic_delete, "Delete ${row.label}",
+                                tint = colors.danger, enabled = !action.busy) { deleting = row }
+                        }
+                    }
+                }) {
                     Text("${displayAmount(row.volumeMl)} mL · ${row.loggedTime()} · Ahaarly")
                     when (row.status) {
                         DRINK_SYNCED -> Text("Synced to Health Connect", color = colors.muted)
@@ -111,17 +123,13 @@ internal fun DrinkLogScreen(
                             Text(row.syncError ?: if (settings?.hydrationSync == true) "Health Connect update pending"
                                 else "Health Connect update paused", color = colors.warning)
                             if (settings?.hydrationSync == true) {
-                                TextButton(onClick = { vm.retryDrink(row.id) }, enabled = !action.busy) { Text("Retry sync") }
+                                DashboardOutlineAction(R.drawable.ic_refresh, "Retry sync", enabled = !action.busy) {
+                                    vm.retryDrink(row.id)
+                                }
                             }
                         }
                     }
                     if (row.foodEntryId != null) Text("Linked to Food log", color = colors.muted)
-                    if (row.isLoggedDrink()) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { vm.clearError(); editing = row }, enabled = !action.busy) { Text("Edit") }
-                            TextButton(onClick = { deleting = row }, enabled = !action.busy) { Text("Delete") }
-                        }
-                    }
                 }
             }
             items(external.sortedBy { it.time }) { record ->
@@ -131,10 +139,12 @@ internal fun DrinkLogScreen(
                 }
             }
             item {
-                SourceMessage(DashboardSource.HYDRATION, status, connect, retry)
-                if (settings?.hydrationSync == true) {
-                    TextButton(onClick = { vm.loadExistingDrinks { syncReview = it } }, enabled = !action.busy) {
-                        Text("Sync existing drinks")
+                DashboardActions {
+                    SourceMessage(DashboardSource.HYDRATION, status, connect, retry)
+                    if (settings?.hydrationSync == true) {
+                        DashboardOutlineAction(R.drawable.ic_refresh, "Sync existing drinks", enabled = !action.busy) {
+                            vm.loadExistingDrinks { syncReview = it }
+                        }
                     }
                 }
             }

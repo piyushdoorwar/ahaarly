@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +29,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
 import com.piyushdoorwar.ahaarly.core.dashboard.dashboardDates
@@ -163,6 +163,7 @@ internal fun DashboardScreen(
             if (detail == DashboardSource.NUTRITION) {
                 item(key = "nutrients") {
                     DashboardCard(selectedDay.format(dashboardDate)) {
+                        DashboardOutlineAction(R.drawable.ic_list, "Open food log") { openFoodLog(selectedDay) }
                         val nutrients = days.getValue(selectedDay)
                         if (nutrients.isEmpty()) DashboardNote("No nutrition values logged")
                         NutrientCatalog.all.forEach { nutrient ->
@@ -170,7 +171,6 @@ internal fun DashboardScreen(
                                 DashboardValueRow(nutrient.label, value, nutrient.unit.symbol)
                             }
                         }
-                        TextButton(onClick = { openFoodLog(selectedDay) }) { Text("Open food log") }
                     }
                 }
                 item(key = "nutrition-sources") {
@@ -190,18 +190,25 @@ internal fun DashboardScreen(
             } else if (period == DashboardPeriod.WEEK) {
                 DashboardMetric.entries.forEach { metric ->
                     item(key = metric.name) {
-                        WeeklyCard(metric, metrics.getValue(metric), selectedDay, today, { selected = it.toString() }) {
-                            when (metric.source) {
-                                DashboardSource.NUTRITION -> {
-                                    TextButton(onClick = { openFoodLog(selectedDay) }) { Text("Open food log") }
-                                    TextButton(onClick = { detail = metric.source }) { Text("View nutrition") }
+                        val viewLabel = when (metric.source) {
+                            DashboardSource.NUTRITION -> "View nutrition"
+                            DashboardSource.HYDRATION -> "View drinks"
+                            DashboardSource.STEPS -> null
+                        }
+                        WeeklyCard(metric, metrics.getValue(metric), selectedDay, today, { selected = it.toString() },
+                            headerActions = {
+                                if (viewLabel != null) {
+                                    DashboardIconAction(R.drawable.ic_visibility, viewLabel) { detail = metric.source }
                                 }
-                                DashboardSource.HYDRATION -> TextButton(onClick = { detail = metric.source }) { Text("View drinks") }
-                                DashboardSource.STEPS -> Unit
-                            }
-                            if (metric != DashboardMetric.PROTEIN) {
-                                SourceMessage(metric.source, health.statuses[metric.source],
-                                    { connect(metric.source) }, { revision++ })
+                            }) {
+                            DashboardActions {
+                                if (metric.source == DashboardSource.NUTRITION) {
+                                    DashboardOutlineAction(R.drawable.ic_list, "Open food log") { openFoodLog(selectedDay) }
+                                }
+                                if (metric != DashboardMetric.PROTEIN) {
+                                    SourceMessage(metric.source, health.statuses[metric.source],
+                                        { connect(metric.source) }, { revision++ })
+                                }
                             }
                         }
                     }

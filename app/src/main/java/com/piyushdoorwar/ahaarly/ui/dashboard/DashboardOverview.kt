@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -8,21 +9,32 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -33,6 +45,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -46,6 +60,7 @@ import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
 import com.piyushdoorwar.ahaarly.core.dashboard.ReportedNutrient
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.math.RoundingMode
@@ -96,6 +111,7 @@ internal fun DashboardCard(
     title: String,
     @DrawableRes icon: Int? = null,
     iconColor: Color = LocalAhaarlyColors.current.accent,
+    headerActions: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.large
@@ -104,7 +120,8 @@ internal fun DashboardCard(
         Modifier.fillMaxWidth().background(colors.surface, shape).border(1.dp, colors.border, shape).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 Box(
                     Modifier.size(36.dp).background(iconColor.copy(alpha = 0.12f), MaterialTheme.shapes.medium),
@@ -114,9 +131,10 @@ internal fun DashboardCard(
                 }
             }
             Text(
-                title, Modifier.semantics { heading() },
+                title, Modifier.weight(1f).semantics { heading() },
                 color = colors.ink, style = MaterialTheme.typography.titleMedium,
             )
+            headerActions()
         }
         content()
     }
@@ -129,7 +147,9 @@ internal fun NutritionCard(
 ) {
     val colors = LocalAhaarlyColors.current
     val number = dashboardNumberFormat()
-    DashboardCard("Nutrition", R.drawable.ic_plate) {
+    DashboardCard("Nutrition", R.drawable.ic_plate, headerActions = {
+        DashboardIconAction(R.drawable.ic_visibility, "View nutrition", onClick = onDetails)
+    }) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             if (maxWidth >= 250.dp * fontScale) {
@@ -171,10 +191,7 @@ internal fun NutritionCard(
             }
         }
         if (nutrients.isNotEmpty() && "fiber_g" !in nutrients) DashboardNote("No fibre values logged")
-        DashboardActions {
-            TextButton(onClick = onDetails) { Text("View nutrition") }
-            source()
-        }
+        source()
     }
 }
 
@@ -183,15 +200,16 @@ internal fun HydrationCard(
     point: MetricDay, water: Double, openProfile: () -> Unit, onDetails: () -> Unit,
     addDrink: @Composable () -> Unit, error: String?, source: @Composable () -> Unit,
 ) {
-    DashboardCard("Hydration", R.drawable.ic_water_drop, DashboardMetric.FLUIDS.chartColor()) {
+    DashboardCard("Hydration", R.drawable.ic_water_drop, DashboardMetric.FLUIDS.chartColor(), headerActions = {
+        DashboardIconAction(R.drawable.ic_visibility, "View drinks", onClick = onDetails)
+    }) {
         TodayMetric(DashboardMetric.FLUIDS, point, openProfile, emptyLabel = "No drinks logged")
         if (point.actual != null) DashboardNote("${dashboardNumberFormat().amount(water, "mL")} plain water logged in Ahaarly")
         DashboardActions {
             addDrink()
-            TextButton(onClick = onDetails) { Text("View drinks") }
+            source()
         }
         if (error != null) Text(error, color = LocalAhaarlyColors.current.warning)
-        source()
     }
 }
 
@@ -215,6 +233,38 @@ internal fun DashboardActions(content: @Composable () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) { content() }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DashboardIconAction(
+    @DrawableRes icon: Int, label: String, tint: Color = LocalAhaarlyColors.current.accent,
+    enabled: Boolean = true, onClick: () -> Unit,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+    ) {
+        HeaderIcon(icon, label, Modifier, tint = tint, enabled = enabled, onClick = onClick)
+    }
+}
+
+@Composable
+internal fun DashboardOutlineAction(@DrawableRes icon: Int, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 48.dp),
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, if (enabled) colors.borderStrong else colors.border),
+        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label)
+    }
 }
 
 @Composable
@@ -256,7 +306,13 @@ private fun TodayMetric(
                 DashboardNote(metric.difference(actual, target, number))
             }
         } else {
-            TextButton(onClick = openProfile) { Text("Set ${metric.label.lowercase()} target") }
+            TextButton(onClick = openProfile, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
+                Icon(painterResource(R.drawable.ic_add), null, Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Set target", Modifier.clearAndSetSemantics {
+                    contentDescription = "Set ${metric.label.lowercase()} target"
+                })
+            }
         }
     }
 }
@@ -326,10 +382,10 @@ internal fun SourceMessage(source: DashboardSource, state: SourceStatus?, connec
         DashboardSource.STEPS -> "steps"
     }
     when (state) {
-        null, SourceStatus.DISABLED -> TextButton(onClick = connect) { Text("Connect $kind") }
+        null, SourceStatus.DISABLED -> DashboardOutlineAction(R.drawable.ic_link, "Connect $kind", onClick = connect)
         SourceStatus.REVOKED -> DashboardActions {
             DashboardNote("Health Connect access removed")
-            TextButton(onClick = connect) { Text("Reconnect $kind") }
+            DashboardOutlineAction(R.drawable.ic_link, "Reconnect $kind", onClick = connect)
         }
         SourceStatus.UNAVAILABLE -> DashboardNote("Health Connect unavailable")
         SourceStatus.LOADING -> DashboardNote("Reading $kind from Health Connect…")
@@ -338,7 +394,7 @@ internal fun SourceMessage(source: DashboardSource, state: SourceStatus?, connec
                 "Couldn't read $kind from Health Connect",
                 color = LocalAhaarlyColors.current.warning, style = MaterialTheme.typography.bodySmall,
             )
-            TextButton(onClick = retry) { Text("Retry") }
+            DashboardOutlineAction(R.drawable.ic_refresh, "Retry", onClick = retry)
         }
         SourceStatus.READY -> DashboardNote(source.label)
     }

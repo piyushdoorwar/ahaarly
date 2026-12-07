@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.ui.dashboard
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +18,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +50,7 @@ import java.time.LocalDate
 @Composable
 internal fun WeeklyCard(
     metric: DashboardMetric, points: List<MetricDay>, date: LocalDate, today: LocalDate,
-    select: (LocalDate) -> Unit, actions: @Composable () -> Unit,
+    select: (LocalDate) -> Unit, headerActions: @Composable () -> Unit, actions: @Composable () -> Unit,
 ) {
     val insight = weeklyInsight(points, today)
     val colors = LocalAhaarlyColors.current
@@ -58,7 +58,7 @@ internal fun WeeklyCard(
     val selected = points.first { it.date == date }
     var showValues by rememberSaveable { mutableStateOf(false) }
 
-    DashboardCard(metric.label) {
+    DashboardCard(metric.label, headerActions = headerActions) {
         val average = insight.average
         if (average != null) {
             Text(
@@ -76,20 +76,20 @@ internal fun WeeklyCard(
         WeekChart(metric, points, date, today, number, select)
         SelectedDay(metric, selected, today, number)
 
-        DashboardActions {
-            TextButton(
-                onClick = { showValues = !showValues },
-                modifier = Modifier.heightIn(min = 48.dp).semantics {
-                    stateDescription = if (showValues) "Expanded" else "Collapsed"
-                },
-            ) {
-                Text("Daily values")
-                Icon(
-                    painterResource(R.drawable.ic_next), null,
-                    Modifier.padding(start = 4.dp).size(16.dp).rotate(if (showValues) 270f else 90f),
-                )
-            }
-            actions()
+        actions()
+        HorizontalDivider(color = colors.border)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium)
+                .clickable(role = Role.Button, onClickLabel = if (showValues) "Hide daily values" else "Show daily values") {
+                    showValues = !showValues
+                }
+                .semantics { stateDescription = if (showValues) "Expanded" else "Collapsed" }
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Daily values", Modifier.weight(1f), color = colors.accent, style = MaterialTheme.typography.labelLarge)
+            Icon(painterResource(R.drawable.ic_next), null,
+                Modifier.size(18.dp).rotate(if (showValues) 270f else 90f), tint = colors.accent)
         }
         if (showValues) {
             Column(Modifier.selectableGroup()) {
