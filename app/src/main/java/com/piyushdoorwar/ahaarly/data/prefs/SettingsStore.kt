@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.piyushdoorwar.ahaarly.core.auth.AuthPolicy
 import com.piyushdoorwar.ahaarly.core.auth.HydratedLocalProfile
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.core.dashboard.DailyTargets
@@ -77,6 +78,7 @@ class SettingsStore(private val context: Context) {
     private val dashboard = stringPreferencesKey("dashboard_preferences")
     private val dashboardSources = stringSetPreferencesKey("dashboard_sources")
     private val hydrationSync = booleanPreferencesKey("hydration_sync")
+    private val localOwner = stringPreferencesKey("verified_local_owner")
     private val signedInAccount = stringPreferencesKey("signed_in_account")
     private val accountCheckedAt = longPreferencesKey("signed_in_checked_at")
 
@@ -181,6 +183,10 @@ class SettingsStore(private val context: Context) {
         val current = it[shared].orEmpty()
         it[shared] = if (on) current + kind.key else current - kind.key
     }
+
+    suspend fun claimLocalLibrary(verifiedId: String): Boolean = context.settingsStore.edit { prefs ->
+        if (AuthPolicy.canUseLocalLibrary(prefs[localOwner], verifiedId)) prefs[localOwner] = verifiedId
+    }[localOwner] == verifiedId
 
     suspend fun saveAccount(account: SignedInAccount, checkedAtEpochMs: Long) = context.settingsStore.edit {
         it[signedInAccount] = Json.encodeToString(account)

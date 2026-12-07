@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed interface AuthGateState {
     data object Loading : AuthGateState
@@ -34,6 +36,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow<AuthGateState>(AuthGateState.Loading)
     val state = _state.asStateFlow()
     private var refreshing = false
+    private val sessionChanges = Mutex()
 
     init {
         viewModelScope.launch {
@@ -59,6 +62,10 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = AuthGateState.SignedOut()
             return
         }
+        if (!container.settings.claimLocalLibrary(cachedAccount.id)) {
+            clearLocalSession(ORIGINAL_ACCOUNT_REQUIRED)
+            return
+        }
         _state.value = AuthGateState.SignedIn(cachedAccount)
         refreshIfDue()
     }
@@ -79,8 +86,13 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun completeSignIn(idToken: String) {
         try {
             val result = container.authClient.exchangeGoogleIdToken(idToken)
-            container.sessions.save(result.sessionToken)
             val account = SignedInAccount.from(result.user)
+            if (!container.settings.claimLocalLibrary(account.id)) {
+                _state.value = AuthGateState.SignedOut(error = ORIGINAL_ACCOUNT_REQUIRED)
+                ignoreFailure { container.authClient.logout(result.sessionToken) }
+                return
+            }
+            container.sessions.save(result.sessionToken)
             val now = System.currentTimeMillis()
             container.settings.saveAccount(account, now)
             val hadLocalEdits = hydrateLocalSettings(result.user)
@@ -97,9 +109,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             }
             _state.value = AuthGateState.SignedOut(error = message)
         } catch (_: Exception) {
-            _state.value = AuthGateState.SignedOut(
-                error = "Couldn't reach Ahaarly to verify your sign-in. Check your internet connection and try again.",
-            )
+            clearLocalSession("Couldn't reach Ahaarly to verify your sign-in. Check your internet connection and try again.")
         }
     }
 
@@ -118,24 +128,19 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         refreshing = true
         try {
             val remote = container.authClient.fetchMe(token)
-            val updatedAccount = SignedInAccount.from(remote)
-            container.settings.saveAccount(updatedAccount, System.currentTimeMillis())
-            hydrateLocalSettings(remote)
-            val current = _state.value
-            if (current is AuthGateState.SignedIn && !current.signingOut) {
+            sessionChanges.withLock {
+                val current = matchingSession(token) ?: return@withLock
+                val updatedAccount = SignedInAccount.from(remote)
+                if (updatedAccount.id != current.account.id) return@withLock
+                container.settings.saveAccount(updatedAccount, System.currentTimeMillis())
+                hydrateLocalSettings(remote)
                 _state.value = current.copy(account = updatedAccount)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: BackendAuthClient.AuthHttpException) {
             if (AuthPolicy.isAuthoritativeSignOutStatus(e.statusCode)) {
-                clearLocalSession(
-                    error = if (e.statusCode == 403) {
-                        "Your Ahaarly account access was disabled."
-                    } else {
-                        "Your session expired. Sign in with Google again to continue."
-                    },
-                )
+                rejectSession(e.statusCode, token)
             }
         } catch (_: Exception) {
             // GA-06: offline or transient errors keep the user signed in.
@@ -164,17 +169,18 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             )
             try {
                 val remote = container.authClient.updateProfile(token, payload)
-                val updated = SignedInAccount.from(remote)
-                container.settings.saveAccount(updated, System.currentTimeMillis())
-                val current = _state.value
-                if (current is AuthGateState.SignedIn && !current.signingOut) {
+                sessionChanges.withLock {
+                    val current = matchingSession(token) ?: return@withLock
+                    val updated = SignedInAccount.from(remote)
+                    if (updated.id != current.account.id) return@withLock
+                    container.settings.saveAccount(updated, System.currentTimeMillis())
                     _state.value = current.copy(account = updated)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackendAuthClient.AuthHttpException) {
                 if (AuthPolicy.isAuthoritativeSignOutStatus(e.statusCode)) {
-                    clearLocalSession("Your session expired. Sign in with Google again to continue.")
+                    rejectSession(e.statusCode, token)
                 }
             } catch (_: Exception) {
                 // Will re-sync on the next online profile save or refresh.
@@ -182,16 +188,36 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun rejectSession(status: Int, rejectedSession: String) {
+        if (!AuthPolicy.isAuthoritativeSignOutStatus(status)) return
+        viewModelScope.launch {
+            sessionChanges.withLock {
+                if (matchingSession(rejectedSession) == null) return@withLock
+                clearLocalSession(if (status == 403) {
+                    "Your Ahaarly account access was disabled."
+                } else {
+                    "Your session expired. Sign in with Google again to continue."
+                })
+            }
+        }
+    }
+
+    private suspend fun matchingSession(expected: String): AuthGateState.SignedIn? {
+        val current = _state.value as? AuthGateState.SignedIn ?: return null
+        return current.takeIf { !it.signingOut && container.sessions.useSaved() == expected }
+    }
+
     fun signOut() {
         val current = _state.value
         if (current !is AuthGateState.SignedIn || current.signingOut) return
         _state.value = current.copy(signingOut = true)
         viewModelScope.launch {
-            val token = runCatching { container.sessions.useSaved() }.getOrNull()
-            if (token != null) {
-                ignoreFailure { container.authClient.logout(token) }
+            val token = sessionChanges.withLock {
+                val saved = runCatching { container.sessions.useSaved() }.getOrNull()
+                clearLocalSession(error = null)
+                saved
             }
-            clearLocalSession(error = null)
+            if (token != null) ignoreFailure { container.authClient.logout(token) }
         }
     }
 
@@ -226,3 +252,5 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+
+private const val ORIGINAL_ACCOUNT_REQUIRED = "Sign in with the Google account you first used on this device."

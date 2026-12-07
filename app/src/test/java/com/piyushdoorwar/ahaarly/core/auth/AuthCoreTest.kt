@@ -11,6 +11,13 @@ import org.junit.Test
 class AuthCoreTest {
 
     // GA-05
+    @Test fun `GA-08 the local library belongs to the first verified account`() {
+        assertTrue(AuthPolicy.canUseLocalLibrary(null, "first-account"))
+        assertTrue(AuthPolicy.canUseLocalLibrary("first-account", "first-account"))
+        assertFalse(AuthPolicy.canUseLocalLibrary("first-account", "different-account"))
+        assertFalse(AuthPolicy.canUseLocalLibrary(null, ""))
+    }
+
     @Test fun `GA-05 only first-party https api v1 URLs without query tokens are allowed`() {
         assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/v1/auth/google"))
         assertTrue(AuthUrls.isAllowedApiUrl("https://ahaarly.piyushdoorwar.com/api/v1/me"))

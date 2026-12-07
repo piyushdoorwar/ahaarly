@@ -134,6 +134,10 @@ data class HydratedLocalProfile(
 }
 
 object AuthPolicy {
+    /** GA-08: the first verified user claims the device library. */
+    fun canUseLocalLibrary(ownerId: String?, verifiedId: String): Boolean =
+        verifiedId.isNotBlank() && (ownerId == null || ownerId == verifiedId)
+
     /** GA-06: refresh /api/v1/me at most every 6 hours on resume, or if clock moved backward. */
     fun isRefreshDue(lastCheckedEpochMs: Long?, nowEpochMs: Long): Boolean =
         lastCheckedEpochMs == null ||
