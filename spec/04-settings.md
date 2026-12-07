@@ -16,6 +16,10 @@ Status: Approved
 - Verify About shows the update status and offers the manual check and automatic-check
   switch described in [spec 12](12-site-and-updates.md#in-app-update-check) (UP-01, UP-03,
   UP-07).
+- On gesture navigation, swipe inward and release from the left edge in Settings and
+  AI setup. Check that the page slides left at full size, the previous page is revealed,
+  and a cancelled swipe restores the current page. Check that the header Back button
+  still returns to the same destination.
 
 ## Navigation
 
@@ -24,6 +28,10 @@ Status: Approved
   a key is saved. Photo retention stays in Settings.
 - ST-12 Settings opens from the gear in the chat menu's footer (PR-04), not from the chat
   header. About me moved to the Profile page (PR-08).
+- ST-13 System back from Settings or AI setup follows the horizontal gesture. The
+  current page slides left at full size to reveal the previous page. Releasing a
+  completed gesture returns to that page. Cancelling it restores the current page.
+  The header Back button also returns to the previous page.
 
 ## API key
 

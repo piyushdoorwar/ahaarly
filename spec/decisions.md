@@ -262,3 +262,8 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - The food name leads, with the brand and product size below. A trailing column pairs
   calories with their reference serving so a package size can differ from the serving
   without implying different nutrition values.
+
+## 2026-12-07 Settings back gesture
+
+- Use Navigation Compose's predictive pop transitions for Settings and AI setup so
+  the exit slides left at full size with gesture progress and reverses on cancellation.

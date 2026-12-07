@@ -120,6 +120,9 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 Minimal: default Material transitions, 150-200ms fades for card state changes, no bouncing.
 Respect the system "remove animations" setting.
 
+From Settings and AI setup, the predictive back gesture slides the current page left
+at full size and reveals the previous page in place.
+
 ## Logo
 
 A bowl seen from the side with a two-leaf sprout rising from it: food, fresh, simple. An
