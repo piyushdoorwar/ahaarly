@@ -16,6 +16,19 @@ A private project for an Android food and drink log. Describe a meal in chat or 
 | [GitHub Actions](https://github.com/piyushdoorwar/ahaarly/actions) · [GitHub Releases](https://github.com/piyushdoorwar/ahaarly/releases) | CI and production rollout status, signed APKs and AABs, and release checksums. |
 | [Google Auth Platform](https://console.cloud.google.com/auth/clients) · [Claude Console](https://console.anthropic.com/) · [Open Food Facts](https://world.openfoodfacts.org/) | Google OAuth clients for sign-in and Drive, Anthropic API keys and usage, and the product catalog used for barcode lookups. |
 
+## Repository layout
+
+| Folder | What it holds |
+| --- | --- |
+| [`spec/`](spec/README.md) | The source of truth: requirements, decisions, and open questions. Every change starts here. |
+| [`app/`](app/) | The Android app (Kotlin, Jetpack Compose). Pure logic in `core/` is tested on the JVM. |
+| [`ui-preview/`](ui-preview/README.md) | A local HTML prototype of the Android screens, used to try design changes before building them. |
+| [`backend/`](backend/README.md) | The .NET API with PostgreSQL, its tests, and the AWS deployment files. |
+| [`site/`](site/) | The public website, release pages, and privacy policy, served by the API. |
+| [`telemetry/`](telemetry/README.md) | The Cloudflare Worker that receives diagnostics, and the Grafana dashboards. |
+| [`scripts/`](scripts/) | Repository tools: the public guard, the release keystore helper, and a database upgrade test. |
+| [`.github/`](.github/) | CI and release workflows, with their helper scripts and tests. |
+
 ## How production fits together
 
 ```mermaid
