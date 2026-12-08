@@ -90,6 +90,9 @@ private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?) {
             Text(food.name ?: "Saved food", style = MaterialTheme.typography.headlineSmall, color = colors.ink)
             val product = listOfNotNull(food.brand, food.size).joinToString(" · ")
             if (product.isNotBlank()) Text(product, style = MaterialTheme.typography.bodyLarge, color = colors.body)
+            food.issues().takeIf { it.isNotEmpty() }?.let {
+                Text("Needs review: add ${it.joinToString(", ")} before using this food.", color = colors.warning)
+            }
             if (food.aliases.isNotEmpty()) Text("Also called ${food.aliases.joinToString(", ")}",
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
         }

@@ -13,6 +13,8 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase
 import com.piyushdoorwar.ahaarly.data.db.PendingBackupRestore
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
@@ -230,7 +232,12 @@ internal class BackupRepository(
         }
         val foods = data.foods.map { Json.decodeFromString<MyFood>(it.data) }
         val barcodes = foods.mapNotNull(MyFood::barcode)
-        if (barcodes.size != barcodes.toSet().size || foods.any { it.issues().isNotEmpty() }) {
+        // BK-20: a food missing required fields restores as Needs review; malformed numbers still refuse.
+        val malformed = foods.any { food ->
+            food.nutrients.any { (key, value) -> NutrientCatalog[key] == null || !value.isFinite() || value < 0 } ||
+                food.barcode?.let { canonicalBarcode(it) != it } == true
+        }
+        if (barcodes.size != barcodes.toSet().size || malformed) {
             throw InvalidBackup("The backup contains an invalid saved food.")
         }
         data.images.forEach { (path, file) ->

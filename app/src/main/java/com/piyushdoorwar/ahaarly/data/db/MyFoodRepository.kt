@@ -13,6 +13,9 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
 
     suspend fun snapshot() = dao.foods().map(StoredFood::reference)
 
+    /** BK-20, BK-21: foods marked Needs review stay out of chat context and matching until fixed. */
+    suspend fun usable() = snapshot().filter { it.food.issues().isEmpty() }
+
     suspend fun findByBarcode(code: String) = snapshot().firstOrNull { it.food.barcode == code }
 
     suspend fun save(food: MyFood, id: String? = null) = database.withTransaction {

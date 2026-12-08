@@ -123,7 +123,10 @@ const Ahaarly = (() => {
     ]);
   }
   const savedFoodDetail = (f, separator = ", ") => [f.brand, f.size].filter(Boolean).join(separator);
-  const foodRow = (f, action) => node("food", { label: f.name, detail: savedFoodDetail(f),
+  // BK-20, BK-21: a saved food missing a required value is listed as Needs review.
+  const missingCore = f => [["kcal", "Energy"], ["p", "Protein"], ["c", "Carbohydrate"], ["f", "Fat"]].filter(([key]) => f[key] == null).map(([, label]) => label);
+  const foodRow = (f, action) => node("food", { label: f.name,
+    detail: missingCore(f).length ? "Needs review: " + missingCore(f).join(", ") : savedFoodDetail(f),
     value: f.kcal == null ? "" : foodAmount.format(f.kcal) + " kcal", portion: serving(f), action });
   const folded = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const estimate = (proposal, index, busy) => card(

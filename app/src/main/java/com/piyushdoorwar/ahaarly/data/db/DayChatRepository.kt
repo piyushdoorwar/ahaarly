@@ -109,7 +109,7 @@ class DayChatRepository(
         val first = history.indices.reversed().asSequence().filter { history[it].isSentByMe() }
             .drop(12).firstOrNull() ?: 0
         val plan = withContext(Dispatchers.IO) { replay(history.subList(first, history.size), settings.photoDays) }
-        val library = foods.snapshot()
+        val library = foods.usable()
         // LT-05, LT-06: a cached list while the library is small; past that, Claude searches.
         val savedContext = if (library.size <= MyFoodMatcher.LIMIT) {
             library.sortedBy(FoodReference::id).joinToString("\n", transform = MyFoodMatcher::contextLine)

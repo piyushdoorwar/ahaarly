@@ -166,6 +166,10 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(food.name.orEmpty(), style = type.titleMedium)
                 if (product.isNotEmpty()) Text(product, style = type.labelMedium, color = colors.muted)
+                // BK-20, BK-21: a food that fails today's save rules is shown, not hidden or deleted.
+                val missing = food.issues()
+                if (missing.isNotEmpty()) Text("Needs review: ${missing.joinToString(", ")}", style = type.labelMedium,
+                    color = colors.warning)
             }
             Column(Modifier.widthIn(max = 112.dp), horizontalAlignment = Alignment.End) {
                 food.nutrients["kcal"]?.let {
