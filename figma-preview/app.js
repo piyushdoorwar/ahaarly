@@ -167,6 +167,13 @@ function block(d) {
       return message;
     }
     case "strip": return add(el("div", "photo-strip row"), children());
+    case "choiceOption": {
+      const item = act("choice-option" + (d.selected ? " selected" : ""), d.label, d.action,
+        [el("span", "choice-mark " + (d.multi ? "check" : "radio")), d.label]);
+      item.setAttribute("role", d.multi ? "checkbox" : "radio");
+      item.setAttribute("aria-checked", String(d.selected));
+      return item;
+    }
     case "inlineIcon": return labelIcon(d.name);
     case "dashboardAmount": return add(el("div", "dashboard-amount"), [d.value, el("small", "", d.unit)]);
     case "structured": return add(el("div", d.className), children());
@@ -606,6 +613,9 @@ function reply(chat, message) {
     chat.messages.push({ role: "assistant", date: V.today, ...result });
     delete chat.pending;
     addUsage("Chat", (message.photos || []).length > 0 || Boolean(message.photo));
+    // SK-45: any later message closes an open choice card as answered in chat.
+    for (const earlier of chat.messages.slice(0, -1)) if (earlier.choice && !earlier.choice.answer) Object.assign(earlier.choice, { answer: [], typed: true });
+    if (result.opened) result.opened.page === "scanner" ? open("scanner", { origin: "day" }) : go(result.opened.page);
   }, chat);
 }
 function replyFood(message) {
@@ -942,6 +952,27 @@ function dispatch(action) {
       break;
     }
     case "chatAction": handleChatAction(a, b); break;
+    case "pickChoice": {
+      const message = day().messages[a];
+      if (!message?.choice || message.choice.answer) break;
+      const picks = message.choice.picks || [];
+      message.choice.picks = message.choice.multi ? (picks.includes(b) ? picks.filter(v => v !== b) : [...picks, b]) : [b];
+      break;
+    }
+    case "sendChoice": {
+      const message = day().messages[a];
+      const picks = message?.choice?.picks || [];
+      if (!message?.choice || message.choice.answer || !picks.length) break;
+      message.choice.answer = picks;
+      ui.composer = message.choice.options.filter(o => picks.includes(o.value)).map(o => o.label).join(", ");
+      send();
+      break;
+    }
+    case "openScreen": {
+      const opened = day().messages[a]?.opened;
+      if (opened) opened.page === "scanner" ? open("scanner", { origin: "day" }) : go(opened.page);
+      break;
+    }
     case "discardProposal":
       if (a == null) delete day().proposal; else delete day().messages[a]?.proposal;
       notify("Estimate discarded");

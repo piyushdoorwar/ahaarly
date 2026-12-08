@@ -41,7 +41,9 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 @Composable
-internal fun ChatActionCard(row: ChatActionRow, vm: DayViewModel, latest: Boolean, busy: Boolean) {
+internal fun ChatActionCard(
+    row: ChatActionRow, vm: DayViewModel, latest: Boolean, busy: Boolean, onOpenScreen: (ActionDetails) -> Unit = {},
+) {
     val details = remember(row.payload) { Json.decodeFromString<ActionDetails>(row.payload) }
     val colors = LocalAhaarlyColors.current
     val scope = rememberCoroutineScope()
@@ -87,6 +89,10 @@ internal fun ChatActionCard(row: ChatActionRow, vm: DayViewModel, latest: Boolea
         if (automaticCopy) openReview()
         else if (canReview && vm.offerAction(row)) openReview()
         else if (row.type == "show_log") vm.markLogShown(row)
+        else if (row.type == "open_screen") {
+            vm.markLogShown(row)
+            onOpenScreen(details)
+        }
     }
 
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
@@ -104,6 +110,7 @@ internal fun ChatActionCard(row: ChatActionRow, vm: DayViewModel, latest: Boolea
             if (open && (copy || canReview)) TextButton(enabled = !busy, onClick = { scope.launch { openReview() } }) {
                 Text(if (copy) "Copy" else "Review")
             }
+            if (row.type == "open_screen") TextButton(enabled = !busy, onClick = { onOpenScreen(details) }) { Text("Open again") }
         }
     }
 

@@ -62,6 +62,8 @@ data class DayContent(
 
 data class OtherNutrition(val id: String, val name: String, val source: String, val time: ZonedDateTime, val kcal: Double?)
 
+private data class ChoiceAnswer(val text: String, val values: List<String>)
+
 data class ChatDraft(val text: String = "", val photos: List<File> = emptyList(), val dictated: Boolean = false)
 
 data class ChatAction(
@@ -300,9 +302,17 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    override fun send(retry: Boolean) {
+    override fun send(retry: Boolean) = send(retry, choice = null)
+
+    /** SK-44: a choice card answer is sent as a normal message with the chosen labels. */
+    fun answerChoice(labels: List<String>, values: List<String>) {
+        if (labels.isEmpty() || values.isEmpty()) return
+        send(retry = false, choice = ChoiceAnswer(labels.joinToString(", "), values))
+    }
+
+    private fun send(retry: Boolean, choice: ChoiceAnswer?) {
         val chat = _selected.value
-        val draft = _drafts.value[chat.id] ?: ChatDraft()
+        val draft = choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
         if (!retry && draft.text.isBlank() && draft.photos.isEmpty()) return
         runAction(sending = true) {
             val key = container.keys.useSaved()
@@ -312,7 +322,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             }
             val now = ZonedDateTime.now()
             if (!retry) {
-                container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now)
+                container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values)
                 val inputMode = when {
                     draft.photos.isNotEmpty() && draft.dictated -> "photo_and_dictation"
                     draft.photos.isNotEmpty() -> "with_photo"
@@ -320,7 +330,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     else -> "text_only"
                 }
                 container.telemetry.recordFeature("chat_message_sent", "day_chat", detail = inputMode)
-                _drafts.value = _drafts.value - chat.id
+                if (choice == null) _drafts.value = _drafts.value - chat.id
             }
             val settings = container.settings.values.first()
             val error = try {

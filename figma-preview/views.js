@@ -152,6 +152,16 @@ const Ahaarly = (() => {
         drink.syncError && s.settings.syncDrinks && button("Retry sync", ["retryDrink", drink.id], "text")))
     );
   }
+  // SK-43: radio buttons for one answer, checkboxes for several; read-only once answered.
+  function choiceCard(choice, index, busy) {
+    const picked = choice.answer || choice.picks || [];
+    const answered = Boolean(choice.answer);
+    return card(t(choice.question, "title"),
+      choice.options.map(option => node("choiceOption", { label: option.label, multi: choice.multi, selected: picked.includes(option.value),
+        action: answered || busy ? null : ["pickChoice", index, option.value] })),
+      answered ? (choice.typed && t("Answered in chat", "label", "muted"))
+        : col(t("Or type a different answer below.", "label", "muted"), button("Send", picked.length && !busy ? ["sendChoice", index] : null)));
+  }
   function chatTurn(m, index, priorDate, s, busy, editor = false) {
     const photos = m.photos || (m.photo ? [m.photo] : []);
     const action = m.action;
@@ -160,6 +170,8 @@ const Ahaarly = (() => {
       photos.length > 0 && node("strip", {}, photos.map((src, index) => node("photo", { src, thumb: true, action: open("photo", { photos, index }) }))),
       m.text && message(m.role, m.text, open("messageActions", { index, editor })),
       m.proposal && estimate(m.proposal, index, busy),
+      m.opened && card(t("Opened " + m.opened.label, "title"), button("Open again", ["openScreen", index], "text")),
+      m.choice && choiceCard(m.choice, index, busy),
       savedSummary(m.saved, s),
       action && card(t(action.title, "title"), action.text && t(action.text),
         action.done ? t(action.done, "label", "accent")

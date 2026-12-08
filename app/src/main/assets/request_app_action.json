@@ -1,17 +1,53 @@
 {
   "name": "request_app_action",
-  "description": "Handle an explicit request to show a dated food log, copy a message or food summary, delete a logged entry after review, or save a logged or proposed item to My Foods after review. Ask when the target is ambiguous. Do not report that a write has happened.",
+  "description": "Handle an explicit request to show a dated food log, copy a message or food summary, delete a logged entry after review, save a logged or proposed item to My Foods after review, or open an app screen (open_screen with screen). Ask when the target is ambiguous. Do not report that a write has happened.",
   "strict": true,
   "input_schema": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["type"],
+    "required": [
+      "type"
+    ],
     "properties": {
-      "type": {"type": "string", "enum": ["show_log", "copy_log", "copy_entry", "copy_message", "delete_entry", "save_food"]},
-      "date": {"type": "string", "description": "Requested food day as YYYY-MM-DD. Omit if unspecified."},
-      "entry_id": {"type": "string"},
-      "message_id": {"type": "string"},
-      "query": {"type": "string", "description": "Exact phrase from the target message, or a food name or brand for local matching. Omit for a reference to the last message."}
+      "type": {
+        "type": "string",
+        "enum": [
+          "show_log",
+          "copy_log",
+          "copy_entry",
+          "copy_message",
+          "delete_entry",
+          "save_food",
+          "open_screen"
+        ]
+      },
+      "date": {
+        "type": "string",
+        "description": "Requested food day as YYYY-MM-DD. Omit if unspecified."
+      },
+      "entry_id": {
+        "type": "string"
+      },
+      "message_id": {
+        "type": "string"
+      },
+      "query": {
+        "type": "string",
+        "description": "Exact phrase from the target message, or a food name or brand for local matching. Omit for a reference to the last message."
+      },
+      "screen": {
+        "type": "string",
+        "enum": [
+          "dashboard",
+          "food_log",
+          "my_foods",
+          "barcode_scanner",
+          "drinks",
+          "settings",
+          "profile"
+        ],
+        "description": "For open_screen only. food_log and drinks use date when given."
+      }
     }
   }
 }

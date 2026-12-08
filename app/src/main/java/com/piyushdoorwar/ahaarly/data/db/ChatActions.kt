@@ -39,6 +39,11 @@ class ChatActions(private val dao: DayDao) {
                 body?.takeIf(String::isNotBlank)?.let { ActionDetails("Copy message", it, explicitCopy = explicitCopy) }
             }
             "copy_entry", "delete_entry", "save_food" -> resolveEntry(request, history, date, explicitCopy)
+            // SK-21: a known screen opens without review; food log and drinks keep the requested day.
+            "open_screen" -> screenLabels[request.screen]?.let { label ->
+                ActionDetails("Opened $label", date = date.toString().takeIf { request.screen in setOf("food_log", "drinks") },
+                    screen = request.screen)
+            }
             else -> null
         }
         return if (details == null) {
@@ -96,6 +101,12 @@ class ChatActions(private val dao: DayDao) {
 }
 
 private val clock = DateTimeFormatter.ofPattern("HH:mm")
+
+/** SK-21: the screens Claude may open, with the names shown in chat. */
+val screenLabels = mapOf(
+    "dashboard" to "Dashboard", "food_log" to "Food log", "my_foods" to "My Foods",
+    "barcode_scanner" to "barcode scanner", "drinks" to "Drinks", "settings" to "Settings", "profile" to "Profile",
+)
 
 fun FoodEntry.isLogged() = status in setOf("confirmed", "sync_failed", "synced")
 

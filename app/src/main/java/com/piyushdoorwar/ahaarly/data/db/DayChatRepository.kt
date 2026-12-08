@@ -5,6 +5,7 @@ import com.piyushdoorwar.ahaarly.claude.ClaudeReply
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
+import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.RouteReason
@@ -55,7 +56,9 @@ class DayChatRepository(
     private val actions = ChatActions(dao)
     private val lookups = ChatLookups(dao, health)
 
-    suspend fun startTurn(chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime) {
+    suspend fun startTurn(
+        chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime, choice: List<String>? = null,
+    ) {
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
         val paths = photos.retain(day, staged)
         try {
@@ -66,7 +69,7 @@ class DayChatRepository(
                 dao.touchConversation(chat, at)
                 check(previous?.awaiting_reply != true)
                 val results = previous?.takeIf { it.role == "assistant" }?.let {
-                    toolResults(it, dao.proposalEntries(it.id), db.drinkDao().proposal(it.id), dao.actionsForMessage(it.id))
+                    toolResults(it, dao.proposalEntries(it.id), db.drinkDao().proposal(it.id), dao.actionsForMessage(it.id), choice)
                 }.orEmpty()
                 val blocks = JsonArray(results + RequestPlan.userText(day, now, text))
                 dao.insert(
@@ -256,6 +259,13 @@ class DayChatRepository(
             errors += "${RequestPlan.APP_ACTION_TOOL}: ${e.message ?: "input could not be read"}"
             null
         }
+        blocks.filter { it.isTool(ChoiceQuestion.TOOL) }.forEach {
+            try {
+                ChoiceQuestion.parse(requireNotNull(it["input"]).toString())
+            } catch (e: IllegalArgumentException) {
+                errors += e.message ?: "ask_choice: input could not be read"
+            }
+        }
         val action = requested?.let { actions.resolve(it, history, assistantId, day) }
         if (action?.type == "unresolved") {
             errors += "${RequestPlan.APP_ACTION_TOOL}: no matching item for this request; ask the user which item, date or meal"
@@ -342,9 +352,18 @@ class DayChatRepository(
     }
 
     /** CL-08: the next sent user turn freezes the preceding proposal's result. */
-    private fun toolResults(previous: ChatMessage, entries: List<FoodEntry>, drinks: List<DrinkEntry>, actions: List<ChatActionRow>): List<JsonObject> =
+    private fun toolResults(
+        previous: ChatMessage, entries: List<FoodEntry>, drinks: List<DrinkEntry>, actions: List<ChatActionRow>,
+        choice: List<String>?,
+    ): List<JsonObject> =
         Json.decodeFromString<JsonArray>(previous.api_content).map { it.jsonObject }
-            .filter { it.isProposal() || it.isTool(RequestPlan.APP_ACTION_TOOL) }.map { tool ->
+            .filter { it.isProposal() || it.isTool(RequestPlan.APP_ACTION_TOOL) || it.isTool(ChoiceQuestion.TOOL) }.map { tool ->
+            // SK-44: a choice card is answered by the selection, or as typed when I wrote a reply instead.
+            if (tool.isTool(ChoiceQuestion.TOOL)) return@map buildJsonObject {
+                put("type", "tool_result")
+                put("tool_use_id", requireNotNull(tool.field("id")))
+                put("content", ChoiceQuestion.answer(choice))
+            }
             val isAction = tool.isTool(RequestPlan.APP_ACTION_TOOL)
             val outcome = when {
                 isAction -> actions.firstOrNull { it.id == previous.id }?.state ?: "unavailable"

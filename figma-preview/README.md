@@ -12,6 +12,8 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
 
 - Send `I had two rotis and a bowl of dal for lunch`, then edit a portion and save the estimate.
 - Send `I drank 350 mL water`, then open Dashboard and view Drinks.
+- Send `I drank a coke` to get a choice card, pick a size and select **Send**.
+- Send `Open the dashboard` or `Scan a barcode` to open that screen from chat.
 - In My Foods, use **Barcode** and **Scan barcode** to try the sample match or the manual entry flow.
 - Switch **Connections** to **Offline** to try failed sign-in, chat, catalog, Drive, update, and sync flows. Switch back to **Working** to retry.
 - Use **Theme** to check light and dark mode. **Reset demo** restores the sample data after confirmation.

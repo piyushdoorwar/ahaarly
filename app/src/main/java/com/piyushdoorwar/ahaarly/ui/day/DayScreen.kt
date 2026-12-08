@@ -102,6 +102,7 @@ fun DayScreen(
     openFoods: () -> Unit,
     openDashboard: () -> Unit,
     openFoodLog: () -> Unit,
+    openFoodLogFor: (String) -> Unit,
     openIntent: (Intent) -> Unit,
     retentionDays: Int,
     needsApiKey: Boolean,
@@ -247,7 +248,8 @@ fun DayScreen(
                         } else if (proposal.isNotEmpty() || saved.isNotEmpty()) {
                             val summary = (proposal + saved).joinToString("\n") { row ->
                                 "${row.name} · ${displayAmount(row.quantity, row.unit)} ${row.unit} · ${displayAmount(row.kcal, "kcal")} kcal" +
-                                    " · ${row.protein_g} g protein · ${row.carbs_g} g carbs · ${row.fat_g} g fat"
+                                    " · ${displayAmount(row.protein_g, "g")} g protein · ${displayAmount(row.carbs_g, "g")} g carbs · " +
+                                    "${displayAmount(row.fat_g, "g")} g fat"
                             }
                             MessageWithActions(message.created_at, summary) {}
                         } else if (messageActions.isNotEmpty()) {
@@ -276,7 +278,22 @@ fun DayScreen(
                             }
                         }
                         messageActions.forEach { row ->
-                            ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy)
+                            ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy) { details ->
+                                // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
+                                when (details.screen) {
+                                    "dashboard", "drinks" -> openDashboard()
+                                    "food_log" -> details.date?.let(openFoodLogFor) ?: openFoodLog()
+                                    "my_foods" -> openFoods()
+                                    "barcode_scanner" -> barcodeOpen = true
+                                    "settings" -> openSettings()
+                                    "profile" -> openProfile()
+                                }
+                            }
+                        }
+                        askedChoice(message)?.let { asked ->
+                            ChoiceCard(asked, choiceState(messages, index, asked.toolId), enabled = !action.busy && !awaiting) {
+                                    labels, values -> vm.answerChoice(labels, values)
+                            }
                         }
                     }
                 }

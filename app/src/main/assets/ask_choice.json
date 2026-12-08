@@ -1,0 +1,44 @@
+{
+  "name": "ask_choice",
+  "description": "Ask the user to pick from a few known answers, shown as tappable options: which saved food when several share a name, which entry to delete, a pack size, or the day of an undated meal. Use a plain text question when the answer is open. multi is true only when several answers can apply at once. Option values are short and recognisable later, such as a saved food ref or entry ID. This is the last call of your turn; do not also propose or act.",
+  "strict": true,
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "question",
+      "multi",
+      "options"
+    ],
+    "properties": {
+      "question": {
+        "type": "string",
+        "description": "At most 120 characters."
+      },
+      "multi": {
+        "type": "boolean"
+      },
+      "options": {
+        "type": "array",
+        "description": "2 to 6 options.",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "value"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "description": "At most 60 characters."
+            },
+            "value": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

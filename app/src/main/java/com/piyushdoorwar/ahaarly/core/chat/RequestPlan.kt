@@ -41,6 +41,10 @@ object RequestPlan {
         A bottle or cup seen in a photo needs both a readable capacity and the portion drunk. Leave alcohol and moisture in food out of drinks.
         For an explicit request to show or copy logged items, delete a log entry, or save an item to My Foods, use request_app_action.
         Use known entry/message IDs or a specific food name. Destructive actions always go through a review modal.
+        To open a screen the user asks for (dashboard, food log, My Foods, barcode scanner, drinks, settings, profile),
+        use request_app_action with type open_screen and screen.
+        When the answer is one of a few known options (which saved food, which entry, a pack size, which day), ask with
+        ask_choice instead of a typed question, using refs or entry IDs as option values, and end your turn.
         Never say you wrote or saved an item unless you received a confirmed tool result.
         Read-only lookups: search_my_foods finds saved foods that are not listed below; get_food_log reads logged days;
         get_health_data reads body and activity data the user shared. Use a lookup only when the answer needs it,

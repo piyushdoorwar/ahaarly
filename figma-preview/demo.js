@@ -171,6 +171,13 @@ const PreviewDemo = (() => {
     const logSummary = logged.length
       ? logged.map(row => row.name + " · " + portion(row) + " · " + number(row.kcal) + " kcal").join("\n")
       : "No foods logged for this day.";
+    // SK-21: open a screen the user asks for.
+    const screens = [["dashboard", "Dashboard", "dashboard"], ["my foods", "My Foods", "foods"], ["food log", "Food log", "foodLog"],
+      ["drinks", "Drinks", "drinks"], ["settings", "Settings", "settings"], ["profile", "Profile", "profile"], ["barcode", "barcode scanner", "scanner"]];
+    if (/^(open|go to|take me to|show me the|scan)\b/.test(input)) {
+      const screen = screens.find(([word]) => input.includes(word));
+      if (screen) return { opened: { label: screen[1], page: screen[2] } };
+    }
     if (/^(show|copy) .*\b(log|entries|logged)\b/.test(input)) {
       return { action: { type: /^(copy)/.test(input) ? "copy" : "show", title: "Food log", text: logSummary } };
     }
@@ -191,7 +198,9 @@ const PreviewDemo = (() => {
     if (mentionsDrink) {
       const volume = input.match(/(\d+(?:\.\d+)?)\s*(ml|l|litres?|liters?)\b/i);
       const bottle = /\b(?:half|full|finished my)\b/.test(input) && /\bbottle\b/.test(input) && state.bottleCapacity;
-      if (!volume && !bottle) return { text: "How much did you drink? Tell me the amount in mL or litres." };
+      // SK-41: a known set of sizes is asked with tappable options.
+      if (!volume && !bottle) return { choice: { question: "How much did you drink?", multi: false, options: [
+        { label: "250 mL glass", value: "250" }, { label: "300 mL can", value: "300" }, { label: "500 mL bottle", value: "500" }] } };
       const ml = volume ? Number(volume[1]) * (volume[2] === "ml" ? 1 : 1000)
         : state.bottleCapacity * (/\bhalf\b/.test(input) ? 0.5 : 1);
       if (!validDrink(ml)) return { text: "What was the amount you drank? Enter a volume up to 100,000 mL." };

@@ -168,6 +168,7 @@ class MainActivity : ComponentActivity() {
                             openFoods = { nav.navigate("my_foods") },
                             openDashboard = { nav.navigate("dashboard") },
                             openFoodLog = { nav.navigate("food_log") },
+                            openFoodLogFor = { date -> nav.navigate("food_log/$date") },
                             openIntent = ::startActivity,
                             retentionDays = preferences?.photoDays ?: 30,
                             needsApiKey = !key.busy && key.ending == null,

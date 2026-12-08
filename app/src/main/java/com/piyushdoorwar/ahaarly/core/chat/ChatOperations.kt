@@ -11,6 +11,7 @@ data class RequestedAction(
     val entry_id: String? = null,
     val message_id: String? = null,
     val query: String? = null,
+    val screen: String? = null,
 )
 
 @Serializable
@@ -23,6 +24,8 @@ data class ActionDetails(
     val date: String? = null,
     val targets: List<EntryTarget> = emptyList(),
     val explicitCopy: Boolean = false,
+    /** SK-21: the screen an `open_screen` action opens. */
+    val screen: String? = null,
 )
 
 object ChatPayload {
