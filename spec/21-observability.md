@@ -1,6 +1,6 @@
 # 21 First-party observability and telemetry
 
-Status: Approved
+Status: Built
 
 Ahaarly sends first-party operational metrics, basic app feature usage, non-fatal error
 codes, and crash stack traces to a Cloudflare Worker on the shared domain. The Worker
