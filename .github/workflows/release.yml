@@ -45,7 +45,9 @@ jobs:
             exit 1
           fi
           revision=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
-          if ! git merge-base --is-ancestor "$revision" "$GITHUB_SHA"; then
+          # On a tag push GITHUB_SHA is the tagged commit itself, so compare with main.
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$revision" refs/remotes/origin/main; then
             echo "::error::$RELEASE_TAG must point to a commit on main."
             exit 1
           fi
