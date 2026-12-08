@@ -16,8 +16,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * OB-05..OB-07: Anonymous usage, non-fatal error, and uncaught-crash telemetry client.
@@ -51,6 +52,9 @@ class AppTelemetry(
     private val crashHandlerInstalled = AtomicBoolean(false)
     private var appOpenRecorded = false
     private var nextUploadAttemptMs = 0L
+    private var lastUploadAttemptMs: Long? = null
+    private var errorPending = false
+    private val errorQueued = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var enabled: Boolean = !disabledMarker.exists()
     @Volatile private var activeScreen: String = "app"
 
@@ -116,13 +120,17 @@ class AppTelemetry(
                     appOpenRecorded = true
                 }
                 val now = SystemClock.elapsedRealtime()
-                if (now >= nextUploadAttemptMs) {
+                // OB-06b: a queued error or crash pulls the next upload forward to within a minute.
+                if (now >= TelemetryConfig.nextUploadAt(lastUploadAttemptMs, nextUploadAttemptMs, errorPending)) {
+                    lastUploadAttemptMs = now
+                    errorPending = false
                     nextUploadAttemptMs = now + TelemetryConfig.FLUSH_INTERVAL_MS
                     flushQueue()
                 }
             }
-            val waitMs = nextUploadAttemptMs - SystemClock.elapsedRealtime()
-            delay(if (waitMs > 0) waitMs else TelemetryConfig.FLUSH_INTERVAL_MS)
+            val due = TelemetryConfig.nextUploadAt(lastUploadAttemptMs, nextUploadAttemptMs, errorPending)
+            val waitMs = (due - SystemClock.elapsedRealtime()).let { if (it > 0) it else TelemetryConfig.FLUSH_INTERVAL_MS }
+            if (withTimeoutOrNull(waitMs) { errorQueued.receive() } != null) errorPending = true
         }
     }
 
@@ -157,10 +165,14 @@ class AppTelemetry(
         throwable: Throwable,
         httpStatus: Int? = null,
         errorCodeOverride: String? = null,
+        reason: String = "",
+        tier: String = "",
     ) {
         if (!enabled) return
         val code = errorCodeOverride ?: TelemetryScrubber.classifyErrorCode(throwable, httpStatus)
         val event = TelemetryEvent(
+            reason = reason,
+            tier = tier,
             category = "error",
             name = name,
             screen = screen,
@@ -169,7 +181,17 @@ class AppTelemetry(
             frames = TelemetryScrubber.extractStackFrames(throwable),
             count = 1,
         )
-        scope.launch { enqueueInternal(event) }
+        scope.launch {
+            enqueueInternal(event)
+            errorQueued.trySend(Unit)
+        }
+    }
+
+    /** OB-06a: a failed Claude call, with its status, reason code and model tier. */
+    fun recordClaudeError(screen: String, error: Throwable, failure: com.piyushdoorwar.ahaarly.claude.ClaudeFailure) {
+        val cause = (error as? com.piyushdoorwar.ahaarly.claude.ClaudeCallException)?.cause ?: error
+        recordError("claude_error", screen, cause, httpStatus = failure.httpStatus, reason = failure.reason,
+            tier = failure.tier)
     }
 
     private suspend fun ingestPendingCrash() = queueMutex.withLock {

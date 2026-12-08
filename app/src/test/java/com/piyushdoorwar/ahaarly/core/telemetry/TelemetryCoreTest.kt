@@ -87,4 +87,46 @@ class TelemetryCoreTest {
         assertEquals("permission_denied", TelemetryScrubber.classifyErrorCode(SecurityException("denied")))
         assertEquals("http_429", TelemetryScrubber.classifyErrorCode(RuntimeException(), httpStatus = 429))
     }
+
+    @Test
+    fun `OB-06a Claude API errors map to fixed reason codes`() {
+        assertEquals("grammar_too_large", ClaudeErrorReason.of(400, "invalid_request_error",
+            "The compiled grammar is too large, which would cause performance issues. Simplify your tool schemas."))
+        assertEquals("prompt_too_long", ClaudeErrorReason.of(400, "invalid_request_error", "prompt is too long: 1 tokens > 0 maximum"))
+        assertEquals("invalid_tool_schema", ClaudeErrorReason.of(400, "invalid_request_error", "tools.0.input_schema: invalid schema"))
+        assertEquals("invalid_request", ClaudeErrorReason.of(400, "invalid_request_error", "messages.0: an invented problem"))
+        assertEquals("model_not_found", ClaudeErrorReason.of(404, "not_found_error", "model: invented-model"))
+        assertEquals("auth", ClaudeErrorReason.of(401, "authentication_error", null))
+        assertEquals("rate_limited", ClaudeErrorReason.of(429, null, null))
+        assertEquals("overloaded", ClaudeErrorReason.of(529, "overloaded_error", null))
+        assertEquals("server_error", ClaudeErrorReason.of(500, "api_error", null))
+        assertEquals("other", ClaudeErrorReason.of(null, null, null))
+        assertTrue(ClaudeErrorReason.of(400, "invalid_request_error", "anything") in ClaudeErrorReason.all)
+    }
+
+    @Test
+    fun `OB-06a error events keep listed reasons and tiers and never the API message`() {
+        val kept = TelemetryScrubber.sanitizeEvent(TelemetryEvent(category = "error", name = "claude_error",
+            screen = "day_chat", errorCode = "http_400", reason = "grammar_too_large", tier = "fast", detail = "free text"))
+        assertEquals("grammar_too_large", kept?.reason)
+        assertEquals("fast", kept?.tier)
+        assertEquals("", kept?.detail)
+        val dropped = TelemetryScrubber.sanitizeEvent(TelemetryEvent(category = "error", name = "claude_error",
+            reason = "The compiled grammar is too large", tier = "claude-haiku-5-5"))
+        assertEquals("", dropped?.reason)
+        assertEquals("", dropped?.tier)
+        val feature = TelemetryScrubber.sanitizeEvent(TelemetryEvent(category = "feature", name = "dashboard_opened",
+            reason = "auth", tier = "fast"))
+        assertEquals("", feature?.reason)
+        assertEquals("", feature?.tier)
+    }
+
+    @Test
+    fun `OB-06b a queued error pulls the next upload to one minute after the last attempt`() {
+        val scheduled = 900_000L
+        assertEquals(scheduled, TelemetryConfig.nextUploadAt(lastAttemptMs = 0L, scheduledMs = scheduled, errorPending = false))
+        assertEquals(60_000L, TelemetryConfig.nextUploadAt(lastAttemptMs = 0L, scheduledMs = scheduled, errorPending = true))
+        assertEquals(scheduled, TelemetryConfig.nextUploadAt(lastAttemptMs = 880_000L, scheduledMs = scheduled, errorPending = true))
+        assertEquals(scheduled, TelemetryConfig.nextUploadAt(lastAttemptMs = null, scheduledMs = scheduled, errorPending = true))
+    }
 }

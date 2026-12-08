@@ -57,8 +57,9 @@ class LiveClaudeContractTest {
     private fun accepted(label: String, call: suspend () -> ClaudeReply): ClaudeReply = runBlocking {
         try {
             call().also { println("CL-05f $label: ${it.model} stop=${it.stopReason}") }
-        } catch (e: AnthropicServiceException) {
-            fail("$label rejected: ${claudeError(e)}")
+        } catch (e: ClaudeCallException) {
+            if (e.cause !is AnthropicServiceException) throw e
+            fail("$label rejected: ${claudeError(e)} (${claudeFailure(e).reason})")
             throw e
         }
     }

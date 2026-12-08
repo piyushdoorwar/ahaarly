@@ -69,7 +69,8 @@ class ClaudeServiceTest {
             val data = ModelRouting.chat(emptyList(), newPhotos = false)
             val turns = listOf(JsonObjectMessage("""{"role":"user","content":"An invented meal"}"""))
             val error = runCatching { service.reply("fixture", data, turns) }.exceptionOrNull()
-            assertTrue(error is InterruptedReply)
+            assertTrue((error as ClaudeCallException).cause is InterruptedReply)
+            assertEquals(ClaudeFailure(null, "interrupted", "fast"), claudeFailure(error))
         }
     }
 
@@ -101,6 +102,7 @@ class ClaudeServiceTest {
                 service.foodReply("fixture", data, listOf(JsonObjectMessage("""{"role":"user","content":"An invented label"}"""))) {}
             }.exceptionOrNull() as Exception
             assertEquals("Claude rejected the request (400): messages.0.content.1: invented problem", claudeError(error))
+            assertEquals(ClaudeFailure(400, "invalid_request", "fast"), claudeFailure(error))
         }
     }
 

@@ -15,6 +15,7 @@ import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.claude.claudeError
+import com.piyushdoorwar.ahaarly.claude.claudeFailure
 import com.piyushdoorwar.ahaarly.core.chat.ChatPayload
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
@@ -276,7 +277,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    container.telemetry.recordError("claude_error", "my_foods", e)
+                    container.telemetry.recordClaudeError("my_foods", e, claudeFailure(e))
                     val error = claudeError(e)
                     update { it.copy(action = ChatAction(error = error, needsKey = error == "Key rejected, check Settings")) }
                     return@work

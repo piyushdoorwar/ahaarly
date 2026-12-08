@@ -21,7 +21,10 @@ import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.ClaudeModel
+import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.Route
+import com.piyushdoorwar.ahaarly.core.telemetry.ClaudeErrorReason
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -84,13 +87,24 @@ class ClaudeService internal constructor(
         messages: List<JsonObjectMessage>,
         onText: (String) -> Unit = {},
         system: JsonArray = RequestPlan.system(),
-    ): ClaudeReply = streamingReply(key, route, messages, onText, system, logTools)
+    ): ClaudeReply = tagged(route) { streamingReply(key, route, messages, onText, system, logTools) }
 
     suspend fun foodReply(key: String, route: Route, messages: List<JsonObjectMessage>, onText: (String) -> Unit) =
-        streamingReply(key, route, messages, onText, RequestPlan.foodEditorSystem(), editorTools)
+        tagged(route) { streamingReply(key, route, messages, onText, RequestPlan.foodEditorSystem(), editorTools) }
 
     /** Spec 14, MR-06: a short chat title on the fast tier, low effort, no tools. */
-    suspend fun title(key: String, route: Route, transcript: String): ClaudeReply = withContext(Dispatchers.IO) {
+    suspend fun title(key: String, route: Route, transcript: String): ClaudeReply = tagged(route) { titleCall(key, route, transcript) }
+
+    /** OB-06a: failed calls carry the route's tier so telemetry can report it. */
+    private suspend fun tagged(route: Route, call: suspend () -> ClaudeReply): ClaudeReply = try {
+        call()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        throw ClaudeCallException(route.tier, e)
+    }
+
+    private suspend fun titleCall(key: String, route: Route, transcript: String): ClaudeReply = withContext(Dispatchers.IO) {
         val params = MessageCreateParams.builder()
             .model(route.model)
             .maxTokens(1024)
@@ -192,8 +206,30 @@ value class JsonObjectMessage(val json: String)
 
 internal class InterruptedReply : IllegalStateException()
 
+/** OB-06a: a failed Claude call and the tier of the route it used. */
+class ClaudeCallException(val tier: ModelTier, override val cause: Exception) : Exception(cause)
+
+/** OB-06a: what telemetry may report about a failed Claude call; never the API's message. */
+data class ClaudeFailure(val httpStatus: Int?, val reason: String, val tier: String)
+
+fun claudeFailure(error: Throwable): ClaudeFailure {
+    val tier = (error as? ClaudeCallException)?.tier?.name?.lowercase().orEmpty()
+    return when (val cause = (error as? ClaudeCallException)?.cause ?: error) {
+        is AnthropicServiceException -> ClaudeFailure(
+            cause.statusCode(),
+            ClaudeErrorReason.of(cause.statusCode(), cause.errorType().map { it.asString() }.orElse(null),
+                cause.apiMessage().orElse(null)),
+            tier,
+        )
+        is AnthropicIoException -> ClaudeFailure(null, ClaudeErrorReason.NETWORK, tier)
+        is InterruptedReply -> ClaudeFailure(null, ClaudeErrorReason.INTERRUPTED, tier)
+        else -> ClaudeFailure(null, ClaudeErrorReason.OTHER, tier)
+    }
+}
+
 /** CL-12/ST-04: SDK exception messages can include API bodies. Surface fixed messages only. */
 fun claudeError(error: Exception, testing: Boolean = false): String = when (error) {
+    is ClaudeCallException -> claudeError(error.cause, testing)
     is AnthropicServiceException -> {
         val type = error.errorType().map { it.asString() }.orElse(null)
         when {

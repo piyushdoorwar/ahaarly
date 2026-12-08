@@ -8,6 +8,7 @@ import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.claudeError
+import com.piyushdoorwar.ahaarly.claude.claudeFailure
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
@@ -393,7 +394,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                container.telemetry.recordError("claude_error", "day_chat", e)
+                container.telemetry.recordClaudeError("day_chat", e, claudeFailure(e))
                 claudeError(e)
             }
             _action.value = ChatAction(error = error, needsKey = error == "Key rejected, check Settings")

@@ -17,6 +17,16 @@ object TelemetryConfig {
     const val MAX_STACK_FRAMES = 40
     const val MAX_STACK_BYTES = 8_000
     const val FLUSH_INTERVAL_MS = 15L * 60L * 1_000L
+    /** OB-06b: errors and crashes upload within this long, at most one such upload per interval. */
+    const val ERROR_FLUSH_MS = 60L * 1_000L
+
+    /**
+     * OB-06b: when the foreground loop should next upload. Errors pull the regular
+     * [FLUSH_INTERVAL_MS] schedule forward to one minute after the last attempt.
+     */
+    fun nextUploadAt(lastAttemptMs: Long?, scheduledMs: Long, errorPending: Boolean): Long =
+        if (!errorPending || lastAttemptMs == null) scheduledMs
+        else minOf(scheduledMs, lastAttemptMs + ERROR_FLUSH_MS)
 
     fun isUploadEligibleVersion(appVersion: String): Boolean {
         val trimmed = appVersion.trim()
@@ -49,6 +59,10 @@ data class TelemetryEvent(
     val count: Int = 1,
     val durationMs: Double = 0.0,
     val secondary: Double = 0.0,
+    /** OB-06a: a ClaudeErrorReason code, empty for other events. */
+    val reason: String = "",
+    /** OB-06a: model tier of a failed Claude request (`fast` or `deep`), else empty. */
+    val tier: String = "",
 )
 
 @Serializable
@@ -250,6 +264,8 @@ object TelemetryScrubber {
                 count = count,
                 durationMs = durationMs,
                 secondary = secondary,
+                reason = event.reason.takeIf { it in ClaudeErrorReason.all }.orEmpty(),
+                tier = event.tier.takeIf { it in ClaudeErrorReason.tiers }.orEmpty(),
             )
         } else {
             if (event.detail !in allowedFeatureDetails) return null
