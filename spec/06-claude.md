@@ -1,6 +1,6 @@
 # 06 Claude integration
 
-Status: Built
+Status: Approved
 
 All calls go to the Messages API through the official Java SDK, with my key, from the
 phone. No proxy.
@@ -97,6 +97,14 @@ phone. No proxy.
   non-strict, limiting the combined compiled grammar. The app validates lookup arguments
   before reading data; malformed arguments return a useful tool result instead of
   crashing. *(test)*
+- CL-05f The local unit tests cannot prove the API accepts a request: the grammar size
+  limit is enforced only by the API. A live contract check sends every request shape the
+  app builds (food chat and My Foods chat on the fast, deep and escalation routes, and the
+  title call) to the real API, with models chosen by the app's own routing from the live
+  Models API. It also checks that a stated drink volume comes back as a valid proposal.
+  It runs only on a developer machine, opted in with `AHAARLY_LIVE_CLAUDE_KEY`; without it
+  the check is skipped, and CI never sets it. It prints only stop reasons and error
+  messages, never request or response bodies (CL-15). Run it before every release tag.
 - CL-05b The system prompt tells Claude to always fill the five core values, and to add
   extras only when it can estimate them sensibly: from a nutrition label in a photo, a my
   food that has them, or well-known values (sugar, saturated fat, sodium, cholesterol for

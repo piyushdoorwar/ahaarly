@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Check request shapes against the live API before releases (CL-05f)
+
+- **A local, opt-in live check sends each request shape the app builds to the real API.**
+  Why: v0.5.0 shipped a food chat request the API rejected as too large a compiled
+  grammar, although the CL-05c union and optional counts passed; only the API knows the
+  real limit. Alternatives: a tighter local heuristic (cannot match the server's
+  compiler) or running it in CI (needs a paid key as a repository secret).
+
 ## 2026-12-08 Allow validated version tags in the production environment (RL-03b)
 
 - **Keep `main` allowed and add `v*.*.*` as a tag deployment rule.** Why: after releases
