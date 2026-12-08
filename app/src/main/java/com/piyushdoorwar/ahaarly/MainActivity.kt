@@ -208,10 +208,12 @@ class MainActivity : ComponentActivity() {
                         LaunchedEffect(Unit) {
                             (application as AhaarlyApp).container.telemetry.setActiveScreen("my_foods")
                         }
-                        MyFoodsScreen(foods, { nav.popBackStack() }, auth::rejectSession) { ref, seed, labelPhoto ->
-                            foods.start(ref, seed, labelPhoto)
-                            nav.navigate("food_editor_chat")
-                        }
+                        MyFoodsScreen(foods, { nav.popBackStack() }, auth::rejectSession,
+                            openChat = { ref, seed, labelPhoto ->
+                                foods.start(ref, seed, labelPhoto)
+                                nav.navigate("food_editor_chat")
+                            },
+                            resumeChat = { nav.navigate("food_editor_chat") })
                     }
                     composable("food_editor_chat") {
                         FoodEditorChatScreen(foods, { nav.popBackStack() }, { nav.navigate("ai_setup") })

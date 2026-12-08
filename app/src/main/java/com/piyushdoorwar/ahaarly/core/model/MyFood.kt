@@ -34,6 +34,10 @@ data class MyFood(
         }
     }
 
+    /** SK-27: saved per serving or piece with no weight or volume, so g or mL amounts cannot convert. */
+    val needsEquivalent: Boolean get() = !unit.isNullOrBlank() && measure(unit).group !in setOf("mass", "volume") &&
+        !(equivalent_amount.positive() && measure(equivalent_unit).group in setOf("mass", "volume"))
+
     val label: String get() = listOfNotNull(name, brand, size).joinToString(" · ")
     val serving: String get() = if (portion == null || unit == null) "" else "${displayAmount(portion, unit)} $unit"
 

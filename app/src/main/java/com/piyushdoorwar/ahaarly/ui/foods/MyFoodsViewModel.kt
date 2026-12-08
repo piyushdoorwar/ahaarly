@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.data.prefs.SavedFoodTurn
+import com.piyushdoorwar.ahaarly.data.prefs.SavedFoodSession
+import com.piyushdoorwar.ahaarly.data.prefs.FoodSessionStore
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.SkillLimits
 import com.piyushdoorwar.ahaarly.core.chat.RouteReason
@@ -63,6 +66,8 @@ data class FoodSession(
     val action: ChatAction = ChatAction(),
 )
 
+private const val SESSION_PHOTOS = 6
+
 class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val container = (app as AhaarlyApp).container
     private val dao = container.database.dayDao()
@@ -71,6 +76,55 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val _session = MutableStateFlow(FoodSession())
     val session = _session.asStateFlow()
     private var job: Job? = null
+    private val sessionStore = FoodSessionStore(app.filesDir)
+    private val sessionWrites = Dispatchers.IO.limitedParallelism(1)
+    private val _pending = MutableStateFlow<SavedFoodSession?>(null)
+    /** MF-Q11: an unfinished session from an earlier visit, offered as Resume or Discard. */
+    val pending = _pending.asStateFlow()
+
+    init {
+        viewModelScope.launch(sessionWrites) {
+            if (_session.value.turns.isEmpty()) _pending.value = sessionStore.load()
+        }
+    }
+
+    fun resume() {
+        val saved = _pending.value ?: return
+        job?.cancel()
+        val photos = container.photos
+        _session.value = FoodSession(
+            id = saved.id, foodId = saved.foodId, food = saved.food, hasProposal = saved.hasProposal,
+            draft = ChatDraft(saved.draftText, saved.draftPhotos.map(photos::draftPhoto).filter(File::isFile)),
+            turns = saved.turns.map { turn ->
+                FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
+                    turn.photos.map(photos::draftPhoto).filter(File::isFile), turn.hidden)
+            },
+        )
+        _pending.value = null
+    }
+
+    fun discardPending() {
+        val saved = _pending.value ?: return
+        _pending.value = null
+        saved.photoNames.map(container.photos::draftPhoto).forEach(File::delete)
+        viewModelScope.launch(sessionWrites) { sessionStore.save(null) }
+    }
+
+    private fun persist(session: FoodSession) {
+        val saved = SavedFoodSession(
+            id = session.id, foodId = session.foodId, draftText = session.draft.text,
+            draftPhotos = session.draft.photos.map(File::getName),
+            turns = session.turns.map { SavedFoodTurn(it.sentAt, it.user, it.text, it.blocks.toString(), it.photos.map(File::getName), it.hidden) },
+            food = session.food, hasProposal = session.hasProposal,
+        )
+        viewModelScope.launch(sessionWrites) {
+            try {
+                sessionStore.save(saved)
+            } catch (_: Exception) {
+                // The session stays in memory; the next change tries again.
+            }
+        }
+    }
 
     fun start(food: FoodReference? = null, seed: MyFood? = null, labelPhoto: Boolean = false) {
         end()
@@ -87,9 +141,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val previous = _session.value
         (previous.draft.photos + previous.turns.flatMap(FoodTurn::photos)).forEach(File::delete)
         _session.value = FoodSession()
+        viewModelScope.launch(sessionWrites) { sessionStore.save(null) }
     }
 
-    override fun onCleared() { end() }
+    // MF-Q11: leaving the screen or the app keeps the session; only Save or Discard ends it.
+    override fun onCleared() { job?.cancel() }
 
     fun store(food: MyFood, id: String?, onSaved: () -> Unit, onError: () -> Unit) {
         val hadAiTurns = _session.value.turns.isNotEmpty()
@@ -154,7 +210,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
         work {
             try {
-                val slots = PhotoPolicy.MAX_ATTACHMENTS - current.draft.photos.size
+                // Spec 13: a My Foods session holds at most 6 photos.
+                val inSession = current.draft.photos.size + current.turns.sumOf { it.photos.size }
+                val slots = minOf(PhotoPolicy.MAX_ATTACHMENTS - current.draft.photos.size, SESSION_PHOTOS - inSession)
+                if (slots <= 0) {
+                    showError("A food session holds up to $SESSION_PHOTOS photos. Remove one first.")
+                    return@work
+                }
                 for (uri in uris.take(slots)) {
                     val file = container.photos.stage(uri)
                     if (_session.value.id == draftId) update { it.copy(draft = it.draft.copy(photos = it.draft.photos + file)) }
@@ -200,7 +262,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val requested = _session.value.turns
                 val first = requested.indices.reversed().asSequence().filter { requested[it].user && !requested[it].hidden }
                     .drop(12).firstOrNull() ?: 0
-                val plan = withContext(Dispatchers.IO) { requested.drop(first).mapIndexed(::toRequest) }
+                // Spec 13: photos from turns outside the window stay with the session's first request turn.
+                val earlierPhotos = requested.take(first).flatMap(FoodTurn::photos)
+                val plan = withContext(Dispatchers.IO) {
+                    requested.drop(first).mapIndexed { i, turn -> toRequest(i, turn, if (i == 0) earlierPhotos else emptyList()) }
+                }
                 val reply = try {
                     val partial = StringBuilder()
                     container.claude.foodReply(key, route, plan) { chunk ->
@@ -266,11 +332,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    private fun toRequest(index: Int, turn: FoodTurn): JsonObjectMessage {
+    private fun toRequest(index: Int, turn: FoodTurn, earlier: List<File> = emptyList()): JsonObjectMessage {
         val blocks = if (index == 0 && turn.user) {
             turn.blocks.filter { it.jsonObject["type"]?.jsonPrimitive?.contentOrNull != "tool_result" }
         } else turn.blocks
-        val images = turn.photos.map { file -> buildJsonObject {
+        val images = (earlier + turn.photos).map { file -> buildJsonObject {
             put("type", "image")
             put("source", buildJsonObject {
                 put("type", "base64")
@@ -302,6 +368,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     private fun update(transform: (FoodSession) -> FoodSession) {
+        val before = _session.value
         _session.update(transform)
+        val after = _session.value
+        // MF-Q11: save only when the conversation, draft or food changed, not on every streamed chunk.
+        if (after.turns != before.turns || after.draft != before.draft || after.food != before.food ||
+            after.hasProposal != before.hasProposal || after.id != before.id) persist(after)
     }
 }

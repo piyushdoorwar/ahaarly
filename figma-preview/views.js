@@ -690,6 +690,8 @@ const Ahaarly = (() => {
           field("Food name", "name", f.name), field("Brand", "brand", f.brand), field("Product size", "size", f.size),
           field("Aliases, separated by commas", "aliases", f.aliases), row("split", editAmount("Portion", f.amount), field("Unit", "unit", f.unit)),
           row("split", field("Equivalent", "equivalent", f.equivalent, "decimal"), field("g or ml", "equivalentUnit", f.equivalentUnit)),
+          // SK-27: a serving or piece without a weight or volume cannot convert g or mL amounts later.
+          !/^(g|kg|ml|l)$/i.test(f.unit || "") && !(Number(f.equivalent) > 0) && t("Add a weight or volume so other amounts can be logged.", "label", "muted"),
           section("Nutrition per reference portion", nutrientFields(f), draft.more && nutrientFields(f, true)),
           button(draft.more ? "Show fewer fields" : "More nutrients", ["formToggle", "more"], "text"), actionFooter("Save", ["saveFood"])
         ], "sheet");

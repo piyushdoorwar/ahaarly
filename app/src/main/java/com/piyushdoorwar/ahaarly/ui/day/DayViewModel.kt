@@ -35,6 +35,7 @@ import java.time.ZonedDateTime
 import java.util.UUID
 import androidx.health.connect.client.records.NutritionRecord
 import com.piyushdoorwar.ahaarly.data.prefs.DraftStore
+import com.piyushdoorwar.ahaarly.data.prefs.FoodSessionStore
 import com.piyushdoorwar.ahaarly.data.prefs.SavedDraft
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -118,7 +119,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 ChatDraft(draft.text, draft.photos.map(photos::draftPhoto).filter(File::isFile), draft.dictated)
             }
             _drafts.value = saved + _drafts.value
-            photos.pruneDraftPhotos(_drafts.value.values.flatMap { it.photos }.map(File::getName).toSet())
+            // The My Foods session (MF-Q11) shares the staging folder; keep its photos too.
+            val session = FoodSessionStore(app.filesDir).load()?.photoNames.orEmpty()
+            photos.pruneDraftPhotos(_drafts.value.values.flatMap { it.photos }.map(File::getName).toSet() + session)
         }
     }
 

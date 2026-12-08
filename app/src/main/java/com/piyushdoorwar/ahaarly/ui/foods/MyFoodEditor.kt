@@ -72,6 +72,7 @@ fun MyFoodEditor(
                     catalogNote?.let { Text(it, color = colors.muted) }
                     initial.barcode?.let { Text("Barcode $it", color = colors.muted) }
                     FoodChangeSummary(saved, food)
+                    if (food.needsEquivalent) Text("Add a weight or volume so other amounts can be logged.", color = colors.muted)
                     if (onBarcode != null) TextButton(onClick = onBarcode) { Text("Scan barcode") }
                     if (onEstimate != null) TextButton(onClick = onEstimate) { Text("Estimate from label photo with AI") }
                     if (problems.isNotEmpty()) Text("Check: ${problems.joinToString(", ")}", color = colors.warning)

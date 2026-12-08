@@ -1,0 +1,43 @@
+package com.piyushdoorwar.ahaarly.data.prefs
+
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FoodSessionStoreTest {
+    @Test
+    fun `MF-Q11 an unfinished session is kept until it is cleared`() {
+        val dir = Files.createTempDirectory("session").toFile()
+        val store = FoodSessionStore(dir)
+        val session = SavedFoodSession(
+            id = "s1", turns = listOf(SavedFoodTurn(1, true, "Invented granola label", "[]", listOf("label.jpg"))),
+            food = MyFood(name = "Invented granola"), hasProposal = true,
+        )
+        store.save(session)
+        val loaded = FoodSessionStore(dir).load()
+        assertEquals("Invented granola", loaded?.food?.name)
+        assertEquals(setOf("label.jpg"), loaded?.photoNames)
+        store.save(null)
+        assertNull(FoodSessionStore(dir).load())
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun `MF-Q11 an empty session is not offered for resume`() {
+        val dir = Files.createTempDirectory("session").toFile()
+        FoodSessionStore(dir).save(SavedFoodSession(id = "empty"))
+        assertNull(FoodSessionStore(dir).load())
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun `SK-27 a food saved per piece without a weight asks for one`() {
+        assertTrue(MyFood(name = "Invented bar", portion = 1.0, unit = "piece").needsEquivalent)
+        assertFalse(MyFood(name = "Invented bar", portion = 1.0, unit = "piece", equivalent_amount = 30.0, equivalent_unit = "g").needsEquivalent)
+        assertFalse(MyFood(name = "Invented oats", portion = 100.0, unit = "g").needsEquivalent)
+    }
+}

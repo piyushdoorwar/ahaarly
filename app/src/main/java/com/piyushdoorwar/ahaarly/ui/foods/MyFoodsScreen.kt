@@ -60,8 +60,10 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 fun MyFoodsScreen(
     vm: MyFoodsViewModel, onBack: () -> Unit, onUnauthorized: (Int, String) -> Unit,
     openChat: (FoodReference?, MyFood?, Boolean) -> Unit,
+    resumeChat: () -> Unit = {},
 ) {
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
+    val pending by vm.pending.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     var query by rememberSaveable { mutableStateOf("") }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -94,6 +96,23 @@ fun MyFoodsScreen(
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 4.dp),
                     label = { Text("Search saved foods") }, singleLine = true)
                 error?.let { Text(it, color = colors.warning) }
+            }
+            // MF-Q11: an unfinished food session from an earlier visit.
+            pending?.let { saved ->
+                item {
+                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
+                        border = BorderStroke(1.dp, colors.border)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Unfinished food", style = MaterialTheme.typography.titleSmall)
+                            Text(saved.food.name?.takeIf(String::isNotBlank) ?: "A food you were adding with AI",
+                                color = colors.muted)
+                            Row {
+                                TextButton(onClick = { vm.resume(); resumeChat() }) { Text("Resume") }
+                                TextButton(onClick = vm::discardPending) { Text("Discard", color = colors.danger) }
+                            }
+                        }
+                    }
+                }
             }
             if (visible.isEmpty()) item { Text(if (q.isEmpty()) "No saved foods yet. Tap + to add one." else "No matching foods.", color = colors.muted) }
             items(visible, key = { it.id }) { ref ->
