@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Unsynced days as buttons (HC-20)
+
+- **List affected days as buttons above the Food log instead of marking the date picker.**
+  Why: the picker is a compact day stepper with no month grid to mark; buttons show every
+  affected day at once and open it in one tap.
+
 ## 2026-12-08 Automatic model routing; telemetry, credits and catalog direction
 
 - **No model or effort choice for the user; the app routes each message (MR-01..MR-09).**
