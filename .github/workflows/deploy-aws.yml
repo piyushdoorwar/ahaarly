@@ -53,16 +53,11 @@ jobs:
           docker pull "$RELEASE_IMAGE"
           docker tag "$RELEASE_IMAGE" "ahaarly:$RELEASE_REVISION-$RELEASE_DEPLOYMENT"
 
-      - name: Prepare the website and signed APK
+      - uses: actions/download-artifact@v8
         if: inputs.stage == 'site'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          publication="$RUNNER_TEMP/publication"
-          python3 .github/scripts/generate_site_releases.py \
-            --publish-dir "$publication" --tag "$RELEASE_TAG"
-          cp -a site "$publication/site"
-          rm "$publication/site/"{latest,releases}.json
+        with:
+          name: website-release
+          path: ${{ runner.temp }}/publication
 
       - uses: aws-actions/configure-aws-credentials@v6.1.0
         with:

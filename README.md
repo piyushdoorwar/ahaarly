@@ -28,11 +28,12 @@ and pull requests. **Release** runs on demand from `main` and takes a pushed
 `vMAJOR.MINOR.PATCH` tag. The Android version name comes from the tag and the
 version code is `major*10000 + minor*100 + patch`.
 
-The release graph builds and signs Android alongside the backend image, then
-publishes the APK, AAB, and checksums after both builds pass. The backend build
-pushes the tested image to GitHub Container Registry. The release jobs back up and migrate
-PostgreSQL, deploy the API by image digest, publish the website and in-app update,
-then verify the public API, site, and APK checksum.
+The release graph builds and signs Android alongside the backend image and
+pushes the tested image to GitHub Container Registry. Once both builds pass,
+Android publication and the PostgreSQL backup and migration run in parallel.
+Website preparation starts as soon as the APK is published. The API rolls out by
+image digest after publication and migration succeed. The workflow then switches
+the website and in-app update and verifies the public API, site, and APK checksum.
 
 Keep using the same Android signing key for updates. Signing uses four repository secrets: `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`,
 `AHAARLY_KEY_ALIAS`, `AHAARLY_KEY_PASSWORD`. For a first release, create the keystore and set

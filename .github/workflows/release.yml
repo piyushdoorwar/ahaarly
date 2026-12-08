@@ -147,7 +147,8 @@ jobs:
           python3 backend/tests/test_release_generator.py
       - name: Build the backend and check migrations
         run: |
-          docker build -f backend/Dockerfile -t ahaarly:release \
+          # Publish a single image manifest to GHCR for Lightsail.
+          docker build --provenance=false -f backend/Dockerfile -t ahaarly:release \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" .
           bash backend/tests/smoke.sh ahaarly:release
@@ -206,7 +207,7 @@ jobs:
 
   migrate:
     name: Back up and migrate PostgreSQL
-    needs: [prepare, image, publish_android]
+    needs: [prepare, android, image]
     uses: ./.github/workflows/deploy-aws.yml
     permissions:
       contents: read
@@ -221,7 +222,7 @@ jobs:
 
   api:
     name: Deploy and check API
-    needs: [prepare, image, migrate]
+    needs: [prepare, image, migrate, publish_android]
     uses: ./.github/workflows/deploy-aws.yml
     permissions:
       contents: read
@@ -232,9 +233,35 @@ jobs:
       deployment: ${{ needs.image.outputs.deployment }}
       tag: ${{ needs.prepare.outputs.tag }}
 
+  prepare_site:
+    name: Prepare website and in-app update
+    needs: [prepare, publish_android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
+      - name: Assemble the site and verify the published APK
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          publication="$RUNNER_TEMP/publication"
+          python3 .github/scripts/generate_site_releases.py \
+            --publish-dir "$publication" --tag "$RELEASE_TAG"
+          cp -a site "$publication/site"
+          rm "$publication/site/"{latest,releases}.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: website-release
+          path: ${{ runner.temp }}/publication
+          if-no-files-found: error
+          retention-days: 14
+
   site:
     name: Publish website and in-app update
-    needs: [prepare, image, api]
+    needs: [prepare, image, api, prepare_site]
     uses: ./.github/workflows/deploy-aws.yml
     permissions:
       contents: read
