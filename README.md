@@ -64,7 +64,7 @@ The Android build needs JDK 21 and the Android SDK (platform 37.2). See [CONTRIB
 
 ## Releases
 
-Push to `main` and wait for [CI](https://github.com/piyushdoorwar/ahaarly/actions/workflows/ci.yml) to pass. Create and push a `vMAJOR.MINOR.PATCH` tag on that commit, then run the [Release workflow](https://github.com/piyushdoorwar/ahaarly/actions/workflows/release.yml) from `main` with that tag.
+Push a `vMAJOR.MINOR.PATCH` tag on a commit in `main` to automatically start the [Release workflow](https://github.com/piyushdoorwar/ahaarly/actions/workflows/release.yml). It tests and builds the tagged commit before publishing or deploying; the separate [CI workflow](https://github.com/piyushdoorwar/ahaarly/actions/workflows/ci.yml) may run in parallel. Manual dispatch from `main` is still available.
 
 ```bash
 git switch main
@@ -72,8 +72,9 @@ git pull --ff-only
 read -r -p 'Release tag (vMAJOR.MINOR.PATCH): ' release_tag
 git tag -a "$release_tag" -m "Ahaarly $release_tag"
 git push origin "$release_tag"
-gh workflow run release.yml --ref main -f "tag=$release_tag"
 ```
+
+For a manual run from `main`, use `gh workflow run release.yml --ref main -f "tag=$release_tag"`.
 
 Release signs and publishes the APK and AAB while it builds and deploys the API. It updates the website and Android updater after both paths pass, then checks API readiness and the public APK checksum. Use **Re-run failed jobs** to retry a failed stage. A failed API readiness check restores the previous API and keeps the current site live.
 
