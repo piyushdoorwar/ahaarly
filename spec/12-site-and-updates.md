@@ -10,7 +10,7 @@ newer versions and can update itself.
 
 - SU-01 Static site in `site/` (plain HTML, CSS, JS; no build step), served by the
   Ahaarly backend container through Cloudflare at `https://ahaarly.piyushdoorwar.com/`
-  (PB-06, PB-08; GitHub Pages only until the DNS cutover), in the house style of my other product
+  (PB-06, PB-08), in the house style of my other product
   sites: DM Sans, light by default with dark tokens under `prefers-color-scheme`, Ahaarly
   green accent (DESIGN.md colours).
 - SU-02 Pages, at the level of my other product sites (yamlet, dockyard):
@@ -21,8 +21,9 @@ newer versions and can update itself.
     backup, self-update); privacy in short; install steps with the APK's SHA-256; a closing
     call to action.
   - Releases (`/releases/`): every release from `releases.json` (SU-05) with version, date,
-    pre-release badge and release notes. Show the GitHub link when the manifest includes
-    one. The latest release has the download.
+    pre-release badge and release notes. The latest release has the first-party APK
+    download. Public pages and release notes leave out links to the private repository.
+    Keep public navigation on the website, with install help on the home page.
   - Privacy policy (`/privacy/`, the RL-16 text).
   - 404 (self-contained, works at any base path).
   - `robots.txt`, `sitemap.xml`, `llms.txt` (plain-text summary for language models),
@@ -41,8 +42,10 @@ newer versions and can update itself.
 
 - SU-05 `site/latest.json` and `site/releases.json` are generated at deploy time by
   `.github/scripts/generate_site_releases.py` from the GitHub Releases API (they are not
-  committed; the repo holds placeholders). The newest non-draft release by version number
-  wins, pre-releases included. *(test: script unit test is not required; the app side is)*
+  committed; the repo holds placeholders). The newest non-draft release with a signed APK
+  wins, pre-releases included. Publish download and notes URLs on Ahaarly’s domain. Keep
+  the public release descriptions and strip private repository links and generated
+  repository metadata before publishing either manifest. *(test)*
 
 ```json
 {
@@ -58,12 +61,10 @@ newer versions and can update itself.
 }
 ```
 
-- SU-06 The Pages workflow deploys on pushes to `main` touching `site/**` or the generator,
-  after every completed Release workflow (`workflow_run`), and manually.
-- SU-07 Until the cutover the custom domain is set in the repository's Pages settings,
-  with a DNS `CNAME` record `ahaarly` -> `piyushdoorwar.github.io`. After the cutover
-  (PB-08, PB-09) `ahaarly` routes to the Cloudflare Tunnel and the Pages workflow is
-  retired (my side, once).
+- SU-06 The Release workflow publishes the website and the verified APK after the
+  Android build is published and the API passes readiness checks (RL-05a, PB-09).
+- SU-07 The public hostname routes through Cloudflare Tunnel to the Ahaarly server
+  (PB-08, PB-09).
 
 ## In-app update check
 
