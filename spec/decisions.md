@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Questions with known answers use tappable options (SK-40..SK-46)
+
+- **Claude asks with an `ask_choice` card: radio buttons for one answer, checkboxes for
+  several, plus Other.** Why: picking a saved food, an entry, or a pack size by typing is
+  slow and error-prone, and the typed answer was what the old keyword matching failed on.
+  A selected value is an ID Claude already knows, so the next call is exact.
+- Alternatives: app-built pickers outside the chat (rejected: the question belongs to the
+  conversation and is replayed with it); quick-reply chips that send text (rejected: no
+  multi-select and the answer is still free text).
+
 ## 2026-12-08 Chat work organised as code skills with validators (spec 22)
 
 - **Each chat job is a skill: a strict tool contract, a guide in the tool description,

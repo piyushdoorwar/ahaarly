@@ -44,6 +44,7 @@ Asking to open the dashboard did nothing, because no action could express it.
 | SK-G Copy | "copy today's totals" | `request_app_action` `copy_*` |
 | SK-H Show a day's log | "what did I eat yesterday" | `request_app_action` `show_log` |
 | SK-I Look up | "how much protein this week" | `search_my_foods`, `get_food_log`, `get_health_data` (spec 15) |
+| SK-J Ask with options | Any question with a short list of answers: which saved food, which entry, which size | `ask_choice` |
 
 A skill does not need its own API tool. Several skills share a tool when that keeps the
 strict-schema budget (CL-05c) and the cached prefix small; each still has its own guide
@@ -171,11 +172,48 @@ section, validator, and tests.
   "really" asked for; that judgment belongs to Claude and the guide, and the app checks
   only the target and the data.
 
+## SK-J Ask with options
+
+Not every answer has to be typed. When Claude needs the user to pick from known answers,
+it asks with tappable options, like a choice prompt in Claude's own apps.
+
+- SK-40 New tool `ask_choice` in both chats, all fields required and non-null:
+  `question` (string, at most 120 characters), `multi` (boolean), and `options` (array of
+  2 to 6 objects with `label`, at most 60 characters, and `value`, a short string Claude
+  can recognise later, such as a saved food or entry ID). *(test: schema)*
+- SK-41 Guide: use `ask_choice` whenever the possible answers are known and few, for
+  example two saved foods with the same name (SK-26), several matching entries for a
+  delete (SK-20), a pack size for "1 can" (SK-14), or the day for an undated meal. Use a
+  plain text question when the answer is open (a free amount, a description). `multi` is
+  true only when several answers can apply at once, such as which of today's items to
+  copy. `ask_choice` is the last call of the turn; Claude does not also propose or act in
+  the same turn.
+- SK-42 Validator: non-blank question; 2 to 6 options; labels non-blank and unique
+  (case-insensitive); values non-blank and unique. A rejected call follows SK-04.
+  *(test)*
+- SK-43 The card renders under Claude's reply: the question, then one row per option with
+  a radio button when `multi` is false or a checkbox when it is true, an **Other** row that
+  focuses the composer, and a **Send** button enabled once a choice is made. With `multi`
+  false, tapping a row selects it without sending, so a mis-tap is easy to undo. Rows are
+  at least 48dp tall, use `ui/theme` tokens, and expose radio-group or checkbox semantics
+  to TalkBack.
+- SK-44 Sending a choice adds a normal user message showing the chosen labels (for
+  example "Amul Gold, 500 ml") and answers the open `ask_choice` with a `tool_result`
+  `{"selected": [values]}` in the same user turn (CL-08). Typing a reply instead, or
+  choosing **Other**, answers it with `{"selected": [], "answered_in_text": true}` and the
+  typed message. *(test)*
+- SK-45 A card is answerable once. After an answer, or once any later message is sent,
+  it turns read-only and shows the chosen options checked. Reopening the chat or
+  restoring a backup shows the same state. Copy on the reply copies the question and
+  options as text.
+- SK-46 When SK-05 stops corrections and the open question has known answers, Claude uses
+  `ask_choice` for it.
+
 ## Strict-schema budget
 
 - SK-24 The CL-05c limits hold for every request. The food-logging chat sends
-  `propose_food_entries`, `request_app_action`, and the lookup tools; the My Foods chat
-  sends `draft_my_food` and `search_my_foods`. A unit test counts union and optional
+  `propose_food_entries`, `request_app_action`, `ask_choice`, and the lookup tools; the My
+  Foods chat sends `draft_my_food`, `search_my_foods`, and `ask_choice`. A unit test counts union and optional
   parameters across each request's tool set and fails above 16 unions or 24 optional
   parameters. *(test)*
 
@@ -198,8 +236,9 @@ section, validator, and tests.
   yesterday's chai" with one and with two chai entries; "save this to my foods" from a
   label described in text with protein missing; "the oats are 380 kcal per 100 g";
   "200 g of <a food saved per cup>" with no weight equivalent; two saved foods with the
-  same name and different sizes.
+  same name and different sizes (expects `ask_choice` with both IDs).
 - SK-33 The scenario suite costs real API usage, so it runs on demand and before a
   release, not in CI. It prints a pass count and token usage; failures name the case and
-  the validator errors. Results are not committed when they contain model output beyond
+  the validator errors. A case may expect an `ask_choice` call with given values in
+  place of a proposal. Results are not committed when they contain model output beyond
   the tool call.

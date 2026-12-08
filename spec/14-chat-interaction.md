@@ -161,7 +161,8 @@ review steps.
 App actions have a validated target and execute at most once for a completed turn.
 A target that cannot be validated goes back to Claude as an error so it asks me, and the
 app never adds its own question to Claude's reply ([22 Assistant skills](22-assistant-skills.md),
-SK-04 to SK-06).
+SK-04 to SK-06). When the answer is one of a few known options, Claude asks with a
+tappable choice card instead of a typed question (SK-40 to SK-46).
 Dismiss a confirmation modal to return to the conversation. Show the resulting state
 after an approved action succeeds or fails. The ordinary message actions and reviews
 are available alongside the chat shortcuts.
