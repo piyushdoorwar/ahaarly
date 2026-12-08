@@ -148,7 +148,8 @@ as text (chat totals strip, reviews, Food log, My Foods, dashboard, copied summa
 - ND-01 One shared formatter in `core/` turns a value and its unit into display text. No
   screen formats a nutrient or volume itself. *(test)*
 - ND-02 Rounding: kcal to a whole number; grams to 1 decimal place; mg and mcg to 1
-  decimal place; mL to a whole number. A trailing `.0` is dropped (`65.4 g`, `27 g`,
+  decimal place; mL to a whole number; any other unit (servings, cups, pieces, portions)
+  to at most 2 decimal places. A trailing `.0` is dropped (`65.4 g`, `27 g`,
   `1123 kcal`). Values below the shown precision but above zero show as `<0.1` in their
   unit. *(test: 65.39999999999999 g shows as 65.4 g)*
 - ND-03 Totals are summed at full precision and rounded once for display, never summed
