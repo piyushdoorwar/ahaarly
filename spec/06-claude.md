@@ -1,6 +1,6 @@
 # 06 Claude integration
 
-Status: Approved
+Status: Built
 
 All calls go to the Messages API through the official Java SDK, with my key, from the
 phone. No proxy.
