@@ -23,6 +23,11 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   screens); putting all task instructions in the system prompt (rejected: grows every
   request and gives no validation); one API tool per skill (rejected for now: exceeds the
   strict-schema budget; skills share tools where needed).
+- **Saved-food choice and conversion go back to Claude (SK-25, SK-26).** Why: the app
+  picked between same-name saved foods by matching keywords in recent messages and asked
+  its own "Which saved ... did you have?"; an answer that named neither brand nor size
+  looped. An amount that could not convert to the saved serving (no weight equivalent,
+  often from an incomplete first save) looped the same way.
 - **One number formatter (ND-01..ND-04).** The totals strip showed `65.39999999999999 g`
   because screens format sums themselves; display rounding now lives in one place.
 

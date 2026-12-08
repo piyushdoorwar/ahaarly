@@ -95,6 +95,20 @@ section, validator, and tests.
   (`my_food_id: ambiguous; ask which of <names>`); `food_date` invalid or in the future;
   `eaten_at_local` not `HH:mm` or later than the send time.
 
+- SK-25 Saved-food amount conversion. When the stated amount cannot be converted to the
+  saved food's reference portion (for example `200 g` for a food saved per `1 cup` with no
+  weight equivalent), the call is rejected with the saved portion, its unit, and any
+  equivalent (`my_food_id: 200 g cannot be converted; saved per 1 cup, no weight known`).
+  Claude then asks for the amount in a convertible unit, or, if the user prefers, logs the
+  item as a fresh estimate without `my_food_id`. After such a case the review offers
+  **Add a weight to the saved food**, which opens the My Foods editor. *(test)*
+- SK-26 Choosing between saved foods. Claude picks a saved food by its ID from the cached
+  list or a `search_my_foods` result; the app does not guess from keywords in the user's
+  messages. When several saved foods share a name and the conversation does not identify
+  one, the call is rejected with each candidate's ID, brand, size, and serving, and
+  Claude asks which one. The user's answer lets Claude send the chosen ID. A choice made
+  once in a conversation holds for later mentions in it. *(test)*
+
 ## SK-B Log drink
 
 - SK-12 Contract change: `drinks[].volume_ml` is required and nullable. `my_bottle_fraction`
@@ -123,6 +137,10 @@ section, validator, and tests.
 - SK-18 An update keeps every field the user did not ask to change. A draft that drops a
   saved value without a stated reason is rejected (`values.<key>: removed; keep the saved
   value unless the user asked to remove it`). *(test)*
+- SK-27 A food saved per serving, piece, cup, or pack should also have a weight or volume
+  equivalent so later amounts in g or mL convert (spec 13, MF-Q2). The validator accepts a
+  draft without one, but the editor shows "Add a weight or volume so other amounts can be
+  logged" until it is filled or dismissed.
 - SK-19 `save_food` from the food chat reuses the logged or proposed item's values and
   opens the same editor. It is rejected when that item lacks a required field, so Claude
   asks for it first.
@@ -148,6 +166,10 @@ section, validator, and tests.
 
 - SK-23 Contracts and behavior unchanged from spec 14. Their validators reject a missing
   target the same way as SK-20.
+- SK-28 The tool call is the request. The app does not re-read the user's wording (for
+  example with English phrase patterns) to decide whether a copy, delete, or save was
+  "really" asked for; that judgment belongs to Claude and the guide, and the app checks
+  only the target and the data.
 
 ## Strict-schema budget
 
@@ -161,7 +183,8 @@ section, validator, and tests.
 
 - SK-30 Each validator has unit tests named by requirement ID, using recorded tool inputs
   with invented foods (RL-11): a drink without volume, a drink with both volume and
-  bottle fraction, a packaged My Food without protein, a My Food update that drops a
+  bottle fraction, a packaged My Food without protein, an unconvertible saved-food
+  amount, two saved foods with the same name, a My Food update that drops a
   value, an ambiguous delete, an unknown screen. *(test)*
 - SK-31 A JVM test drives the correction loop with a fake Claude client: a rejected
   drink, then a corrected one, produces one proposal, three stored blocks (call, error
@@ -173,7 +196,9 @@ section, validator, and tests.
   sugar"; "1 can coke zero" (asks for size or uses a stated 300 ml); "finished my bottle"
   with and without a saved size; "open the dashboard"; "scan a barcode"; "remove
   yesterday's chai" with one and with two chai entries; "save this to my foods" from a
-  label described in text with protein missing; "the oats are 380 kcal per 100 g".
+  label described in text with protein missing; "the oats are 380 kcal per 100 g";
+  "200 g of <a food saved per cup>" with no weight equivalent; two saved foods with the
+  same name and different sizes.
 - SK-33 The scenario suite costs real API usage, so it runs on demand and before a
   release, not in CI. It prints a pass count and token usage; failures name the case and
   the validator errors. Results are not committed when they contain model output beyond
