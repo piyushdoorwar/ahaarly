@@ -58,7 +58,8 @@ Status: Approved (manual JSON export/import `BK-01`..`BK-08` is Built; Google Dr
   required field, existing saved foods that lack it are marked **Needs review** the same way
   on first start. *(test)*
 - BK-22 A setting value from a backup that this version does not offer (for example an
-  effort level) falls back to its default instead of refusing the restore. *(test)*
+  effort level) falls back to its default instead of refusing the restore. The model and
+  effort fields of older backups are ignored (ST-06). *(test)*
 - BK-23 Before replacing local data, the confirmation says how many local entries are newer
   than the backup and that their records stay in Health Connect. After the restore those
   records appear as HC-19 describes.

@@ -20,8 +20,8 @@ phone. No proxy.
   date and time go in the new user turn as a short line: `Date: 2026-12-06 (Sat), now 13:05`.
 - CL-03 User turns carry text and images (`image` blocks, base64 JPEG). Images from earlier
   turns stay in the replayed history (they are cached after the first send).
-- CL-04 Model from settings; `max_tokens` 16000; `thinking` omitted (adaptive is the default
-  on current models); `output_config.effort` from settings. No `temperature`.
+- CL-04 Model and effort from routing (MR-01 to MR-08); `max_tokens` 16000; `thinking`
+  omitted (adaptive is the default on current models). No `temperature`.
 
 ## The tool
 
@@ -141,10 +141,46 @@ phone. No proxy.
   call shows "Claude could not process the request (<error kind>)".
 - CL-13 Every successful call writes a `usage_log` row (spec 10).
 
+## Model routing
+
+- MR-01 The app chooses the model and effort for every request; the user does not.
+  Routing is rules in `core/`, not a separate classifier call, so it adds no latency or
+  cost and is unit-testable. *(test: routing table)*
+- MR-02 Two tiers, resolved from the cached Models API list (refreshed when a key is saved
+  or tested, and at most daily on app start): **fast** is the newest `claude-haiku-*` model
+  and **deep** the newest `claude-sonnet-*` model that support images, strict tool use, and
+  `output_config.effort` (read from `capabilities`). Without a usable list, fast is
+  `claude-haiku-5-5` and deep is `claude-sonnet-5-5`. The fallback ids are checked against
+  Anthropic's model list whenever they are changed.
+- MR-03 Rules, decided once at the start of each user message:
+  - **deep** when the new user turn carries photos (meal, label, packaging, screenshot) in
+    the food chat or the My Foods chat, or on escalation (MR-05);
+  - **fast** for everything else: typed meals and drinks, saved-food logging, edits,
+    app actions, lookups, answers to a choice card, and corrections to a draft.
+  Follow-up turns after a photo go back to fast; the photo stays in the replayed history
+  (CL-03), so fast can still see it.
+- MR-04 Every request inside one user message (lookups LT-02, corrections SK-04) uses the
+  model chosen for that message, except an escalation.
+- MR-05 Escalation: when a fast message ends with failed corrections (SK-05), the app runs
+  the same user message once more on deep before Claude asks the user. The fast attempt's
+  blocks stay stored (append-only) and its usage rows stay logged.
+- MR-06 Effort is fixed per call type: chat and My Foods on either tier `medium`; chat
+  titles on fast `low`.
+- MR-07 History is replayed unchanged when the model changes (CL-09). Thinking blocks
+  written by another model are passed back as they are; the API ignores blocks the
+  current model cannot read. Prompt caches are per model, so a switch costs one cache
+  write; keeping consecutive text turns on fast keeps that rare.
+- MR-08 Each usage row records the model and the routing reason (`text`, `photo`,
+  `escalation`, `title`), so Settings > Usage shows which model answered and spec 21's
+  AI cost metrics can later measure the split.
+- MR-09 Revisit with data: if usage and outcomes show text messages that fast handles
+  poorly (low confidence, many corrections, frequent escalation), add a rule or a cheap
+  fast-model classifier then.
+
 ## Summary calls (spec 08)
 
 - CL-14 Day and profile summaries are separate, non-streaming calls with no tools and a
-  plain-text answer, using the summary model (ST-07a, default the current Haiku) at effort
+  plain-text answer, using the fast tier (MR-02) at effort
   `low`.
 
 ## Logging

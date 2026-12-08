@@ -79,6 +79,46 @@ Status: Approved (backend API, PostgreSQL schema, container stack, transition up
   and barcode lookup over Cloudflare -> AWS, and only then retire GitHub Pages or
   change repository visibility. *(test)*
 
+## Catalog sourcing (draft)
+
+Status: Draft, not decided. To be settled in a later discussion; nothing here is built
+until then. Today the catalog fetches one barcode at a time from the Open Food Facts API
+and keeps what it found (PB-03).
+
+Constraints known so far:
+
+- The full Open Food Facts download is about 16 GB, which is too much to keep whole on the
+  current Lightsail VM. Open Food Facts publishes a nightly full export (MongoDB dump,
+  JSONL, and a simplified Parquet export) and daily change files for the last 14 days;
+  change files do not report deleted products. The data is under ODbL, so a catalog built
+  from it must stay open with attribution; individual contents are under DbCL.
+- The Open Food Facts live API is rate-limited per client, which will not scale with
+  many users if every miss goes upstream.
+- No single source covers everything. Indian packaged foods are thinly covered by open
+  sources, and the first market is India.
+- USDA FoodData Central branded foods are public domain (CC0), mostly US products, about
+  3 GB unzipped per release, published twice a year.
+- Commercial APIs (Nutritionix, FatSecret, Edamam) charge per call and often restrict
+  storing results; terms must be checked before any use.
+
+Options under consideration:
+
+- CS-O1 Import a filtered subset of open data into PostgreSQL: only products with a
+  barcode and nutrition, possibly only selected countries, refreshed from the daily change
+  files. Lookups become local database reads.
+- CS-O2 Fan out on a miss: try sources in priority order at request time and keep what
+  each source allows.
+- CS-O3 A background collation job that gathers several sources, merges fields by a rule
+  (source priority, freshness, completeness), and records the source of every field.
+- CS-O4 Community products: a food saved from a label photo after a miss is offered, with
+  the user's opt-in and product data only, to Ahaarly's catalog as unverified, reviewed
+  before other users see it, and optionally contributed to Open Food Facts (PL-Q17).
+- CS-O5 Product images: show a front-of-pack thumbnail from Open Food Facts (CC BY-SA)
+  with attribution.
+
+Inputs that will decide it: barcode miss counts by source (OB-L5), the VM's disk budget,
+and the Open Food Facts rate limits at the expected number of users.
+
 ## Edge observability, after cutover
 
 Status: Deferred until after the AWS and Cloudflare cutover.

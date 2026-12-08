@@ -2,6 +2,28 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Automatic model routing; telemetry, credits and catalog direction
+
+- **No model or effort choice for the user; the app routes each message (MR-01..MR-09).**
+  Deep tier (newest Sonnet) for turns with photos and for escalation after failed
+  corrections; fast tier (newest Haiku) for everything else, with fixed effort. Why: users
+  should not need to know models, a wrong pick broke every call (the ST-06a problem goes
+  away), and on current prices the fast tier costs a small fraction of the deep tier for
+  the bulk of messages, which matters for credits later.
+- **Rules, not a classifier call.** Why: a Haiku "which model?" call before every message
+  adds latency and cost, and photos are already a reliable signal. Revisit with OB-L2 data
+  (MR-09).
+- **Telemetry grows in priority order (OB-L1..OB-L9):** server account totals, AI cost per
+  message, onboarding funnel, retention buckets, barcode misses, alerts, ANRs. OpenTelemetry
+  waits until Claude calls go through the API. Why: these answer how many people use the
+  app and what AI costs, without content or identifiers.
+- **Hosted AI with Play Billing credits is the direction, not yet a plan (spec 24, Draft).**
+  Bring-your-own-key stays free. Credits are priced per action from measured data.
+- **Catalog sourcing stays open (spec 18, draft).** Why: the full Open Food Facts download
+  is about 16 GB and the live API is rate-limited, so the choice between a filtered import,
+  fan-out lookups, a collation job, and community products needs miss data first.
+- **First market: India.**
+
 ## 2026-12-08 Audit of settings, sign-in, updates, barcode, chat, review and usage
 
 - **Offer only models that can serve Ahaarly's requests (ST-06a).** Why: any listed model

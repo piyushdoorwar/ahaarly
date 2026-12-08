@@ -11,8 +11,8 @@ Status: Approved
 - Test with a valid key, a rejected key, and while offline. Verify the model count covers
   all pages and that failures show the safe messages in ST-04. Check that the key is absent
   from the app's logs and verify the Android backup exclusions (ST-03, ST-04, ST-06).
-- Select chat and summary models independently. Refresh the model list with a saved model
-  missing and verify the warning and fallback for that selection (ST-06 to ST-08).
+- Save a key and verify AI setup shows no model or effort controls, and that a meal photo
+  and a typed drink are answered by different models in Settings > Usage (ST-06, MR-03).
 - Verify About shows the update status and offers the manual check and automatic-check
   switch described in [spec 12](12-site-and-updates.md#in-app-update-check) (UP-01, UP-03,
   UP-07).
@@ -26,9 +26,8 @@ Status: Approved
 
 ## Navigation
 
-- ST-11 The Settings landing page has an **AI setup** row. API key controls, model choices,
-  and chat effort appear on that destination. The model and effort controls are shown once
-  a key is saved. Photo retention stays in Settings.
+- ST-11 The Settings landing page has an **AI setup** row. API key controls appear on that
+  destination. Photo retention stays in Settings.
 - ST-12 Settings opens from the gear in the chat menu's footer (PR-04), not from the chat
   header. About me moved to the Profile page (PR-08).
 - ST-13 System back from Settings, AI setup, or Health Connect follows the horizontal gesture. The
@@ -59,35 +58,15 @@ Status: Approved
   (danger colour). The password field appears only after **Replace**, with **Save key**
   and **Cancel**.
 
-## Model
+## Model and effort
 
-- ST-06 The model list comes from [Anthropic's Models API](https://platform.claude.com/docs/en/api/java/models/list)
-  (`GET /v1/models`, paginated through the SDK), shown by
-  `display_name`, newest first. Saving a key starts a model fetch after encryption.
-  A successful list is cached in DataStore with the fetch time. If the fetch fails, the
-  saved key stays in place, AI setup shows the error, and I can retry with **Test key**.
-  The list can also be refreshed on demand from a refresh icon in the **Chat
-  preferences** section header, which shows progress while loading.
-- ST-06a The chat and summary model lists show only models that support what Ahaarly
-  sends: images, strict tool use, and `output_config.effort`, read from each model's
-  `capabilities` in the Models API response. A saved model that lacks one of them is
-  treated as missing (ST-08). The list never offers a model whose every request would be
-  rejected. *(test)*
-- ST-07 Default model: the newest model whose id starts with `claude-sonnet-` in the list
-  (today `claude-sonnet-5-5`). If the list cannot be fetched, the default is
-  `claude-sonnet-5-5`.
-- ST-07a A second setting, **Summary model**, picks the model for short background calls:
-  chat titles (spec 14) today, since day and profile summaries were dropped (Q-17).
-  Default: the newest model whose id starts with `claude-haiku-` (today `claude-haiku-5-5`),
-  falling back to `claude-haiku-5-5`. Any listed model can be chosen, including the chat
-  model.
-- ST-08 If a saved model disappears from a later list, the app shows a warning and falls
-  back to the default for the next call.
-
-## Effort
-
-- ST-09 Effort setting for chat: `low`, `medium` (default), `high`. Sent as
-  `output_config.effort`. Lower is cheaper and faster; higher thinks harder on tricky plates.
+- ST-06 There is no model or effort choice in the app. Ahaarly picks the model and effort
+  for each request itself ([06 Claude](06-claude.md#model-routing), MR-01 to MR-08). AI
+  setup holds only the API key. *(Replaces the chat model, summary model, and effort
+  settings: ST-06 to ST-09 before 2026-12-08.)*
+- ST-07 Saving or testing a key also refreshes the cached model list that routing uses
+  (MR-02). A failed refresh keeps the key and the previous list, and AI setup shows the
+  error with **Test key** to retry.
 
 ## Photos
 

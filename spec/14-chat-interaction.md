@@ -64,7 +64,7 @@ unless a requirement names one of them. They govern chat behavior when they over
   chat list. Closing the rename alert returns to the same drawer and scroll position.
 - Claude writes the automatic title: a 2 to 5 word phrase about the chat (such as
   "Millet bowl lunch" or "Weekend snacks"), not a copy of my first message. The app asks
-  after the first completed reply and once more after the third, using the summary model
+  after the first completed reply and once more after the third, using the fast model tier (MR-02)
   at effort `low` with no tools and the visible text of recent messages. The title is
   plain text with no quotes, trailing punctuation, or emoji, at most 40 characters.
   Until Claude answers, or if the call fails, the chat keeps its current title.

@@ -70,7 +70,8 @@ section, validator, and tests.
   (LT-02). After the second failed correction the app sends one more error result that
   tells Claude to stop calling that tool and ask the user one short question in its own
   words. If Claude still calls the tool, the app ends the turn with "Claude couldn't
-  complete that request" and Retry.
+  complete that request" and Retry. On the fast tier, the message is first retried once
+  on deep (MR-05).
 - SK-06 The app never writes text into the assistant's message. Questions such as "How
   much did you drink?", "Which saved latte did you have?", or "Which day?" come from
   Claude, prompted by a validator error. App status (progress, outcomes of approved

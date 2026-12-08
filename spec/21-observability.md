@@ -189,3 +189,48 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     the Anthropic API key.
   - State that turning **Diagnostics and usage** off in Settings stops collection, deletes
     queued events on the phone, and resets the anonymous install ID.
+
+## Later: product, AI cost, and reliability metrics
+
+Status: Approved, built one item at a time in priority order. Each item keeps the privacy
+rules of OB-05 and OB-07: counts and numbers only, no content, no account identifiers in
+Android telemetry, and an update to the privacy text (OB-09) before it ships.
+
+- OB-L1 **Account totals from the server.** The backend heartbeat adds daily aggregates
+  computed in PostgreSQL: total accounts, new sign-ups that day, and accounts seen in the
+  last 1, 7, and 30 days (from `LastSeenAt`). Only the totals leave the database. Grafana
+  shows daily, weekly, and monthly active accounts alongside active installs.
+- OB-L2 **AI cost and quality per user message.** One `ai_turn` event per completed user
+  message, with: tier and model (MR-02), routing reason (MR-08), input, output, cache-write
+  and cache-read tokens summed over the message's requests, request count, photo count,
+  lookup count, correction count (SK-04), escalation (MR-05), time to first text and total
+  time, and the outcome once known (`confirmed`, `edited`, `discarded`, `answered`,
+  `action`). Edits are reported as a bucket of the kcal change (`0`, `<10%`, `10-30%`,
+  `>30%`), never the values. Grafana shows tokens and estimated cost per message by
+  routing reason and outcome. This data sets credit prices before hosted AI (spec 24).
+- OB-L3 **Onboarding funnel.** Allow-listed `onboarding` events, once per install:
+  `signed_in`, `key_saved`, `first_message`, `first_log_confirmed`,
+  `hc_permission_granted`, `first_drink`, `first_my_food`. Grafana shows the step-by-step
+  conversion.
+- OB-L4 **Retention without tracking.** `app_open` carries a bucket of days since the
+  install's first open (`0`, `1`, `2-6`, `7-13`, `14-29`, `30+`), computed on the device.
+  Grafana shows day-1, day-7, and day-30 return rates by install week.
+- OB-L5 **Barcode misses and sources.** The server counts lookups per barcode and outcome
+  (hit by source, miss, upstream error) in an aggregate table with no user reference, and
+  the heartbeat reports totals. An operator view lists the most-requested missing barcodes
+  to guide catalog sourcing (spec 18, catalog sourcing).
+- OB-L6 **Alerts.** Grafana alert rules, delivered to the operator's email: crash-free
+  share below 99% for a version with enough active installs, API `5xx` above 2% for 10
+  minutes, PostgreSQL not ready, no backend heartbeat for 10 minutes, and the Cloudflare
+  Tunnel health alert (PB-L1).
+- OB-L7 **ANRs and other exits.** On start, the app reads
+  `ActivityManager.getHistoricalProcessExitReasons` (Android 11+) for exits since the last
+  read and reports ANRs and low-memory kills as counts with app version and screen area.
+  Play builds also rely on Play Console Android vitals.
+- OB-L8 **Capacity.** The Android dataset stays within the Workers Free allowance of
+  100,000 data points a day; at about 70% of it for a week, move to the Workers Paid plan
+  or sample `feature` events (never `error`, `crash`, or `ai_turn`).
+- OB-L9 **OpenTelemetry waits for hosted AI.** No OpenTelemetry SDK in the app or API
+  while Claude calls go from the phone. When spec 24 routes Claude through the API, add
+  .NET OpenTelemetry tracing for app-to-API-to-Claude requests (timings, token counts,
+  status, no content) exported to Grafana Cloud.

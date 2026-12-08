@@ -22,7 +22,7 @@ Google Drive backup ([spec 09](09-backup.md)).
 | ID | Feature | Spec |
 |---|---|---|
 | P-01 | Health Connect nutrition write, idempotent | 03 |
-| P-02 | Settings: API key (encrypted), model list from the Models API | 04 |
+| P-02 | Settings: API key (encrypted); the app routes each request to a fast or deep model (06 MR) | 04, 06 |
 | P-03 | Date picker; one chat thread per date; text and photos | 05 |
 | P-04 | Claude returns structured food proposals through tool use | 06 |
 | P-05 | Editable confirmation card; Confirm writes to Health Connect | 07 |
@@ -51,7 +51,11 @@ push notifications, live multi-device sync, localisation (UI is English only).
   See [17 Dashboard and hydration](17-dashboard-and-hydration.md).
 - Publishing on Google Play (RL-14..RL-17, UP-09). v1 is distributed from the site
   (spec 12), but nothing in v1 may rule Play out. The pre-launch review left open
-  items PL-Q1..PL-Q15 in [open-questions.md](open-questions.md).
+  items PL-Q1..PL-Q17 in [open-questions.md](open-questions.md).
+- Hosted AI with credits bought through Google Play Billing, keeping the bring-your-own-key
+  option ([24](24-hosted-ai-credits.md), Draft).
+- First market: India. Catalog sourcing and store listing favour Indian products and
+  conventions first ([18](18-packaged-food-backend.md#catalog-sourcing-draft)).
 
 ## Milestones (build order)
 
