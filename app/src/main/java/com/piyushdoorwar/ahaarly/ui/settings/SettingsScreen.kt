@@ -125,7 +125,7 @@ internal fun SettingsScreen(
         }
         item { SettingsRow("AI setup", onClick = onAiSetup, detail = "API key") }
         item { SettingsRow("Health Connect", onClick = onHealthConnect, detail = "Permissions, sync, and sharing") }
-        item { SettingsRow("Backup", onClick = onBackup, detail = "Export or restore a local backup file") }
+        item { SettingsRow("Backup", onClick = onBackup, detail = "Google Drive and backup file") }
         item { SettingsRow("Usage", onClick = onUsage) }
         item { SettingsRow("Privacy Policy", onClick = onPrivacy) }
         settings?.let { value ->

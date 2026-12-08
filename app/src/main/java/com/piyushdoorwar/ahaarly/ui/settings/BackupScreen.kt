@@ -1,5 +1,16 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.clickable
 import android.app.Activity
 import android.text.format.Formatter
 import androidx.activity.result.IntentSenderRequest
@@ -57,6 +68,9 @@ fun BackupScreen(
     val connected = drive?.owner == account.id && drive?.error != REVOKE_FAILED
     val disconnectPending = drive?.owner == account.id && drive?.error == REVOKE_FAILED
     var deleteDrive by rememberSaveable { mutableStateOf(false) }
+    var disconnect by rememberSaveable { mutableStateOf(false) }
+    var driveOptions by rememberSaveable { mutableStateOf(false) }
+    var fileOptions by rememberSaveable { mutableStateOf(false) }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         vm.finishDriveConnection(result.data.takeIf { result.resultCode == Activity.RESULT_OK })
     }
@@ -77,42 +91,38 @@ fun BackupScreen(
     val close = { if (!state.busy) { vm.cancelImport(); onBack() } }
     BackHandler(enabled = state.busy) { }
     SettingsPage("Backup", close) {
+        // BK-24: Google Drive first, with Back up now as the one primary action.
         item {
-            Text("Back up chats, saved foods, entries, and profile to a JSON file. Your API key stays on this device.",
-                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-        }
-        item {
-            PrimaryButton(onClick = { export.launch("ahaarly-backup-${LocalDate.now()}.json") },
-                modifier = Modifier.fillMaxWidth(), enabled = !state.busy) { Text("Export backup") }
-        }
-        item {
-            OutlinedButton(onClick = { import.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
-                modifier = Modifier.fillMaxWidth(), enabled = !state.busy && canRestore) { Text("Import backup") }
-            if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted,
-                style = MaterialTheme.typography.bodySmall)
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Google Drive", style = MaterialTheme.typography.titleMedium)
+            SettingsSection("Google Drive", separated = false) {
                 when {
                     !vm.driveAvailable -> Text("Google Drive backup needs Google Play services.", color = colors.muted)
                     connected -> {
-                        Text(account.email)
-                        drive?.lastTime?.let { time ->
-                            Text("Last backup ${formatDriveTime(Instant.parse(time))} · ${Formatter.formatFileSize(context, drive?.lastSize ?: 0)}")
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .clickable(enabled = !state.busy, role = Role.Button, onClickLabel = "Disconnect Google Drive") {
+                                    disconnect = true
+                                }.padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), tint = colors.accent)
+                            Column(Modifier.weight(1f)) {
+                                Text(account.email, style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                                Text("Connected", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                            }
+                            Icon(painterResource(R.drawable.ic_next), null, Modifier.size(20.dp), tint = colors.muted)
                         }
+                        Text(drive?.lastTime?.let { time ->
+                            "Last backup ${formatDriveTime(Instant.parse(time))} · ${Formatter.formatFileSize(context, drive?.lastSize ?: 0)}"
+                        } ?: "No backups yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                         drive?.error?.let { Text(it, color = colors.warning) }
                         if (drive?.error == "Access was removed; connect again.") {
                             TextButton(onClick = { vm.connectDrive(account) }, enabled = !state.busy) { Text("Connect again") }
                         }
-                        OutlinedButton(onClick = vm::backUpNow, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+                        PrimaryButton(onClick = vm::backUpNow, modifier = Modifier.fillMaxWidth(), enabled = !state.busy) {
                             Text("Back up now")
                         }
-                        OutlinedButton(onClick = { vm.listDriveBackups(account) }, enabled = !state.busy && canRestore,
-                            modifier = Modifier.fillMaxWidth()) { Text("Restore from Drive") }
-                        TextButton(onClick = { vm.disconnectDrive(account) }, enabled = !state.busy) { Text("Disconnect") }
-                        TextButton(onClick = { deleteDrive = true }, enabled = !state.busy) {
-                            Text("Delete backups from Drive", color = colors.danger)
+                        TextButton(onClick = { driveOptions = true }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+                            Text("More options")
                         }
                     }
                     disconnectPending -> {
@@ -120,16 +130,58 @@ fun BackupScreen(
                         TextButton(onClick = { vm.disconnectDrive(account) }, enabled = !state.busy) { Text("Disconnect") }
                     }
                     else -> {
-                        Text("Keep up to five backups in hidden storage in your Google account. Restore them here.", color = colors.muted)
-                        OutlinedButton(onClick = { vm.connectDrive(account) }, enabled = !state.busy,
-                            modifier = Modifier.fillMaxWidth()) { Text("Connect Google Drive") }
+                        Text("Keep up to five backups in hidden storage in your Google account. Restore them here.",
+                            color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                        PrimaryButton(onClick = { vm.connectDrive(account) }, modifier = Modifier.fillMaxWidth(),
+                            enabled = !state.busy) { Text("Connect Google Drive") }
                     }
                 }
+            }
+        }
+        // BK-24: the file export and import sit one tap away.
+        item {
+            SettingsSection("Backup file") {
+                Text("Save or restore a copy of your data as a file on this phone.", color = colors.muted,
+                    style = MaterialTheme.typography.bodyMedium)
+                SettingsRow("Export or import", onClick = { fileOptions = true }, enabled = !state.busy)
             }
         }
         if (state.busy) item { CircularProgressIndicator(modifier = Modifier.padding(8.dp)) }
         state.message?.let { message -> item { Text(message, color = if (state.failed) colors.warning else colors.muted) } }
     }
+    if (driveOptions) BackupSheet(onDismiss = { driveOptions = false }) {
+        SheetRow("Restore from Drive", "Replace this phone's data with a Drive backup", enabled = canRestore) {
+            driveOptions = false
+            vm.listDriveBackups(account)
+        }
+        if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted,
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp))
+        SheetRow("Delete backups from Drive", "Remove Ahaarly's copies from your Drive", danger = true) {
+            driveOptions = false
+            deleteDrive = true
+        }
+    }
+    if (fileOptions) BackupSheet(onDismiss = { fileOptions = false }) {
+        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Chats, saved foods, entries, and profile in one JSON file. Your API key stays on this device.",
+                color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+            PrimaryButton(onClick = { fileOptions = false; export.launch("ahaarly-backup-${LocalDate.now()}.json") },
+                modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
+            OutlinedButton(onClick = {
+                fileOptions = false
+                import.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+            }, modifier = Modifier.fillMaxWidth(), enabled = canRestore) { Text("Import backup") }
+            if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted,
+                style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (disconnect) AlertDialog(
+        onDismissRequest = { disconnect = false }, title = { Text("Disconnect Google Drive?") },
+        text = { Text("Automatic backups stop for ${account.email}. Backups already in Drive stay there until you delete them.") },
+        confirmButton = { TextButton(onClick = { disconnect = false; vm.disconnectDrive(account) }) {
+            Text("Disconnect", color = colors.danger)
+        } }, dismissButton = { TextButton(onClick = { disconnect = false }) { Text("Cancel") } },
+    )
     driveFiles?.let { files ->
         AlertDialog(onDismissRequest = vm::hideDriveBackups, title = { Text("Restore from Drive") },
             text = {
@@ -186,3 +238,32 @@ fun BackupRecoveryScreen(failed: Boolean, retry: () -> Unit) {
 private fun formatDriveTime(time: Instant): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .format(time.atZone(ZoneId.systemDefault()))
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BackupSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = colors.surface, contentColor = colors.ink,
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
+    }
+}
+
+@Composable
+private fun SheetRow(title: String, detail: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.labelLarge,
+                color = when { !enabled -> colors.muted; danger -> colors.danger; else -> colors.ink })
+            Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+        }
+    }
+}
