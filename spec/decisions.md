@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Provision backend telemetry on each API release
+
+- The API deploy provisions the Worker ingest secret through the existing private
+  release channel and derives the backend version from the tag. A replacement host
+  receives telemetry configuration on its first release without a manual secrets edit.
+- Android retries queued telemetry during an active session. Grafana tracks fixed daily
+  and monthly install totals and the crash-free share for the selected time range.
+
 ## 2026-12-08 First-party observability via Cloudflare Worker and Grafana Cloud (spec 21)
 
 - **Ingest both `.NET`/VM/PostgreSQL heartbeats and Android usage/error/crash events

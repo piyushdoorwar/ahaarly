@@ -29,8 +29,8 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     before writing. Return `202` on accepted batches and `400` on malformed input. *(test)*
   - `POST /telemetry/v1/backend`: internal ingestion endpoint requiring
     `Authorization: Bearer <TELEMETRY_BACKEND_SECRET>` verified in constant time against
-    the Worker secret (matching `TELEMETRY_BACKEND_SECRET` in `/opt/ahaarly/runtime.env`
-    on the VM). Return `401` on missing or invalid credentials, `400` on invalid JSON or
+    the Worker secret (matching the GitHub Actions secret of the same name used by
+    the production API deploy). Return `401` on missing or invalid credentials, `400` on invalid JSON or
     schema, and `202` when written. *(test)*
 - OB-02 Keep Analytics Engine field positions fixed per dataset so SQL queries in Grafana
   have stable column semantics (`index1 <= 96 bytes`, up to 20 `blobs <= 16 KB` total, up
@@ -83,6 +83,12 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     filesystem used % via `DriveInfo`, PostgreSQL ping time, `pg_database_size`, and active
     connection count from `pg_stat_activity` for `current_database()`, plus interval deltas
     from `LookupSnapshot`.
+  - The production API stage takes `TELEMETRY_BACKEND_SECRET` from GitHub Actions and
+    transfers it via the existing encrypted private release bundle. The deploy installs
+    the value in a mode-0600 file for the staged API release and supplies it to Compose
+    with the production Worker endpoint and the version from the release tag. The
+    secret is never emitted in release output or passed as a Systems Manager command
+    parameter. Database credentials remain in the VM's `runtime.env` (PB-07).
   - Heartbeats post asynchronously with a 5-second timeout; network or Worker errors fail
     silently without impacting live traffic. *(test)*
 - OB-04 In the global exception handler (`Program.cs`) and background error paths, queue a
@@ -130,8 +136,10 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     100 events / `64 KB`, dropping oldest non-crash events first when full). Flush batches
     of up to 25 events over HTTPS strictly to
     `https://ahaarly.piyushdoorwar.com/telemetry/v1/android` on startup (when a pending
-    crash exists or events are due) and at most once every 15 minutes while in the
-    foreground when online. Do not schedule background wakeups solely for telemetry
+    crash exists or events are due) and every 15 minutes during a continuous foreground
+    session while enabled, with at most one upload attempt per interval except for a
+    pending crash on startup. Respect the Worker body limit when forming batches and
+    leave undelivered events queued for retry. Do not schedule background wakeups solely for telemetry
     (`R-04`), and disable network uploads on `-dev` local builds unless explicitly forced
     in tests. *(test)*
 - OB-07 A pure-Kotlin scrubber in `core/telemetry/` validates and sanitizes every event
@@ -151,15 +159,17 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
 
 - OB-08 Connect **Grafana Cloud (Free tier)** to Cloudflare Workers Analytics Engine's SQL
   API (`https://api.cloudflare.com/client/v4/accounts/<account_id>/analytics_engine/sql`)
-  via the Altinity ClickHouse data source plugin using a read-only Cloudflare API token
-  scoped strictly to `Account Analytics: Read` (stored only in Grafana Cloud). Commit two
+  via the Altinity ClickHouse data source plugin using HTTP POST and a read-only
+  Cloudflare API token scoped strictly to `Account Analytics: Read` (stored only in
+  Grafana Cloud). Commit two
   secret-free, variable-driven Grafana dashboard definitions under `telemetry/grafana/`:
   - `ahaarly-backend.json`: VM CPU, RAM, and disk usage; `.NET` working set, managed GC
     heap, Gen 2 GC rate, active threads, and thread-pool queue depth; PostgreSQL readiness,
     ping latency, active connections, and database size; API request volume, `429`/`5xx`
     rates, p95 latency, and catalog cache hit ratio vs Open Food Facts fetches/errors.
-  - `ahaarly-android.json`: daily and 30-day active installs (`COUNT(DISTINCT index1)`),
-    crash-free install percentage, crash and non-fatal error breakdowns by app version and
+  - `ahaarly-android.json`: distinct active installs over the last 24 hours and 30 days,
+    the share of active installs without an uncaught crash in the dashboard time range
+    (no rate when there are zero active installs), crash and non-fatal error breakdowns by app version and
     exception/error code, feature adoption across chat/photos/dictation/barcode/My Foods/
     drinks/Drive backup/updates, and Health Connect read/write counts by data kind.
   Full crash and backend `5xx` stack traces remain searchable in Cloudflare Dashboard ->
