@@ -105,6 +105,30 @@ unless a requirement names one of them. They govern chat behavior when they over
   uses the original message and attachments. Only completed replies enter history
   for subsequent requests. A retry can produce one completed reply for the turn.
 
+## Failed replies (to build)
+
+Observed on v0.5.5 (2026-12-08): after "Key rejected, check Settings", I fixed the key, but
+the day's chat stayed blocked. These requirements cover that case and every other failed
+Claude call. Not built yet.
+
+- CF-E1 A failed reply never blocks the chat. Whatever the failure (key rejected, rate
+  limit, overloaded, server error, no connection, interrupted stream, request rejected),
+  the message I sent stays in place with an inline error and Retry, and the composer stays
+  usable, on this food day and every other.
+- CF-E2 Retry after fixing the cause works at once. After I change the key in Settings,
+  Retry on the failed message (or my next message) uses the new key; I never wait for the
+  next food day or restart the app. A key error offers **Open Settings** beside Retry.
+- CF-E3 I can discard a failed message instead of retrying it. Discarding removes it and
+  its attachments from the chat and from what is sent to Claude.
+- CF-E4 The error says what to do, using the OB-06a reason: `auth` asks me to check the
+  key; `rate_limited`, `overloaded` and `server_error` say to retry in a moment;
+  `network` says to check the connection; `interrupted` offers Retry; request problems
+  (`grammar_too_large`, `prompt_too_long`, `invalid_tool_schema`, `invalid_request`,
+  `model_not_found`) say it is an app problem that has been reported, and still allow
+  Retry and discard.
+- CF-E5 A failed message and its error survive leaving the chat and restarting the app,
+  so I can still retry or discard it later. *(test)*
+
 ## Markdown, copy, and timestamps
 
 - Render Markdown in assistant replies as formatted chat content. At minimum,

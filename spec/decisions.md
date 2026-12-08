@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 A failed Claude reply must never block the chat (CF-E1..CF-E5, to build)
+
+- **Record the requirement now and build it later.** Why: testing OB-06a on v0.5.5 with a
+  wrong key showed "Key rejected, check Settings", and after fixing the key the day's chat
+  stayed blocked. Every failure reason needs a way forward: retry with the fixed cause,
+  discard, and an error that says what to do.
+
 ## 2026-12-08 Make Claude errors diagnosable from telemetry (OB-06a..OB-06c)
 
 - **Claude errors carry status, a fixed reason code and the model tier; errors upload
