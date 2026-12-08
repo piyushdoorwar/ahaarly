@@ -95,10 +95,17 @@ internal fun BarcodeLookup(
         error = null
         missing = false
         scanning = true
-        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(
-            Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_EAN_13, Barcode.FORMAT_ITF,
-        ).enableAutoZoom().build()
-        GmsBarcodeScanning.getClient(context, options).startScan()
+        val task = try {
+            val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(
+                Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_EAN_13, Barcode.FORMAT_ITF,
+            ).enableAutoZoom().build()
+            GmsBarcodeScanning.getClient(context, options).startScan()
+        } catch (_: RuntimeException) {
+            scanning = false
+            error = "The scanner is unavailable. Type the number below."
+            return
+        }
+        task
             .addOnSuccessListener { result ->
                 input = result.rawValue.orEmpty()
                 val isRetailFormat = result.format != Barcode.FORMAT_ITF || input.length == 14
