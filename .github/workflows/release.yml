@@ -174,7 +174,7 @@ jobs:
 
   publish_android:
     name: Publish APK and AAB
-    needs: [prepare, android, image]
+    needs: [prepare, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -207,7 +207,7 @@ jobs:
 
   migrate:
     name: Back up and migrate PostgreSQL
-    needs: [prepare, android, image]
+    needs: [prepare, image]
     uses: ./.github/workflows/deploy-aws.yml
     permissions:
       contents: read
@@ -222,7 +222,7 @@ jobs:
 
   api:
     name: Deploy and check API
-    needs: [prepare, image, migrate, publish_android]
+    needs: [prepare, image, migrate]
     uses: ./.github/workflows/deploy-aws.yml
     permissions:
       contents: read
