@@ -2,7 +2,7 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
-## 2026-12-08 A failed Claude reply must never block the chat (CF-E1..CF-E5, to build)
+## 2026-12-08 A failed Claude reply must never block the chat (FR-01..FR-05, to build)
 
 - **Record the requirement now and build it later.** Why: testing OB-06a on v0.5.5 with a
   wrong key showed "Key rejected, check Settings", and after fixing the key the day's chat
