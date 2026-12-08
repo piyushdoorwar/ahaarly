@@ -24,6 +24,18 @@ Status: Approved
 | Observability | Cloudflare Worker (`cf`), Workers Analytics Engine + Workers Logs, Grafana Cloud (SQL API) | First-party `.NET`/VM/PostgreSQL metrics and anonymous Android usage/error/crash telemetry (`spec 21`) |
 | Automated tests | JUnit 4 (Android JVM), xUnit + `WebApplicationFactory` (.NET 10), Vitest / Worker unit tests, Docker Compose + PostgreSQL 17 smoke, Playwright Chromium E2E | Every `*(test)*` criterion covered by ID |
 
+## Android UI design workflow
+
+Prototype changes to Android screens and interactions in [the local UI preview](../figma-preview/)
+before implementing them in Compose. Walk through the flow with sample data, including the
+loading and error states it needs. Implement the agreed behavior in the app and verify native
+behavior, accessibility, and real integrations on Android.
+
+The checked-in preview is the maintained design reference and runs locally from the private repo.
+Keep it out of the APK, backend image, public site, and release artifacts. The preview uses
+fixtures and browser-local state, so UI changes can be tested without a release or access to
+production services.
+
 ## Versions policy
 
 - No version is written from memory. At M0 each dependency is checked against its official
@@ -107,6 +119,7 @@ spec/                             this specification
 app/                              the Android app module
 backend/                          .NET 10 Minimal API, EF Core migrations, deploy scripts, E2E tests
 site/                             static website and privacy policy served from the shared origin
+figma-preview/                    local Android UI prototype and design reference
 telemetry/                        Cloudflare telemetry Worker and Grafana dashboard JSON (spec 21)
 gradle/libs.versions.toml
 CLAUDE.md  DESIGN.md  README.md  SECURITY.md  CONTRIBUTING.md  LICENSE

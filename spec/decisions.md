@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Use the local preview for Android UI design
+
+The free Figma plan's MCP limits interrupted design iterations. Maintain the prototype in
+`figma-preview/` and try UI changes there before building them in Compose. The browser preview
+provides a clickable wireframe for internal review and runs without a deployment. The native
+app remains the place to verify Android permissions, components, and service integrations.
+
 ## 2026-12-08 Provision backend telemetry on each API release
 
 - The API deploy provisions the Worker ingest secret through the existing private
