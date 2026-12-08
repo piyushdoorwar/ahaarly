@@ -46,12 +46,13 @@ Status: Approved (backend API, PostgreSQL schema, container stack, transition up
   its WAF rules, and forwards requests over Tunnel to the app listener on host
   loopback. The instance firewall has no public application or database listeners.
   Back up PostgreSQL off the host, and verify a restore before the DNS cutover.
-- PB-07 GitHub Actions runs backend checks before release and uses a repository- and
-  production-environment-scoped GitHub OIDC role to publish a versioned bundle to
-  private S3 and invoke the deploy on an AWS Systems Manager managed node. The
-  pipeline applies migrations, checks readiness, and keeps a previously healthy
-  application image available for rollback. Runtime secrets live on the VM. The
-  initial role and node registration are one-time AWS bootstrap steps.
+- PB-07 One GitHub Actions release run builds and tests the backend image, pushes
+  it to GitHub Container Registry, and pulls it by digest for deployment. The
+  production-environment-scoped GitHub OIDC role sends versioned bundles through
+  private S3 and AWS Systems Manager. The release graph backs up and migrates
+  PostgreSQL, deploys and checks the API, then switches the site and update manifests.
+  Keep a previously healthy API image for rollback. Runtime secrets live on the VM.
+  The initial role and node registration are one-time AWS bootstrap steps.
 - PB-08 Public traffic uses `https://ahaarly.piyushdoorwar.com`. Transfer DNS control
   for `piyushdoorwar.com` from GoDaddy nameservers to Cloudflare (importing and
   verifying all existing DNS records first; GoDaddy remains the registrar), route
