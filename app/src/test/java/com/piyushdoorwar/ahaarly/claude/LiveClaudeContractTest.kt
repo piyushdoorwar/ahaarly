@@ -4,6 +4,7 @@ import com.anthropic.errors.AnthropicServiceException
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.chat.Route
+import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -92,13 +93,26 @@ class LiveClaudeContractTest {
 
     @Test fun `CL-05f a stated drink volume comes back as a valid proposal`() {
         val key = live()
-        val reply = accepted("drink proposal fast") {
-            service.reply(key, routes.getValue("fast"), listOf(
-                user("I just drank one 330 ml can of Fizzlo Zero, an invented sugar-free cola, with my snack."),
-            ))
+        val messages = mutableListOf(
+            user("I just drank one 330 ml can of Fizzlo Zero, an invented sugar-free cola, with my snack."),
+        )
+        // LT-02: the app answers read-only lookups in the same turn; the library here is empty.
+        var reply: ClaudeReply
+        var call: kotlinx.serialization.json.JsonObject
+        var lookups = 0
+        while (true) {
+            reply = accepted("drink proposal fast") { service.reply(key, routes.getValue("fast"), messages) }
+            assertEquals("tool_use", reply.stopReason)
+            call = reply.blocks.map { it.jsonObject }.single { it["type"]?.jsonPrimitive?.content == "tool_use" }
+            val name = call["name"]?.jsonPrimitive?.content
+            if (name !in Lookups.names) break
+            assertTrue("too many lookups", ++lookups <= Lookups.MAX_PER_MESSAGE)
+            messages += JsonObjectMessage("""{"role":"assistant","content":${reply.blocks}}""")
+            messages += JsonObjectMessage(
+                """{"role":"user","content":[{"type":"tool_result","tool_use_id":${call.getValue("id")},""" +
+                    """"content":"No saved food or logged entry matches."}]}""",
+            )
         }
-        assertEquals("tool_use", reply.stopReason)
-        val call = reply.blocks.map { it.jsonObject }.single { it["type"]?.jsonPrimitive?.content == "tool_use" }
         assertEquals(RequestPlan.PROPOSAL_TOOL, call["name"]?.jsonPrimitive?.content)
         val drinks = ProposalParser.drinks(call.getValue("input").toString())
         assertEquals(1, drinks.size)
