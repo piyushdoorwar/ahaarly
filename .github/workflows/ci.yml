@@ -60,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Release manifest generator tests
-        run: python3 backend/tests/test_release_generator.py
+        run: python3 .github/scripts/test_release_generator.py
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'

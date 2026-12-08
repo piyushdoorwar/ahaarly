@@ -144,7 +144,7 @@ jobs:
       - name: Test API and release manifests
         run: |
           dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj
-          python3 backend/tests/test_release_generator.py
+          python3 .github/scripts/test_release_generator.py
       - name: Build the backend and check migrations
         run: |
           # Publish a single image manifest to GHCR for Lightsail.

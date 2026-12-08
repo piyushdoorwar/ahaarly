@@ -11,7 +11,7 @@ Run from the repository root:
 
 ```sh
 dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj
-python3 backend/tests/test_release_generator.py
+python3 .github/scripts/test_release_generator.py
 npm --prefix backend/tests/e2e install
 npx --prefix backend/tests/e2e playwright install chromium
 docker build -f backend/Dockerfile -t ahaarly:local .
