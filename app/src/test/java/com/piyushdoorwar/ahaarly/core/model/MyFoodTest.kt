@@ -39,15 +39,6 @@ class MyFoodTest {
         assertEquals(listOf("one"), MyFoodMatcher.matches(library, "I had the Cafe cream from Example").map { it.id })
     }
 
-    @Test fun `same name saved under different brands requires a product clue`() {
-        val first = FoodReference("one", food)
-        val second = FoodReference("two", food.copy(brand = "Other", aliases = listOf("house custard")))
-        val choices = listOf(first, second)
-        assertEquals(2, MyFoodMatcher.unresolvedVariants(first, choices, "I had custard").size)
-        assertTrue(MyFoodMatcher.unresolvedVariants(second, choices, "I had house custard").isEmpty())
-        assertEquals(2, MyFoodMatcher.unresolvedVariants(first, choices, "I had the Other one").size)
-    }
-
     @Test fun `spec 13 every catalog nutrient except calories appears once on the label`() {
         val shown = NutrientCatalog.labelMain.map { it.nutrient.key } + NutrientCatalog.labelRest.map { it.key }
         org.junit.Assert.assertEquals(NutrientCatalog.all.map { it.key }.filter { it != "kcal" }.sorted(), shown.sorted())

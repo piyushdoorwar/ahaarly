@@ -16,8 +16,8 @@ import kotlinx.serialization.json.Json
 class ChatActions(private val dao: DayDao) {
     suspend fun resolve(request: RequestedAction, history: List<ChatMessage>, messageId: String, foodDay: LocalDate): ChatActionRow {
         val date = request.date?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: foodDay
-        val explicitCopy = Regex("(?:^|\\b(?:please|can you|could you|would you)\\s+)copy\\b|\\bto copy\\s*[.!?]*$", RegexOption.IGNORE_CASE)
-            .containsMatchIn(history.lastOrNull()?.text.orEmpty().trim())
+        // SK-28: the tool call is the request; a copy action means copy.
+        val explicitCopy = request.type.startsWith("copy")
         val dateInvalid = date > foodDay || (request.date != null && date.toString() != request.date)
         val details = if (dateInvalid) null else when (request.type) {
             "show_log", "copy_log" -> {

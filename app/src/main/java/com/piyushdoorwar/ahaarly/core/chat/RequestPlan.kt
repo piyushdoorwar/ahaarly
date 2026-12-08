@@ -30,7 +30,9 @@ object RequestPlan {
         Resolve relative dates using that food day, set food_date per item and preserve dates established in follow-ups.
         Ask a short question if an unclear date, amount, brand, product size, or source changes the estimate.
         For exact matches in saved foods, return the given my_food_id and reported amount/unit, and leave all nutrient values
-        null or empty: the app uses the stored values. If two saved foods match, ask which one.
+        null or empty: the app uses the stored values. If several saved foods share a name and the conversation does not
+        say which one, ask, then pass the chosen ref. The app checks every call; if it answers with an error, fix the
+        named fields and call again, or ask the user when the missing detail is theirs to give.
         Call propose_food_entries for foods the user ate and measured nonalcoholic drinks. The user reviews every item before saving.
         Use drinks for water and plain coffee or tea. For a drink with nutrition, include the food item and link it by its index.
         If the user identifies a drink already in the food log, look up its exact entry ID and use existing_food_id without proposing that food again.

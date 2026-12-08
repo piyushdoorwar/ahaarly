@@ -1,6 +1,6 @@
 {
   "name": "propose_food_entries",
-  "description": "Propose foods and drinks for review. Ask a short question when the serving, product, date, or consumed drink volume is unclear.",
+  "description": "Propose foods and drinks for review. Every drink states volume_ml or null. If the serving, product, date, or consumed drink volume is unclear, ask instead of calling. If the app returns an error for a call, fix the named fields and call again, or ask the user when the missing detail is theirs to give.",
   "strict": true,
   "input_schema": {
     "type": "object",
@@ -168,7 +168,8 @@
           "additionalProperties": false,
           "required": [
             "name",
-            "plain_water"
+            "plain_water",
+            "volume_ml"
           ],
           "properties": {
             "name": {
@@ -178,8 +179,11 @@
               "type": "boolean"
             },
             "volume_ml": {
-              "type": "number",
-              "description": "Explicit consumed volume in mL. Omit if using the saved bottle."
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Consumed volume in mL when stated or shown; null when using my_bottle_fraction or when unknown, and then ask the user instead of proposing."
             },
             "my_bottle_fraction": {
               "type": "number",

@@ -35,10 +35,16 @@ object ProposalParser {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** CL-06: values stay in their catalog units and HC bounds are checked during review. */
-    fun parse(input: String): List<EstimatedFood> = json.decodeFromString<Payload>(input).items.map { it ->
-        require(it.name.isNotBlank() && it.unit.isNotBlank() && it.quantity > 0)
-        require(it.confidence in setOf("low", "medium", "high"))
-        require(it.my_food_id != null || listOf(it.kcal, it.protein_g, it.carbs_g, it.fat_g).none { n -> n == null })
+    fun parse(input: String): List<EstimatedFood> = json.decodeFromString<Payload>(input).items.mapIndexed { index, it ->
+        // SK-11: each failure names the field so Claude can correct the call (SK-02).
+        val at = "items[$index]"
+        require(it.name.isNotBlank()) { "$at.name: missing" }
+        require(it.unit.isNotBlank()) { "$at.unit: missing" }
+        require(it.quantity.isFinite() && it.quantity > 0) { "$at.quantity: must be above 0" }
+        require(it.confidence in setOf("low", "medium", "high")) { "$at.confidence: must be low, medium or high" }
+        require(it.my_food_id != null || listOf(it.kcal, it.protein_g, it.carbs_g, it.fat_g).none { n -> n == null }) {
+            "$at: kcal, protein_g, carbs_g and fat_g are required unless my_food_id is set"
+        }
         val seen = hashSetOf<String>()
         val extras = buildMap {
             for (amount in it.extra_nutrients) {
@@ -53,7 +59,7 @@ object ProposalParser {
             it.fat_g?.let { n -> rounded(n, 1) }, it.fiber_g?.let { n -> rounded(n, 1) }, extras, it.confidence,
             time(it.eaten_at_local), it.note?.trim()?.takeIf(String::isNotBlank),
             it.food_date?.let {
-                try { LocalDate.parse(it) } catch (e: DateTimeParseException) { throw IllegalArgumentException("Invalid food date", e) }
+                try { LocalDate.parse(it) } catch (e: DateTimeParseException) { throw IllegalArgumentException("$at.food_date: use YYYY-MM-DD", e) }
             }, it.brand?.trim()?.takeIf(String::isNotBlank), it.product_size?.trim()?.takeIf(String::isNotBlank), it.my_food_id,
         )
     }
@@ -61,7 +67,7 @@ object ProposalParser {
     fun drinks(input: String): List<DrinkProposal> = json.decodeFromString<Payload>(input).drinks
 
     private fun checked(value: Double): Double {
-        require(value.isFinite() && value >= 0)
+        require(value.isFinite() && value >= 0) { "numbers must be finite and not negative" }
         return value
     }
 
@@ -73,7 +79,7 @@ object ProposalParser {
         return try {
             LocalTime.parse(value, DateTimeFormatter.ISO_LOCAL_TIME)
         } catch (e: DateTimeParseException) {
-            throw IllegalArgumentException("Invalid time in proposal", e)
+            throw IllegalArgumentException("eaten_at_local: use HH:mm", e)
         }
     }
 

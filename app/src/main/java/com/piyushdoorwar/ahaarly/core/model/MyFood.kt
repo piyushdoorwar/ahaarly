@@ -127,22 +127,4 @@ object MyFoodMatcher {
         }.filter { it.second > 0 }.sortedByDescending { it.second }.take(limit).map { it.first }
     }
 
-    /** Require a product clue when a plain name maps to several saved brands or sizes. */
-    fun unresolvedVariants(selected: FoodReference, candidates: Collection<FoodReference>, recentText: String): List<String> {
-        val food = selected.food
-        val name = folded(food.name.orEmpty())
-        val variants = candidates.filter { folded(it.food.name.orEmpty()) == name }
-            .distinctBy { folded(it.food.brand.orEmpty()) to folded(it.food.size.orEmpty()) }
-        if (variants.size < 2) return emptyList()
-        val text = " ${folded(recentText)} "
-        fun mentions(value: String?): Boolean = !value.isNullOrBlank() && " ${folded(value)} " in text
-        val scores = variants.map { ref ->
-            val product = ref.food
-            ref to (listOf(product.brand, product.size).count(::mentions) + if (product.aliases.any(::mentions)) 2 else 0)
-        }
-        val max = scores.maxOf { it.second }
-        val leaders = scores.filter { it.second == max }
-        if (max > 0 && leaders.singleOrNull()?.first?.id == selected.id) return emptyList()
-        return variants.map { it.food.label }
-    }
 }

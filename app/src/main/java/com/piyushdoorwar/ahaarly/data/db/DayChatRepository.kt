@@ -6,6 +6,9 @@ import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
+import com.piyushdoorwar.ahaarly.core.chat.ModelTier
+import com.piyushdoorwar.ahaarly.core.chat.RouteReason
+import com.piyushdoorwar.ahaarly.core.chat.SkillLimits
 import com.piyushdoorwar.ahaarly.core.chat.Route
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
@@ -110,43 +113,74 @@ class DayChatRepository(
         } else "${library.size} saved foods, not listed here. Call search_my_foods to find one."
         val system = RequestPlan.system(profile = settings.aboutMe.promptText(), myFoods = savedContext, stableFoods = true)
         // MR-03: photos in the new turn go to the deep tier; everything else to fast.
-        val route = ModelRouting.chat(settings.models, newPhotos = waiting.imagePaths().isNotEmpty())
+        var route = ModelRouting.chat(settings.models, newPhotos = waiting.imagePaths().isNotEmpty())
         // LT-02: run read-only lookups in the same turn, up to the per-message limit.
+        // SK-04, SK-05, MR-05: a rejected call goes back to Claude with the reasons, in the same turn.
         val extra = mutableListOf<JsonObjectMessage>()
         val hidden = mutableListOf<ChatMessage>()
         val usages = mutableListOf<UsageRow>()
         var used = 0
+        var failures = 0
+        var stopSent = false
         var reply: ClaudeReply
+        var outcome: TurnOutcome
+        fun answer(blocks: JsonArray, call: JsonObject, content: String, error: Boolean, text: String?) {
+            val results = JsonArray(listOf(buildJsonObject {
+                put("type", "tool_result")
+                put("tool_use_id", requireNotNull(call.field("id")))
+                put("content", content)
+                if (error) put("is_error", true)
+            }))
+            extra += JsonObjectMessage(buildJsonObject { put("role", "assistant"); put("content", blocks) }.toString())
+            extra += JsonObjectMessage(buildJsonObject { put("role", "user"); put("content", results) }.toString())
+            hidden += ChatMessage(id = UUID.randomUUID().toString(), date = day.toString(), role = "assistant", text = text,
+                api_content = blocks.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
+            hidden += ChatMessage(id = UUID.randomUUID().toString(), date = day.toString(), role = "user", text = null,
+                api_content = results.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
+        }
         while (true) {
             reply = claude.reply(key, route, plan + extra, onText, system)
             usages += reply.usage(day, System.currentTimeMillis(), route)
-            val lookup = reply.blocks.map { it.jsonObject }.takeIf { reply.stopReason == "tool_use" }
-                ?.firstOrNull { it.field("type") == "tool_use" && it.field("name") in Lookups.names } ?: break
-            if (used > Lookups.MAX_PER_MESSAGE) {
+            val calls = reply.blocks.map { it.jsonObject }.takeIf { reply.stopReason == "tool_use" }
+                ?.filter { it.field("type") == "tool_use" }.orEmpty()
+            val lookup = calls.firstOrNull { it.field("name") in Lookups.names }
+            if (lookup != null) {
+                if (used > Lookups.MAX_PER_MESSAGE) {
+                    usages.forEach { dao.insertUsage(it) }
+                    return "Claude kept looking things up. Try again."
+                }
+                val name = requireNotNull(lookup.field("name"))
+                val result = if (used == Lookups.MAX_PER_MESSAGE) Lookups.limitReached else {
+                    telemetry?.recordFeature("lookup_tool_used", "day_chat", detail = name)
+                    onStatus(lookups.status(name))
+                    lookups.run(name, lookup["input"]?.jsonObject ?: JsonObject(emptyMap()), library, settings,
+                        DayBoundary.dayOf(now.toInstant(), now.zone), now.zone)
+                }
+                used++
+                val said = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "text" }.mapNotNull { it.field("text") }
+                    .joinToString("\n\n").ifBlank { null }
+                answer(reply.blocks, lookup, result, error = false, text = said)
+                continue
+            }
+            if (reply.stopReason !in setOf("end_turn", "tool_use")) {
+                outcome = TurnOutcome.EMPTY
+                break
+            }
+            outcome = evaluate(reply, history, day, sentAt, library, settings)
+            val call = calls.firstOrNull() ?: break
+            if (outcome.errors.isEmpty()) break
+            failures++
+            if (stopSent) {
                 usages.forEach { dao.insertUsage(it) }
-                return "Claude kept looking things up. Try again."
+                return "Claude couldn't complete that request"
             }
-            val name = requireNotNull(lookup.field("name"))
-            val result = if (used == Lookups.MAX_PER_MESSAGE) Lookups.limitReached else {
-                telemetry?.recordFeature("lookup_tool_used", "day_chat", detail = name)
-                onStatus(lookups.status(name))
-                lookups.run(name, lookup["input"]?.jsonObject ?: JsonObject(emptyMap()), library, settings,
-                    DayBoundary.dayOf(now.toInstant(), now.zone), now.zone)
+            if (failures > SkillLimits.MAX_CORRECTIONS && route.tier == ModelTier.FAST) {
+                route = ModelRouting.chat(settings.models, newPhotos = false, escalation = true)
             }
-            used++
-            val results = JsonArray(listOf(buildJsonObject {
-                put("type", "tool_result")
-                put("tool_use_id", requireNotNull(lookup.field("id")))
-                put("content", result)
-            }))
-            extra += JsonObjectMessage(buildJsonObject { put("role", "assistant"); put("content", reply.blocks) }.toString())
-            extra += JsonObjectMessage(buildJsonObject { put("role", "user"); put("content", results) }.toString())
-            val said = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "text" }.mapNotNull { it.field("text") }
-                .joinToString("\n\n").ifBlank { null }
-            hidden += ChatMessage(id = UUID.randomUUID().toString(), date = day.toString(), role = "assistant", text = said,
-                api_content = reply.blocks.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
-            hidden += ChatMessage(id = UUID.randomUUID().toString(), date = day.toString(), role = "user", text = null,
-                api_content = results.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
+            val allowed = SkillLimits.MAX_CORRECTIONS + if (route.reason == RouteReason.ESCALATION) 1 else 0
+            stopSent = failures > allowed
+            onStatus("Checking the details…")
+            answer(reply.blocks, call, SkillLimits.errorResult(outcome.errors, stop = stopSent), error = true, text = null)
         }
         when (reply.stopReason) {
             "refusal" -> {
@@ -166,57 +200,13 @@ class DayChatRepository(
                 return "Claude did not finish the reply"
             }
         }
+        val assistantId = outcome.assistantId
+        val entries = outcome.entries
+        val drinks = outcome.drinks
+        val action = outcome.action
         val blocks = reply.blocks.map { it.jsonObject }
-        val assistantId = UUID.randomUUID().toString()
-        val items = try {
-            blocks.filter { it.isProposal() }.flatMap {
-                ProposalParser.parse(requireNotNull(it["input"]).toString())
-            }
-        } catch (_: IllegalArgumentException) {
-            usages.forEach { dao.insertUsage(it) }
-            return "Couldn't read Claude's estimate"
-        }
-        val requested = try {
-            blocks.singleOrNull { it.isTool(RequestPlan.APP_ACTION_TOOL) }?.let {
-                Json.decodeFromString<RequestedAction>(requireNotNull(it["input"]).toString())
-            }
-        } catch (_: IllegalArgumentException) {
-            usages.forEach { dao.insertUsage(it) }
-            return "Couldn't read the requested action"
-        }
-        val action = requested?.let { actions.resolve(it, history, assistantId, day) }
-        val recent = history.asReversed().filter { it.role == "user" }.take(3)
-        val recentText = recent.joinToString(" ") { it.text.orEmpty() }
-        val hasRecentPhoto = recent.any { turn -> turn.imagePaths().any { photos.file(it).isFile } }
-        val resolved = items.map { item ->
-            val variants = if (hasRecentPhoto) emptyList() else MyFoodMatcher.resolve(library, item.myFoodId)?.let {
-                MyFoodMatcher.unresolvedVariants(it, library, recentText)
-            }.orEmpty()
-            if (variants.isEmpty()) item.toEntry(assistantId, day, sentAt, library)
-            else null to "Which saved ${item.name} did you have? ${variants.joinToString(" or ")}"
-        }
-        val entries = resolved.mapNotNull { it.first }
-        val linkedFoods = mutableSetOf<String>()
-        val warnings = resolved.mapNotNull { it.second }.toMutableList()
-        val drinks = try {
-            blocks.filter { it.isProposal() }.flatMap { tool ->
-                ProposalParser.drinks(requireNotNull(tool["input"]).toString())
-            }.mapNotNull { drink ->
-                val (entry, warning) = resolveDrink(drink, assistantId, day, sentAt, settings.dashboard.bottleMl,
-                    resolved.map { it.first })
-                if (warning != null) warnings += warning
-                if (entry?.foodEntryId != null && !linkedFoods.add(entry.foodEntryId)) {
-                    warnings += "Review the total amount for ${entry.label} in one drink entry."
-                    null
-                } else entry
-            }
-        } catch (_: IllegalArgumentException) {
-            usages.forEach { dao.insertUsage(it) }
-            return "Couldn't read Claude's drink proposal"
-        }
         val replyText = if (action == null) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
-        val visibleText = (replyText + warnings)
-            .joinToString("\n\n").ifBlank { null }
+        val visibleText = replyText.joinToString("\n\n").ifBlank { null }
         db.withTransaction {
             usages.forEach { dao.insertUsage(it) }
             dao.update(waiting.copy(awaiting_reply = false))
@@ -244,31 +234,86 @@ class DayChatRepository(
         return null
     }
 
+    /** SK-02..SK-03: read the reply's calls and collect every reason to reject them, without saving anything. */
+    private suspend fun evaluate(
+        reply: ClaudeReply, history: List<ChatMessage>, day: LocalDate, sentAt: ZonedDateTime,
+        library: List<FoodReference>, settings: Settings,
+    ): TurnOutcome {
+        val blocks = reply.blocks.map { it.jsonObject }
+        val assistantId = UUID.randomUUID().toString()
+        val errors = mutableListOf<String>()
+        val items = try {
+            blocks.filter { it.isProposal() }.flatMap { ProposalParser.parse(requireNotNull(it["input"]).toString()) }
+        } catch (e: IllegalArgumentException) {
+            errors += "${RequestPlan.PROPOSAL_TOOL}: ${e.message ?: "input could not be read"}"
+            emptyList()
+        }
+        val requested = try {
+            blocks.singleOrNull { it.isTool(RequestPlan.APP_ACTION_TOOL) }?.let {
+                Json.decodeFromString<RequestedAction>(requireNotNull(it["input"]).toString())
+            }
+        } catch (e: IllegalArgumentException) {
+            errors += "${RequestPlan.APP_ACTION_TOOL}: ${e.message ?: "input could not be read"}"
+            null
+        }
+        val action = requested?.let { actions.resolve(it, history, assistantId, day) }
+        if (action?.type == "unresolved") {
+            errors += "${RequestPlan.APP_ACTION_TOOL}: no matching item for this request; ask the user which item, date or meal"
+        }
+        val resolved = items.mapIndexed { index, item -> item.toEntry(index, assistantId, day, sentAt, library) }
+        resolved.mapNotNullTo(errors) { it.second }
+        val linkedFoods = mutableSetOf<String>()
+        val drinks = try {
+            blocks.filter { it.isProposal() }.flatMap { ProposalParser.drinks(requireNotNull(it["input"]).toString()) }
+                .mapIndexedNotNull { index, drink ->
+                    val (entry, error) = resolveDrink(drink, index, assistantId, day, sentAt, settings.dashboard.bottleMl,
+                        resolved.map { it.first })
+                    if (error != null) errors += error
+                    if (entry?.foodEntryId != null && !linkedFoods.add(entry.foodEntryId)) {
+                        errors += "drinks[$index]: links the same food entry as another drink; send one drink with the total volume"
+                        null
+                    } else entry
+                }
+        } catch (e: IllegalArgumentException) {
+            errors += "drinks: ${e.message ?: "input could not be read"}"
+            emptyList()
+        }
+        return TurnOutcome(assistantId, resolved.mapNotNull { it.first }, drinks, action, errors)
+    }
+
+    /** SK-13: every rejection names the drink and what Claude should do next. */
     private suspend fun resolveDrink(
-        drink: DrinkProposal, message: String, day: LocalDate, sentAt: ZonedDateTime,
+        drink: DrinkProposal, index: Int, message: String, day: LocalDate, sentAt: ZonedDateTime,
         bottleMl: Double?, foodItems: List<FoodEntry?>,
     ): Pair<DrinkEntry?, String?> {
         val name = drink.name.trim().take(80).ifBlank { "Drink" }
-        val volume = drink.volume(bottleMl) ?: return null to if (drink.my_bottle_fraction != null && bottleMl == null) {
-            "How much does your bottle hold? You can also set its capacity from Dashboard > Add drink."
-        } else "How much ${name.lowercase()} did you drink?"
+        val at = "drinks[$index]"
+        val volume = drink.volume(bottleMl) ?: return null to when {
+            drink.my_bottle_fraction != null && bottleMl == null ->
+                "$at.my_bottle_fraction: no saved bottle size; ask the user for the bottle capacity or the mL drunk"
+            drink.my_bottle_fraction != null && drink.volume_ml != null ->
+                "$at: send either volume_ml or my_bottle_fraction, not both"
+            drink.my_bottle_fraction != null -> "$at.my_bottle_fraction: only for plain water, between 0 and 1"
+            drink.volume_ml == null -> "$at.volume_ml: missing; give the consumed mL from the conversation or ask the user"
+            else -> "$at.volume_ml: must be above 0 and within a single drink"
+        }
         val food = drink.food_item_index?.let { foodItems.getOrNull(it) }
             ?: drink.existing_food_id?.let { dao.entry(it)?.takeIf(FoodEntry::isLogged) }
         if ((drink.food_item_index != null || drink.existing_food_id != null) && food == null) {
-            return null to "Which food log entry should this drink be linked to?"
+            return null to "$at: the linked food entry was not found; check food_item_index or existing_food_id"
         }
         if (food != null && db.drinkDao().linked(food.id) != null) {
-            return null to "${food.name} already has a drink in the hydration log. You can edit it in Dashboard."
+            return null to "$at: ${food.name} already has a linked drink; do not propose it again"
         }
         val date = food?.date?.let(LocalDate::parse) ?: if (drink.food_date == null) day
             else runCatching { LocalDate.parse(drink.food_date) }.getOrNull()
-                ?: return null to "Which day did you drink $name?"
+                ?: return null to "$at.food_date: use YYYY-MM-DD"
         val statedTime = drink.consumed_at_local?.let {
-            runCatching { LocalTime.parse(it) }.getOrNull() ?: return null to "When did you drink $name?"
+            runCatching { LocalTime.parse(it) }.getOrNull() ?: return null to "$at.consumed_at_local: use HH:mm"
         }
         val time = if (food != null) food.foodItem().let { it.eatenAt.atOffset(it.eatenAtOffset) }
             else EntryTime.resolve(date, statedTime, MealType.UNKNOWN, sentAt.toInstant(), sentAt.zone).toOffsetDateTime()
-        if (time.toInstant().isAfter(sentAt.toInstant())) return null to "When did you drink $name?"
+        if (time.toInstant().isAfter(sentAt.toInstant())) return null to "$at: the drink time is after the message was sent; ask the user when"
         return DrinkEntry(UUID.randomUUID().toString(), date.toString(), time.toInstant().toEpochMilli(),
             time.offset.totalSeconds, name, drink.plain_water, volume, food?.id, message, DRINK_PROPOSED) to null
     }
@@ -309,6 +354,8 @@ class DayChatRepository(
             }
             val result = buildJsonObject {
                 put("status", outcome)
+                // SK-08: tell a user's discard apart from a call the app rejected.
+                if (outcome == "discarded") put("reason", "user_discarded")
                 val confirmed = entries.takeIf { !isAction && outcome == "confirmed" }.orEmpty()
                 if (!isAction && outcome == "confirmed") put("drinks", JsonArray(drinks.filter(DrinkEntry::isLoggedDrink).map {
                     buildJsonObject {
@@ -382,16 +429,23 @@ class DayChatRepository(
         }
     }
 
+    /** SK-11, SK-25, SK-26: Claude picks saved foods by ID; problems go back to Claude, not to the chat. */
     private fun EstimatedFood.toEntry(
-        messageId: String, fallback: LocalDate, now: ZonedDateTime, library: List<FoodReference>,
+        index: Int, messageId: String, fallback: LocalDate, now: ZonedDateTime, library: List<FoodReference>,
     ): Pair<FoodEntry?, String?> {
+        val at = "items[$index]"
         val day = foodDate ?: fallback
-        if (day > fallback) return null to "I can log $name once its food date is today or earlier. What day did you eat it?"
+        if (day > fallback) return null to "$at.food_date: after today's food day; ask the user which day"
         val ref = MyFoodMatcher.resolve(library, myFoodId)
+        if (myFoodId != null && ref == null) {
+            return null to "$at.my_food_id: no saved food has this ref; use a ref from the saved foods or search_my_foods"
+        }
         val saved = ref?.food
         val values = saved?.scale(quantity, unit)
-        if (myFoodId != null && values == null) {
-            return null to "I couldn't convert the amount for $name. What quantity did you have in its saved serving unit?"
+        if (saved != null && values == null) {
+            val equivalent = saved.equivalent_amount?.let { " = $it ${saved.equivalent_unit.orEmpty()}" } ?: ", no weight or volume known"
+            return null to "$at.my_food_id: $quantity $unit cannot be converted; saved per ${saved.serving}$equivalent. " +
+                "Ask for the amount in that unit, or log a fresh estimate without my_food_id if the user prefers"
         }
         val eatenAt = EntryTime.resolve(day, time, meal, now.toInstant(), now.zone)
         return FoodEntry(
@@ -432,3 +486,16 @@ private fun ClaudeReply.usage(day: LocalDate, at: Long, route: Route) = UsageRow
     stop_reason = stopReason,
     request_id = requestId,
 )
+
+/** SK-02: what one reply would save, and every reason it cannot. */
+private data class TurnOutcome(
+    val assistantId: String,
+    val entries: List<FoodEntry>,
+    val drinks: List<DrinkEntry>,
+    val action: ChatActionRow?,
+    val errors: List<String>,
+) {
+    companion object {
+        val EMPTY = TurnOutcome(UUID.randomUUID().toString(), emptyList(), emptyList(), null, emptyList())
+    }
+}
