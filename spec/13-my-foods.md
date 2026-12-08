@@ -77,6 +77,13 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
 - Saved foods use the existing local Room database and are included when the app's
   [backup](09-backup.md) is available.
 
+- A food marked **Needs review** (BK-20, BK-21) shows what is missing in the list and the
+  detail view, opens straight into the editor, and is not used for logging until saved
+  with the required fields.
+- The temporary My Foods chat keeps every photo of the session in each request while the
+  session lasts, so label photos stay available after many corrections. A session holds
+  at most 6 photos; adding more asks to remove one first.
+
 ## Use a food in chat
 
 - When I mention a saved food and a supported amount, the app uses the saved values

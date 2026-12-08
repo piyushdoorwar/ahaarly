@@ -6,7 +6,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| -- | None right now | -- | -- |
+| MF-Q11 | The temporary My Foods chat lives only in memory. If Android ends the app mid-session (switching to the camera, low memory), the draft, chat and photos are lost. Keep them until saved or discarded? | Persist the session, draft and photos locally until Save or Discard; offer to resume on the next visit to My Foods | 13 |
 
 ## Pending: Google Play launch (raised 2026-12-08)
 

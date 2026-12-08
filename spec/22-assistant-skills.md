@@ -75,6 +75,8 @@ section, validator, and tests.
   much did you drink?", "Which saved latte did you have?", or "Which day?" come from
   Claude, prompted by a validator error. App status (progress, outcomes of approved
   actions) appears as app UI, not as chat text in Claude's voice.
+- SK-07a The correction loop (SK-04, SK-05) and the choice card (SK-J) apply to the
+  temporary My Foods chat as well as the food-logging chat.
 - SK-07 Rejected calls and their error results are stored with the turn, append-only
   (CL-09), and replayed inside the 12-exchange window, so Claude can see what failed.
   While a correction runs, the status line reads "Checking the details…".
@@ -213,7 +215,7 @@ it asks with tappable options, like a choice prompt in Claude's own apps.
 
 - SK-24 The CL-05c limits hold for every request. The food-logging chat sends
   `propose_food_entries`, `request_app_action`, `ask_choice`, and the lookup tools; the My
-  Foods chat sends `draft_my_food`, `search_my_foods`, and `ask_choice`. A unit test counts union and optional
+  Foods chat sends `draft_my_food` and `ask_choice`. A unit test counts union and optional
   parameters across each request's tool set and fails above 16 unions or 24 optional
   parameters. *(test)*
 

@@ -48,6 +48,21 @@ Status: Approved (manual JSON export/import `BK-01`..`BK-08` is Built; Google Dr
 - BK-07 Older backup versions are migrated forward by `BackupMigrations`; a newer version
   than the app knows is refused with a clear message. *(test)*
 
+- BK-20 Restore never refuses a whole backup because a saved food fails today's rules
+  (for example a food saved before SK-16 without protein or a packaged brand). Such a food
+  restores marked **Needs review**: My Foods lists it with a warning, it is left out of the
+  chat's saved-food context and matching until it is fixed in the editor, and nothing else
+  in the backup is affected. Malformed data (unreadable JSON, broken references, invalid
+  numbers or photos) still refuses the restore as BK-05 and BK-07 say. *(test)*
+- BK-21 A tightened rule never deletes or hides local data: when an app update adds a
+  required field, existing saved foods that lack it are marked **Needs review** the same way
+  on first start. *(test)*
+- BK-22 A setting value from a backup that this version does not offer (for example an
+  effort level) falls back to its default instead of refusing the restore. *(test)*
+- BK-23 Before replacing local data, the confirmation says how many local entries are newer
+  than the backup and that their records stay in Health Connect. After the restore those
+  records appear as HC-19 describes.
+
 ## Manual backup acceptance
 
 - Open Settings > Backup. Export to a location chosen in the system picker, then
@@ -85,7 +100,10 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   copies from its hidden storage. A failed upload never deletes anything.
 - BK-14 Settings > Backup shows the connected account's email, the last successful backup
   time and size, and the last error if the latest attempt failed ("No connection", "Drive
-  is full", "Access was removed; connect again"). There are no notifications.
+  is full", "Access was removed; connect again"). There are no notifications. When Drive
+  is connected and no backup has succeeded for 3 days, without any error (for example the
+  daily job was held back by the system, R-04), the section shows "No backup since <date>"
+  with **Back up now**.
 - BK-15 **Restore from Drive** lists the backups in the hidden folder (date, size) and, after I
   pick one, shows the counts and asks to replace local data, exactly as BK-05 to BK-07.
   On a fresh install with no local data, the empty chat offers **Restore from Google

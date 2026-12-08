@@ -69,6 +69,16 @@ Status: Approved
 - HC-15 A synced entry whose record is missing from Health Connect (deleted elsewhere) is
   marked "Not in Health Connect" with Re-save; one whose values differ (edited elsewhere)
   is marked "Changed in Health Connect". Ahaarly never overwrites silently.
+- HC-19 A record written by Ahaarly (matched by package and client record id) with no local
+  entry, for example after restoring an older backup or reinstalling without a restore, is
+  shown under the day's log as **In Health Connect only** with its time, name and kcal. It
+  offers **Remove from Health Connect** (with confirmation) and **Add back to my log**, which
+  recreates the entry from the record's values as `synced`. It is never sent to Claude
+  until added back. *(test)*
+- HC-20 Entries that are not in Health Connect (`confirmed`, `sync_failed`, `pending_delete`)
+  on any day are counted app-wide. While the count is above zero, the Food log shows "N
+  entries are not in Health Connect" with **Retry all**, which runs HC-08 for each affected
+  day, and each affected day is marked in the Food log's date picker. *(test)*
 - HC-16 After every write, the app reads the written records back and checks the core
   values match; a mismatch marks the entry `sync_failed` with the reason. *(test: compare)*
 - HC-17 Reads only happen in the foreground (Health Connect rule) and only for the day on

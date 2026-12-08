@@ -2,6 +2,23 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Audit of backup, Health Connect sync, dashboard and My Foods
+
+- **Restore tolerates saved foods that fail current rules (BK-20..BK-22).** Why: restore
+  validated every saved food with today's rules and refused the whole backup on one
+  incomplete food. Tightening My Food rules (SK-16) would have made existing Drive backups
+  unrestorable. Such foods now restore as **Needs review**.
+- **Show Ahaarly's own records that have no local entry (HC-19).** Why: own-package records
+  are filtered out of "Also in Health Connect", so records orphaned by restoring an older
+  backup were invisible and could not be removed or re-added from the app.
+- **App-wide unsynced count with Retry all (HC-20).** Why: Retry sync works per day, so a
+  failed sync on a day I never reopen stayed failed silently.
+- **Warn when Drive backups stop without an error (BK-14).** Why: the daily job can be
+  held back by HyperOS (R-04) and the screen only showed errors.
+- **My Foods chat keeps session photos in every request.** Why: the 12-exchange window
+  could drop the turn holding the label photo after several corrections.
+- The dashboard read paths and Health Connect paging already match spec 17 and 03.
+
 ## 2026-12-08 Questions with known answers use tappable options (SK-40..SK-46)
 
 - **Claude asks with an `ask_choice` card: radio buttons for one answer, checkboxes for
