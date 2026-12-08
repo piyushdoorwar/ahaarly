@@ -1,0 +1,218 @@
+"use strict";
+
+const PreviewDemo = (() => {
+  // Android assigns times before 04:00 local time to the previous food day.
+  const localDate = new Date();
+  if (localDate.getHours() < 4) localDate.setDate(localDate.getDate() - 1);
+  const today = [localDate.getFullYear(), localDate.getMonth() + 1, localDate.getDate()]
+    .map(value => String(value).padStart(2, "0")).join("-");
+  const demo = { name: "Ananya Rao", email: "ananya@example.com" };
+  const meals = ["Breakfast", "Lunch", "Dinner", "Snack", "Other"];
+  // Mirrors the Android NutrientCatalog order, units, and Health Connect bounds.
+  const nutrients = [
+    ["kcal", "Energy", "kcal", 100_000],
+    ["p", "Protein", "g", 100_000],
+    ["c", "Carbohydrate", "g", 100_000],
+    ["f", "Fat", "g", 100_000],
+    ["fiber", "Fibre", "g", 100_000],
+    ["energy_from_fat", "Energy from fat", "kcal", 100_000],
+    ["sugar", "Sugar", "g", 100_000],
+    ["saturated_fat", "Saturated fat", "g", 100_000],
+    ["trans_fat", "Trans fat", "g", 100_000],
+    ["monounsaturated_fat", "Monounsaturated fat", "g", 100_000],
+    ["polyunsaturated_fat", "Polyunsaturated fat", "g", 100_000],
+    ["unsaturated_fat", "Unsaturated fat", "g", 100_000],
+    ["cholesterol", "Cholesterol", "mg", 100_000],
+    ["sodium", "Sodium", "mg", 100_000],
+    ["potassium", "Potassium", "mg", 100_000],
+    ["calcium", "Calcium", "mg", 100_000],
+    ["iron", "Iron", "mg", 100_000],
+    ["magnesium", "Magnesium", "mg", 100_000],
+    ["phosphorus", "Phosphorus", "mg", 100_000],
+    ["zinc", "Zinc", "mg", 100_000],
+    ["copper", "Copper", "mg", 100_000],
+    ["manganese", "Manganese", "mg", 100_000],
+    ["chloride", "Chloride", "mg", 100_000],
+    ["caffeine", "Caffeine", "mg", 100_000],
+    ["vitamin_c", "Vitamin C", "mg", 100_000],
+    ["vitamin_e", "Vitamin E", "mg", 100_000],
+    ["niacin", "Niacin (B3)", "mg", 100_000],
+    ["pantothenic_acid", "Pantothenic acid (B5)", "mg", 100_000],
+    ["riboflavin", "Riboflavin (B2)", "mg", 100_000],
+    ["thiamin", "Thiamin (B1)", "mg", 100_000],
+    ["vitamin_b6", "Vitamin B6", "mg", 100_000],
+    ["biotin", "Biotin (B7)", "mcg", 100_000_000],
+    ["chromium", "Chromium", "mcg", 100_000_000],
+    ["folate", "Folate", "mcg", 100_000_000],
+    ["folic_acid", "Folic acid", "mcg", 100_000_000],
+    ["iodine", "Iodine", "mcg", 100_000_000],
+    ["molybdenum", "Molybdenum", "mcg", 100_000_000],
+    ["selenium", "Selenium", "mcg", 100_000_000],
+    ["vitamin_a", "Vitamin A", "mcg", 100_000_000],
+    ["vitamin_b12", "Vitamin B12", "mcg", 100_000_000],
+    ["vitamin_d", "Vitamin D", "mcg", 100_000_000],
+    ["vitamin_k", "Vitamin K", "mcg", 100_000_000],
+  ];
+  const coreNutrients = nutrients.slice(0, 5);
+  const extraNutrients = nutrients.slice(5);
+  const roti = { name: "Roti", amount: 2, unit: "piece", meal: "Lunch", time: "13:05", date: today, kcal: 240, p: 8, c: 44, f: 4, fiber: 6 };
+  const dal = { ...roti, name: "Dal tadka", amount: 1, unit: "bowl", kcal: 210, p: 11, c: 27, f: 7, fiber: 7 };
+  const curd = { ...dal, name: "Curd", kcal: 95, p: 5, c: 7, f: 5, fiber: 0 };
+  const product = { name: "Rolled oats", brand: "Harvest Mill", size: "500 g", amount: 100, unit: "g", kcal: 375, p: 13, c: 60, f: 7, fiber: 10, code: "8901234567890" };
+  const dateLabel = date => new Date(date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(/^(\w{3}) /, "$1, ");
+  const addDate = (date, offset) => { const day = new Date(date + "T12:00:00Z"); day.setUTCDate(day.getUTCDate() + offset); return day.toISOString().slice(0, 10); };
+  const number = value => new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(value || 0);
+  const portion = food => food.amount + " " + food.unit;
+  const macros = f => "P " + number(f.p) + " g   C " + number(f.c) + " g   F " + number(f.f) + " g   Fi " + number(f.fiber) + " g";
+  const sum = (rows, key) => rows.reduce((total, row) => total + Number(row[key] || 0), 0);
+  const entry = (id, food) => ({ ...food, id, synced: true });
+  const seed = () => ({
+    signed: false, date: today, dayChat: 1, nextId: 40, chats: [
+      { id: 1, title: "Today's chat", date: today, messages: [] },
+      { id: 2, title: "Lunch and water", date: addDate(today, -1), messages: [{ role: "user", text: "Dal tadka and two rotis for lunch." }, { role: "assistant", text: "I logged your lunch after you reviewed it." }] },
+      { id: 3, title: "Breakfast ideas", date: addDate(today, -2), messages: [{ role: "user", text: "Suggest a quick breakfast." }, { role: "assistant", text: "Try oats with curd and sliced banana." }] },
+      { id: 34, title: "Lunch portions and protein", created: addDate(today, -2), messages: [{ role: "user", text: "How much protein is in a bowl of dal?" }, { role: "assistant", text: "A bowl of the sample dal has 11 g protein." }] },
+      { id: 35, title: "Dinner at home", date: addDate(today, -3), messages: [{ role: "user", text: "I had roti and dal tadka for dinner." }] },
+      { id: 36, title: "Using saved foods when planning meals for the week", created: addDate(today, -3), messages: [{ role: "user", text: "What could I plan around the foods I’ve saved?" }] }
+    ],
+    foodLog: [
+      entry(10, { ...roti, name: "Oats and banana", meal: "Breakfast", time: "08:15", amount: 1, unit: "bowl", kcal: 365, p: 12, c: 58, f: 10, fiber: 9 }),
+      entry(11, dal), entry(12, { ...roti, date: addDate(today, -1) }),
+      entry(15, { ...dal, date: addDate(today, -1) }),
+      entry(16, { ...curd, date: addDate(today, -2), meal: "Breakfast", time: "08:00" }),
+      entry(17, { ...roti, date: addDate(today, -3), meal: "Dinner", time: "19:30" }),
+      entry(18, { ...dal, date: addDate(today, -3), meal: "Dinner", time: "19:30" }),
+      entry(19, { ...curd, date: addDate(today, -5), meal: "Snack", time: "16:30" }),
+      entry(20, { ...dal, date: addDate(today, -6) })
+    ],
+    foods: [
+      { ...product, id: 4 }, { ...curd, id: 5, name: "Plain curd", brand: "", size: "" }, { ...dal, id: 6, name: "Homemade dal", brand: "", size: "" },
+      { id: 25, name: "Aloo sabzi (dry potato fry, less oil)", amount: 100, unit: "g", kcal: 115, p: 2, c: 20, f: 3 },
+      { id: 26, name: "Biscoff Caramelized Cookie", brand: "Lotus", aliases: "Lotus Biscoff", amount: 25, unit: "g",
+        equivalent: 25, equivalentUnit: "g", kcal: 119, p: 1.5, c: 18.25, f: 4.5, saturated_fat: 2, trans_fat: 0.05, sodium: 92.25, sugar: 9.25 },
+      { id: 27, name: "Cola zero sugar", size: "300 mL can", amount: 1, unit: "can", kcal: 0, p: 0, c: 0, f: 0 },
+      { id: 28, name: "Cold coffee mocha", size: "180 mL can", amount: 1, unit: "can", kcal: 153, p: 5, c: 22, f: 5 },
+      { id: 29, name: "Egg masala (dry)", amount: 100, unit: "g", kcal: 194.1, p: 10, c: 7, f: 14 },
+      { id: 30, name: "High-protein cinnamon milk (flavoured skimmed)", size: "250 mL", amount: 250, unit: "mL", kcal: 163, p: 16, c: 18, f: 3 },
+      { id: 31, name: "Iced latte", size: "Regular", amount: 360, unit: "mL", kcal: 115, p: 6, c: 10, f: 5 },
+      { id: 32, name: "Mango lassi", size: "200 mL", amount: 1, unit: "cup", kcal: 180, p: 5, c: 31, f: 4 }
+    ],
+    drinks: [
+      { id: 7, name: "Water", amount: 250, date: today, time: "09:15", synced: true },
+      { id: 8, name: "Water", amount: 500, date: today, time: "12:30", synced: false },
+      { id: 21, name: "Water", amount: 750, date: addDate(today, -1), time: "11:00", synced: true },
+      { id: 22, name: "Coffee", amount: 200, date: addDate(today, -3), time: "09:45", synced: true },
+      { id: 23, name: "Water", amount: 900, date: addDate(today, -3), time: "14:45", synced: true },
+      { id: 24, name: "Water", amount: 500, date: addDate(today, -5), time: "12:15", synced: true }
+    ],
+    profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "" },
+    settings: { key: false, model: "Claude Sonnet 4.6", summary: "Claude Haiku 4.5", effort: "Medium", retention: "30 days", updates: true, nutrition: false, otherNutrition: false, otherDrinks: false, steps: false, syncDrinks: false, weight: false, height: false, bodyFat: false, shareSteps: false, activeCalories: false, exercise: false, history: false },
+    drive: false, driveFiles: [], calls: [
+      { id: 13, feature: "Chat", input: 832, output: 247, write: 120, read: 0, date: today, time: "08:15", model: "Claude Sonnet 4.6" },
+      { id: 14, feature: "My Foods", input: 570, output: 120, write: 0, read: 0, date: addDate(today, -2), time: "11:32", model: "Claude Sonnet 4.6" }
+    ], installed: false, update: "current", askedNutrition: false
+  });
+
+  const samplePhoto = "assets/demo-meal.webp";
+  const unknownBarcode = "9999999999994";
+
+  function canonicalBarcode(input) {
+    const code = String(input ?? "").trim();
+    if (!/^(?:[0-9]{8}|[0-9]{12,14})$/.test(code) || /^0+$/.test(code)) return "";
+    const sum = [...code.slice(0, -1)].reverse().reduce((total, digit, index) => total + Number(digit) * (index % 2 ? 1 : 3), 0);
+    return (10 - sum % 10) % 10 === Number(code.at(-1)) ? code.padStart(14, "0") : "";
+  }
+
+  function scaleFood(food, quantity, unit) {
+    const ratio = quantity / Number(food.amount || 1);
+    const result = { ...food, amount: quantity, unit };
+    for (const [key] of nutrients) {
+      if (food[key] != null) result[key] = Number((Number(food[key]) * ratio).toFixed(3));
+    }
+    return result;
+  }
+
+  function packagedAmount(food) {
+    const size = /^([0-9]+(?:\.[0-9]+)?)\s*(g|kg|ml|l)$/i.exec(food.size?.trim() || "");
+    if (size) {
+      const unit = size[2].toLowerCase();
+      if (unit === food.unit.toLowerCase()) return Number(size[1]);
+      if (unit === "kg" && food.unit === "g" || unit === "l" && food.unit.toLowerCase() === "ml") return Number(size[1]) * 1000;
+    }
+    return food.amount || 100;
+  }
+
+  const validDate = value => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "") || value > today) return false;
+    const date = new Date(value + "T12:00:00Z");
+    return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value;
+  };
+  const value = input => String(input ?? "").trim();
+  const amount = input => Number(value(input).replace(",", "."));
+  const isPositive = input => Number.isFinite(amount(input)) && amount(input) > 0;
+  const validDrink = input => isPositive(input) && amount(input) <= 100000;
+  const loggedTime = input => /^([01]\d|2[0-3]):[0-5]\d$/.test(input || "");
+
+  function responseTo(text, photos, chat, state) {
+    const input = text.toLowerCase();
+    const defaultDate = chat.date || today;
+    const explicitDate = input.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
+    const date = validDate(explicitDate) ? explicitDate : input.includes("yesterday") ? addDate(today, -1)
+      : /\btoday\b/.test(input) ? today : defaultDate;
+    const time = input.match(/\b(?:[01]\d|2[0-3]):[0-5]\d\b/)?.[0] || "13:05";
+    const meal = meals.find(name => input.includes(name.toLowerCase())) || "Lunch";
+    const logged = state.foodLog.filter(item => item.date === date);
+    const logSummary = logged.length
+      ? logged.map(row => row.name + " · " + portion(row) + " · " + number(row.kcal) + " kcal").join("\n")
+      : "No foods logged for this day.";
+    if (/^(show|copy) .*\b(log|entries|logged)\b/.test(input)) {
+      return { action: { type: /^(copy)/.test(input) ? "copy" : "show", title: "Food log", text: logSummary } };
+    }
+    if (/^(remove|delete)\b/.test(input) || /^save .*\bmy foods\b/.test(input)) {
+      const named = logged.filter(row => input.includes(row.name.toLowerCase()));
+      const targets = named.length ? named : logged;
+      if (!targets.length) return { text: "I couldn't find a logged food to match that request." };
+      const removing = /^(remove|delete)/.test(input);
+      return { action: { type: removing ? "remove" : "save", title: removing ? "Remove a food entry" : "Save to My Foods", targets: targets.map(f => f.id) } };
+    }
+    if (/^(what|show|how|tell|suggest|recommend|compare|can you|plan)/.test(input) && !/\b(log|had|ate|drank)\b/.test(input)) {
+      return { text: /protein|calor|total|today/.test(input)
+        ? "Your food log for this day has " + logged.length + " entries, totaling " + number(sum(logged, "kcal")) + " kcal and " + number(sum(logged, "p")) + " g protein."
+        : "Try a bowl of dal with roti and plain curd. Adjust the portions to your appetite and goals." };
+    }
+    const drinks = [];
+    const mentionsDrink = /\b(water|drink|drank|coffee|tea|bottle)\b|mL\b/i.test(input);
+    if (mentionsDrink) {
+      const volume = input.match(/(\d+(?:\.\d+)?)\s*(ml|l|litres?|liters?)\b/i);
+      const bottle = /\b(?:half|full|finished my)\b/.test(input) && /\bbottle\b/.test(input) && state.bottleCapacity;
+      if (!volume && !bottle) return { text: "How much did you drink? Tell me the amount in mL or litres." };
+      const ml = volume ? Number(volume[1]) * (volume[2] === "ml" ? 1 : 1000)
+        : state.bottleCapacity * (/\bhalf\b/.test(input) ? 0.5 : 1);
+      if (!validDrink(ml)) return { text: "What was the amount you drank? Enter a volume up to 100,000 mL." };
+      drinks.push({ name: /coffee/.test(input) ? "Coffee" : /\btea\b/.test(input) ? "Tea" : "Water", amount: ml, date, time });
+    }
+    const foods = ["roti", "dal", "curd"].flatMap((name, i) => {
+      if (!new RegExp("\\b" + name).test(input)) return [];
+      const saved = state.foods.find(food => input.includes(food.name.toLowerCase()) && food.name.toLowerCase().includes(name));
+      const f = saved || [roti, dal, curd][i];
+      const match = input.match(new RegExp("(\\d+(?:\\.\\d+)?|one|two|three)\\s*(?:bowls? of |pieces? of )?" + name));
+      const quantity = match ? ({ one: 1, two: 2, three: 3 }[match[1]] || Number(match[1])) : f.amount;
+      return isPositive(quantity) ? [{ ...scaleFood(f, quantity, f.unit), id: undefined, date, time, meal, low: !saved && name === "curd" }] : [];
+    });
+    if (/\boats\b/.test(input)) {
+      const quantity = Number(input.match(/(\d+(?:\.\d+)?)\s*g\b/)?.[1]) || 40;
+      foods.push({ ...scaleFood(product, quantity, "g"), date, time, meal });
+    }
+    if (!foods.length && !drinks.length) {
+      if (!photos.length && !/\b(?:ate|had|log|meal)\b/.test(input)) return { text: "Tell me what you ate and roughly how much, or attach a meal photo." };
+      const name = photos.length && !text ? "Meal from photo" : text.replace(/^(i (ate|had)|log)\s+/i, "").slice(0, 64);
+      foods.push({ ...dal, name: name || "Meal from photo", meal, date, time, low: true });
+    }
+    return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
+  }
+
+  return { value, amount, isPositive, validDrink, loggedTime, validDate, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, canonicalBarcode, scaleFood, packagedAmount };
+})();
+
+if (typeof module === "object") module.exports = PreviewDemo;

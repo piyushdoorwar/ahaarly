@@ -1,17 +1,32 @@
 # Ahaarly UI preview
 
-Run this command from the repository root and open http://127.0.0.1:8765.
+Run this command from the repository root and open [the preview](http://127.0.0.1:8765).
 
 ```sh
-python3 -m http.server 8765 --bind 127.0.0.1 --directory figma-preview
+python3 figma-preview/serve.py
 ```
 
-Try Android screen and interaction changes here before implementing them in Compose.
-Walk through the affected flow with the demo account and sample records. Use invented
-inputs when trying chat, photos, and backup import. Browser storage keeps the demo state
-between visits. Clear site data in the browser to start over.
+Select **Continue with Google** and choose Ananya Rao. Sample chats, meals, drinks,
+and saved foods are ready to browse. From chat, choose **Set up API key** and
+**Use demo key** to try sending messages.
 
-This is a clickable wireframe for internal use. It simulates sign-in, Health Connect,
-Claude, and updates in the browser. Verify those integrations and device behavior in
-the Android app. See [the design spec](../spec/01-architecture.md#android-ui-design-workflow)
-for the preview-first workflow and its release exclusions.
+- Send `I had two rotis and a bowl of dal for lunch`, then edit a portion and save the estimate.
+- Send `I drank 350 mL water`, then open Dashboard and view Drinks.
+- In My Foods, use **Barcode** and **Scan barcode** to try the sample match or the manual entry flow.
+- Switch **Connections** to **Offline** to try failed sign-in, chat, catalog, Drive, update, and sync flows. Switch back to **Working** to retry.
+- Use **Theme** to check light and dark mode. **Reset demo** restores the sample data after confirmation.
+
+The preview uses fixture responses for services and device features. Camera and
+dictation have sample inputs. You can also pick local photos and round-trip a
+preview backup through a JSON file. Changes stay in this browser.
+
+Use the Android app to verify device behavior and real integrations. The
+[design workflow](../spec/01-architecture.md#android-ui-design-workflow) explains
+where to prototype and when to update the spec and Compose screens.
+
+## Icons
+
+Edit the [Android vector drawable](../app/src/main/res/drawable/) to change shared
+icon artwork. The preview server embeds one SVG sprite from those files when
+the page loads. Refresh the preview to see artwork changes. Compose and the preview each
+apply their own sizing and tint.

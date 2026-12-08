@@ -5,17 +5,31 @@ const storageKey = "ahaarly-figma-preview-v1";
 const app = document.querySelector("#app");
 const toastNode = document.querySelector("#toast");
 const profileKeys = new Set(Object.keys(V.seed().profile));
-const samplePhoto = "assets/mark.svg";
-let stored;
-try { stored = JSON.parse(localStorage.getItem(storageKey)); } catch { /* The session still works with storage disabled. */ }
-let state = stored || V.seed();
-const ui = {
-  page: state.signed ? "day" : "signIn",
-  data: {}, history: [], modal: null, overlayHistory: [], period: "Today",
-  usagePeriod: "Today", fields: {}, query: "", composer: "", photo: "", error: "",
-  foodMessages: [], draft: null, weekDate: V.today,
-  updateBanner: state.update === "available" && !state.installed
-};
+const { samplePhoto, scaleFood, canonicalBarcode, value, amount, isPositive, validDrink, loggedTime, validDate, responseTo } = V;
+const theme = document.querySelector("#preview-theme");
+const connections = document.querySelector("#preview-connections");
+const resetButton = document.querySelector("#preview-reset");
+
+function readStorage(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+}
+
+let state = readStorage(storageKey) || V.seed();
+if (state.signed) {
+  state.dayChat = (state.chats.find(chat => chat.date === V.today) || newChat(V.today)).id;
+  state.date = V.today;
+}
+function initialUi() {
+  return {
+    page: state.signed ? "day" : "signIn",
+    data: {}, history: [], modal: null, overlayHistory: [], period: "Today",
+    usagePeriod: "7 days", fields: {}, query: "", composer: "", photos: [], error: "",
+    chatDrafts: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
+    updateBanner: state.update === "available" && !state.installed
+  };
+}
+let ui = initialUi();
+let serviceTimer;
 let toastTimer;
 let lastFocus;
 
@@ -27,9 +41,13 @@ function el(tag, classes = "", text) {
 }
 function add(parent, children) { for (const child of children.flat(Infinity)) if (child) parent.append(child); return parent; }
 function labelIcon(name) {
-  const icon = el("span", "icon");
+  const svg = "http://www.w3.org/2000/svg";
+  const icon = document.createElementNS(svg, "svg");
+  icon.setAttribute("class", "icon");
   icon.setAttribute("aria-hidden", "true");
-  icon.style.setProperty("--mask", 'url("assets/' + name + '.svg")');
+  const use = document.createElementNS(svg, "use");
+  use.setAttribute("href", "#" + name);
+  icon.append(use);
   return icon;
 }
 function act(classes, label, action, children = [label]) {
@@ -42,32 +60,59 @@ function act(classes, label, action, children = [label]) {
   return button;
 }
 function fieldControl(d) {
-  const label = el("label", "field");
-  add(label, [el("span", "", d.label)]);
+  const label = el("label", d.outlined ? "field outlined-field" : "field");
+  const caption = el("span", "", d.label);
+  if (!d.outlined) label.append(caption);
   const input = el(d.input === "textarea" ? "textarea" : d.input === "select" ? "select" : "input");
   input.name = d.key;
+  input.setAttribute("aria-label", d.label);
+  if (d.outlined) input.placeholder = d.label;
   if (d.input === "select") {
     for (const value of d.options) { const option = el("option", "", value || "Optional"); option.value = value; input.append(option); }
   } else if (input.tagName === "INPUT") {
     input.type = ["decimal", "numeric"].includes(d.input) ? "text" : d.input;
     if (d.input === "decimal" || d.input === "numeric") input.inputMode = d.input;
     if (d.input === "date") input.max = V.today;
-    if (d.input === "file") input.accept = d.key === "image" ? "image/*" : "application/json,.json";
+    if (d.input === "file") {
+      input.accept = d.key === "image" ? "image/*" : "application/json,.json";
+      input.multiple = Boolean(d.multiple);
+    }
   }
   if (d.input !== "file") input.value = d.value ?? "";
-  if (d.input === "file") input.addEventListener("change", () => { if (input.files[0]) readFile(d.key, input.files[0]); });
+  if (d.input === "file") input.addEventListener("change", () => { if (input.files.length) readFiles(d.key, Array.from(input.files)); });
   else input.addEventListener("input", () => {
     if (ui.modal) ui.modal.draft[d.key] = input.value;
     else if (d.key === "query") ui.query = input.value;
     else ui.fields[d.key] = input.value;
     if (d.input === "search") refreshFilter(d.key);
+    if (ui.modal?.id === "editItem" && d.key === "amount") refreshScaledNutrients();
   });
   label.append(input);
+  if (d.outlined) label.append(caption);
   return label;
 }
 function block(d) {
   const children = () => d.children.map(block);
   switch (d.type) {
+    case "status": {
+      const status = el("p", "t bodyMedium status " + (d.busy ? "is-busy muted" : "warning"), d.text);
+      status.setAttribute("role", "status");
+      return status;
+    }
+    case "chatMessage": {
+      const message = add(el("div", "chat-message"), children());
+      message.dataset.message = d.index;
+      return message;
+    }
+    case "strip": return add(el("div", "photo-strip row"), children());
+    case "inlineIcon": return labelIcon(d.name);
+    case "dashboardAmount": return add(el("div", "dashboard-amount"), [d.value, el("small", "", d.unit)]);
+    case "structured": return add(el("div", d.className), children());
+    case "dashcard": return add(el("section", "card dashboard-card"), [
+      add(el("div", "card-title"), [
+        d.name && add(el("span", "icon-tile"), [labelIcon(d.name)]), el("h2", "t title", d.title), d.action && block(d.action)
+      ]), children()
+    ]);
     case "text": return el("p", "t " + d.style + " " + d.tone, d.text);
     case "col": return add(el("div", "col"), children());
     case "row": return add(el("div", "row " + d.mode), children());
@@ -76,13 +121,26 @@ function block(d) {
     case "center": return add(el("div", "centered"), children());
     case "rule": return el("div", "divider rule");
     case "button": return act("button " + d.variant + (d.block ? " block" : ""), d.label, d.action);
-    case "google": return act("button secondary block", "Continue with Google", d.action, [el("span", "google", "G"), "Continue with Google"]);
+    case "google": return act("button primary block", d.busy ? "Signing in…" : "Continue with Google", d.busy ? null : d.action);
     case "chip": {
       const chip = act("chip" + (d.selected ? " selected" : ""), d.label, d.action);
       chip.setAttribute("aria-pressed", Boolean(d.selected));
       return chip;
     }
     case "icon": return act("icon-button", d.label, d.action, [labelIcon(d.name)]);
+    case "history": {
+      const badge = add(el("span", "history-badge" + (d.dayOfMonth ? " calendar-badge" : "")), [
+        labelIcon(d.dayOfMonth ? "calendar" : "chat"), d.dayOfMonth && el("span", "calendar-day", d.dayOfMonth)
+      ]);
+      badge.setAttribute("aria-hidden", "true");
+      const button = act("link-row history-link", d.label + ", " + d.detail, d.action, [
+        badge,
+        add(el("span", "copy"), [el("strong", "", d.label), el("small", "", d.detail)])
+      ]);
+      if (d.selected) button.setAttribute("aria-current", "true");
+      return button;
+    }
+    case "profileLink": return act("link-row", "Open Profile", d.action, [block({ type: "avatar", name: d.name, photo: d.photo }), d.label]);
     case "link": return act("link-row", d.label, d.action, [
       d.name && labelIcon(d.name),
       add(el("span", "copy"), [el("strong", "", d.label), d.detail && el("small", "", d.detail)]),
@@ -95,14 +153,32 @@ function block(d) {
       return button;
     }
     case "field": return fieldControl(d);
+    case "settingSelect": {
+      const input = el("select");
+      input.setAttribute("aria-label", d.label);
+      for (const value of d.options) input.append(new Option(value, value));
+      input.value = d.value;
+      input.addEventListener("change", () => dispatch(["choice", d.key, input.value]));
+      return add(el("label", "link-row setting-select"), [
+        add(el("span", "copy"), [el("strong", "", d.label), el("small", "", d.value)]), labelIcon("next"), input
+      ]);
+    }
     case "filter": { const list = add(el("div", "col"), children()); list.dataset.filter = d.key; return list; }
-    case "mark": { const image = el("img", "mark"); image.src = samplePhoto; image.alt = "Ahaarly"; return image; }
+    case "mark": return add(el("span", "mark" + (d.filled ? " mark-filled" : "")), [labelIcon("bowl")]);
     case "avatar": {
       const classes = "avatar" + (d.large ? " large-avatar" : "");
       if (d.photo) { const image = el("img", classes); image.src = d.photo; image.alt = "Profile photo"; return image; }
       return el("span", classes, V.initials(d.name) || "•");
     }
-    case "account": return add(el("div", "card"), [add(el("div", "row"), [block({ type: "avatar", name: d.name }), add(el("div", "col"), [el("strong", "", d.name), el("small", "muted", d.email)])]), children()]);
+    case "account": return add(el("div", "account-card"), [
+      add(el("span", "avatar"), [labelIcon("person")]),
+      add(el("div", "account-identity"), [el("strong", "", d.name), el("small", "muted", d.email)]),
+      children()
+    ]);
+    case "version": return add(el("div", "version-row"), [
+      add(el("span", "copy"), [el("strong", "", d.label), el("small", d.warning ? "warning" : "muted", d.status)]),
+      act("icon-button", "Check for updates", d.action, [labelIcon("refresh")])
+    ]);
     case "message": {
       const message = d.action ? act(d.role + "-message", "", d.action, [d.text]) : el("p", "t " + d.role + "-message", d.text);
       if (d.action) message.addEventListener("contextmenu", event => { event.preventDefault(); dispatch(d.action); });
@@ -113,13 +189,31 @@ function block(d) {
       image.alt = "Attached photo";
       image.src = d.src;
       if (!d.thumb && ui.zoom) image.style.transform = "scale(" + ui.zoom + ")";
+      if (d.interactive) {
+        image.addEventListener("dblclick", () => dispatch(["toggleZoom"]));
+        let start;
+        image.addEventListener("touchstart", event => { start = event.touches[0]?.clientX; }, { passive: true });
+        image.addEventListener("touchend", event => {
+          const distance = event.changedTouches[0]?.clientX - start;
+          if (ui.zoom === 1 && Math.abs(distance) > 60 && ui.modal.data.photos?.length > 1) dispatch(["changePhoto", distance < 0 ? 1 : -1]);
+        }, { passive: true });
+      }
       return d.action ? act("look", "Open photo", d.action, [image]) : image;
     }
-    case "food": return act("look", d.label, d.action, [
-      add(el("div", "card row between nowrap"), [
-        add(el("span", "col"), [el("strong", "title", d.label), d.detail && el("small", "muted", d.detail)]),
-        add(el("span", "col"), [el("strong", "bodyMedium", d.value), el("small", "muted", d.portion)])
-      ])
+    case "foodHeading": return el("h1", "t food-title", d.label);
+    case "food": return act("saved-food", d.label, d.action, [
+      add(el("span", "saved-food-copy"), [el("strong", "title", d.label), d.detail && el("small", "", d.detail)]),
+      add(el("span", "saved-food-amount"), [d.value && el("strong", "", d.value), d.portion && el("small", "", d.portion)])
+    ]);
+    case "macroLegend": {
+      const swatch = el("span", "macro-swatch");
+      swatch.style.setProperty("--series", "var(--" + d.color + ")");
+      return add(el("div", "macro-legend"), [
+        swatch, el("span", "", d.label), el("strong", "", d.value), el("span", "muted", d.share + "%")
+      ]);
+    }
+    case "nutrientLine": return add(el("div", "facts-nutrient" + (d.indented ? " indented" : "") + (d.separateValue ? " separate-value" : "")), [
+      el("span", "nutrient-name", d.label), el("span", "", d.value)
     ]);
     case "proposal": return act("look", "Edit " + d.food.name, d.action, [
       add(el("div", "row between"), [el("strong", "bodyMedium", d.food.name), el("strong", "bodyMedium", V.number(d.food.kcal) + " kcal")]),
@@ -130,36 +224,57 @@ function block(d) {
     case "metrics": return add(el("div", "metrics"), d.items.map(([label, value]) => add(el("div", "metric"), [el("span", "label muted", label), el("strong", "", String(value))])));
     case "meter": {
       const total = d.values.length === 1 ? 100 : d.values.reduce((sum, [value]) => sum + value, 0);
+      if (d.segmented) {
+        const meter = el("div", "meter segmented-meter");
+        meter.setAttribute("role", "img");
+        meter.setAttribute("aria-label", d.label);
+        return add(meter, d.values.map(([value, color]) => {
+          const segment = el("span");
+          segment.style.flexGrow = value;
+          segment.style.setProperty("--series", "var(--" + color + ")");
+          return segment;
+        }));
+      }
       return add(el("div", "meter"), d.values.map(([value, color]) => { const segment = el("span"); segment.style.width = (total ? value / total * 100 : 0) + "%"; segment.style.setProperty("--series", "var(--" + color + ")"); return segment; }));
     }
     case "bars": {
-      const max = Math.max(1, ...d.items.map(item => item[2]));
-      return add(el("div", "bars"), d.items.map(([key, label, value]) => {
+      const max = Math.max(1, ...d.items.map(item => item[2] || 0));
+      return add(el("div", "bars"), d.items.map(([key, label, value, hint]) => {
         const bar = el("i");
-        bar.style.height = (Math.max(3, value / max * 92)) + "px";
-        const button = act("", label + " · " + V.number(value), [d.action, key], [bar, label]);
+        bar.style.height = (Math.max(3, (value || 0) / max * 92)) + "px";
+        const button = act("", label + " · " + (hint || V.number(value)), [d.action, key], [bar, label]);
         button.setAttribute("aria-pressed", key === d.selected);
         return button;
       }));
     }
-    case "facts": return add(el("div", "col facts"), children());
+    case "facts": return add(el("section", "facts"), children());
     case "dateNav": return add(el("div", "row between nowrap"), [
       act("icon-button", "Previous day", ["shiftDay", -1], [labelIcon("previous")]),
       add(el("div", "date-label"), [act("button text", d.label, ["open", "date"], [el("strong", "title", d.label), el("span", "label muted", d.detail !== d.label ? " · " + d.detail : "")])]),
       act("icon-button", "Next day", d.next ? ["shiftDay", 1] : null, [labelIcon("next")])
     ]);
     case "calendar": {
-      const date = new Date(d.selected + "T12:00:00Z");
-      const first = d.selected.slice(0, 7) + "-01";
+      const date = new Date(d.month + "T12:00:00Z");
+      const first = d.month.slice(0, 7) + "-01";
       const start = new Date(first + "T12:00:00Z").getUTCDay();
       const length = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
-      return add(el("div", "calendar"), [
+      const previous = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+      const next = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
+      const heading = date.toLocaleDateString("en", { month: "long", year: "numeric", timeZone: "UTC" });
+      return add(el("div", "col"), [
+        add(el("div", "row between nowrap"), [
+          act("icon-button", "Previous month", ["form", "month", previous], [labelIcon("previous")]),
+          el("strong", "", heading),
+          act("icon-button", "Next month", next <= V.today ? ["form", "month", next] : null, [labelIcon("next")])
+        ]),
+        add(el("div", "calendar"), [
         ["S", "M", "T", "W", "T", "F", "S"].map(day => el("span", "label center muted", day)),
         Array.from({ length: start }, () => el("span")),
         Array.from({ length }, (_, i) => {
           const day = V.addDate(first, i);
           return act("chip" + (day === d.selected ? " selected" : ""), String(i + 1), day <= V.today ? ["form", "date", day] : null);
         })
+        ])
       ]);
     }
     case "review": return reviewTable(d);
@@ -170,12 +285,13 @@ function block(d) {
 }
 
 function reviewTable(d) {
-  const header = add(el("tr"), ["Item / time / meal", ...V.nutrients.map(([, name, unit]) => name + " (" + unit + ")")].map(label => el("th", "", label)));
+  const columns = V.nutrients.filter(([key]) => d.foods.some(food => food[key] != null));
+  const header = add(el("tr"), ["Item / time / meal", ...columns.map(([, name, unit]) => name + " (" + unit + ")")].map(label => el("th", "", label)));
   const rows = d.foods.map((f, index) => add(el("tr"), [
-    add(el("td"), [act("", "Edit " + f.name, ["open", "editItem", { index, proposal: d.source === "chat", review: d.source !== "chat", returnReview: d.source }], [f.name]), el("div", "muted", f.time + " · " + f.meal)]),
-    V.nutrients.map(([key]) => el("td", "", V.number(f[key])))
+    add(el("td"), [act("", "Edit " + f.name, ["open", "editItem", { index, proposal: d.source === "chat", review: d.source !== "chat", message: d.message }], [f.name]), el("div", "muted", f.date + " · " + f.time + " · " + f.meal)]),
+    columns.map(([key]) => el("td", "", f[key] == null ? "—" : V.number(f[key])))
   ]));
-  const total = add(el("tr"), [el("th", "", "Total"), V.nutrients.map(([key]) => el("td", "", V.number(d.foods.reduce((sum, food) => sum + Number(food[key] || 0), 0))))]);
+  const total = add(el("tr"), [el("th", "", "Total"), columns.map(([key]) => el("td", "", V.number(V.sum(d.foods, key))))]);
   return add(el("div", "table"), [add(el("table"), [add(el("thead"), [header]), add(el("tbody"), [rows, total])])]);
 }
 function composer(d) {
@@ -185,34 +301,43 @@ function composer(d) {
   field.name = "composer";
   field.placeholder = "Message Ahaarly";
   field.setAttribute("aria-label", "Message Ahaarly");
+  field.disabled = d.disabled;
   const send = act("icon-button send", "Send", ["send"], [labelIcon("send")]);
-  send.disabled = !ui.composer.trim() && !ui.photo;
-  field.addEventListener("input", () => { ui.composer = field.value; send.disabled = !field.value.trim() && !ui.photo; });
+  const update = () => { send.disabled = d.disabled || (!field.value.trim() && !d.photos.length); };
+  update();
+  field.addEventListener("input", () => { ui.composer = field.value; update(); });
   field.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!send.disabled) dispatch(["send"]); } });
   return add(el("div", "col"), [
-    d.photo && add(el("div", "row"), [
-      block({ type: "photo", src: d.photo, thumb: true, action: ["open", "photo", { src: d.photo }] }),
-      act("icon-button", "Remove photo", ["removePhoto"], [labelIcon("close")])
-    ]),
-    add(el("div", "composer"), [act("icon-button", "Add attachment", ["open", "attachments", { editor: d.editor }], [labelIcon("add")]),
-      field, act("icon-button", "Dictate", ["open", "dictation"], [labelIcon("mic")]), send])
+    d.photos.length && add(el("div", "row"), d.photos.map((src, index) => add(el("div", "photo-attachment"), [
+      block({ type: "photo", src, thumb: true, action: ["open", "photo", { photos: d.photos, index }] }),
+      act("icon-button", "Remove photo " + (index + 1), d.disabled ? null : ["removePhoto", index], [labelIcon("close")])
+    ]))),
+    add(el("div", "composer"), [act("icon-button", d.editor ? "Attach photo" : "Add attachment",
+      d.disabled || d.photos.length >= 4 ? null : ["open", "attachments", { editor: d.editor }], [labelIcon("add")]),
+      field, act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation"], [labelIcon("mic")]), send])
   ]);
 }
 function draw() {
   const oldBody = app.querySelector(".body");
-  const scroll = oldBody?.dataset.page === ui.page ? oldBody.scrollTop : 0;
+  const oldDialog = app.querySelector(".dialog-body");
+  const modalId = ui.modal?.id;
+  const screenKey = ui.page === "day" ? "day:" + state.dayChat
+    : ui.page === "dashboard" ? "dashboard:" + ui.period : ui.page === "foodLog" ? "foodLog:" + state.date : ui.page;
+  const unchanged = oldBody?.dataset.page === screenKey;
+  const scroll = unchanged ? oldBody.scrollTop : 0;
   const view = V.page(state, ui);
   const surface = el("main", "app " + (view.className || ""));
-  if (view.title) {
-    const h = el("h1", "", view.title);
+  if (view.title || view.back) {
+    const h = view.title ? el("h1", "", view.title) : el("span", "header-spacer");
     if (view.subtitle) h.append(el("small", "", view.subtitle));
     add(surface, [add(el("header", "app-header" + (view.chat ? " chat" : "")), [
       view.leading ? block(view.leading) : view.back && act("icon-button", "Back", ["back"], [labelIcon("back")]), h,
       view.actions && add(el("div", "header-actions"), view.actions.map(block))
     ])]);
   }
-  const body = add(el("div", "body"), view.children.map(block));
-  body.dataset.page = ui.page;
+  if (view.preBody) add(surface, view.preBody.map(block));
+  const body = add(el("div", "body" + (view.chat ? " chat-body" : "")), view.children.map(block));
+  body.dataset.page = screenKey;
   surface.append(body);
   if (view.footer) surface.append(add(el("footer", "app-footer"), view.footer.map(block)));
   const overlay = V.overlay(state, ui);
@@ -234,7 +359,24 @@ function draw() {
     surface.append(shade);
   }
   app.replaceChildren(surface);
-  body.scrollTop = scroll;
+  body.scrollTop = !unchanged && ui.page === "day" ? body.scrollHeight : scroll;
+  const dialogBody = app.querySelector(".dialog-body");
+  if (dialogBody) {
+    dialogBody.dataset.modal = modalId;
+    if (oldDialog?.dataset.modal === modalId) dialogBody.scrollTop = oldDialog.scrollTop;
+  }
+  if (ui.jumpToMessage != null) {
+    body.querySelector('[data-message="' + ui.jumpToMessage + '"]')?.scrollIntoView({ block: "start" });
+    delete ui.jumpToMessage;
+  }
+}
+function refreshScaledNutrients() {
+  const descriptors = V.overlay(state, ui)?.children || [];
+  for (const descriptor of descriptors) {
+    if (descriptor.type !== "field" || !(V.nutrients.some(([key]) => key === descriptor.key))) continue;
+    const input = app.querySelector('.dialog input[name="' + descriptor.key + '"]');
+    if (input) input.value = descriptor.value ?? "";
+  }
 }
 function refreshFilter(key) {
   const container = app.querySelector('[data-filter="' + key + '"]');
@@ -249,10 +391,16 @@ function notify(message) {
   toastTimer = setTimeout(() => { toastNode.hidden = true; }, 3200);
 }
 function persist() {
-  try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch { /* Keep the active session in memory. */ }
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+    ui.storageWarning = false;
+  } catch {
+    if (!ui.storageWarning) notify("Browser storage is unavailable. This session is still open.");
+    ui.storageWarning = true;
+  }
 }
 function open(id, data = {}, replace = false) {
-  if (!ui.modal) lastFocus = document.activeElement?.getAttribute("aria-label");
+  if (!ui.modal) lastFocus = document.activeElement?.getAttribute("aria-label") || document.activeElement?.textContent;
   if (ui.modal && !replace && ui.modal.id !== "welcome") ui.overlayHistory.push(ui.modal);
   ui.modal = { id, data: data || {}, draft: {} };
   ui.zoom = 1;
@@ -262,35 +410,42 @@ function close(all = false) {
   ui.modal = all ? null : ui.overlayHistory.pop() || null;
 }
 function go(page, data = {}) {
-  ui.history.push({ page: ui.page, data: ui.data });
+  ui.history.push({ page: ui.page, data: ui.data, fields: ui.fields });
   close(true);
   ui.page = page;
   ui.data = data || {};
   ui.fields = {};
   if (page === "foods") ui.query = "";
+  if (page === "foodLog") state.date = ui.data.date || V.today;
+  if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; }
 }
 function back(force = false) {
-  if (ui.page === "foodChat" && ui.foodMessages.length && !force) { open("discardDraft"); return; }
+  if (ui.page === "foodChat" && ui.busy?.scope === ui.foodMessages) return;
+  if (ui.page === "foodChat" && (ui.foodMessages.length || ui.draft || ui.composer || ui.photos.length) && !force) { open("discardDraft"); return; }
   close(true);
-  Object.assign(ui, ui.history.pop() || { page: state.signed ? "day" : "signIn", data: {} });
-  ui.fields = {};
+  Object.assign(ui, ui.history.pop() || { page: state.signed ? "day" : "signIn", data: {}, fields: {} });
   ui.error = "";
 }
 function day() { return state.chats.find(c => c.id === state.dayChat) || state.chats[0]; }
 function nextId() { return state.nextId++; }
 function newChat(date = "") {
-  const item = { id: nextId(), title: date === V.today ? "Today's chat" : date ? V.dateLabel(date) : "New chat", date, messages: [] };
+  const item = { id: nextId(), title: date === V.today ? "Today's chat" : date ? V.dateLabel(date) : "New chat", date, created: V.today, messages: [] };
   state.chats.unshift(item);
   return item;
 }
-function selectChat(chat) {
+function rememberChatDraft() {
+  if (ui.page === "day") ui.chatDrafts[state.dayChat] = { composer: ui.composer, photos: ui.photos };
+}
+function selectChat(chat, messageIndex) {
   if (!chat) return;
+  rememberChatDraft();
   state.dayChat = chat.id;
   state.date = chat.date || V.today;
   ui.page = "day";
   ui.history = [];
-  ui.composer = "";
+  Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [] });
   ui.error = "";
+  ui.jumpToMessage = messageIndex;
   close(true);
 }
 function selectDate(date) {
@@ -299,83 +454,88 @@ function selectDate(date) {
   if (ui.page === "day") selectChat(state.chats.find(c => c.date === date) || newChat(date));
   else close(true);
 }
-const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value || "") && value <= V.today && Number.isFinite(Date.parse(value));
-const value = input => String(input ?? "").trim();
-const amount = input => Number(value(input).replace(",", "."));
-const isPositive = input => Number.isFinite(amount(input)) && amount(input) > 0;
-const loggedTime = input => /^([01]\d|2[0-3]):[0-5]\d$/.test(input || "");
 function addUsage(feature) {
   state.calls.unshift({ id: nextId(), feature, input: 832, output: 247, write: 120, read: state.calls.length ? 512 : 0, date: V.today, time: "14:" + String(20 + state.calls.length % 35), model: state.settings.model });
 }
-function responseTo(text, photo) {
-  const input = text.toLowerCase();
-  const currentDate = day().date || V.today;
-  const time = "13:05";
-  const meal = V.meals.find(name => input.includes(name.toLowerCase())) || "Lunch";
-  if (/^(what|show|how|tell|suggest|recommend|compare|can you)/.test(input) && !/\b(log|had|ate|drank)\b/.test(input)) {
-    const today = state.foodLog.filter(item => item.date === currentDate);
-    return { text: /protein|calor|log|total|today/.test(input) ?
-      "Your food log for this day has " + today.length + " entries, totaling " + V.number(today.reduce((sum, row) => sum + row.kcal, 0)) + " kcal." :
-      "Try a bowl of dal with roti and plain curd. Adjust the portions to your appetite and goals." };
-  }
-  const drinks = [];
-  if (/water|drink|coffee|tea|mL\b/i.test(input)) {
-    const match = input.match(/(\d+(?:\.\d+)?)\s*(ml|l|litre|liter)\b/i);
-    drinks.push({ name: /coffee/.test(input) ? "Coffee" : /\btea\b/.test(input) ? "Tea" : "Water", amount: match ? Number(match[1]) * (match[2] === "ml" ? 1 : 1000) : 250, date: currentDate, time });
-  }
-  const foods = ["roti", "dal", "curd"].flatMap((name, i) => {
-    if (!input.includes(name)) return [];
-    const f = [V.roti, V.dal, V.curd][i];
-    const match = input.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*(?:bowls? of |pieces? of )?" + name));
-    const quantity = match ? Number(match[1]) : f.amount;
-    return [{ ...scaleFood(f, quantity, f.unit), date: currentDate, time, meal, low: name === "curd" }];
-  });
-  if (/oats/.test(input)) foods.push({ ...scaleFood(V.product, 40, "g"), date: currentDate, time, meal });
-  if (!foods.length && !drinks.length) {
-    const name = photo && !text ? "Meal from photo" : text.replace(/^(i (ate|had)|log)\s+/i, "").slice(0, 64);
-    foods.push({ ...V.dal, name: name || "Meal from photo", meal, date: currentDate, time, low: true, kcal: 320 });
-  }
-  return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
+function simulate(operation, complete, scope = null) {
+  if (ui.busy) return;
+  ui.busy = { operation, scope };
+  const online = ui.mode === "working";
+  serviceTimer = setTimeout(() => {
+    delete ui.busy;
+    complete(online);
+    persist();
+    draw();
+    if (operation === "chat" && (ui.page === "foodChat" || day() === scope)) scrollToLatest();
+    if (ui.modal) app.querySelector(".dialog")?.focus();
+  }, 550);
 }
-function reply(chat, text, photo) {
-  const result = responseTo(text, photo);
-  chat.messages.push({ role: "assistant", text: result.text });
-  delete chat.pending;
-  if (result.proposal) chat.proposal = result.proposal;
-  addUsage("Chat");
+function scrollToLatest() {
+  const body = app.querySelector(".body");
+  if (body) body.scrollTop = body.scrollHeight;
 }
-function send() {
-  const text = value(ui.composer);
-  const photo = ui.photo;
-  if (!text && !photo) return;
-  ui.composer = "";
-  ui.photo = "";
-  ui.error = "";
-  const message = { role: "user", text: text || "Attached photo", photo };
-  if (ui.page === "foodChat") {
-    ui.foodMessages.push(message);
-    if (!state.settings.key) { ui.error = "Add an API key to continue."; return; }
-    const previous = ui.draft || V.product;
-    ui.draft = { ...previous, id: ui.data.id, name: photo || /oats/i.test(text) ? "Rolled oats" : text.replace(/^(add|save|create)\s+/i, "").split(/[,.]/)[0].slice(0, 72) };
+function reply(chat, message) {
+  if (!state.settings.key) { chat.problem = "Add an API key to connect Claude."; return; }
+  delete chat.problem;
+  simulate("chat", online => {
+    if (!online) { chat.problem = "Couldn't reach Claude. Check your connection and retry."; return; }
+    const result = responseTo(message.text, message.photos || (message.photo ? [message.photo] : []), chat, state);
+    chat.messages.push({ role: "assistant", date: V.today, ...result });
+    delete chat.pending;
+    addUsage("Chat");
+  }, chat);
+}
+function replyFood(message) {
+  if (!state.settings.key) { ui.foodProblem = "Add an API key to continue."; return; }
+  ui.foodProblem = "";
+  simulate("chat", online => {
+    if (!online) { ui.foodProblem = "Couldn't reach Claude. Check your connection and retry."; return; }
+    const text = message.text;
+    const previous = ui.draft || (message.photos.length || /oats/i.test(text) ? V.product : {});
+    const name = text.match(/^(?:add|save|create)\s+([^,.:]+)/i)?.[1];
+    ui.draft = { ...previous, id: ui.data.id || previous.id, name: name || previous.name || text.split(/[,.]/)[0].slice(0, 72) };
     const serving = text.match(/(\d+(?:\.\d+)?)\s*(g|ml|serving|bowl|piece)\b/i);
     if (serving) { ui.draft.amount = Number(serving[1]); ui.draft.unit = serving[2]; }
-    const kcal = text.match(/(\d+(?:\.\d+)?)\s*(kcal|calories)\b/i);
-    if (kcal) ui.draft.kcal = Number(kcal[1]);
-    ui.foodMessages.push({ role: "assistant", text: "I prepared a saved food draft. Review the reference portion and nutrient values." });
+    const labels = { kcal: "kcal|calories", p: "g protein", c: "g carbs?", f: "g fat", fiber: "g fib[er][er]" };
+    for (const [key, label] of Object.entries(labels)) {
+      const match = text.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*(?:" + label + ")\\b", "i"));
+      if (match) ui.draft[key] = Number(match[1]);
+    }
+    ui.foodPending = false;
+    const needed = [!ui.draft.amount && "reference portion", ...V.coreNutrients.slice(0, 4).filter(([key]) => ui.draft[key] == null).map(([, label]) => label)].filter(Boolean);
+    ui.foodMessages.push({ role: "assistant", date: V.today, text: needed.length ? "What are the " + needed.join(", ") + " for this food?" : "I prepared a saved food draft. Review the reference portion and nutrient values." });
     addUsage("My Foods");
+  }, ui.foodMessages);
+}
+function send() {
+  if (ui.busy) return;
+  const text = value(ui.composer);
+  if (!text && !ui.photos.length) return;
+  const message = { role: "user", text, photos: ui.photos, date: V.today };
+  ui.composer = "";
+  ui.photos = [];
+  if (ui.page === "foodChat") {
+    ui.foodMessages.push(message);
+    ui.foodPending = true;
+    replyFood(message);
     return;
   }
-  const current = day();
-  if (current.proposal) { ui.composer = text; ui.photo = photo; notify("Review or discard the current estimate before sending another message."); return; }
-  current.messages.push(message);
-  if (!state.settings.key) { current.pending = true; ui.error = "Add an API key to connect Claude."; return; }
-  reply(current, text, photo);
+  const chat = day();
+  chat.messages.push(message);
+  chat.pending = true;
+  reply(chat, message);
 }
-function scaleFood(food, quantity, unit) {
-  const ratio = quantity / Number(food.amount || 1);
-  const result = { ...food, amount: quantity, unit };
-  for (const [key] of V.nutrients) result[key] = Math.round(Number(food[key] || 0) * ratio * 10) / 10;
-  return result;
+function setNutrients(food, base, changes) {
+  for (const [key, label, , max] of V.nutrients) {
+    const input = changes[key] ?? base[key];
+    if (!value(input)) { delete food[key]; continue; }
+    const parsed = amount(input);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > max) {
+      notify(label + " is outside the supported range."); return false;
+    }
+    food[key] = parsed;
+  }
+  return true;
 }
 function upsert(list, item) {
   if (!item.id) item.id = nextId();
@@ -383,38 +543,86 @@ function upsert(list, item) {
   if (index < 0) list.push(item);
   else list[index] = item;
 }
-function saveReview(source) {
+function proposalAt(chat, index) {
+  return index == null ? chat.proposal : chat.messages[index]?.proposal;
+}
+function saveReview(source, index) {
   const chat = day();
-  const pending = source === "chat" ? chat.proposal : ui.review;
-  if (!pending) return;
-  for (const food of pending.foods) upsert(state.foodLog, { ...food, synced: state.settings.nutrition });
-  for (const drink of pending.drinks) upsert(state.drinks, { ...drink, synced: state.settings.syncDrinks });
+  const message = index == null ? chat : chat.messages[index];
+  const pending = source === "chat" ? proposalAt(chat, index) : ui.review;
+  if (!pending || (!pending.foods.length && !pending.drinks.length)) return;
+  if (pending.foods.some(food => V.nutrients.some(([key, , , max]) => food[key] != null && (food[key] < 0 || food[key] > max)))) {
+    notify("Review the highlighted nutrient amounts."); return;
+  }
+  const online = ui.mode === "working";
+  const saved = { foods: [], drinks: [] };
+  for (const food of pending.foods) {
+    const item = { ...food, synced: state.settings.nutrition && online };
+    if (state.settings.nutrition && !online) item.syncError = "Couldn't sync to Health Connect";
+    else delete item.syncError;
+    upsert(state.foodLog, item);
+    saved.foods.push(item.id);
+  }
+  for (const drink of pending.drinks) {
+    const item = { ...drink, synced: state.settings.syncDrinks && online };
+    if (state.settings.syncDrinks && !online) item.syncError = "Couldn't sync to Health Connect";
+    else delete item.syncError;
+    upsert(state.drinks, item);
+    saved.drinks.push(item.id);
+  }
   if (pending.saveFood) saveProduct(pending.saveFood);
-  const count = pending.foods.length + pending.drinks.length;
+  const count = saved.foods.length + saved.drinks.length;
   if (source === "chat") {
-    chat.saved = "Logged " + count + (count === 1 ? " item" : " items") + (pending.foods.length ? ", " + V.number(pending.foods.reduce((sum, f) => sum + Number(f.kcal), 0)) + " kcal" : "");
-    delete chat.proposal;
+    message.saved = saved;
+    delete message.proposal;
   }
   ui.review = null;
   close(true);
   notify(count === 1 ? "Entry saved" : count + " entries saved");
 }
 function saveProduct(food) {
-  const existing = state.foods.find(f => f.code && f.code === food.code);
-  upsert(state.foods, { ...food, id: existing?.id || food.id });
+  const code = canonicalBarcode(food.code);
+  const existing = food.id ? state.foods.find(f => f.id === food.id)
+    : code && state.foods.find(f => canonicalBarcode(f.code) === code);
+  const { id, meal, time, date, synced, syncError, low, ...reference } = food;
+  upsert(state.foods, { ...reference, id: existing?.id || id });
 }
 function review(foods, drinks = [], saveFood) {
   ui.review = { foods, drinks, saveFood };
   close(true);
   open("review", { source: "manual" });
 }
-
+function beginFoodDraft(id, draft = null) {
+  if (ui.page === "foodDetail") back(true);
+  rememberChatDraft();
+  go("foodChat", { id });
+  Object.assign(ui, { draft, foodMessages: [], composer: "", photos: [], foodPending: false, foodProblem: "" });
+}
+function leaveFoodDraft() {
+  back(true);
+  Object.assign(ui, { foodMessages: [], draft: null, composer: "", photos: [], foodPending: false, foodProblem: "" });
+  if (ui.page === "day") Object.assign(ui, ui.chatDrafts[state.dayChat]);
+}
 function snapshot() {
-  const { chats, foodLog, foods, drinks, profile, nextId, dayChat } = state;
-  return JSON.parse(JSON.stringify({ chats, foodLog, foods, drinks, profile, nextId, dayChat }));
+  const { chats, foodLog, foods, drinks, profile, calls, bottleCapacity } = state;
+  const preferences = Object.fromEntries(["model", "summary", "effort", "retention"].map(key => [key, state.settings[key]]));
+  return { version: 1, chats, foodLog, foods, drinks, profile, calls, bottleCapacity, preferences };
 }
 function prepareRestore(copy) {
-  if (!copy || !["chats", "foodLog", "foods", "drinks"].every(key => Array.isArray(copy[key])) || !copy.chats.length || !copy.profile) {
+  const records = (rows, valid) => Array.isArray(rows) && rows.every(row => row && Number.isSafeInteger(row.id) && row.id > 0 && valid(row));
+  const photo = url => typeof url === "string" && (!url || url === samplePhoto || url === "assets/mark.svg" || /^data:image\/(?:webp|jpeg|png|gif);base64,/.test(url));
+  const food = row => typeof row.name === "string" && typeof row.unit === "string" && isPositive(row.amount)
+    && V.nutrients.every(([key]) => row[key] == null || (typeof row[key] === "number" && Number.isFinite(row[key])));
+  const message = row => row && ["user", "assistant"].includes(row.role) && (typeof row.text === "string" || row.action)
+    && (row.photo == null || photo(row.photo)) && (row.photos == null || Array.isArray(row.photos) && row.photos.every(photo));
+  const valid = copy && (copy.version == null || copy.version === 1)
+    && records(copy.chats, chat => typeof chat.title === "string" && (!chat.date || validDate(chat.date))
+      && Array.isArray(chat.messages) && chat.messages.every(message)) && copy.chats.length
+    && records(copy.foodLog, row => food(row) && validDate(row.date))
+    && records(copy.foods, food)
+    && records(copy.drinks, row => typeof row.name === "string" && validDrink(row.amount) && validDate(row.date))
+    && typeof copy.profile?.name === "string" && photo(copy.profile.photo || "");
+  if (!valid) {
     notify("Choose a valid Ahaarly preview backup.");
     return;
   }
@@ -422,14 +630,34 @@ function prepareRestore(copy) {
   ui.restoreCount = copy.chats.length + " chats · " + copy.foods.length + " saved foods · " + copy.foodLog.length + " food entries";
   open("restore", {}, true);
   draw();
+  app.querySelector(".dialog")?.focus();
 }
-async function readFile(key, file) {
+async function imageData(file) {
+  if (!file.type.startsWith("image/") || file.type === "image/svg+xml") throw new Error("Unsupported photo");
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
+  const canvas = el("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
   try {
-    if (file.size > 10 * 1024 * 1024) { notify("Choose a file under 10 MB."); return; }
-    if (key === "backupFile") { prepareRestore(JSON.parse(await file.text())); return; }
-    const reader = new FileReader();
-    reader.addEventListener("load", () => dispatch(["setPhoto", ui.modal?.data.target, String(reader.result)]));
-    reader.readAsDataURL(file);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/webp", 0.75);
+  } finally {
+    bitmap.close();
+  }
+}
+async function readFiles(key, files) {
+  const modal = ui.modal;
+  try {
+    if (files.some(file => file.size > 10 * 1024 * 1024)) { notify("Choose files under 10 MB."); return; }
+    if (key === "backupFile") {
+      const copy = JSON.parse(await files[0].text());
+      if (ui.modal === modal) prepareRestore(copy);
+      return;
+    }
+    const target = modal?.data.target;
+    const photos = await Promise.all(files.slice(0, target === "profile" ? 1 : 4 - ui.photos.length).map(imageData));
+    if (ui.modal === modal) dispatch(["setPhotos", target, photos]);
   } catch { notify("Couldn't open the selected file."); }
 }
 function exportBackup() {
@@ -441,17 +669,46 @@ function exportBackup() {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
   notify("Backup exported");
 }
-function lookup(code, data) {
-  if (!/^\d{8}$|^\d{12,14}$/.test(code)) {
-    open("barcode", { ...data, code, problem: "Enter a valid 8, 12, 13 or 14 digit barcode." }, true);
+function lookup(input, data) {
+  const code = canonicalBarcode(input);
+  if (!code) {
+    open("barcode", { ...data, code: input, problem: "Enter a valid retail barcode with its check digit." }, true);
     return;
   }
-  const saved = state.foods.find(f => f.code === code);
-  if (saved || [V.product.code, "3017620422003"].includes(code)) {
-    open("packaged", { origin: data.origin, food: saved || { ...V.product, code } }, true);
-  } else open("barcode", { origin: data.origin, code, missing: true }, true);
+  const saved = state.foods.find(f => canonicalBarcode(f.code) === code);
+  if (saved && !data.recheck) {
+    if (data.origin === "foods") go("foodDetail", { id: saved.id, barcodeMatch: true });
+    else open("packaged", { ...data, food: saved, saved: true }, true);
+    return;
+  }
+  open("barcode", { ...data, code: input }, true);
+  const lookupModal = ui.modal;
+  simulate("barcode", online => {
+    if (ui.modal !== lookupModal) return;
+    if (!online) open("barcode", { ...data, code: input, problem: "Couldn't reach the barcode catalog." }, true);
+    else if (code === canonicalBarcode(V.product.code)) {
+      const food = { ...V.product, code, id: data.savedId, catalog: true };
+      if (data.origin === "foods") open("foodEditor", { barcode: true, catalog: true, food }, true);
+      else open("packaged", { ...data, food }, true);
+    } else open("barcode", { ...data, code: input, missing: true }, true);
+  });
 }
-
+function handleChatAction(index, target) {
+  const entry = day().messages[index]?.action;
+  if (!entry || entry.done) return;
+  if (entry.type === "copy") { copyText(entry.text, () => { entry.done = "Copied"; persist(); draw(); }); return; }
+  const targets = entry.targets.filter(id => state.foodLog.some(food => food.id === id));
+  if (!targets.length) { notify("This item is no longer available."); return; }
+  if (target == null && targets.length > 1) { open("chooseEntry", { index, targets }); return; }
+  const selected = target ?? targets[0];
+  if (entry.type === "remove") open("removeFood", { id: selected, actionIndex: index });
+  else open("foodEditor", { fromLog: selected, actionIndex: index });
+}
+function copyText(text, done = () => {}) {
+  if (!text) return;
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => { notify("Copied"); done(); }, () => notify("Clipboard unavailable in this preview"));
+  else notify("Clipboard unavailable in this preview");
+}
 function dispatch(action) {
   const [id, a, b] = action;
   const m = ui.modal || { data: {}, draft: {} };
@@ -464,23 +721,48 @@ function dispatch(action) {
     case "open": open(a, b); break;
     case "close": close(); break;
     case "signIn":
-      state.signed = true;
-      selectChat(day());
-      if (!state.askedNutrition) { state.askedNutrition = true; open("welcome"); }
+      close(true);
+      ui.error = "";
+      simulate("signIn", online => {
+        if (!online) { ui.error = "Couldn't sign in. Try again."; return; }
+        state.signed = true;
+        selectChat(state.chats.find(c => c.date === V.today) || newChat(V.today));
+        if (!state.askedNutrition) { state.askedNutrition = true; open("welcome"); }
+      });
       break;
-    case "signInError": close(true); ui.error = "Couldn't sign in. Try again."; break;
     case "signOut":
       state.signed = false;
-      close(true);
-      Object.assign(ui, { page: "signIn", history: [], data: {}, fields: {}, composer: "", photo: "", error: "" });
+      clearTimeout(serviceTimer);
+      ui = initialUi();
+      ui.mode = connections.value;
+      break;
+    case "resetDemo":
+      clearTimeout(serviceTimer);
+      state = V.seed();
+      ui = initialUi();
+      connections.value = "working";
       break;
     case "newChat": selectChat(newChat()); break;
     case "openDay": selectChat(state.chats.find(c => c.date === a) || newChat(a)); break;
-    case "selectChat": selectChat(state.chats.find(c => c.id === a)); break;
+    case "selectChat": selectChat(state.chats.find(c => c.id === a), b); break;
     case "shiftDay": selectDate(V.addDate(state.date, a)); break;
     case "applyDay": selectDate(draft.date || state.date); break;
-    case "openLog": state.date = a; go("foodLog"); break;
-    case "suggestTitle": draft.name = day().messages.find(m => m.role === "user")?.text.slice(0, 36) || "Meals and notes"; addUsage("Chat titles"); break;
+    case "openLog": go("foodLog", { date: a }); break;
+    case "suggestTitle": {
+      if (!state.settings.key) { draft.problem = "Add an API key to connect Claude."; break; }
+      const target = state.chats.find(c => c.id === data.id);
+      if (!target) break;
+      const modal = ui.modal;
+      delete draft.problem;
+      simulate("title", online => {
+        if (ui.modal !== modal) return;
+        if (online) {
+          draft.name = target.messages.find(m => m.role === "user" && m.text)?.text.slice(0, 36) || "Meals and notes";
+          addUsage("Chat titles");
+        } else draft.problem = "Couldn't suggest a title. Try again.";
+      });
+      break;
+    }
     case "rename": {
       const chat = state.chats.find(c => c.id === a);
       if (!value(draft.name)) { if (draft.name === undefined) close(); else notify("Enter a title."); break; }
@@ -488,54 +770,72 @@ function dispatch(action) {
       close(); break;
     }
     case "form": draft[a] = b; break;
-    case "formToggle": draft[a] = !(draft[a] ?? (a === "scale")); break;
+    case "formToggle":
+      draft[a] = !(draft[a] ?? (a === "scale"));
+      if (a === "search" && !draft.search) draft.query = "";
+      break;
     case "drinkAmount": draft.amountMode = a; if (a === "250 mL") draft.amount = 250; break;
-    case "period": ui.period = a; ui.weekDate = state.date; break;
+    case "period": ui.period = a; ui.weekDate = V.today; break;
     case "weekDate": ui.weekDate = a; break;
-    case "metric": ui.metric = a; break;
+    case "dailyValues": ui.dailyValues = { ...ui.dailyValues, [a]: !ui.dailyValues?.[a] }; break;
     case "usagePeriod": ui.usagePeriod = a; break;
     case "usageBar": ui.usageBar = a; break;
     case "send": send(); break;
     case "retryChat": {
       if (!state.settings.key) { go("ai"); break; }
       const chat = day();
-      const latest = [...chat.messages].reverse().find(m => m.role === "user");
-      if (latest) reply(chat, latest.text, latest.photo);
-      ui.error = ""; break;
+      if (chat.pending && !ui.busy) reply(chat, chat.messages.at(-1));
+      break;
     }
+    case "retryFoodChat":
+      if (ui.foodPending && !ui.busy) replyFood(ui.foodMessages.at(-1));
+      break;
     case "dictate": ui.composer = [ui.composer, "I had two rotis and a bowl of dal for lunch."].filter(Boolean).join(" "); close(true); break;
-    case "samplePhoto": dispatch(["setPhoto", a, samplePhoto]); return;
-    case "setPhoto":
-      if (a === "profile") state.profile.photo = b;
-      else if (a === "barcode") { ui.photo = b; go("foodChat"); }
-      else ui.photo = b;
+    case "samplePhoto": dispatch(["setPhotos", a, [samplePhoto]]); return;
+    case "setPhotos":
+      if (a === "profile") { ui.fields.photo = b[0]; }
+      else ui.photos = [...ui.photos, ...b].slice(0, 4);
       close(true); break;
-    case "removePhoto": ui.photo = ""; break;
-    case "removeProfilePhoto": state.profile.photo = ""; break;
+    case "removePhoto": ui.photos = ui.photos.filter((_, index) => index !== a); break;
+    case "removeProfilePhoto": ui.fields.photo = ""; break;
     case "zoom": ui.zoom = Math.min(3, Math.max(1, (ui.zoom || 1) + a * 0.5)); break;
-    case "copyMessage": {
-      const text = day().messages[a]?.text;
-      if (text) {
-        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => notify("Copied"), () => notify("Clipboard unavailable in this preview"));
-        else notify("Clipboard unavailable in this preview");
-      }
-      close(true); break;
+    case "toggleZoom": ui.zoom = ui.zoom > 1 ? 1 : 2; break;
+    case "changePhoto": data.index = Math.max(0, Math.min(data.photos.length - 1, data.index + a)); ui.zoom = 1; break;
+    case "copyMessage": copyText((data.editor ? ui.foodMessages : day().messages)[a]?.text); close(true); break;
+    case "shareMessage": {
+      const text = (data.editor ? ui.foodMessages : day().messages)[data.index]?.text;
+      if (text && navigator.share) navigator.share({ text }).catch(() => {});
+      else open("share", data);
+      break;
     }
-    case "discardProposal": delete day().proposal; notify("Estimate discarded"); break;
-    case "removeProposalItem": day().proposal?.foods.splice(a, 1); close(); break;
-    case "saveReview": saveReview(a); break;
+    case "chatAction": handleChatAction(a, b); break;
+    case "discardProposal":
+      if (a == null) delete day().proposal; else delete day().messages[a]?.proposal;
+      notify("Estimate discarded");
+      break;
+    case "removeProposalItem": {
+      const proposal = proposalAt(day(), data.message);
+      if (proposal) {
+        proposal.foods.splice(a, 1);
+        if (!proposal.foods.length && !proposal.drinks.length) {
+          if (data.message == null) delete day().proposal;
+          else delete day().messages[data.message].proposal;
+          if (ui.overlayHistory.at(-1)?.id === "review") close();
+        }
+      }
+      close(); break;
+    }
+    case "saveReview": saveReview(a, b); break;
     case "applyItem": {
-      const rows = data.proposal ? day().proposal?.foods : data.review ? ui.review?.foods : state.foodLog;
+      const rows = data.proposal ? proposalAt(day(), data.message)?.foods : data.review ? ui.review?.foods : state.foodLog;
       const index = data.proposal || data.review ? data.index : rows.findIndex(f => f.id === data.id);
       const old = rows?.[index];
       if (!old) break;
       const changed = { ...old, ...draft };
       if (!value(changed.name) || !value(changed.unit) || !isPositive(changed.amount) || !validDate(changed.date) || !loggedTime(changed.time)) { notify("Check the item name, portion, and date or time."); break; }
       const scaled = changed.scale === false ? old : scaleFood(old, amount(changed.amount), changed.unit);
-      for (const [key] of V.nutrients) {
-        if (draft[key] !== undefined && (!Number.isFinite(amount(draft[key])) || amount(draft[key]) < 0)) { notify("Enter nonnegative nutrient values."); return; }
-        changed[key] = draft[key] === undefined ? scaled[key] : amount(draft[key]);
-      }
+      if (!setNutrients(changed, scaled, draft)) break;
+      delete changed.more;
       changed.amount = amount(changed.amount);
       if (data.id) {
         review([changed]);
@@ -551,68 +851,103 @@ function dispatch(action) {
       const equivalent = unit.toLowerCase() === value(f.equivalentUnit).toLowerCase() && isPositive(f.equivalent);
       if (!isPositive(requested) || (!sameUnit && !equivalent)) { notify("Use the saved unit or its known weight or volume."); break; }
       const basis = equivalent && !sameUnit ? { ...f, amount: f.equivalent } : f;
-      review([{ ...scaleFood(basis, amount(requested), unit), id: undefined, date: state.date, time: "14:30", meal: "Snack" }]);
+      review([{ ...scaleFood(basis, amount(requested), unit), id: undefined, source: "my_food", date: state.date, time: "14:30", meal: "Snack" }]);
       break;
     }
-    case "deleteLog": state.foodLog = state.foodLog.filter(f => f.id !== a); close(true); notify("Food entry removed"); break;
+    case "deleteLog":
+      state.foodLog = state.foodLog.filter(f => f.id !== a);
+      if (data.actionIndex != null) day().messages[data.actionIndex].action.done = "Removed from the food log and Health Connect";
+      close(true); notify("Food entry removed"); break;
     case "retryFood": {
-      if (!state.settings.nutrition) { open("permission", { key: "nutrition" }); break; }
-      const food = state.foodLog.find(f => f.id === a);
-      if (food) food.synced = true;
-      notify("Synced to Health Connect"); break;
+      if (!state.settings.nutrition) { open("welcome"); break; }
+      const foods = state.foodLog.filter(food => [].concat(a).includes(food.id));
+      const online = ui.mode === "working";
+      for (const food of foods) {
+        food.synced = online;
+        if (online) delete food.syncError; else food.syncError = "Couldn't sync to Health Connect";
+      }
+      notify(online ? "Synced to Health Connect" : "Couldn't sync to Health Connect"); break;
     }
     case "saveDrink": {
-      const rows = data.proposal ? day().proposal?.drinks : state.drinks;
+      const rows = data.proposal ? proposalAt(day(), data.message)?.drinks : state.drinks;
       const previous = data.proposal ? rows?.[data.index] : rows.find(f => f.id === data.id);
-      const drink = { name: "Water", amount: 250, time: "14:30", date: state.date, ...previous, ...draft };
+      const drink = { name: "Water", amount: 250, time: "14:30", date: data.date || state.date, ...previous, ...draft };
       if (draft.type && draft.type !== "Other nonalcoholic drink") drink.name = draft.type;
-      if (draft.amountMode === "My bottle") drink.amount = amount(draft.bottle ?? 750) / (draft.bottleSize === "Half bottle" ? 2 : 1);
-      if (!value(drink.name) || !isPositive(drink.amount) || !validDate(drink.date) || !loggedTime(drink.time)) { notify("Check the drink name, amount, and date or time."); break; }
+      if (draft.amountMode === "My bottle") drink.amount = amount(draft.bottle ?? state.bottleCapacity ?? "") / (draft.bottleSize === "Half bottle" ? 2 : 1);
+      if (!value(drink.name) || !validDrink(drink.amount) || !validDate(drink.date) || !loggedTime(drink.time)) { notify("Check the drink name, amount, and date or time."); break; }
       drink.amount = amount(drink.amount);
-      drink.synced = state.settings.syncDrinks;
+      if (draft.amountMode === "My bottle") {
+        const capacity = amount(draft.bottle ?? state.bottleCapacity);
+        if (!validDrink(capacity)) { notify("Enter a valid bottle capacity."); break; }
+        state.bottleCapacity = capacity;
+      }
+      drink.synced = state.settings.syncDrinks && ui.mode === "working";
+      if (state.settings.syncDrinks && !drink.synced) drink.syncError = "Couldn't sync to Health Connect";
+      else delete drink.syncError;
+      for (const key of ["type", "amountMode", "bottle", "bottleSize"]) delete drink[key];
       if (data.proposal && rows) rows[data.index] = drink;
       else upsert(state.drinks, drink);
       close(); notify(data.proposal ? "Drink updated" : "Drink saved"); break;
     }
     case "deleteDrink": state.drinks = state.drinks.filter(drink => drink.id !== a); close(); notify("Drink removed"); break;
-    case "syncDrinks": for (const drink of state.drinks) drink.synced = true; close(); notify("Drinks synced"); break;
+    case "retryDrink":
+    case "syncDrinks": {
+      const online = ui.mode === "working";
+      for (const drink of state.drinks.filter(d => !d.synced && (a == null || d.id === a))) {
+        drink.synced = online;
+        if (online) delete drink.syncError; else drink.syncError = "Couldn't sync to Health Connect";
+      }
+      if (id === "syncDrinks") close();
+      notify(online ? "Drinks synced" : "Couldn't sync to Health Connect"); break;
+    }
     case "lookup": lookup(value(draft.code ?? data.code), data); break;
     case "scanSample": lookup(V.product.code, data); break;
-    case "scanUnknown": lookup("9999999999999", data); break;
+    case "scanUnknown": lookup(V.unknownBarcode, data); break;
     case "barcodeFallback": {
-      const f = { name: "", brand: "", amount: 100, unit: "g", code: data.code };
-      if (a) { go("foodChat"); ui.draft = f; ui.foodMessages = []; open("pickPhoto", { target: "composer", mode: "camera" }); }
-      else open("foodEditor", { barcode: true, food: f, origin: data.origin });
+      const f = data.food || { id: data.savedId, name: "", brand: "", amount: 100, unit: "g", code: canonicalBarcode(data.code) };
+      if (a) {
+        if (data.origin !== "day") beginFoodDraft(f.id, f);
+        else close(true);
+        open("pickPhoto", { target: "composer", mode: "camera" });
+      } else open("foodEditor", { barcode: true, food: f, origin: data.origin, date: data.date });
       break;
     }
     case "reviewPackaged": {
       const f = data.food;
-      const quantity = draft.amount ?? 40;
-      const time = draft.time || "14:30";
-      if (!isPositive(quantity) || !loggedTime(time)) { notify("Enter a valid amount and time."); break; }
-      review([{ ...scaleFood(f, amount(quantity), f.unit), id: undefined, date: state.date, time, meal: draft.meal || "Snack" }], [], draft.add ? f : undefined); break;
+      const quantity = draft.amount ?? V.packagedAmount(f);
+      const time = draft.time || new Date().toTimeString().slice(0, 5);
+      const date = draft.date || data.date || day().date || V.today;
+      if (!isPositive(quantity) || !loggedTime(time) || !validDate(date)) { notify("Enter a valid amount, date, and time."); break; }
+      review([{ ...scaleFood(f, amount(quantity), f.unit), id: undefined, date, time, meal: draft.meal || "Other" }], [], draft.add ? f : undefined); break;
     }
-    case "savePackaged": saveProduct(data.food); close(true); notify("Saved to My Foods"); break;
-    case "draftFood": go("foodChat", { id: a }); ui.draft = a ? state.foods.find(f => f.id === a) : null; ui.foodMessages = []; ui.composer = ""; break;
+    case "draftFood": beginFoodDraft(a, state.foods.find(f => f.id === a) || null); break;
     case "saveFood": {
       const source = data.food || (data.draft ? ui.draft : data.id ? state.foods.find(f => f.id === data.id) : state.foodLog.find(f => f.id === data.fromLog));
       const f = { amount: 1, unit: "serving", ...source, ...draft };
       if (!value(f.name) || !value(f.unit) || !isPositive(f.amount) || !["kcal", "p", "c", "f"].every(key => value(f[key]) && Number.isFinite(amount(f[key])) && amount(f[key]) >= 0)) {
         notify("Enter a name, reference portion, and calories, protein, carbs, and fat."); break;
       }
-      for (const [key] of V.nutrients) f[key] = amount(f[key]);
+      if (!setNutrients(f, source || {}, draft)) break;
+      delete f.more;
+      if (f.equivalent || f.equivalentUnit) {
+        if (!isPositive(f.equivalent) || !/^(g|ml)$/i.test(f.equivalentUnit)) { notify("Enter an equivalent amount in g or mL."); break; }
+        f.equivalent = amount(f.equivalent);
+      }
       f.amount = amount(f.amount);
       if (data.fromLog) delete f.id;
-      if (data.origin === "day") { close(true); open("packaged", { food: f, origin: "day" }); break; }
-      saveProduct(f); close(true);
-      if (data.draft && ui.page === "foodChat") back(true);
+      if (data.origin === "day") { close(true); open("packaged", { food: f, origin: "day", date: data.date }); break; }
+      saveProduct(f);
+      if (data.actionIndex != null) day().messages[data.actionIndex].action.done = "Saved to My Foods";
+      close(true);
+      if (data.draft && ui.page === "foodChat") leaveFoodDraft();
       notify("Saved to My Foods"); break;
     }
     case "deleteSaved": state.foods = state.foods.filter(f => f.id !== a); back(true); notify("Saved food removed"); break;
-    case "leaveFoodChat": ui.foodMessages = []; ui.draft = null; ui.photo = ""; ui.composer = ""; back(true); break;
+    case "leaveFoodChat": if (!ui.busy) leaveFoodDraft(); break;
     case "saveProfile": {
       const changed = Object.fromEntries(Object.entries(ui.fields).filter(([key]) => profileKeys.has(key)));
-      if (changed.year && (amount(changed.year) < 1900 || amount(changed.year) > 2026)) { notify("Enter a birth year between 1900 and 2026."); break; }
+      const year = new Date().getFullYear();
+      if (changed.year && (!/^\d{4}$/.test(changed.year) || amount(changed.year) < 1900 || amount(changed.year) > year)) { notify("Enter a birth year between 1900 and " + year + "."); break; }
       for (const key of ["calories", "protein", "fluids", "steps"]) if (changed[key] !== undefined) {
         if (changed[key] && !isPositive(changed[key])) { notify("Enter a positive number for each target."); return; }
         changed[key] = amount(changed[key]);
@@ -625,41 +960,66 @@ function dispatch(action) {
       // The preview only tracks whether setup is complete. Entered values are discarded.
       ui.fields.apiKey = ""; state.settings.key = true; close(); notify("Demo key saved"); break;
     case "demoKey": ui.fields.apiKey = ""; state.settings.key = true; close(); notify("Demo key saved"); break;
+    case "testKey":
+      simulate("keyTest", online => notify(online ? "Claude connection works" : "Couldn't reach Claude. Try again."));
+      break;
     case "removeKey": state.settings.key = false; close(); notify("Key removed"); break;
     case "toggle":
       if (a === "diagnosticsEnabled") state.settings[a] = !(state.settings[a] ?? true);
       else if (a !== "updates" && !state.settings[a]) open("permission", { key: a });
       else state.settings[a] = !state.settings[a];
       break;
-    case "allowPermission": state.settings[a] = true; close(ui.page === "day" || previousModal === "permission" && !ui.overlayHistory.length); notify("Permission granted"); break;
+    case "allowPermission": state.settings[a] = true; close(); notify("Permission granted"); break;
     case "denyPermission": close(); notify("Permission declined"); break;
     case "managePermission": state.settings[a] = !state.settings[a]; break;
     case "clearUsage": state.calls = []; close(); notify("Usage cleared"); break;
-    case "connectDrive": state.drive = true; close(); notify("Google Drive connected"); break;
+    case "connectDrive":
+      simulate("drive", online => {
+        if (online) { state.drive = true; close(); }
+        notify(online ? "Google Drive connected" : "Couldn't connect to Google Drive. Try again.");
+      });
+      break;
     case "disconnectDrive": state.drive = false; notify("Google Drive disconnected"); break;
     case "backupDrive":
-      state.driveFiles.unshift({ id: nextId(), label: "Ahaarly backup · " + V.dateLabel(V.today), size: "Demo backup", copy: snapshot() });
-      state.driveFiles = state.driveFiles.slice(0, 5); notify("Backup saved to demo Drive"); break;
+      simulate("drive", online => {
+        if (!online) { notify("Couldn't save the backup to Drive. Try again."); return; }
+        state.driveFiles.unshift({ id: nextId(), label: "Ahaarly backup · " + V.dateLabel(V.today), size: "Demo backup", copy: structuredClone(snapshot()) });
+        state.driveFiles = state.driveFiles.slice(0, 5);
+        notify("Backup saved to demo Drive");
+      });
+      break;
     case "prepareRestore": prepareRestore(state.driveFiles.find(f => f.id === a)?.copy); return;
     case "sampleBackup": {
       const sample = V.seed();
-      prepareRestore({ chats: sample.chats, foodLog: sample.foodLog, foods: sample.foods, drinks: sample.drinks, profile: sample.profile, nextId: sample.nextId, dayChat: sample.dayChat });
+      prepareRestore(sample);
       return;
     }
     case "restore":
       if (ui.restore) {
-        for (const key of ["chats", "foodLog", "foods", "drinks", "profile", "dayChat"]) state[key] = ui.restore[key] ?? state[key];
-        state.nextId = Math.max(state.nextId, Number(ui.restore.nextId || 0));
-        ui.restore = null; selectChat(day()); notify("Backup restored");
+        for (const key of ["chats", "foodLog", "foods", "drinks", "profile", "calls"]) state[key] = structuredClone(ui.restore[key] ?? state[key]);
+        for (const key of ["model", "summary", "effort", "retention"]) {
+          if (typeof ui.restore.preferences?.[key] === "string") state.settings[key] = ui.restore.preferences[key];
+        }
+        const ids = [state.chats, state.foodLog, state.foods, state.drinks, state.calls, state.driveFiles].flat().map(row => row.id);
+        state.nextId = ids.reduce((next, id) => Math.max(next, id + 1), state.nextId);
+        state.bottleCapacity = ui.restore.bottleCapacity;
+        ui.restore = null;
+        ui.chatDrafts = {};
+        ui.composer = "";
+        ui.photos = [];
+        selectChat(state.chats.find(chat => chat.date === V.today) || newChat(V.today));
+        notify("Backup restored");
       }
       break;
-    case "retryRestore": ui.page = "day"; notify("Restore completed"); break;
     case "deleteDrive": state.driveFiles = []; close(true); notify("Drive backups deleted"); break;
     case "exportBackup": exportBackup(); break;
-    case "dismissRestore": ui.restoreOffer = false; break;
     case "checkUpdates":
-      state.update = state.installed ? "current" : "available"; ui.updateBanner = !state.installed;
-      notify(state.installed ? "You're up to date" : "Update available"); break;
+      simulate("updates", online => {
+        state.update = !online ? "failed" : state.installed ? "current" : "available";
+        ui.updateBanner = state.update === "available";
+        notify(!online ? "Couldn't check for updates" : state.installed ? "You're up to date" : "Update available");
+      });
+      break;
     case "dismissUpdate": ui.updateBanner = false; break;
     case "install": state.installed = true; state.update = "current"; ui.updateBanner = false; close(); notify("Demo update installed"); break;
     default: return;
@@ -668,23 +1028,31 @@ function dispatch(action) {
   draw();
   if (ui.modal?.id !== previousModal) {
     if (ui.modal) app.querySelector(".dialog")?.focus();
-    else if (lastFocus) Array.from(app.querySelectorAll("button")).find(button => button.getAttribute("aria-label") === lastFocus)?.focus();
+    else if (lastFocus) Array.from(document.querySelectorAll("button")).find(button => (button.getAttribute("aria-label") || button.textContent) === lastFocus)?.focus();
   }
-  if (id === "send" || id === "retryChat" || id === "saveReview") {
-    const content = app.querySelector(".body");
-    if (content) content.scrollTop = content.scrollHeight;
-  }
+  if (id === "send" || id === "retryChat" || id === "retryFoodChat") scrollToLatest();
 }
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") { if (ui.modal) dispatch(["close"]); else if (ui.history.length) dispatch(["back"]); }
   if (event.key !== "Tab" || !ui.modal) return;
   const dialog = app.querySelector(".dialog");
-  const focus = Array.from(dialog.querySelectorAll("button:not([disabled]), input, select, textarea"));
+  const focus = Array.from(dialog.querySelectorAll("button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])"))
+    .filter(item => item.getClientRects().length);
   const first = focus[0];
   const last = focus.at(-1);
+  if (!first) { event.preventDefault(); return; }
   if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { event.preventDefault(); last?.focus(); }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
 });
+
+theme.value = readStorage(storageKey + "-theme") || "system";
+document.documentElement.dataset.theme = theme.value;
+theme.addEventListener("change", () => {
+  document.documentElement.dataset.theme = theme.value;
+  try { localStorage.setItem(storageKey + "-theme", JSON.stringify(theme.value)); } catch { /* Theme works for this visit. */ }
+});
+connections.addEventListener("change", () => { ui.mode = connections.value; draw(); });
+resetButton.addEventListener("click", () => dispatch(["open", "resetDemo"]));
 
 draw();

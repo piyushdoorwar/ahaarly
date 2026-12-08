@@ -5,13 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fcfcfc">
   <title>Ahaarly</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="assets/mark.svg">
   <link rel="stylesheet" href="styles.css">
+  <script src="demo.js" defer></script>
   <script src="views.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div id="app"></div>
-  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <!-- Android icon sprite -->
+  <div class="preview">
+    <header class="preview-toolbar">
+      <div>
+        <strong>Ahaarly preview</strong>
+        <small>Demo data · Saved in this browser</small>
+      </div>
+      <div class="preview-controls">
+        <label>Theme
+          <select id="preview-theme" aria-label="Theme">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <label>Connections
+          <select id="preview-connections" aria-label="Connections">
+            <option value="working">Working</option>
+            <option value="offline">Offline</option>
+          </select>
+        </label>
+        <button type="button" id="preview-reset">Reset demo</button>
+      </div>
+    </header>
+    <div class="preview-device">
+      <div id="app"></div>
+      <div id="toast" role="status" aria-live="polite" hidden></div>
+    </div>
+  </div>
 </body>
 </html>
