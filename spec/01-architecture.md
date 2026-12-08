@@ -94,10 +94,9 @@ app/src/test/java/...      JVM unit tests mirroring core/ and data mappers
 ## Repository layout (proposed)
 
 ```
-.github/workflows/ci.yml          Android build, unit tests, lint, public guard (push + PR)
-.github/workflows/backend-ci.yml  .NET xUnit, Docker + PostgreSQL 17 + backup restore, Playwright E2E
-.github/workflows/release.yml     signed release APK + AAB on tag v*
-.github/workflows/deploy-aws.yml  OIDC -> private S3 -> SSM deployment to AWS Lightsail
+.github/workflows/ci.yml          Android and backend builds, tests, lint and site E2E (push + PR)
+.github/workflows/release.yml     tag input on main, signed Android artifacts, GHCR and production rollout
+.github/workflows/deploy-aws.yml  reusable Lightsail stages via OIDC, private S3 and SSM
 .github/dependabot.yml
 .githooks/pre-commit              public guard on staged files
 .githooks/pre-push                public guard on full history
