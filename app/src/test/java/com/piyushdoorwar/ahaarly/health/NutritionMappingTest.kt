@@ -91,4 +91,10 @@ class NutritionMappingTest {
         val v = NutritionRules.violations(item(mapOf("sodium" to 200_000.0, "iron" to -1.0), kcal = Double.NaN))
         assertEquals(setOf("sodium", "iron", "kcal"), v.map { it.nutrient.key }.toSet())
     }
+
+    @Test fun `HC-19 a record's meal type maps back to the same app meal`() {
+        MealType.entries.forEach { meal ->
+            assertEquals(meal, NutritionRecordMapper.mealOf(NutritionRecordMapper.mealType(meal)))
+        }
+    }
 }

@@ -191,6 +191,10 @@ interface DayDao {
     @Query("SELECT * FROM food_entry WHERE date = :day ORDER BY rowid")
     suspend fun entries(day: String): List<FoodEntry>
 
+    /** HC-20: entries on any day that are not (or no longer) in Health Connect. */
+    @Query("SELECT * FROM food_entry WHERE status IN ('confirmed', 'sync_failed', 'pending_delete') ORDER BY date, rowid")
+    fun observeUnsynced(): Flow<List<FoodEntry>>
+
     @Query("SELECT f.* FROM food_entry f JOIN message m ON f.proposal_message_id = m.id WHERE m.chat_id = :chat ORDER BY f.rowid")
     fun observeChatEntries(chat: String): Flow<List<FoodEntry>>
     @Query("SELECT * FROM food_entry WHERE proposal_message_id = :message ORDER BY rowid")

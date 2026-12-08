@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -60,6 +61,9 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, init
     val linkedDrinks by remember(day) { vm.linkedDrinks(day) }.collectAsStateWithLifecycle(emptyList())
     val others by vm.otherNutrition.collectAsStateWithLifecycle()
     val logIssues by vm.logIssues.collectAsStateWithLifecycle()
+    val orphans by vm.orphans.collectAsStateWithLifecycle()
+    val unsynced by vm.unsynced.collectAsStateWithLifecycle()
+    var removingOrphan by remember(day) { mutableStateOf<OrphanRecord?>(null) }
     val foods by vm.foods.collectAsStateWithLifecycle(emptyList())
     val action by vm.action.collectAsStateWithLifecycle()
     val foodDraft by vm.foodDraft.collectAsStateWithLifecycle()
@@ -81,6 +85,22 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, init
         FoodDatePicker(day, today, !action.busy) { date = it.toString() }
         LazyColumn(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // HC-20: entries on any day that are not in Health Connect, with one retry for all of them.
+            if (unsynced.isNotEmpty()) item {
+                val days = unsynced.map { LocalDate.parse(it.date) }.distinct()
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("${unsynced.size} ${if (unsynced.size == 1) "entry is" else "entries are"} not in Health Connect",
+                        color = colors.warning, style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        days.forEach { affected ->
+                            TextButton(enabled = !action.busy && affected != day, onClick = { date = affected.toString() }) {
+                                Text(affected.format(DateTimeFormatter.ofPattern("EEE, d MMM")))
+                            }
+                        }
+                    }
+                    TextButton(enabled = !action.busy, onClick = vm::retryAll) { Text("Retry all") }
+                }
+            }
             item {
                 DayTotals(logged)
                 PrimaryButton({ chooseFood = true }, Modifier.padding(top = 8.dp), enabled = !action.busy) { Text("Log saved food") }
@@ -122,6 +142,23 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, init
                 }
                 TextButton(enabled = !action.busy, onClick = { vm.removeLogged(pending) }) { Text("Retry removal") }
             }
+            // HC-19: Ahaarly records in Health Connect with no entry in this log.
+            if (orphans.isNotEmpty()) item {
+                Text("In Health Connect only", style = MaterialTheme.typography.titleMedium)
+                Text("Ahaarly wrote these, but they are not in this food log.", color = colors.muted)
+            }
+            items(orphans, key = { "orphan:${it.recordId}" }) { orphan ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("${orphan.name} · ${orphan.time.format(clock)}" +
+                        (orphan.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
+                    Row {
+                        if (orphan.entry != null) TextButton(enabled = !action.busy, onClick = { vm.restoreOrphan(orphan) }) {
+                            Text("Add back to my log")
+                        }
+                        TextButton(enabled = !action.busy, onClick = { removingOrphan = orphan }) { Text("Remove from Health Connect") }
+                    }
+                }
+            }
             if (others.isNotEmpty()) item {
                 Text("Also in Health Connect", style = MaterialTheme.typography.titleMedium)
                 Text("${displayAmount(others.sumOf { it.kcal ?: 0.0 }, "kcal")} kcal from other apps", color = colors.muted)
@@ -133,6 +170,13 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, init
             action.status?.let { status -> item { Text(status, color = colors.muted) } }
             action.error?.let { error -> item { Text(error, color = colors.warning) } }
         }
+    }
+    removingOrphan?.let { orphan ->
+        AlertDialog(onDismissRequest = { removingOrphan = null },
+            title = { Text("Remove from Health Connect?") },
+            text = { Text("${orphan.name} will be deleted from Health Connect. This can't be undone.") },
+            confirmButton = { TextButton(onClick = { removingOrphan = null; vm.removeOrphan(orphan) }) { Text("Remove", color = colors.danger) } },
+            dismissButton = { TextButton(onClick = { removingOrphan = null }) { Text("Cancel") } })
     }
     if (chooseFood) SavedFoodPicker(foods, onDismiss = { chooseFood = false }, onPick = { chooseFood = false; serving = it })
     serving?.let { ref ->

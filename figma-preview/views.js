@@ -344,7 +344,14 @@ const Ahaarly = (() => {
           footer: [compose(ui, false, busy || current.pending)]
         });
       }
-      case "foodLog": return screen("Food log", [
+      case "foodLog": {
+        // HC-20: entries on any day not in Health Connect, with each affected day and one retry for all.
+        const unsynced = s.foodLog.filter(f => !f.synced);
+        const days = [...new Set(unsynced.map(f => f.date))].sort();
+        return screen("Food log", [
+        unsynced.length && col(t(unsynced.length + (unsynced.length === 1 ? " entry is" : " entries are") + " not in Health Connect", "title", "warning"),
+          row("", days.map(d => button(dateLabel(d), d === s.date ? null : ["selectDate", d], "text"))),
+          button("Retry all", ["retryFood", unsynced.map(f => f.id)], "text")),
         total(foodLog), row("", button("Log saved food", open("pickFood"))),
         foodLog.length ? meals.map(meal => {
           const entries = foodLog.filter(f => f.meal === meal);
@@ -355,8 +362,13 @@ const Ahaarly = (() => {
               f.source !== "my_food" && button("Save to My Foods", open("foodEditor", { fromLog: f.id }), "text"), !f.synced && button("Retry sync", ["retryFood", f.id], "text")),
             node("rule"))));
         }) : t("No foods logged for this day.", "bodyMedium", "muted"),
+        // HC-19: an Ahaarly record with no entry here, shown on the day before the sample log starts.
+        sx.nutrition && s.date === addDate(today, -6) && section("In Health Connect only",
+          t("Ahaarly wrote these, but they are not in this food log.", "bodyMedium", "muted"), t("Poha · 08:40 · 250 kcal"),
+          row("", button("Add back to my log", null, "text"), button("Remove from Health Connect", null, "text"))),
         sx.otherNutrition && s.date === today && section("Also in Health Connect", t("165 kcal from other apps", "bodyMedium", "muted"), t("Banana · Health Connect · 11:05 · 165 kcal"))
       ], { ...opts, preBody: [node("structured", { className: "fixed-date" }, [dateNav(s)])] });
+      }
       case "dashboard":
       case "nutrition":
       case "drinks": return dashboard(s, ui, opts);

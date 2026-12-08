@@ -141,6 +141,11 @@ class HealthConnectGateway(
         client.deleteRecords(NutritionRecord::class, emptyList(), listOf(clientId))
     }
 
+    /** HC-19: removes one Ahaarly record that has no local entry, by its Health Connect id. */
+    suspend fun deleteRecord(recordId: String) = observeHc(write = true, kind = "nutrition") {
+        client.deleteRecords(NutritionRecord::class, listOf(recordId), emptyList())
+    }
+
     /**
      * HX-02: per-food-day summaries for one kind, as short text lines. Foreground only.
      * Weight, height, and body fat give the last reading of each day.

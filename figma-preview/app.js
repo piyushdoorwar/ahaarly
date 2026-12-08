@@ -889,6 +889,7 @@ function dispatch(action) {
     case "openDay": selectChat(state.chats.find(c => c.date === a) || newChat(a)); break;
     case "selectChat": selectChat(state.chats.find(c => c.id === a), b); break;
     case "shiftDay": selectDate(V.addDate(state.date, a)); break;
+    case "selectDate": selectDate(a); break;
     case "applyDay": selectDate(draft.date || state.date); break;
     case "openLog": go("foodLog", { date: a }); break;
     case "suggestTitle": {

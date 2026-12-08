@@ -33,6 +33,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.UUID
+import androidx.health.connect.client.records.NutritionRecord
 import com.piyushdoorwar.ahaarly.data.prefs.DraftStore
 import com.piyushdoorwar.ahaarly.data.prefs.SavedDraft
 import kotlinx.coroutines.CancellationException
@@ -64,6 +65,9 @@ data class DayContent(
 )
 
 data class OtherNutrition(val id: String, val name: String, val source: String, val time: ZonedDateTime, val kcal: Double?)
+
+/** HC-19: a record Ahaarly wrote that has no local entry; [entry] recreates it when it can be matched again. */
+data class OrphanRecord(val recordId: String, val name: String, val time: ZonedDateTime, val kcal: Double?, val entry: FoodEntry?)
 
 private data class ChoiceAnswer(val text: String, val values: List<String>)
 
@@ -138,6 +142,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     val otherNutrition = _otherNutrition.asStateFlow()
     private val _logIssues = MutableStateFlow<Map<String, String>>(emptyMap())
     val logIssues = _logIssues.asStateFlow()
+    private val _orphans = MutableStateFlow<List<OrphanRecord>>(emptyList())
+    val orphans = _orphans.asStateFlow()
+    /** HC-20: every entry, on any day, that is not in Health Connect. */
+    val unsynced = dao.observeUnsynced().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private var cleanupDay: LocalDate? = null
     private var cleanupSetting: Int? = null
 
@@ -221,6 +229,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         visibleDay = date
         _otherNutrition.value = emptyList()
         _logIssues.value = emptyMap()
+        _orphans.value = emptyList()
         refreshOtherNutrition(date)
     }
 
@@ -230,6 +239,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         readJob?.cancel()
         _otherNutrition.value = emptyList()
         _logIssues.value = emptyMap()
+        _orphans.value = emptyList()
     }
 
     private fun refreshOtherNutrition(date: LocalDate) {
@@ -249,8 +259,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val records = health.readRange(start, end)
                 val own = records.filter { it.metadata.dataOrigin.packageName == health.ownPackageName }
                     .associateBy { it.metadata.clientRecordId }
-                val local = dao.entries(date.toString()).filter { it.status == "synced" }
+                val dayEntries = dao.entries(date.toString())
+                val local = dayEntries.filter { it.status == "synced" }
+                val known = dayEntries.map(FoodEntry::id).toSet()
                 if (visibleDay != date) return@launch
+                // HC-19: Ahaarly's own records with no local entry, such as after restoring an older backup.
+                _orphans.value = records.filter {
+                    it.metadata.dataOrigin.packageName == health.ownPackageName && it.metadata.clientRecordId !in known &&
+                        it.startTime >= start && it.startTime < end
+                }.sortedBy { it.startTime }.map { record -> orphan(record, date, zone) }
                 _logIssues.value = local.mapNotNull { entry ->
                     val stored = own[entry.id]
                     when {
@@ -464,6 +481,48 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     private fun canRead(day: LocalDate) = foreground && visibleDay == day
+
+    /** HC-20: retry every day that has entries missing from Health Connect. */
+    fun retryAll() = runAction(status = "Updating Health Connect…") {
+        unsynced.value.map { LocalDate.parse(it.date) }.distinct().forEach { date ->
+            container.sync.retry(date, ZoneId.systemDefault(), ::canRead)
+        }
+        visibleDay?.let(::refreshOtherNutrition)
+    }
+
+    /** HC-19: remove a record that exists only in Health Connect, after confirmation in the UI. */
+    fun removeOrphan(record: OrphanRecord) = runAction(status = "Updating Health Connect…") {
+        container.health.deleteRecord(record.recordId)
+        visibleDay?.let(::refreshOtherNutrition)
+    }
+
+    /** HC-19: bring the record back into the food log as a synced entry with the same client id. */
+    fun restoreOrphan(record: OrphanRecord) = runAction {
+        val entry = record.entry ?: return@runAction
+        if (dao.entry(entry.id) == null) dao.insertEntries(listOf(entry))
+        visibleDay?.let(::refreshOtherNutrition)
+    }
+
+    private fun orphan(record: NutritionRecord, date: LocalDate, zone: ZoneId): OrphanRecord {
+        val values = NutritionRecordMapper.readNutrients(record)
+        val name = record.name.orEmpty().ifBlank { "Nutrition record" }
+        val offset = record.startZoneOffset ?: zone.rules.getOffset(record.startTime)
+        val now = System.currentTimeMillis()
+        val entry = record.metadata.clientRecordId?.let { clientId ->
+            FoodEntry(
+                id = clientId, date = date.toString(), eaten_at = record.startTime.toEpochMilli(),
+                eaten_at_offset = offset.totalSeconds, meal_type = NutritionRecordMapper.mealOf(record.mealType).key,
+                name = name, brand = null, quantity = 1.0, unit = "serving",
+                kcal = values["kcal"] ?: 0.0, protein_g = values["protein_g"] ?: 0.0, carbs_g = values["carbs_g"] ?: 0.0,
+                fat_g = values["fat_g"] ?: 0.0, fiber_g = values["fiber_g"],
+                nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }),
+                confidence = "high", note = null, source = "manual", proposal_message_id = null, status = "synced",
+                hc_record_id = record.metadata.id, hc_version = record.metadata.clientRecordVersion.coerceAtLeast(1),
+                synced_at = now, created_at = now, updated_at = now,
+            )
+        }
+        return OrphanRecord(record.metadata.id, name, record.startTime.atZone(zone), values["kcal"], entry)
+    }
 
     suspend fun entry(id: String) = dao.entry(id)
 

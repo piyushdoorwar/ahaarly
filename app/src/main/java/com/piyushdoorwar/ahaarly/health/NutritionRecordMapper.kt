@@ -163,6 +163,15 @@ object NutritionRecordMapper {
     private fun sameAmount(expected: Double?, actual: Double?): Boolean =
         if (expected == null) actual == null else actual != null && abs(expected - actual) <= 0.000001
 
+    /** HC-19: the app meal for a Health Connect meal type. */
+    fun mealOf(type: Int): MealType = when (type) {
+        HcMealType.MEAL_TYPE_BREAKFAST -> MealType.BREAKFAST
+        HcMealType.MEAL_TYPE_LUNCH -> MealType.LUNCH
+        HcMealType.MEAL_TYPE_DINNER -> MealType.DINNER
+        HcMealType.MEAL_TYPE_SNACK -> MealType.SNACK
+        else -> MealType.UNKNOWN
+    }
+
     fun mealType(m: MealType): Int = when (m) {
         MealType.BREAKFAST -> HcMealType.MEAL_TYPE_BREAKFAST
         MealType.LUNCH -> HcMealType.MEAL_TYPE_LUNCH
