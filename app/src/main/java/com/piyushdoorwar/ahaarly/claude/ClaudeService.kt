@@ -19,8 +19,8 @@ import com.anthropic.models.beta.messages.MessageCreateParams
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
-import com.piyushdoorwar.ahaarly.data.prefs.ClaudeModel
-import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import com.piyushdoorwar.ahaarly.core.chat.ClaudeModel
+import com.piyushdoorwar.ahaarly.core.chat.Route
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -59,7 +59,12 @@ class ClaudeService internal constructor(
     suspend fun models(key: String): List<ClaudeModel> = withContext(Dispatchers.IO) {
         val client = connect(key)
         try {
-            client.models().list().autoPager().map { ClaudeModel(it.id(), it.displayName()) }
+            client.models().list().autoPager().map { info ->
+                // MR-02: usable only with images, strict tools (structured outputs) and effort.
+                val usable = info.capabilities().map { it.imageInput().supported() && it.structuredOutputs().supported() &&
+                    it.effort().supported() }.orElse(null)
+                ClaudeModel(info.id(), info.displayName(), usable)
+            }
         } finally {
             client.close()
         }
@@ -67,23 +72,23 @@ class ClaudeService internal constructor(
 
     suspend fun reply(
         key: String,
-        settings: Settings,
+        route: Route,
         messages: List<JsonObjectMessage>,
         onText: (String) -> Unit = {},
         system: JsonArray = RequestPlan.system(),
-    ): ClaudeReply = streamingReply(key, settings, messages, onText, system, logTools)
+    ): ClaudeReply = streamingReply(key, route, messages, onText, system, logTools)
 
-    suspend fun foodReply(key: String, settings: Settings, messages: List<JsonObjectMessage>, onText: (String) -> Unit) =
-        streamingReply(key, settings, messages, onText, RequestPlan.foodEditorSystem(), editorTools)
+    suspend fun foodReply(key: String, route: Route, messages: List<JsonObjectMessage>, onText: (String) -> Unit) =
+        streamingReply(key, route, messages, onText, RequestPlan.foodEditorSystem(), editorTools)
 
-    /** Spec 14: a short chat title from the summary model, low effort, no tools. */
-    suspend fun title(key: String, settings: Settings, transcript: String): ClaudeReply = withContext(Dispatchers.IO) {
+    /** Spec 14, MR-06: a short chat title on the fast tier, low effort, no tools. */
+    suspend fun title(key: String, route: Route, transcript: String): ClaudeReply = withContext(Dispatchers.IO) {
         val params = MessageCreateParams.builder()
-            .model(settings.summaryModel)
+            .model(route.model)
             .maxTokens(1024)
             .system(ChatTitle.instructions)
             .addUserMessage(transcript)
-            .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of("low")).build())
+            .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
             .build()
         val client = connect(key)
         try {
@@ -106,12 +111,12 @@ class ClaudeService internal constructor(
     }
 
     private suspend fun streamingReply(
-        key: String, settings: Settings, messages: List<JsonObjectMessage>, onText: (String) -> Unit,
+        key: String, route: Route, messages: List<JsonObjectMessage>, onText: (String) -> Unit,
         system: JsonArray, tools: List<BetaToolUnion>,
     ): ClaudeReply =
         withContext(Dispatchers.IO) {
             val params = MessageCreateParams.builder()
-                .model(settings.chatModel)
+                .model(route.model)
                 .maxTokens(16000)
                 .tools(tools)
                 .toolChoice(BetaToolChoiceAuto.builder().disableParallelToolUse(true).build())
@@ -122,7 +127,7 @@ class ClaudeService internal constructor(
                 .cacheControl(BetaCacheControlEphemeral.builder().build())
                 .addBeta("server-side-fallback-2026-07-01")
                 .fallbacks(BetaFallbacksParam.ofDefault())
-                .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(settings.effort)).build())
+                .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
                 .build()
             val client = connect(key)
             try {

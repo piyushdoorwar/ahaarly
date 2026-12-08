@@ -575,8 +575,10 @@ function selectDate(date) {
   if (ui.page === "day") selectChat(state.chats.find(c => c.date === date) || newChat(date));
   else close(true);
 }
-function addUsage(feature) {
-  state.calls.unshift({ id: nextId(), feature, input: 832, output: 247, write: 120, read: state.calls.length ? 512 : 0, date: V.today, time: "14:" + String(20 + state.calls.length % 35), model: state.settings.model });
+function addUsage(feature, photos = false) {
+  // MR-03: photo turns use the deep tier, everything else the fast tier.
+  const model = photos ? "Claude Sonnet 5.5" : "Claude Haiku 5.5";
+  state.calls.unshift({ id: nextId(), feature, input: 832, output: 247, write: 120, read: state.calls.length ? 512 : 0, date: V.today, time: "14:" + String(20 + state.calls.length % 35), model });
 }
 function simulate(operation, complete, scope = null) {
   if (ui.busy) return;
@@ -603,7 +605,7 @@ function reply(chat, message) {
     const result = responseTo(message.text, message.photos || (message.photo ? [message.photo] : []), chat, state);
     chat.messages.push({ role: "assistant", date: V.today, ...result });
     delete chat.pending;
-    addUsage("Chat");
+    addUsage("Chat", (message.photos || []).length > 0 || Boolean(message.photo));
   }, chat);
 }
 function replyFood(message) {
@@ -728,7 +730,7 @@ function leaveFoodDraft() {
 }
 function snapshot() {
   const { chats, foodLog, foods, drinks, profile, calls, bottleCapacity } = state;
-  const preferences = Object.fromEntries(["model", "summary", "effort", "retention"].map(key => [key, state.settings[key]]));
+  const preferences = Object.fromEntries(["retention"].map(key => [key, state.settings[key]]));
   return { version: 1, chats, foodLog, foods, drinks, profile, calls, bottleCapacity, preferences };
 }
 function prepareRestore(copy) {
@@ -1133,7 +1135,7 @@ function dispatch(action) {
     case "restore":
       if (ui.restore) {
         for (const key of ["chats", "foodLog", "foods", "drinks", "profile", "calls"]) state[key] = structuredClone(ui.restore[key] ?? state[key]);
-        for (const key of ["model", "summary", "effort", "retention"]) {
+        for (const key of ["retention"]) {
           if (typeof ui.restore.preferences?.[key] === "string") state.settings[key] = ui.restore.preferences[key];
         }
         const ids = [state.chats, state.foodLog, state.foods, state.drinks, state.calls, state.driveFiles].flat().map(row => row.id);

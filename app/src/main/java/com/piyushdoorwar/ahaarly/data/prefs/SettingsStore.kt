@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.prefs
 
+import com.piyushdoorwar.ahaarly.core.chat.ClaudeModel
+
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -28,15 +30,9 @@ import kotlinx.serialization.json.Json
 
 private val Context.settingsStore by preferencesDataStore("settings")
 
-@Serializable
-data class ClaudeModel(val id: String, val name: String)
-
 data class Settings(
     val models: List<ClaudeModel>,
     val fetchedAt: Long?,
-    val chatSelection: String?,
-    val summarySelection: String?,
-    val effort: String,
     val photoDays: Int,
     val aboutMe: AboutMe = AboutMe(),
     val sharedKinds: Set<HealthKind> = emptySet(),
@@ -52,22 +48,9 @@ data class Settings(
     val profileSyncVersion: String? = null,
     val diagnosticsEnabled: Boolean = true,
 ) {
-    val chatModel get() = resolve(chatSelection, "sonnet", "claude-sonnet-5-5")
-    val summaryModel get() = resolve(summarySelection, "haiku", "claude-haiku-5-5")
-
-    fun missing(selection: String?): Boolean =
-        selection != null && fetchedAt != null && models.none { it.id == selection }
-
-    private fun resolve(selection: String?, family: String, fallback: String): String =
-        selection?.takeUnless(::missing)
-            ?: models.firstOrNull { it.id.startsWith("claude-$family-") }?.id
-            ?: fallback
 }
 
 class SettingsStore(private val context: Context) {
-    private val chat = stringPreferencesKey("chat_model")
-    private val summary = stringPreferencesKey("summary_model")
-    private val effort = stringPreferencesKey("chat_effort")
     private val photoDays = intPreferencesKey("photo_retention_days")
     private val models = stringPreferencesKey("models")
     private val fetchedAt = longPreferencesKey("models_fetched_at")
@@ -97,9 +80,6 @@ class SettingsStore(private val context: Context) {
         Settings(
             models = it[models]?.let { saved -> Json.decodeFromString<List<ClaudeModel>>(saved) }.orEmpty(),
             fetchedAt = it[fetchedAt],
-            chatSelection = it[chat],
-            summarySelection = it[summary],
-            effort = it[effort] ?: "medium",
             photoDays = it[photoDays] ?: 30,
             aboutMe = it[aboutMe]?.let { saved -> runCatching { Json.decodeFromString<AboutMe>(saved) }.getOrNull() } ?: AboutMe(),
             sharedKinds = it[shared].orEmpty().mapNotNull(HealthKind::of).toSet(),
@@ -129,12 +109,6 @@ class SettingsStore(private val context: Context) {
         it.remove(fetchedAt)
     }
 
-    suspend fun selectModel(id: String?, forSummary: Boolean) = context.settingsStore.edit {
-        val pref = if (forSummary) summary else chat
-        if (id == null) it.remove(pref) else it[pref] = id
-    }
-
-    suspend fun setEffort(value: String) = context.settingsStore.edit { it[effort] = value }
     suspend fun setPhotoDays(value: Int) = context.settingsStore.edit { it[photoDays] = value }
     suspend fun setOlderHistory(on: Boolean) = context.settingsStore.edit { it[history] = on }
     suspend fun markNutritionPromptSeen() = context.settingsStore.edit {
@@ -186,9 +160,7 @@ class SettingsStore(private val context: Context) {
 
     internal suspend fun restoreBackup(value: BackupPreferences, profile: BackupProfile, photo: String?) =
         context.settingsStore.edit {
-            if (value.model == null) it.remove(chat) else it[chat] = value.model
-            if (value.summaryModel == null) it.remove(summary) else it[summary] = value.summaryModel
-            it[effort] = value.effort
+            // BK-22, ST-06: model and effort from older backups are ignored.
             it[photoDays] = value.photoDays
             it[profileName] = profile.name
             it[aboutMe] = Json.encodeToString(profile.about_me)

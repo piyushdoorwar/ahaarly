@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
+import com.piyushdoorwar.ahaarly.core.chat.ModelTier
+
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -120,7 +123,7 @@ internal fun SettingsScreen(
                 }
             }
         }
-        item { SettingsRow("AI setup", onClick = onAiSetup, detail = "API key, models, and effort") }
+        item { SettingsRow("AI setup", onClick = onAiSetup, detail = "API key") }
         item { SettingsRow("Health Connect", onClick = onHealthConnect, detail = "Permissions, sync, and sharing") }
         item { SettingsRow("Backup", onClick = onBackup, detail = "Export or restore a local backup file") }
         item { SettingsRow("Usage", onClick = onUsage) }
@@ -318,26 +321,20 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         val value = settings
         if (suffix != null && value != null) {
             item {
-                SettingsSection("Chat preferences", action = {
+                SettingsSection("Models", action = {
                     if (key.busy) {
                         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                         }
                     } else HeaderIcon(R.drawable.ic_refresh, "Refresh models", Modifier, tint = colors.muted, onClick = vm::testKey)
                 }) {
-                    val options = listOf(null to "Automatic") + value.models.map { it.id to it.name }
-                    val chatName = value.models.find { it.id == value.chatModel }?.name ?: value.chatModel
-                    val summaryName = value.models.find { it.id == value.summaryModel }?.name ?: value.summaryModel
-                    Choice("Chat model", chatName, options, enabled = !key.busy) { vm.selectModel(it, false) }
-                    if (value.missing(value.chatSelection)) {
-                        Text("The saved chat model is unavailable. Using $chatName.", color = colors.warning)
+                    // ST-06, MR-02: shown for transparency; the app routes each message itself.
+                    fun name(tier: ModelTier) = ModelRouting.model(value.models, tier).let { id ->
+                        value.models.find { it.id == id }?.name ?: id
                     }
-                    Choice("Summary model", summaryName, options, enabled = !key.busy) { vm.selectModel(it, true) }
-                    if (value.missing(value.summarySelection)) {
-                        Text("The saved summary model is unavailable. Using $summaryName.", color = colors.warning)
-                    }
-                    val efforts = listOf("low" to "Low", "medium" to "Medium", "high" to "High")
-                    Choice("Chat effort", efforts.first { it.first == value.effort }.second, efforts) { it?.let(vm::setEffort) }
+                    Text("Ahaarly picks the model for each message.", style = MaterialTheme.typography.bodyMedium)
+                    Text("Typed messages: ${name(ModelTier.FAST)}", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                    Text("Messages with photos: ${name(ModelTier.DEEP)}", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

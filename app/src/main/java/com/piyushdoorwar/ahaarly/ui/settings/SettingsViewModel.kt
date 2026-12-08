@@ -87,7 +87,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         return try {
             val models = container.claude.models(saved)
             container.settings.cacheModels(models)
-            state.copy(message = "Key accepted. ${models.size} models available.")
+            state.copy(message = "Key accepted.")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -101,14 +101,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         _key.value = removed.copy(busy = true)
         container.settings.clearModels()
         removed.copy(message = "Key removed")
-    }
-
-    fun selectModel(id: String?, summary: Boolean) {
-        viewModelScope.launch { container.settings.selectModel(id, summary) }
-    }
-
-    fun setEffort(effort: String) {
-        viewModelScope.launch { container.settings.setEffort(effort) }
     }
 
     fun profilePhoto(filename: String) = container.photos.profilePhoto(filename)

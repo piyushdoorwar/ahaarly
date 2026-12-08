@@ -99,6 +99,8 @@ data class UsageRow(
     val cache_read_tokens: Long,
     val stop_reason: String?,
     val request_id: String?,
+    /** MR-08: routing reason (`text`, `photo`, `escalation`, `title`); null on older rows. */
+    val route: String? = null,
 )
 
 @Entity(tableName = "backup_restore")
@@ -218,7 +220,7 @@ interface DayDao {
 }
 
 @Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
-    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 4)
+    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 5)
 abstract class AhaarlyDatabase : RoomDatabase() {
     abstract fun dayDao(): DayDao
     abstract fun drinkDao(): DrinkDao

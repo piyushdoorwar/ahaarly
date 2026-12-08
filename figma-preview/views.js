@@ -390,7 +390,7 @@ const Ahaarly = (() => {
       }
       case "settings": return screen("Settings", [
         node("account", { name: demo.name, email: demo.email }, [button("Sign out", open("signOut"), "danger")]),
-        link("AI setup", "API key, models, and effort", go("ai")), link("Health Connect", "Permissions, sync, and sharing", go("health")),
+        link("AI setup", "API key", go("ai")), link("Health Connect", "Permissions, sync, and sharing", go("health")),
         link("Backup", "Export or restore a local backup file", go("backup")), link("Usage", "", go("usage")), link("Privacy Policy", "", go("privacy")),
         section("Photos", node("settingSelect", { label: "Keep photos", key: "retention", value: sx.retention, options: choices.retention[1] })),
         section("Privacy", toggle("Diagnostics and usage", sx.diagnosticsEnabled ?? true, ["toggle", "diagnosticsEnabled"],
@@ -411,8 +411,8 @@ const Ahaarly = (() => {
           row("", button(ui.busy?.operation === "keyTest" ? "Testing…" : "Test key", ui.busy ? null : ["testKey"], "text"),
             button("Remove key", open("removeKey"), "danger"))) : col(t("Connect Claude to send meal descriptions and photos.", "bodyMedium", "muted"),
           field("API key", "apiKey", ui.fields.apiKey || "", "password"), row("", button("Save key", ["saveKey"]), button("Use demo key", ["demoKey"], "text")))),
-        section("Models", link("Chat model", "", open("choices", { key: "model" }), sx.model), link("Summary model", "", open("choices", { key: "summary" }), sx.summary),
-          link("Chat effort", "", open("choices", { key: "effort" }), sx.effort))
+        sx.key && section("Models", t("Ahaarly picks the model for each message.", "bodyMedium"),
+          t("Typed messages: Claude Haiku 5.5", "bodyMedium", "muted"), t("Messages with photos: Claude Sonnet 5.5", "bodyMedium", "muted"))
       ], opts);
       case "health": return screen("Health Connect", [
         section("Nutrition permissions", t(sx.nutrition ? "Ahaarly can save and read nutrition records." : "Nutrition read and write access is off.", "bodyMedium", "muted"),
@@ -461,10 +461,7 @@ const Ahaarly = (() => {
   }
 
   const choices = {
-    retention: ["Keep photos", ["7 days", "30 days", "90 days", "Keep forever"]],
-    model: ["Chat model", ["Claude Sonnet 4.6", "Claude Haiku 4.5", "Claude Opus 4.6"]],
-    summary: ["Summary model", ["Claude Haiku 4.5", "Claude Sonnet 4.6", "Claude Opus 4.6"]],
-    effort: ["Chat effort", ["Low", "Medium", "High"]]
+    retention: ["Keep photos", ["7 days", "30 days", "90 days", "Keep forever"]]
   };
   const healthLabels = { nutrition: "Nutrition access", otherNutrition: "Read nutrition from other apps", otherDrinks: "Read drinks from other apps", steps: "Read steps", syncDrinks: "Write hydration records", weight: "Read weight", height: "Read height", bodyFat: "Read body fat", shareSteps: "Read steps for Claude", activeCalories: "Read active calories", exercise: "Read exercise", history: "Read older history" };
   const cancel = () => button("Cancel", ["close"], "text");

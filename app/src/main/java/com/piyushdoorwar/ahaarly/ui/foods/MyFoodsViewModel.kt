@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -187,9 +188,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val requested = _session.value.turns
             val first = requested.indices.reversed().asSequence().filter { requested[it].user }.drop(12).firstOrNull() ?: 0
             val plan = withContext(Dispatchers.IO) { requested.drop(first).mapIndexed(::toRequest) }
+            // MR-03: a turn that adds photos goes to the deep tier.
+            val route = ModelRouting.chat(container.settings.values.first().models,
+                newPhotos = _session.value.turns.lastOrNull { it.user }?.photos?.isNotEmpty() == true)
             val reply = try {
                 val partial = StringBuilder()
-                container.claude.foodReply(key, container.settings.values.first(), plan) { chunk ->
+                container.claude.foodReply(key, route, plan) { chunk ->
                     val text = partial.append(chunk).toString()
                     update { state -> if (state.id == before.id) state.copy(action = state.action.copy(replyText = text)) else state }
                 }
@@ -204,7 +208,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             dao.insertUsage(UsageRow(created_at = System.currentTimeMillis(), purpose = "my_food", date = null,
                 model = reply.model, input_tokens = reply.inputTokens, output_tokens = reply.outputTokens,
                 cache_creation_tokens = reply.cacheWrite, cache_read_tokens = reply.cacheRead,
-                stop_reason = reply.stopReason, request_id = reply.requestId))
+                stop_reason = reply.stopReason, request_id = reply.requestId, route = route.reason.key))
             if (reply.stopReason !in setOf("end_turn", "tool_use")) {
                 update { it.copy(action = ChatAction(error = "Claude couldn't complete that reply. Try again.")) }
                 return@work

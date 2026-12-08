@@ -2,7 +2,7 @@ package com.piyushdoorwar.ahaarly.claude
 
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
 import com.anthropic.core.LogLevel
-import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ChatPayload
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -27,7 +27,7 @@ class ClaudeServiceTest {
             requests.add(exchange.requestHeaders.getFirst("anthropic-beta") to body)
             streamFixture()
         }) { service ->
-            val data = Settings(emptyList(), null, null, null, "medium", 30)
+            val data = ModelRouting.chat(emptyList(), newPhotos = false)
             val turns = listOf(
                 JsonObjectMessage("""{"role":"user","content":[{"type":"text","text":"An invented bowl"}]}"""),
                 JsonObjectMessage("""{"role":"assistant","content":[{"type":"thinking","thinking":"example","signature":"fixture"},{"type":"tool_use","id":"toolu_earlier","name":"propose_food_entries","input":{"items":[]}}]}"""),
@@ -60,7 +60,7 @@ class ClaudeServiceTest {
         withServer("/v1/messages", contentType = "text/event-stream", response = { _, _ ->
             streamFixture().substringBefore("event: message_stop")
         }) { service ->
-            val data = Settings(emptyList(), null, null, null, "medium", 30)
+            val data = ModelRouting.chat(emptyList(), newPhotos = false)
             val turns = listOf(JsonObjectMessage("""{"role":"user","content":"An invented meal"}"""))
             val error = runCatching { service.reply("fixture", data, turns) }.exceptionOrNull()
             assertTrue(error is InterruptedReply)
@@ -74,7 +74,7 @@ class ClaudeServiceTest {
             request.add(exchange.requestBody.bufferedReader().use { it.readText() })
             streamFixture("draft_my_food", input)
         }) { service ->
-            val data = Settings(emptyList(), null, null, null, "medium", 30)
+            val data = ModelRouting.chat(emptyList(), newPhotos = false)
             val result = service.foodReply("fixture", data, listOf(JsonObjectMessage("""{"role":"user","content":"An invented label"}"""))) {}
             val tool = Json.parseToJsonElement(requireNotNull(request.poll(5, TimeUnit.SECONDS))).jsonObject
                 .getValue("tools").jsonArray.single().jsonObject
@@ -90,7 +90,7 @@ class ClaudeServiceTest {
         withServer("/v1/messages", status = 400, response = { _, _ ->
             """{"type":"error","error":{"type":"invalid_request_error","message":"messages.0.content.1: invented problem"}}"""
         }) { service ->
-            val data = Settings(emptyList(), null, null, null, "medium", 30)
+            val data = ModelRouting.chat(emptyList(), newPhotos = false)
             val error = runCatching {
                 service.foodReply("fixture", data, listOf(JsonObjectMessage("""{"role":"user","content":"An invented label"}"""))) {}
             }.exceptionOrNull() as Exception
@@ -106,7 +106,7 @@ class ClaudeServiceTest {
                 "content":[{"type":"text","text":"Invented oat breakfast"}],"stop_reason":"end_turn","stop_sequence":null,
                 "usage":{"input_tokens":20,"output_tokens":5}}""".trimIndent()
         }) { service ->
-            val data = Settings(emptyList(), null, null, null, "high", 30)
+            val data = ModelRouting.title(emptyList())
             val reply = service.title("fixture", data, "User: an invented oat bowl")
             val body = Json.parseToJsonElement(requireNotNull(request.poll(5, TimeUnit.SECONDS))).jsonObject
             assertEquals("claude-haiku-5-5", body.getValue("model").jsonPrimitive.content)

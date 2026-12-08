@@ -83,8 +83,7 @@ internal class BackupRepository(
                     }
                     BackupSnapshot(backup.entries(), backup.conversations(), messages, day.foods(),
                         backup.actions(), backup.usage(), BackupProfile(preferences.profileName, preferences.aboutMe),
-                        BackupPreferences(preferences.chatSelection, preferences.summarySelection,
-                            preferences.effort, preferences.photoDays, preferences.dashboard), images, database.drinkDao().all())
+                        BackupPreferences(photoDays = preferences.photoDays, dashboard = preferences.dashboard), images, database.drinkDao().all())
                 }
                 val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
                 outputStream().buffered().use { BackupCodec.write(it, snapshot, OffsetDateTime.now().toString(), version, digest) }
@@ -186,7 +185,7 @@ internal class BackupRepository(
         val chats = data.conversations.map { it.id }.toSet()
         val messages = data.messages.map { it.id }.toSet()
         val chatPhotoPaths = data.messages.flatMap { it.imagePaths() }.toSet()
-        if (data.settings.effort !in setOf("low", "medium", "high") || data.settings.photoDays !in setOf(0, 7, 30, 90) ||
+        if (data.settings.photoDays !in setOf(0, 7, 30, 90) ||
             data.messages.any { it.chat_id !in chats } || data.actions.any { it.message_id !in messages } ||
             chatPhotoPaths.any { !isChatImagePath(it) }
         ) throw InvalidBackup("The backup contains inconsistent data.")

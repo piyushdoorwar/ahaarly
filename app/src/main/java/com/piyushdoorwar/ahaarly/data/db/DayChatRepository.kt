@@ -5,6 +5,8 @@ import com.piyushdoorwar.ahaarly.claude.ClaudeReply
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
+import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
+import com.piyushdoorwar.ahaarly.core.chat.Route
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
@@ -107,6 +109,8 @@ class DayChatRepository(
             library.sortedBy(FoodReference::id).joinToString("\n", transform = MyFoodMatcher::contextLine)
         } else "${library.size} saved foods, not listed here. Call search_my_foods to find one."
         val system = RequestPlan.system(profile = settings.aboutMe.promptText(), myFoods = savedContext, stableFoods = true)
+        // MR-03: photos in the new turn go to the deep tier; everything else to fast.
+        val route = ModelRouting.chat(settings.models, newPhotos = waiting.imagePaths().isNotEmpty())
         // LT-02: run read-only lookups in the same turn, up to the per-message limit.
         val extra = mutableListOf<JsonObjectMessage>()
         val hidden = mutableListOf<ChatMessage>()
@@ -114,8 +118,8 @@ class DayChatRepository(
         var used = 0
         var reply: ClaudeReply
         while (true) {
-            reply = claude.reply(key, settings, plan + extra, onText, system)
-            usages += reply.usage(day, System.currentTimeMillis())
+            reply = claude.reply(key, route, plan + extra, onText, system)
+            usages += reply.usage(day, System.currentTimeMillis(), route)
             val lookup = reply.blocks.map { it.jsonObject }.takeIf { reply.stopReason == "tool_use" }
                 ?.firstOrNull { it.field("type") == "tool_use" && it.field("name") in Lookups.names } ?: break
             if (used > Lookups.MAX_PER_MESSAGE) {
@@ -281,11 +285,12 @@ class DayChatRepository(
     suspend fun suggestTitle(chat: String, key: String, settings: Settings): String? {
         val messages = dao.messages(chat).mapNotNull { message -> message.text?.let { (message.role == "user") to it } }
         if (messages.isEmpty()) return null
-        val reply = claude.title(key, settings, ChatTitle.transcript(messages))
+        val route = ModelRouting.title(settings.models)
+        val reply = claude.title(key, route, ChatTitle.transcript(messages))
         dao.insertUsage(UsageRow(created_at = System.currentTimeMillis(), purpose = "title", date = null,
             model = reply.model, input_tokens = reply.inputTokens, output_tokens = reply.outputTokens,
             cache_creation_tokens = reply.cacheWrite, cache_read_tokens = reply.cacheRead,
-            stop_reason = reply.stopReason, request_id = reply.requestId))
+            stop_reason = reply.stopReason, request_id = reply.requestId, route = route.reason.key))
         val text = reply.blocks.map { it.jsonObject }.filter { it["type"]?.jsonPrimitive?.content == "text" }
             .joinToString(" ") { it["text"]?.jsonPrimitive?.content.orEmpty() }
         return ChatTitle.clean(text)
@@ -414,7 +419,8 @@ private fun JsonObject.field(key: String): String? = get(key)?.jsonPrimitive?.co
 internal fun JsonObject.isTool(name: String): Boolean = field("type") == "tool_use" && field("name") == name
 private fun JsonObject.isProposal(): Boolean = isTool(RequestPlan.PROPOSAL_TOOL)
 
-private fun ClaudeReply.usage(day: LocalDate, at: Long) = UsageRow(
+private fun ClaudeReply.usage(day: LocalDate, at: Long, route: Route) = UsageRow(
+    route = route.reason.key,
     created_at = at,
     purpose = "chat",
     date = day.toString(),
