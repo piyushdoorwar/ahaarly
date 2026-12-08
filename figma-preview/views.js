@@ -418,7 +418,7 @@ const Ahaarly = (() => {
       case "settings": return screen("Settings", [
         node("account", { name: demo.name, email: demo.email }, [button("Sign out", open("signOut"), "danger")]),
         link("AI setup", "API key", go("ai")), link("Health Connect", "Permissions, sync, and sharing", go("health")),
-        link("Backup", "Export or restore a local backup file", go("backup")), link("Usage", "", go("usage")), link("Privacy Policy", "", go("privacy")),
+        link("Backup", "Google Drive and backup file", go("backup")), link("Usage", "", go("usage")), link("Privacy Policy", "", go("privacy")),
         section("Photos", node("settingSelect", { label: "Keep photos", key: "retention", value: sx.retention, options: choices.retention[1] })),
         section("Privacy", toggle("Diagnostics and usage", sx.diagnosticsEnabled ?? true, ["toggle", "diagnosticsEnabled"],
           "Send anonymous feature usage counts and crash reports to Ahaarly. Never includes food logs, chats, photos, or API keys.")),
@@ -458,13 +458,17 @@ const Ahaarly = (() => {
           section("About me", t("Claude sees this in every food chat to tailor estimates and suggestions. Everything is optional.", "bodyMedium", "muted"), fields.slice(1, -1)),
           fields.at(-1), button("Save", ["saveProfile"], "primary", true)], opts);
       }
+      // Backup: Drive is the everyday path; restore, delete and file export sit one tap away.
       case "backup": return screen("Backup", [
-        t("Back up chats, saved foods, entries, and profile to a JSON file. Your API key stays on this device.", "bodyMedium", "muted"),
-        button("Export backup", ["exportBackup"], "primary", true), button("Import backup", open("importBackup"), "secondary", true),
-        section("Google Drive", s.drive ? [t(demo.email), t(s.driveFiles.length ? "Last backup " + s.driveFiles[0].label : "No backups yet", "bodyMedium", "muted"),
-          button(ui.busy?.operation === "drive" ? "Backing up…" : "Back up now", ui.busy ? null : ["backupDrive"]), button("Restore from Drive", open("driveList"), "secondary"), button("Disconnect", ["disconnectDrive"], "text"),
-          button("Delete backups from Drive", open("deleteDrive"), "danger")] : [t("Keep up to five backups in hidden storage in your Google account. Restore them here.", "bodyMedium", "muted"),
-          button("Connect Google Drive", open("driveAuth"), "secondary", true)])
+        section("Google Drive", s.drive ? [
+          link(demo.email, "Connected", open("driveAccount"), "", "check"),
+          t(s.driveFiles.length ? "Last backup " + s.driveFiles[0].label.replace("Ahaarly backup · ", "") : "No backups yet", "bodyMedium", "muted"),
+          button(ui.busy?.operation === "drive" ? "Backing up…" : "Back up now", ui.busy ? null : ["backupDrive"], "primary", true),
+          button("More options", open("driveMore"), "text")
+        ] : [t("Keep up to five backups in hidden storage in your Google account. Restore them here.", "bodyMedium", "muted"),
+          button("Connect Google Drive", open("driveAuth"), "primary", true)]),
+        section("Backup file", t("Save or restore a copy of your data as a file on this phone.", "bodyMedium", "muted"),
+          link("Export or import", "", open("backupFile")))
       ], opts);
       case "usage": {
         const usagePeriod = ui.usagePeriod || "Today";
@@ -710,6 +714,15 @@ const Ahaarly = (() => {
       }
       case "signOut": return confirm("Sign out of Ahaarly?", "Your food log, chats, and saved foods stay on this phone. Sign in with Google again anytime to continue.", "Sign out", ["signOut"], "danger");
       case "driveAuth": return confirm("Connect Google Drive", "Allow Ahaarly to store its backups in Google Drive for " + demo.email + "?", ui.busy?.operation === "drive" ? "Connecting…" : "Allow", ui.busy ? null : ["connectDrive"]);
+      case "driveAccount": return confirm("Disconnect Google Drive?",
+        "Automatic backups stop for " + demo.email + ". Backups already in Drive stay there until you delete them.",
+        "Disconnect", ["disconnectDrive"], "danger");
+      case "driveMore": return modal("Google Drive", [
+        link("Restore from Drive", "Replace this phone's data with a Drive backup", open("driveList", {}, true)),
+        link("Delete backups from Drive", "Remove Ahaarly's copies from your Drive", open("deleteDrive", {}, true))], "sheet");
+      case "backupFile": return modal("Backup file", [
+        t("Chats, saved foods, entries, and profile in one JSON file. Your API key stays on this device.", "bodyMedium", "muted"),
+        button("Export backup", ["exportBackup"], "primary", true), button("Import backup", open("importBackup", {}, true), "secondary", true)], "sheet");
       case "importBackup": return modal("Import backup", [field("Backup file", "backupFile", "", "file"), button("Use sample backup", ["sampleBackup"]), cancel()]);
       case "driveList": return modal("Restore from Drive", [ui.mode === "offline" ? t("Couldn't read backups from Drive. Try again.") : s.driveFiles.length ? s.driveFiles.map(f => link(f.label, f.size, ["prepareRestore", f.id])) : t("No Ahaarly backups found for this Google account."), cancel()]);
       case "restore": return confirm("Replace local data?", (ui.restoreCount || "3 chats · 3 saved foods · 3 food entries") + "\nThis replaces the data currently on this device with the contents of the backup.", "Replace and restore", ["restore"], "danger");

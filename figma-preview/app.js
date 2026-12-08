@@ -1149,7 +1149,7 @@ function dispatch(action) {
         notify(online ? "Google Drive connected" : "Couldn't connect to Google Drive. Try again.");
       });
       break;
-    case "disconnectDrive": state.drive = false; notify("Google Drive disconnected"); break;
+    case "disconnectDrive": state.drive = false; close(true); notify("Google Drive disconnected"); break;
     case "backupDrive":
       simulate("drive", online => {
         if (!online) { notify("Couldn't save the backup to Drive. Try again."); return; }
