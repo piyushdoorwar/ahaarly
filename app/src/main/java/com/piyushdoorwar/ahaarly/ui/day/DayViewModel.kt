@@ -33,7 +33,10 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.UUID
+import com.piyushdoorwar.ahaarly.data.prefs.DraftStore
+import com.piyushdoorwar.ahaarly.data.prefs.SavedDraft
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,6 +104,31 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     val foods = foodRepository.foods
     private val _drafts = MutableStateFlow<Map<String, ChatDraft>>(emptyMap())
     val drafts = _drafts.asStateFlow()
+    private val draftStore = DraftStore(app.filesDir)
+    private val draftWrites = Dispatchers.IO.limitedParallelism(1)
+
+    init {
+        // DC-17: bring back unsent drafts, then drop staged photos no draft refers to.
+        viewModelScope.launch(draftWrites) {
+            val saved = draftStore.load().mapValues { (_, draft) ->
+                ChatDraft(draft.text, draft.photos.map(photos::draftPhoto).filter(File::isFile), draft.dictated)
+            }
+            _drafts.value = saved + _drafts.value
+            photos.pruneDraftPhotos(_drafts.value.values.flatMap { it.photos }.map(File::getName).toSet())
+        }
+    }
+
+    private fun setDrafts(value: Map<String, ChatDraft>) {
+        _drafts.value = value
+        val snapshot = value.mapValues { (_, draft) -> SavedDraft(draft.text, draft.photos.map(File::getName), draft.dictated) }
+        viewModelScope.launch(draftWrites) {
+            try {
+                draftStore.save(snapshot)
+            } catch (_: Exception) {
+                // The draft stays in memory; the next change tries to save again.
+            }
+        }
+    }
     private val _action = MutableStateFlow(ChatAction())
     val action = _action.asStateFlow()
     private var foreground = false
@@ -150,7 +178,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun resetAfterRestore() {
         _drafts.value.values.flatMap(ChatDraft::photos).forEach(File::delete)
-        _drafts.value = emptyMap()
+        setDrafts(emptyMap())
         openToday()
     }
 
@@ -330,7 +358,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     else -> "text_only"
                 }
                 container.telemetry.recordFeature("chat_message_sent", "day_chat", detail = inputMode)
-                if (choice == null) _drafts.value = _drafts.value - chat.id
+                if (choice == null) setDrafts(_drafts.value - chat.id)
             }
             val settings = container.settings.values.first()
             val error = try {
@@ -508,7 +536,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     private fun updateDraft(id: String, change: (ChatDraft) -> ChatDraft) {
-        _drafts.value += id to change(_drafts.value[id] ?: ChatDraft())
+        setDrafts(_drafts.value + (id to change(_drafts.value[id] ?: ChatDraft())))
     }
 
     private fun actualToday(): LocalDate = DayBoundary.dayOf(Instant.now(), ZoneId.systemDefault())

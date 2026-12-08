@@ -22,14 +22,22 @@ data class CameraTarget(val file: File, val uri: Uri)
 
 class PhotoStore(private val context: Context) {
     private val images = File(context.filesDir, "images")
-    private val drafts = File(context.cacheDir, "draft-photos")
+    // DC-17: staged draft photos live in app files so a saved draft keeps them after the app is ended.
+    private val drafts = File(context.filesDir, "draft-photos")
     private val cameraDir = File(context.cacheDir, "camera")
     private val profileDir = File(context.filesDir, "profile")
     private val retentionLock = Mutex()
-    // Staged attachments are in-memory drafts. A cold launch can clear orphaned staging files.
     init {
-        drafts.listFiles().orEmpty().forEach(File::delete)
+        File(context.cacheDir, "draft-photos").deleteRecursively()
         cameraDir.listFiles().orEmpty().forEach(File::delete)
+    }
+
+    /** DC-17: a staged photo by file name, as kept in a saved draft. */
+    fun draftPhoto(name: String): File = File(drafts, name)
+
+    /** DC-17: removes staged photos that no saved draft refers to. */
+    fun pruneDraftPhotos(keep: Set<String>) {
+        drafts.listFiles().orEmpty().filter { it.name !in keep }.forEach(File::delete)
     }
 
     fun cameraTarget(): CameraTarget {
