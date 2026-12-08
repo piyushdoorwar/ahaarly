@@ -14,6 +14,14 @@ Status: Approved
 - RL-03 Gradle wrapper validation, public guard (`--history`), `assembleDebug`,
   `testDebugUnitTest`, `lintDebug`. Upload the debug APK as an artifact (14 days).
   Run the backend, telemetry Worker, and website checks in the same CI run (PB-05, OB-01).
+- RL-03a The public guard runs on every push and pull request. The Android job runs only
+  when Android sources or build files change; the backend and website job only when
+  `backend/`, `site/`, `telemetry/` or the CI scripts change. A change limited to `spec/`,
+  Markdown files, `figma-preview/`, the Git hooks, or repository templates runs neither.
+  Any path the rules do not know runs both, and so does a push whose previous commit is
+  unknown (a new branch). *(test: changed-area rules)*
+- RL-03b Every release stage that deploys to AWS runs in the GitHub `production`
+  environment, so the repository records each release as a production deployment.
 
 ## Release (`release.yml`, manual dispatch from `main`)
 
