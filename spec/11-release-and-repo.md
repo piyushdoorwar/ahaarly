@@ -27,8 +27,9 @@ Status: Approved
 - RL-05a Tags are `vMAJOR.MINOR.PATCH` only; any other tag fails the workflow. Tags are cut
   from `main` after CI is green, pushed, and supplied as the workflow input. All builds
   and publication files come from the tagged commit. After the Android and backend
-  builds pass, publish Android assets, migrate PostgreSQL, deploy the API, publish the
-  website and updater, and verify the live release in the same workflow (PB-07, PB-09).
+  builds pass, publish Android assets and migrate PostgreSQL in parallel. Prepare
+  the website and updater as soon as the APK is published, then switch them live
+  after the API is ready. Verify the live release in the same workflow (PB-07, PB-09).
 - RL-06 Without the secrets (forks), the release job fails early with a clear message.
 - RL-07 README documents creating the keystore and adding the four secrets, and backing the
   keystore up offline (losing it means uninstalling to upgrade).
