@@ -32,6 +32,7 @@ let ui = initialUi();
 let serviceTimer;
 let toastTimer;
 let lastFocus;
+let suppressChatClick = false;
 
 function el(tag, classes = "", text) {
   const node = document.createElement(tag);
@@ -55,12 +56,16 @@ function act(classes, label, action, children = [label]) {
   button.type = "button";
   if (label) button.setAttribute("aria-label", label);
   add(button, children);
-  if (action) button.addEventListener("click", () => dispatch(action));
+  if (action) button.addEventListener("click", typeof action === "function" ? action : () => dispatch(action));
   else button.disabled = true;
   return button;
 }
 function fieldControl(d) {
   const label = el("label", d.outlined ? "field outlined-field" : "field");
+  if (d.picker) {
+    label.classList.add("pick-file");
+    label.append(labelIcon("photos"));
+  }
   const caption = el("span", "", d.label);
   if (!d.outlined) label.append(caption);
   const input = el(d.input === "textarea" ? "textarea" : d.input === "select" ? "select" : "input");
@@ -79,17 +84,74 @@ function fieldControl(d) {
     }
   }
   if (d.input !== "file") input.value = d.value ?? "";
-  if (d.input === "file") input.addEventListener("change", () => { if (input.files.length) readFiles(d.key, Array.from(input.files)); });
+  if (d.readOnly) input.readOnly = true;
+  else if (d.input === "file") input.addEventListener("change", () => { if (input.files.length) readFiles(d.key, Array.from(input.files)); });
   else input.addEventListener("input", () => {
     if (ui.modal) ui.modal.draft[d.key] = input.value;
     else if (d.key === "query") ui.query = input.value;
     else ui.fields[d.key] = input.value;
     if (d.input === "search") refreshFilter(d.key);
     if (ui.modal?.id === "editItem" && d.key === "amount") refreshScaledNutrients();
+    if (ui.modal?.id === "foodEditor") refreshFoodChanges();
   });
   label.append(input);
   if (d.outlined) label.append(caption);
-  return label;
+  return d.trailing ? add(el("div", "field-with-action"), [label, block(d.trailing)]) : label;
+}
+function chatOptions(button, id, point) {
+  if (!button.isConnected || ui.modal?.id !== "menu") return;
+  const anchor = button.getBoundingClientRect();
+  const bounds = app.getBoundingClientRect();
+  const position = {
+    x: (point?.x ?? anchor.right - 144) - bounds.left,
+    y: (point?.y ?? anchor.bottom) - bounds.top
+  };
+  dispatch(["openChatOptions", { id, position }]);
+}
+function chatHistoryItem(d) {
+  const badge = add(el("span", "history-badge" + (d.dayOfMonth ? " calendar-badge" : "")), [
+    labelIcon(d.dayOfMonth ? "calendar" : "chat"), d.dayOfMonth && el("span", "calendar-day", d.dayOfMonth)
+  ]);
+  badge.setAttribute("aria-hidden", "true");
+  const button = act("link-row history-link", d.label + ", " + d.detail, d.action, [
+    badge,
+    add(el("span", "copy"), [el("strong", "", d.label), el("small", "", d.detail)])
+  ]);
+  if (d.selected) button.setAttribute("aria-current", "true");
+  let start;
+  let timer;
+  const cancelPress = () => { clearTimeout(timer); start = null; };
+  button.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || !["touch", "pen"].includes(event.pointerType)) return;
+    start = { x: event.clientX, y: event.clientY };
+    timer = setTimeout(() => {
+      if (!button.isConnected) return;
+      suppressChatClick = true;
+      chatOptions(button, d.id, start);
+    }, 500);
+  });
+  button.addEventListener("pointermove", event => {
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) cancelPress();
+  });
+  for (const event of ["pointerup", "pointercancel"]) button.addEventListener(event, cancelPress);
+  button.addEventListener("contextmenu", event => {
+    event.preventDefault();
+    if (start) suppressChatClick = true;
+    cancelPress();
+    chatOptions(button, d.id, { x: event.clientX, y: event.clientY });
+  });
+  button.addEventListener("keydown", event => {
+    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+    event.preventDefault();
+    chatOptions(button, d.id);
+  });
+  const dots = el("span", "chat-more-icon");
+  dots.setAttribute("aria-hidden", "true");
+  const more = act("icon-button chat-more", "Options for " + d.label, () => chatOptions(more, d.id), [dots]);
+  more.setAttribute("aria-haspopup", "dialog");
+  const row = add(el("div", "chat-history-item"), [button, more]);
+  row.dataset.chatId = d.id;
+  return row;
 }
 function block(d) {
   const children = () => d.children.map(block);
@@ -127,19 +189,12 @@ function block(d) {
       chip.setAttribute("aria-pressed", Boolean(d.selected));
       return chip;
     }
-    case "icon": return act("icon-button", d.label, d.action, [labelIcon(d.name)]);
-    case "history": {
-      const badge = add(el("span", "history-badge" + (d.dayOfMonth ? " calendar-badge" : "")), [
-        labelIcon(d.dayOfMonth ? "calendar" : "chat"), d.dayOfMonth && el("span", "calendar-day", d.dayOfMonth)
-      ]);
-      badge.setAttribute("aria-hidden", "true");
-      const button = act("link-row history-link", d.label + ", " + d.detail, d.action, [
-        badge,
-        add(el("span", "copy"), [el("strong", "", d.label), el("small", "", d.detail)])
-      ]);
-      if (d.selected) button.setAttribute("aria-current", "true");
+    case "icon": {
+      const button = act("icon-button", d.label, d.action, [labelIcon(d.name)]);
+      if (d.tooltip) button.dataset.tooltip = d.label;
       return button;
     }
+    case "history": return chatHistoryItem(d);
     case "profileLink": return act("link-row", "Open Profile", d.action, [block({ type: "avatar", name: d.name, photo: d.photo }), d.label]);
     case "link": return act("link-row", d.label, d.action, [
       d.name && labelIcon(d.name),
@@ -248,6 +303,26 @@ function block(d) {
       }));
     }
     case "facts": return add(el("section", "facts"), children());
+    case "foodChanges": {
+      const comparison = el("section", "food-changes");
+      comparison.dataset.foodChanges = "";
+      comparison.hidden = !d.changes.length;
+      if (comparison.hidden) return comparison;
+      return add(comparison, [
+        el("h2", "t title", "Changes to saved food"),
+        add(el("dl", "food-change-list"), d.changes.map(({ label, before, after }) => add(el("div", "food-change"), [
+          el("dt", "", label),
+          add(el("dd"), [
+            before && [el("span", "food-change-sr", "Saved value: "), el("del", "", before)],
+            before && after && el("span", "food-change-arrow", "→"),
+            before && !after && el("span", "food-change-status", "Removed"),
+            !before && after && el("span", "food-change-status", "Added"),
+            after && [before && el("span", "food-change-sr", "Proposed value: "), el("strong", "", after)]
+          ])
+        ]))),
+        d.checkServing && el("p", "t bodyMedium muted", "Check the nutrient amounts for the new serving size.")
+      ]);
+    }
     case "dateNav": return add(el("div", "row between nowrap"), [
       act("icon-button", "Previous day", ["shiftDay", -1], [labelIcon("previous")]),
       add(el("div", "date-label"), [act("button text", d.label, ["open", "date"], [el("strong", "title", d.label), el("span", "label muted", d.detail !== d.label ? " · " + d.detail : "")])]),
@@ -279,7 +354,22 @@ function block(d) {
     }
     case "review": return reviewTable(d);
     case "composer": return composer(d);
-    case "scanner": return add(el("div", "scanner"), [labelIcon("barcode")]);
+    case "viewfinder": {
+      const frame = el("div", "viewfinder " + (d.photo ? "camera-viewfinder" : "barcode-viewfinder"));
+      if (d.photo) {
+        const photo = el("img");
+        photo.src = d.photo;
+        photo.alt = "Sample meal in the camera viewfinder";
+        frame.append(photo);
+      } else add(frame, [add(el("div", "barcode-guide"), [labelIcon("barcode")])]);
+      return add(frame, [el("span", "viewfinder-label", d.photo ? "Sample camera" : "Sample scanner")]);
+    }
+    case "samplePhotoChoice": {
+      const photo = el("img");
+      photo.src = d.photo;
+      photo.alt = "";
+      return act("sample-photo-choice", "Use sample photo", d.action, [photo, el("span", "", "Use sample photo")]);
+    }
     default: return el("div");
   }
 }
@@ -317,10 +407,43 @@ function composer(d) {
       field, act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation"], [labelIcon("mic")]), send])
   ]);
 }
+function overlayLayer(overlay, id) {
+  const shade = el("div", "overlay " + overlay.kind);
+  const dialog = el("section", "dialog");
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-label", overlay.title || (overlay.kind === "drawer" ? "Chat menu" : "Actions"));
+  dialog.tabIndex = -1;
+  if (overlay.kind === "context") {
+    dialog.style.setProperty("--menu-x", overlay.position.x + "px");
+    dialog.style.setProperty("--menu-y", overlay.position.y + "px");
+  } else if (overlay.kind !== "drawer") {
+    add(dialog, [add(el("header", "dialog-header"), [
+      overlay.title && el("h2", "", overlay.title),
+      overlay.kind !== "alert" && act("icon-button", "Close", ["close"], [labelIcon("close")])
+    ])]);
+  }
+  const body = add(el("div", "dialog-body"), overlay.children.map(block));
+  body.dataset.modal = id;
+  add(dialog, [body, overlay.footer && add(el("footer", "drawer-footer"), overlay.footer.map(block))]);
+  shade.append(dialog);
+  shade.addEventListener("click", event => { if (event.target === shade) dispatch(["close"]); });
+  return shade;
+}
+function activeDialog() {
+  return app.querySelector(".overlay:not([inert]) > .dialog");
+}
+function focusOverlay() {
+  const dialog = activeDialog();
+  if (ui.modal?.id === "chatOptions") dialog?.querySelector("button")?.focus();
+  else if (ui.modal?.id === "menu" && ui.chatActionId != null) {
+    const link = dialog?.querySelector('[data-chat-id="' + ui.chatActionId + '"] .history-link');
+    delete ui.chatActionId;
+    (link || dialog)?.focus({ preventScroll: true });
+  } else dialog?.focus();
+}
 function draw() {
   const oldBody = app.querySelector(".body");
-  const oldDialog = app.querySelector(".dialog-body");
-  const modalId = ui.modal?.id;
+  const dialogScroll = new Map(Array.from(app.querySelectorAll(".dialog-body"), body => [body.dataset.modal, body.scrollTop]));
   const screenKey = ui.page === "day" ? "day:" + state.dayChat
     : ui.page === "dashboard" ? "dashboard:" + ui.period : ui.page === "foodLog" ? "foodLog:" + state.date : ui.page;
   const unchanged = oldBody?.dataset.page === screenKey;
@@ -340,31 +463,23 @@ function draw() {
   body.dataset.page = screenKey;
   surface.append(body);
   if (view.footer) surface.append(add(el("footer", "app-footer"), view.footer.map(block)));
-  const overlay = V.overlay(state, ui);
-  if (overlay) {
-    const shade = el("div", "overlay " + overlay.kind);
-    const dialog = el("section", "dialog");
-    dialog.setAttribute("role", "dialog");
-    dialog.setAttribute("aria-modal", "true");
-    dialog.setAttribute("aria-label", overlay.title || (overlay.kind === "drawer" ? "Chat menu" : "Actions"));
-    dialog.tabIndex = -1;
-    const header = add(el("header", "dialog-header"), [el("h2", "", overlay.title), act("icon-button", "Close", ["close"], [labelIcon("close")])]);
-    add(dialog, [header, add(el("div", "dialog-body"), overlay.children.map(block)), overlay.footer && add(el("footer", "drawer-footer"), overlay.footer.map(block))]);
-    shade.append(dialog);
-    shade.addEventListener("click", event => { if (event.target === shade) dispatch(["close"]); });
+  const previous = ui.overlayHistory.at(-1);
+  if (previous?.id === "menu" && ["chatOptions", "rename"].includes(ui.modal?.id)) {
+    surface.append(overlayLayer(V.overlay(state, ui, previous), previous.id));
+  }
+  const topOverlay = V.overlay(state, ui);
+  if (topOverlay) {
     for (const child of surface.children) {
       child.inert = true;
       child.setAttribute("aria-hidden", "true");
     }
+    const shade = overlayLayer(topOverlay, ui.modal.id);
+    shade.firstElementChild.setAttribute("aria-modal", "true");
     surface.append(shade);
   }
   app.replaceChildren(surface);
   body.scrollTop = !unchanged && ui.page === "day" ? body.scrollHeight : scroll;
-  const dialogBody = app.querySelector(".dialog-body");
-  if (dialogBody) {
-    dialogBody.dataset.modal = modalId;
-    if (oldDialog?.dataset.modal === modalId) dialogBody.scrollTop = oldDialog.scrollTop;
-  }
+  for (const dialogBody of app.querySelectorAll(".dialog-body")) dialogBody.scrollTop = dialogScroll.get(dialogBody.dataset.modal) || 0;
   if (ui.jumpToMessage != null) {
     body.querySelector('[data-message="' + ui.jumpToMessage + '"]')?.scrollIntoView({ block: "start" });
     delete ui.jumpToMessage;
@@ -377,6 +492,12 @@ function refreshScaledNutrients() {
     const input = app.querySelector('.dialog input[name="' + descriptor.key + '"]');
     if (input) input.value = descriptor.value ?? "";
   }
+}
+function refreshFoodChanges() {
+  const comparison = app.querySelector(".dialog [data-food-changes]");
+  if (!comparison) return;
+  const updated = V.overlay(state, ui)?.children.find(node => node.type === "foodChanges");
+  if (updated) comparison.replaceWith(block(updated));
 }
 function refreshFilter(key) {
   const container = app.querySelector('[data-filter="' + key + '"]');
@@ -467,7 +588,7 @@ function simulate(operation, complete, scope = null) {
     persist();
     draw();
     if (operation === "chat" && (ui.page === "foodChat" || day() === scope)) scrollToLatest();
-    if (ui.modal) app.querySelector(".dialog")?.focus();
+    if (ui.modal) focusOverlay();
   }, 550);
 }
 function scrollToLatest() {
@@ -494,8 +615,12 @@ function replyFood(message) {
     const previous = ui.draft || (message.photos.length || /oats/i.test(text) ? V.product : {});
     const name = text.match(/^(?:add|save|create)\s+([^,.:]+)/i)?.[1];
     ui.draft = { ...previous, id: ui.data.id || previous.id, name: name || previous.name || text.split(/[,.]/)[0].slice(0, 72) };
-    const serving = text.match(/(\d+(?:\.\d+)?)\s*(g|ml|serving|bowl|piece)\b/i);
-    if (serving) { ui.draft.amount = Number(serving[1]); ui.draft.unit = serving[2]; }
+    const portion = /(\d+(?:\.\d+)?)\s*(g|grams?|ml|serving|bowl|piece)\b/i;
+    const serving = text.match(new RegExp("\\bto\\s+" + portion.source, "i")) || text.match(portion);
+    if (serving) {
+      ui.draft.amount = Number(serving[1]);
+      ui.draft.unit = /^gram/i.test(serving[2]) ? "g" : serving[2].toLowerCase();
+    }
     const labels = { kcal: "kcal|calories", p: "g protein", c: "g carbs?", f: "g fat", fiber: "g fib[er][er]" };
     for (const [key, label] of Object.entries(labels)) {
       const match = text.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s*(?:" + label + ")\\b", "i"));
@@ -581,9 +706,7 @@ function saveReview(source, index) {
   notify(count === 1 ? "Entry saved" : count + " entries saved");
 }
 function saveProduct(food) {
-  const code = canonicalBarcode(food.code);
-  const existing = food.id ? state.foods.find(f => f.id === food.id)
-    : code && state.foods.find(f => canonicalBarcode(f.code) === code);
+  const existing = V.savedFoodFor(state.foods, food);
   const { id, meal, time, date, synced, syncError, low, ...reference } = food;
   upsert(state.foods, { ...reference, id: existing?.id || id });
 }
@@ -630,7 +753,7 @@ function prepareRestore(copy) {
   ui.restoreCount = copy.chats.length + " chats · " + copy.foods.length + " saved foods · " + copy.foodLog.length + " food entries";
   open("restore", {}, true);
   draw();
-  app.querySelector(".dialog")?.focus();
+  focusOverlay();
 }
 async function imageData(file) {
   if (!file.type.startsWith("image/") || file.type === "image/svg+xml") throw new Error("Unsupported photo");
@@ -687,7 +810,8 @@ function lookup(input, data) {
     if (ui.modal !== lookupModal) return;
     if (!online) open("barcode", { ...data, code: input, problem: "Couldn't reach the barcode catalog." }, true);
     else if (code === canonicalBarcode(V.product.code)) {
-      const food = { ...V.product, code, id: data.savedId, catalog: true };
+      const linkedCode = data.linked && saved?.id === data.savedId ? saved.code : code;
+      const food = { ...V.product, code: linkedCode, id: data.savedId, catalog: true };
       if (data.origin === "foods") open("foodEditor", { barcode: true, catalog: true, food }, true);
       else open("packaged", { ...data, food }, true);
     } else open("barcode", { ...data, code: input, missing: true }, true);
@@ -710,7 +834,7 @@ function copyText(text, done = () => {}) {
   else notify("Clipboard unavailable in this preview");
 }
 function dispatch(action) {
-  const [id, a, b] = action;
+  const [id, a, b, replace] = action;
   const m = ui.modal || { data: {}, draft: {} };
   const data = m.data;
   const draft = m.draft;
@@ -718,7 +842,14 @@ function dispatch(action) {
   switch (id) {
     case "go": go(a, b); break;
     case "back": back(); break;
-    case "open": open(a, b); break;
+    case "open": open(a, b, replace); break;
+    case "openChatOptions":
+      ui.chatActionId = a.id;
+      open("chatOptions", a);
+      break;
+    case "renameFromMenu":
+      open("rename", { id: a }, true);
+      break;
     case "close": close(); break;
     case "signIn":
       close(true);
@@ -900,6 +1031,11 @@ function dispatch(action) {
       if (id === "syncDrinks") close();
       notify(online ? "Drinks synced" : "Couldn't sync to Health Connect"); break;
     }
+    case "recheckBarcode": {
+      const food = state.foods.find(f => f.id === a);
+      if (food?.code && !ui.busy) lookup(food.code, { origin: "foods", recheck: true, savedId: a, linked: true });
+      break;
+    }
     case "lookup": lookup(value(draft.code ?? data.code), data); break;
     case "scanSample": lookup(V.product.code, data); break;
     case "scanUnknown": lookup(V.unknownBarcode, data); break;
@@ -1027,16 +1163,23 @@ function dispatch(action) {
   persist();
   draw();
   if (ui.modal?.id !== previousModal) {
-    if (ui.modal) app.querySelector(".dialog")?.focus();
+    if (ui.modal) focusOverlay();
     else if (lastFocus) Array.from(document.querySelectorAll("button")).find(button => (button.getAttribute("aria-label") || button.textContent) === lastFocus)?.focus();
   }
   if (id === "send" || id === "retryChat" || id === "retryFoodChat") scrollToLatest();
 }
 
+document.addEventListener("pointerdown", () => { suppressChatClick = false; }, true);
+document.addEventListener("click", event => {
+  if (!suppressChatClick || event.detail === 0) return;
+  suppressChatClick = false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") { if (ui.modal) dispatch(["close"]); else if (ui.history.length) dispatch(["back"]); }
   if (event.key !== "Tab" || !ui.modal) return;
-  const dialog = app.querySelector(".dialog");
+  const dialog = activeDialog();
   const focus = Array.from(dialog.querySelectorAll("button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])"))
     .filter(item => item.getClientRects().length);
   const first = focus[0];

@@ -123,6 +123,12 @@ const PreviewDemo = (() => {
     return (10 - sum % 10) % 10 === Number(code.at(-1)) ? code.padStart(14, "0") : "";
   }
 
+  function savedFoodFor(foods, food) {
+    if (food.id) return foods.find(item => item.id === food.id);
+    const code = canonicalBarcode(food.code);
+    return code ? foods.find(item => canonicalBarcode(item.code) === code) : undefined;
+  }
+
   function scaleFood(food, quantity, unit) {
     const ratio = quantity / Number(food.amount || 1);
     const result = { ...food, amount: quantity, unit };
@@ -212,7 +218,7 @@ const PreviewDemo = (() => {
   }
 
   return { value, amount, isPositive, validDrink, loggedTime, validDate, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
-    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, canonicalBarcode, scaleFood, packagedAmount };
+    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount };
 })();
 
 if (typeof module === "object") module.exports = PreviewDemo;

@@ -14,7 +14,7 @@ const Ahaarly = (() => {
   const section = (title, ...children) => node("section", { title }, children);
   const center = (...children) => node("center", {}, children);
   const button = (label, action, variant = "primary", block = false) => node("button", { label, action, variant, block });
-  const icon = (name, label, action) => node("icon", { name, label, action });
+  const icon = (name, label, action, tooltip = false) => node("icon", { name, label, action, tooltip });
   const chip = (label, action, selected) => node("chip", { label, action, selected });
   const link = (label, detail, action, trailing = "", name = "") => node("link", { label, detail, action, trailing, name });
   const field = (label, key, value = "", input = "text", options = []) => node("field", { label, key, value, input, options });
@@ -27,9 +27,9 @@ const Ahaarly = (() => {
   const bars = (items, selected, action) => node("bars", { items, selected, action });
   const compose = (ui, editor = false, disabled = false) => node("composer", { text: ui.composer, photos: ui.photos, editor, disabled });
   const screen = (title, children, opts = {}) => ({ title, children: children.flat(Infinity).filter(Boolean), ...opts });
-  const modal = (title, children, kind = "dialog", opts = {}) => screen(title, children, { kind, ...opts });
+  const modal = (title, children, kind = "alert", opts = {}) => screen(title, children, { kind, ...opts });
   const go = (page, data) => ["go", page, data];
-  const open = (page, data) => ["open", page, data];
+  const open = (page, data, replace = false) => ["open", page, data, replace];
   const S = (key, label, sx) => toggle(label, !!sx[key], ["toggle", key]);
   const total = rows => metrics(["Energy", number(sum(rows, "kcal")) + " kcal"], ["Protein", number(sum(rows, "p")) + " g"], ["Carbs", number(sum(rows, "c")) + " g"], ["Fat", number(sum(rows, "f")) + " g"]);
   const dateNav = s => node("dateNav", { date: s.date, label: s.date === today ? "Today" : s.date === addDate(today, -1) ? "Yesterday" : dateLabel(s.date), detail: dateLabel(s.date), next: s.date < today });
@@ -54,6 +54,36 @@ const Ahaarly = (() => {
     .map(([key, label, unit]) => field(label + " (" + unit + ")", key, f[key], "decimal"));
   const foodAmount = new Intl.NumberFormat("en", { useGrouping: false, maximumFractionDigits: 12 });
   const serving = f => f.amount && f.unit ? foodAmount.format(f.amount) + " " + f.unit : "";
+  function foodChanges(foods, proposed) {
+    const saved = D.savedFoodFor(foods, proposed);
+    if (!saved) return null;
+    const changes = [];
+    const addChange = (label, before, after) => {
+      if (before !== after) changes.push({ label, before, after });
+    };
+    const quantity = (amount, unit) => {
+      const input = D.value(amount);
+      if (!input) return "";
+      const parsed = D.amount(input);
+      return [Number.isFinite(parsed) ? String(parsed) : input, D.value(unit)].filter(Boolean).join(" ");
+    };
+
+    for (const [key, label] of [["name", "Food name"], ["brand", "Brand"], ["size", "Product size"], ["aliases", "Aliases"]]) {
+      addChange(label, D.value(saved[key]), D.value(proposed[key]));
+    }
+    const savedServing = quantity(saved.amount, saved.unit);
+    const proposedServing = quantity(proposed.amount, proposed.unit);
+    addChange("Serving size", savedServing, proposedServing);
+    addChange("Serving equivalent", quantity(saved.equivalent, saved.equivalentUnit), quantity(proposed.equivalent, proposed.equivalentUnit));
+    if (D.canonicalBarcode(saved.code) !== D.canonicalBarcode(proposed.code)) {
+      addChange("Barcode", D.value(saved.code), D.value(proposed.code));
+    }
+    const metadataChanges = changes.length;
+    for (const [key, label, unit] of nutrients) {
+      addChange(key === "kcal" ? "Calories" : label, quantity(saved[key], unit), quantity(proposed[key], unit));
+    }
+    return node("foodChanges", { changes, checkServing: savedServing !== proposedServing && metadataChanges === changes.length });
+  }
   const labelOrder = ["f", "saturated_fat", "trans_fat", "polyunsaturated_fat", "monounsaturated_fat", "unsaturated_fat",
     "cholesterol", "sodium", "c", "fiber", "sugar", "p"];
   const indentedNutrients = new Set(["saturated_fat", "trans_fat", "polyunsaturated_fat", "monounsaturated_fat", "unsaturated_fat", "fiber", "sugar"]);
@@ -158,7 +188,7 @@ const Ahaarly = (() => {
     const sourceInfo = {
       otherNutrition: ["nutrition", "Nutrition from other apps"], otherDrinks: ["drinks", "Drinks from other apps"], steps: ["steps", "Steps"]
     };
-    const source = key => sx[key] ? note(sourceInfo[key][1])
+    const source = (key, showConnected = false) => sx[key] ? showConnected && note(sourceInfo[key][1])
       : button("Connect " + sourceInfo[key][0], open("permission", { key }), "secondary");
     const targetDifference = (m, value, target) => {
       if (value < target) return number(target - value) + " " + m.unit + " remaining";
@@ -177,9 +207,7 @@ const Ahaarly = (() => {
       ]);
     };
     const [calories, protein, hydration, steps] = dashboardMetrics;
-    const short = value => new Date(value + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    const dateTag = value => node("structured", { className: "row dashboard-date" }, [node("inlineIcon", { name: "calendar" }), note(value)]);
-    const period = node("structured", { className: "period-switch", }, ["Today", "Last 7 days"]
+    const period = node("structured", { className: "period-switch" }, ["Today", "Last 7 days"]
       .map(label => chip(label, ["period", label], ui.period === label)));
     if (ui.page === "nutrition") {
       const rows = nutrition(date);
@@ -191,7 +219,7 @@ const Ahaarly = (() => {
           nutrients.filter(([key]) => rows.some(food => food[key] != null))
             .map(([key, label, unit]) => col(node("rule"), row("between", t(label), t(number(sum(rows, key)) + " " + unit))))),
         dashcard("Sources", "", null, localCount > 0 && t("Ahaarly · " + localCount + (localCount === 1 ? " entry" : " entries")),
-          sx.otherNutrition && date === today && col(t("Banana", "title"), note("Health Connect · 11:05")), source("otherNutrition"))
+          sx.otherNutrition && date === today && col(t("Banana", "title"), note("Health Connect · 11:05")), source("otherNutrition", true))
       ], opts);
     }
     if (ui.page === "drinks") {
@@ -207,7 +235,7 @@ const Ahaarly = (() => {
           d.syncError && t(d.syncError, "bodyMedium", "warning"),
           d.syncError && sx.syncDrinks && button("Retry sync", ["retryDrink", d.id], "secondary"))),
         external && dashcard("Health Connect", "", null, t("250 mL · 10:00"), note("Health Connect")),
-        row("", source("otherDrinks"), sx.syncDrinks && button("Sync existing drinks", open("syncDrinks"), "secondary"))
+        row("", source("otherDrinks", true), sx.syncDrinks && button("Sync existing drinks", open("syncDrinks"), "secondary"))
       ], opts);
     }
     const weeklyCard = (m) => {
@@ -218,6 +246,8 @@ const Ahaarly = (() => {
       const detail = m.key === "amount" ? "drinks" : "nutrition";
       const showValues = Boolean(ui.dailyValues?.[m.key]);
       const target = targetOf(m);
+      const actions = [m.source === "otherNutrition" && button("Open food log", ["openLog", date], "secondary"),
+        m.key !== "p" && source(m.source)].filter(Boolean);
       return dashcard(m.label, "", label && icon("visibility", label, go(detail)),
         completed.length ? [node("dashboardAmount", { value: number(completed.reduce((sum, point) => sum + point, 0) / completed.length), unit: m.unit }),
           note("Daily average · " + completed.length + " of 6 completed days")] : note("No data on completed days"),
@@ -226,7 +256,7 @@ const Ahaarly = (() => {
         bars(points.map((point, index) => [recentDays[index], recentDays[index].slice(-2), point, point == null ? "No data" : number(point) + " " + m.unit]), date, "weekDate"),
         t(dateLabel(date), "title"), t(value == null ? "No data" : number(value) + " " + m.unit),
         note(target ? "Target " + number(target) + " " + m.unit : "No target recorded"),
-        row("", m.source === "otherNutrition" && button("Open food log", ["openLog", date], "secondary"), m.key !== "p" && source(m.source)),
+        actions.length > 0 && row("", actions),
         node("rule"), button(showValues ? "Hide daily values" : "Daily values", ["dailyValues", m.key], "text"),
         showValues && recentDays.map((day, index) => link(dateLabel(day), points[index] == null ? "No data" : number(points[index]) + " " + m.unit, ["weekDate", day]))
       );
@@ -240,15 +270,15 @@ const Ahaarly = (() => {
             metrics(...[["c", "Carbs"], ["f", "Fat"], ["fiber", "Fibre"]].filter(([key]) => rows.some(f => f[key] != null))
               .map(([key, label]) => [label, number(sum(rows, key)) + " g"]))
           ]), source("otherNutrition")),
-        dashcard("Hydration", "water-drop", icon("visibility", "View drinks", go("drinks")),
+        dashcard("Hydration", "water-drop", row("nowrap dashboard-card-tools",
+          icon("visibility", "View drinks", go("drinks"), true),
+          icon("add", "Add drink", open("editDrink", { date: today }), true)),
           stat(hydration, "No drinks logged"), actual(hydration, today) != null
             && note(number(sum(byDate(s.drinks, today).filter(d => d.name.toLowerCase() === "water"), "amount")) + " mL plain water logged in Ahaarly"),
-          row("", button("Add drink", open("editDrink", { date: today })), source("otherDrinks"))),
+          source("otherDrinks")),
         dashcard("Activity", "footsteps", null, stat(steps, sx.steps ? "No step data" : "No data"), source("steps"))
       ]
-    ], { ...opts, preBody: [node("structured", { className: "dashboard-period" }, [
-      period, dateTag(week ? short(recentDays[0]) + " – " + short(today) : dateLabel(today))
-    ])] });
+    ], { ...opts, preBody: [node("structured", { className: "dashboard-period" }, [period])] });
   }
 
   const privacy = [
@@ -325,19 +355,25 @@ const Ahaarly = (() => {
           node("filter", { key: "query" }, [
             foods.length ? foods.map(f => foodRow(f, go("foodDetail", { id: f.id }))) : t(search ? "No matching foods." : "No saved foods yet. Tap + to add one.", "bodyMedium", "muted")
           ])
-        ], { back, className: "my-foods", actions: [icon("barcode", "Barcode", open("barcode", { origin: "foods" })), icon("add", "Add food", ["draftFood"])] });
+        ], { back, className: "my-foods", actions: [icon("barcode", "Barcode", open("scanner", { origin: "foods" })), icon("add", "Add food", ["draftFood"])] });
       }
       case "foodDetail": {
         const f = selectedFood;
         const detail = savedFoodDetail(f, " · ");
         return screen("", [
-          node("structured", { className: "food-detail-intro" }, [
-            node("foodHeading", { label: f.name }),
-            detail && t(detail, "bodyLarge"),
-            f.aliases && t("Also called " + f.aliases, "bodyMedium", "muted")
+          node("structured", { className: "food-detail-heading" }, [
+            node("structured", { className: "food-detail-intro" }, [
+              node("foodHeading", { label: f.name }),
+              detail && t(detail, "bodyLarge"),
+              f.aliases && t("Also called " + f.aliases, "bodyMedium", "muted")
+            ]),
+            f.code && node("structured", { className: "food-barcode" }, [
+              col(row("barcode-label", node("inlineIcon", { name: "barcode" }), t("Barcode", "label", "muted")),
+                t(f.code, "barcode-value")),
+              icon("refresh", "Re-check catalog", ui.busy ? null : ["recheckBarcode", f.id], true)
+            ])
           ]),
           ui.data?.barcodeMatch && t("This barcode is already in My Foods.", "bodyMedium", "muted"),
-          f.code && row("", button("Re-check catalog", open("barcode", { origin: "foods", code: f.code, recheck: true, savedId: f.id }), "text")),
           macroSplit(f), facts(f)
         ], { back, className: "food-detail", footer: [button("Update with AI", ["draftFood", f.id], "primary", true)],
           actions: [icon("edit", "Edit " + f.name, open("foodEditor", { id: f.id })), icon("delete", "Delete " + f.name, open("deleteSaved", { id: f.id }))] });
@@ -347,7 +383,7 @@ const Ahaarly = (() => {
         return screen(ui.data.id ? "Update food" : "Add food", [
           ui.foodMessages.length ? ui.foodMessages.map((m, i) => chatTurn(m, i, ui.foodMessages[i - 1]?.date, s, busy, true))
             : t("Share a label, food photo, or nutrition details.", "bodyMedium", "muted"),
-          ui.draft && col(t(ui.draft.name || "New food", "large"), facts(ui.draft),
+          ui.draft && col(t(ui.draft.name || "New food", "large"), facts(ui.draft), foodChanges(s.foods, ui.draft),
             button("Review draft", busy ? null : open("foodEditor", { draft: true }), "primary", true)),
           chatStatus(busy, ui.foodPending, ui.foodProblem, sx.key, "retryFoodChat")
         ], { back, footer: [compose(ui, true, busy || ui.foodPending)] });
@@ -391,7 +427,8 @@ const Ahaarly = (() => {
         const fields = profileFields(p);
         return screen("Profile", [node("structured", { className: "profile-photo" }, [avatar(p.name, p.photo, true),
           row("", button("Change photo", open("pickPhoto", { target: "profile" }), "text"), p.photo && button("Remove photo", ["removeProfilePhoto"], "text"))]),
-          fields[0], section("About me", t("Claude sees this in every food chat to tailor estimates and suggestions. Everything is optional.", "bodyMedium", "muted"), fields.slice(1, -1)),
+          fields[0], node("field", { label: "Email address", key: "email", value: demo.email, input: "email", readOnly: true }),
+          section("About me", t("Claude sees this in every food chat to tailor estimates and suggestions. Everything is optional.", "bodyMedium", "muted"), fields.slice(1, -1)),
           fields.at(-1), button("Save", ["saveProfile"], "primary", true)], opts);
       }
       case "backup": return screen("Backup", [
@@ -435,9 +472,9 @@ const Ahaarly = (() => {
   const editAmount = (name, value) => field(name, "amount", value, "decimal");
   const actionFooter = (label, action) => row("end", cancel(), button(label, action));
 
-  function overlay(s, ui) {
-    if (!ui.modal) return null;
-    const { id, data = {}, draft = {} } = ui.modal;
+  function overlay(s, ui, selectedModal = ui.modal) {
+    if (!selectedModal) return null;
+    const { id, data = {}, draft = {} } = selectedModal;
     const chat = s.chats.find(c => c.id === s.dayChat) || s.chats[0];
     const proposal = data.message == null ? chat.proposal : chat.messages[data.message]?.proposal;
     switch (id) {
@@ -463,10 +500,8 @@ const Ahaarly = (() => {
           node("filter", { key: "query" }, [
             chats.map(c => {
               const date = c.date || (D.validDate(c.created) ? c.created : today);
-              return row("nowrap chat-history-item",
-                node("history", { label: c.title, dayOfMonth: c.date && Number(c.date.slice(-2)), selected: s.dayChat === c.id,
-                  detail: (date === today ? "Today · " : "") + historyDate(date), action: ["selectChat", c.id] }),
-                icon("edit", "Rename " + c.title, open("rename", { id: c.id })));
+              return node("history", { id: c.id, label: c.title, dayOfMonth: c.date && Number(c.date.slice(-2)), selected: s.dayChat === c.id,
+                detail: (date === today ? "Today · " : "") + historyDate(date), action: ["selectChat", c.id] });
             }),
             matches, !chats.length && !matches.length && t("No matching chats.")
           ])
@@ -475,22 +510,35 @@ const Ahaarly = (() => {
           icon("settings", "Settings", go("settings"))
         ] });
       }
+      case "chatOptions": {
+        const selected = s.chats.find(c => c.id === data.id);
+        return modal("Options for " + (selected?.title || "chat"), [
+          button("Rename", ["renameFromMenu", data.id], "text")
+        ], "context", { position: data.position });
+      }
       case "rename": return modal("Rename chat", [
-        row("split", field("Title", "name", draft.name ?? s.chats.find(c => c.id === data.id)?.title),
-          icon("sparkle", "Suggest a title", ui.busy ? null : ["suggestTitle"])),
+        node("field", { label: "Title", key: "name", value: draft.name ?? s.chats.find(c => c.id === data.id)?.title,
+          input: "text", outlined: true, trailing: icon("sparkle", "Suggest a title", ui.busy ? null : ["suggestTitle"]) }),
         ui.busy?.operation === "title" && node("status", { text: "Suggesting a title…", busy: true }),
         draft.problem && t(draft.problem, "bodyMedium", "warning"), actionFooter("Save", ["rename", data.id])
       ]);
       case "date": return modal("Open day", [field("Date", "date", draft.date || s.date, "date"),
         node("calendar", { selected: draft.date || s.date, month: draft.month || draft.date || s.date }),
         actionFooter("Open day", ["applyDay"])]);
-      case "attachments": return modal("Add attachment", [link("Take photo", "", open("pickPhoto", { target: "composer", mode: "camera" }), "", "camera"),
-        link("Choose photos", "", open("pickPhoto", { target: "composer" }), "", "photos"),
-        !data.editor && link("Scan barcode", "", open("barcode", { origin: "day" }), "", "barcode")], "sheet");
-      case "pickPhoto": return modal(data.mode === "camera" ? "Take photo" : "Choose photo", [
-        t(data.mode === "camera" ? "Use the sample photo to simulate the camera." : "Choose a local image or use the sample photo.", "bodyMedium", "muted"),
-        data.mode !== "camera" && node("field", { label: data.target === "profile" ? "Choose image" : "Choose images", key: "image", input: "file", multiple: data.target !== "profile" }), button(data.mode === "camera" ? "Capture sample photo" : "Use sample photo", ["samplePhoto", data.target])
-      ], "sheet");
+      case "attachments": return modal("Add attachment", [link("Take photo", "", open("pickPhoto", { target: "composer", mode: "camera" }, true), "", "camera"),
+        link("Choose photos", "", open("pickPhoto", { target: "composer" }, true), "", "photos"),
+        !data.editor && link("Scan barcode", "", open("scanner", { origin: "day" }, true), "", "barcode")], "sheet");
+      case "pickPhoto": {
+        if (data.mode === "camera") return modal("Take photo", [
+          node("viewfinder", { photo: D.samplePhoto }),
+          button("Capture sample photo", ["samplePhoto", data.target], "primary", true)
+        ], "capture-sheet");
+        const profile = data.target === "profile";
+        return modal(profile ? "Choose photo" : "Choose photos", [
+          node("samplePhotoChoice", { photo: D.samplePhoto, action: ["samplePhoto", data.target] }),
+          node("field", { label: profile ? "Choose image" : "Choose images", key: "image", input: "file", multiple: !profile, picker: true })
+        ], "capture-sheet");
+      }
       case "photo": {
         const photos = data.photos || [data.src];
         const index = data.index || 0;
@@ -521,6 +569,7 @@ const Ahaarly = (() => {
           foods.length > 0 && node("review", { foods, source: data.source, message: data.message }),
           drinks.length > 0 && section(s.settings.syncDrinks ? "Drinks · Sync to Health Connect" : "Drinks · Save to Ahaarly",
             drinks.map((d, index) => link(d.name, number(d.amount) + " mL · " + d.time, open("editDrink", { proposal: true, index, message: data.message })))),
+          review?.saveFood && foodChanges(s.foods, review.saveFood),
           button("Save", foods.length || drinks.length ? ["saveReview", data.source, data.message] : null, "primary", true), button("Back", ["close"], "text")], "sheet");
       }
       case "editItem": {
@@ -573,15 +622,26 @@ const Ahaarly = (() => {
       case "deleteDrink": return confirm("Delete drink?", "This removes the drink from your hydration log.", "Delete", ["deleteDrink", data.id], "danger");
       case "syncDrinks": return modal("Sync existing drinks", [s.drinks.filter(d => !d.synced).map(d => t("Write " + d.name + " · " + d.amount + " mL · " + d.date)),
         s.drinks.every(d => d.synced) && t("All eligible drinks are already synced."), actionFooter("Sync", s.drinks.some(d => !d.synced) ? ["syncDrinks"] : null)]);
-      case "barcode": return ui.busy?.operation === "barcode"
-        ? modal("Looking up barcode…", [node("status", { text: "Checking the catalog", busy: true }), cancel()])
-        : modal("Type or scan a barcode", [
-        field("Barcode number", "code", draft.code ?? data.code ?? "", "numeric"),
-        data.missing ? [t("This barcode isn't in the catalog yet.", "bodyMedium", "warning"), button("Photograph label with AI", ["barcodeFallback", true], "text"),
-          button("Enter manually", ["barcodeFallback", false], "text")] : button("Scan barcode", open("scanner", data), "text"),
-        data.problem && t(data.problem, "bodyMedium", "warning"), row("end", cancel(), !data.missing && button(data.problem ? "Try again" : "Look up", ["lookup"]))]);
-      case "scanner": return modal("Scan barcode", [node("scanner"), t("Align a barcode to scan it.", "bodyMedium", "muted"),
-        button("Scan sample barcode", ["scanSample"]), button("Scan unknown barcode", ["scanUnknown"], "text")]);
+      case "barcode": {
+        if (ui.busy?.operation === "barcode") return modal("Looking up barcode…", [node("status", { text: "Checking the catalog", busy: true }), cancel()]);
+        const missing = "This barcode isn't in the catalog yet.";
+        if (data.linked) return modal("Re-check catalog", [
+          t("Barcode " + data.code, "bodyMedium", "muted"), t(data.problem || missing, "bodyMedium", "warning"),
+          row("end", data.missing ? button("Done", ["close"], "text") : [cancel(), button("Try again", ["lookup"])])
+        ]);
+        return modal("Type or scan a barcode", [
+          field("Barcode number", "code", draft.code ?? data.code ?? "", "numeric"),
+          data.missing ? [t(missing, "bodyMedium", "warning"), button("Photograph label with AI", ["barcodeFallback", true], "text"),
+            button("Enter manually", ["barcodeFallback", false], "text")] : button("Scan barcode", open("scanner", data, true), "text"),
+          data.problem && t(data.problem, "bodyMedium", "warning"),
+          row("end", cancel(), !data.missing && button(data.problem ? "Try again" : "Look up", ["lookup"]))
+        ]);
+      }
+      case "scanner": return modal("Scan barcode", [
+        node("viewfinder"), button("Scan sample barcode", ["scanSample"], "primary", true),
+        row("capture-actions", button("Type barcode number", open("barcode", data, true), "text"),
+          button("Scan unknown barcode", ["scanUnknown"], "text"))
+      ], "capture-sheet");
       case "packaged": {
         const f = data.food || product;
         const source = data.saved ? "This barcode is already in My Foods." : f.catalog ? "Source: Open Food Facts (ODbL)." : "";
@@ -600,7 +660,8 @@ const Ahaarly = (() => {
         return modal(data.id ? "Edit saved food" : data.barcode ? "Packaged food details" : "Save to My Foods", [
           f.code && t("Barcode " + f.code, "label", "muted"),
           data.catalog && t("Source: Open Food Facts (ODbL).", "label", "muted"),
-          data.origin !== "day" && button("Scan barcode", open("barcode", { origin: "foods", savedId: data.id || f.id, recheck: Boolean(data.id || f.id) }), "text"),
+          data.origin !== "day" && foodChanges(s.foods, data.fromLog ? { ...f, id: undefined } : f),
+          data.origin !== "day" && button("Scan barcode", open("scanner", { origin: "foods", savedId: data.id || f.id, recheck: Boolean(data.id || f.id) }), "text"),
           data.barcode && button("Estimate from label photo with AI", ["barcodeFallback", true], "text"),
           field("Food name", "name", f.name), field("Brand", "brand", f.brand), field("Product size", "size", f.size),
           field("Aliases, separated by commas", "aliases", f.aliases), row("split", editAmount("Portion", f.amount), field("Unit", "unit", f.unit)),
