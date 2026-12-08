@@ -23,9 +23,16 @@ Needs JDK 21 and the Android SDK (platform 37.2). See [CONTRIBUTING.md](CONTRIBU
 
 ## Releases
 
-Pushing a tag `vMAJOR.MINOR.PATCH` on `main` builds a signed APK and AAB and attaches them,
-with `SHA256SUMS`, to a GitHub Release. The version name comes from the tag; the version
-code is `major*10000 + minor*100 + patch`.
+**CI** builds and checks Android, the backend, and the website on branch pushes
+and pull requests. **Release** runs on demand from `main` and takes a pushed
+`vMAJOR.MINOR.PATCH` tag. The Android version name comes from the tag and the
+version code is `major*10000 + minor*100 + patch`.
+
+The release graph builds and signs Android alongside the backend image, then
+publishes the APK, AAB, and checksums after both builds pass. The backend build
+pushes the tested image to GitHub Container Registry. The release jobs back up and migrate
+PostgreSQL, deploy the API by image digest, publish the website and in-app update,
+then verify the public API, site, and APK checksum.
 
 Keep using the same Android signing key for updates. Signing uses four repository secrets: `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`,
 `AHAARLY_KEY_ALIAS`, `AHAARLY_KEY_PASSWORD`. For a first release, create the keystore and set
@@ -39,11 +46,20 @@ It writes the keystore to `~/.android-keys/ahaarly-release.jks` (never inside th
 prompts for the password. **Back the keystore and its password up offline**: without them,
 new versions can't be installed over old ones, and it is the future Google Play upload key.
 
-Then release:
+On GitHub, open **Actions → Release → Run workflow**, select `main`, and enter
+the tag. The equivalent commands are:
 
 ```bash
-git tag v0.0.1 && git push origin v0.0.1
+git switch main
+git pull --ff-only
+git tag v0.3.2
+git push origin v0.3.2
+gh workflow run release.yml --ref main -f tag=v0.3.2
 ```
+
+Use **Re-run failed jobs** to retry a failed stage. A retry reuses the signed
+assets of a published release. If the API fails its readiness check, the
+deployment restores the previous API and keeps the existing website live.
 
 The website, API and APK mirror use the same origin after the AWS cutover.
 See [backend deployment and verification](backend/README.md) for the cutover order.

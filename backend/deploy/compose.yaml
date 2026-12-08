@@ -8,6 +8,8 @@ services:
       CloudflareAccess__Issuer: ${CLOUDFLARE_ACCESS_ISSUER:-}
       CloudflareAccess__Audience: ${CLOUDFLARE_ACCESS_AUDIENCE:-}
       ReleaseDirectory: /app/releases
+      ReleaseManifestDirectory: ${AHAARLY_MANIFEST_DIRECTORY:-/app/releases}
+      AHAARLY_SITE_DIRECTORY: ${AHAARLY_SITE_DIRECTORY:-/app/wwwroot}
     ports:
       - "127.0.0.1:${AHAARLY_PORT:-8080}:8080"
     volumes:
@@ -27,7 +29,7 @@ services:
       CATALOG_APP_PASSWORD: ${CATALOG_APP_PASSWORD:?Set the application database password}
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./database.sh:/docker-entrypoint-initdb.d/10-catalog-app.sh:ro
+      - ${AHAARLY_DATABASE_INIT:-./database.sh}:/docker-entrypoint-initdb.d/10-catalog-app.sh:ro
     networks: [database]
     healthcheck:
       test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']

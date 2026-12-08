@@ -1,12 +1,13 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
 permissions:
   contents: read
 jobs:
   build:
+    name: Android build, tests and lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -31,3 +32,28 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+  verify:
+    name: Backend and website tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Release manifest generator tests
+        run: python3 backend/tests/test_release_generator.py
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Backend unit and HTTP integration tests
+        run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/tests/e2e/package-lock.json
+      - name: Install Playwright Chromium
+        run: |
+          npm --prefix backend/tests/e2e ci
+          npx --prefix backend/tests/e2e playwright install --with-deps chromium
+      - name: Build production image
+        run: docker build -f backend/Dockerfile -t ahaarly:ci .
+      - name: Run container, database, backup restore, and Playwright E2E checks
+        run: bash backend/tests/smoke.sh ahaarly:ci --playwright
