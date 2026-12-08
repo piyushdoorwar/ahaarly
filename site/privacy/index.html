@@ -170,8 +170,9 @@
             <p>Diagnostics and usage is on by default and can be turned off anytime under Settings.
             When enabled, the app sends an anonymous random install ID (not linked to your Google
             account), the app and Android version, counts of which features and Health Connect data
-            kinds are used (without any readings or values), non-fatal error codes, and scrubbed
-            crash stack traces to Ahaarly's Cloudflare Worker, where they are retained in Cloudflare
+            kinds are used (without any readings or values), non-fatal error codes and reason codes
+            (for a failed Claude request, also whether the fast or deep model tier was used), and
+            scrubbed crash stack traces to Ahaarly's Cloudflare Worker, where they are retained in Cloudflare
             for up to 90 days and viewed by the developer in Cloudflare and Grafana Cloud.</p>
             <p>Food and drink names, chat messages, photos, barcodes, Health Connect measurements,
             profile notes, your Google account email or ID, session tokens, and your Anthropic API

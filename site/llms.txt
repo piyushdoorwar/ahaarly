@@ -24,7 +24,7 @@
 - Sent to Anthropic with your key: that day's chat and photos, a habit summary, relevant my foods.
 - Written to Health Connect: confirmed nutrition records. The app does not read Health Connect.
 - The API key is encrypted with the Android Keystore and never logged or backed up.
-- First-party app diagnostics and usage (on by default, switch in Settings) send an anonymous random install ID, feature/Health Connect data-kind counts, error codes, and scrubbed crash stack traces to Ahaarly's Cloudflare Worker (90-day retention, viewed in Cloudflare and Grafana Cloud) without food logs, chats, photos, barcodes, or account identity.
+- First-party app diagnostics and usage (on by default, switch in Settings) send an anonymous random install ID, feature/Health Connect data-kind counts, error and reason codes (with the Claude model tier of a failed request), and scrubbed crash stack traces to Ahaarly's Cloudflare Worker (90-day retention, viewed in Cloudflare and Grafana Cloud) without food logs, chats, photos, barcodes, or account identity.
 - The website uses cookieless Cloudflare Web Analytics.
 
 ## Install
