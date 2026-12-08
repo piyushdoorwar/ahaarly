@@ -12,8 +12,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -47,36 +47,29 @@ private data class DriveError(val error: Detail) {
     @Serializable data class Reason(val reason: String)
 }
 
-/** BK-10..BK-17: Drive v3 requests are limited to app-created folders and backup files. */
+/** BK-10..BK-17: Drive v3 requests are limited to the app's hidden backup files. */
 internal class DriveFiles(private val accessToken: String) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun folders() = list("mimeType = '$FOLDER_TYPE' and appProperties has { key='kind' and value='ahaarly-folder' }")
-    fun createFolder(): DriveBackupFile = call("POST", "$FILES?fields=$METADATA", metadata("Ahaarly backups", "ahaarly-folder", FOLDER_TYPE)) {
-        json.decodeFromString<DriveBackupFile>(it.body())
+    fun backups(): List<DriveBackupFile> {
+        val query = encoded("appProperties has { key='kind' and value='$BACKUP_KIND' }")
+        return buildList {
+            var pageToken: String? = null
+            do {
+                val url = "$FILES?spaces=$APP_DATA_FOLDER&pageSize=100&fields=nextPageToken,files($METADATA)&q=$query" +
+                    pageToken?.let { "&pageToken=${encoded(it)}" }.orEmpty()
+                val page = call("GET", url) { json.decodeFromString<FilePage>(it.body()) }
+                pageToken = page.nextPageToken
+                addAll(page.files)
+            } while (!pageToken.isNullOrBlank())
+        }.distinctBy(DriveBackupFile::id)
+            .sortedWith(compareByDescending(DriveBackupFile::created).thenByDescending(DriveBackupFile::id))
     }
 
-    fun backups(folders: List<DriveBackupFile>): List<DriveBackupFile> = folders.flatMap { folder ->
-        list("'${folder.id}' in parents and appProperties has { key='kind' and value='ahaarly-backup' }")
-    }.distinctBy(DriveBackupFile::id).sortedWith(compareByDescending(DriveBackupFile::created).thenByDescending(DriveBackupFile::id))
-
-    private fun list(query: String): List<DriveBackupFile> = buildList {
-        var pageToken: String? = null
-        do {
-            val page = call("GET", "$FILES?spaces=drive&pageSize=100&fields=nextPageToken,files($METADATA)" +
-                "&q=${encoded("trashed = false and $query")}" +
-                pageToken?.let { "&pageToken=${encoded(it)}" }.orEmpty()) {
-                json.decodeFromString<FilePage>(it.body())
-            }
-            pageToken = page.nextPageToken
-            addAll(page.files)
-        } while (!pageToken.isNullOrBlank())
-    }
-
-    suspend fun upload(folderId: String, name: String, file: File, fingerprint: String): DriveBackupFile {
+    suspend fun upload(name: String, file: File, fingerprint: String): DriveBackupFile {
         val length = file.length()
         val location = call("POST", "$ORIGIN/upload/drive/v3/files?uploadType=resumable&fields=$METADATA",
-            metadata(name, "ahaarly-backup", "application/json", folderId, fingerprint),
+            metadata(name, fingerprint),
             headers = mapOf("X-Upload-Content-Type" to "application/json", "X-Upload-Content-Length" to length.toString())) {
             it.getHeaderField("Location") ?: throw DriveFailure.UNAVAILABLE
         }
@@ -181,14 +174,14 @@ internal class DriveFiles(private val accessToken: String) {
         bytes.decodeToString()
     }
 
-    private fun metadata(name: String, kind: String, type: String, parent: String? = null, fingerprint: String? = null) =
+    private fun metadata(name: String, fingerprint: String) =
         buildJsonObject {
             put("name", name)
-            put("mimeType", type)
-            if (parent != null) put("parents", buildJsonArray { add(parent) })
+            put("mimeType", "application/json")
+            put("parents", buildJsonArray { add(APP_DATA_FOLDER) })
             put("appProperties", buildJsonObject {
-                put("kind", kind)
-                if (fingerprint != null) put("fingerprint", fingerprint)
+                put("kind", BACKUP_KIND)
+                put("fingerprint", fingerprint)
             })
         }.let { Json.encodeToString(JsonObject.serializer(), it).encodeToByteArray() }
 
@@ -198,7 +191,8 @@ internal class DriveFiles(private val accessToken: String) {
         const val ORIGIN = "https://www.googleapis.com"
         const val FILES = "$ORIGIN/drive/v3/files"
         const val METADATA = "id,name,createdTime,size,appProperties"
-        const val FOLDER_TYPE = "application/vnd.google-apps.folder"
+        const val APP_DATA_FOLDER = "appDataFolder"
+        const val BACKUP_KIND = "ahaarly-backup"
         const val CHUNK_BYTES = 1024 * 1024L
         const val MAX_METADATA = 128 * 1024
     }

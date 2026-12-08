@@ -67,7 +67,7 @@ passing.
 | M4 | Confirmation card + review table + sync | Confirmed items appear in Health Connect with all their nutrients; re-saving does not duplicate; edits and deletes propagate |
 | M5 | Memory layers | My foods offered and sent; summaries regenerate when leaving a day |
 | M6 | Backup export/import | Round-trip on device restores everything except the API key |
-| M6b | Google Drive backup | Daily backup appears in Drive; reinstall and restore brings everything back except the API key |
+| M6b | Google Drive backup | Daily backup appears under Restore from Drive in the app. Reinstall and restore brings back the exported data. |
 | M7 | First usable release | Tag `v0.1.0` after M6, release notes describe the features |
 
 ## Risks

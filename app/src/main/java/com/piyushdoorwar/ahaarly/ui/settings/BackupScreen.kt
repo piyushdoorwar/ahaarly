@@ -120,7 +120,7 @@ fun BackupScreen(
                         TextButton(onClick = { vm.disconnectDrive(account) }, enabled = !state.busy) { Text("Disconnect") }
                     }
                     else -> {
-                        Text("Keep up to five backups in the Ahaarly backups folder in your own Drive.", color = colors.muted)
+                        Text("Keep up to five backups in hidden storage in your Google account. Restore them here.", color = colors.muted)
                         OutlinedButton(onClick = { vm.connectDrive(account) }, enabled = !state.busy,
                             modifier = Modifier.fillMaxWidth()) { Text("Connect Google Drive") }
                     }
@@ -134,7 +134,7 @@ fun BackupScreen(
         AlertDialog(onDismissRequest = vm::hideDriveBackups, title = { Text("Restore from Drive") },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                    if (files.isEmpty()) Text("No backups found in Ahaarly backups.")
+                    if (files.isEmpty()) Text("No Ahaarly backups found for this Google account.")
                     files.forEach { file ->
                         TextButton(onClick = { vm.inspectDrive(account, file) }, enabled = canRestore && !state.busy) {
                             Text("${formatDriveTime(file.created)} · ${Formatter.formatFileSize(context, file.bytes)}")

@@ -67,9 +67,12 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   uses Google's authorization API (`AuthorizationClient`) for my signed-in Google account
   (or lets me pick the account if needed) to request Drive access. If I decline, nothing
   changes and manual export and import (BK-01, BK-05) still work.
-- BK-10 The only Drive scope is `https://www.googleapis.com/auth/drive.file`: the app can
-  see only files it created, never the rest of my Drive. Backups go in a visible folder
-  **Ahaarly backups** in My Drive, so I can see and download them from Drive myself.
+- BK-10 The app requests `https://www.googleapis.com/auth/drive.appdata` and stores
+  backups in its hidden `appDataFolder` in my Google account. I manage these backups
+  from Settings > Backup and can still use **Export backup** when I want a file.
+  If I used Drive backup before this change, I connect Drive again and run **Back up now**
+  to make my first backup in the hidden folder. Copies in the old **Ahaarly backups**
+  folder stay in My Drive for me to remove there.
 - BK-11 A Drive backup is the same file as a manual export (BK-02 to BK-04, BK-08), named
   `ahaarly-backup-<date>-<time>.json`, uploaded with a resumable upload and streamed from
   disk. It never contains the API key, the Tink keyset, or any Google token (BK-03).
@@ -77,12 +80,12 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   unmetered network and the battery is not low. It skips the upload when nothing has
   changed since the last successful backup. **Back up now** runs it immediately on any
   network.
-- BK-13 Drive keeps the newest 5 backups; after a successful upload the app deletes older
-  Ahaarly backups in the folder. A failed upload never deletes anything.
+- BK-13 Drive keeps the newest 5 backups. After a successful upload the app deletes older
+  copies from its hidden storage. A failed upload never deletes anything.
 - BK-14 Settings > Backup shows the connected account's email, the last successful backup
   time and size, and the last error if the latest attempt failed ("No connection", "Drive
   is full", "Access was removed; connect again"). There are no notifications.
-- BK-15 **Restore from Drive** lists the backups in the folder (date, size) and, after I
+- BK-15 **Restore from Drive** lists the backups in the hidden folder (date, size) and, after I
   pick one, shows the counts and asks to replace local data, exactly as BK-05 to BK-07.
   On a fresh install with no local data, the empty chat offers **Restore from Google
   Drive** once, beside the API key shortcut.
@@ -101,13 +104,16 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   signing certificates of `com.piyushdoorwar.ahaarly`, Web OAuth client
   `362336860135-t916ki1gq06j0uqjff09rs9fj1gvlcp0.apps.googleusercontent.com` registered,
   OAuth consent screen published to production, and Google Drive API enabled. An Android
-  OAuth client has no client secret, so nothing secret enters the repo; `drive.file` needs
-  no security assessment, which keeps a later Play release open.
+  OAuth client has no client secret. Google Auth Platform's Data Access settings list
+  `drive.appdata` as a non-sensitive scope.
 
 ## Drive acceptance
 
-- Connect Drive, run **Back up now**, and see the file in **Ahaarly backups** in Drive's
-  web view. Run it twice more without changes and check no new file appears.
+- Connect Drive and run **Back up now**. Open **Restore from Drive** and check that the
+  backup appears there. Check that My Drive gains no new files or folders. Run the backup
+  twice more without changes and check that the restore list still shows one copy.
+- Upgrade with an existing Drive connection. Check that the app asks to connect Drive
+  and a fresh backup appears in the restore list after reconnecting and backing up.
 - Make 6 backups across changes and check only the newest 5 remain.
 - Uninstall, reinstall, connect Drive, restore, and check chats, entries, My Foods,
   profile, and photos are back, the API key is not, and Health Connect has no duplicates.

@@ -63,7 +63,7 @@ internal class DriveBackup(
 
     suspend fun connect(account: SignedInAccount, accessToken: String) = locked {
         requireAccount(account)
-        DriveFiles(accessToken).folders()
+        DriveFiles(accessToken).backups()
         val previous = status.first()
         save(if (previous.owner == account.id) previous.copy(email = account.email, error = null)
             else DriveStatus(owner = account.id, email = account.email))
@@ -97,18 +97,17 @@ internal class DriveBackup(
         val account = settings.values.first().account?.takeIf { it.id == current.owner } ?: return@locked false
         try {
             val drive = files(account)
-            val folders = drive.folders().ifEmpty { listOf(drive.createFolder()) }
-            val existing = drive.backups(folders)
+            val existing = drive.backups()
             val local = Files.createTempFile(context.cacheDir.toPath(), "drive-export-", ".json").toFile()
             try {
                 val fingerprint = backup.export(local)
                 requireAccount(account)
                 currentCoroutineContext().ensureActive()
                 val same = existing.firstOrNull()?.takeIf { it.fingerprint == fingerprint }
-                val latest = same ?: drive.upload(folders.first().id, timeName(), local, fingerprint)
+                val latest = same ?: drive.upload(timeName(), local, fingerprint)
                 save(current.copy(lastTime = latest.created.toString(), lastSize = latest.bytes.takeIf { it > 0 } ?: local.length(),
                     error = null))
-                val remaining = if (same == null) drive.backups(folders) else existing
+                val remaining = if (same == null) drive.backups() else existing
                 remaining.drop(5).forEach {
                     requireAccount(account)
                     drive.delete(it.id)
@@ -129,8 +128,7 @@ internal class DriveBackup(
     }
 
     suspend fun list(account: SignedInAccount) = locked {
-        val drive = files(account)
-        drive.backups(drive.folders())
+        files(account).backups()
     }
 
     suspend fun inspect(account: SignedInAccount, file: DriveBackupFile) = locked {
@@ -147,7 +145,7 @@ internal class DriveBackup(
 
     suspend fun deleteAll(account: SignedInAccount) = locked {
         val drive = files(account)
-        drive.backups(drive.folders()).forEach {
+        drive.backups().forEach {
             requireAccount(account)
             drive.delete(it.id)
         }
@@ -181,7 +179,8 @@ internal class DriveBackup(
     private fun timeName() = "ahaarly-backup-${LocalDateTime.now().format(FILE_TIME)}.json"
 
     private companion object {
-        val STATUS = stringPreferencesKey("status")
+        // A My Drive connection and its last backup time belong to the old storage location.
+        val STATUS = stringPreferencesKey("app_data_status")
         val RESTORE_OFFERED = stringPreferencesKey("restore_offered")
         val FILE_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")
         const val WORK = "ahaarly-drive-backup"

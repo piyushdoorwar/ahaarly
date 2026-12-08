@@ -69,9 +69,9 @@ Status: Approved
     needed, asks Open Food Facts for that code only. The server keeps aggregate lookup
     counts, not which user looked up which product.
   - **Google Drive backup (BK-09..BK-18):** optional and off by default. When connected,
-    backups of the on-device data (as in a manual export) go to an **Ahaarly backups**
-    folder in the user's own Drive with the `drive.file` scope, unencrypted by the app,
-    and can be deleted from Settings or Drive.
+    the app uses `drive.appdata` to store copies of the on-device data in its hidden
+    Drive storage. The app adds no encryption to these copies. Users can delete them
+    from Settings > Backup.
   The same text is the public privacy policy at `https://ahaarly.piyushdoorwar.com/privacy/`
   (SU-02), which adds one section about the website itself: no cookies, Cloudflare Web
   Analytics (cookieless, aggregate page views, SU-04), Google Fonts, served through

@@ -9,6 +9,7 @@ import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.auth.api.identity.RevokeAccessRequest
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.common.Scopes
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -29,7 +30,7 @@ internal class DriveAuthorization(private val context: Context) {
     fun result(intent: Intent): AuthorizationResult = client.getAuthorizationResultFromIntent(intent)
 
     fun access(result: AuthorizationResult, email: String): String {
-        if (result.hasResolution() || DRIVE_FILE !in result.grantedScopes) throw DriveFailure.ACCESS
+        if (result.hasResolution() || Scopes.DRIVE_APPFOLDER !in result.grantedScopes) throw DriveFailure.ACCESS
         @Suppress("DEPRECATION")
         val authorizedEmail = result.toGoogleSignInAccount()?.email
         if (authorizedEmail != null && !authorizedEmail.equals(email, ignoreCase = true)) throw DriveFailure.ACCESS
@@ -42,8 +43,7 @@ internal class DriveAuthorization(private val context: Context) {
     }
 
     private companion object {
-        const val DRIVE_FILE = "https://www.googleapis.com/auth/drive.file"
-        val scopes = listOf(Scope(DRIVE_FILE))
+        val scopes = listOf(Scope(Scopes.DRIVE_APPFOLDER))
     }
 }
 

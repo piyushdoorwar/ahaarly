@@ -78,15 +78,22 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - **Separate dashboard connections from chat sharing.** Connecting a source to the dashboard
   grants local visibility without sharing those readings with Claude.
 
+## 2026-12-08 Hide automatic backups in Google Drive
+
+- Use Drive's `appDataFolder` with `drive.appdata` so automatic backups stay out of
+  My Drive. Use Settings > Backup to restore or delete them. Manual export still
+  creates a file the user can keep.
+- Ask existing users to reconnect Drive and make a fresh backup. The old
+  **Ahaarly backups** folder can be removed in My Drive.
+
 ## 2026-12-06 Google Drive backup, local data stays primary
 
 - **Drive holds backups; the device stays the working copy.** Why: reading the live app
   data from Drive would make chat and sync slow and break offline, and two devices would
   need conflict handling. A daily backup with restore on reinstall gives "never lose my
   data" without a server.
-- **`drive.file` and a visible folder, not the hidden app data folder.** Why: I can see
-  and download the backups myself, and it is still limited to files the app created.
-  `drive.appdata` would hide them in Drive's UI.
+- The original `drive.file` approach used a visible folder so users could download
+  backups directly from Drive. The 2026-12-08 decision supersedes this choice.
 - **Keep 5 backups, daily on unmetered network.** Why: enough to recover from a bad
   change, small enough not to fill Drive with photos.
 - **No app-level encryption for now.** Why: the files are private to my account and a
