@@ -32,7 +32,7 @@ Status: Approved
   `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`, `AHAARLY_KEY_ALIAS`,
   `AHAARLY_KEY_PASSWORD`. The keystore is decoded to the runner temp dir and deleted at the end.
 - RL-05 Create a GitHub Release for the tag with `ahaarly-<version>.apk`, `ahaarly-<version>.aab`,
-  `ahaarly-<version>-mapping.txt` (OB-06c) and `SHA256SUMS` attached, and notes generated from the commits since the previous tag.
+  `ahaarly-<version>-mapping.txt.gz` (OB-06c) and `SHA256SUMS` attached, and notes generated from the commits since the previous tag.
   The APK signature is checked with `apksigner verify` before upload. Tags below `v1.0.0`
   are marked pre-release.
 - RL-05a Tags are `vMAJOR.MINOR.PATCH` only; any other tag fails the workflow. Pushing a

@@ -169,7 +169,8 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
 - OB-06c **Readable stack frames.** Release builds shrink and optimise code but keep
   class and method names (no obfuscation), so exception classes and frames in Grafana and
   Workers Logs read as written in the source. Each GitHub Release also attaches R8's
-  `mapping.txt` as `ahaarly-<version>-mapping.txt`, and `scripts/retrace.sh <tag>` decodes
+  `mapping.txt` as `ahaarly-<version>-mapping.txt.gz` (about 9 MB, gzipped from about 150 MB), and
+  `scripts/retrace.sh <tag>` decodes
   frames whose line numbers R8 changed by inlining. The source is public, so the names and
   mapping reveal nothing that is not already published.
 
