@@ -8,6 +8,32 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 |---|---|---|---|
 | -- | None right now | -- | -- |
 
+## Pending: Google Play launch (raised 2026-12-08)
+
+Found in the pre-launch review. Parked while app bugs and the design update come first.
+Each item becomes a spec edit (most likely a new spec 22 Play launch) before any code.
+Play requires new personal developer accounts to run a closed test with at least 12
+testers opted in for 14 consecutive days before production access, so the closed test
+start date drives the launch date.
+
+| ID | Question | Proposed default | Affects |
+|---|---|---|---|
+| PL-Q1 | Spec 00 is written for one user ("my phone", "my key"). How should it describe a public app, and does Play publishing move from Later into scope? | Rewrite 00 for public users; move Play into scope with its own milestones | 00 |
+| PL-Q2 | How does a new user without an Anthropic API key get started? What does the app explain about getting a key and its cost, and what works before a key is saved? | Guided first-run step with a link to the Anthropic console, a plain cost note, and a usable app (log view, My Foods, dashboard) without a key | 04, 05, new 22 |
+| PL-Q3 | How do Play reviewers get past Google sign-in and see the AI working? | Provide reviewer instructions and a reviewer account in Play Console; decide whether a demo mode is needed | 19, new 22 |
+| PL-Q4 | Play also asks for a web link to request account deletion, not only the in-app flow (GA-L1..GA-L3). What does the web page do? | A site page that explains the steps and accepts a request for a signed-in Google account | 12, 19 |
+| PL-Q5 | Terms of service, a health disclaimer ("estimates, not medical advice") and a minimum age: what do they say and where do they appear? | Terms page on the site, disclaimer in onboarding and the privacy page, 18+ | 12, 11 RL-16, 19 |
+| PL-Q6 | Does Play's AI-generated content policy require in-app reporting of offensive AI responses? Check the current wording, then decide the flow. | If required, a Report action in the message long-press menu (MessageActions) | 14, new 22 |
+| PL-Q7 | Which Health Connect permissions stay? Each one needs a justification in Play's Health Connect declaration. | Keep nutrition and hydration read/write and steps; review weight, height, body fat, active calories, exercise and older history | 03, 15, 17, 11 RL-15 |
+| PL-Q8 | Google OAuth consent screen: move to production with branding verification, and confirm how Google classifies the `drive.appdata` scope. | Verify branding before the closed test; check the scope classification in the Cloud console | 09, 19 |
+| PL-Q9 | Play build and release pipeline: the separate flavor without the updater (UP-09), uploading the AAB to Play from CI, and keeping version codes monotonic across site and Play builds. | `site` and `play` flavors; CI uploads the `play` AAB to the internal or closed track | 11, 12 |
+| PL-Q10 | Store listing and Play Console forms: Data safety (from RL-16), content rating, short and long description, feature graphic, screenshots. | Screenshots from the local preview or invented data only (RL-11) | 11, 12 |
+| PL-Q11 | Backend under public load: per-user rate limits on authenticated endpoints, Open Food Facts limits, and Lightsail capacity. | Add per-user limits and an OFF request budget; check capacity before production | 18, 19, 21 |
+| PL-Q12 | Device coverage and test depth: only tested on one Xiaomi phone, no UI or instrumented tests. | Use the closed test for device spread; add smoke UI tests for sign-in, chat, confirm and backup | 01, new 22 |
+| PL-Q13 | Drive backups have no app-level encryption ("revisit before a Play release", decisions 2026-12-06). Keep as is? | Keep unencrypted (private `appDataFolder`), state it clearly in the privacy text | 09, 11 RL-16 |
+| PL-Q14 | Already specified but not built for Play: account deletion (GA-L1..GA-L3) and the Play flavor (UP-09). Also deferred: edge alerts and logs (PB-L1, PB-L2). When do they land? | Deletion and flavor before the closed test; PB-L1/L2 after launch | 12, 18, 19 |
+| PL-Q15 | Spec hygiene: the index marks every area Approved even where the code is done, and spec 08 is mostly superseded by 15. | Mark finished areas Built; retire or fold spec 08 | README, 08 |
+
 ## Answered (2026-12-08)
 
 | ID | Answer | Landed in |

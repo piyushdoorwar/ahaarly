@@ -50,7 +50,8 @@ push notifications, live multi-device sync, localisation (UI is English only).
 - Dashboard and drink logging, including Health Connect hydration records (HC-L1).
   See [17 Dashboard and hydration](17-dashboard-and-hydration.md).
 - Publishing on Google Play (RL-14..RL-17, UP-09). v1 is distributed from the site
-  (spec 12), but nothing in v1 may rule Play out.
+  (spec 12), but nothing in v1 may rule Play out. The pre-launch review left open
+  items PL-Q1..PL-Q15 in [open-questions.md](open-questions.md).
 
 ## Milestones (build order)
 
