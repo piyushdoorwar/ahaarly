@@ -1,5 +1,7 @@
 import {
   ALLOWED_ERROR_CODES,
+  ALLOWED_ERROR_REASONS,
+  ALLOWED_MODEL_TIERS,
   ALLOWED_FEATURE_DETAILS,
   ANDROID_EVENTS_BY_CATEGORY,
   ANDROID_SCREENS,
@@ -169,6 +171,8 @@ async function handleAndroidTelemetry(request, env) {
 
     let detail = "";
     let topFrame = "";
+    let reason = "";
+    let tier = "";
     /** @type {Record<string, unknown> | undefined} */
     let errorLog;
 
@@ -181,6 +185,9 @@ async function handleAndroidTelemetry(request, env) {
       detail = exceptionClass
         ? (errorCode ? `${errorCode}:${exceptionClass}` : exceptionClass).slice(0, 140)
         : errorCode;
+      // OB-06a: listed codes only; anything else is stored as empty.
+      reason = typeof rawEvent.reason === "string" && ALLOWED_ERROR_REASONS.has(rawEvent.reason) ? rawEvent.reason : "";
+      tier = typeof rawEvent.tier === "string" && ALLOWED_MODEL_TIERS.has(rawEvent.tier) ? rawEvent.tier : "";
       const stack = sanitizeStackFrames(rawEvent.frames, "com.piyushdoorwar.ahaarly");
       topFrame = stack.topFrame;
       errorLog = {
@@ -190,6 +197,8 @@ async function handleAndroidTelemetry(request, env) {
         sdkInt,
         screen,
         errorCode,
+        reason: reason || undefined,
+        tier: tier || undefined,
         exceptionClass: exceptionClass || undefined,
         topFrame: topFrame || undefined,
         frames: stack.frames,
@@ -209,7 +218,7 @@ async function handleAndroidTelemetry(request, env) {
     prepared.push({
       dataPoint: {
         indexes: [installId],
-        blobs: [category, name, appVersion, String(sdkInt), screen, detail, topFrame],
+        blobs: [category, name, appVersion, String(sdkInt), screen, detail, topFrame, reason, tier],
         doubles: [count, durationMs, secondary],
       },
       errorLog,

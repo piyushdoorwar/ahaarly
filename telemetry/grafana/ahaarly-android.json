@@ -307,7 +307,7 @@
     {
       "id": 12,
       "type": "table",
-      "title": "Top Crashes & Errors by Version, Screen, Code & Frame",
+      "title": "Top Crashes & Errors by Version, Screen, Reason & Frame",
       "gridPos": { "h": 8, "w": 24, "x": 0, "y": 27 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "targets": [
@@ -317,7 +317,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob1 AS severity, blob2 AS event, blob3 AS app_version, blob4 AS android_sdk, blob5 AS screen, blob6 AS error_detail, blob7 AS top_frame, SUM(_sample_interval * double1) AS occurrences, COUNT(DISTINCT index1) AS affected_installs FROM ahaarly_android WHERE blob1 IN ('crash', 'error') AND $timeFilter GROUP BY severity, event, app_version, android_sdk, screen, error_detail, top_frame ORDER BY occurrences DESC LIMIT 30"
+          "query": "SELECT blob1 AS severity, blob2 AS event, blob3 AS app_version, blob4 AS android_sdk, blob5 AS screen, blob6 AS error_detail, blob8 AS reason, blob9 AS model_tier, blob7 AS top_frame, SUM(_sample_interval * double1) AS occurrences, COUNT(DISTINCT index1) AS affected_installs FROM ahaarly_android WHERE blob1 IN ('crash', 'error') AND $timeFilter GROUP BY severity, event, app_version, android_sdk, screen, error_detail, reason, model_tier, top_frame ORDER BY occurrences DESC LIMIT 30"
         }
       ]
     }

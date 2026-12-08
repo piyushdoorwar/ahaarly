@@ -88,7 +88,7 @@ describe("Cloudflare telemetry Worker", () => {
     assert.equal(ctx.androidPoints.length, 3);
     assert.deepEqual(ctx.androidPoints[0], {
       indexes: [installId],
-      blobs: ["feature", "chat_message_sent", "0.3.3", "35", "day_chat", "with_photo", ""],
+      blobs: ["feature", "chat_message_sent", "0.3.3", "35", "day_chat", "with_photo", "", "", ""],
       doubles: [1, 0, 0],
     });
     assert.deepEqual(ctx.androidPoints[2].doubles, [1, 0, 3]);
@@ -251,6 +251,55 @@ describe("Cloudflare telemetry Worker", () => {
       assert.ok(!serialized.includes("8901030865275"));
       assert.ok(!serialized.includes("sk-ant-"));
       assert.ok(!serialized.includes("abc123xyz"));
+    } finally {
+      console.error = originalError;
+    }
+  });
+
+  it("OB-06a stores listed Claude error reasons and tiers, and drops anything else", async () => {
+    const ctx = createTestEnv();
+    const capturedLogs = [];
+    const originalError = console.error;
+    console.error = (msg) => capturedLogs.push(msg);
+    try {
+      const res = await worker.fetch(
+        jsonRequest("/telemetry/v1/android", {
+          installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+          appVersion: "0.5.5",
+          sdkInt: 37,
+          events: [
+            {
+              category: "error",
+              name: "claude_error",
+              screen: "day_chat",
+              errorCode: "http_400",
+              reason: "grammar_too_large",
+              tier: "fast",
+              exceptionClass: "com.anthropic.errors.BadRequestException",
+              frames: [],
+            },
+            {
+              category: "error",
+              name: "claude_error",
+              screen: "my_foods",
+              errorCode: "http_400",
+              reason: "The compiled grammar is too large for an invented meal",
+              tier: "claude-haiku-5-5",
+              frames: [],
+            },
+          ],
+        }),
+        ctx.env,
+      );
+      assert.equal(res.status, 202);
+      assert.equal(ctx.androidPoints.length, 2);
+      assert.equal(ctx.androidPoints[0].blobs[5], "http_400:com.anthropic.errors.BadRequestException");
+      assert.equal(ctx.androidPoints[0].blobs[7], "grammar_too_large");
+      assert.equal(ctx.androidPoints[0].blobs[8], "fast");
+      assert.equal(ctx.androidPoints[1].blobs[7], "");
+      assert.equal(ctx.androidPoints[1].blobs[8], "");
+      assert.ok(String(capturedLogs[0]).includes('"reason":"grammar_too_large"'));
+      assert.ok(!capturedLogs.join("\n").includes("invented meal"));
     } finally {
       console.error = originalError;
     }

@@ -96,6 +96,25 @@ export const ALLOWED_ERROR_CODES = new Set([
   "unexpected",
 ]);
 
+/** OB-06a: reason codes for failed Claude requests, mirrored from ClaudeErrorReason.kt. */
+export const ALLOWED_ERROR_REASONS = new Set([
+  "grammar_too_large",
+  "prompt_too_long",
+  "invalid_tool_schema",
+  "invalid_request",
+  "model_not_found",
+  "auth",
+  "rate_limited",
+  "overloaded",
+  "server_error",
+  "interrupted",
+  "network",
+  "other",
+]);
+
+/** OB-06a: model tiers a failed Claude request can report (MR-03). */
+export const ALLOWED_MODEL_TIERS = new Set(["fast", "deep"]);
+
 export const BACKEND_KINDS = new Set(["heartbeat", "server_error"]);
 
 const SECRET_PATTERNS = [
