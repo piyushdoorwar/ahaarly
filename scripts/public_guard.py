@@ -20,6 +20,7 @@ APPROVED_BINARY = {
     'gradle/wrapper/gradle-wrapper.jar': '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8',
     # Original DM Sans variable TTF from google/fonts, OFL in app/src/main/assets.
     'app/src/main/res/font/dm_sans.ttf': '8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d',
+    'figma-preview/assets/dm-sans.ttf': '8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d',
     # Site social card, rendered from site/assets/social-card.svg (invented content only).
     'site/assets/social-card.png': '38af6fcafa8844540daf57ee1023b9c7dece955f2a8eface1e1e804357e3f737',
 }
