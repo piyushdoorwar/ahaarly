@@ -6,15 +6,33 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
-    name: Android build, tests and lint
+  changes:
+    name: Public guard and changed areas
     runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.areas.outputs.android }}
+      services: ${{ steps.areas.outputs.services }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Public guard (full history)
         run: python3 scripts/public_guard.py --history
+      - name: Changed-area rule tests
+        run: python3 .github/scripts/test_changed_areas.py
+      # RL-03a: skip jobs a change cannot affect; unknown paths and new branches run everything.
+      - name: Detect changed areas
+        id: areas
+        env:
+          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: python3 .github/scripts/changed_areas.py "$BEFORE" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+  build:
+    name: Android build, tests and lint
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
       - name: SQLite upgrade test
         run: python3 scripts/test_conversation_migration.py
       - uses: actions/setup-java@v6
@@ -36,6 +54,8 @@ jobs:
           retention-days: 14
   verify:
     name: Backend and website tests
+    needs: changes
+    if: needs.changes.outputs.services == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
