@@ -47,8 +47,14 @@ class ClaudeService internal constructor(
 ) {
     constructor(context: Context) : this(
         loadTool = { name -> context.assets.open("$name.json").bufferedReader().use { it.readText() } },
-        connect = { AnthropicOkHttpClient.builder().apiKey(it).logLevel(LogLevel.OFF).build() },
+        connect = ::client,
     )
+
+    companion object {
+        /** The client the app uses; CL-05f's live check uses the same one. */
+        internal fun client(key: String): AnthropicClient =
+            AnthropicOkHttpClient.builder().apiKey(key).logLevel(LogLevel.OFF).build()
+    }
 
     private val mapper by lazy { jsonMapper() }
     private fun tool(name: String) = mapper.readValue(RequestPlan.toolSchema(loadTool(name)), BetaToolUnion::class.java)

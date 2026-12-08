@@ -64,6 +64,8 @@ The Android build needs JDK 21 and the Android SDK (platform 37.2). See [CONTRIB
 
 ## Releases
 
+Before tagging, run `scripts/live_claude_check.sh <ENV_VAR_WITH_YOUR_KEY>` locally. It sends every request shape the app builds to the real Claude API (a few cents) and fails if the API rejects one.
+
 Push a `vMAJOR.MINOR.PATCH` tag on a commit in `main` to automatically start the [Release workflow](https://github.com/piyushdoorwar/ahaarly/actions/workflows/release.yml). It tests and builds the tagged commit before publishing or deploying; the separate [CI workflow](https://github.com/piyushdoorwar/ahaarly/actions/workflows/ci.yml) may run in parallel. Manual dispatch from `main` is still available.
 
 ```bash

@@ -54,6 +54,7 @@ they live in `~/.local/share/jdk/jdk-21.0.13.1+2` and `~/.local/share/android-sd
 ./gradlew testDebugUnitTest      # JVM unit tests
 ./gradlew lintDebug
 ./gradlew installDebug           # to a connected phone (adb)
+scripts/live_claude_check.sh ANTHROPIC_API_KEY   # CL-05f: real API, local only, before tagging
 python3 scripts/public_guard.py --staged    # also run by .githooks/pre-commit
 git config core.hooksPath .githooks         # once per clone
 ```

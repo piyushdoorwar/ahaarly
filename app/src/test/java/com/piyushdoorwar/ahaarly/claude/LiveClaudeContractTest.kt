@@ -1,0 +1,107 @@
+package com.piyushdoorwar.ahaarly.claude
+
+import com.anthropic.errors.AnthropicServiceException
+import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
+import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
+import com.piyushdoorwar.ahaarly.core.chat.Route
+import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
+import org.junit.BeforeClass
+import org.junit.Test
+
+/**
+ * CL-05f: sends the app's real request shapes to the real API. Local only: skipped unless
+ * AHAARLY_LIVE_CLAUDE_KEY is set (see scripts/live_claude_check.sh). Uses invented foods and
+ * prints only stop reasons and API error messages, never bodies or the key (CL-15).
+ */
+class LiveClaudeContractTest {
+    companion object {
+        private val key: String? = System.getenv("AHAARLY_LIVE_CLAUDE_KEY")?.takeIf(String::isNotBlank)
+        private lateinit var routes: Map<String, Route>
+
+        @BeforeClass @JvmStatic fun routes() {
+            if (key == null) return
+            val models = runBlocking { service.models(key) }
+            routes = mapOf(
+                "fast" to ModelRouting.chat(models, newPhotos = false),
+                "deep" to ModelRouting.chat(models, newPhotos = true),
+                "escalation" to ModelRouting.chat(models, newPhotos = false, escalation = true),
+            )
+            println("CL-05f routes: " + routes.entries.joinToString { "${it.key}=${it.value.model}/${it.value.effort}" })
+        }
+
+        private val service = ClaudeService(
+            loadTool = { File("src/main/assets/$it.json").readText() },
+            connect = ClaudeService::client,
+        )
+    }
+
+    private fun live(): String {
+        assumeTrue("Set AHAARLY_LIVE_CLAUDE_KEY to run the live check", key != null)
+        return key!!
+    }
+
+    private fun user(text: String) = JsonObjectMessage(
+        """{"role":"user","content":[{"type":"text","text":${kotlinx.serialization.json.JsonPrimitive(text)}}]}""",
+    )
+
+    /** A 400 here (for example "compiled grammar is too large") fails with the API's own message. */
+    private fun accepted(label: String, call: suspend () -> ClaudeReply): ClaudeReply = runBlocking {
+        try {
+            call().also { println("CL-05f $label: ${it.model} stop=${it.stopReason}") }
+        } catch (e: AnthropicServiceException) {
+            fail("$label rejected: ${claudeError(e)}")
+            throw e
+        }
+    }
+
+    @Test fun `CL-05f food chat request is accepted on every route`() {
+        val key = live()
+        routes.forEach { (name, route) ->
+            val reply = accepted("food chat $name") {
+                service.reply(key, route, listOf(user("Hello. What can you help me with? Answer in one sentence.")))
+            }
+            assertTrue(reply.stopReason in setOf("end_turn", "tool_use"))
+        }
+    }
+
+    @Test fun `CL-05f My Foods chat request is accepted on every route`() {
+        val key = live()
+        routes.forEach { (name, route) ->
+            val reply = accepted("My Foods chat $name") {
+                service.foodReply(key, route, listOf(user("Hello. Answer in one sentence.")), onText = {})
+            }
+            assertTrue(reply.stopReason in setOf("end_turn", "tool_use"))
+        }
+    }
+
+    @Test fun `CL-05f chat title request is accepted`() {
+        val key = live()
+        val reply = accepted("title") {
+            service.title(key, ModelRouting.title(emptyList()), "User: I had an invented lentil bowl for lunch.")
+        }
+        assertEquals("end_turn", reply.stopReason)
+    }
+
+    @Test fun `CL-05f a stated drink volume comes back as a valid proposal`() {
+        val key = live()
+        val reply = accepted("drink proposal fast") {
+            service.reply(key, routes.getValue("fast"), listOf(
+                user("I just drank one 330 ml can of Fizzlo Zero, an invented sugar-free cola, with my snack."),
+            ))
+        }
+        assertEquals("tool_use", reply.stopReason)
+        val call = reply.blocks.map { it.jsonObject }.single { it["type"]?.jsonPrimitive?.content == "tool_use" }
+        assertEquals(RequestPlan.PROPOSAL_TOOL, call["name"]?.jsonPrimitive?.content)
+        val drinks = ProposalParser.drinks(call.getValue("input").toString())
+        assertEquals(1, drinks.size)
+        assertEquals(330.0, requireNotNull(drinks.single().volume(bottleMl = null)), 0.5)
+    }
+}
