@@ -23,7 +23,7 @@ Status: Approved
 - RL-03b Every release stage that deploys to AWS runs in the GitHub `production`
   environment, so the repository records each release as a production deployment.
 
-## Release (`release.yml`, manual dispatch from `main`)
+## Release (`release.yml`, automatic tags and manual dispatch from `main`)
 
 - RL-04 Build `assembleRelease` with R8 on, signed with the keystore from repo secrets:
   `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`, `AHAARLY_KEY_ALIAS`,
@@ -32,12 +32,15 @@ Status: Approved
   and `SHA256SUMS` attached, and notes generated from the commits since the previous tag.
   The APK signature is checked with `apksigner verify` before upload. Tags below `v1.0.0`
   are marked pre-release.
-- RL-05a Tags are `vMAJOR.MINOR.PATCH` only; any other tag fails the workflow. Tags are cut
-  from `main` after CI is green, pushed, and supplied as the workflow input. All builds
-  and publication files come from the tagged commit. The Android build feeds GitHub
-  publication and website preparation. The backend build feeds the database backup,
-  migration, and API rollout independently. Once the APK is published and the API
-  is ready, switch the website and updater live and verify the release (PB-07, PB-09).
+- RL-05a Tags are `vMAJOR.MINOR.PATCH` only; any other tag fails the workflow. Pushing a
+  version tag automatically triggers `release.yml`. Manual dispatch from `main` remains
+  available and accepts the tag as input. A separate `main` CI run need not finish first:
+  the release workflow tests and builds the exact tagged commit, and gates publication and
+  production changes on those checks. All builds and publication files come from the
+  tagged commit. The Android build feeds GitHub publication and website preparation. The
+  backend build feeds the database backup, migration, and API rollout independently. Once
+  the APK is published and the API is ready, switch the website and updater live and verify
+  the release (PB-07, PB-09).
 - RL-06 Without the secrets (forks), the release job fails early with a clear message.
 - RL-07 README documents creating the keystore and adding the four secrets, and backing the
   keystore up offline (losing it means uninstalling to upgrade).

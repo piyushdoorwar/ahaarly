@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Automatically run releases when version tags are pushed (RL-05a)
+
+- **A `vMAJOR.MINOR.PATCH` tag push triggers `release.yml`; manual dispatch from `main`
+  remains available.** Why: tagging is the release action, and a separate manual dispatch
+  added an unnecessary step. The release workflow itself tests and builds the tagged
+  commit and gates deployment on those checks, so it does not need to wait for branch CI.
+
 ## 2026-12-08 Rename the UI preview folder to ui-preview
 
 - **`figma-preview/` becomes `ui-preview/`.** Why: design work moved off Figma to this local
