@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Audit of settings, sign-in, updates, barcode, chat, review and usage
+
+- **Offer only models that can serve Ahaarly's requests (ST-06a).** Why: any listed model
+  could be chosen, but older ones reject `effort` or strict tools, so every chat or title
+  call would fail with a 400.
+- **Persist chat drafts per chat (DC-17).** Why: drafts and staged photos lived only in
+  the ViewModel and were lost when Android ended the app during a camera handoff, which
+  HyperOS does often (R-04).
+- **A minimum supported version (UP-10).** Why: nothing let the server tell an old app to
+  update after an API change; server-backed features now say "Update required" while the
+  on-device features keep working.
+- **Usage purposes and loop rows (UL-01).** Why: the spec still listed summary purposes
+  that no longer exist and said nothing about loop requests.
+- **One save-suggestion rule (spec 13).** Why: CF-08 (3 confirmations) and spec 13
+  (branded or repeat, once per conversation) disagreed; the code follows neither exactly.
+- Sign-in session handling (GA-06), the update flow (UP-01..UP-09), barcode miss and error
+  states (BC-06), and retry of an interrupted reply already match their specs.
+
 ## 2026-12-08 Audit of backup, Health Connect sync, dashboard and My Foods
 
 - **Restore tolerates saved foods that fail current rules (BK-20..BK-22).** Why: restore

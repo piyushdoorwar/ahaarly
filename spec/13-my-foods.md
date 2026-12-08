@@ -112,7 +112,9 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
 - Food log entries use the existing [Health Connect review](07-confirmation.md) before
   writing. Saving a library item makes it available for later logging.
 - The assistant can suggest **Save to My Foods** after logging a recognizable branded
-  item or a repeat meal, once per food per conversation. Selecting it opens an editable confirmation
+  item or a repeat meal, once per food per conversation. A repeat meal is one logged at
+  least 3 times, counting this one, with the same normalised name. No suggestion appears
+  for a food already in My Foods or one that would fail the save rules. Selecting it opens an editable confirmation
   modal populated from the chat. I can also ask to save a food directly in chat.
   The [chat actions spec](14-chat-interaction.md#in-app-actions-from-chat) describes
   the confirmation flow.

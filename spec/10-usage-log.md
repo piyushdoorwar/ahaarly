@@ -2,8 +2,10 @@
 
 Status: Approved
 
-- UL-01 Every completed API call (chat, My Foods, chat title, day summary, profile) writes one `usage_log` row
-  from the response's `usage` and `model` (spec 02). Failed calls write nothing.
+- UL-01 Every completed API response writes one `usage_log` row from its `usage` and
+  `model` (spec 02), with purpose `chat`, `my_food`, or `title`. That includes each request
+  of a lookup or correction loop (LT-04, SK-04) and responses that stop with `refusal` or
+  `max_tokens`. Requests that fail before a response write nothing.
 - UL-02 Settings > Usage has a period selector (**Today**, **7 days**, **30 days**,
   default 7 days). For the period it shows, top to bottom: the total tokens and call
   count as headline figures; a bar chart of total tokens per day (per hour for Today),

@@ -68,10 +68,16 @@ Status: Approved
   saved key stays in place, AI setup shows the error, and I can retry with **Test key**.
   The list can also be refreshed on demand from a refresh icon in the **Chat
   preferences** section header, which shows progress while loading.
+- ST-06a The chat and summary model lists show only models that support what Ahaarly
+  sends: images, strict tool use, and `output_config.effort`, read from each model's
+  `capabilities` in the Models API response. A saved model that lacks one of them is
+  treated as missing (ST-08). The list never offers a model whose every request would be
+  rejected. *(test)*
 - ST-07 Default model: the newest model whose id starts with `claude-sonnet-` in the list
   (today `claude-sonnet-5-5`). If the list cannot be fetched, the default is
   `claude-sonnet-5-5`.
-- ST-07a A second setting, **Summary model**, picks the model for day and profile summaries.
+- ST-07a A second setting, **Summary model**, picks the model for short background calls:
+  chat titles (spec 14) today, since day and profile summaries were dropped (Q-17).
   Default: the newest model whose id starts with `claude-haiku-` (today `claude-haiku-5-5`),
   falling back to `claude-haiku-5-5`. Any listed model can be chosen, including the chat
   model.

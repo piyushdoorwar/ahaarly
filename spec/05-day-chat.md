@@ -19,7 +19,8 @@ Status: Approved
 
 ## Thread
 
-- DC-05 Each date has exactly one thread. Opening a date shows its messages oldest first.
+- DC-05 (Superseded by [14 Chat interaction](14-chat-interaction.md): a food day has a
+  default chat and conversations can span days.) Each date has exactly one thread. Opening a date shows its messages oldest first.
   An empty date asks what I ate, offers text or a photo, and links directly to **AI setup**
   if a key is needed.
 - DC-06 Assistant messages show Claude's text. A proposal renders as a confirmation card
@@ -40,6 +41,12 @@ Status: Approved
   talk to Claude with text alone, photos alone, or both. If I need a key, the chat opens
   **AI setup** from its setup link and keeps the draft.
 - DC-09 Up to 4 photos per message, shown as removable thumbnails before sending.
+- DC-17 A chat's unsent draft (text and staged photos) is saved on the device per chat as
+  it changes. It survives leaving the chat, the camera or photo picker handing back
+  control, Android ending the app in the background, and a session expiry that returns to
+  sign-in (GA-06). It is cleared when sent, when I clear it, or by **Sign out** only if
+  another Google account then signs in (GA-08). Staged photos follow DC-12 storage and are
+  removed with the draft. *(test)*
 - DC-16 Tapping a photo in a message, in the draft, or in the My Foods chat opens it full
   screen on a dark backdrop with a close X. I can pinch or double-tap to zoom, pan while
   zoomed, and swipe between the photos of the same message. A removed photo has nothing

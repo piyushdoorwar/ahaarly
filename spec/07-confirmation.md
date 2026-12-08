@@ -27,10 +27,12 @@ Status: Approved
   after for edits and the records to remove for deletes.
 - CF-06 After Confirm the card collapses to a summary row ("Logged 3 items, 640 kcal") with
   a sync state: synced, syncing, or failed with Retry.
-- CF-07 "Save as my food" appears on each confirmed row whose `source` is `claude`. It saves
+- CF-07 (Superseded by [13 My Foods](13-my-foods.md) and spec 14's **Add this to My
+  Foods** action.) "Save as my food" appears on each confirmed row whose `source` is `claude`. It saves
   name, brand (optional prompt), serving = quantity, unit, core values and extra nutrients
   to `my_food`.
-- CF-08 The app also suggests it: when I have confirmed an item with the same normalised
+- CF-08 (Superseded by the suggestion rule in [13 My Foods](13-my-foods.md).) The app
+  also suggests it: when I have confirmed an item with the same normalised
   name 3 or more times and it is not a my food, a quiet chip "Save as my food?" appears.
   *(test: suggestion rule)*
 - CF-09 A confirmed entry can be edited or deleted later from the "Logged today" list

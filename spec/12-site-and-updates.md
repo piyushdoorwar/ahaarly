@@ -121,6 +121,14 @@ newer versions and can update itself.
   chat banner dismissed. Check that **Update** still works from the banner, and verify
   recovery after a cancelled install and the first-use permission flow.
 
+- UP-10 `latest.json` may carry `min_supported` (a version). The API answers requests
+  from an app older than its supported range with `426 Upgrade Required` and a short
+  reason; the app sends its version in a `User-Agent`-style `X-Ahaarly-Version` header.
+  An installed version below `min_supported`, or a `426`, shows **Update required** in
+  place of the affected feature (sign-in, barcode lookup, profile sync) with the UP-04
+  Update action. Chat with Claude, the food log, Health Connect, and backups keep working,
+  since they do not depend on the Ahaarly server. *(test)*
+
 ## Play Store later
 
 - UP-09 If the app is ever published on Google Play, the Play build drops the updater and

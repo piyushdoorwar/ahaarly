@@ -31,7 +31,9 @@ start date drives the launch date.
 | PL-Q12 | Device coverage and test depth: only tested on one Xiaomi phone, no UI or instrumented tests. | Use the closed test for device spread; add smoke UI tests for sign-in, chat, confirm and backup | 01, new 23 |
 | PL-Q13 | Drive backups have no app-level encryption ("revisit before a Play release", decisions 2026-12-06). Keep as is? | Keep unencrypted (private `appDataFolder`), state it clearly in the privacy text | 09, 11 RL-16 |
 | PL-Q14 | Already specified but not built for Play: account deletion (GA-L1..GA-L3) and the Play flavor (UP-09). Also deferred: edge alerts and logs (PB-L1, PB-L2). When do they land? | Deletion and flavor before the closed test; PB-L1/L2 after launch | 12, 18, 19 |
-| PL-Q15 | Spec hygiene: the index marks every area Approved even where the code is done, and spec 08 is mostly superseded by 15. | Mark finished areas Built; retire or fold spec 08 | README, 08 |
+| PL-Q16 | UL-04 shows no money amounts. Public users pay Anthropic with their own key and will want to know what Ahaarly costs them. Show an estimate? | Show an estimated cost per period from a price table shipped with the app, labelled as an estimate with a link to the Anthropic console | 10 |
+| PL-Q17 | When a barcode is not in the catalog and the user saves the food from a label photo, should the product (not who saved it) be offered back to the shared catalog or Open Food Facts? | Later: an opt-in **Share this product** after save, product fields only, reviewed before it reaches the catalog | 18, 20 |
+| PL-Q15 | Spec hygiene: the index marks every area Approved even where the code is done, and spec 08 is mostly superseded by 15. | Mark finished areas Built; retire or fold spec 08; strike superseded lines in 05 (DC-05) and 07 (CF-07, CF-08), already marked | README, 08 |
 
 ## Answered (2026-12-08)
 
