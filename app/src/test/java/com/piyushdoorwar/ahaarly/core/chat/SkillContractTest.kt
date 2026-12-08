@@ -36,8 +36,19 @@ class SkillContractTest {
         return unions + u to optional + o
     }
 
-    private fun requestBudget(tools: List<String>): Pair<Int, Int> = tools.map { budget(schema(it)["input_schema"]) }
+    private fun requestBudget(tools: List<String>): Pair<Int, Int> = tools.filter {
+        schema(it)["strict"]?.jsonPrimitive?.content == "true"
+    }.map { budget(schema(it)["input_schema"]) }
         .fold(0 to 0) { total, next -> total.first + next.first to total.second + next.second }
+
+    @Test
+    fun `CL-05e only read-only lookup tools are non-strict`() {
+        val strict = setOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL)
+        val lookups = setOf("search_my_foods", "get_food_log", "get_health_data")
+        assertTrue(strict.all { schema(it)["strict"]?.jsonPrimitive?.content == "true" })
+        assertTrue(lookups.all { schema(it)["strict"]?.jsonPrimitive?.content == "false" })
+        assertTrue(lookups.all { schema(it)["input_schema"] is JsonObject })
+    }
 
     @Test
     fun `SK-24 the food chat stays within the strict schema limits`() {

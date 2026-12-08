@@ -1,7 +1,7 @@
 {
   "name": "get_health_data",
   "description": "Read per-day summaries of body and activity data the user has chosen to share from Health Connect, at most 30 days ending no later than today. Kinds that are not shared come back as not shared. Use it only when the answer depends on weight, activity, or exercise.",
-  "strict": true,
+  "strict": false,
   "input_schema": {
     "type": "object",
     "additionalProperties": false,

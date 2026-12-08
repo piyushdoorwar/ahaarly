@@ -43,7 +43,13 @@ class ClaudeServiceTest {
             assertEquals("default", body.getValue("fallbacks").jsonPrimitive.content)
             assertEquals("ephemeral", body.getValue("cache_control").jsonObject.getValue("type").jsonPrimitive.content)
             assertTrue("cache_control" in body.getValue("system").jsonArray[1].jsonObject)
-            assertTrue(body.getValue("tools").jsonArray.all { it.jsonObject.getValue("strict").jsonPrimitive.content == "true" })
+            val tools = body.getValue("tools").jsonArray.map { it.jsonObject }
+            assertTrue(tools.filter { it.getValue("name").jsonPrimitive.content in setOf(
+                "propose_food_entries", "request_app_action", "ask_choice",
+            ) }.all { it.getValue("strict").jsonPrimitive.content == "true" })
+            assertTrue(tools.filter { it.getValue("name").jsonPrimitive.content in setOf(
+                "search_my_foods", "get_food_log", "get_health_data",
+            ) }.all { it.getValue("strict").jsonPrimitive.content == "false" })
             assertEquals(Json.parseToJsonElement(turns[1].json), body.getValue("messages").jsonArray[1])
             assertEquals(Json.parseToJsonElement(turns[2].json), body.getValue("messages").jsonArray[2])
             assertEquals("tool_use", result.stopReason)

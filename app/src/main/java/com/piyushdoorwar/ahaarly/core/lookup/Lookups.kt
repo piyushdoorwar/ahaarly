@@ -2,6 +2,9 @@ package com.piyushdoorwar.ahaarly.core.lookup
 
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Spec 15: read-only lookups the app runs for Claude within one turn. */
 object Lookups {
@@ -16,6 +19,18 @@ object Lookups {
     const val HEALTH_DAYS = 30L
 
     val limitReached = "Lookup limit reached for this message. Answer now with what you have."
+
+    fun text(input: JsonObject, key: String): String? =
+        (input[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    fun strings(input: JsonObject, key: String): List<String>? {
+        val values = input[key] as? JsonArray ?: return null
+        return buildList {
+            for (value in values) {
+                add((value as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null)
+            }
+        }
+    }
 
     /** LT-01: a valid range ending no later than today and spanning at most [maxDays]; null if unusable. */
     fun range(from: String?, to: String?, today: LocalDate, maxDays: Long): ClosedRange<LocalDate>? {

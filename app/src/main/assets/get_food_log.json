@@ -1,7 +1,7 @@
 {
   "name": "get_food_log",
   "description": "Read the user's logged food entries and per-day totals for a range of food days (04:00 boundary), at most 14 days ending no later than today. Use it for questions about past days or when planning meals.",
-  "strict": true,
+  "strict": false,
   "input_schema": {
     "type": "object",
     "additionalProperties": false,

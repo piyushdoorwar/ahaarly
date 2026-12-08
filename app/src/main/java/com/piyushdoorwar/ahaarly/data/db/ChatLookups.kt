@@ -11,9 +11,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
 
 /** LT-01, LT-02, HX-02: runs Claude's read-only lookups on the device and returns plain text. */
 class ChatLookups(private val dao: DayDao, private val health: HealthConnectGateway) {
@@ -21,7 +18,7 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
     suspend fun run(
         name: String, input: JsonObject, library: List<FoodReference>, settings: Settings, today: LocalDate, zone: ZoneId,
     ): String = Lookups.trim(when (name) {
-        Lookups.SEARCH_MY_FOODS -> searchFoods(library, input.text("query").orEmpty())
+        Lookups.SEARCH_MY_FOODS -> searchFoods(library, Lookups.text(input, "query"))
         Lookups.FOOD_LOG -> foodLog(input, today)
         Lookups.HEALTH_DATA -> healthData(input, settings, today, zone)
         else -> "Unknown lookup."
@@ -33,7 +30,8 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
         else -> "Reading your activity…"
     }
 
-    private fun searchFoods(library: List<FoodReference>, query: String): String {
+    private fun searchFoods(library: List<FoodReference>, query: String?): String {
+        if (query.isNullOrBlank()) return "Provide a saved-food name, brand, alias, or size to search for."
         val found = MyFoodMatcher.search(library, query)
         if (found.isEmpty()) return "No saved food matches \"$query\"."
         return found.joinToString("\n") { ref ->
@@ -44,7 +42,10 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
     }
 
     private suspend fun foodLog(input: JsonObject, today: LocalDate): String {
-        val range = Lookups.range(input.text("from"), input.text("to"), today, Lookups.FOOD_LOG_DAYS)
+        val from = Lookups.text(input, "from")
+        val to = Lookups.text(input, "to")
+        if (from == null || to == null) return "Give both from and to as dates no later than $today."
+        val range = Lookups.range(from, to, today, Lookups.FOOD_LOG_DAYS)
             ?: return "Give from and to as dates no later than $today."
         return generateSequence(range.start) { it.plusDays(1) }.takeWhile { it <= range.endInclusive }.toList().map { day ->
             val rows = dao.entries(day.toString()).filter(FoodEntry::isLogged)
@@ -58,10 +59,17 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
     }
 
     private suspend fun healthData(input: JsonObject, settings: Settings, today: LocalDate, zone: ZoneId): String {
-        val range = Lookups.range(input.text("from"), input.text("to"), today, Lookups.HEALTH_DAYS)
+        val from = Lookups.text(input, "from")
+        val to = Lookups.text(input, "to")
+        if (from == null || to == null) return "Give both from and to as dates no later than $today."
+        val range = Lookups.range(from, to, today, Lookups.HEALTH_DAYS)
             ?: return "Give from and to as dates no later than $today."
-        val kinds = input["kinds"]?.jsonArray.orEmpty().mapNotNull { HealthKind.of(it.jsonPrimitive.content) }.distinct()
-        if (kinds.isEmpty()) return "Ask for at least one kind."
+        val kindKeys = Lookups.strings(input, "kinds")
+            ?: return "Choose one or more valid kinds: weight, height, body_fat, steps, active_calories, exercise."
+        if (kindKeys.isEmpty() || kindKeys.any { HealthKind.of(it) == null }) {
+            return "Choose one or more valid kinds: weight, height, body_fat, steps, active_calories, exercise."
+        }
+        val kinds = kindKeys.mapNotNull(HealthKind::of).distinct()
         val granted = try {
             health.grantedPermissions()
         } catch (e: CancellationException) {
@@ -91,6 +99,4 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
             }
         }.joinToString("\n\n")
     }
-
-    private fun JsonObject.text(key: String): String? = get(key)?.jsonPrimitive?.contentOrNull
 }

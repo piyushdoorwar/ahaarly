@@ -5,6 +5,8 @@ import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodMatcher
 import java.time.LocalDate
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -20,6 +22,18 @@ class LookupsTest {
         assertEquals(LocalDate.of(2026, 12, 3)..LocalDate.of(2026, 12, 3), Lookups.range("2026-12-03", null, today, 14))
         assertNull(Lookups.range("2026-12-09", "2026-12-10", today, 14))
         assertNull(Lookups.range("yesterday", null, today, 14))
+    }
+
+    @Test fun `LT-01a malformed non-strict lookup arguments do not parse as valid`() {
+        val malformed = Json.parseToJsonElement(
+            """{"query":["saved food"],"kinds":["steps",1],"from":{"date":"2026-12-01"}}""",
+        ).jsonObject
+        assertNull(Lookups.text(malformed, "query"))
+        assertNull(Lookups.text(malformed, "from"))
+        assertNull(Lookups.strings(malformed, "kinds"))
+        assertEquals(listOf("steps", "weight"), Lookups.strings(
+            Json.parseToJsonElement("""{"kinds":["steps","weight"]}""").jsonObject, "kinds",
+        ))
     }
 
     @Test fun `LT-03 long results are trimmed`() {

@@ -1,7 +1,7 @@
 {
   "name": "search_my_foods",
   "description": "Search the user's saved foods (My Foods) by name, brand, alias, or size. Use it when a message may mention a saved food that is not listed in the system prompt. Returns up to 10 foods with their ref, serving, and core nutrition; pass a returned ref as my_food_id.",
-  "strict": true,
+  "strict": false,
   "input_schema": {
     "type": "object",
     "additionalProperties": false,

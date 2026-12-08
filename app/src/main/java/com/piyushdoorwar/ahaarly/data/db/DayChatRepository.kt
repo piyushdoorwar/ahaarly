@@ -156,7 +156,7 @@ class DayChatRepository(
                 val result = if (used == Lookups.MAX_PER_MESSAGE) Lookups.limitReached else {
                     telemetry?.recordFeature("lookup_tool_used", "day_chat", detail = name)
                     onStatus(lookups.status(name))
-                    lookups.run(name, lookup["input"]?.jsonObject ?: JsonObject(emptyMap()), library, settings,
+                    lookups.run(name, lookup["input"] as? JsonObject ?: JsonObject(emptyMap()), library, settings,
                         DayBoundary.dayOf(now.toInstant(), now.zone), now.zone)
                 }
                 used++
