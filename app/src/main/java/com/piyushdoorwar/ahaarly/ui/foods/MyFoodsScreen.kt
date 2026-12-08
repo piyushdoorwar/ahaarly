@@ -191,7 +191,7 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
     var viewing by remember(session.id) { mutableStateOf<Pair<List<java.io.File>, Int>?>(null) }
     val list = rememberLazyListState()
     val hasStatus = session.action.sending || session.action.error != null || session.awaiting
-    val count = session.turns.size + (if (session.hasProposal) 1 else 0) + (if (hasStatus) 1 else 0)
+    val count = session.turns.count { !it.hidden } + (if (session.hasProposal) 1 else 0) + (if (hasStatus) 1 else 0)
     val follow = !list.canScrollForward
 
     fun close() {
@@ -216,7 +216,7 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
         SectionHeader(if (session.foodId == null) "Add food" else "Update food", ::close)
         LazyColumn(Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            itemsIndexed(session.turns, key = { index, _ -> index }) { _, turn ->
+            itemsIndexed(session.turns.filterNot(FoodTurn::hidden), key = { index, _ -> index }) { _, turn ->
                 MessageWithActions(turn.sentAt, if (turn.user) turn.text else readableMarkdown(turn.text), Modifier.fillMaxWidth(),
                     if (turn.user) Alignment.End else Alignment.Start) {
                     turn.photos.chunked(2).forEach { group ->

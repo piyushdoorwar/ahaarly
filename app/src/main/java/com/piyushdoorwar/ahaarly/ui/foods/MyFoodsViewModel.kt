@@ -1,6 +1,9 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
+import com.piyushdoorwar.ahaarly.core.chat.SkillLimits
+import com.piyushdoorwar.ahaarly.core.chat.RouteReason
+import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -44,6 +47,8 @@ import kotlinx.serialization.json.put
 data class FoodTurn(
     val sentAt: Long, val user: Boolean, val text: String, val blocks: JsonArray,
     val photos: List<File> = emptyList(),
+    /** SK-07: a rejected draft and its error result; replayed to Claude, not shown. */
+    val hidden: Boolean = false,
 )
 
 data class FoodSession(
@@ -185,50 +190,79 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     JsonArray(prefix + text), original.photos)
                 update { it.copy(turns = it.turns + turn, draft = ChatDraft(), awaiting = true) }
             }
-            val requested = _session.value.turns
-            val first = requested.indices.reversed().asSequence().filter { requested[it].user }.drop(12).firstOrNull() ?: 0
-            val plan = withContext(Dispatchers.IO) { requested.drop(first).mapIndexed(::toRequest) }
             // MR-03: a turn that adds photos goes to the deep tier.
-            val route = ModelRouting.chat(container.settings.values.first().models,
-                newPhotos = _session.value.turns.lastOrNull { it.user }?.photos?.isNotEmpty() == true)
-            val reply = try {
-                val partial = StringBuilder()
-                container.claude.foodReply(key, route, plan) { chunk ->
-                    val text = partial.append(chunk).toString()
-                    update { state -> if (state.id == before.id) state.copy(action = state.action.copy(replyText = text)) else state }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                container.telemetry.recordError("claude_error", "my_foods", e)
-                val error = claudeError(e)
-                update { it.copy(action = ChatAction(error = error, needsKey = error == "Key rejected, check Settings")) }
-                return@work
-            }
-            dao.insertUsage(UsageRow(created_at = System.currentTimeMillis(), purpose = "my_food", date = null,
-                model = reply.model, input_tokens = reply.inputTokens, output_tokens = reply.outputTokens,
-                cache_creation_tokens = reply.cacheWrite, cache_read_tokens = reply.cacheRead,
-                stop_reason = reply.stopReason, request_id = reply.requestId, route = route.reason.key))
-            if (reply.stopReason !in setOf("end_turn", "tool_use")) {
-                update { it.copy(action = ChatAction(error = "Claude couldn't complete that reply. Try again.")) }
-                return@work
-            }
-            val blocks = reply.blocks.map { it.jsonObject }
-            val proposed = blocks.firstOrNull { it.isTool(RequestPlan.MY_FOOD_TOOL) }?.let { block ->
-                try {
-                    ChatPayload.editorDraft(requireNotNull(block["input"]).toString())
-                } catch (_: IllegalArgumentException) {
-                    showError("Couldn't read the draft nutrition. Try again.")
+            var route = ModelRouting.chat(container.settings.values.first().models,
+                newPhotos = _session.value.turns.lastOrNull { it.user && !it.hidden }?.photos?.isNotEmpty() == true)
+            // SK-04, SK-05, SK-07a: a rejected draft goes back to Claude with the reasons.
+            var failures = 0
+            var stopSent = false
+            while (true) {
+                val requested = _session.value.turns
+                val first = requested.indices.reversed().asSequence().filter { requested[it].user && !requested[it].hidden }
+                    .drop(12).firstOrNull() ?: 0
+                val plan = withContext(Dispatchers.IO) { requested.drop(first).mapIndexed(::toRequest) }
+                val reply = try {
+                    val partial = StringBuilder()
+                    container.claude.foodReply(key, route, plan) { chunk ->
+                        val text = partial.append(chunk).toString()
+                        update { state -> if (state.id == before.id) state.copy(action = state.action.copy(replyText = text)) else state }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    container.telemetry.recordError("claude_error", "my_foods", e)
+                    val error = claudeError(e)
+                    update { it.copy(action = ChatAction(error = error, needsKey = error == "Key rejected, check Settings")) }
                     return@work
                 }
+                dao.insertUsage(UsageRow(created_at = System.currentTimeMillis(), purpose = "my_food", date = null,
+                    model = reply.model, input_tokens = reply.inputTokens, output_tokens = reply.outputTokens,
+                    cache_creation_tokens = reply.cacheWrite, cache_read_tokens = reply.cacheRead,
+                    stop_reason = reply.stopReason, request_id = reply.requestId, route = route.reason.key))
+                if (reply.stopReason !in setOf("end_turn", "tool_use")) {
+                    update { it.copy(action = ChatAction(error = "Claude couldn't complete that reply. Try again.")) }
+                    return@work
+                }
+                val blocks = reply.blocks.map { it.jsonObject }
+                val call = blocks.firstOrNull { it.isTool(RequestPlan.MY_FOOD_TOOL) }
+                val parsed = call?.let { runCatching { ChatPayload.editorDraft(requireNotNull(it["input"]).toString()) } }
+                val problem = parsed?.exceptionOrNull()
+                if (call != null && problem != null) {
+                    if (problem !is IllegalArgumentException) throw problem
+                    failures++
+                    if (stopSent) {
+                        showError("Claude couldn't complete that request. Try again.")
+                        return@work
+                    }
+                    if (failures > SkillLimits.MAX_CORRECTIONS && route.tier == ModelTier.FAST) {
+                        route = ModelRouting.chat(container.settings.values.first().models, newPhotos = false, escalation = true)
+                    }
+                    val allowed = SkillLimits.MAX_CORRECTIONS + if (route.reason == RouteReason.ESCALATION) 1 else 0
+                    stopSent = failures > allowed
+                    val result = JsonArray(listOf(buildJsonObject {
+                        put("type", "tool_result")
+                        put("tool_use_id", requireNotNull(call["id"]).jsonPrimitive.content)
+                        put("content", SkillLimits.errorResult(problem.message.orEmpty().split("; "), stop = stopSent))
+                        put("is_error", true)
+                    }))
+                    val now = System.currentTimeMillis()
+                    update { state -> state.copy(
+                        turns = state.turns + FoodTurn(now, false, "", reply.blocks, hidden = true) +
+                            FoodTurn(now, true, "", result, hidden = true),
+                        action = state.action.copy(replyText = "", status = "Checking the details…"),
+                    ) }
+                    continue
+                }
+                val proposed = parsed?.getOrNull()
+                val text = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "text" }
+                    .mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("\n\n")
+                update { state -> state.copy(
+                    food = proposed?.copy(barcode = state.food.barcode) ?: state.food, hasProposal = state.hasProposal || proposed != null,
+                    turns = state.turns + FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
+                    awaiting = false, action = ChatAction(),
+                ) }
+                break
             }
-            val text = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "text" }
-                .mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("\n\n")
-            update { state -> state.copy(
-                food = proposed?.copy(barcode = state.food.barcode) ?: state.food, hasProposal = state.hasProposal || proposed != null,
-                turns = state.turns + FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
-                awaiting = false, action = ChatAction(),
-            ) }
         }
     }
 

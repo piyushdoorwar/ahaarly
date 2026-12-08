@@ -1,31 +1,129 @@
 {
   "name": "draft_my_food",
-  "description": "Propose the current single editable My Foods item. Omit unknown nutrients, including missing values on a label. Preserve existing values the user did not ask to change.",
+  "description": "Propose the current single editable My Foods item. Calories, protein, carbohydrate and fat are required for the reference portion; a packaged product also needs brand and size. Read them from the label or ask the user; never invent them for a packaged food. Put other nutrients in values and omit unknown ones. Preserve existing values the user did not ask to change. If the app answers with an error, fix the named fields or ask the user.",
   "strict": true,
   "input_schema": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["name", "brand", "size", "aliases", "portion", "unit", "equivalent_amount", "equivalent_unit", "values"],
+    "required": [
+      "name",
+      "brand",
+      "size",
+      "aliases",
+      "portion",
+      "unit",
+      "equivalent_amount",
+      "equivalent_unit",
+      "values",
+      "kcal",
+      "protein_g",
+      "carbs_g",
+      "fat_g",
+      "packaged"
+    ],
     "properties": {
-      "name": {"type": ["string", "null"]},
-      "brand": {"type": ["string", "null"]},
-      "size": {"type": ["string", "null"]},
-      "aliases": {"type": "array", "items": {"type": "string"}},
-      "portion": {"type": ["number", "null"]},
-      "unit": {"type": ["string", "null"]},
-      "equivalent_amount": {"type": ["number", "null"]},
-      "equivalent_unit": {"anyOf": [{"type": "string", "enum": ["g", "ml"]}, {"type": "null"}]},
+      "name": {
+        "type": "string"
+      },
+      "brand": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "size": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "aliases": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "portion": {
+        "type": "number",
+        "description": "Reference portion amount, above 0."
+      },
+      "unit": {
+        "type": "string",
+        "description": "Reference portion unit, such as g, ml, cup, piece or pack."
+      },
+      "equivalent_amount": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "equivalent_unit": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "g",
+              "ml"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "values": {
         "type": "array",
         "items": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["nutrient", "amount"],
+          "required": [
+            "nutrient",
+            "amount"
+          ],
           "properties": {
-            "nutrient": {"type": "string", "enum": ["__ALL_NUTRIENT_KEYS__"]},
-            "amount": {"type": "number"}
+            "nutrient": {
+              "type": "string",
+              "enum": [
+                "__ALL_NUTRIENT_KEYS__"
+              ]
+            },
+            "amount": {
+              "type": "number"
+            }
           }
         }
+      },
+      "kcal": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Energy in kcal for the reference portion; null only when unknown, then ask."
+      },
+      "protein_g": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Protein in g for the reference portion; null only when unknown, then ask."
+      },
+      "carbs_g": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Total carbohydrate in g for the reference portion; null only when unknown, then ask."
+      },
+      "fat_g": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Total fat in g for the reference portion; null only when unknown, then ask."
+      },
+      "packaged": {
+        "type": "boolean",
+        "description": "True for a packaged or branded product; brand and size are then required."
       }
     }
   }
