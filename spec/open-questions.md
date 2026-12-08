@@ -6,6 +6,10 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
+| MP-Q1 | Is the calorie floor right: the higher of 1,200 kcal and target minus 500? Should it depend on sex or age (HX-05)? | Keep the flat rule for v1 | 25 MP-31 |
+| MP-Q2 | Should tomorrow's active plan also show somewhere before tomorrow starts (dashboard or chat)? | No; it shows on the dashboard once it is today | 25 MP-38 |
+| MP-Q3 | Should logging warn when a proposed food lists one of my allergens? | Later, using the same allergen IDs as the plan | 22 SK-A, 25 |
+| MP-Q4 | "No beef", "no pork" and Jain rules (no root vegetables) cannot be checked from `animal_products`. Add finer fields, or leave them to the guide? | Leave to the guide for v1; check names against a short word list in `PreferenceCatalog` | 25 MP-21 |
 
 ## Pending: Google Play launch (raised 2026-12-08)
 

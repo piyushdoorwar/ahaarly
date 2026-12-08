@@ -1,0 +1,215 @@
+# 25 Meal planner
+
+Status: Draft. Agreed in discussion on 2026-12-08; not scheduled. Open points are in
+[open-questions.md](open-questions.md) (MP-Q1 to MP-Q4).
+
+Ahaarly already knows what I ate, my targets and my goal. The meal planner uses that to
+suggest what to eat today or tomorrow: meals that fit my allergies, diet and focus, food
+that is available and in season where I live, and no repeat of what I had this week.
+If I went over my targets in the last few days, the plan eases back gently. I can change
+the plan in chat, and log a planned meal from it in one tap, still through the review.
+
+When this spec is approved it governs where it overlaps
+[15 Lookup tools and health context](15-lookup-tools-and-health-context.md) (HX-05,
+HX-06), [16 Profile](16-profile-and-navigation.md) (PR-05),
+[17 Dashboard](17-dashboard-and-hydration.md) and
+[22 Assistant skills](22-assistant-skills.md) (skill catalog, SK-24 budget).
+
+## Scope
+
+In: food preferences in Profile, a one-day plan for today (or the rest of today) or
+tomorrow, editing the plan in the day chat, a seven-day digest for planning, logging a
+planned meal, a **Today's plan** panel on the dashboard, and a once-a-day nudge.
+
+Out, for now: plans for a whole week, recipes and cooking steps, grocery lists, a pantry,
+meal reminders and notifications, and allergen warnings when logging (MP-Q3).
+
+## Food preferences in Profile
+
+- MP-01 The About me section of **Profile** (HX-05) gains a **Food preferences** group.
+  Every field is optional and set by tapping chips; nothing has to be typed.
+  - **Allergies**, multi-select: peanuts, tree nuts, milk, egg, fish, shellfish, molluscs,
+    wheat or gluten, soy, sesame, mustard, celery, lupin, sulphites, plus **Other** with a
+    short text field.
+  - **Diet**, single choice: no restriction, vegetarian, eggetarian, vegan, pescatarian,
+    Jain. Add-ons, multi-select: halal, no beef, no pork, no alcohol.
+  - **Focus**, multi-select: high protein, high fiber, low fat, low sugar, low sodium,
+    whole foods. Focus is separate from the weight goal (lose, maintain, gain), which
+    stays as it is.
+  - **Country**, a single searchable list. Not taken from the phone's locale.
+  - **Cuisines I eat**, multi-select from a short list (Indian North, Indian South,
+    Indian West, Indian East, Chinese, Italian, Mexican, Mediterranean, Middle Eastern,
+    Thai, Japanese, Western) plus **Other** with text.
+  - **Foods I avoid**, a list of short free-text chips (such as "okra", "mushrooms") with
+    add and remove. These are dislikes, not allergies.
+  - **Anything else**, a free-text field (at most 300 characters). It replaces HX-05's
+    diet notes; existing diet notes move into it on upgrade.
+- MP-02 The chip lists live in one `PreferenceCatalog` in `core/`, with stable IDs, so
+  labels can change without breaking stored data or backups. *(test: stored IDs round-trip
+  and unknown IDs are kept, not dropped)*
+- MP-03 Preferences are stored on the device with About me, included in backups (spec 09)
+  and sent to Claude in the same short cached About me block (HX-05). They are never
+  logged, never sent in telemetry (spec 21) and never written to Health Connect.
+- MP-04 Allergies are a hard rule and only I set them, in Profile. Claude never adds or
+  removes an allergy. Diet, add-ons and **Foods I avoid** are also rules for planning;
+  focus and cuisines are preferences.
+
+## Planning context
+
+- MP-10 **Week digest.** `core/` builds a compact digest on the device, with no Claude
+  call, from confirmed Ahaarly entries and other Health Connect nutrition (DH-06): for each
+  of the last 7 completed food days and today so far, calories and protein against their
+  targets, fiber when **high fiber** is a focus, and up to 8 distinct dish names; then the
+  7-day averages and the net calories over or under target for the last 3 completed days.
+  Days with no data say so instead of counting as zero. At most 2,000 characters.
+  *(test: digest from fixture days, missing days, no targets)*
+- MP-11 New read-only lookup `get_week_digest()` (no parameters) returns the digest. It
+  follows the lookup rules LT-02 to LT-04. Claude calls it when I ask for a plan or for
+  what to eat next, so ordinary logging turns cost nothing extra.
+- MP-12 A message started from the nudge (MP-40) carries the digest in that user turn
+  already, so it needs no lookup round.
+- MP-13 Claude gets the date and time from the turn's date line (CL-02) and the country
+  from preferences, and uses them to judge what is in season and what is available. The
+  app supplies no seasonal data.
+
+## The plan
+
+- MP-20 New skill **SK-K Plan meals**, contract `propose_meal_plan`, in the food-logging
+  chat only. All fields required (SK-01):
+  - `food_date`: `YYYY-MM-DD`, or `null` for the current food day (SK-09). Only today or
+    tomorrow; anything else is rejected.
+  - `scope`: `full_day` or `rest_of_day`.
+  - `meals`: 1 to 6 objects, each with `slot` (`breakfast`, `lunch`, `snack`, `dinner`),
+    `title` (at most 60 characters) and `items`: 1 to 6 objects with `name`, `portion`
+    (text, such as "2 rotis" or "1 bowl, 250 g"), estimated `calories_kcal`, `protein_g`,
+    `carbohydrate_g`, `fat_g` and `fiber_g`, `animal_products` (array from `meat`,
+    `poultry`, `fish`, `shellfish`, `egg`, `dairy`, `honey`, possibly empty) and
+    `allergens` (array of `PreferenceCatalog` allergen IDs, possibly empty).
+  - `note`: one short paragraph (at most 300 characters) on why the plan looks the way it
+    does, or an empty string.
+- MP-21 Validator, in `core/` (SK-02):
+  - `food_date` is today or tomorrow; `breakfast`, `lunch` and `dinner` appear at most once
+    each, `snack` at most twice; numbers are finite and not negative.
+  - No item lists an allergen I have set.
+  - No item's `animal_products` breaks my diet or add-ons (vegetarian: no meat, poultry,
+    fish or shellfish; eggetarian: as vegetarian, egg allowed; vegan: none; pescatarian: no
+    meat or poultry; no beef and no pork are checked by name against the item, see MP-Q4).
+  - No item name contains a **Foods I avoid** entry (case-insensitive).
+  - With a calorie target set, the planned day (for `rest_of_day`: logged so far plus
+    planned) is not below the calorie floor (MP-31).
+  A rejected call follows SK-03 to SK-05. *(test: one case per rule)*
+- MP-22 Guide: `propose_meal_plan` is the last call of its turn, like `ask_choice`.
+  Claude explains the plan in at most three sentences of text and leaves the numbers to the
+  card. To change a plan, Claude sends a new complete `propose_meal_plan`; there is no
+  partial edit.
+- MP-23 **Plan card.** Under Claude's reply: the date and **Full day** or **Rest of today**,
+  then one section per meal (slot, title, items with portions), each with its calories and
+  protein; then the day total against my calorie and protein targets (for **Rest of
+  today**, logged so far plus planned), using spec 17's neutral wording; then the note;
+  then a footer **Estimates, not medical advice.** The app computes every total from the
+  items. Colours and type come from `ui/theme` tokens.
+- MP-24 A newer plan for the same `food_date` replaces the older one: the older card turns
+  read-only and shows **Replaced**. The latest plan per date is the active plan.
+- MP-25 Nothing in a plan is logged or written to Health Connect (HX-06 still holds). Plans
+  are stored with the turn, append-only (CL-09), and replayed inside the 12-exchange
+  window. A plan counts toward the SK-24 schema budget; it is added only if the budget
+  test still passes.
+
+## Logging a planned meal
+
+- MP-26 On the active plan for today, each meal has **Log this**. Tapping it sends a normal
+  user message ("Had lunch as planned: dal, 2 rotis, salad") with a reference to that plan
+  meal. Claude answers with an SK-A proposal for the full nutrient set, and I edit and
+  confirm it in the review table as usual (CF-11). If I ate something different, I type it
+  instead.
+- MP-27 A plan meal counts as **Logged** once entries from a proposal answering its
+  **Log this** message are confirmed. Deleting those entries clears it.
+  *(test: logged state follows confirm and delete)*
+
+## Easing back after a heavy few days
+
+- MP-30 Guide: when the digest shows the last 3 completed days net over the calorie target
+  by more than 500 kcal, Claude may plan lighter, by at most 300 kcal a day below target,
+  spread over up to 3 days. It says so once, plainly and without judgement (no words such
+  as "junk", "cheat" or "bad"), and never suggests skipping meals or fasting. Under-eating
+  is never "made up" by planning above target.
+- MP-31 Calorie floor: a planned day is never below the higher of 1,200 kcal and my
+  calorie target minus 500 kcal (MP-Q1). Enforced by the validator (MP-21).
+- MP-32 With no calorie target set, Claude does not plan lighter and the floor is 1,200
+  kcal.
+
+## Remembering a change
+
+- MP-35 When I reject a suggestion for a lasting reason ("I don't eat okra"), Claude may
+  ask to remember it with a new `request_app_action` action `add_avoided_food` (`name`, at
+  most 40 characters). The action card shows **Add "okra" to foods you avoid?** with
+  **Add** and **Not now**; it is saved only on **Add**. Passing reasons ("mango is out of
+  season", "not today") are not saved.
+- MP-36 Claude cannot change allergies, diet, focus or country from chat (MP-04). If I ask,
+  Claude offers to open Profile (SK-F `open_screen`).
+
+## Today's plan on the dashboard
+
+- MP-38 The dashboard (spec 17) shows a **Today's plan** panel when today has an active
+  plan: each meal with its title, calories and a **Logged** mark (MP-27), the planned total
+  against the calorie target, and **Open in chat**, which opens today's chat at the plan
+  card. The panel is read-only. With no plan for today it is hidden.
+
+## Nudge
+
+- MP-40 Today's day chat shows a suggestion chip above the composer when today has no
+  active plan and the nudge has not been dismissed today: **Plan today's meals** before
+  the first log of the food day, **Plan the rest of today** after it. Showing the chip
+  costs no Claude call.
+- MP-41 Tapping the chip sends that text as a normal user message, with the digest
+  (MP-12). The chip has a close button; closing it hides it until the next food day.
+  Starting a plan in any other way also hides it for the day.
+- MP-42 Settings has a **Meal plan suggestion** switch, on by default, that turns the chip
+  off. Past days never show the chip.
+
+## Models and cost
+
+- MP-45 Planning messages follow the normal routing (MR-03): typed text goes to the fast
+  tier. A plan that fails validation twice escalates like any other message (MR-05).
+  Usage rows record them with the usual purpose `chat`.
+
+## Data and backup
+
+- MP-50 Preferences are stored with About me (MP-03). Each accepted `propose_meal_plan`
+  call also writes a `meal_plans` row (`id`, `food_date`, `conversation_id`, `message_id`,
+  `created_at`, `replaced_by`) pointing at the stored turn, so the dashboard and nudge can
+  find the active plan without parsing chats. The link from a **Log this** message to its
+  plan meal is stored on that message. All of it is included in backups (spec 09).
+- MP-51 Telemetry (spec 21) may count plans created, replaced and meals logged from a
+  plan. It never carries plan content, preferences or dish names.
+
+## Changes to other specs on approval
+
+- HX-05: diet notes become **Anything else**; the About me block adds the food
+  preferences.
+- HX-06: plans are made with `propose_meal_plan` and shown as a card; the rule that nothing
+  is logged from a plan stays.
+- PR-05: Profile gains the Food preferences group.
+- 22: skill catalog gains SK-K; `request_app_action` gains `add_avoided_food`; SK-24 counts
+  the new tools.
+- 17: the dashboard gains the Today's plan panel.
+- 04: Settings gains the **Meal plan suggestion** switch.
+
+## Acceptance
+
+- Set a peanut allergy and a vegetarian diet, ask for a plan, and check no item contains
+  peanuts or meat; force a plan with chicken through a test double and check the validator
+  rejects it and Claude corrects it.
+- Log three heavy days in fixtures, ask for tomorrow's plan, and check it is lighter by at
+  most 300 kcal and not below the floor, and that the wording is neutral.
+- Check that dishes from the last 7 days do not reappear in a new plan unless I ask for
+  them.
+- Tap **Log this** on lunch, confirm the review, and check the dashboard marks lunch
+  **Logged**; delete the entries and check the mark clears.
+- Ask for a change ("swap dinner for something lighter") and check the old card shows
+  **Replaced** and the dashboard follows the new plan.
+- Say "I don't eat okra", tap **Add**, and check okra appears in Foods I avoid and is
+  rejected in later plans.
+- Open today with no logs: the chip reads **Plan today's meals**; close it and check it
+  stays hidden until tomorrow; turn the Settings switch off and check it never appears.
+- Send a plain logging message and check no digest lookup happens.
