@@ -6,7 +6,6 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| MF-Q11 | The temporary My Foods chat lives only in memory. If Android ends the app mid-session (switching to the camera, low memory), the draft, chat and photos are lost. Keep them until saved or discarded? | Persist the session, draft and photos locally until Save or Discard; offer to resume on the next visit to My Foods | 13 |
 
 ## Pending: Google Play launch (raised 2026-12-08)
 
@@ -38,6 +37,7 @@ start date drives the launch date.
 
 | ID | Answer | Landed in |
 |---|---|---|
+| MF-Q11 | Keep the My Foods session, draft and photos on the device until Save or Discard, and offer to resume. | [13 My Foods](13-my-foods.md) |
 | OB-Q1 | Identify Android telemetry and crash events with an anonymous random install ID unlinked from the Google account. | [21 Observability](21-observability.md), OB-05 |
 | OB-Q2 | Offer one **Diagnostics and usage** switch in Settings, on by default, disclosed in the privacy policy. | [04 Settings](04-settings.md) ST-15; [11 Release](11-release-and-repo.md) RL-16; [21 Observability](21-observability.md) OB-05, OB-09 |
 | OB-Q3 | Skip OpenTelemetry SDKs for now; ingest compact JSON through a Cloudflare Worker into Workers Analytics Engine and Workers Logs, visualized in Grafana Cloud Free. | [21 Observability](21-observability.md), OB-01..OB-03, OB-08 |

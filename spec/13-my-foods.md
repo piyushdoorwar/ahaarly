@@ -83,6 +83,10 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
 - The temporary My Foods chat keeps every photo of the session in each request while the
   session lasts, so label photos stay available after many corrections. A session holds
   at most 6 photos; adding more asks to remove one first.
+- The session (chat turns, draft, and photos) is saved on the device as it changes and
+  kept until **Save** or **Discard**. If Android ends the app mid-session, the next visit to
+  My Foods offers **Resume** or **Discard** for it. Its photos follow the same retention
+  rules as chat photos and are not part of backups.
 
 ## Use a food in chat
 
