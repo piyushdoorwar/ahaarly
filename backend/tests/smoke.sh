@@ -8,12 +8,18 @@ deployment="$source_dir/../deploy"
 temporary=$(mktemp -d)
 project="ahaarly-smoke-$(basename "$temporary" | tr '[:upper:]' '[:lower:]' | tr -d '.')"
 export AHAARLY_IMAGE="$image"
-export CATALOG_APP_PASSWORD="$(openssl rand -hex 16)"
-export CATALOG_MIGRATOR_PASSWORD="$(openssl rand -hex 16)"
+export AHAARLY_SITE_DIRECTORY=/app/releases/current/site
+export AHAARLY_MANIFEST_DIRECTORY=/app/releases/current
+export CATALOG_APP_PASSWORD CATALOG_MIGRATOR_PASSWORD
+CATALOG_APP_PASSWORD=$(openssl rand -hex 16)
+CATALOG_MIGRATOR_PASSWORD=$(openssl rand -hex 16)
 export AHAARLY_PORT
 AHAARLY_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 
-mkdir -m 755 "$temporary/public" "$temporary/public/downloads"
+mkdir -p "$temporary/public/downloads" "$temporary/public/versions/initial"
+cp -a "$source_dir/../../site" "$temporary/public/versions/initial/site"
+rm "$temporary/public/versions/initial/site/"{latest,releases}.json
+ln -s versions/initial "$temporary/public/current"
 chmod 755 "$temporary"
 cp "$deployment/compose.yaml" "$deployment/database.sh" "$temporary/"
 printf 'synthetic apk fixture\n' > "$temporary/public/downloads/ahaarly-1.2.3.apk"
@@ -25,7 +31,7 @@ from pathlib import Path
 
 tmp = Path(sys.argv[1])
 apk = (tmp / "public" / "downloads" / "ahaarly-1.2.3.apk").read_bytes()
-(tmp / "public" / "latest.json").write_text(json.dumps({
+(tmp / "public" / "current" / "latest.json").write_text(json.dumps({
     "schema": 1,
     "version": "1.2.3",
     "tag": "v1.2.3",
@@ -36,7 +42,7 @@ apk = (tmp / "public" / "downloads" / "ahaarly-1.2.3.apk").read_bytes()
     "notes_url": "https://ahaarly.piyushdoorwar.com/releases/",
     "notes": "### Added\n- **Packaged food catalog** on PostgreSQL",
 }, indent=2) + "\n")
-(tmp / "public" / "releases.json").write_text(json.dumps([{
+(tmp / "public" / "current" / "releases.json").write_text(json.dumps([{
     "version": "1.2.3",
     "tag": "v1.2.3",
     "published_at": "2026-12-07T10:00:00Z",
@@ -123,7 +129,7 @@ trap cleanup EXIT
 compose up -d --wait postgres provider
 compose run --rm migrate
 compose up -d app
-for attempt in {1..25}; do
+for ((attempt = 1; attempt <= 25; attempt++)); do
     if curl -fsS "http://127.0.0.1:$AHAARLY_PORT/api/health" >/dev/null 2>&1; then break; fi
     sleep 1
 done
@@ -224,3 +230,22 @@ restored=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly_restore_
 restored_user=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly_restore_check -tAc \
     'SELECT "DisplayName" FROM users WHERE "GoogleSub" = '\''smoke-google-sub-1'\'';')
 [[ $restored_user == "Asha" ]] || { echo "GA-02 user restore check failed: $restored_user" >&2; exit 1; }
+
+# PB-07 / PB-09: publishing swaps the site and updater on the running API.
+revision=$(printf 'a%.0s' {1..40})
+staging="$temporary/releases/$revision-1-1"
+payload="$temporary/site-payload"
+mkdir -p "$staging" "$payload/publication/"{site,downloads}
+ln -s "$staging" "$temporary/current"
+ln -s "$staging" "$temporary/pending"
+touch "$staging/previous"
+printf '%s\n' site 1-1 v1.2.4 > "$payload/stage"
+printf '<html>New release site</html>\n' > "$payload/publication/site/index.html"
+printf '{"tag":"v1.2.4"}\n' > "$payload/publication/latest.json"
+printf '[{"tag":"v1.2.4"}]\n' > "$payload/publication/releases.json"
+printf 'New APK fixture\n' > "$payload/publication/downloads/ahaarly-1.2.4.apk"
+tar -C "$payload" -czf "$temporary/site.tar.gz" .
+app_id=$(compose ps -q app)
+AHAARLY_DEPLOY_ROOT="$temporary" AHAARLY_DEPLOY_ORIGIN="http://127.0.0.1:$AHAARLY_PORT" \
+    bash "$deployment/apply.sh" "$temporary/site.tar.gz" "$revision"
+test "$(compose ps -q app)" = "$app_id"

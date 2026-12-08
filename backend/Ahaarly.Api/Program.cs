@@ -10,7 +10,8 @@ using Microsoft.Extensions.FileProviders;
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args,
-    WebRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot"),
+    WebRootPath = Environment.GetEnvironmentVariable("AHAARLY_SITE_DIRECTORY")
+        ?? Path.Combine(AppContext.BaseDirectory, "wwwroot"),
 });
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
@@ -104,9 +105,10 @@ app.MapProductLookup();
 var published = app.Configuration["ReleaseDirectory"];
 if (!string.IsNullOrWhiteSpace(published) && Directory.Exists(published))
 {
-    var files = new PhysicalFileProvider(published);
-    app.MapGet("/latest.json", (HttpContext context) => PublicManifest(files, "latest.json", context));
-    app.MapGet("/releases.json", (HttpContext context) => PublicManifest(files, "releases.json", context));
+    var manifestDirectory = app.Configuration["ReleaseManifestDirectory"] ?? published;
+    var manifests = new PhysicalFileProvider(manifestDirectory);
+    app.MapGet("/latest.json", (HttpContext context) => PublicManifest(manifests, "latest.json", context));
+    app.MapGet("/releases.json", (HttpContext context) => PublicManifest(manifests, "releases.json", context));
     var downloads = Path.Combine(published, "downloads");
     if (Directory.Exists(downloads))
     {

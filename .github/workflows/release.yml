@@ -1,31 +1,89 @@
 name: Release
+run-name: Release ${{ inputs.tag }}
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag already pushed (for example v0.3.2)
+        required: true
+        type: string
+concurrency:
+  group: ahaarly-production-deploy
+  cancel-in-progress: false
 permissions:
-  contents: write
+  contents: read
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  release:
+  prepare:
+    name: Validate release tag
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+      revision: ${{ steps.tag.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the tag belongs to main and is current
+        id: tag
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version_pattern='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          if ! [[ "$RELEASE_TAG" =~ $version_pattern ]]; then
+            echo "::error::Use a vMAJOR.MINOR.PATCH tag."
+            exit 1
+          fi
+          revision=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
+          if ! git merge-base --is-ancestor "$revision" "$GITHUB_SHA"; then
+            echo "::error::$RELEASE_TAG must point to a commit on main."
+            exit 1
+          fi
+          if ! git cat-file -e "$revision:.github/scripts/deploy_aws.sh"; then
+            echo "::error::Tag a commit that includes this release pipeline."
+            exit 1
+          fi
+          newest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft | not) | .tag_name' |
+            awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/' | sort -V | tail -1)
+          if [[ $(printf '%s\n' "$newest" "$RELEASE_TAG" | sort -V | tail -1) != "$RELEASE_TAG" ]]; then
+            echo "::error::$RELEASE_TAG is older than the published release $newest."
+            exit 1
+          fi
+          {
+            echo "tag=$RELEASE_TAG"
+            echo "version=${RELEASE_TAG#v}"
+            echo "revision=$revision"
+          } >> "$GITHUB_OUTPUT"
+
+  android:
+    name: Build and sign Android
+    needs: prepare
     runs-on: ubuntu-latest
     env:
+      AHAARLY_VERSION: ${{ needs.prepare.outputs.version }}
       AHAARLY_KEYSTORE_BASE64: ${{ secrets.AHAARLY_KEYSTORE_BASE64 }}
       AHAARLY_KEYSTORE_PASSWORD: ${{ secrets.AHAARLY_KEYSTORE_PASSWORD }}
       AHAARLY_KEY_ALIAS: ${{ secrets.AHAARLY_KEY_ALIAS }}
       AHAARLY_KEY_PASSWORD: ${{ secrets.AHAARLY_KEY_PASSWORD }}
     steps:
-      # RL-05a: only vMAJOR.MINOR.PATCH. RL-06: no signing secrets, no release.
-      - name: Check tag and signing secrets
+      - name: Check signing secrets
         run: |
-          if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH"; exit 1
-          fi
           for s in AHAARLY_KEYSTORE_BASE64 AHAARLY_KEYSTORE_PASSWORD AHAARLY_KEY_ALIAS AHAARLY_KEY_PASSWORD; do
             if [ -z "${!s}" ]; then echo "::error::Missing secret $s (see README, Releases)"; exit 1; fi
           done
-          echo "AHAARLY_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
+          ref: ${{ needs.prepare.outputs.revision }}
           fetch-depth: 0
+          persist-credentials: false
       - name: Public guard (full history)
         run: python3 scripts/public_guard.py --history
       - name: SQLite upgrade test
@@ -47,17 +105,178 @@ jobs:
         run: ./gradlew --no-daemon testDebugUnitTest assembleRelease bundleRelease
       - name: Verify signature and collect files
         run: |
-          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          apksigner=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1)
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/ahaarly-$AHAARLY_VERSION.apk"
           cp app/build/outputs/bundle/release/app-release.aab "dist/ahaarly-$AHAARLY_VERSION.aab"
           "$apksigner" verify --print-certs "dist/ahaarly-$AHAARLY_VERSION.apk" | grep -v -i "sha-1"
+          jarsigner -verify "dist/ahaarly-$AHAARLY_VERSION.aab" > "$RUNNER_TEMP/aab-signature.log"
+          grep -Fx "jar verified." "$RUNNER_TEMP/aab-signature.log"
           (cd dist && sha256sum ahaarly-* > SHA256SUMS && cat SHA256SUMS)
-      - uses: softprops/action-gh-release@v3
+      - uses: actions/upload-artifact@v7
         with:
-          files: dist/*
-          generate_release_notes: true
-          prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
+          name: android-release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
       - name: Remove keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
+
+  image:
+    name: Build, test and push backend image
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+      deployment: ${{ steps.push.outputs.deployment }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test API and release manifests
+        run: |
+          dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj
+          python3 backend/tests/test_release_generator.py
+      - name: Build the backend and check migrations
+        run: |
+          docker build -f backend/Dockerfile -t ahaarly:release \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" .
+          bash backend/tests/smoke.sh ahaarly:release
+      - name: Push the tested image to GHCR
+        id: push
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          repository="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker tag ahaarly:release "$repository:$RELEASE_TAG"
+          docker push "$repository:$RELEASE_TAG" | tee "$RUNNER_TEMP/image-push.log"
+          digest=$(awk '/digest: sha256:/ {print $(NF-2)}' "$RUNNER_TEMP/image-push.log" | tail -1)
+          [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+          {
+            echo "image=$repository@$digest"
+            echo "deployment=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          } >> "$GITHUB_OUTPUT"
+
+  publish_android:
+    name: Publish APK and AAB
+    needs: [prepare, android, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: android-release
+          path: dist
+      - name: Publish the complete GitHub release
+        run: |
+          state=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .draft")
+          if [[ $state == false ]]; then
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir published \
+              --pattern SHA256SUMS --pattern "ahaarly-$VERSION.apk" --pattern "ahaarly-$VERSION.aab"
+            (cd published && sha256sum --check --strict SHA256SUMS)
+            exit 0
+          fi
+          if [[ -z $state ]]; then
+            options=(--draft --verify-tag --generate-notes)
+            if [[ $RELEASE_TAG == v0.* ]]; then options+=(--prerelease); fi
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "${options[@]}"
+          fi
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber dist/*
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+
+  migrate:
+    name: Back up and migrate PostgreSQL
+    needs: [prepare, image, publish_android]
+    uses: ./.github/workflows/deploy-aws.yml
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    with:
+      stage: migrate
+      revision: ${{ needs.prepare.outputs.revision }}
+      deployment: ${{ needs.image.outputs.deployment }}
+      tag: ${{ needs.prepare.outputs.tag }}
+      image: ${{ needs.image.outputs.image }}
+
+  api:
+    name: Deploy and check API
+    needs: [prepare, image, migrate]
+    uses: ./.github/workflows/deploy-aws.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      stage: api
+      revision: ${{ needs.prepare.outputs.revision }}
+      deployment: ${{ needs.image.outputs.deployment }}
+      tag: ${{ needs.prepare.outputs.tag }}
+
+  site:
+    name: Publish website and in-app update
+    needs: [prepare, image, api]
+    uses: ./.github/workflows/deploy-aws.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      stage: site
+      revision: ${{ needs.prepare.outputs.revision }}
+      deployment: ${{ needs.image.outputs.deployment }}
+      tag: ${{ needs.prepare.outputs.tag }}
+
+  verify:
+    name: Verify live release
+    needs: [prepare, image, site]
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      RELEASE_IMAGE: ${{ needs.image.outputs.image }}
+    steps:
+      - name: Check public API, website and APK checksum
+        run: |
+          origin=https://ahaarly.piyushdoorwar.com
+          apk="ahaarly-${RELEASE_TAG#v}.apk"
+          fetch() {
+            curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30 "$@"
+          }
+          fetch "$origin/" >/dev/null
+          fetch "$origin/api/health" | jq -e '.status == "ready"'
+          fetch "$origin/latest.json" -o latest.json
+          jq -e --arg tag "$RELEASE_TAG" --arg url "$origin/downloads/$apk" \
+            '.tag == $tag and .apk_url == $url and (.apk_sha256 | test("^[a-f0-9]{64}$"))' latest.json
+          fetch "$origin/downloads/$apk" -o "$apk"
+          test "$(wc -c < "$apk")" = "$(jq -r .apk_size latest.json)"
+          printf '%s  %s\n' "$(jq -r .apk_sha256 latest.json)" "$apk" | sha256sum --check
+
+      - name: Summarize the release
+        run: |
+          {
+            echo "## Ahaarly $RELEASE_TAG"
+            echo
+            echo "- [Signed APK and AAB]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$RELEASE_TAG)"
+            echo "- Backend image: \`$RELEASE_IMAGE\`"
+            echo "- [Live website and APK download](https://ahaarly.piyushdoorwar.com/releases/)"
+            echo
+            echo "The database migration, API health check and public APK checksum passed."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -46,13 +46,19 @@ bash backend/tests/smoke.sh ahaarly:local --playwright
    a separate database before going live.
 4. Configure the GitHub `production` environment for `main` and set
    `AHAARLY_DEPLOY_ROLE`, `AHAARLY_ARTIFACT_BUCKET`, `AHAARLY_DEPLOY_DOCUMENT`, and
-   `AHAARLY_MANAGED_NODE` from the stack outputs and managed-node ID. Manually run
-   **Deploy Ahaarly to AWS**. After cutover, set the repository variable
-   `AHAARLY_AWS_RELEASES=true` to redeploy on successful Android releases.
+   `AHAARLY_MANAGED_NODE` from the stack outputs and managed-node ID. Run **Release**
+   from `main` with a pushed version tag. The workflow publishes the backend image
+   to the repository's GitHub Container Registry package and pulls it by digest
+   with the workflow token. The existing private S3 bucket and Systems Manager
+   document transfer the image to Lightsail.
 
-Deployments update the schema before restarting the app. Keep migrations compatible
-with the preceding app release so a failed health check can restore that app image.
-For a destructive schema change, plan a reviewed database restore procedure first.
+The release backs up the catalog before applying the schema migration. The API
+rolls out and passes its readiness check before the workflow switches the live
+static site and updater manifests. On the first staged rollout, the workflow
+copies the active site from the previous API container so it stays live until
+publication. Keep migrations compatible with the preceding API so a failed
+readiness check can restore that image. A destructive schema change needs a
+reviewed database restore procedure.
 
 ## Cloudflare and release cutover
 

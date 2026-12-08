@@ -56,7 +56,9 @@ class ReleaseGeneratorTests(unittest.TestCase):
             with (
                 mock.patch.object(MOD, "releases", return_value=release_list),
                 mock.patch.object(MOD, "get", side_effect=fake_get),
-                mock.patch.object(sys, "argv", ["generate_site_releases.py", "--publish-dir", str(pub)]),
+                mock.patch.object(sys, "argv", [
+                    "generate_site_releases.py", "--publish-dir", str(pub), "--tag", "v0.2.4",
+                ]),
             ):
                 MOD.main()
 
@@ -68,6 +70,16 @@ class ReleaseGeneratorTests(unittest.TestCase):
             self.assertEqual(latest["apk_sha256"], apk_sha)
             self.assertEqual((pub / "downloads" / "ahaarly-0.2.4.apk").read_bytes(), apk_bytes)
             self.assertIsNone(releases[0]["html_url"])
+
+    def test_release_tag_without_signed_apk_is_rejected(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(MOD, "releases", return_value=[{"tag_name": "v0.2.4", "html_url": ""}]),
+            mock.patch.object(sys, "argv", ["generator", "--publish-dir", tmp, "--tag", "v0.2.4"]),
+        ):
+            with self.assertRaisesRegex(ValueError, "Expected v0.2.4 as the latest signed release"):
+                MOD.main()
+            self.assertFalse((Path(tmp) / "latest.json").exists())
 
     def test_pb_09_publish_dir_rejects_corrupted_apk_bytes(self):
         apk_bytes = b"good-bytes"

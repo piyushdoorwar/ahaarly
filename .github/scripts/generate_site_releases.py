@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """SU-05: write site/latest.json and site/releases.json from the GitHub Releases API.
 
-Runs in the Pages workflow. Stdlib only. The newest non-draft vMAJOR.MINOR.PATCH release
-(pre-releases included) becomes latest.json; its APK hash comes from the SHA256SUMS asset.
+The newest non-draft vMAJOR.MINOR.PATCH release with a signed APK (pre-releases included)
+becomes latest.json. The APK hash comes from the SHA256SUMS asset.
 """
 import argparse
 import hashlib
@@ -52,7 +52,9 @@ def releases():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--publish-dir", type=Path, help="Mirror the current signed APK and manifests")
-    publish_dir = parser.parse_args().publish_dir
+    parser.add_argument("--tag", help="Require this published tag to be the latest signed release")
+    args = parser.parse_args()
+    publish_dir = args.publish_dir
     output = publish_dir or SITE
     output.mkdir(parents=True, exist_ok=True)
     tagged = []
@@ -106,6 +108,8 @@ def main():
             "notes": (r.get("body") or "")[:2000],
         }
         break
+    if args.tag and latest.get("tag") != args.tag:
+        raise ValueError(f"Expected {args.tag} as the latest signed release, found {latest.get('tag')}")
     if publish_dir and not latest:
         raise ValueError("There is no signed APK release to publish")
     (output / "latest.json").write_text(json.dumps(latest, indent=2) + "\n")
