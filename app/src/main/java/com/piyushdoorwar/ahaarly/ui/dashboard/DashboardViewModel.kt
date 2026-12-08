@@ -145,6 +145,7 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     fun saveDrink(entry: DrinkEntry, bottle: Double?, done: () -> Unit) = act {
         if (bottle != null && validDrinkMl(bottle)) container.settings.setBottleSize(bottle)
         container.drinks.save(entry)?.let { container.sync.syncAfterDrink(it, ZoneId.systemDefault()) }
+        container.telemetry.recordFeature("proposal_confirmed", "dashboard", detail = "drink", secondary = 1.0)
         done()
     }
 

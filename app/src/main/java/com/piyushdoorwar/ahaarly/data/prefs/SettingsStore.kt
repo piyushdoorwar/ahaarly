@@ -50,6 +50,7 @@ data class Settings(
     val account: SignedInAccount? = null,
     val accountCheckedAt: Long? = null,
     val profileSyncVersion: String? = null,
+    val diagnosticsEnabled: Boolean = true,
 ) {
     val chatModel get() = resolve(chatSelection, "sonnet", "claude-sonnet-5-5")
     val summaryModel get() = resolve(summarySelection, "haiku", "claude-haiku-5-5")
@@ -84,6 +85,8 @@ class SettingsStore(private val context: Context) {
     private val signedInAccount = stringPreferencesKey("signed_in_account")
     private val accountCheckedAt = longPreferencesKey("signed_in_checked_at")
     private val profileSyncVersion = stringPreferencesKey("pending_profile_sync")
+    private val diagnosticsAndUsage = booleanPreferencesKey("diagnostics_and_usage")
+    private val telemetryInstallId = stringPreferencesKey("telemetry_install_id")
 
     private fun readDashboard(value: String?) =
         value?.let { Json.decodeFromString<DashboardPreferences>(it) } ?: DashboardPreferences()
@@ -112,6 +115,7 @@ class SettingsStore(private val context: Context) {
             },
             accountCheckedAt = it[accountCheckedAt],
             profileSyncVersion = it[profileSyncVersion],
+            diagnosticsEnabled = it[diagnosticsAndUsage] ?: true,
         )
     }
 
@@ -220,5 +224,42 @@ class SettingsStore(private val context: Context) {
         it[aboutMe] = Json.encodeToString(hydrated.aboutMe)
         it[dashboard] = Json.encodeToString(readDashboard(it[dashboard]).withTargets(today(), hydrated.targets))
         if (hydrated.nutritionPromptSeen) it[nutritionPromptSeen] = true
+    }
+
+    /** OB-05: Unlinked random UUIDv4; erased when turned off and regenerated when turned back on. */
+    suspend fun getOrCreateTelemetryInstallId(): String? {
+        var resolved: String? = null
+        context.settingsStore.edit { prefs ->
+            val enabled = prefs[diagnosticsAndUsage] ?: true
+            if (!enabled) {
+                prefs.remove(telemetryInstallId)
+                resolved = null
+            } else {
+                val existing = prefs[telemetryInstallId]
+                val valid = if (com.piyushdoorwar.ahaarly.core.telemetry.TelemetryScrubber.isValidInstallId(existing)) {
+                    existing!!
+                } else {
+                    UUID.randomUUID().toString().also { prefs[telemetryInstallId] = it }
+                }
+                resolved = valid
+            }
+        }
+        return resolved
+    }
+
+    suspend fun setDiagnosticsEnabled(enabled: Boolean): String? {
+        var newId: String? = null
+        context.settingsStore.edit { prefs ->
+            prefs[diagnosticsAndUsage] = enabled
+            if (enabled) {
+                val fresh = UUID.randomUUID().toString()
+                prefs[telemetryInstallId] = fresh
+                newId = fresh
+            } else {
+                prefs.remove(telemetryInstallId)
+                newId = null
+            }
+        }
+        return newId
     }
 }

@@ -15,6 +15,7 @@ import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.data.backup.BackupRepository
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
+import com.piyushdoorwar.ahaarly.data.telemetry.AppTelemetry
 import java.io.IOException
 import java.nio.file.Files
 import java.time.LocalDateTime
@@ -49,6 +50,7 @@ internal class DriveBackup(
     private val context: Context,
     private val backup: BackupRepository,
     private val settings: SettingsStore,
+    private val telemetry: AppTelemetry? = null,
 ) {
     val authorization = DriveAuthorization(context)
     private val operation = Mutex()
@@ -112,6 +114,9 @@ internal class DriveBackup(
                     requireAccount(account)
                     drive.delete(it.id)
                 }
+                if (same == null) {
+                    telemetry?.recordFeature("backup_completed", "backup", detail = "drive_auto")
+                }
                 same == null
             } finally {
                 local.delete()
@@ -119,9 +124,11 @@ internal class DriveBackup(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
+            telemetry?.recordError("drive_backup_error", "backup", e)
             save(status.first().copy(error = if (e is DriveFailure) e.message else "No connection. Try again."))
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            telemetry?.recordError("drive_backup_error", "backup", e)
             save(status.first().copy(error = DriveFailure.UNAVAILABLE.message))
             throw DriveFailure.UNAVAILABLE
         }

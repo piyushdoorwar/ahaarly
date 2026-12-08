@@ -19,6 +19,7 @@ import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import com.piyushdoorwar.ahaarly.data.telemetry.AppTelemetry
 import java.io.File
 import java.time.Instant
 import java.time.LocalTime
@@ -42,6 +43,7 @@ class DayChatRepository(
     private val photos: PhotoStore,
     private val claude: ClaudeService,
     health: HealthConnectGateway,
+    private val telemetry: AppTelemetry? = null,
 ) {
     private val dao = db.dayDao()
     private val foods = MyFoodRepository(db)
@@ -122,6 +124,7 @@ class DayChatRepository(
             }
             val name = requireNotNull(lookup.field("name"))
             val result = if (used == Lookups.MAX_PER_MESSAGE) Lookups.limitReached else {
+                telemetry?.recordFeature("lookup_tool_used", "day_chat", detail = name)
                 onStatus(lookups.status(name))
                 lookups.run(name, lookup["input"]?.jsonObject ?: JsonObject(emptyMap()), library, settings,
                     DayBoundary.dayOf(now.toInstant(), now.zone), now.zone)

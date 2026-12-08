@@ -124,6 +124,7 @@ test("PB-08 / SU-02 / SU-04: privacy page, SEO/static assets, and beacon-free cu
   await expect(page.getByRole("heading", { name: "Google sign-in and your Ahaarly account" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Barcode lookups" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Google Drive backup" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Diagnostics and usage" })).toBeVisible();
   expect(errors).toEqual([]);
 
   beaconRequests.length = 0;

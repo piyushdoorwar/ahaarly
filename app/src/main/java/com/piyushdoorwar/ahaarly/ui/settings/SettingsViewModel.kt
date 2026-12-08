@@ -157,6 +157,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.settings.setPhotoDays(days) }
     }
 
+    /** ST-15, OB-05: toggles anonymous diagnostics and usage; turning off clears queued telemetry and resets installId. */
+    fun setDiagnosticsEnabled(enabled: Boolean) {
+        viewModelScope.launch { container.telemetry.setDiagnosticsEnabled(enabled) }
+    }
+
     fun clearUsage() {
         viewModelScope.launch { container.database.dayDao().clearUsage() }
     }

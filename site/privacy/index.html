@@ -86,7 +86,7 @@
               <li>Text and photos you send go to Anthropic's API, with your own API key, so Claude can estimate nutrition.</li>
               <li>Nutrition you confirm is written to Health Connect on your phone.</li>
               <li>Once a day the app reads a small version file from this website to check for updates. You can turn this off.</li>
-              <li>The app has no analytics or ads. This website counts visits with cookieless Cloudflare Web Analytics.</li>
+              <li>The app has no ads or third-party tracking SDKs. Anonymous diagnostics and feature usage counts are on by default and can be turned off in Settings. This website counts visits with cookieless Cloudflare Web Analytics.</li>
             </ul>
           </section>
 
@@ -165,6 +165,20 @@
             <p>Older history is optional. It lets Ahaarly read earlier nutrition records and earlier
             data for the kinds you chose to share. Manage in Health Connect opens the system controls
             for reviewing and revoking permissions.</p>
+          </section>
+
+          <section class="prose-card">
+            <h2>Diagnostics and usage</h2>
+            <p>Diagnostics and usage is on by default and can be turned off anytime under Settings.
+            When enabled, the app sends an anonymous random install ID (not linked to your Google
+            account), the app and Android version, counts of which features and Health Connect data
+            kinds are used (without any readings or values), non-fatal error codes, and scrubbed
+            crash stack traces to Ahaarly's Cloudflare Worker, where they are retained in Cloudflare
+            for up to 90 days and viewed by the developer in Cloudflare and Grafana Cloud.</p>
+            <p>Food and drink names, chat messages, photos, barcodes, Health Connect measurements,
+            profile notes, your Google account email or ID, session tokens, and your Anthropic API
+            key are never included. Turning Diagnostics and usage off stops collection immediately,
+            deletes any queued events on your phone, and resets the anonymous install ID.</p>
           </section>
 
           <section class="prose-card">

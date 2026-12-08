@@ -149,6 +149,9 @@ class MainActivity : ComponentActivity() {
                     },
                 ) {
                     composable("day") {
+                        LaunchedEffect(Unit) {
+                            (application as AhaarlyApp).container.telemetry.setActiveScreen("day_chat")
+                        }
                         val key by settings.key.collectAsStateWithLifecycle()
                         val offerDriveRestore by backup.offerDriveRestore.collectAsStateWithLifecycle()
                         DayScreen(
@@ -186,11 +189,19 @@ class MainActivity : ComponentActivity() {
                             initialDate = date, hydrationSync = preferences?.hydrationSync == true) { nav.popBackStack() }
                     }
                     composable("dashboard") {
+                        LaunchedEffect(Unit) {
+                            val telemetry = (application as AhaarlyApp).container.telemetry
+                            telemetry.setActiveScreen("dashboard")
+                            telemetry.recordFeature("dashboard_opened", "dashboard")
+                        }
                         DashboardScreen(dashboard, { nav.popBackStack() }, { nav.navigate("profile") }) { date ->
                             nav.navigate("food_log/$date")
                         }
                     }
                     composable("my_foods") {
+                        LaunchedEffect(Unit) {
+                            (application as AhaarlyApp).container.telemetry.setActiveScreen("my_foods")
+                        }
                         MyFoodsScreen(foods, { nav.popBackStack() }, auth::rejectSession) { ref, seed, labelPhoto ->
                             foods.start(ref, seed, labelPhoto)
                             nav.navigate("food_editor_chat")
@@ -249,6 +260,7 @@ class MainActivity : ComponentActivity() {
         auth.onResume()
         updates.onResume()
         settings.refreshPermissions()
+        (application as AhaarlyApp).container.telemetry.onForegroundResume()
     }
 
     override fun onPause() {

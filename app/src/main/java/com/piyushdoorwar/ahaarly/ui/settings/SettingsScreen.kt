@@ -134,6 +134,28 @@ internal fun SettingsScreen(
                     }
                 }
             }
+            item {
+                SettingsSection("Privacy") {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Diagnostics and usage", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                "Send anonymous feature usage counts and crash reports to Ahaarly. Never includes food logs, chats, photos, or API keys.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.muted,
+                            )
+                        }
+                        Switch(
+                            checked = value.diagnosticsEnabled,
+                            onCheckedChange = vm::setDiagnosticsEnabled,
+                        )
+                    }
+                }
+            }
         }
         item {
             SettingsSection("About") {

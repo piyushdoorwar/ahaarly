@@ -17,10 +17,16 @@ import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
 import com.piyushdoorwar.ahaarly.data.secure.ApiKeyStore
 import com.piyushdoorwar.ahaarly.data.secure.SessionStore
+import com.piyushdoorwar.ahaarly.data.telemetry.AppTelemetry
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 
 class AhaarlyApp : Application() {
     val container by lazy { AppContainer(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        container.telemetry.installCrashHandler()
+    }
 }
 
 class AppContainer(app: Application) {
@@ -33,11 +39,12 @@ class AppContainer(app: Application) {
         userAgent = "Ahaarly/${runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "dev"}",
     )
     val settings = SettingsStore(app)
+    val telemetry = AppTelemetry(app, settings)
     val claude = ClaudeService(app)
-    val health = HealthConnectGateway(app)
+    val health = HealthConnectGateway(app, telemetry)
     internal val backup = BackupRepository(app, database, settings, photos)
-    internal val drive = DriveBackup(app, backup, settings)
+    internal val drive = DriveBackup(app, backup, settings, telemetry)
     val drinks = DrinkRepository(database, health, settings)
-    val chat = DayChatRepository(database, photos, claude, health)
+    val chat = DayChatRepository(database, photos, claude, health, telemetry)
     val sync = EntrySyncRepository(database.dayDao(), health, settings, drinks)
 }

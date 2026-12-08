@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.ui.update
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.core.update.AppVersion
 import com.piyushdoorwar.ahaarly.core.update.LatestRelease
 import com.piyushdoorwar.ahaarly.core.update.UpdatePolicy
@@ -42,6 +43,7 @@ data class UpdateAbout(
 
 /** UP-01..UP-07: daily check, banner state, download, verify, install. */
 class UpdateViewModel(app: Application) : AndroidViewModel(app) {
+    private val telemetry = (app as AhaarlyApp).container.telemetry
     private val installed: String? = runCatching {
         app.packageManager.getPackageInfo(app.packageName, 0).versionName
     }.getOrNull()
@@ -66,6 +68,8 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
             InstallEvents.outcome.collect { outcome ->
                 val s = _state.value
                 if (outcome is InstallOutcome.Failed && s is UpdateUiState.Installing) {
+                    val detail = if (outcome.message == "Update cancelled") "cancelled" else "failed"
+                    telemetry.recordFeature("update_action", "update", detail = detail)
                     _state.value = UpdateUiState.Failed(s.release, outcome.message, outcome.canRetry)
                     InstallEvents.consume()
                 }
@@ -113,6 +117,9 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
                     release.appVersion > update.release.appVersion
                 if (update is UpdateUiState.Hidden || update is UpdateUiState.Available || newerThanFailed) {
                     _state.value = if (release != null && isNewer) {
+                        if (update !is UpdateUiState.Available || update.release.appVersion != release.appVersion) {
+                            telemetry.recordFeature("update_action", "update", detail = "available")
+                        }
                         UpdateUiState.Available(release)
                     } else UpdateUiState.Hidden
                 }
@@ -161,11 +168,16 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
                 InstallEvents.consume()
                 _state.value = UpdateUiState.Installing(r)
                 installer.install(apk)
+                telemetry.recordFeature("update_action", "update", detail = "installed")
             } catch (e: UpdateClient.UpdateException) {
+                telemetry.recordFeature("update_action", "update", detail = "failed")
+                telemetry.recordError("update_error", "update", e, errorCodeOverride = "hash_mismatch")
                 _state.value = UpdateUiState.Failed(r, "Download was corrupted, try again")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                telemetry.recordFeature("update_action", "update", detail = "failed")
+                telemetry.recordError("update_error", "update", e)
                 val message = if (_state.value is UpdateUiState.Installing) "Update could not be installed"
                     else "Download failed, check your connection"
                 _state.value = UpdateUiState.Failed(r, message)

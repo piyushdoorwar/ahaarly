@@ -53,16 +53,22 @@ internal fun BarcodeLookup(
     var error by remember { mutableStateOf<String?>(null) }
     var missing by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
+    var fromCameraScan by remember { mutableStateOf(false) }
     val code = canonicalBarcode(input)
 
     LaunchedEffect(request) {
         val barcode = request ?: return@LaunchedEffect
+        val viaScan = fromCameraScan
+        fromCameraScan = false
         error = null
         missing = false
         try {
             if (recheck == null) {
                 val saved = MyFoodRepository(app.container.database).findByBarcode(barcode)
                 if (saved != null) {
+                    app.container.telemetry.recordFeature(
+                        "barcode_lookup", "barcode", detail = if (viaScan) "scan_hit" else "manual_hit",
+                    )
                     latestMatch(BarcodeMatch(saved.food, saved.id))
                     return@LaunchedEffect
                 }
@@ -74,17 +80,31 @@ internal fun BarcodeLookup(
             }
             try {
                 val result = app.container.authClient.lookupBarcode(barcode, session)
+                app.container.telemetry.recordFeature(
+                    "barcode_lookup", "barcode", detail = if (viaScan) "scan_hit" else "manual_hit",
+                )
                 latestMatch(BarcodeMatch(result.asFood(), recheck?.id, fromCatalog = true, stale = result.stale))
             } catch (e: BackendAuthClient.AuthHttpException) {
                 when {
                     AuthPolicy.isAuthoritativeSignOutStatus(e.statusCode) -> latestUnauthorized(e.statusCode, session)
-                    e.statusCode == 404 && e.errorCode == "product_not_found" -> missing = true
-                    else -> error = "Barcode lookup is temporarily unavailable."
+                    e.statusCode == 404 && e.errorCode == "product_not_found" -> {
+                        app.container.telemetry.recordFeature(
+                            "barcode_lookup", "barcode", detail = if (viaScan) "scan_miss" else "manual_miss",
+                        )
+                        missing = true
+                    }
+                    else -> {
+                        app.container.telemetry.recordFeature("barcode_lookup", "barcode", detail = "lookup_error")
+                        app.container.telemetry.recordError("backend_error", "barcode", e, httpStatus = e.statusCode)
+                        error = "Barcode lookup is temporarily unavailable."
+                    }
                 }
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            app.container.telemetry.recordFeature("barcode_lookup", "barcode", detail = "lookup_error")
+            app.container.telemetry.recordError("backend_error", "barcode", e)
             error = "Barcode lookup is temporarily unavailable."
         } finally {
             request = null
@@ -109,7 +129,9 @@ internal fun BarcodeLookup(
             .addOnSuccessListener { result ->
                 input = result.rawValue.orEmpty()
                 val isRetailFormat = result.format != Barcode.FORMAT_ITF || input.length == 14
-                request = if (isRetailFormat) canonicalBarcode(input) else null
+                val canonical = if (isRetailFormat) canonicalBarcode(input) else null
+                fromCameraScan = canonical != null
+                request = canonical
                 if (request == null) error = "Couldn't read a valid retail barcode. Type the number below."
             }
             .addOnFailureListener { error = "The scanner is unavailable. Type the number below." }

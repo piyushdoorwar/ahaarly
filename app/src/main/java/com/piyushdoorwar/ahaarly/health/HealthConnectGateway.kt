@@ -29,10 +29,15 @@ import kotlin.reflect.KClass
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.piyushdoorwar.ahaarly.core.model.FoodItem
+import com.piyushdoorwar.ahaarly.data.telemetry.AppTelemetry
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 
 /** HC-01..HC-17 and HX-01..HX-02: the only place that talks to Health Connect. */
-class HealthConnectGateway(private val context: Context) {
+class HealthConnectGateway(
+    private val context: Context,
+    private val telemetry: AppTelemetry? = null,
+) {
 
     enum class Availability { AVAILABLE, NEEDS_UPDATE, UNAVAILABLE }
 
@@ -62,14 +67,17 @@ class HealthConnectGateway(private val context: Context) {
     }
 
     suspend fun readHydration(start: Instant, end: Instant): List<HydrationRecord> =
-        if (start < end) records(HydrationRecord::class, start, end) else emptyList()
+        if (start < end) observeHc(write = false, kind = "hydration") { records(HydrationRecord::class, start, end) }
+        else emptyList()
 
     suspend fun steps(start: Instant, end: Instant): Long? =
-        if (start < end) client.aggregate(
-            AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start, end)),
-        )[StepsRecord.COUNT_TOTAL] else null
+        if (start < end) observeHc(write = false, kind = "steps") {
+            client.aggregate(
+                AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(start, end)),
+            )[StepsRecord.COUNT_TOTAL]
+        } else null
 
-    suspend fun writeDrink(drink: DrinkEntry) {
+    suspend fun writeDrink(drink: DrinkEntry) = observeHc(write = true, kind = "hydration") {
         val time = Instant.ofEpochMilli(drink.consumedAt)
         val offset = ZoneOffset.ofTotalSeconds(drink.offsetSeconds)
         client.insertRecords(listOf(HydrationRecord(
@@ -78,10 +86,12 @@ class HealthConnectGateway(private val context: Context) {
             volume = Volume.liters(drink.volumeMl / 1000),
             metadata = Metadata.manualEntry(clientRecordId = drink.id, clientRecordVersion = drink.syncVersion),
         )))
+        Unit
     }
 
-    suspend fun deleteDrink(id: String) =
+    suspend fun deleteDrink(id: String) = observeHc(write = true, kind = "hydration") {
         client.deleteRecords(HydrationRecord::class, emptyList(), listOf(id))
+    }
 
     val ownPackageName: String get() = context.packageName
 
@@ -123,20 +133,24 @@ class HealthConnectGateway(private val context: Context) {
      * HC-06, HC-07: one insert for all items. Client record ids make it an upsert, so
      * writing the same item twice leaves one record. Returns the Health Connect record ids.
      */
-    suspend fun write(items: List<FoodItem>): List<String> =
+    suspend fun write(items: List<FoodItem>): List<String> = observeHc(write = true, kind = "nutrition") {
         client.insertRecords(items.map(NutritionRecordMapper::toRecord)).recordIdsList
+    }
 
-    suspend fun delete(clientId: String) = client.deleteRecords(NutritionRecord::class, emptyList(), listOf(clientId))
+    suspend fun delete(clientId: String) = observeHc(write = true, kind = "nutrition") {
+        client.deleteRecords(NutritionRecord::class, emptyList(), listOf(clientId))
+    }
 
     /**
      * HX-02: per-food-day summaries for one kind, as short text lines. Foreground only.
      * Weight, height, and body fat give the last reading of each day.
      */
-    suspend fun summary(kind: HealthKind, days: ClosedRange<LocalDate>, zone: ZoneId): List<String> {
+    suspend fun summary(kind: HealthKind, days: ClosedRange<LocalDate>, zone: ZoneId): List<String> =
+        observeHc(write = false, kind = kind.key) {
         val start = DayBoundary.startOf(days.start, zone).toInstant()
         val end = DayBoundary.endExclusive(days.endInclusive, zone).toInstant()
         fun day(instant: Instant) = DayBoundary.dayOf(instant, zone)
-        return when (kind) {
+        when (kind) {
             HealthKind.WEIGHT -> records(WeightRecord::class, start, end).groupBy { day(it.time) }.toSortedMap()
                 .map { (date, rows) -> "$date: ${round(rows.maxBy(WeightRecord::time).weight.inKilograms)} kg" }
             HealthKind.BODY_FAT -> records(BodyFatRecord::class, start, end).groupBy { day(it.time) }.toSortedMap()
@@ -148,7 +162,9 @@ class HealthConnectGateway(private val context: Context) {
                     val from = DayBoundary.startOf(date, zone).toInstant()
                     val to = DayBoundary.endExclusive(date, zone).toInstant()
                     val result = if (kind == HealthKind.STEPS) {
-                        steps(from, to)?.let { "$it steps" }
+                        client.aggregate(
+                            AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(from, to)),
+                        )[StepsRecord.COUNT_TOTAL]?.let { "$it steps" }
                     } else {
                         val range = TimeRangeFilter.between(from, to)
                         client.aggregate(AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), range))[
@@ -200,5 +216,15 @@ class HealthConnectGateway(private val context: Context) {
     private fun round(value: Double): String = "%.1f".format(java.util.Locale.ROOT, value).removeSuffix(".0")
 
     /** HC-13: every nutrition record in [start, end), from any app. Foreground only (HC-17). */
-    suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> = records(NutritionRecord::class, start, end)
+    suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> =
+        observeHc(write = false, kind = "nutrition") { records(NutritionRecord::class, start, end) }
+
+    private suspend fun <T> observeHc(write: Boolean, kind: String, block: suspend () -> T): T = try {
+        block().also { telemetry?.recordHealthConnect(write = write, kind = kind) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        telemetry?.recordError("hc_error", "dashboard", e)
+        throw e
+    }
 }

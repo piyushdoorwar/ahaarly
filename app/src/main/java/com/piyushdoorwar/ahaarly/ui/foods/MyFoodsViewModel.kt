@@ -85,9 +85,16 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     override fun onCleared() { end() }
 
     fun store(food: MyFood, id: String?, onSaved: () -> Unit, onError: () -> Unit) {
+        val hadAiTurns = _session.value.turns.isNotEmpty()
         viewModelScope.launch {
             try {
                 repository.save(food, id)
+                val mode = when {
+                    hadAiTurns -> "ai_chat"
+                    !food.barcode.isNullOrBlank() -> "barcode"
+                    else -> "manual_edit"
+                }
+                container.telemetry.recordFeature("my_food_saved", "my_foods", detail = mode)
                 onSaved()
             } catch (e: CancellationException) {
                 throw e
@@ -188,6 +195,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                container.telemetry.recordError("claude_error", "my_foods", e)
                 val error = claudeError(e)
                 update { it.copy(action = ChatAction(error = error, needsKey = error == "Key rejected, check Settings")) }
                 return@work

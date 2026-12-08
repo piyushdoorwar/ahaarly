@@ -61,7 +61,7 @@ data class DayContent(
 
 data class OtherNutrition(val id: String, val name: String, val source: String, val time: ZonedDateTime, val kcal: Double?)
 
-data class ChatDraft(val text: String = "", val photos: List<File> = emptyList())
+data class ChatDraft(val text: String = "", val photos: List<File> = emptyList(), val dictated: Boolean = false)
 
 data class ChatAction(
     val busy: Boolean = false,
@@ -255,7 +255,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     override fun appendDictation(draftId: String, transcript: String) {
         updateDraft(draftId) { draft ->
             val separator = if (draft.text.isNotEmpty() && !draft.text.last().isWhitespace()) " " else ""
-            draft.copy(text = draft.text + separator + transcript)
+            draft.copy(text = draft.text + separator + transcript, dictated = true)
         }
     }
 
@@ -312,6 +312,13 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val now = ZonedDateTime.now()
             if (!retry) {
                 container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now)
+                val inputMode = when {
+                    draft.photos.isNotEmpty() && draft.dictated -> "photo_and_dictation"
+                    draft.photos.isNotEmpty() -> "with_photo"
+                    draft.dictated -> "with_dictation"
+                    else -> "text_only"
+                }
+                container.telemetry.recordFeature("chat_message_sent", "day_chat", detail = inputMode)
                 _drafts.value = _drafts.value - chat.id
             }
             val settings = container.settings.values.first()
@@ -327,6 +334,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                container.telemetry.recordError("claude_error", "day_chat", e)
                 claudeError(e)
             }
             _action.value = ChatAction(error = error, needsKey = error == "Key rejected, check Settings")
@@ -369,6 +377,16 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val chat = _selected.value.id
         runAction(status = "Updating Health Connect…") {
             container.sync.approve(entries, drinkRows, ZoneId.systemDefault(), ::canRead)
+            if (entries.isNotEmpty()) {
+                container.telemetry.recordFeature(
+                    "proposal_confirmed", "day_chat", detail = "food", secondary = entries.size.toDouble(),
+                )
+            }
+            if (drinkRows.isNotEmpty()) {
+                container.telemetry.recordFeature(
+                    "proposal_confirmed", "day_chat", detail = "drink", secondary = drinkRows.size.toDouble(),
+                )
+            }
             val library = dao.foods()
             entries.forEach { chatActions.suggest(chat, it, library) }
         }
@@ -376,6 +394,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun approveManual(row: FoodEntry, saveFood: MyFood? = null) = runAction(status = "Updating Health Connect…") {
         container.sync.approveNew(row, ZoneId.systemDefault(), ::canRead)
+        container.telemetry.recordFeature("proposal_confirmed", "day_chat", detail = "food", secondary = 1.0)
+        if (saveFood != null) {
+            container.telemetry.recordFeature(
+                "my_food_saved", "barcode", detail = if (saveFood.barcode != null) "barcode" else "manual_edit",
+            )
+        }
         visibleDay?.let(::refreshOtherNutrition)
         if (saveFood != null) container.database.withTransaction {
             if (saveFood.barcode?.let { foodRepository.findByBarcode(it) } == null) foodRepository.save(saveFood)

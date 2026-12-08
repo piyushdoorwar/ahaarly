@@ -47,6 +47,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(BackupUiState())
     val state = _state.asStateFlow()
     private var preview: BackupPreview? = null
+    private var previewFromDrive: Boolean = false
 
     init { recover() }
 
@@ -69,10 +70,12 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun export(uri: Uri) = runBackup("Couldn't export the backup.") {
         repository.export(uri)
+        container.telemetry.recordFeature("backup_completed", "backup", detail = "manual_export")
         _state.value = BackupUiState(message = "Backup exported.")
     }
 
     fun inspect(uri: Uri) = runBackup("Couldn't read this backup file.") {
+        previewFromDrive = false
         showPreview(repository.inspect(uri))
     }
 
@@ -129,6 +132,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     internal fun inspectDrive(account: SignedInAccount, file: DriveBackupFile) = runBackup("Couldn't read this Drive backup.") {
         hideDriveBackups()
+        previewFromDrive = true
         showPreview(drive.inspect(account, file))
     }
 
@@ -151,6 +155,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun restore(onRestored: () -> Unit) {
         val inspected = preview ?: return
+        val fromDrive = previewFromDrive
         runBackup("Couldn't restore the backup.") {
             preview = null
             try {
@@ -162,6 +167,9 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 throw e
             }
+            container.telemetry.recordFeature(
+                "backup_completed", "backup", detail = if (fromDrive) "drive_restore" else "manual_import",
+            )
             _state.value = BackupUiState(message = "Backup restored.")
             onRestored()
         }
