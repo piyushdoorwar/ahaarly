@@ -169,7 +169,7 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
             }
             Column(Modifier.widthIn(max = 112.dp), horizontalAlignment = Alignment.End) {
                 food.nutrients["kcal"]?.let {
-                    Text("${displayAmount(it)} kcal", style = type.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    Text("${displayAmount(it, "kcal")} kcal", style = type.labelLarge.copy(fontFeatureSettings = "tnum"),
                         textAlign = TextAlign.End)
                 }
                 if (food.serving.isNotBlank()) Text(food.serving, style = type.labelMedium,

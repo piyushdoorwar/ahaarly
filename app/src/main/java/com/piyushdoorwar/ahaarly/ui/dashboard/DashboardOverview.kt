@@ -314,7 +314,7 @@ internal fun DashboardValueRow(label: String, value: ReportedNutrient, unit: Str
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             Text(label, Modifier.weight(1f), color = colors.body, style = MaterialTheme.typography.bodyMedium)
             Text(
-                "${displayAmount(value.amount)} $unit" + if (value.isPartial) " logged" else "",
+                "${displayAmount(value.amount, unit)} $unit" + if (value.isPartial) " logged" else "",
                 Modifier.weight(1f), color = colors.ink,
                 style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                 textAlign = TextAlign.End,

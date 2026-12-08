@@ -121,7 +121,7 @@ internal fun DrinkLogScreen(
                         }
                     }
                 }) {
-                    Text("${displayAmount(row.volumeMl)} mL · ${row.loggedTime()} · Ahaarly")
+                    Text("${displayAmount(row.volumeMl, "mL")} mL · ${row.loggedTime()} · Ahaarly")
                     when (row.status) {
                         DRINK_SYNCED -> Text("Synced to Health Connect", color = colors.muted)
                         DRINK_PENDING, DRINK_DELETING -> {
@@ -139,7 +139,7 @@ internal fun DrinkLogScreen(
             }
             items(external.sortedBy { it.time }) { record ->
                 DashboardCard(record.source) {
-                    Text("${displayAmount(record.volume)} mL · ${record.time.atZone(zone).toLocalTime().format(drinkClock)}")
+                    Text("${displayAmount(record.volume, "mL")} mL · ${record.time.atZone(zone).toLocalTime().format(drinkClock)}")
                     Text("Health Connect", color = colors.muted)
                 }
             }
@@ -159,7 +159,7 @@ internal fun DrinkLogScreen(
     editing?.let { DrinkEditor(vm, date, today, zone, settings, it) { editing = null } }
     deleting?.let { row ->
         AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete drink?") },
-            text = { Text("${row.label} · ${displayAmount(row.volumeMl)} mL · $date at ${row.loggedTime()}") },
+            text = { Text("${row.label} · ${displayAmount(row.volumeMl, "mL")} mL · $date at ${row.loggedTime()}") },
             confirmButton = { TextButton(onClick = { vm.deleteDrink(row); deleting = null }) { Text("Delete", color = colors.danger) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } })
     }
@@ -169,7 +169,7 @@ internal fun DrinkLogScreen(
                 if (rows.isEmpty()) Text("All eligible drinks are already synced.")
                 rows.forEach {
                     val operation = if (it.status == DRINK_DELETING) "Remove" else "Save"
-                    Text("$operation ${it.label} · ${displayAmount(it.volumeMl)} mL · ${it.date} ${it.loggedTime()}")
+                    Text("$operation ${it.label} · ${displayAmount(it.volumeMl, "mL")} mL · ${it.date} ${it.loggedTime()}")
                 }
             } },
             confirmButton = { TextButton(onClick = { vm.syncExisting(rows); syncReview = null }, enabled = rows.isNotEmpty()) { Text("Sync") } },
@@ -258,7 +258,7 @@ private fun DrinkEditor(
                 OutlinedTextField(time, { time = it }, singleLine = true,
                     label = { Text(if (date == today) "Time (HH:mm, defaults to now)" else "Time (HH:mm)") },
                     isError = time.isNotBlank() && (consumed == null || consumed.toInstant().isAfter(now)))
-                if (valid) Text("$displayName · ${displayAmount(requireNotNull(volume))} mL · $parsedDate at " +
+                if (valid) Text("$displayName · ${displayAmount(requireNotNull(volume), "mL")} mL · $parsedDate at " +
                     requireNotNull(consumed).toLocalTime().format(drinkClock))
                 if (original?.foodEntryId != null && valid &&
                     (parsedDate?.toString() != original.date || original.consumedAt != consumed.toInstant().toEpochMilli())

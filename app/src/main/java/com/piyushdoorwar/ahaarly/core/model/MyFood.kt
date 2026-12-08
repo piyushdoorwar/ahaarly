@@ -35,7 +35,7 @@ data class MyFood(
     }
 
     val label: String get() = listOfNotNull(name, brand, size).joinToString(" · ")
-    val serving: String get() = if (portion == null || unit == null) "" else "${displayAmount(portion)} $unit"
+    val serving: String get() = if (portion == null || unit == null) "" else "${displayAmount(portion, unit)} $unit"
 
     fun scale(amount: Double, reportedUnit: String): Map<String, Double>? {
         if (!amount.positive() || !portion.positive() || unit.isNullOrBlank() || reportedUnit.isBlank()) return null
@@ -72,9 +72,9 @@ private val separators = Regex("[^\\p{L}\\p{N}]+")
 fun folded(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD)
     .replace(diacritics, "").lowercase(Locale.ROOT).replace(separators, " ").trim()
 
-fun displayAmount(value: Double): String = if (value.isFinite()) {
-    java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
-} else "—"
+/** ND-01: display text for [value] in [unit]; no unit means a quantity (at most 2 decimals). */
+fun displayAmount(value: Double, unit: String? = null): String =
+    com.piyushdoorwar.ahaarly.core.format.Numbers.text(value, unit)
 
 private fun Double?.positive() = this != null && isFinite() && this > 0
 

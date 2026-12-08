@@ -43,7 +43,7 @@ internal fun PackagedPortion(
     var product by remember(initial) { mutableStateOf(initial) }
     val food = product.food
     var editing by remember { mutableStateOf(food.unit == null || !product.fromCatalog && product.savedId == null) }
-    var amount by remember(food) { mutableStateOf(displayAmount(food.defaultBarcodeAmount())) }
+    var amount by remember(food) { mutableStateOf(com.piyushdoorwar.ahaarly.core.format.Numbers.editable(food.defaultBarcodeAmount(), food.unit)) }
     var day by remember { mutableStateOf(initialDay) }
     var time by remember { mutableStateOf("") }
     var meal by remember { mutableStateOf(MealType.UNKNOWN) }
@@ -70,7 +70,7 @@ internal fun PackagedPortion(
                 product.catalogNote()?.let { Text(it) }
                 if (food.serving.isNotEmpty()) Text("Nutrition per ${food.serving}")
                 Text(NutrientCatalog.required.mapNotNull { nutrient ->
-                    food.nutrients[nutrient.key]?.let { "${nutrient.label} ${displayAmount(it)} ${nutrient.unit.symbol}" }
+                    food.nutrients[nutrient.key]?.let { "${nutrient.label} ${displayAmount(it, nutrient.unit.symbol)} ${nutrient.unit.symbol}" }
                 }.joinToString(" · "))
                 if (needsDetails) {
                     Text("Add ${food.issues().joinToString(", ")} to continue.")

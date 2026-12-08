@@ -58,7 +58,7 @@ import com.piyushdoorwar.ahaarly.data.db.withItem
 import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
-import java.math.BigDecimal
+import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -68,17 +68,17 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 
 private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
-private fun d(value: Double): String =
-    if (value.isFinite()) BigDecimal.valueOf(value).stripTrailingZeros().toPlainString() else "Out of range"
+private fun d(value: Double, unit: String?): String =
+    if (value.isFinite()) displayAmount(value, unit) else "Out of range"
 
 @Composable
 fun DayTotals(rows: List<FoodEntry>, modifier: Modifier = Modifier) {
     val colors = LocalAhaarlyColors.current
     val totals = listOf(
-        "Energy" to "${d(rows.sumOf { it.kcal })} kcal",
-        "Protein" to "${d(rows.sumOf { it.protein_g })} g",
-        "Carbs" to "${d(rows.sumOf { it.carbs_g })} g",
-        "Fat" to "${d(rows.sumOf { it.fat_g })} g",
+        "Energy" to "${d(rows.sumOf { it.kcal }, "kcal")} kcal",
+        "Protein" to "${d(rows.sumOf { it.protein_g }, "g")} g",
+        "Carbs" to "${d(rows.sumOf { it.carbs_g }, "g")} g",
+        "Fat" to "${d(rows.sumOf { it.fat_g }, "g")} g",
     )
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         totals.forEach { (label, total) ->
@@ -122,14 +122,14 @@ fun ProposalCard(
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(row.name, style = MaterialTheme.typography.titleSmall)
-                            Text("${d(row.quantity)} ${row.unit} · ${item.mealType.label}",
+                            Text("${d(row.quantity, row.unit)} ${row.unit} · ${item.mealType.label}",
                                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
                         }
-                        Text("${d(row.kcal)} kcal", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                        Text("${d(row.kcal, "kcal")} kcal", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                         Icon(painterResource(R.drawable.ic_next), null, modifier = Modifier.size(17.dp), tint = colors.muted)
                     }
-                    Text("P ${d(row.protein_g)} g   C ${d(row.carbs_g)} g   F ${d(row.fat_g)} g" +
-                        (row.fiber_g?.let { "   Fi ${d(it)} g" } ?: ""),
+                    Text("P ${d(row.protein_g, "g")} g   C ${d(row.carbs_g, "g")} g   F ${d(row.fat_g, "g")} g" +
+                        (row.fiber_g?.let { "   Fi ${d(it, "g")} g" } ?: ""),
                         color = colors.muted, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
                     if (item.nutrients.isNotEmpty()) Text("+${item.nutrients.size} more nutrients",
                         color = colors.accent, style = MaterialTheme.typography.labelMedium)
@@ -148,7 +148,7 @@ fun ProposalCard(
                     onEditDrink(row)
                 }.padding(horizontal = 14.dp, vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Text("${d(row.volumeMl)} mL · ${row.date}")
+                    Text("${d(row.volumeMl, "mL")} mL · ${row.date}")
                 }
                 HorizontalDivider(color = colors.border)
             }
@@ -157,7 +157,7 @@ fun ProposalCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text("Total", style = MaterialTheme.typography.titleSmall)
-                Text("${d(rows.sumOf { it.kcal })} kcal",
+                Text("${d(rows.sumOf { it.kcal }, "kcal")} kcal",
                     style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
             }
             Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -219,7 +219,7 @@ fun ReviewSheet(
                                 nutrients.forEach { nutrient ->
                                     val value = record.nutrients[nutrient.key]
                                     val violation = issues[i].any { it.nutrient.key == nutrient.key }
-                                    Text(value?.let(::d) ?: "—", Modifier.width(102.dp).padding(end = 6.dp),
+                                    Text(value?.let { d(it, nutrient.unit.symbol) } ?: "—", Modifier.width(102.dp).padding(end = 6.dp),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = if (violation) colors.danger else colors.body)
                                 }
@@ -228,7 +228,7 @@ fun ReviewSheet(
                         HorizontalDivider(color = colors.border)
                         Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Total", Modifier.width(152.dp), style = MaterialTheme.typography.labelLarge)
-                            nutrients.forEach { Text(d(requireNotNull(totals[it])), Modifier.width(102.dp).padding(end = 6.dp),
+                            nutrients.forEach { Text(d(requireNotNull(totals[it]), it.unit.symbol), Modifier.width(102.dp).padding(end = 6.dp),
                                 style = MaterialTheme.typography.labelLarge) }
                         }
                     }
@@ -239,7 +239,7 @@ fun ReviewSheet(
                     drinks.forEach { row ->
                         val time = Instant.ofEpochMilli(row.consumedAt)
                             .atOffset(ZoneOffset.ofTotalSeconds(row.offsetSeconds)).format(clockFormat)
-                        val summary = "${row.label} · ${d(row.volumeMl)} mL · ${row.date} at $time"
+                        val summary = "${row.label} · ${d(row.volumeMl, "mL")} mL · ${row.date} at $time"
                         if (onEditDrink == null) Text(summary, Modifier.padding(vertical = 6.dp))
                         else TextButton(onClick = { onEditDrink(row) }) { Text(summary) }
                         if (!validDrinkMl(row.volumeMl)) Text("Drink volume is outside the supported range", color = colors.danger)
@@ -272,7 +272,7 @@ fun SavedProposal(rows: List<FoodEntry>, enabled: Boolean, retry: () -> Unit, re
                 Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp), tint = colors.accent)
             }
             Text(
-                "Logged ${rows.size} ${if (rows.size == 1) "item" else "items"}, ${d(rows.sumOf { it.kcal })} kcal",
+                "Logged ${rows.size} ${if (rows.size == 1) "item" else "items"}, ${d(rows.sumOf { it.kcal }, "kcal")} kcal",
                 style = MaterialTheme.typography.labelLarge,
             )
         }
@@ -296,7 +296,7 @@ fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Uni
     val item = remember(row) { row.foodItem() }
     val initialTime = remember(item) { item.eatenAt.atOffset(item.eatenAtOffset).format(clockFormat) }
     var name by remember(row) { mutableStateOf(row.name) }
-    var quantity by remember(row) { mutableStateOf(d(row.quantity)) }
+    var quantity by remember(row) { mutableStateOf(com.piyushdoorwar.ahaarly.core.format.Numbers.editable(row.quantity, row.unit)) }
     var unit by remember(row) { mutableStateOf(row.unit) }
     var meal by remember(row) { mutableStateOf(item.mealType) }
     var time by remember(row) { mutableStateOf(initialTime) }
@@ -305,7 +305,7 @@ fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Uni
     var mealsOpen by remember(row) { mutableStateOf(false) }
     var showExtras by remember(row) { mutableStateOf(false) }
     val values = remember(row) {
-        mutableStateMapOf<String, String>().apply { item.allValues().forEach { (key, value) -> put(key, d(value)) } }
+        mutableStateMapOf<String, String>().apply { item.allValues().forEach { (key, value) -> put(key, com.piyushdoorwar.ahaarly.core.format.Numbers.editable(value, com.piyushdoorwar.ahaarly.core.model.NutrientCatalog[key]?.unit?.symbol)) } }
     }
     val ordered = remember(row) { NutrientCatalog.extras.sortedBy { it.key !in item.nutrients } }
     val zone = ZoneId.systemDefault()

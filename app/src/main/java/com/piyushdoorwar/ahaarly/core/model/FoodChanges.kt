@@ -6,12 +6,12 @@ internal data class FoodChanges(val fields: List<FoodChange>, val checkServing: 
 
 internal fun compareFood(saved: MyFood, proposed: MyFood): FoodChanges {
     fun serving(amount: Double?, unit: String?): String? =
-        amount?.let { listOfNotNull(displayAmount(it), unit).joinToString(" ") }
+        amount?.let { listOfNotNull(displayAmount(it, unit), unit).joinToString(" ") }
 
     val originalServing = serving(saved.portion, saved.unit)
     val newServing = serving(proposed.portion, proposed.unit)
     val nutrition = NutrientCatalog.all.mapNotNull { nutrient ->
-        fun amount(food: MyFood) = food.nutrients[nutrient.key]?.let { "${displayAmount(it)} ${nutrient.unit.symbol}" }
+        fun amount(food: MyFood) = food.nutrients[nutrient.key]?.let { "${displayAmount(it, nutrient.unit.symbol)} ${nutrient.unit.symbol}" }
         val label = if (nutrient.key == "kcal") "Calories" else nutrient.label
         FoodChange(label, amount(saved), amount(proposed)).takeIf { it.saved != it.proposed }
     }

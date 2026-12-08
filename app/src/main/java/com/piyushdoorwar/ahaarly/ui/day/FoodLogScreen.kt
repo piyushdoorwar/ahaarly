@@ -124,11 +124,11 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, init
             }
             if (others.isNotEmpty()) item {
                 Text("Also in Health Connect", style = MaterialTheme.typography.titleMedium)
-                Text("${displayAmount(others.sumOf { it.kcal ?: 0.0 })} kcal from other apps", color = colors.muted)
+                Text("${displayAmount(others.sumOf { it.kcal ?: 0.0 }, "kcal")} kcal from other apps", color = colors.muted)
             }
             items(others, key = { "other:${it.id}" }) { other ->
                 Text("${other.name} · ${other.source} · ${other.time.format(clock)}" +
-                    (other.kcal?.let { " · ${displayAmount(it)} kcal" } ?: ""))
+                    (other.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
             }
             action.status?.let { status -> item { Text(status, color = colors.muted) } }
             action.error?.let { error -> item { Text(error, color = colors.warning) } }

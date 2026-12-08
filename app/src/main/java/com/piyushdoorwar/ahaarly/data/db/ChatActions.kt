@@ -100,22 +100,22 @@ private val clock = DateTimeFormatter.ofPattern("HH:mm")
 fun FoodEntry.isLogged() = status in setOf("confirmed", "sync_failed", "synced")
 
 fun FoodEntry.summary(): String =
-    "${foodItem().recordName} · ${displayAmount(quantity)} $unit · ${displayAmount(kcal)} kcal"
+    "${foodItem().recordName} · ${displayAmount(quantity, unit)} $unit · ${displayAmount(kcal, "kcal")} kcal"
 
 fun FoodEntry.copyText(): String {
     val values = foodItem().allValues()
     return buildString {
         append(summary()).append(" · ").append(date).append(" · ").append(meal_type)
         NutrientCatalog.all.filter { it.key != "kcal" }.forEach { nutrient ->
-            values[nutrient.key]?.let { append("\n${nutrient.label}: ${displayAmount(it)} ${nutrient.unit.symbol}") }
+            values[nutrient.key]?.let { append("\n${nutrient.label}: ${displayAmount(it, nutrient.unit.symbol)} ${nutrient.unit.symbol}") }
         }
     }
 }
 
 private fun summarizeLog(entries: List<FoodEntry>): String {
     if (entries.isEmpty()) return "No foods logged for this day."
-    val totals = "Total: ${displayAmount(entries.sumOf { it.kcal })} kcal, " +
-        "${displayAmount(entries.sumOf { it.protein_g })} g protein, " +
-        "${displayAmount(entries.sumOf { it.carbs_g })} g carbs, ${displayAmount(entries.sumOf { it.fat_g })} g fat"
+    val totals = "Total: ${displayAmount(entries.sumOf { it.kcal }, "kcal")} kcal, " +
+        "${displayAmount(entries.sumOf { it.protein_g }, "g")} g protein, " +
+        "${displayAmount(entries.sumOf { it.carbs_g }, "g")} g carbs, ${displayAmount(entries.sumOf { it.fat_g }, "g")} g fat"
     return entries.joinToString("\n") { it.summary() } + "\n\n" + totals
 }

@@ -246,7 +246,7 @@ fun DayScreen(
                             MessageBubble(message, retentionDays, vm.photos::file)
                         } else if (proposal.isNotEmpty() || saved.isNotEmpty()) {
                             val summary = (proposal + saved).joinToString("\n") { row ->
-                                "${row.name} · ${row.quantity} ${row.unit} · ${formatEnergy(row.kcal)} kcal" +
+                                "${row.name} · ${displayAmount(row.quantity, row.unit)} ${row.unit} · ${displayAmount(row.kcal, "kcal")} kcal" +
                                     " · ${row.protein_g} g protein · ${row.carbs_g} g carbs · ${row.fat_g} g fat"
                             }
                             MessageWithActions(message.created_at, summary) {}
@@ -265,7 +265,7 @@ fun DayScreen(
                             requestNutritionPermission = requestNutritionPermission,
                         )
                         savedDrinks.forEach { drink ->
-                            Text("Logged ${drink.label} · ${displayAmount(drink.volumeMl)} mL",
+                            Text("Logged ${drink.label} · ${displayAmount(drink.volumeMl, "mL")} mL",
                                 style = MaterialTheme.typography.labelLarge)
                             if (drink.status == DRINK_SYNCED) Text("Synced to Health Connect", color = colors.muted)
                             if (drink.status == DRINK_PENDING) {
@@ -521,5 +521,3 @@ internal fun ChatStatus(action: ChatAction, awaiting: Boolean, openAiSetup: () -
     }
 }
 
-private fun formatEnergy(value: Double): String =
-    java.text.NumberFormat.getNumberInstance(Locale.ENGLISH).apply { maximumFractionDigits = 1 }.format(value)

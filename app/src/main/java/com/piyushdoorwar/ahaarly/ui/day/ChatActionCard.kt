@@ -136,7 +136,7 @@ internal fun DeleteLogDialog(entry: FoodEntry, onDismiss: () -> Unit, drink: Dri
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Remove this entry?") },
         text = {
             Text("${entry.summary()} · ${entry.date}\n\nThis removes the entry from the food log and Health Connect." +
-                if (drink == null) "" else "\n\nAlso removes ${displayAmount(drink.volumeMl)} mL of ${drink.label} from the drink log.")
+                if (drink == null) "" else "\n\nAlso removes ${displayAmount(drink.volumeMl, "mL")} mL of ${drink.label} from the drink log.")
         },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Remove entry") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })

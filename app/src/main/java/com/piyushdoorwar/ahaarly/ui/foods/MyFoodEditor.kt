@@ -47,7 +47,7 @@ fun MyFoodEditor(
     var equivalentUnit by remember(initial) { mutableStateOf(initial.equivalent_unit.orEmpty()) }
     var more by remember(initial) { mutableStateOf(false) }
     val values = remember(initial) { mutableStateMapOf<String, String>().apply {
-        initial.nutrients.forEach { (key, value) -> put(key, displayAmount(value)) }
+        initial.nutrients.forEach { (key, value) -> put(key, com.piyushdoorwar.ahaarly.core.format.Numbers.editable(value, com.piyushdoorwar.ahaarly.core.model.NutrientCatalog[key]?.unit?.symbol)) }
     } }
     val food = MyFood(name.optional(), brand.optional(), size.optional(), aliases.split(',').mapNotNull { it.optional() }.distinct(),
         portion.number(), unit.optional(), equivalent.number(), equivalentUnit.optional(),

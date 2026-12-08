@@ -146,7 +146,7 @@ private fun MacroSplit(food: MyFood) {
         SegmentedBar(split.zip(swatches) { part, color -> color to part.kcal },
             split.joinToString { "${it.nutrient.label} ${(it.share * 100).roundToInt()} percent" })
         split.zip(swatches).forEach { (part, color) ->
-            SwatchRow(color, part.nutrient.label, "${displayAmount(part.grams)} g", "${(part.share * 100).roundToInt()}%")
+            SwatchRow(color, part.nutrient.label, "${displayAmount(part.grams, "g")} g", "${(part.share * 100).roundToInt()}%")
         }
     }
 }
@@ -162,7 +162,7 @@ internal fun NutritionFactsLabel(food: MyFood) {
             Rule(1.dp)
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Text("Serving size", Modifier.weight(1f), fontWeight = FontWeight.Bold, color = colors.ink)
-                val equivalent = food.equivalent_amount?.let { " (${displayAmount(it)} ${food.equivalent_unit.orEmpty()})" }.orEmpty()
+                val equivalent = food.equivalent_amount?.let { " (${displayAmount(it, food.equivalent_unit)} ${food.equivalent_unit.orEmpty()})" }.orEmpty()
                 Text(food.serving + equivalent, fontWeight = FontWeight.Bold, color = colors.ink)
             }
             Rule(8.dp)
@@ -194,7 +194,7 @@ internal fun NutritionFactsLabel(food: MyFood) {
 @Composable
 private fun LabelRow(nutrient: Nutrient, value: Double, bold: Boolean, indent: Dp, valueRight: Boolean = false) {
     val colors = LocalAhaarlyColors.current
-    val amount = "${displayAmount(value)} ${nutrient.unit.symbol}"
+    val amount = "${displayAmount(value, nutrient.unit.symbol)} ${nutrient.unit.symbol}"
     val style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum")
     Row(Modifier.fillMaxWidth().padding(start = indent, top = 5.dp, bottom = 5.dp)) {
         Text(nutrient.label, Modifier.alignByBaseline(), style = style,
