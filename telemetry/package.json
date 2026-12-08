@@ -4,5 +4,9 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/worker.test.js"
+  },
+  "devDependencies": {
+    "cf": "0.15.0",
+    "wrangler": "4.141.0"
   }
 }

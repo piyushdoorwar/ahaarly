@@ -32,3 +32,6 @@ __pycache__/
 
 # Personal data never belongs here: backups, exports, screenshots of real logs
 ahaarly-backup-*.json
+
+# cf build output and generated types (telemetry Worker)
+.cloudflare/

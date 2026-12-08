@@ -20,7 +20,17 @@ npm --prefix telemetry test
 ## Deployment and runtime credentials
 
 1. Deploy `ahaarly-telemetry` (`cloudflare.config.ts`) to the Cloudflare account hosting
-   `piyushdoorwar.com`, routed on `ahaarly.piyushdoorwar.com/telemetry/*`.
+   `piyushdoorwar.com`, routed on `ahaarly.piyushdoorwar.com/telemetry/*`. The deploy
+   tools are pinned in `package.json` (`cf` with Wrangler as its build tool), so use them
+   rather than a global install:
+
+   ```bash
+   cd telemetry
+   npm ci
+   npx cf auth login            # once; the sign-in lasts a few hours
+   npx cf deploy --dry-run      # builds and lists the bindings, uploads nothing
+   npx cf deploy --tag vX.Y.Z --message "what changed"
+   ```
 2. Set `TELEMETRY_BACKEND_SECRET` as a Worker secret in Cloudflare and add the matching
    GitHub Actions secret. The API release stage provisions the secret on Lightsail
    and sets the endpoint and version from the deployment configuration and release tag.

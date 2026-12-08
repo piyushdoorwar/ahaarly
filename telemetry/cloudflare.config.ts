@@ -23,16 +23,16 @@ export default defineConfig({
       },
     },
     triggers: [
-      triggers.route({
+      triggers.fetch({
         pattern: "ahaarly.piyushdoorwar.com/telemetry/*",
-        zoneName: "piyushdoorwar.com",
+        zone: "piyushdoorwar.com",
       }),
     ],
-    bindings: {
-      BACKEND_METRICS: bindings.analyticsEngine({ dataset: "ahaarly_backend" }),
-      ANDROID_TELEMETRY: bindings.analyticsEngine({ dataset: "ahaarly_android" }),
+    env: {
+      BACKEND_METRICS: bindings.analyticsEngineDataset({ name: "ahaarly_backend" }),
+      ANDROID_TELEMETRY: bindings.analyticsEngineDataset({ name: "ahaarly_android" }),
       ANDROID_RATE_LIMITER: bindings.rateLimit({
-        namespaceId: "1001",
+        namespace: "1001",
         simple: { limit: 30, period: 60 },
       }),
     },
