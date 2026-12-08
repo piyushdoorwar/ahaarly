@@ -17,7 +17,7 @@ Status: Approved
 - RL-03a The public guard runs on every push and pull request. The Android job runs only
   when Android sources or build files change; the backend and website job only when
   `backend/`, `site/`, `telemetry/` or the CI scripts change. A change limited to `spec/`,
-  Markdown files, `figma-preview/`, the Git hooks, or repository templates runs neither.
+  Markdown files, `ui-preview/`, the Git hooks, or repository templates runs neither.
   Any path the rules do not know runs both, and so does a push whose previous commit is
   unknown (a new branch). *(test: changed-area rules)*
 - RL-03b Every release stage that deploys to AWS runs in the GitHub `production`

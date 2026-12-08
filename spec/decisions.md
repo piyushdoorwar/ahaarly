@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Rename the UI preview folder to ui-preview
+
+- **`figma-preview/` becomes `ui-preview/`.** Why: design work moved off Figma to this local
+  HTML preview earlier today, so the old name pointed at a tool the project no longer uses.
+  Earlier entries keep the old path as written at the time.
+
 ## 2026-12-08 Simpler Backup screen (BK-24)
 
 - **One primary action (Back up now); restore, delete, disconnect and file export one tap

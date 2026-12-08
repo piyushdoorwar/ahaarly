@@ -26,7 +26,7 @@ Status: Approved
 
 ## Android UI design workflow
 
-Prototype changes to Android screens and interactions in [the local UI preview](../figma-preview/)
+Prototype changes to Android screens and interactions in [the local UI preview](../ui-preview/)
 before implementing them in Compose. Walk through the flow with sample data, including the
 loading and error states it needs. Update the relevant specification with the approved behavior
 before implementing it in the app. The specification governs behavior and DESIGN.md governs
@@ -120,7 +120,7 @@ spec/                             this specification
 app/                              the Android app module
 backend/                          .NET 10 Minimal API, EF Core migrations, deploy scripts, E2E tests
 site/                             static website and privacy policy served from the shared origin
-figma-preview/                    local Android UI prototype and design reference
+ui-preview/                       local Android UI prototype and design reference
 telemetry/                        Cloudflare telemetry Worker and Grafana dashboard JSON (spec 21)
 gradle/libs.versions.toml
 CLAUDE.md  DESIGN.md  README.md  SECURITY.md  CONTRIBUTING.md  LICENSE

@@ -120,7 +120,7 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
     bottom sheet with **Export backup** (BK-01), **Import backup** (BK-05), and the note
     that the API key stays on the device.
   - The Settings row reads "Google Drive and backup file". The design is checked in the
-    local preview first (`figma-preview/`).
+    local preview first (`ui-preview/`).
 - BK-16 **Disconnect** stops backups and revokes the app's Drive access. The backups
   already in Drive stay there. A separate **Delete backups from Drive** asks for
   confirmation, says it cannot be undone, and deletes the app's backup files.
