@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Allow validated version tags in the production environment (RL-03b)
+
+- **Keep `main` allowed and add `v*.*.*` as a tag deployment rule.** Why: after releases
+  began triggering from tag pushes, the `production` environment's existing `main`-only
+  rule rejected the migration stage before it could run. The workflow validates the
+  semantic version and confirms the tag points to `main`.
+
 ## 2026-12-08 Automatically run releases when version tags are pushed (RL-05a)
 
 - **A `vMAJOR.MINOR.PATCH` tag push triggers `release.yml`; manual dispatch from `main`

@@ -37,7 +37,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 08 | [08-memory.md](08-memory.md) | My foods, day summaries, profile summary (partly superseded by 15) | Approved |
 | 09 | [09-backup.md](09-backup.md) | Export and import | Approved |
 | 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log | Approved |
-| 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Built |
+| 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved |
 | 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Approved |
 | 13 | [13-my-foods.md](13-my-foods.md) | Saved foods, nutrition capture, portions, and chat reuse | Approved |
 | 14 | [14-chat-interaction.md](14-chat-interaction.md) | Conversations, streaming, dictation, Markdown, and in-app actions | Approved |

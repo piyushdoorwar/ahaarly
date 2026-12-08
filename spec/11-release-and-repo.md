@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Built
+Status: Approved
 
 ## Identity
 
@@ -21,7 +21,10 @@ Status: Built
   Any path the rules do not know runs both, and so does a push whose previous commit is
   unknown (a new branch). *(test: changed-area rules)*
 - RL-03b Every release stage that deploys to AWS runs in the GitHub `production`
-  environment, so the repository records each release as a production deployment.
+  environment, so the repository records each release as a production deployment. Its
+  deployment policy allows `main` for manual dispatch and tags matching `v*.*.*` for
+  automatic releases; the release workflow validates the exact version format and tag
+  ancestry before deployment.
 
 ## Release (`release.yml`, automatic tags and manual dispatch from `main`)
 
