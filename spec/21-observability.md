@@ -58,7 +58,8 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
       `blob5`: screen/area (`day_chat`, `my_foods`, `barcode`, `dashboard`, `settings`,
       `backup`, `auth`, `update`), `blob6`: allow-listed detail tag or exception class
       name, `blob7`: top application stack frame (`Class.method:line`, empty on non-error
-      events).
+      events), `blob8`: allow-listed error reason (OB-06a, empty on other events), `blob9`:
+      Claude model tier of the failed request (`fast`, `deep`, or empty).
     - `double1`: event count (`>= 1`), `double2`: duration/latency ms (`0` when not
       applicable), `double3`: secondary count or fatal flag (`1` on uncaught crash, item
       count on confirmed proposals, else `0`).
@@ -117,6 +118,14 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     `hc_error`, `drive_backup_error`, `update_error`) carrying the HTTP status or safe
     error category (`http_401`, `http_429`, `http_503`, `timeout`, `network`,
     `permission_denied`, `schema_invalid`, `hash_mismatch`) and exception class name.
+  - OB-06a **Claude errors** (`claude_error`) carry the HTTP status the API returned
+    (`http_400`, `http_401`, ...), the model tier of the failed request (`fast` or `deep`,
+    MR-03), and one reason from a fixed list: `grammar_too_large`, `prompt_too_long`,
+    `invalid_tool_schema`, `invalid_request`, `model_not_found`, `auth`, `rate_limited`,
+    `overloaded`, `server_error`, `interrupted`, `network`, `other`. The app derives the
+    reason on the device from the API error type and fixed message patterns; the API's
+    message itself is never stored or sent (CL-15, OB-07). The Worker accepts only listed
+    reasons and tiers and stores anything else as empty. *(test)*
   - **Feature usage and Health Connect activity:** allow-listed events tracking what
     features are used without capturing user content:
     - `app_open` and `dashboard_opened`
@@ -139,7 +148,9 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     crash exists or events are due) and every 15 minutes during a continuous foreground
     session while enabled, with at most one upload attempt per interval except for a
     pending crash on startup. Respect the Worker body limit when forming batches and
-    leave undelivered events queued for retry. Do not schedule background wakeups solely for telemetry
+    leave undelivered events queued for retry. OB-06b An `error` or `crash` event queued
+    during a foreground session is uploaded promptly: within one minute of being queued,
+    and at most one such upload a minute. Other events keep the 15-minute interval. Do not schedule background wakeups solely for telemetry
     (`R-04`), and disable network uploads on `-dev` local builds unless explicitly forced
     in tests. *(test)*
 - OB-07 A pure-Kotlin scrubber in `core/telemetry/` validates and sanitizes every event
@@ -155,6 +166,13 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     session tokens, food/drink names, chat text, photos, nutrient numbers, or Health
     Connect readings (`CL-15`, `ST-03`, `GA-05`). *(test)*
 
+- OB-06c **Readable stack frames.** Release builds shrink and optimise code but keep
+  class and method names (no obfuscation), so exception classes and frames in Grafana and
+  Workers Logs read as written in the source. Each GitHub Release also attaches R8's
+  `mapping.txt` as `ahaarly-<version>-mapping.txt`, and `scripts/retrace.sh <tag>` decodes
+  frames whose line numbers R8 changed by inlining. The source is public, so the names and
+  mapping reveal nothing that is not already published.
+
 ## Dashboards and privacy disclosure
 
 - OB-08 Connect **Grafana Cloud (Free tier)** to Cloudflare Workers Analytics Engine's SQL
@@ -169,8 +187,8 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     rates, p95 latency, and catalog cache hit ratio vs Open Food Facts fetches/errors.
   - `ahaarly-android.json`: distinct active installs over the last 24 hours and 30 days,
     the share of active installs without an uncaught crash in the dashboard time range
-    (no rate when there are zero active installs), crash and non-fatal error breakdowns by app version and
-    exception/error code, feature adoption across chat/photos/dictation/barcode/My Foods/
+    (no rate when there are zero active installs), crash and non-fatal error breakdowns by app version,
+    exception/error code, error reason, and model tier, feature adoption across chat/photos/dictation/barcode/My Foods/
     drinks/Drive backup/updates, and Health Connect read/write counts by data kind.
   Full crash and backend `5xx` stack traces remain searchable in Cloudflare Dashboard ->
   Workers & Pages -> Observability (Query Builder).
@@ -181,7 +199,8 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     Settings.
   - List what is collected: an anonymous random install ID (not linked to the Google
     account), app version, Android version, which app features and Health Connect data
-    types are used (counts only, never values), error codes, and crash stack traces, sent
+    types are used (counts only, never values), error codes and reasons (with the Claude
+    model tier of a failed request), and crash stack traces, sent
     to Ahaarly's Cloudflare Worker (retained up to 90 days in Cloudflare and viewed by the
     developer in Cloudflare and Grafana Cloud).
   - List what is never collected: food or drink names, chat messages, photos, barcodes,

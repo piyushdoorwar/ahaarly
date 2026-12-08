@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Make Claude errors diagnosable from telemetry (OB-06a..OB-06c)
+
+- **Claude errors carry status, a fixed reason code and the model tier; errors upload
+  within a minute; release builds keep class names.** Why: the v0.5.0 grammar rejection
+  reached Grafana as `unexpected:c10` at `gl8.L:767`, 13 times, with no status, no reason,
+  obfuscated names, no mapping to decode them, and up to 15 minutes of delay. Alternatives:
+  sending the API's error message (rejected: it may echo request content, CL-15); keeping
+  obfuscation and decoding only with the mapping (rejected: the source is public, so
+  obfuscation hides nothing and every reader would need the decode step).
+
 ## 2026-12-08 Check request shapes against the live API before releases (CL-05f)
 
 - **A local, opt-in live check sends each request shape the app builds to the real API.**
