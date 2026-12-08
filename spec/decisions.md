@@ -8,6 +8,14 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   HTML preview earlier today, so the old name pointed at a tool the project no longer uses.
   Earlier entries keep the old path as written at the time.
 
+## 2026-12-08 Keep read-only lookup tools non-strict (CL-05e)
+
+- **Only food proposals, app actions, and choices use strict schemas in the food chat.**
+  Lookup tools keep their JSON schemas but are non-strict, and the app validates their
+  arguments before reading. Why: Anthropic rejected the combined strict-tool grammar as
+  too large; lookup tools are read-only and removing their strict compilation reduces
+  grammar size without weakening write/action validation.
+
 ## 2026-12-08 Simpler Backup screen (BK-24)
 
 - **One primary action (Back up now); restore, delete, disconnect and file export one tap

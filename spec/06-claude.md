@@ -92,6 +92,11 @@ phone. No proxy.
   parameters, counted across all strict tools in the request. Prefer an optional
   (non-required) field over a nullable one when the field is usually absent, and parse
   a missing field the same as null. *(test)*
+- CL-05e The food chat uses strict schemas for `propose_food_entries`, `request_app_action`,
+  and `ask_choice`. Read-only lookup tools keep their hand-written input schemas but are
+  non-strict, limiting the combined compiled grammar. The app validates lookup arguments
+  before reading data; malformed arguments return a useful tool result instead of
+  crashing. *(test)*
 - CL-05b The system prompt tells Claude to always fill the five core values, and to add
   extras only when it can estimate them sensibly: from a nutrition label in a photo, a my
   food that has them, or well-known values (sugar, saturated fat, sodium, cholesterol for

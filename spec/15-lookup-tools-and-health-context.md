@@ -30,6 +30,9 @@ These requirements would govern the saved-food context in
   - `get_food_log(from, to)`: logged entries and per-day totals for up to 14 food days.
   - `get_health_data(kinds, from, to)`: daily summaries (not raw samples) for up to 30
     days of the kinds I have shared (HX-01).
+- LT-01a Lookup tool schemas are non-strict to keep the request's compiled grammar within
+  the API limit (CL-05e). The app validates their arguments before reading data and
+  returns a descriptive tool result for malformed input.
 - LT-02 The app runs a lookup itself, without a review step, because it only reads. It
   sends the result back in the same turn and Claude continues. A message allows up to 4
   lookups; after that the app tells Claude to answer with what it has. While a lookup

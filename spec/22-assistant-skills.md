@@ -8,8 +8,9 @@ database, Health Connect, and screens are. Each skill has five parts:
 
 1. **Trigger**: what the user says or does that calls for it.
 2. **Contract**: the tool (or `request_app_action` type) and its fields, in a hand-written
-   strict JSON schema. A field Claude must always state is required. "Unknown" is an
-   explicit `null`, never an omitted field.
+   JSON schema. Food proposals, app actions, and choices use strict schemas; read-only
+   lookup tools use non-strict schemas to limit compiled grammar (CL-05e). A field Claude
+   must always state is required. "Unknown" is an explicit `null`, never an omitted field.
 3. **Guide**: a short playbook in the tool description (when to use it, what to ask
    first, one example). Tool definitions are static and prompt-cached (CL-01), so a guide
    costs cache reads, not fresh input, on every turn.
@@ -214,11 +215,11 @@ it asks with tappable options, like a choice prompt in Claude's own apps.
 
 ## Strict-schema budget
 
-- SK-24 The CL-05c limits hold for every request. The food-logging chat sends
-  `propose_food_entries`, `request_app_action`, `ask_choice`, and the lookup tools; the My
-  Foods chat sends `draft_my_food` and `ask_choice`. A unit test counts union and optional
-  parameters across each request's tool set and fails above 16 unions or 24 optional
-  parameters. *(test)*
+- SK-24 The CL-05c limits hold for every request. The food-logging chat sends strict
+  `propose_food_entries`, `request_app_action`, and `ask_choice` schemas, plus the
+  non-strict lookup schemas; the My Foods chat sends strict `draft_my_food` and
+  `ask_choice`. A unit test counts union and optional parameters across each request's
+  strict tool set and fails above 16 unions or 24 optional parameters. *(test)*
 
 ## Tests
 
