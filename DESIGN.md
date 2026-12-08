@@ -7,7 +7,7 @@ larger touch targets, and its own bowl mark. Light and dark follow the system se
 
 All values live in `ui/theme/` as tokens. Composables use tokens only.
 
-Use the [local UI preview](figma-preview/README.md) to try Android screens and flows
+Use the [local UI preview](ui-preview/README.md) to try Android screens and flows
 before implementing changes in Compose.
 
 ## Colour tokens

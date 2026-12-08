@@ -37,10 +37,10 @@ flowchart LR
 
 ## Design and local development
 
-Use the [local HTML preview](http://127.0.0.1:8765/) for design review. The source lives in [`figma-preview/`](figma-preview/README.md). Run it from the repository root and sign in with the demo profile. After approving an interaction, update the [specification](spec/README.md) before implementing it in Android. [DESIGN.md](DESIGN.md) holds the shared visual conventions.
+Use the [local HTML preview](http://127.0.0.1:8765/) for design review. The source lives in [`ui-preview/`](ui-preview/README.md). Run it from the repository root and sign in with the demo profile. After approving an interaction, update the [specification](spec/README.md) before implementing it in Android. [DESIGN.md](DESIGN.md) holds the shared visual conventions.
 
 ```bash
-python3 figma-preview/serve.py
+python3 ui-preview/serve.py
 ```
 
 The Android build needs JDK 21 and the Android SDK (platform 37.2). See [CONTRIBUTING.md](CONTRIBUTING.md) for setup.

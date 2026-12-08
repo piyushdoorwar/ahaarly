@@ -20,9 +20,9 @@ APPROVED_BINARY = {
     'gradle/wrapper/gradle-wrapper.jar': '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8',
     # Original DM Sans variable TTF from google/fonts, OFL in app/src/main/assets.
     'app/src/main/res/font/dm_sans.ttf': '8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d',
-    'figma-preview/assets/dm-sans.ttf': '8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d',
+    'ui-preview/assets/dm-sans.ttf': '8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d',
     # Generated meal photo for the preview's attachment flow. Contains no personal data.
-    'figma-preview/assets/demo-meal.webp': '59f9ecc0357acadd00e427b38cff09ccede0c1e885a272aefd3064b8ab1d9e32',
+    'ui-preview/assets/demo-meal.webp': '59f9ecc0357acadd00e427b38cff09ccede0c1e885a272aefd3064b8ab1d9e32',
     # Site social card, rendered from site/assets/social-card.svg (invented content only).
     'site/assets/social-card.png': '38af6fcafa8844540daf57ee1023b9c7dece955f2a8eface1e1e804357e3f737',
 }

@@ -15,7 +15,7 @@ SERVICES = ("backend/", "site/", "telemetry/", ".dockerignore", ".github/scripts
 BOTH = (".github/workflows/ci.yml", ".github/scripts/changed_areas.py")
 # Changes that need neither job; the public guard still runs for every change.
 DOCS = (
-    "spec/", "figma-preview/", ".githooks/", ".github/ISSUE_TEMPLATE/", ".github/dependabot.yml",
+    "spec/", "ui-preview/", ".githooks/", ".github/ISSUE_TEMPLATE/", ".github/dependabot.yml",
     "scripts/public_guard.py", "LICENSE", ".gitattributes", ".gitignore",
 )
 

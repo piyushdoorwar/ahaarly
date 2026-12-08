@@ -10,7 +10,7 @@ from changed_areas import areas, changed  # noqa: E402
 
 class ChangedAreasTest(unittest.TestCase):
     def test_docs_only_runs_neither_job(self):
-        self.assertEqual(areas(["spec/22-assistant-skills.md", "README.md", "figma-preview/views.js"]), (False, False))
+        self.assertEqual(areas(["spec/22-assistant-skills.md", "README.md", "ui-preview/views.js"]), (False, False))
 
     def test_android_change_runs_only_android(self):
         self.assertEqual(areas(["app/src/main/java/Example.kt"]), (True, False))

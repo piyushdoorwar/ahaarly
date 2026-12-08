@@ -3,7 +3,7 @@
 Run this command from the repository root and open [the preview](http://127.0.0.1:8765).
 
 ```sh
-python3 figma-preview/serve.py
+python3 ui-preview/serve.py
 ```
 
 Select **Continue with Google** and choose Ananya Rao. Sample chats, meals, drinks,

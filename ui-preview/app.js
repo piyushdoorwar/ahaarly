@@ -1,6 +1,7 @@
 "use strict";
 
 const V = Ahaarly;
+// Kept from the folder's old name so demo data saved in the browser survives the rename.
 const storageKey = "ahaarly-figma-preview-v1";
 const app = document.querySelector("#app");
 const toastNode = document.querySelector("#toast");
