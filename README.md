@@ -1,69 +1,70 @@
 # Ahaarly
 
-A personal Android app for logging food into Health Connect. Pick a day, describe or
-photograph what you ate, and Claude (with your own Anthropic API key) estimates it. You
-review and edit the estimate in a table, and only then is it written to Health Connect,
-where other health apps can read it.
+A private project for an Android food and drink log. Describe a meal in chat or attach a photo, review Claude’s estimate, then save it to Health Connect. Ahaarly uses Google sign-in, keeps the food log on the device, and can back it up to Google Drive.
 
-- A daily chat with text and photos, plus conversations you can resume across days
-- Every nutrient Health Connect accepts, with an editable review before anything is saved
-- Remembers your regular foods and habits to make better estimates
-- Google sign-in and packaged food lookup through the Ahaarly API
-- Local food logs with manual export and optional Google Drive backup
+## Quick links
 
-Status: early development. The behaviour is specified in [spec/](spec/).
+| Open | What to check |
+| --- | --- |
+| [Ahaarly website](https://ahaarly.piyushdoorwar.com/) · [APK downloads](https://ahaarly.piyushdoorwar.com/releases/) · [Privacy policy](https://ahaarly.piyushdoorwar.com/privacy/) | The live site and the Android build offered for download. |
+| [In-app update manifest](https://ahaarly.piyushdoorwar.com/latest.json) | The version, APK URL, and checksum the Android updater sees. |
+| [API health](https://ahaarly.piyushdoorwar.com/api/health) · [API admin](https://ahaarly.piyushdoorwar.com/admin) | PostgreSQL readiness and the optional catalog stats endpoint. Admin uses Cloudflare Access when enabled. |
+| [Telemetry health](https://ahaarly.piyushdoorwar.com/telemetry/health) · [Cloudflare telemetry Worker](https://dash.cloudflare.com/eac1a135b1dfe709e3d8ad2371b84f15/workers/services/view/ahaarly-telemetry/production) | Check the telemetry route. Open **Observability** on the Worker for logs, errors, and invocation details. |
+| [Grafana Android](https://epiclatte2878.grafana.net/d/ahaarly-android-obs) · [Grafana backend](https://epiclatte2878.grafana.net/d/ahaarly-backend-obs) | Android usage, crash-free installs, and Health Connect activity. Backend covers the VM, .NET, PostgreSQL, API traffic, and barcode catalog. |
+| [Cloudflare zone](https://dash.cloudflare.com/eac1a135b1dfe709e3d8ad2371b84f15/piyushdoorwar.com) · [Cloudflare dashboard](https://dash.cloudflare.com/eac1a135b1dfe709e3d8ad2371b84f15) | DNS and edge analytics for `piyushdoorwar.com`. Use **Networking → Tunnels** for the Lightsail connection and **Zero Trust → Access** for the admin policy. |
+| [AWS Lightsail](https://lightsail.aws.amazon.com/ls/webapp/home/instances) · [Systems Manager](https://ap-southeast-2.console.aws.amazon.com/systems-manager/home?region=ap-southeast-2) · [S3](https://s3.console.aws.amazon.com/s3/buckets?region=ap-southeast-2) · [CloudFormation](https://ap-southeast-2.console.aws.amazon.com/cloudformation/home?region=ap-southeast-2#/stacks) | Production is in Sydney (`ap-southeast-2`). Use [AWS Settings](https://settings.aws.com/) for project access and billing. Lightsail hosts the site, API, and database. Systems Manager runs deployments, S3 stores deploy bundles and PostgreSQL backups, and CloudFormation defines the supporting resources. |
+| [GitHub Actions](https://github.com/piyushdoorwar/ahaarly/actions) · [GitHub Releases](https://github.com/piyushdoorwar/ahaarly/releases) | CI and production rollout status, signed APKs and AABs, and release checksums. |
+| [Google Auth Platform](https://console.cloud.google.com/auth/clients) · [Claude Console](https://console.anthropic.com/) · [Open Food Facts](https://world.openfoodfacts.org/) | Google OAuth clients for sign-in and Drive, Anthropic API keys and usage, and the product catalog used for barcode lookups. |
 
-## Build
+## How production fits together
 
-Needs JDK 21 and the Android SDK (platform 37.2). See [CONTRIBUTING.md](CONTRIBUTING.md).
+```mermaid
+flowchart LR
+    App["Android app"] --> Edge["Cloudflare"]
+    Web["Website and updater"] --> Edge
+    Edge -->|"Tunnel"| Origin["AWS Lightsail · site + .NET API"]
+    Origin --> DB["PostgreSQL"]
+    App -->|"Chat"| Claude["Claude API"]
+    App -->|"Sign-in and optional backup"| Google["Google and Drive"]
+    App -->|"App telemetry"| Worker["Cloudflare telemetry Worker"]
+    Origin -->|"Backend metrics"| Worker
+    Worker --> Engine["Workers Analytics Engine"]
+    Worker --> Logs["Workers Logs"]
+    Engine --> Grafana["Grafana Cloud"]
+```
+
+[Backend setup and recovery](backend/README.md) · [Telemetry setup and dashboard definitions](telemetry/README.md)
+
+## Design and local development
+
+Use the [local HTML preview](http://127.0.0.1:8765/) for design review. The source lives in [`figma-preview/`](figma-preview/README.md). Run it from the repository root and sign in with the demo profile. After approving an interaction, update the [specification](spec/README.md) before implementing it in Android. [DESIGN.md](DESIGN.md) holds the shared visual conventions.
 
 ```bash
-./gradlew assembleDebug
+python3 figma-preview/serve.py
+```
+
+The Android build needs JDK 21 and the Android SDK (platform 37.2). See [CONTRIBUTING.md](CONTRIBUTING.md) for setup.
+
+```bash
+./gradlew assembleDebug testDebugUnitTest lintDebug
 ```
 
 ## Releases
 
-**CI** builds and checks Android, the backend, and the website on branch pushes
-and pull requests. **Release** runs on demand from `main` and takes a pushed
-`vMAJOR.MINOR.PATCH` tag. The Android version name comes from the tag and the
-version code is `major*10000 + minor*100 + patch`.
-
-The release graph has two parallel paths. The Android path builds and signs the
-APK and AAB, publishes them on GitHub, and prepares the website and update files.
-The backend path builds, tests, and pushes the image to GitHub Container
-Registry, backs up and migrates PostgreSQL, and deploys and checks the API by
-image digest. When both paths pass, the workflow publishes the website and
-in-app update and verifies the public API, site, and APK checksum.
-
-Keep using the same Android signing key for updates. Signing uses four repository secrets: `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`,
-`AHAARLY_KEY_ALIAS`, `AHAARLY_KEY_PASSWORD`. For a first release, create the keystore and set
-the secrets together (needs a JDK and a logged-in `gh`):
-
-```bash
-scripts/create_release_keystore.sh
-```
-
-It writes the keystore to `~/.android-keys/ahaarly-release.jks` (never inside the repo) and
-prompts for the password. **Back the keystore and its password up offline**: without them,
-new versions can't be installed over old ones, and it is the future Google Play upload key.
-
-On GitHub, open **Actions → Release → Run workflow**, select `main`, and enter
-the tag. The equivalent commands are:
+Push to `main` and wait for [CI](https://github.com/piyushdoorwar/ahaarly/actions/workflows/ci.yml) to pass. Create and push a `vMAJOR.MINOR.PATCH` tag on that commit, then run the [Release workflow](https://github.com/piyushdoorwar/ahaarly/actions/workflows/release.yml) from `main` with that tag.
 
 ```bash
 git switch main
 git pull --ff-only
-git tag v0.3.2
-git push origin v0.3.2
-gh workflow run release.yml --ref main -f tag=v0.3.2
+read -r -p 'Release tag (vMAJOR.MINOR.PATCH): ' release_tag
+git tag -a "$release_tag" -m "Ahaarly $release_tag"
+git push origin "$release_tag"
+gh workflow run release.yml --ref main -f "tag=$release_tag"
 ```
 
-Use **Re-run failed jobs** to retry a failed stage. A retry reuses the signed
-assets of a published release. If the API fails its readiness check, the
-deployment restores the previous API and keeps the existing website live.
+Release signs and publishes the APK and AAB while it builds and deploys the API. It updates the website and Android updater after both paths pass, then checks API readiness and the public APK checksum. Use **Re-run failed jobs** to retry a failed stage. A failed API readiness check restores the previous API and keeps the current site live.
 
-The website, API and APK mirror use the same origin after the AWS cutover.
-See [backend deployment and verification](backend/README.md) for the cutover order.
+Keep the existing Android signing key for upgrades. Release reads `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`, `AHAARLY_KEY_ALIAS`, and `AHAARLY_KEY_PASSWORD` from [GitHub Actions secrets](https://github.com/piyushdoorwar/ahaarly/settings/secrets/actions). For initial setup, [`scripts/create_release_keystore.sh`](scripts/create_release_keystore.sh) creates the key at `~/.android-keys/ahaarly-release.jks` and sets those secrets. Back up the key and password offline. See the [release specification](spec/11-release-and-repo.md) for the version code and signing rules.
 
 ## Licence
 
