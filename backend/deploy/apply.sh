@@ -43,6 +43,19 @@ compose() {
         docker compose --project-directory "$directory" "$@"
 }
 
+start_api() {
+    local directory=$1
+    if [[ -f $directory/telemetry.secret ]]; then
+        local TELEMETRY_BACKEND_SECRET AHAARLY_TELEMETRY_ENDPOINT AHAARLY_VERSION
+        IFS= read -r TELEMETRY_BACKEND_SECRET < "$directory/telemetry.secret" || return 1
+        AHAARLY_TELEMETRY_ENDPOINT=https://ahaarly.piyushdoorwar.com/telemetry/v1/backend
+        AHAARLY_VERSION=$(cat "$directory/tag")
+        AHAARLY_VERSION=${AHAARLY_VERSION#v}
+        export TELEMETRY_BACKEND_SECRET AHAARLY_TELEMETRY_ENDPOINT AHAARLY_VERSION
+    fi
+    compose "$directory" up -d --no-deps --pull never app
+}
+
 get() {
     curl --fail --silent --show-error --max-time 5 "$origin$1"
 }
@@ -110,16 +123,19 @@ migrate() {
 deploy_api() {
     test "$pending" = "$staging"
     test -f "$staging/migrated"
+    test -s "$payload/telemetry.secret"
+    install -m 0600 "$payload/telemetry.secret" "$staging/telemetry.secret.next"
+    mv -T "$staging/telemetry.secret.next" "$staging/telemetry.secret"
     echo "Starting the API for $tag."
     if [[ $active != "$staging" ]]; then
         printf '%s\n' "$active" > "$staging/previous"
     fi
     local previous
     previous=$(cat "$staging/previous")
-    if ! { compose "$staging" up -d --no-deps --pull never app && check_api; }; then
+    if ! { start_api "$staging" && check_api; }; then
         if [[ -n $previous ]]; then
             echo "Restoring the previous API." >&2
-            compose "$previous" up -d --no-deps --pull never app
+            start_api "$previous"
             check_api
             swap_link "$previous" "$root/current"
         else

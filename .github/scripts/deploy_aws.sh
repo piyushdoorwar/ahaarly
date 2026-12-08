@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 [[ $MANAGED_NODE =~ ^mi-[0-9a-f]+$ ]]
 [[ -n $ARTIFACT_BUCKET && -n $DEPLOY_DOCUMENT ]]
@@ -19,6 +20,13 @@ case "$RELEASE_STAGE" in
         ;;
     api)
         stage_number=2
+        if [[ -z ${TELEMETRY_BACKEND_SECRET:-} || $TELEMETRY_BACKEND_SECRET == *$'\r'* ||
+              $TELEMETRY_BACKEND_SECRET == *$'\n'* ]]; then
+            echo "::error::Set TELEMETRY_BACKEND_SECRET to a nonempty single-line value." >&2
+            exit 1
+        fi
+        printf '%s\n' "$TELEMETRY_BACKEND_SECRET" > "$payload/telemetry.secret"
+        unset TELEMETRY_BACKEND_SECRET
         ;;
     site)
         stage_number=3

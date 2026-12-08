@@ -16,6 +16,9 @@ on:
         type: string
       image:
         type: string
+    secrets:
+      TELEMETRY_BACKEND_SECRET:
+        required: false
 
 jobs:
   deploy:
@@ -64,4 +67,6 @@ jobs:
           role-to-assume: ${{ vars.AHAARLY_DEPLOY_ROLE }}
           aws-region: ap-southeast-2
       - name: Run the stage through Systems Manager
+        env:
+          TELEMETRY_BACKEND_SECRET: ${{ inputs.stage == 'api' && secrets.TELEMETRY_BACKEND_SECRET || '' }}
         run: bash .github/scripts/deploy_aws.sh

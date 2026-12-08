@@ -40,9 +40,9 @@ bash backend/tests/smoke.sh ahaarly:local --playwright
 3. Create `/opt/ahaarly/runtime.env` on the VM with mode `0600`. Set strong hex
    values for `CATALOG_APP_PASSWORD` and `CATALOG_MIGRATOR_PASSWORD`. Set
    `CLOUDFLARE_ACCESS_ISSUER` and `CLOUDFLARE_ACCESS_AUDIENCE` when configuring the
-   protected admin page, and set `AHAARLY_TELEMETRY_ENDPOINT` plus
-   `TELEMETRY_BACKEND_SECRET` to enable 60-second VM/.NET/PostgreSQL heartbeats to the
-   Cloudflare Telemetry Worker ([spec 21](../spec/21-observability.md)). The container
+   protected admin page. Set the GitHub Actions secret `TELEMETRY_BACKEND_SECRET` to
+   match the Cloudflare Worker secret. The API release provisions the heartbeat
+   configuration ([spec 21](../spec/21-observability.md)). The container
    signs in to PostgreSQL with its separate application role. Install the two `backend/deploy/systemd/ahaarly-backup.*`
    units and enable the timer after the first deployment. Restore a backup into
    a separate database before going live.

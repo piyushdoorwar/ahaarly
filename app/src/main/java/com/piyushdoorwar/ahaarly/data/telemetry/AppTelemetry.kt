@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.data.telemetry
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import com.piyushdoorwar.ahaarly.core.telemetry.TelemetryBatch
 import com.piyushdoorwar.ahaarly.core.telemetry.TelemetryConfig
 import com.piyushdoorwar.ahaarly.core.telemetry.TelemetryEvent
@@ -15,7 +16,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,9 +49,10 @@ class AppTelemetry(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val queueMutex = Mutex()
     private val crashHandlerInstalled = AtomicBoolean(false)
+    private var appOpenRecorded = false
+    private var nextUploadAttemptMs = 0L
     @Volatile private var enabled: Boolean = !disabledMarker.exists()
     @Volatile private var activeScreen: String = "app"
-    @Volatile private var lastFlushEpochMs: Long = 0L
 
     init {
         scope.launch {
@@ -99,23 +105,24 @@ class AppTelemetry(
         }
     }
 
-    fun onForegroundResume() {
-        scope.launch {
-            if (!enabled) {
-                clearDiskState()
-                return@launch
+    suspend fun runForegroundUploads() = withContext(Dispatchers.IO) {
+        if (!forceUploadInDev && !TelemetryConfig.isUploadEligibleVersion(appVersion)) return@withContext
+        if (settings.values.first().diagnosticsEnabled && enabled) ingestPendingCrash()
+
+        while (true) {
+            if (enabled && settings.values.first().diagnosticsEnabled) {
+                if (!appOpenRecorded) {
+                    enqueueInternal(TelemetryEvent(category = "lifecycle", name = "app_open", screen = activeScreen))
+                    appOpenRecorded = true
+                }
+                val now = SystemClock.elapsedRealtime()
+                if (now >= nextUploadAttemptMs) {
+                    nextUploadAttemptMs = now + TelemetryConfig.FLUSH_INTERVAL_MS
+                    flushQueue()
+                }
             }
-            val hadCrash = ingestPendingCrash()
-            val now = System.currentTimeMillis()
-            val due = lastFlushEpochMs == 0L || now - lastFlushEpochMs >= TelemetryConfig.FLUSH_INTERVAL_MS
-            if (lastFlushEpochMs == 0L) {
-                enqueueInternal(
-                    TelemetryEvent(category = "lifecycle", name = "app_open", screen = activeScreen),
-                )
-            }
-            if (hadCrash || due) {
-                flushQueue()
-            }
+            val waitMs = nextUploadAttemptMs - SystemClock.elapsedRealtime()
+            delay(if (waitMs > 0) waitMs else TelemetryConfig.FLUSH_INTERVAL_MS)
         }
     }
 
@@ -165,15 +172,14 @@ class AppTelemetry(
         scope.launch { enqueueInternal(event) }
     }
 
-    private suspend fun ingestPendingCrash(): Boolean = queueMutex.withLock {
-        if (!crashFile.isFile) return@withLock false
+    private suspend fun ingestPendingCrash() = queueMutex.withLock {
+        if (!crashFile.isFile) return@withLock
         val crash = runCatching { crashFile.readText(Charsets.UTF_8) }.getOrNull()
             ?.let(TelemetryScrubber::decodeEvent)
         try { crashFile.delete() } catch (_: Exception) {}
-        if (crash == null || !enabled) return@withLock false
+        if (crash == null || !enabled) return@withLock
         val current = readQueueLocked()
         writeQueueLocked(TelemetryScrubber.trimQueue(current + crash))
-        true
     }
 
     private suspend fun enqueueInternal(raw: TelemetryEvent) {
@@ -186,45 +192,34 @@ class AppTelemetry(
         }
     }
 
-    suspend fun flushQueue() = withContext(Dispatchers.IO) {
-        if (!enabled) return@withContext
-        if (!forceUploadInDev && !TelemetryConfig.isUploadEligibleVersion(appVersion)) {
-            return@withContext
-        }
-        val installId = settings.getOrCreateTelemetryInstallId() ?: return@withContext
+    private suspend fun flushQueue() {
+        val installId = settings.getOrCreateTelemetryInstallId() ?: return
         while (enabled) {
-            val batchEvents = queueMutex.withLock {
-                val all = readQueueLocked()
-                if (all.isEmpty()) emptyList() else all.take(TelemetryConfig.MAX_BATCH_SIZE)
+            currentCoroutineContext().ensureActive()
+            val delivered = queueMutex.withLock {
+                if (!enabled) return@withLock false
+                val events = readQueueLocked()
+                if (events.isEmpty()) return@withLock false
+
+                var count = minOf(events.size, TelemetryConfig.MAX_BATCH_SIZE)
+                var payload = encodeBatch(installId, events.take(count))
+                while (payload.size > MAX_UPLOAD_BYTES && count > 1) {
+                    count /= 2
+                    payload = encodeBatch(installId, events.take(count))
+                }
+                if (payload.size <= MAX_UPLOAD_BYTES && !postBatch(payload)) return@withLock false
+                writeQueueLocked(events.drop(count))
+                true
             }
-            if (batchEvents.isEmpty()) {
-                lastFlushEpochMs = System.currentTimeMillis()
-                break
-            }
-            val payload = TelemetryScrubber.encodeBatch(
-                TelemetryBatch(
-                    installId = installId,
-                    appVersion = appVersion,
-                    sdkInt = sdkInt,
-                    events = batchEvents,
-                ),
-            )
-            val delivered = postBatch(payload)
             if (!delivered) break
-            lastFlushEpochMs = System.currentTimeMillis()
-            queueMutex.withLock {
-                val current = readQueueLocked()
-                val remaining = if (current.size <= batchEvents.size) emptyList()
-                else current.drop(batchEvents.size)
-                writeQueueLocked(remaining)
-            }
         }
     }
 
-    private fun postBatch(jsonPayload: String): Boolean {
+    private fun encodeBatch(installId: String, events: List<TelemetryEvent>): ByteArray =
+        TelemetryScrubber.encodeBatch(TelemetryBatch(installId, appVersion, sdkInt, events)).encodeToByteArray()
+
+    private fun postBatch(bytes: ByteArray): Boolean {
         if (!forceUploadInDev && !TelemetryConfig.isAllowedEndpoint(endpointUrl)) return false
-        val bytes = jsonPayload.encodeToByteArray()
-        if (bytes.size > 32 * 1024) return true // Drop malformed oversized batch so queue never wedges.
         val conn = (URL(endpointUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             instanceFollowRedirects = false
@@ -280,5 +275,9 @@ class AppTelemetry(
             }
         } catch (_: Exception) {
         }
+    }
+
+    private companion object {
+        const val MAX_UPLOAD_BYTES = 32 * 1024
     }
 }

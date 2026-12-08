@@ -22,10 +22,10 @@ npm --prefix telemetry test
 1. Deploy `ahaarly-telemetry` (`cloudflare.config.ts`) to the Cloudflare account hosting
    `piyushdoorwar.com`, routed on `ahaarly.piyushdoorwar.com/telemetry/*`.
 2. Set `TELEMETRY_BACKEND_SECRET` as a Worker secret in Cloudflare and add the matching
-   `TELEMETRY_BACKEND_SECRET=<RANDOM_HEX>` and
-   `Telemetry__Endpoint=https://ahaarly.piyushdoorwar.com/telemetry/v1/backend` entries in
-   `/opt/ahaarly/runtime.env` on the Lightsail VM.
+   GitHub Actions secret. The API release stage provisions the secret on Lightsail
+   and sets the endpoint and version from the deployment configuration and release tag.
 3. In Grafana Cloud, configure the **Altinity plugin for ClickHouse** data source with:
    - URL: `https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/analytics_engine/sql`
+   - Enable **Use POST method**.
    - Custom HTTP header `Authorization`: `Bearer <CLOUDFLARE_ANALYTICS_READ_TOKEN>`
    - Import `grafana/ahaarly-backend.json` and `grafana/ahaarly-android.json`.

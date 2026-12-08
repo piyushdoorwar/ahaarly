@@ -15,7 +15,7 @@
   "tags": ["ahaarly", "android", "cloudflare"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "1m",
   "time": { "from": "now-7d", "to": "now" },
   "templating": {
@@ -34,8 +34,8 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "Active Installs",
-      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "title": "Active Installs (24h)",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "fieldConfig": {
         "defaults": { "unit": "short", "decimals": 0 },
@@ -48,7 +48,44 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT COUNT(DISTINCT index1) AS active_installs FROM ahaarly_android WHERE $timeFilter"
+          "query": "SELECT COUNT(DISTINCT index1) AS active_installs FROM ahaarly_android WHERE timestamp > NOW() - INTERVAL '1' DAY"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Active Installs (30d)",
+      "gridPos": { "h": 4, "w": 6, "x": 4, "y": 0 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0 }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT COUNT(DISTINCT index1) AS active_installs FROM ahaarly_android WHERE timestamp > NOW() - INTERVAL '30' DAY"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Crash-free Installs",
+      "description": "Share of active installs without an uncaught crash in the selected time range.",
+      "gridPos": { "h": 4, "w": 5, "x": 10, "y": 0 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT 100.0 * (COUNT(DISTINCT index1) - COUNT(DISTINCT if(blob1 = 'crash', index1, NULL))) / COUNT(DISTINCT index1) AS crash_free_pct FROM ahaarly_android WHERE $timeFilter HAVING COUNT(DISTINCT index1) > 0"
         }
       ]
     },
@@ -56,7 +93,7 @@
       "id": 2,
       "type": "stat",
       "title": "Uncaught Crashes",
-      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "gridPos": { "h": 4, "w": 4, "x": 15, "y": 0 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "fieldConfig": {
         "defaults": {
@@ -87,7 +124,7 @@
       "id": 3,
       "type": "stat",
       "title": "Non-Fatal Errors",
-      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "gridPos": { "h": 4, "w": 5, "x": 19, "y": 0 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "fieldConfig": {
         "defaults": {
@@ -119,7 +156,7 @@
       "id": 4,
       "type": "stat",
       "title": "Confirmed Food & Drink Proposals",
-      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 35 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "fieldConfig": {
         "defaults": { "unit": "short", "decimals": 0 },

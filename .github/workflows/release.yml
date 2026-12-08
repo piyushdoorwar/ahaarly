@@ -232,6 +232,8 @@ jobs:
       revision: ${{ needs.prepare.outputs.revision }}
       deployment: ${{ needs.image.outputs.deployment }}
       tag: ${{ needs.prepare.outputs.tag }}
+    secrets:
+      TELEMETRY_BACKEND_SECRET: ${{ secrets.TELEMETRY_BACKEND_SECRET }}
 
   prepare_site:
     name: Prepare website and in-app update

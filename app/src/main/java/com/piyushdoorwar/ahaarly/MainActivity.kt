@@ -75,6 +75,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                (application as AhaarlyApp).container.telemetry.runForegroundUploads()
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 backup.startup.first { it == BackupStartup.READY }
                 while (true) {
                     day.refreshDate(active = true)
@@ -260,7 +265,6 @@ class MainActivity : ComponentActivity() {
         auth.onResume()
         updates.onResume()
         settings.refreshPermissions()
-        (application as AhaarlyApp).container.telemetry.onForegroundResume()
     }
 
     override fun onPause() {
