@@ -46,7 +46,11 @@ jobs:
           fi
           revision=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
           # On a tag push GITHUB_SHA is the tagged commit itself, so compare with main.
-          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          # fetch-depth: 0 already fetched every branch into refs/remotes/origin.
+          if ! git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
+            echo "::error::origin/main was not fetched."
+            exit 1
+          fi
           if ! git merge-base --is-ancestor "$revision" refs/remotes/origin/main; then
             echo "::error::$RELEASE_TAG must point to a commit on main."
             exit 1
