@@ -47,6 +47,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 18 | [18-packaged-food-backend.md](18-packaged-food-backend.md) | Barcode lookup, PostgreSQL, and same-domain AWS deployment | Approved |
 | 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved |
 | 20 | [20-barcode-lookup.md](20-barcode-lookup.md) | Android barcode capture, catalog lookup, and review | Approved |
+| 21 | [21-observability.md](21-observability.md) | Cloudflare telemetry Worker, .NET/VM/DB metrics, Android usage and crashes, Grafana dashboards | Approved |
 | -- | [open-questions.md](open-questions.md) | Questions waiting on an answer | -- |
 | -- | [decisions.md](decisions.md) | Decision log | -- |
 

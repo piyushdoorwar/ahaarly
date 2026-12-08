@@ -26,8 +26,9 @@ Status: Approved (manual JSON export/import `BK-01`..`BK-08` is Built; Google Dr
 ```
 
 - BK-03 Never included: the Anthropic API key, the Ahaarly session token (`SessionStore`),
-  any Google token, Health Connect records, the Tink keysets, or device permission and
-  sharing choices. The backup retains lookup results already stored in chat history (HX-03).
+  any Google token, Health Connect records, the Tink keysets, the anonymous telemetry
+  install ID or queued diagnostics (`OB-05`), or device permission and sharing choices.
+  The backup retains lookup results already stored in chat history (HX-03).
   *(test)*
 - BK-04 Photos still on the device (within retention) are included as base64 under
   `images`. Export streams the JSON to the file so a large backup does not need to fit in

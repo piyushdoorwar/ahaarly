@@ -34,8 +34,8 @@ newer versions and can update itself.
   Analytics: the cookieless beacon (`static.cloudflareinsights.com`) on every page except
   the 404, which counts page views, referrers, country and browser in aggregate, with no
   fingerprinting and no cross-site tracking. No other analytics or third-party scripts.
-  Google Fonts CSS and the beacon are the only external requests. The app itself has no
-  analytics (RL-16).
+  Google Fonts CSS and the beacon are the only external requests. First-party app
+  diagnostics and usage follow [spec 21](21-observability.md) (`RL-16`).
 
 ## Release manifest
 

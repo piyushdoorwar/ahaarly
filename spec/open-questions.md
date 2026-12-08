@@ -8,6 +8,14 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 |---|---|---|---|
 | -- | None right now | -- | -- |
 
+## Answered (2026-12-08)
+
+| ID | Answer | Landed in |
+|---|---|---|
+| OB-Q1 | Identify Android telemetry and crash events with an anonymous random install ID unlinked from the Google account. | [21 Observability](21-observability.md), OB-05 |
+| OB-Q2 | Offer one **Diagnostics and usage** switch in Settings, on by default, disclosed in the privacy policy. | [04 Settings](04-settings.md) ST-15; [11 Release](11-release-and-repo.md) RL-16; [21 Observability](21-observability.md) OB-05, OB-09 |
+| OB-Q3 | Skip OpenTelemetry SDKs for now; ingest compact JSON through a Cloudflare Worker into Workers Analytics Engine and Workers Logs, visualized in Grafana Cloud Free. | [21 Observability](21-observability.md), OB-01..OB-03, OB-08 |
+
 ## Answered (2026-12-07)
 
 | ID | Answer | Landed in |

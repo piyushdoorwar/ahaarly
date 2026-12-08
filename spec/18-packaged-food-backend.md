@@ -25,8 +25,9 @@ Status: Approved (backend API, PostgreSQL schema, container stack, transition up
 - PB-04 A public health endpoint returns service readiness, including database access,
   without returning configuration. The admin surface is read-only and protected by
   Cloudflare Access. It reports aggregate lookup outcomes, recent request latency,
-  and aggregate user and session counts ([spec 19](19-google-auth.md)). Android
-  barcode capture and search UX follow [spec 20](20-barcode-lookup.md). *(test)*
+  and aggregate user and session counts ([spec 19](19-google-auth.md)). Continuous
+  backend, VM, PostgreSQL, and Android telemetry follows [spec 21](21-observability.md).
+  Android barcode capture and search UX follow [spec 20](20-barcode-lookup.md). *(test)*
 
 ## Code and deployment
 
@@ -82,8 +83,10 @@ Status: Deferred until after the AWS and Cloudflare cutover.
 
 - PB-L1 Enable Cloudflare Tunnel Health Alerts (free Zero Trust notification) so
   tunnel disconnects or degraded status send an operator alert, and use Cloudflare
-  Edge Analytics alongside `/admin` (`PB-04`) and `/api/health` for request volume,
-  status codes, WAF blocks, and catalog lookup latency.
+  Edge Analytics alongside `/admin` (`PB-04`), `/api/health`, and the Cloudflare
+  telemetry Worker + Grafana Cloud dashboards ([spec 21](21-observability.md)) for
+  request volume, status codes, WAF blocks, VM/.NET/PostgreSQL health, and catalog
+  lookup latency.
 - PB-L2 Optional edge request logs use Cloudflare Logpush (`HTTP requests` dataset,
   within the Free plan's 25 GB monthly allowance) delivered to a dedicated `logs/`
   prefix in private S3 (or Cloudflare R2 free tier) with a 7-to-14-day lifecycle

@@ -1,0 +1,181 @@
+# 21 First-party observability and telemetry
+
+Status: Approved
+
+Ahaarly sends first-party operational metrics, basic app feature usage, non-fatal error
+codes, and crash stack traces to a Cloudflare Worker on the shared domain. The Worker
+stores structured 90-day time-series events in Cloudflare Workers Analytics Engine and
+detailed error/crash records in Cloudflare Workers Logs. Dashboards run in Grafana Cloud
+(Free tier) querying Cloudflare's Analytics Engine SQL API, alongside Cloudflare's
+built-in Observability Query Builder. No food or drink logs, chat messages, photos,
+barcodes, Health Connect values, emails, or API/session keys ever enter telemetry.
+
+## Cloudflare Telemetry Worker
+
+- OB-01 Deploy a Cloudflare Worker (`telemetry/` in the repository, configured with the
+  Cloudflare `cf` CLI / `cloudflare.config.ts`) routed on
+  `https://ahaarly.piyushdoorwar.com/telemetry/*` ahead of the Lightsail Tunnel route so
+  telemetry ingestion stays reachable at Cloudflare's edge even when the Lightsail VM or
+  tunnel is unavailable. Enable Workers Observability (`observability.enabled = true`,
+  `observability.traces.enabled = true`) with structured JSON logs and bind two Workers
+  Analytics Engine datasets (`BACKEND_METRICS` -> `ahaarly_backend` and
+  `ANDROID_TELEMETRY` -> `ahaarly_android`, within the Workers Free allowance of 100,000
+  data points written/day, 10,000 SQL queries/day, 90-day retention, and 200,000 Workers
+  Log events/day). Expose two ingestion routes:
+  - `POST /telemetry/v1/android`: public edge endpoint requiring no embedded secret in
+    the APK. Enforce `Content-Type: application/json`, body size `<= 32 KB` (`413` when
+    larger), per-IP rate limiting (`429` on excess), batch cap (`1..25` events per
+    request), allow-listed event categories/names, and secret/PII scrubbing (`OB-07`)
+    before writing. Return `202` on accepted batches and `400` on malformed input. *(test)*
+  - `POST /telemetry/v1/backend`: internal ingestion endpoint requiring
+    `Authorization: Bearer <TELEMETRY_BACKEND_SECRET>` verified in constant time against
+    the Worker secret (matching `TELEMETRY_BACKEND_SECRET` in `/opt/ahaarly/runtime.env`
+    on the VM). Return `401` on missing or invalid credentials, `400` on invalid JSON or
+    schema, and `202` when written. *(test)*
+- OB-02 Keep Analytics Engine field positions fixed per dataset so SQL queries in Grafana
+  have stable column semantics (`index1 <= 96 bytes`, up to 20 `blobs <= 16 KB` total, up
+  to 20 `doubles`):
+  - `ahaarly_backend`:
+    - `index1`: event kind (`heartbeat` or `server_error`).
+    - `blob1`: environment (`production`), `blob2`: backend version/tag, `blob3`: route
+      template or subsystem (`system`, `/api/v1/products/{barcode}`, `/api/v1/auth/google`,
+      `/api/v1/me`, `postgres`, `openfoodfacts`), `blob4`: status or outcome group,
+      `blob5`: exception type or error code (empty on normal heartbeats).
+    - `double1`..`double19` (on `heartbeat`): `double1` process CPU %, `double2` VM memory
+      used %, `double3` `.NET` working set MB, `double4` `.NET` managed GC heap MB,
+      `double5` `.NET` Gen 2 GC delta, `double6` `.NET` thread count, `double7` `.NET`
+      thread-pool pending work items, `double8` VM disk used %, `double9` PostgreSQL
+      readiness (`1` or `0`), `double10` PostgreSQL ping latency ms, `double11` PostgreSQL
+      active connections, `double12` PostgreSQL database size MB, `double13` interval HTTP
+      request count, `double14` interval HTTP `5xx` count, `double15` interval HTTP `429`
+      count, `double16` interval HTTP p95 latency ms, `double17` interval catalog cache
+      hits, `double18` interval Open Food Facts upstream fetches, `double19` interval
+      upstream failures / stale fallbacks.
+  - `ahaarly_android`:
+    - `index1`: anonymous `installId` (UUIDv4, unlinked from Google/Ahaarly user accounts).
+    - `blob1`: category (`lifecycle`, `feature`, `health_connect`, `error`, `crash`),
+      `blob2`: allow-listed event name, `blob3`: app version, `blob4`: Android SDK integer,
+      `blob5`: screen/area (`day_chat`, `my_foods`, `barcode`, `dashboard`, `settings`,
+      `backup`, `auth`, `update`), `blob6`: allow-listed detail tag or exception class
+      name, `blob7`: top application stack frame (`Class.method:line`, empty on non-error
+      events).
+    - `double1`: event count (`>= 1`), `double2`: duration/latency ms (`0` when not
+      applicable), `double3`: secondary count or fatal flag (`1` on uncaught crash, item
+      count on confirmed proposals, else `0`).
+  - Whenever the Worker receives a `server_error`, `error`, or `crash` event, it writes
+    both the Analytics Engine data point and a structured JSON record to `console.error`
+    (persisted in Workers Logs) containing the scrubbed stack frames (`<= 8 KB`) for
+    inspection in Cloudflare's Observability Query Builder. *(test)*
+
+## Backend, VM, and PostgreSQL collector (.NET 10)
+
+- OB-03 Collect backend, VM, and PostgreSQL metrics inside `Ahaarly.Api` using built-in
+  `.NET 10` APIs (`System.Diagnostics`, Npgsql, Linux `/proc`), adding zero OpenTelemetry
+  or third-party APM NuGet packages:
+  - A request-timing middleware records per-interval HTTP request counts, `429` and `5xx`
+    counts, and bounded latency samples for p95 calculation (excluding `/api/health` noise
+    if desired or tagging routes by template, never raw barcode path parameters).
+  - A `BackgroundService` (`TelemetryReporter`) runs every 60 seconds when both
+    `Telemetry:Endpoint` and `TELEMETRY_BACKEND_SECRET` are configured (disabled by default
+    in local dev and existing unit tests). Each tick samples `.NET` process CPU %, working
+    set, `GC.GetGCMemoryInfo().HeapSizeBytes`, Gen 2 GC delta, `ThreadPool.ThreadCount`,
+    `ThreadPool.PendingWorkItemCount`, Linux `/proc/meminfo` (`MemTotal`, `MemAvailable`),
+    filesystem used % via `DriveInfo`, PostgreSQL ping time, `pg_database_size`, and active
+    connection count from `pg_stat_activity` for `current_database()`, plus interval deltas
+    from `LookupSnapshot`.
+  - Heartbeats post asynchronously with a 5-second timeout; network or Worker errors fail
+    silently without impacting live traffic. *(test)*
+- OB-04 In the global exception handler (`Program.cs`) and background error paths, queue a
+  `server_error` event to `POST /telemetry/v1/backend` with the matched route template,
+  response status code, exception type name, and up to 30 scrubbed stack frames. Never
+  include exception message strings that could echo SQL parameters or headers, and never
+  read `Authorization`, cookies, tokens, or request/response bodies (`CL-15`, `GA-01`).
+  *(test)*
+
+## Android app usage, error, and crash telemetry
+
+- OB-05 Settings includes a **Diagnostics and usage** switch (default **On**, `ST-15`).
+  When enabled, `SettingsStore` holds a random UUIDv4 `installId` generated locally on the
+  device. The `installId` is never linked to `ownerUserId`, `SessionStore`, Google `sub`,
+  or email, and telemetry requests never carry `Authorization` headers or cookies. Turning
+  **Diagnostics and usage** **Off** immediately stops recording all usage, error, and crash
+  events, deletes any queued events and pending crash files on disk, and erases
+  `installId`. Turning it back **On** generates a new random `installId`. Exclude
+  `installId` and queued telemetry from manual and Google Drive backups (`BK-03`). *(test)*
+- OB-06 When **Diagnostics and usage** is **On**, the Android app records:
+  - **Uncaught crashes:** `AhaarlyApp` installs a `Thread.UncaughtExceptionHandler` that
+    synchronously writes one bounded, scrubbed crash file (`<= 16 KB`) to app-private cache
+    before chaining to the previous handler. On next process start, the pending crash is
+    moved into the upload queue and deleted from disk. *(test)*
+  - **Non-fatal errors:** structured error events (`claude_error`, `backend_error`,
+    `hc_error`, `drive_backup_error`, `update_error`) carrying the HTTP status or safe
+    error category (`http_401`, `http_429`, `http_503`, `timeout`, `network`,
+    `permission_denied`, `schema_invalid`, `hash_mismatch`) and exception class name.
+  - **Feature usage and Health Connect activity:** allow-listed events tracking what
+    features are used without capturing user content:
+    - `app_open` and `dashboard_opened`
+    - `chat_message_sent` (`detail`: `text_only`, `with_photo`, `with_dictation`,
+      `photo_and_dictation`)
+    - `lookup_tool_used` (`detail`: `search_my_foods`, `get_food_log`, `get_health_data`)
+    - `proposal_confirmed` (`detail`: `food` or `drink`; `double3`: item count)
+    - `my_food_saved` (`detail`: `ai_chat`, `barcode`, `manual_edit`)
+    - `barcode_lookup` (`detail`: `scan_hit`, `scan_miss`, `manual_hit`, `manual_miss`,
+      `lookup_error`)
+    - `hc_read` and `hc_write` (`detail`: `nutrition`, `hydration`, `steps`, `weight`,
+      `height`, `body_fat`, `active_calories`, `exercise`)
+    - `backup_completed` (`detail`: `manual_export`, `manual_import`, `drive_auto`,
+      `drive_restore`)
+    - `update_action` (`detail`: `available`, `installed`, `cancelled`, `failed`)
+  - **Queueing and upload:** store queued events in a bounded app-private buffer (at most
+    100 events / `64 KB`, dropping oldest non-crash events first when full). Flush batches
+    of up to 25 events over HTTPS strictly to
+    `https://ahaarly.piyushdoorwar.com/telemetry/v1/android` on startup (when a pending
+    crash exists or events are due) and at most once every 15 minutes while in the
+    foreground when online. Do not schedule background wakeups solely for telemetry
+    (`R-04`), and disable network uploads on `-dev` local builds unless explicitly forced
+    in tests. *(test)*
+- OB-07 A pure-Kotlin scrubber in `core/telemetry/` validates and sanitizes every event
+  before disk persistence and network upload (mirrored by server-side scrubbing in the
+  Cloudflare Worker):
+  - Reject unknown event names or categories outside the allow-list.
+  - Redact any occurrence of `sk-ant-`, `Bearer `, JWT-shaped three-part tokens, email
+    addresses, `content://` or `/data/` file paths, and 8-to-14-digit numeric barcode
+    sequences from every string field.
+  - Strip free-form `Throwable.message` text from crash and error payloads, retaining only
+    the exception class name, allow-listed error code, and up to 40 stack frames
+    (`className`, `methodName`, `fileName`, `lineNumber`). Never log or transmit API keys,
+    session tokens, food/drink names, chat text, photos, nutrient numbers, or Health
+    Connect readings (`CL-15`, `ST-03`, `GA-05`). *(test)*
+
+## Dashboards and privacy disclosure
+
+- OB-08 Connect **Grafana Cloud (Free tier)** to Cloudflare Workers Analytics Engine's SQL
+  API (`https://api.cloudflare.com/client/v4/accounts/<account_id>/analytics_engine/sql`)
+  via the Altinity ClickHouse data source plugin using a read-only Cloudflare API token
+  scoped strictly to `Account Analytics: Read` (stored only in Grafana Cloud). Commit two
+  secret-free, variable-driven Grafana dashboard definitions under `telemetry/grafana/`:
+  - `ahaarly-backend.json`: VM CPU, RAM, and disk usage; `.NET` working set, managed GC
+    heap, Gen 2 GC rate, active threads, and thread-pool queue depth; PostgreSQL readiness,
+    ping latency, active connections, and database size; API request volume, `429`/`5xx`
+    rates, p95 latency, and catalog cache hit ratio vs Open Food Facts fetches/errors.
+  - `ahaarly-android.json`: daily and 30-day active installs (`COUNT(DISTINCT index1)`),
+    crash-free install percentage, crash and non-fatal error breakdowns by app version and
+    exception/error code, feature adoption across chat/photos/dictation/barcode/My Foods/
+    drinks/Drive backup/updates, and Health Connect read/write counts by data kind.
+  Full crash and backend `5xx` stack traces remain searchable in Cloudflare Dashboard ->
+  Workers & Pages -> Observability (Query Builder).
+- OB-09 Update `RL-16`, `SU-04`, `site/privacy/index.html`, and `PrivacyActivity` (`HC-02`)
+  to disclose first-party diagnostics and usage telemetry:
+  - State clearly that Ahaarly has no ads and no third-party advertising/tracking SDKs, and
+    that **Diagnostics and usage** is on by default and can be turned off anytime in
+    Settings.
+  - List what is collected: an anonymous random install ID (not linked to the Google
+    account), app version, Android version, which app features and Health Connect data
+    types are used (counts only, never values), error codes, and crash stack traces, sent
+    to Ahaarly's Cloudflare Worker (retained up to 90 days in Cloudflare and viewed by the
+    developer in Cloudflare and Grafana Cloud).
+  - List what is never collected: food or drink names, chat messages, photos, barcodes,
+    Health Connect measurements, profile notes, Google account email/ID, session tokens, or
+    the Anthropic API key.
+  - State that turning **Diagnostics and usage** off in Settings stops collection, deletes
+    queued events on the phone, and resets the anonymous install ID.

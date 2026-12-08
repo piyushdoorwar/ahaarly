@@ -13,7 +13,7 @@ Status: Approved
 
 - RL-03 Gradle wrapper validation, public guard (`--history`), `assembleDebug`,
   `testDebugUnitTest`, `lintDebug`. Upload the debug APK as an artifact (14 days).
-  Run the backend and website checks in the same CI run (PB-05).
+  Run the backend, telemetry Worker, and website checks in the same CI run (PB-05, OB-01).
 
 ## Release (`release.yml`, manual dispatch from `main`)
 
@@ -55,8 +55,8 @@ Status: Approved
   and reads nutrition for the day on screen (HC-13 to HC-17). Data read from Health
   Connect for the dashboard stays on the device. The user can also enable writes of
   reviewed hydration entries (DH-16). Once a day the app reads a small version file from the Ahaarly site to
-  check for updates (can be turned off) and downloads updates from the same site. No
-  analytics, no ads.
+  check for updates (can be turned off) and downloads updates from the same site. No ads,
+  and no third-party advertising or tracking SDKs.
   - **Account (GA-01..GA-06):** sign-in with a verified Google account is required. The
     Ahaarly server (AWS, behind Cloudflare) stores the Google account ID, email, name,
     and picture URL, optional basic profile fields (birth year, sex, goal, daily targets,
@@ -72,6 +72,16 @@ Status: Approved
     the app uses `drive.appdata` to store copies of the on-device data in its hidden
     Drive storage. The app adds no encryption to these copies. Users can delete them
     from Settings > Backup.
+  - **Diagnostics and usage (OB-05..OB-09):** on by default, with a **Diagnostics and
+    usage** switch in Settings. When enabled, the app sends an anonymous random install ID
+    (unlinked from the Google account), app and Android version, feature and Health Connect
+    data-kind usage counts (without values), non-fatal error codes, and scrubbed crash stack
+    traces to Ahaarly's Cloudflare Worker (`ahaarly.piyushdoorwar.com/telemetry/*`), where
+    they are retained in Cloudflare for up to 90 days and viewed in Cloudflare and Grafana
+    Cloud. Food and drink names, chat messages, photos, barcodes, Health Connect values,
+    profile notes, Google account identity, session tokens, and the Anthropic API key are
+    never included. Turning the switch off stops collection, deletes queued events on the
+    device, and resets the install ID.
   The same text is the public privacy policy at `https://ahaarly.piyushdoorwar.com/privacy/`
   (SU-02), which adds one section about the website itself: no cookies, Cloudflare Web
   Analytics (cookieless, aggregate page views, SU-04), Google Fonts, served through

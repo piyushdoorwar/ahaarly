@@ -36,6 +36,7 @@ Google Drive backup ([spec 09](09-backup.md)).
 | P-13 | Packaged food catalog backend, PostgreSQL, and same-domain AWS origin | 18 |
 | P-14 | Mandatory Google Sign-In, user sessions, and basic profile sync | 19 |
 | P-15 | Android barcode scanning and manual GTIN lookup in My Foods and chat | 20 |
+| P-16 | First-party backend, VM, DB, and Android usage/crash observability via Cloudflare and Grafana | 21 |
 
 ## Out of scope
 

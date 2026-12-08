@@ -2,6 +2,35 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 First-party observability via Cloudflare Worker and Grafana Cloud (spec 21)
+
+- **Ingest both `.NET`/VM/PostgreSQL heartbeats and Android usage/error/crash events
+  through a Cloudflare Worker into Workers Analytics Engine and Workers Logs, visualized
+  in Grafana Cloud Free.** Why: Android cannot embed a Grafana write token in the public
+  APK, and reporting mobile errors to the Lightsail `.NET` container would drop telemetry
+  whenever the VM or tunnel is down. A Cloudflare Worker on
+  `ahaarly.piyushdoorwar.com/telemetry/*` validates, scrubs, and rate-limits payloads at
+  the edge with zero APK secrets, retains structured time-series data for 90 days on
+  Workers Free (100k writes/day, vs 14 days on Grafana Cloud Free OTLP storage), keeps full
+  crash and `5xx` stack traces in Workers Logs, and exposes a read-only SQL API that
+  Grafana Cloud queries directly via the ClickHouse plugin.
+- **Use built-in `.NET 10` `System.Diagnostics` + `/proc` + `pg_stat_activity` instead of
+  the OpenTelemetry SDK.** Why: Cloudflare does not natively store inbound OTLP without a
+  Worker, and `Ahaarly.Api` is a single three-package Minimal API container. Sampling GC
+  heap, working set, CPU, thread-pool queue, disk/RAM, PostgreSQL ping/connections/size,
+  and HTTP/catalog rollups directly avoids six extra NuGet dependencies while writing exact
+  fixed-column data points for Grafana.
+- **Anonymous install ID and a single default-on Settings switch for Android (`OB-05`,
+  `ST-15`).** Why: an unlinked random UUIDv4 measures active installs, crash-free rates,
+  and feature adoption without tying app behaviour or errors to a user's Google identity.
+  Disclosing collection clearly in `RL-16` / `/privacy/` and offering one **Diagnostics
+  and usage** toggle (which clears queued events and resets the UUID when turned off) gives
+  visibility out of the box while keeping user control simple and Play-ready.
+- Alternatives: OpenTelemetry SDK pushing OTLP directly to Grafana Cloud (rejected for now:
+  14-day free retention, extra NuGet dependencies, still requires a separate edge proxy for
+  secretless Android ingestion); Firebase Crashlytics or Sentry mobile SDKs (rejected:
+  third-party SDKs inside the APK and broader third-party data-processor footprint).
+
 ## 2026-12-07 Edge observability on Cloudflare Free (spec 18)
 
 - **Use free Cloudflare Tunnel Health Alerts, Edge Analytics, and optional Logpush

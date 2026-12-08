@@ -21,7 +21,8 @@ Status: Approved
 | Google Sign-In & Drive | Jetpack Credential Manager (`androidx.credentials` 1.6.0, `googleid` 1.2.1), Google Identity authorization API, Drive REST v3 over HTTPS | Mandatory sign-in (`spec 19`, built); Drive backup (`spec 09`, approved) |
 | Barcode scanning | Google Play services Code Scanner (`play-services-code-scanner`) + manual GTIN entry | Zero `CAMERA` manifest permission (`spec 20`, approved) |
 | Backend & DB | .NET 10 Minimal APIs (REPR), EF Core 10 + Npgsql, PostgreSQL 17 | Single container serving `site/` and `/api` behind Cloudflare Tunnel & Access on AWS Lightsail (`spec 18`, `spec 19`) |
-| Automated tests | JUnit 4 (Android JVM), xUnit + `WebApplicationFactory` (.NET 10), Docker Compose + PostgreSQL 17 smoke, Playwright Chromium E2E | Every `*(test)*` criterion covered by ID |
+| Observability | Cloudflare Worker (`cf`), Workers Analytics Engine + Workers Logs, Grafana Cloud (SQL API) | First-party `.NET`/VM/PostgreSQL metrics and anonymous Android usage/error/crash telemetry (`spec 21`) |
+| Automated tests | JUnit 4 (Android JVM), xUnit + `WebApplicationFactory` (.NET 10), Vitest / Worker unit tests, Docker Compose + PostgreSQL 17 smoke, Playwright Chromium E2E | Every `*(test)*` criterion covered by ID |
 
 ## Versions policy
 
@@ -70,6 +71,7 @@ app/src/main/java/com/piyushdoorwar/ahaarly/
     memory/                MyFoodMatcher, SummaryPolicy, ContextBudget
     prompt/                SystemPrompt, RequestPlan (ordering, cache breakpoints)
     backup/                BackupCodec (versioned JSON), BackupMigrations
+    telemetry/             Allow-listed event models and PII/secret scrubber (spec 21)
     time/                  Day boundaries, default eaten_at
   data/
     db/                    AhaarlyDatabase, entities, DAOs, migrations
@@ -105,6 +107,7 @@ spec/                             this specification
 app/                              the Android app module
 backend/                          .NET 10 Minimal API, EF Core migrations, deploy scripts, E2E tests
 site/                             static website and privacy policy served from the shared origin
+telemetry/                        Cloudflare telemetry Worker and Grafana dashboard JSON (spec 21)
 gradle/libs.versions.toml
 CLAUDE.md  DESIGN.md  README.md  SECURITY.md  CONTRIBUTING.md  LICENSE
 ```

@@ -89,5 +89,11 @@ Status: Approved
 
 ## Other settings screens
 
+- ST-15 Settings includes a **Diagnostics and usage** switch (default **On**,
+  [spec 21](21-observability.md)) with a short summary explaining that anonymous usage
+  counts and crash diagnostics are sent to Ahaarly. Turning it off immediately stops
+  collection, deletes queued telemetry on the device, and resets the anonymous install ID
+  (`OB-05`).
+
 Settings links to Backup (spec 09), Usage (spec 10), Health Connect (spec 03), and Privacy
 Policy. About shows the version and links to the source code and licence.
