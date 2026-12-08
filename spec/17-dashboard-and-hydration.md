@@ -19,9 +19,11 @@ against my own targets today and how those same measures changed over the past s
   language such as **150 kcal above target**. Protein, fluids and steps can show **Target
   reached**. Values above target remain visible even when the progress bar is full.
   Put calories and protein together at the top, with secondary nutrients below them. Group
-  drink logging and activity in separate cards, with the drink action beside its context.
-- DH-03 **Last 7 days** shows today and the previous six food days with the date range in
-  the header. Show seven daily bars per measure for calories, protein, fluids and steps.
+  drink logging and activity in separate cards. Put the **Add drink** plus icon beside
+  **View drinks** in the Hydration card header, with an accessible label and tooltip.
+  The period selector is the only header context above the overview cards.
+- DH-03 **Last 7 days** shows today and the previous six food days. Show seven daily bars
+  per measure for calories, protein, fluids and steps.
   Mark today's value **So far** and show the target for each day that has one. Selecting a
   bar or its date highlights that date across charts and shows its actual, target and difference
   directly below each chart. Keep **Open food log** and nutrition details available for nutrition,
@@ -65,7 +67,9 @@ against my own targets today and how those same measures changed over the past s
   hydration writes (DH-16). Read in the foreground for the displayed seven days. Aggregate
   step totals through Health Connect's overlap handling. Distinguish disabled, permission
   removed, Health Connect unavailable, empty and retriable read errors for each metric. Failed
-  or disconnected sources leave local totals usable and labelled. Dashboard calculations work
+  or disconnected sources leave local totals usable and labelled. Show source names and
+  connected data in the detail pages. On overview cards, show source status when action
+  is available or a changing condition needs explaining. Dashboard calculations work
   on the device without a Claude key. [Android step tracking](https://developer.android.com/health-and-fitness/health-connect/features/steps) · [Health Connect aggregation](https://developer.android.com/health-and-fitness/health-connect/aggregate-data)
 - DH-08 Keep all four optional targets editable in **Profile** and link to them from the
   dashboard. Keep the user's existing calorie and protein targets and their validation. Accept

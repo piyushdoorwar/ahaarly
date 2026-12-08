@@ -1,6 +1,6 @@
 # 16 Profile and navigation
 
-Status: Built
+Status: Approved
 
 A small profile (name and photo) sits at the bottom of the chat menu, next to the way into
 Settings. The chat header keeps only what I use while logging. These requirements govern
@@ -28,7 +28,9 @@ and [14 Chat interaction](14-chat-interaction.md).
 
 - PR-05 **Profile** is a full page with a Back header. From the top: the photo (large
   round avatar) with **Change photo** and, when a photo is set, **Remove photo**; then
-  **Name**, a single-line optional field; then the About me fields (HX-05).
+  **Name**, a single-line optional field; **Email address**, a read-only and copyable
+  field with the currently signed-in Google address; then the About me fields (HX-05).
+  Derive the email from the authenticated session.
 - PR-06 **Change photo** uses the system photo picker, so no storage permission is
   needed. The app crops the picked image to a centred square, scales it to at most
   512 px, and stores it as a JPEG in app-private storage, replacing any previous photo.
@@ -44,4 +46,6 @@ and [14 Chat interaction](14-chat-interaction.md).
   Settings; the avatar opens Profile.
 - Set a name and pick a photo, restart the app, and check the footer shows both. Remove
   the photo and check the initials appear. Clear the name and check **Add your name**.
+- Copy the address from Profile, then save a different name and check the address
+  still comes from the active session.
 - Send a chat message and confirm the request carries About me but not the name or photo.

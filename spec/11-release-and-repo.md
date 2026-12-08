@@ -43,12 +43,15 @@ Status: Approved
 - RL-14 The release keystore is created so it can later serve as the Play upload key (Play
   App Signing). The release workflow also builds an `.aab` alongside the APK.
 - RL-15 Permissions: `INTERNET`, `WRITE_NUTRITION`, `READ_NUTRITION`, `RECORD_AUDIO`
-  on demand for [dictation](14-chat-interaction.md#mic-dictation), and in
+  on demand for [dictation](14-chat-interaction.md#mic-dictation), `CAMERA` on demand
+  for the in-app camera and barcode scanner (DC-10, BC-02), and in
   the site build only `REQUEST_INSTALL_PACKAGES` for self-update (UP-05, UP-09). No storage
   permissions (Photo Picker and SAF are used), no query-all-packages. Dashboard steps,
   external nutrition and hydration reads and hydration writes follow DH-07 and DH-16.
 - RL-16 The in-app privacy page (HC-02) describes the data shared: text and photos I send
   go to Anthropic's API with my own key. Dictation uses Android speech recognition. The
+  camera is used while its capture or scanner sheet is open. Scanner frames stay on
+  the device and only the validated barcode is sent for catalog lookup. The
   optional fallback speech service may process audio online when I choose to continue.
   Ahaarly stores the transcript as an ordinary message after sending. Ahaarly writes
   approved nutrition to Health Connect and, with read permission, checks its own writes

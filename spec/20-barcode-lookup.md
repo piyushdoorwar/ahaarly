@@ -16,12 +16,12 @@ CF-11).
   editor. The food-logging composer ([spec 05](05-day-chat.md), DC-08) adds **Scan
   barcode** to its existing `+` attachment menu alongside **Take photo** and **Choose
   photo**, keeping the single-row composer layout unchanged.
-- BC-02 Selecting a barcode action opens the scanner via Google Play services Code
-  Scanner (`com.google.android.gms:play-services-code-scanner`), limited to retail
-  GTIN formats (EAN-8, UPC-A, EAN-13, ITF-14) so **no `CAMERA` permission** is added
-  to `AndroidManifest.xml` ([spec 11](11-release-and-repo.md), RL-15). Always offer a
-  **Type barcode** sheet alongside or in place of the camera scanner (and fall back to
-  it automatically when Play services code scanning is unavailable or still downloading).
+- BC-02 Selecting a barcode action opens a partial-height scanner sheet over the current
+  screen. Use the shared CameraX viewfinder (DC-10) with on-device ML Kit recognition
+  limited to retail GTIN formats (EAN-8, UPC-A, EAN-13, ITF-14). Offer **Type barcode number**
+  as an immediate alternative and show it when the camera is unavailable or denied.
+  Process frames only while the scanner is open. Scan results stay on device until a
+  validated code reaches lookup (BC-04).
   Validate typed or scanned input locally with the exact GTIN-8/12/13/14 check-digit and
   canonical 14-digit rule from `PB-01` before any network request; show inline feedback
   for an incomplete or invalid code. *(test)*
@@ -36,6 +36,10 @@ CF-11).
     noting it is already in My Foods (from where I can edit it or re-check the catalog).
   - In **Day Chat**, an existing match opens the portion sheet pre-filled from my saved
     food immediately, even offline. *(test)*
+  - **Re-check catalog** on a linked food looks up its saved barcode directly. Show the
+    returned values in the existing food editor with the comparison from spec 13. Cancel
+    leaves the saved item intact. Retry uses the same code. If the catalog has no match,
+    show that result and return to the saved item on dismissal.
 - BC-04 When no saved food matches locally, request
   `GET https://ahaarly.piyushdoorwar.com/api/v1/products/{barcode}` with
   `Authorization: Bearer <sessionToken>` from `SessionStore` (`GA-05`, strict HTTPS host

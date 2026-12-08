@@ -34,6 +34,7 @@ Status: Approved
   share one row with the text field: an **Attach photo** plus on the left that opens
   **Take photo** and **Choose photos**, the field in the middle, then the **Dictate** mic
   and a filled up-arrow **Send** button on the right. Photo thumbnails sit above that row.
+  Center the unfilled plus on a 48dp target on the same row as the microphone.
   Send appears only when the draft has text or at least one photo, and stays visibly
   muted while a call is in flight or dictation is listening. I can
   talk to Claude with text alone, photos alone, or both. If I need a key, the chat opens
@@ -49,8 +50,15 @@ Status: Approved
 
 ## Photos
 
-- DC-10 Camera uses the system camera via `TakePicture` into an app-private file
-  (`FileProvider`); gallery uses the system Photo Picker. No storage permissions requested.
+- DC-10 **Take photo**, **Choose photos**, and **Scan barcode** open partial-height bottom
+  sheets over the current screen. Keep its header and some content visible. Dismissing a
+  panel returns to the same draft with its existing text and photos. The camera sheet binds
+  the back camera while visible and captures into an app-private temporary file. Request
+  camera permission only after entering the camera or scanner. When denied or unavailable,
+  show the reason and keep **Choose photos** or manual barcode entry accessible. The photos
+  sheet opens the system Photo Picker on request, using the remaining attachment slots as
+  the selection limit. Use the stable system picker for library access and request no
+  storage permission. Profile photo selection follows PR-06.
 - DC-11 Before storing, each photo is decoded with EXIF orientation applied, downscaled so
   the long edge is at most 1568 px (never upscaled), and re-encoded as JPEG quality 85.
   EXIF metadata (including location) is dropped. *(test: size math in pure code)*

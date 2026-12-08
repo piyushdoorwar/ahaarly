@@ -91,9 +91,13 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   zoom, swipe between a message's photos.
 - **Action hierarchy**: a screen or dialog has at most one full-width primary button.
   Frequent secondary actions are icons (pencil for edit, trash for delete, refresh for
-  reload) with labels for accessibility. Close is an X icon in the header, not a text
-  button at the bottom. Destructive actions use `danger` and ask for confirmation.
-- **Dialog header**: title on the left with a close X; header icons sit on the right.
+  reload) with labels for accessibility. Destructive actions use `danger` and ask for
+  confirmation.
+- **Alerts**: use a centered Material alert that wraps its content with a quiet scrim,
+  24dp corners, a title, and text actions at the bottom. Cancel and outside dismissal
+  return without applying the action.
+- **Sheets and editors**: use a title and close X. Camera, Photos, and Barcode Scanner
+  are bottom sheets with a visible portion of the previous screen.
 - **Chip** (meal type): 6dp radius, `border` outline; selected uses `primaryTint` with
   `primary` text.
 - **User message**: right-aligned, `primaryTint` background, 16dp radius, max 85% width.
@@ -112,6 +116,9 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   the brand and product size in muted `labelMedium` below. At the trailing edge,
   `labelLarge` calories sit above the muted `labelMedium` reference serving. Rows are
   spaced 8dp apart and the whole card is a touch target.
+- **Profile avatar**: use `primaryTint` and centered `accent` initials, with up to two
+  initials in semibold. Use 84dp with 27sp initials in Profile and 40dp with 16sp
+  initials in the drawer. Center the person icon when there are no initials or photo.
 - **Empty conversation**: a centered bowl mark, meal prompt, and an API key shortcut when
   setup is needed.
 - **Settings**: AI setup and Health Connect each have a row that opens a dedicated page.
@@ -142,4 +149,6 @@ original drawing (inspired by a stock bowl icon, no stock artwork used).
 
 ## Icons
 
-Material Symbols (outlined). No emojis.
+Material Symbols (outlined). The Android drawable resources provide icon artwork to
+both Compose and the local preview's generated SVG sprite. Center each icon within its
+touch target. No emojis.

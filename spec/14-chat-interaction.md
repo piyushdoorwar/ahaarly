@@ -58,6 +58,10 @@ unless a requirement names one of them. They govern chat behavior when they over
   available. Use **New chat** while there is too little context. As a conversation
   develops, the app may refine the automatic title. **Rename** lets me set the title
   myself, and a custom title takes precedence over later automatic suggestions.
+- Tapping the chat row opens the conversation. Long-press, right-click, or a keyboard
+  context-menu action opens the row's actions, including **Rename**. Provide an accessible
+  three-dot action on pointer hover or keyboard focus. Keep actions out of the resting
+  chat list. Closing the rename alert returns to the same drawer and scroll position.
 - Claude writes the automatic title: a 2 to 5 word phrase about the chat (such as
   "Millet bowl lunch" or "Weekend snacks"), not a copy of my first message. The app asks
   after the first completed reply and once more after the third, using the summary model

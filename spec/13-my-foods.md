@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Built
+Status: Approved
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -29,6 +29,8 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
   rules, then a heavy rule and the remaining vitamins, minerals and other nutrients.
   Only saved values appear. The label order comes from the nutrient catalog.
   *(test: every catalog nutrient except calories appears once on the label)*
+  If the food has a linked barcode, show the saved number beside the name and a refresh icon
+  labelled **Re-check catalog** (BC-03). Let the group wrap below the title at narrow widths.
   **Update with AI** is the single full-width primary action pinned at the bottom.
   **Edit** opens the food editor; **Delete** asks for confirmation.
 - The food editor has a header with its title and a **Close** icon; **Save** is a
@@ -48,6 +50,14 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
 - I can reopen a saved food for a direct edit or start an AI update with new text or
   photos. An AI update opens an editable draft based on the existing food. I review
   and save the draft to apply its changes.
+- An update to a saved food shows **Changes to saved food** in the AI draft and the
+  editor, including a catalog recheck. Compare with the currently saved record for
+  the same food. For each changed field show the saved value struck through and the
+  proposed value beside it. Label values that appear or disappear **Added** or
+  **Removed**. Include identity, serving size and equivalent, barcode, and all catalog
+  nutrients. An explicit zero is a value. Show only differences and update them when
+  fields are edited. If the serving changes with no nutrient changes, prompt me to check
+  the nutrient amounts for the new serving. Save applies the final reviewed values.
 - The editor uses the full
   [Health Connect nutrient catalog](02-data-model.md#nutrient-catalog), including
   calories, fat, cholesterol, and calcium. Incomplete proposals show a warning that

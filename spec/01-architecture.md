@@ -19,7 +19,7 @@ Status: Approved
 | Images | Platform `ImageDecoder` / `Bitmap` | No image library needed |
 | Background | WorkManager | Drive backup (BK-12) |
 | Google Sign-In & Drive | Jetpack Credential Manager (`androidx.credentials` 1.6.0, `googleid` 1.2.1), Google Identity authorization API, Drive REST v3 over HTTPS | Mandatory sign-in (`spec 19`, built); Drive backup (`spec 09`, approved) |
-| Barcode scanning | Google Play services Code Scanner (`play-services-code-scanner`) + manual GTIN entry | Zero `CAMERA` manifest permission (`spec 20`, approved) |
+| Camera and barcode scanning | CameraX viewfinder and image capture, ML Kit retail barcode recognition, manual GTIN entry | In-app panels with camera access requested on use (`spec 05`, `spec 20`) |
 | Backend & DB | .NET 10 Minimal APIs (REPR), EF Core 10 + Npgsql, PostgreSQL 17 | Single container serving `site/` and `/api` behind Cloudflare Tunnel & Access on AWS Lightsail (`spec 18`, `spec 19`) |
 | Observability | Cloudflare Worker (`cf`), Workers Analytics Engine + Workers Logs, Grafana Cloud (SQL API) | First-party `.NET`/VM/PostgreSQL metrics and anonymous Android usage/error/crash telemetry (`spec 21`) |
 | Automated tests | JUnit 4 (Android JVM), xUnit + `WebApplicationFactory` (.NET 10), Vitest / Worker unit tests, Docker Compose + PostgreSQL 17 smoke, Playwright Chromium E2E | Every `*(test)*` criterion covered by ID |
@@ -28,8 +28,9 @@ Status: Approved
 
 Prototype changes to Android screens and interactions in [the local UI preview](../figma-preview/)
 before implementing them in Compose. Walk through the flow with sample data, including the
-loading and error states it needs. Implement the agreed behavior in the app and verify native
-behavior, accessibility, and real integrations on Android.
+loading and error states it needs. Update the relevant specification with the approved behavior
+before implementing it in the app. The specification governs behavior and DESIGN.md governs
+shared visual conventions. Verify native behavior, accessibility, and real integrations on Android.
 
 The checked-in preview is the maintained design reference and runs locally from the private repo.
 Keep it out of the APK, backend image, public site, and release artifacts. The preview uses
