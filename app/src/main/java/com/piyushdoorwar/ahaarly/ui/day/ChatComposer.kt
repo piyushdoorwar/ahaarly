@@ -1,10 +1,12 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
-import android.content.ActivityNotFoundException
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.view.CameraController
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -22,8 +24,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,7 +31,9 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -48,29 +50,35 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
+import androidx.core.content.ContextCompat
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
+import com.piyushdoorwar.ahaarly.ui.components.CameraCaptureSheet
+import com.piyushdoorwar.ahaarly.ui.components.CaptureSheet
+import com.piyushdoorwar.ahaarly.ui.components.PhotoSelectionSheet
+import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private enum class AttachmentSheet { Actions, Camera, Photos }
 
 @Composable
 fun ChatComposer(
     draft: ChatDraft, enabled: Boolean, vm: DraftActions, draftId: String, modifier: Modifier = Modifier,
     onBarcode: (() -> Unit)? = null, requestLabelPhoto: Boolean = false, onLabelPhotoRequested: (() -> Unit)? = null,
 ) {
-    var menu by remember { mutableStateOf(false) }
+    var attachmentSheet by remember(draftId) { mutableStateOf<AttachmentSheet?>(null) }
     var focused by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Int?>(null) }
     val dictation = remember(draftId) { DictationStatus() }
-    var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
     var attachmentDraft by rememberSaveable { mutableStateOf(draftId) }
     val colors = LocalAhaarlyColors.current
     val slots = PhotoPolicy.MAX_ATTACHMENTS - draft.photos.size
@@ -82,31 +90,10 @@ fun ChatComposer(
     val multiple = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoPolicy.MAX_ATTACHMENTS)) { uris ->
         vm.attach(attachmentDraft, uris)
     }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        cameraUri?.toUri()?.let { uri ->
-            if (taken) vm.attach(attachmentDraft, listOf(uri), camera = true)
-            else vm.deleteCameraTarget(uri)
-        }
-        cameraUri = null
-    }
-
-    fun takePhoto() {
-        attachmentDraft = draftId
-        val uri = vm.prepareCamera() ?: return
-        cameraUri = uri.toString()
-        try {
-            camera.launch(uri)
-        } catch (_: ActivityNotFoundException) {
-            vm.deleteCameraTarget(uri)
-            cameraUri = null
-            vm.showError("No camera app is available.")
-        }
-    }
-
     LaunchedEffect(requestLabelPhoto) {
         if (requestLabelPhoto) {
             onLabelPhotoRequested?.invoke()
-            if (enabled && slots > 0) takePhoto()
+            if (enabled && slots > 0) attachmentSheet = AttachmentSheet.Camera
             else vm.showError("Remove a photo before adding another.")
         }
     }
@@ -154,59 +141,12 @@ fun ChatComposer(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                Box {
-                    FilledIconButton(
-                        onClick = { menu = true },
-                        enabled = enabled && (slots > 0 || onBarcode != null),
-                        modifier = Modifier.size(48.dp).semantics { contentDescription = if (onBarcode == null) "Attach photo" else "Add attachment" },
-                        shape = CircleShape,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = colors.surfaceRaised,
-                            contentColor = colors.ink,
-                            disabledContainerColor = colors.surfaceRaised,
-                            disabledContentColor = colors.muted,
-                        ),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_attach), null, Modifier.size(22.dp))
-                    }
-                    DropdownMenu(
-                        expanded = menu,
-                        onDismissRequest = { menu = false },
-                        shape = MaterialTheme.shapes.large,
-                        containerColor = colors.surface,
-                        tonalElevation = 0.dp,
-                        shadowElevation = 0.dp,
-                        border = BorderStroke(1.dp, colors.border),
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Take photo") },
-                            enabled = slots > 0,
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_camera), null, tint = colors.accent) },
-                            onClick = {
-                                menu = false
-                                takePhoto()
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Choose photos") },
-                            enabled = slots > 0,
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_photos), null, tint = colors.accent) },
-                            onClick = {
-                                menu = false
-                                attachmentDraft = draftId
-                                if (slots == 1) {
-                                    single.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                } else if (slots > 1) {
-                                    multiple.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly, maxItems = slots))
-                                }
-                            },
-                        )
-                        if (onBarcode != null) DropdownMenuItem(
-                            text = { Text("Scan barcode") },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_barcode), null, tint = colors.accent) },
-                            onClick = { menu = false; onBarcode() },
-                        )
-                    }
+                IconButton(
+                    onClick = { attachmentSheet = AttachmentSheet.Actions },
+                    enabled = enabled && (slots > 0 || onBarcode != null),
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_add), "Add attachment", Modifier.size(24.dp))
                 }
                 BasicTextField(
                     value = draft.text,
@@ -252,7 +192,109 @@ fun ChatComposer(
             }
         }
     }
+    val closeAttachments: () -> Unit = { attachmentSheet = null }
+    when (attachmentSheet) {
+        AttachmentSheet.Actions -> CaptureSheet("Add attachment", closeAttachments) {
+            AttachmentAction("Take photo", R.drawable.ic_camera, enabled = slots > 0) {
+                attachmentSheet = AttachmentSheet.Camera
+            }
+            AttachmentAction("Choose photos", R.drawable.ic_photos, enabled = slots > 0) {
+                attachmentSheet = AttachmentSheet.Photos
+            }
+            if (onBarcode != null) AttachmentAction("Scan barcode", R.drawable.ic_barcode) {
+                closeAttachments()
+                onBarcode()
+            }
+        }
+        AttachmentSheet.Camera -> DraftCameraSheet(
+            vm, draftId, closeAttachments, onChoosePhotos = { attachmentSheet = AttachmentSheet.Photos },
+        )
+        AttachmentSheet.Photos -> PhotoSelectionSheet(
+            closeAttachments,
+            onChoose = {
+                closeAttachments()
+                attachmentDraft = draftId
+                val media = ActivityResultContracts.PickVisualMedia.ImageOnly
+                if (slots == 1) single.launch(PickVisualMediaRequest(media))
+                else if (slots > 1) multiple.launch(PickVisualMediaRequest(media, maxItems = slots))
+            },
+            single = slots == 1,
+        )
+        null -> Unit
+    }
     viewing?.let { PhotoViewer(draft.photos, it) { viewing = null } }
+}
+
+@Composable
+private fun AttachmentAction(text: String, icon: Int, enabled: Boolean = true, onClick: () -> Unit) {
+    TextButton(onClick, modifier = Modifier.fillMaxWidth(), enabled = enabled) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(icon), null, Modifier.size(24.dp))
+            Text(text)
+        }
+    }
+}
+
+@Composable
+private fun DraftCameraSheet(vm: DraftActions, draftId: String, onClose: () -> Unit, onChoosePhotos: () -> Unit) {
+    val executor = ContextCompat.getMainExecutor(LocalContext.current)
+    val colors = LocalAhaarlyColors.current
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var active by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        active = true
+        onDispose { active = false }
+    }
+    CameraCaptureSheet(
+        "Take photo", CameraController.IMAGE_CAPTURE, onClose,
+        fallback = { TextButton(onChoosePhotos, enabled = !busy) { Text("Choose photos") } },
+    ) { controller, ready ->
+        error?.let { Text(it, color = colors.warning) }
+        PrimaryButton(
+            onClick = capture@{
+                if (busy) return@capture
+                val target = vm.prepareCamera()
+                if (target == null) {
+                    error = "Couldn't take the photo. Try again."
+                    return@capture
+                }
+                busy = true
+                error = null
+                fun onFailure() {
+                    vm.deleteCameraTarget(target.uri)
+                    if (active) {
+                        busy = false
+                        error = "Couldn't take the photo. Try again."
+                    }
+                }
+                try {
+                    controller.takePicture(
+                        ImageCapture.OutputFileOptions.Builder(target.file).build(), executor,
+                        object : ImageCapture.OnImageSavedCallback {
+                            override fun onImageSaved(results: ImageCapture.OutputFileResults) {
+                                if (active) {
+                                    vm.attach(draftId, listOf(target.uri), camera = true)
+                                    onClose()
+                                } else {
+                                    vm.deleteCameraTarget(target.uri)
+                                }
+                            }
+                            override fun onError(exception: ImageCaptureException) = onFailure()
+                        },
+                    )
+                } catch (_: RuntimeException) {
+                    onFailure()
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = ready && !busy,
+        ) { Text(if (busy) "Taking photo…" else "Capture photo") }
+    }
 }
 
 @Composable

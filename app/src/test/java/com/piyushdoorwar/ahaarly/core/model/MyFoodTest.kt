@@ -60,6 +60,30 @@ class MyFoodTest {
         org.junit.Assert.assertEquals(0.0, macroSplit(emptyMap()).sumOf { it.share }, 0.0)
     }
 
+    @Test fun `saved food review distinguishes a zero from a removed value`() {
+        val proposed = food.copy(
+            nutrients = food.nutrients - "calcium" + ("fiber_g" to 0.0) + ("protein_g" to 4.0),
+        )
+        val review = compareFood(food, proposed)
+        assertEquals(
+            setOf(
+                FoodChange("Protein", "0 g", "4 g"),
+                FoodChange("Fibre", null, "0 g"),
+                FoodChange("Calcium", "50 mg", null),
+            ),
+            review.fields.toSet(),
+        )
+        assertFalse(review.checkServing)
+    }
+
+    @Test fun `saved food review flags a portion change without nutrition changes`() {
+        val proposed = food.copy(portion = 2.0)
+        assertEquals(FoodChanges(listOf(FoodChange("Serving size", "1 cup", "2 cup")), true),
+            compareFood(food, proposed))
+        assertFalse(compareFood(food, proposed.copy(nutrients = food.nutrients + ("kcal" to 240.0))).checkServing)
+        assertEquals(emptyList<FoodChange>(), compareFood(food, food).fields)
+    }
+
     @Test fun `HX-05 About me sends only what is set`() {
         org.junit.Assert.assertEquals("", AboutMe().promptText())
         org.junit.Assert.assertEquals("Goal: lose weight\nDaily protein target: 90 g\nNotes: vegetarian",

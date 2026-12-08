@@ -18,6 +18,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+data class CameraTarget(val file: File, val uri: Uri)
+
 class PhotoStore(private val context: Context) {
     private val images = File(context.filesDir, "images")
     private val drafts = File(context.cacheDir, "draft-photos")
@@ -25,12 +27,15 @@ class PhotoStore(private val context: Context) {
     private val profileDir = File(context.filesDir, "profile")
     private val retentionLock = Mutex()
     // Staged attachments are in-memory drafts. A cold launch can clear orphaned staging files.
-    init { drafts.listFiles().orEmpty().forEach(File::delete) }
+    init {
+        drafts.listFiles().orEmpty().forEach(File::delete)
+        cameraDir.listFiles().orEmpty().forEach(File::delete)
+    }
 
-    fun cameraTarget(): Uri {
+    fun cameraTarget(): CameraTarget {
         cameraDir.mkdirs()
         val file = File.createTempFile("photo-", ".jpg", cameraDir)
-        return FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
+        return CameraTarget(file, FileProvider.getUriForFile(context, "${context.packageName}.photos", file))
     }
 
     fun deleteCameraTarget(uri: Uri) {

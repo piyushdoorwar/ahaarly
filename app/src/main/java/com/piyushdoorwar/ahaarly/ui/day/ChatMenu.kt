@@ -1,6 +1,25 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,9 +99,35 @@ internal fun ChatMenu(
             items(shownChats, key = { it.id }) { chat ->
                 val day = chat.daily_date?.let(LocalDate::parse)
                 val actual = Instant.ofEpochMilli(chat.created_at).atZone(ZoneId.systemDefault()).toLocalDate()
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                var options by remember { mutableStateOf(false) }
+                var focused by remember { mutableStateOf(false) }
+                val pointer = remember { MutableInteractionSource() }
+                val hovered by pointer.collectIsHoveredAsState()
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
+                    .hoverable(pointer).onFocusChanged { focused = it.hasFocus }.focusGroup()) {
                     Row(
-                        Modifier.weight(1f).clickable(enabled = !action.busy) { vm.openChat(chat.id); close() }
+                        Modifier.weight(1f)
+                            .onPreviewKeyEvent { event ->
+                                val contextKey = event.key == Key(android.view.KeyEvent.KEYCODE_MENU) ||
+                                    (event.key == Key.F10 && event.isShiftPressed)
+                                if (!action.busy && event.type == KeyEventType.KeyDown && contextKey) {
+                                    options = true
+                                    true
+                                } else false
+                            }
+                            .pointerInput(action.busy) {
+                                if (!action.busy) awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                            event.changes.forEach { it.consume() }
+                                            options = true
+                                        }
+                                    }
+                                }
+                            }
+                            .combinedClickable(enabled = !action.busy, role = Role.Button, onLongClickLabel = "Chat options",
+                                onLongClick = { options = true }, onClick = { vm.openChat(chat.id); close() })
                             .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -100,7 +145,14 @@ internal fun ChatMenu(
                                 style = MaterialTheme.typography.labelSmall, color = colors.muted)
                         }
                     }
-                    HeaderIcon(R.drawable.ic_edit, "Rename ${chat.title}") { renaming = chat }
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        if (hovered || focused || options) IconButton(onClick = { options = true }, enabled = !action.busy) {
+                            Icon(painterResource(R.drawable.ic_menu), "Options for ${chat.title}", Modifier.size(20.dp).rotate(90f))
+                        }
+                        DropdownMenu(expanded = options, onDismissRequest = { options = false }, containerColor = colors.surfaceRaised) {
+                            DropdownMenuItem(text = { Text("Rename") }, onClick = { options = false; renaming = chat })
+                        }
+                    }
                 }
             }
             if (filtering) {

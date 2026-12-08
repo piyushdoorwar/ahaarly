@@ -70,9 +70,14 @@ private enum class DrinkType {
 }
 
 @Composable
-internal fun DrinkQuickAdd(vm: DashboardViewModel, date: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?) {
+internal fun DrinkQuickAdd(
+    vm: DashboardViewModel, date: LocalDate, today: LocalDate, zone: ZoneId, settings: Settings?,
+    iconOnly: Boolean = false,
+) {
     var add by rememberSaveable(date.toString()) { mutableStateOf(false) }
-    PrimaryButton(onClick = { vm.clearError(); add = true }) {
+    val open = { vm.clearError(); add = true }
+    if (iconOnly) DashboardIconAction(R.drawable.ic_add, "Add drink", onClick = open)
+    else PrimaryButton(onClick = open) {
         Icon(painterResource(R.drawable.ic_add), null, Modifier.size(18.dp))
         Text("Add drink", Modifier.padding(start = 6.dp))
     }
@@ -140,7 +145,7 @@ internal fun DrinkLogScreen(
             }
             item {
                 DashboardActions {
-                    SourceMessage(DashboardSource.HYDRATION, status, connect, retry)
+                    SourceMessage(DashboardSource.HYDRATION, status, connect, retry, showConnected = true)
                     if (settings?.hydrationSync == true) {
                         DashboardOutlineAction(R.drawable.ic_refresh, "Sync existing drinks", enabled = !action.busy) {
                             vm.loadExistingDrinks { syncReview = it }

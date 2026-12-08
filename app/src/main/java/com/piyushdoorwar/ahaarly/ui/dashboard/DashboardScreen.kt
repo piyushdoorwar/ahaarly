@@ -60,7 +60,6 @@ internal enum class DashboardMetric(val label: String, val unit: String, val sou
 }
 
 internal val dashboardDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM")
-private val shortDate = DateTimeFormatter.ofPattern("d MMM")
 
 @Composable
 internal fun DashboardScreen(
@@ -142,10 +141,8 @@ internal fun DashboardScreen(
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader(if (detail == DashboardSource.NUTRITION) "Nutrition" else "Dashboard", goBack)
-        val dateLabel = if (period == DashboardPeriod.TODAY) today.format(dashboardDate)
-            else "${dates.first().format(shortDate)} – ${today.format(shortDate)}"
         if (detail == null) {
-            DashboardPeriodPicker(period, dateLabel) {
+            DashboardPeriodPicker(period) {
                 period = it
                 if (it == DashboardPeriod.TODAY) selected = null
             }
@@ -184,7 +181,7 @@ internal fun DashboardScreen(
                             }
                         }
                         SourceMessage(DashboardSource.NUTRITION, health.statuses[DashboardSource.NUTRITION],
-                            { connect(DashboardSource.NUTRITION) }, { revision++ })
+                            { connect(DashboardSource.NUTRITION) }, { revision++ }, showConnected = true)
                     }
                 }
             } else if (period == DashboardPeriod.WEEK) {
@@ -201,7 +198,8 @@ internal fun DashboardScreen(
                                     DashboardIconAction(R.drawable.ic_visibility, viewLabel) { detail = metric.source }
                                 }
                             }) {
-                            DashboardActions {
+                            if (metric.source == DashboardSource.NUTRITION
+                                || health.statuses[metric.source] != SourceStatus.READY) DashboardActions {
                                 if (metric.source == DashboardSource.NUTRITION) {
                                     DashboardOutlineAction(R.drawable.ic_list, "Open food log") { openFoodLog(selectedDay) }
                                 }
@@ -226,7 +224,7 @@ internal fun DashboardScreen(
                     val point = metrics.getValue(DashboardMetric.FLUIDS).last()
                     val water = localDrinks.filter { it.isLoggedDrink() && it.plainWater }.sumOf { it.volumeMl }
                     HydrationCard(point, water, openProfile, onDetails = { detail = DashboardSource.HYDRATION },
-                        addDrink = { DrinkQuickAdd(vm, today, today, zone, settings) }, error = action.error) {
+                        addDrink = { DrinkQuickAdd(vm, today, today, zone, settings, iconOnly = true) }, error = action.error) {
                         SourceMessage(DashboardSource.HYDRATION, health.statuses[DashboardSource.HYDRATION],
                             { connect(DashboardSource.HYDRATION) }, { revision++ })
                     }

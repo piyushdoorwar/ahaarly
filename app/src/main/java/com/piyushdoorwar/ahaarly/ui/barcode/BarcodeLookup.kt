@@ -18,9 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.core.auth.AuthPolicy
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
@@ -52,7 +49,7 @@ internal fun BarcodeLookup(
     var request by remember { mutableStateOf(recheck?.food?.barcode) }
     var error by remember { mutableStateOf<String?>(null) }
     var missing by remember { mutableStateOf(false) }
-    var scanning by remember { mutableStateOf(false) }
+    var scanning by remember { mutableStateOf(recheck == null) }
     var fromCameraScan by remember { mutableStateOf(false) }
     val code = canonicalBarcode(input)
 
@@ -111,36 +108,27 @@ internal fun BarcodeLookup(
         }
     }
 
-    fun scan() {
-        error = null
-        missing = false
-        scanning = true
-        val task = try {
-            val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(
-                Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_EAN_13, Barcode.FORMAT_ITF,
-            ).enableAutoZoom().build()
-            GmsBarcodeScanning.getClient(context, options).startScan()
-        } catch (_: RuntimeException) {
-            scanning = false
-            error = "The scanner is unavailable. Type the number below."
-            return
-        }
-        task
-            .addOnSuccessListener { result ->
-                input = result.rawValue.orEmpty()
-                val isRetailFormat = result.format != Barcode.FORMAT_ITF || input.length == 14
-                val canonical = if (isRetailFormat) canonicalBarcode(input) else null
-                fromCameraScan = canonical != null
-                request = canonical
-                if (request == null) error = "Couldn't read a valid retail barcode. Type the number below."
-            }
-            .addOnFailureListener { error = "The scanner is unavailable. Type the number below." }
-            .addOnCompleteListener { scanning = false }
+    if (scanning) {
+        BarcodeScannerSheet(
+            onClose = onDismiss,
+            onManual = { scanning = false },
+            onResult = { scanned ->
+                scanning = false
+                input = scanned
+                fromCameraScan = true
+                request = scanned
+            },
+        )
+        return
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (request != null) "Looking up barcode…" else "Type or scan a barcode") },
+        title = { Text(when {
+            request != null -> "Looking up barcode…"
+            recheck != null -> "Recheck catalog"
+            else -> "Type barcode number"
+        }) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (request != null) {
@@ -148,7 +136,7 @@ internal fun BarcodeLookup(
                 } else {
                     OutlinedTextField(
                         input, { input = it; error = null; missing = false },
-                        label = { Text("Barcode number") }, singleLine = true,
+                        label = { Text("Barcode number") }, singleLine = true, readOnly = recheck != null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         isError = input.isNotBlank() && code == null,
                         supportingText = if (input.isNotBlank() && code == null) {
@@ -158,19 +146,21 @@ internal fun BarcodeLookup(
                     error?.let { Text(it) }
                     if (missing) {
                         Text("This barcode isn't in the catalog yet.")
-                        TextButton(onClick = { onCamera(code) }) { Text("Photograph label with AI") }
-                        TextButton(onClick = {
-                            latestMatch(BarcodeMatch(MyFood(barcode = code), recheck?.id))
-                        }) { Text("Enter manually") }
-                    } else {
-                        TextButton(enabled = !scanning, onClick = ::scan) { Text("Scan barcode") }
+                        if (recheck == null) {
+                            TextButton(onClick = { onCamera(code) }) { Text("Photograph label with AI") }
+                            TextButton(onClick = {
+                                latestMatch(BarcodeMatch(MyFood(barcode = code)))
+                            }) { Text("Enter manually") }
+                        }
+                    } else if (recheck == null) {
+                        TextButton(onClick = { error = null; scanning = true }) { Text("Scan barcode") }
                     }
                 }
             }
         },
         confirmButton = {
             if (request == null && !missing) {
-                TextButton(enabled = code != null && !scanning, onClick = { request = code }) {
+                TextButton(enabled = code != null, onClick = { request = code }) {
                     Text(if (error == null) "Look up" else "Try again")
                 }
             }

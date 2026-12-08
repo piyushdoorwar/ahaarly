@@ -66,13 +66,10 @@ import java.math.RoundingMode
 import java.text.NumberFormat
 
 @Composable
-internal fun DashboardPeriodPicker(period: DashboardPeriod, date: String, select: (DashboardPeriod) -> Unit) {
+internal fun DashboardPeriodPicker(period: DashboardPeriod, select: (DashboardPeriod) -> Unit) {
     val colors = LocalAhaarlyColors.current
     val shape = MaterialTheme.shapes.medium
-    Column(
-        Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Box(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) {
         Row(
             Modifier.fillMaxWidth().background(colors.surfaceRaised, shape)
                 .padding(4.dp).selectableGroup(),
@@ -93,14 +90,6 @@ internal fun DashboardPeriodPicker(period: DashboardPeriod, date: String, select
                     )
                 }
             }
-        }
-        Row(
-            Modifier.padding(start = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(R.drawable.ic_calendar), null, Modifier.size(16.dp), tint = colors.muted)
-            DashboardNote(date)
         }
     }
 }
@@ -200,14 +189,14 @@ internal fun HydrationCard(
     addDrink: @Composable () -> Unit, error: String?, source: @Composable () -> Unit,
 ) {
     DashboardCard("Hydration", R.drawable.ic_water_drop, DashboardMetric.FLUIDS.chartColor(), headerActions = {
-        DashboardIconAction(R.drawable.ic_visibility, "View drinks", onClick = onDetails)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            DashboardIconAction(R.drawable.ic_visibility, "View drinks", onClick = onDetails)
+            addDrink()
+        }
     }) {
         TodayMetric(DashboardMetric.FLUIDS, point, openProfile, emptyLabel = "No drinks logged")
         if (point.actual != null) DashboardNote("${dashboardNumberFormat().amount(water, "mL")} plain water logged in Ahaarly")
-        DashboardActions {
-            addDrink()
-            source()
-        }
+        source()
         if (error != null) Text(error, color = LocalAhaarlyColors.current.warning)
     }
 }
@@ -375,7 +364,10 @@ internal fun DashboardMetric.difference(actual: Double, target: Int, number: Num
 }
 
 @Composable
-internal fun SourceMessage(source: DashboardSource, state: SourceStatus?, connect: () -> Unit, retry: () -> Unit) {
+internal fun SourceMessage(
+    source: DashboardSource, state: SourceStatus?, connect: () -> Unit, retry: () -> Unit,
+    showConnected: Boolean = false,
+) {
     val kind = when (source) {
         DashboardSource.NUTRITION -> "nutrition"
         DashboardSource.HYDRATION -> "drinks"
@@ -396,6 +388,6 @@ internal fun SourceMessage(source: DashboardSource, state: SourceStatus?, connec
             )
             DashboardOutlineAction(R.drawable.ic_refresh, "Retry", onClick = retry)
         }
-        SourceStatus.READY -> DashboardNote(source.label)
+        SourceStatus.READY -> if (showConnected) DashboardNote(source.label)
     }
 }

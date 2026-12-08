@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
+import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.claudeError
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
@@ -76,7 +77,7 @@ interface DraftActions {
     fun type(text: String)
     fun appendDictation(draftId: String, transcript: String)
     fun removePhoto(file: File)
-    fun prepareCamera(): Uri?
+    fun prepareCamera(): CameraTarget?
     fun deleteCameraTarget(uri: Uri)
     fun showError(message: String)
     fun attach(draftId: String, uris: List<Uri>, camera: Boolean = false)
@@ -266,7 +267,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         file.delete()
     }
 
-    override fun prepareCamera(): Uri? = try {
+    override fun prepareCamera(): CameraTarget? = try {
         photos.cameraTarget()
     } catch (_: Exception) {
         showError("Couldn't open a file for the camera.")

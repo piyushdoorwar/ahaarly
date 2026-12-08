@@ -21,7 +21,8 @@ coroutines = "1.11.0"
 commonmark = "0.33.0"
 credentials = "1.6.0"
 googleid = "1.2.1"
-codeScanner = "16.1.0"
+cameraX = "1.7.0"
+barcodeScanning = "17.3.0"
 googleAuth = "21.6.0"
 junit = "4.13.2"
 
@@ -53,7 +54,10 @@ androidx-credentials = { module = "androidx.credentials:credentials", version.re
 androidx-credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
 google-id = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
 google-play-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "googleAuth" }
-google-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "codeScanner" }
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "cameraX" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "cameraX" }
+camera-view = { module = "androidx.camera:camera-view", version.ref = "cameraX" }
+mlkit-barcode-scanning = { module = "com.google.mlkit:barcode-scanning", version.ref = "barcodeScanning" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

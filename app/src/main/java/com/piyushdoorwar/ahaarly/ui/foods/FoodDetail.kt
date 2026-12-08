@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,13 +18,22 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -60,21 +71,68 @@ internal fun FoodDetailPage(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(food.name ?: "Saved food", style = MaterialTheme.typography.headlineSmall, color = colors.ink)
-                val details = listOfNotNull(food.brand, food.size).joinToString(" · ")
-                if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodyLarge, color = colors.body)
-                if (food.aliases.isNotEmpty()) Text("Also called ${food.aliases.joinToString(", ")}",
-                    style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-            }
+            FoodIdentity(food, onRecheck)
             if (barcodeMatch) Text("This barcode is already in My Foods.", color = colors.muted)
-            if (onRecheck != null) TextButton(onClick = onRecheck) { Text("Re-check catalog") }
             MacroSplit(food)
             NutritionFactsLabel(food)
         }
         PrimaryButton(onUpdate, Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
             Text("Update with AI")
         }
+    }
+}
+
+@Composable
+private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?) {
+    val colors = LocalAhaarlyColors.current
+    val details: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(food.name ?: "Saved food", style = MaterialTheme.typography.headlineSmall, color = colors.ink)
+            val product = listOfNotNull(food.brand, food.size).joinToString(" · ")
+            if (product.isNotBlank()) Text(product, style = MaterialTheme.typography.bodyLarge, color = colors.body)
+            if (food.aliases.isNotEmpty()) Text("Also called ${food.aliases.joinToString(", ")}",
+                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+        }
+    }
+    val barcode = food.barcode
+    if (barcode == null || onRecheck == null) {
+        details()
+        return
+    }
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 300.dp * fontScale) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.weight(1f)) { details() }
+                LinkedBarcode(barcode, onRecheck)
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                details()
+                Box(Modifier.align(Alignment.End)) { LinkedBarcode(barcode, onRecheck) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LinkedBarcode(barcode: String, onRecheck: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    val label = "Re-check catalog"
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(painterResource(R.drawable.ic_barcode), null, Modifier.size(16.dp), tint = colors.muted)
+                Text("Barcode", color = colors.muted, style = MaterialTheme.typography.labelMedium)
+            }
+            Text(barcode, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+        }
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+            tooltip = { PlainTooltip { Text(label) } },
+            state = rememberTooltipState(),
+        ) { HeaderIcon(R.drawable.ic_refresh, label, Modifier, tint = colors.accent, onClick = onRecheck) }
     }
 }
 

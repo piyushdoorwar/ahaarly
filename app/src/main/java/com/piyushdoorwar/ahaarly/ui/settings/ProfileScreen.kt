@@ -39,9 +39,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
+import com.piyushdoorwar.ahaarly.ui.components.PhotoSelectionSheet
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
@@ -53,7 +55,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ProfileScreen(vm: SettingsViewModel, onBack: () -> Unit, onSaved: () -> Unit = onBack) {
+fun ProfileScreen(vm: SettingsViewModel, email: String, onBack: () -> Unit, onSaved: () -> Unit = onBack) {
     val preferences by vm.settings.collectAsStateWithLifecycle()
     val action by vm.profileAction.collectAsStateWithLifecycle()
     val settings = preferences ?: return
@@ -61,6 +63,7 @@ fun ProfileScreen(vm: SettingsViewModel, onBack: () -> Unit, onSaved: () -> Unit
     val colors = LocalAhaarlyColors.current
     var name by rememberSaveable { mutableStateOf(settings.profileName) }
     val photo = settings.profilePhoto?.let(vm::profilePhoto)
+    var choosePhoto by rememberSaveable { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         uri?.let(vm::replaceProfilePhoto)
     }
@@ -86,9 +89,9 @@ fun ProfileScreen(vm: SettingsViewModel, onBack: () -> Unit, onSaved: () -> Unit
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ProfileAvatar(name, photo, 88.dp)
+                ProfileAvatar(name, photo, 84.dp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                    TextButton(onClick = { choosePhoto = true },
                         enabled = !action.busy) { Text("Change photo") }
                     if (photo != null) TextButton(onClick = { vm.replaceProfilePhoto(null) }, enabled = !action.busy) {
                         Text("Remove photo")
@@ -99,6 +102,10 @@ fun ProfileScreen(vm: SettingsViewModel, onBack: () -> Unit, onSaved: () -> Unit
         item {
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") },
                 singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+        }
+        item {
+            OutlinedTextField(email, {}, Modifier.fillMaxWidth(), label = { Text("Email address") },
+                readOnly = true, singleLine = true)
         }
         item {
             Text("About me", style = MaterialTheme.typography.titleMedium)
@@ -145,6 +152,14 @@ fun ProfileScreen(vm: SettingsViewModel, onBack: () -> Unit, onSaved: () -> Unit
             ) { Text("Save") }
         }
     }
+    if (choosePhoto) PhotoSelectionSheet(
+        onClose = { choosePhoto = false },
+        onChoose = {
+            choosePhoto = false
+            picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+        },
+        single = true,
+    )
 }
 
 @Composable
@@ -162,8 +177,14 @@ internal fun ProfileAvatar(name: String, photo: File?, size: Dp) {
         val image = bitmap
         when {
             image != null -> Image(image, contentDescription = null, Modifier.size(size), contentScale = ContentScale.Crop)
-            initials.isNotEmpty() -> Text(initials, style = MaterialTheme.typography.titleMedium, color = colors.accent)
-            else -> Icon(painterResource(R.drawable.ic_person), contentDescription = null, tint = colors.accent)
+            initials.isNotEmpty() -> Text(
+                initials,
+                style = if (size >= 84.dp) MaterialTheme.typography.headlineSmall.copy(fontSize = 27.sp)
+                    else MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+                color = colors.accent,
+            )
+            else -> Icon(painterResource(R.drawable.ic_person), contentDescription = null,
+                modifier = Modifier.size(if (size >= 84.dp) 36.dp else 22.dp), tint = colors.accent)
         }
     }
 }

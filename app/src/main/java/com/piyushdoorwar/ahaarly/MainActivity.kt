@@ -238,7 +238,7 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("usage") { UsageScreen(settings) { nav.popBackStack() } }
                     composable("profile") {
-                        ProfileScreen(settings, onBack = { nav.popBackStack() }, onSaved = {
+                        ProfileScreen(settings, signedIn.account.email, onBack = { nav.popBackStack() }, onSaved = {
                             auth.syncLocalProfile()
                             nav.popBackStack()
                         })

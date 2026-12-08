@@ -106,7 +106,7 @@ fun MyFoodsScreen(
             edit && match == null -> MyFoodEditor(
                 selected.food, onDismiss = { edit = false },
                 onSave = { vm.store(it, selected.id, { edit = false }, { error = "Couldn't save the food." }) },
-                title = "Edit saved food", onBarcode = { barcodeOpen = true },
+                title = "Edit saved food", onBarcode = { barcodeOpen = true }, saved = selected.food,
             )
             deleting -> AlertDialog(onDismissRequest = { deleting = false }, title = { Text("Delete saved food?") },
                 text = { Text("${selected.food.label}. Past food log entries keep their saved values.") },
@@ -146,7 +146,8 @@ fun MyFoodsScreen(
         MyFoodEditor(result.food, onDismiss = { match = null }, onSave = { food ->
             vm.store(food, result.savedId, { match = null }, { error = "Couldn't save the food."; match = null })
         }, catalogNote = result.catalogNote(), onBarcode = { match = null; barcodeOpen = true },
-            onEstimate = { match = null; openChat(selected?.takeIf { it.id == result.savedId }, result.food, true) })
+            onEstimate = { match = null; openChat(selected?.takeIf { it.id == result.savedId }, result.food, true) },
+            saved = foods.firstOrNull { it.id == result.savedId }?.food)
     }
     if (error != null && selected != null) AlertDialog(onDismissRequest = { error = null },
         text = { Text(error.orEmpty()) }, confirmButton = { TextButton(onClick = { error = null }) { Text("Close") } })
@@ -181,6 +182,8 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
 @Composable
 fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: () -> Unit) {
     val session by vm.session.collectAsStateWithLifecycle()
+    val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
+    val saved = foods.firstOrNull { it.id == session.foodId }?.food
     val colors = LocalAhaarlyColors.current
     var review by remember(session.id) { mutableStateOf(false) }
     var discard by remember(session.id) { mutableStateOf(false) }
@@ -232,6 +235,7 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(session.food.label.ifBlank { "New food" }, style = MaterialTheme.typography.titleLarge)
                     NutritionFactsLabel(session.food)
+                    FoodChangeSummary(saved, session.food)
                     val issues = session.food.issues()
                     if (issues.isNotEmpty()) Text("Check: ${issues.joinToString(", ")}", color = colors.warning)
                     PrimaryButton({ review = true }, Modifier.fillMaxWidth(), enabled = !session.action.busy && !saving) {
@@ -258,10 +262,10 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
                 vm.showError("Couldn't save the food.")
             })
         }
-    })
+    }, saved = saved)
     if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text("Discard this draft?") },
         text = { Text("This clears the temporary conversation and its photos.") },
-        confirmButton = { TextButton(onClick = { vm.end(); onBack() }) { Text("Discard") } },
+        confirmButton = { TextButton(onClick = { vm.end(); onBack() }) { Text("Discard", color = colors.danger) } },
         dismissButton = { TextButton(onClick = { discard = false }) { Text("Keep editing") } })
 }
 

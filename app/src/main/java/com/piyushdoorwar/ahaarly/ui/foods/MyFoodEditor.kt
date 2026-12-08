@@ -35,6 +35,7 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 fun MyFoodEditor(
     initial: MyFood, onDismiss: () -> Unit, onSave: (MyFood) -> Unit, title: String = "Save to My Foods",
     onBarcode: (() -> Unit)? = null, catalogNote: String? = null, onEstimate: (() -> Unit)? = null,
+    saved: MyFood? = null,
 ) {
     var name by remember(initial) { mutableStateOf(initial.name.orEmpty()) }
     var brand by remember(initial) { mutableStateOf(initial.brand.orEmpty()) }
@@ -58,7 +59,9 @@ fun MyFoodEditor(
         listOfNotNull("Equivalent weight or volume".takeIf { equivalent.isNotBlank() && equivalent.number() == null })).distinct()
     val colors = LocalAhaarlyColors.current
     val decimals = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-    val fields = NutrientCatalog.all.filter { it in NutrientCatalog.required || it.key in initial.nutrients || more }
+    val fields = NutrientCatalog.all.filter {
+        it in NutrientCatalog.required || it.key in initial.nutrients || it.key in saved?.nutrients.orEmpty() || more
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
@@ -68,6 +71,7 @@ fun MyFoodEditor(
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     catalogNote?.let { Text(it, color = colors.muted) }
                     initial.barcode?.let { Text("Barcode $it", color = colors.muted) }
+                    FoodChangeSummary(saved, food)
                     if (onBarcode != null) TextButton(onClick = onBarcode) { Text("Scan barcode") }
                     if (onEstimate != null) TextButton(onClick = onEstimate) { Text("Estimate from label photo with AI") }
                     if (problems.isNotEmpty()) Text("Check: ${problems.joinToString(", ")}", color = colors.warning)
