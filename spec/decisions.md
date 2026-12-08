@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Simpler Backup screen (BK-24)
+
+- **One primary action (Back up now); restore, delete, disconnect and file export one tap
+  away.** Why: the screen showed six buttons with equal weight. Daily use is Drive backup;
+  restore and delete are rare and destructive, so they live in a sheet, and Disconnect
+  moves onto the account row with a confirmation.
+
 ## 2026-12-08 Unsynced days as buttons (HC-20)
 
 - **List affected days as buttons above the Food log instead of marking the date picker.**

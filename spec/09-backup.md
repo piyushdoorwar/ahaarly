@@ -109,6 +109,18 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   pick one, shows the counts and asks to replace local data, exactly as BK-05 to BK-07.
   On a fresh install with no local data, the empty chat offers **Restore from Google
   Drive** once, beside the API key shortcut.
+- BK-24 Settings > Backup layout, Google Drive first since it is the everyday path:
+  - **Google Drive**: when connected, an account row with a check icon, the account email
+    and "Connected". Tapping it asks "Disconnect Google Drive?" with Cancel and Disconnect
+    (BK-16). Below it the last backup line (BK-14), **Back up now** as the one primary
+    button, and **More options**, which opens a bottom sheet with **Restore from Drive**
+    (BK-15) and **Delete backups from Drive** (BK-16, danger colour). When not connected:
+    one line of explanation and **Connect Google Drive**.
+  - **Backup file**: one line of explanation and an **Export or import** row that opens a
+    bottom sheet with **Export backup** (BK-01), **Import backup** (BK-05), and the note
+    that the API key stays on the device.
+  - The Settings row reads "Google Drive and backup file". The design is checked in the
+    local preview first (`figma-preview/`).
 - BK-16 **Disconnect** stops backups and revokes the app's Drive access. The backups
   already in Drive stay there. A separate **Delete backups from Drive** asks for
   confirmation, says it cannot be undone, and deletes the app's backup files.
