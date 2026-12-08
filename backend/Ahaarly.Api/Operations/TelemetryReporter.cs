@@ -1,0 +1,524 @@
+using System.Diagnostics;
+using System.Net.Http.Headers;
+using System.Threading.Channels;
+using Ahaarly.Api.Catalog;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+
+namespace Ahaarly.Api.Operations;
+
+internal sealed record TelemetrySettings(
+    Uri Endpoint,
+    string Secret,
+    string Environment,
+    string Version,
+    TimeSpan Interval);
+
+internal sealed record StackFramePayload(
+    string ClassName,
+    string MethodName,
+    string FileName,
+    int LineNumber);
+
+internal sealed record HeartbeatMetricsPayload(
+    double ProcessCpuPct,
+    double VmMemoryUsedPct,
+    double WorkingSetMb,
+    double GcHeapMb,
+    long Gen2GcDelta,
+    int ThreadCount,
+    long ThreadPoolPending,
+    double VmDiskUsedPct,
+    bool PostgresReady,
+    double PostgresLatencyMs,
+    int PostgresConnections,
+    double PostgresSizeMb,
+    long HttpRequests,
+    long Http5xx,
+    long Http429,
+    double HttpP95Ms,
+    long CatalogHits,
+    long CatalogUpstreamFetches,
+    long CatalogUpstreamFailures);
+
+internal sealed record BackendHeartbeatPayload(
+    string Kind,
+    string Environment,
+    string Version,
+    string Route,
+    string Status,
+    HeartbeatMetricsPayload Metrics);
+
+internal sealed record BackendServerErrorPayload(
+    string Kind,
+    string Environment,
+    string Version,
+    string Route,
+    string Status,
+    int StatusCode,
+    string ExceptionClass,
+    IReadOnlyList<StackFramePayload> Frames);
+
+internal sealed class HttpTelemetryBuffer
+{
+    private readonly double[] latenciesMs = new double[512];
+    private readonly object sync = new();
+    private long requests;
+    private long errors5xx;
+    private long rateLimited429;
+    private int cursor;
+    private int sampleCount;
+
+    internal void Record(int statusCode, double durationMs)
+    {
+        lock (sync)
+        {
+            requests++;
+            if (statusCode >= 500)
+                errors5xx++;
+            else if (statusCode == StatusCodes.Status429TooManyRequests)
+                rateLimited429++;
+
+            latenciesMs[cursor] = Math.Max(0, durationMs);
+            cursor = (cursor + 1) % latenciesMs.Length;
+            sampleCount = Math.Min(latenciesMs.Length, sampleCount + 1);
+        }
+    }
+
+    internal (long Requests, long Errors5xx, long RateLimited429, double P95Ms) DrainInterval()
+    {
+        double[] copy;
+        long req;
+        long err5xx;
+        long rl429;
+        lock (sync)
+        {
+            req = requests;
+            err5xx = errors5xx;
+            rl429 = rateLimited429;
+            copy = new double[sampleCount];
+            Array.Copy(latenciesMs, copy, sampleCount);
+            requests = 0;
+            errors5xx = 0;
+            rateLimited429 = 0;
+            cursor = 0;
+            sampleCount = 0;
+        }
+
+        if (copy.Length == 0)
+            return (req, err5xx, rl429, 0);
+
+        Array.Sort(copy);
+        var idx = Math.Clamp((int)Math.Ceiling(copy.Length * 0.95) - 1, 0, copy.Length - 1);
+        return (req, err5xx, rl429, Math.Round(copy[idx], 2));
+    }
+}
+
+internal sealed class TelemetryReporter : BackgroundService
+{
+    internal const string HttpClientName = "Telemetry";
+
+    private readonly IServiceScopeFactory scopes;
+    private readonly IHttpClientFactory httpClients;
+    private readonly HttpTelemetryBuffer httpBuffer;
+    private readonly LookupSnapshot lookups;
+    private readonly TimeProvider time;
+    private readonly TelemetrySettings? settings;
+    private readonly Channel<BackendServerErrorPayload> errorQueue =
+        Channel.CreateBounded<BackendServerErrorPayload>(new BoundedChannelOptions(32)
+        {
+            FullMode = BoundedChannelFullMode.DropOldest,
+            SingleReader = true,
+            SingleWriter = false,
+        });
+
+    private readonly object sampleSync = new();
+    private TimeSpan previousCpuTime;
+    private DateTimeOffset previousWallTime;
+    private int previousGen2Collections;
+    private long[] previousLookupCounts;
+
+    public TelemetryReporter(
+        IConfiguration configuration,
+        IServiceScopeFactory scopes,
+        IHttpClientFactory httpClients,
+        HttpTelemetryBuffer httpBuffer,
+        LookupSnapshot lookups,
+        TimeProvider time)
+    {
+        this.scopes = scopes;
+        this.httpClients = httpClients;
+        this.httpBuffer = httpBuffer;
+        this.lookups = lookups;
+        this.time = time;
+        settings = ReadSettings(configuration);
+        previousCpuTime = Environment.CpuUsage.TotalTime;
+        previousWallTime = time.GetUtcNow();
+        previousGen2Collections = GC.CollectionCount(2);
+        previousLookupCounts = lookups.CountsSnapshot();
+    }
+
+    internal bool IsEnabled => settings is not null;
+
+    internal static TelemetrySettings? ReadSettings(IConfiguration configuration)
+    {
+        var rawEndpoint = configuration["Telemetry:Endpoint"]?.Trim();
+        var rawSecret = (configuration["Telemetry:Secret"]
+            ?? configuration["TELEMETRY_BACKEND_SECRET"])?.Trim();
+        if (string.IsNullOrWhiteSpace(rawEndpoint) || string.IsNullOrWhiteSpace(rawSecret))
+            return null;
+
+        if (!Uri.TryCreate(rawEndpoint, UriKind.Absolute, out var uri))
+            return null;
+
+        var allowHttp = string.Equals(configuration["Telemetry:AllowInsecureHttp"], "true",
+            StringComparison.OrdinalIgnoreCase);
+        if (uri.Scheme != Uri.UriSchemeHttps && !(allowHttp && uri.Scheme == Uri.UriSchemeHttp))
+            return null;
+
+        var environment = configuration["Telemetry:Environment"]?.Trim();
+        if (string.IsNullOrWhiteSpace(environment))
+            environment = "production";
+
+        var version = configuration["Telemetry:Version"]?.Trim();
+        if (string.IsNullOrWhiteSpace(version))
+            version = typeof(TelemetryReporter).Assembly.GetName().Version?.ToString() ?? "unknown";
+
+        var seconds = 60;
+        if (int.TryParse(configuration["Telemetry:IntervalSeconds"], out var configuredSeconds) &&
+            configuredSeconds >= 5 && configuredSeconds <= 3600)
+            seconds = configuredSeconds;
+
+        return new TelemetrySettings(uri, rawSecret, environment, version, TimeSpan.FromSeconds(seconds));
+    }
+
+    // OB-04: Scrubbed exception class and stack frames only; never sends exception messages, tokens, or bodies.
+    internal void EnqueueServerError(HttpContext context, int statusCode, Exception? exception)
+    {
+        if (settings is null || exception is null)
+            return;
+
+        var route = ResolveRouteTemplate(context);
+        var payload = BuildServerErrorPayload(settings, route, statusCode, exception);
+        errorQueue.Writer.TryWrite(payload);
+    }
+
+    internal static string ResolveRouteTemplate(HttpContext context)
+    {
+        if (context.GetEndpoint() is RouteEndpoint routeEndpoint &&
+            !string.IsNullOrWhiteSpace(routeEndpoint.RoutePattern.RawText))
+        {
+            var raw = routeEndpoint.RoutePattern.RawText!;
+            return raw.StartsWith('/') ? raw : "/" + raw;
+        }
+
+        if (context.Request.Path.StartsWithSegments("/api/health"))
+            return "/api/health";
+        if (context.Request.Path.StartsWithSegments("/admin"))
+            return "/admin";
+        if (context.Request.Path.StartsWithSegments("/api"))
+            return "/api/unmatched";
+        return "unmatched";
+    }
+
+    internal static BackendServerErrorPayload BuildServerErrorPayload(
+        TelemetrySettings settings, string route, int statusCode, Exception exception)
+    {
+        var exceptionClass = exception.GetType().FullName ?? exception.GetType().Name;
+        var trace = new StackTrace(exception, fNeedFileInfo: true);
+        var frames = new List<StackFramePayload>(capacity: 30);
+        foreach (var frame in trace.GetFrames() ?? [])
+        {
+            if (frames.Count >= 30)
+                break;
+
+            var method = frame.GetMethod();
+            if (method is null)
+                continue;
+
+            var className = method.DeclaringType?.FullName ?? "Unknown";
+            var fileName = Path.GetFileName(frame.GetFileName()) ?? "";
+            var lineNumber = Math.Max(0, frame.GetFileLineNumber());
+            frames.Add(new StackFramePayload(className, method.Name, fileName, lineNumber));
+        }
+
+        return new BackendServerErrorPayload(
+            Kind: "server_error",
+            Environment: settings.Environment,
+            Version: settings.Version,
+            Route: route,
+            Status: $"http_{statusCode}",
+            StatusCode: statusCode,
+            ExceptionClass: exceptionClass,
+            Frames: frames);
+    }
+
+    internal static double ParseLinuxMemoryUsedPercent(string memInfoContent)
+    {
+        if (string.IsNullOrWhiteSpace(memInfoContent))
+            return 0;
+
+        long memTotalKb = 0;
+        long memAvailableKb = -1;
+        foreach (var rawLine in memInfoContent.Split('\n'))
+        {
+            var line = rawLine.Trim();
+            if (line.StartsWith("MemTotal:", StringComparison.Ordinal))
+                memTotalKb = ParseKilobytes(line["MemTotal:".Length..]);
+            else if (line.StartsWith("MemAvailable:", StringComparison.Ordinal))
+                memAvailableKb = ParseKilobytes(line["MemAvailable:".Length..]);
+
+            if (memTotalKb > 0 && memAvailableKb >= 0)
+                break;
+        }
+
+        if (memTotalKb <= 0 || memAvailableKb < 0 || memAvailableKb > memTotalKb)
+            return 0;
+
+        return Math.Round((memTotalKb - memAvailableKb) * 100.0 / memTotalKb, 2);
+    }
+
+    private static long ParseKilobytes(string segment)
+    {
+        var trimmed = segment.Trim();
+        var end = 0;
+        while (end < trimmed.Length && char.IsAsciiDigit(trimmed[end]))
+            end++;
+        return end > 0 && long.TryParse(trimmed[..end], out var value) ? value : 0;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (settings is null)
+            return;
+
+        var errorConsumer = DrainErrorsLoopAsync(stoppingToken);
+        using var timer = new PeriodicTimer(settings.Interval, time);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stoppingToken))
+            {
+                await SendHeartbeatOnceAsync(stoppingToken);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+        }
+
+        await errorConsumer;
+    }
+
+    private async Task DrainErrorsLoopAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await foreach (var error in errorQueue.Reader.ReadAllAsync(stoppingToken))
+            {
+                await PostPayloadAsync(error, stoppingToken);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    internal async Task FlushPendingErrorsOnceAsync(CancellationToken cancellation)
+    {
+        while (errorQueue.Reader.TryRead(out var error))
+            await PostPayloadAsync(error, cancellation);
+    }
+
+    internal async Task SendHeartbeatOnceAsync(CancellationToken cancellation)
+    {
+        if (settings is null)
+            return;
+
+        var payload = await CollectHeartbeatAsync(settings, cancellation);
+        await PostPayloadAsync(payload, cancellation);
+    }
+
+    internal async Task<BackendHeartbeatPayload> CollectHeartbeatAsync(
+        TelemetrySettings activeSettings, CancellationToken cancellation)
+    {
+        double cpuPct;
+        long gen2Delta;
+        long catalogHits;
+        long catalogUpstreamFetches;
+        long catalogUpstreamFailures;
+
+        var now = time.GetUtcNow();
+        var currentCpu = Environment.CpuUsage.TotalTime;
+        var currentGen2 = GC.CollectionCount(2);
+        var currentLookups = lookups.CountsSnapshot();
+
+        lock (sampleSync)
+        {
+            var wallMs = Math.Max(1.0, (now - previousWallTime).TotalMilliseconds);
+            var cpuMs = Math.Max(0.0, (currentCpu - previousCpuTime).TotalMilliseconds);
+            cpuPct = Math.Round(cpuMs * 100.0 / wallMs, 2);
+            previousWallTime = now;
+            previousCpuTime = currentCpu;
+
+            gen2Delta = Math.Max(0, currentGen2 - previousGen2Collections);
+            previousGen2Collections = currentGen2;
+
+            long Delta(LookupOutcome outcome) =>
+                Math.Max(0, currentLookups[(int)outcome] - previousLookupCounts[(int)outcome]);
+
+            catalogHits = Delta(LookupOutcome.Cached);
+            var refreshed = Delta(LookupOutcome.Refreshed);
+            var stale = Delta(LookupOutcome.Stale);
+            var unavailable = Delta(LookupOutcome.Unavailable);
+            catalogUpstreamFailures = stale + unavailable;
+            catalogUpstreamFetches = refreshed + catalogUpstreamFailures;
+            previousLookupCounts = currentLookups;
+        }
+
+        var workingSetMb = Math.Round(Environment.WorkingSet / (1024.0 * 1024.0), 2);
+        var heapBytes = GC.GetGCMemoryInfo().HeapSizeBytes;
+        if (heapBytes <= 0)
+            heapBytes = GC.GetTotalMemory(forceFullCollection: false);
+        var gcHeapMb = Math.Round(heapBytes / (1024.0 * 1024.0), 2);
+
+        var vmMemoryPct = ReadHostMemoryUsedPercent();
+        var vmDiskPct = ReadDiskUsedPercent();
+        var (pgReady, pgLatencyMs, pgConnections, pgSizeMb) = await ProbeDatabaseAsync(cancellation);
+        var (httpReq, http5xx, http429, httpP95Ms) = httpBuffer.DrainInterval();
+
+        var metrics = new HeartbeatMetricsPayload(
+            ProcessCpuPct: cpuPct,
+            VmMemoryUsedPct: vmMemoryPct,
+            WorkingSetMb: workingSetMb,
+            GcHeapMb: gcHeapMb,
+            Gen2GcDelta: gen2Delta,
+            ThreadCount: ThreadPool.ThreadCount,
+            ThreadPoolPending: ThreadPool.PendingWorkItemCount,
+            VmDiskUsedPct: vmDiskPct,
+            PostgresReady: pgReady,
+            PostgresLatencyMs: pgLatencyMs,
+            PostgresConnections: pgConnections,
+            PostgresSizeMb: pgSizeMb,
+            HttpRequests: httpReq,
+            Http5xx: http5xx,
+            Http429: http429,
+            HttpP95Ms: httpP95Ms,
+            CatalogHits: catalogHits,
+            CatalogUpstreamFetches: catalogUpstreamFetches,
+            CatalogUpstreamFailures: catalogUpstreamFailures);
+
+        return new BackendHeartbeatPayload(
+            Kind: "heartbeat",
+            Environment: activeSettings.Environment,
+            Version: activeSettings.Version,
+            Route: "system",
+            Status: pgReady ? "ok" : "db_unavailable",
+            Metrics: metrics);
+    }
+
+    private async Task<(bool Ready, double LatencyMs, int Connections, double SizeMb)> ProbeDatabaseAsync(
+        CancellationToken cancellation)
+    {
+        var start = Stopwatch.GetTimestamp();
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            timeout.CancelAfter(TimeSpan.FromSeconds(3));
+
+            var provider = db.Database.ProviderName ?? "";
+            if (provider.Contains("Npgsql", StringComparison.OrdinalIgnoreCase))
+            {
+                var connection = db.Database.GetDbConnection();
+                var shouldClose = connection.State != System.Data.ConnectionState.Open;
+                if (shouldClose)
+                    await connection.OpenAsync(timeout.Token);
+                try
+                {
+                    await using var command = connection.CreateCommand();
+                    command.CommandText =
+                        "SELECT pg_database_size(current_database()), " +
+                        "(SELECT count(*)::int FROM pg_stat_activity WHERE datname = current_database());";
+                    await using var reader = await command.ExecuteReaderAsync(timeout.Token);
+                    var elapsed = Math.Round(Stopwatch.GetElapsedTime(start).TotalMilliseconds, 2);
+                    if (await reader.ReadAsync(timeout.Token))
+                    {
+                        var sizeBytes = reader.IsDBNull(0) ? 0L : reader.GetInt64(0);
+                        var activeConns = reader.IsDBNull(1) ? 0 : reader.GetInt32(1);
+                        return (true, elapsed, activeConns, Math.Round(sizeBytes / (1024.0 * 1024.0), 2));
+                    }
+                    return (true, elapsed, 0, 0);
+                }
+                finally
+                {
+                    if (shouldClose)
+                        await connection.CloseAsync();
+                }
+            }
+
+            var canConnect = await db.Database.CanConnectAsync(timeout.Token);
+            var latency = Math.Round(Stopwatch.GetElapsedTime(start).TotalMilliseconds, 2);
+            return (canConnect, latency, canConnect ? 1 : 0, 0);
+        }
+        catch
+        {
+            var latency = Math.Round(Stopwatch.GetElapsedTime(start).TotalMilliseconds, 2);
+            return (false, latency, 0, 0);
+        }
+    }
+
+    private static double ReadHostMemoryUsedPercent()
+    {
+        try
+        {
+            const string procMemInfo = "/proc/meminfo";
+            return File.Exists(procMemInfo)
+                ? ParseLinuxMemoryUsedPercent(File.ReadAllText(procMemInfo))
+                : 0;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    private static double ReadDiskUsedPercent()
+    {
+        try
+        {
+            var root = Path.GetPathRoot(AppContext.BaseDirectory);
+            if (string.IsNullOrWhiteSpace(root))
+                return 0;
+            var drive = new DriveInfo(root);
+            if (!drive.IsReady || drive.TotalSize <= 0)
+                return 0;
+            var used = drive.TotalSize - drive.AvailableFreeSpace;
+            return Math.Round(Math.Clamp(used * 100.0 / drive.TotalSize, 0, 100), 2);
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    private async Task PostPayloadAsync<T>(T payload, CancellationToken cancellation)
+    {
+        if (settings is null)
+            return;
+
+        try
+        {
+            using var client = httpClients.CreateClient(HttpClientName);
+            using var request = new HttpRequestMessage(HttpMethod.Post, settings.Endpoint);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.Secret);
+            request.Content = JsonContent.Create(payload);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            using var _ = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        }
+        catch
+        {
+            // OB-03: Telemetry delivery failures fail silently and never affect live traffic.
+        }
+    }
+}

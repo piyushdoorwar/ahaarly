@@ -1,0 +1,294 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import worker from "../src/index.js";
+import { sanitizeExceptionClass, sanitizeStackFrames, scrubString } from "../src/scrubber.js";
+
+function createTestEnv(overrides = {}) {
+  const androidPoints = [];
+  const backendPoints = [];
+  let allowRate = true;
+  return {
+    androidPoints,
+    backendPoints,
+    setRateAllowed(allowed) {
+      allowRate = allowed;
+    },
+    env: {
+      TELEMETRY_BACKEND_SECRET: "test-backend-auth-value-0123456789abcdef",
+      ANDROID_TELEMETRY: {
+        writeDataPoint(point) {
+          androidPoints.push(point);
+        },
+      },
+      BACKEND_METRICS: {
+        writeDataPoint(point) {
+          backendPoints.push(point);
+        },
+      },
+      ANDROID_RATE_LIMITER: {
+        async limit() {
+          return { success: allowRate };
+        },
+      },
+      ...overrides,
+    },
+  };
+}
+
+function jsonRequest(path, body, headers = {}) {
+  return new Request(`https://ahaarly.piyushdoorwar.com${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "CF-Connecting-IP": "203.0.113.10",
+      ...headers,
+    },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+describe("Cloudflare telemetry Worker", () => {
+  it("OB-01 accepts valid Android usage and Health Connect batches without embedded credentials", async () => {
+    const ctx = createTestEnv();
+    const installId = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    const res = await worker.fetch(
+      jsonRequest("/telemetry/v1/android", {
+        installId,
+        appVersion: "0.3.3",
+        sdkInt: 35,
+        events: [
+          {
+            category: "feature",
+            name: "chat_message_sent",
+            screen: "day_chat",
+            detail: "with_photo",
+            count: 1,
+          },
+          {
+            category: "health_connect",
+            name: "hc_read",
+            screen: "dashboard",
+            detail: "steps",
+            count: 1,
+          },
+          {
+            category: "feature",
+            name: "proposal_confirmed",
+            screen: "day_chat",
+            detail: "food",
+            count: 1,
+            secondary: 3,
+          },
+        ],
+      }),
+      ctx.env,
+    );
+
+    assert.equal(res.status, 202);
+    assert.equal(ctx.androidPoints.length, 3);
+    assert.deepEqual(ctx.androidPoints[0], {
+      indexes: [installId],
+      blobs: ["feature", "chat_message_sent", "0.3.3", "35", "day_chat", "with_photo", ""],
+      doubles: [1, 0, 0],
+    });
+    assert.deepEqual(ctx.androidPoints[2].doubles, [1, 0, 3]);
+  });
+
+  it("OB-01 enforces body size <= 32 KB (413), per-IP rate limiting (429), and batch caps (400)", async () => {
+    const ctx = createTestEnv();
+    const oversized = "x".repeat(33 * 1024);
+    const tooLarge = await worker.fetch(
+      jsonRequest("/telemetry/v1/android", `{"pad":"${oversized}"}`),
+      ctx.env,
+    );
+    assert.equal(tooLarge.status, 413);
+
+    const tooManyEvents = Array.from({ length: 26 }, () => ({
+      category: "lifecycle",
+      name: "app_open",
+      screen: "app",
+      detail: "",
+    }));
+    const batchRejected = await worker.fetch(
+      jsonRequest("/telemetry/v1/android", {
+        installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        appVersion: "0.3.3",
+        sdkInt: 35,
+        events: tooManyEvents,
+      }),
+      ctx.env,
+    );
+    assert.equal(batchRejected.status, 400);
+
+    ctx.setRateAllowed(false);
+    const rateLimited = await worker.fetch(
+      jsonRequest("/telemetry/v1/android", {
+        installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        appVersion: "0.3.3",
+        sdkInt: 35,
+        events: [{ category: "lifecycle", name: "app_open", screen: "app", detail: "" }],
+      }),
+      ctx.env,
+    );
+    assert.equal(rateLimited.status, 429);
+  });
+
+  it("OB-01 and OB-02 verify backend bearer credential and write fixed 19-double heartbeat columns", async () => {
+    const ctx = createTestEnv();
+    const unauth = await worker.fetch(
+      jsonRequest("/telemetry/v1/backend", { kind: "heartbeat" }),
+      ctx.env,
+    );
+    assert.equal(unauth.status, 401);
+
+    const wrongBearer = await worker.fetch(
+      jsonRequest(
+        "/telemetry/v1/backend",
+        { kind: "heartbeat" },
+        { Authorization: "Bearer wrong-credential" },
+      ),
+      ctx.env,
+    );
+    assert.equal(wrongBearer.status, 401);
+
+    const ok = await worker.fetch(
+      jsonRequest(
+        "/telemetry/v1/backend",
+        {
+          kind: "heartbeat",
+          environment: "production",
+          version: "0.3.3",
+          route: "system",
+          status: "ok",
+          metrics: {
+            processCpuPct: 4.5,
+            vmMemoryUsedPct: 42.1,
+            workingSetMb: 96.4,
+            gcHeapMb: 31.2,
+            gen2GcDelta: 1,
+            threadCount: 14,
+            threadPoolPending: 0,
+            vmDiskUsedPct: 28.0,
+            postgresReady: true,
+            postgresLatencyMs: 1.8,
+            postgresConnections: 3,
+            postgresSizeMb: 18.5,
+            httpRequests: 24,
+            http5xx: 0,
+            http429: 2,
+            httpP95Ms: 19.4,
+            catalogHits: 12,
+            catalogUpstreamFetches: 2,
+            catalogUpstreamFailures: 0,
+          },
+        },
+        { Authorization: `Bearer ${ctx.env.TELEMETRY_BACKEND_SECRET}` },
+      ),
+      ctx.env,
+    );
+
+    assert.equal(ok.status, 202);
+    assert.equal(ctx.backendPoints.length, 1);
+    assert.deepEqual(ctx.backendPoints[0], {
+      indexes: ["heartbeat"],
+      blobs: ["production", "0.3.3", "system", "ok", ""],
+      doubles: [4.5, 42.1, 96.4, 31.2, 1, 14, 0, 28.0, 1, 1.8, 3, 18.5, 24, 0, 2, 19.4, 12, 2, 0],
+    });
+  });
+
+  it("OB-02, OB-04, OB-07 scrub secrets, emails, barcodes, and Throwable messages from crash logs", async () => {
+    const ctx = createTestEnv();
+    const capturedLogs = [];
+    const originalError = console.error;
+    console.error = (msg) => capturedLogs.push(msg);
+    try {
+      const fakeAnthropicKey = ["sk", "ant", "fixture0123456789abcdef"].join("-");
+      const res = await worker.fetch(
+        jsonRequest("/telemetry/v1/android", {
+          installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+          appVersion: "0.3.3",
+          sdkInt: 35,
+          events: [
+            {
+              category: "crash",
+              name: "uncaught_exception",
+              screen: "barcode",
+              errorCode: "unexpected",
+              exceptionClass:
+                "java.lang.IllegalStateException: user@example.com scanned 8901030865275 with Bearer abc123xyz",
+              message: `ate masala dosa with key ${fakeAnthropicKey}`,
+              frames: [
+                {
+                  className: "java.util.Objects",
+                  methodName: "requireNonNull",
+                  fileName: "Objects.java",
+                  lineNumber: 233,
+                },
+                {
+                  className: "com.piyushdoorwar.ahaarly.ui.barcode.BarcodeLookupKt",
+                  methodName: "submitBarcode",
+                  fileName: "BarcodeLookup.kt",
+                  lineNumber: 98,
+                },
+              ],
+            },
+          ],
+        }),
+        ctx.env,
+      );
+
+      assert.equal(res.status, 202);
+      assert.equal(ctx.androidPoints.length, 1);
+      const point = ctx.androidPoints[0];
+      assert.equal(point.blobs[5], "unexpected:java.lang.IllegalStateException");
+      assert.equal(point.blobs[6], "BarcodeLookupKt.submitBarcode:98");
+      assert.equal(point.doubles[2], 1);
+
+      assert.equal(capturedLogs.length, 1);
+      const serialized = String(capturedLogs[0]);
+      assert.ok(!serialized.includes("masala dosa"));
+      assert.ok(!serialized.includes("user@example.com"));
+      assert.ok(!serialized.includes("8901030865275"));
+      assert.ok(!serialized.includes("sk-ant-"));
+      assert.ok(!serialized.includes("abc123xyz"));
+    } finally {
+      console.error = originalError;
+    }
+  });
+
+  it("OB-07 rejects unknown event names and scrubs PII patterns directly", async () => {
+    const ctx = createTestEnv();
+    const invalid = await worker.fetch(
+      jsonRequest("/telemetry/v1/android", {
+        installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        appVersion: "0.3.3",
+        sdkInt: 35,
+        events: [
+          {
+            category: "feature",
+            name: "raw_chat_prompt",
+            screen: "day_chat",
+            detail: "Paneer tikka 250g",
+          },
+        ],
+      }),
+      ctx.env,
+    );
+    assert.equal(invalid.status, 400);
+    assert.equal(ctx.androidPoints.length, 0);
+
+    const scrubbed = scrubString(
+      "mail person@domain.org uri content://media/external/images/42 code 8901234567890 path /data/user/0/com.piyushdoorwar.ahaarly/files/x",
+      300,
+    );
+    assert.ok(!scrubbed.includes("person@domain.org"));
+    assert.ok(!scrubbed.includes("content://"));
+    assert.ok(!scrubbed.includes("8901234567890"));
+    assert.ok(!scrubbed.includes("/data/user/0"));
+    assert.equal(sanitizeExceptionClass("Npgsql.PostgresException: select * from users"), "Npgsql.PostgresException");
+    const stack = sanitizeStackFrames([
+      { className: "Ahaarly.Api.Catalog.ProductCatalog", methodName: "LookupAsync", fileName: "ProductCatalog.cs", lineNumber: 72 },
+    ], "Ahaarly.Api");
+    assert.equal(stack.topFrame, "ProductCatalog.LookupAsync:72");
+  });
+});

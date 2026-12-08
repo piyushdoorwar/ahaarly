@@ -49,6 +49,8 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: backend/tests/e2e/package-lock.json
+      - name: Telemetry Worker unit tests
+        run: npm --prefix telemetry test
       - name: Install Playwright Chromium
         run: |
           npm --prefix backend/tests/e2e ci

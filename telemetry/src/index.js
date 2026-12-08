@@ -1,0 +1,381 @@
+import {
+  ALLOWED_ERROR_CODES,
+  ALLOWED_FEATURE_DETAILS,
+  ANDROID_EVENTS_BY_CATEGORY,
+  ANDROID_SCREENS,
+  BACKEND_KINDS,
+  UUID_V4_RE,
+  VERSION_RE,
+  finiteMetric,
+  sanitizeExceptionClass,
+  sanitizeStackFrames,
+  scrubString,
+} from "./scrubber.js";
+
+const MAX_BODY_BYTES = 32 * 1024;
+const MAX_ANDROID_BATCH = 25;
+
+/**
+ * Constant-time token verification over fixed-size SHA-256 digests so token length
+ * and content do not leak through timing side-channels.
+ * @param {string} provided
+ * @param {string} expected
+ * @returns {Promise<boolean>}
+ */
+async function verifyBearerSecret(provided, expected) {
+  const encoder = new TextEncoder();
+  const [providedHash, expectedHash] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(provided)),
+    crypto.subtle.digest("SHA-256", encoder.encode(expected)),
+  ]);
+  const subtle = /** @type {SubtleCrypto & { timingSafeEqual?: (a: ArrayBuffer, b: ArrayBuffer) => boolean }} */ (
+    crypto.subtle
+  );
+  if (typeof subtle.timingSafeEqual === "function") {
+    return subtle.timingSafeEqual(providedHash, expectedHash);
+  }
+  const a = new Uint8Array(providedHash);
+  const b = new Uint8Array(expectedHash);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < a.length && i < b.length; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+/**
+ * Streams the request body up to maxBytes, aborting early with 413 if exceeded.
+ * @param {Request} request
+ * @param {number} maxBytes
+ * @returns {Promise<{ ok: true, text: string } | { ok: false, status: number, error: string }>}
+ */
+async function readBoundedJsonText(request, maxBytes) {
+  const contentLength = request.headers.get("content-length");
+  if (contentLength !== null) {
+    const declared = Number(contentLength);
+    if (!Number.isFinite(declared) || declared < 0) {
+      return { ok: false, status: 400, error: "invalid_content_length" };
+    }
+    if (declared > maxBytes) {
+      return { ok: false, status: 413, error: "payload_too_large" };
+    }
+  }
+  if (!request.body) {
+    return { ok: false, status: 400, error: "empty_body" };
+  }
+  const reader = request.body.getReader();
+  /** @type {Uint8Array[]} */
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel();
+          return { ok: false, status: 413, error: "payload_too_large" };
+        }
+        chunks.push(value);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (total === 0) {
+    return { ok: false, status: 400, error: "empty_body" };
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder("utf-8", { fatal: false }).decode(merged) };
+}
+
+/**
+ * Handles POST /telemetry/v1/android (`OB-01`, `OB-02`, `OB-06`, `OB-07`).
+ * @param {Request} request
+ * @param {Record<string, any>} env
+ * @returns {Promise<Response>}
+ */
+async function handleAndroidTelemetry(request, env) {
+  if (env.ANDROID_RATE_LIMITER && typeof env.ANDROID_RATE_LIMITER.limit === "function") {
+    const clientIp = request.headers.get("CF-Connecting-IP") || "anonymous";
+    const limitResult = await env.ANDROID_RATE_LIMITER.limit({ key: clientIp });
+    if (!limitResult.success) {
+      return Response.json({ error: "rate_limited" }, { status: 429 });
+    }
+  }
+
+  const bodyResult = await readBoundedJsonText(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) {
+    return Response.json({ error: bodyResult.error }, { status: bodyResult.status });
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(bodyResult.text);
+  } catch {
+    return Response.json({ error: "invalid_json" }, { status: 400 });
+  }
+
+  if (!payload || typeof payload !== "object") {
+    return Response.json({ error: "invalid_payload" }, { status: 400 });
+  }
+
+  const installId = typeof payload.installId === "string" ? payload.installId.trim().toLowerCase() : "";
+  if (!UUID_V4_RE.test(installId)) {
+    return Response.json({ error: "invalid_install_id" }, { status: 400 });
+  }
+
+  const appVersion = typeof payload.appVersion === "string" ? payload.appVersion.trim() : "";
+  if (!VERSION_RE.test(appVersion)) {
+    return Response.json({ error: "invalid_app_version" }, { status: 400 });
+  }
+
+  const sdkInt = payload.sdkInt;
+  if (typeof sdkInt !== "number" || !Number.isInteger(sdkInt) || sdkInt < 26 || sdkInt > 60) {
+    return Response.json({ error: "invalid_sdk" }, { status: 400 });
+  }
+
+  if (!Array.isArray(payload.events) || payload.events.length === 0 || payload.events.length > MAX_ANDROID_BATCH) {
+    return Response.json({ error: "invalid_events_batch" }, { status: 400 });
+  }
+
+  /** @type {Array<{ dataPoint: { indexes: string[], blobs: string[], doubles: number[] }, errorLog?: Record<string, unknown> }>} */
+  const prepared = [];
+
+  for (const rawEvent of payload.events) {
+    if (!rawEvent || typeof rawEvent !== "object") {
+      return Response.json({ error: "invalid_event" }, { status: 400 });
+    }
+    const category = typeof rawEvent.category === "string" ? rawEvent.category : "";
+    const allowedNames = ANDROID_EVENTS_BY_CATEGORY[category];
+    if (!allowedNames) {
+      return Response.json({ error: "invalid_category" }, { status: 400 });
+    }
+    const name = typeof rawEvent.name === "string" ? rawEvent.name : "";
+    if (!allowedNames.has(name)) {
+      return Response.json({ error: "invalid_event_name" }, { status: 400 });
+    }
+    const screen = typeof rawEvent.screen === "string" && ANDROID_SCREENS.has(rawEvent.screen)
+      ? rawEvent.screen
+      : "app";
+
+    let detail = "";
+    let topFrame = "";
+    /** @type {Record<string, unknown> | undefined} */
+    let errorLog;
+
+    if (category === "error" || category === "crash") {
+      const errorCode =
+        typeof rawEvent.errorCode === "string" && ALLOWED_ERROR_CODES.has(rawEvent.errorCode)
+          ? rawEvent.errorCode
+          : "unexpected";
+      const exceptionClass = sanitizeExceptionClass(rawEvent.exceptionClass);
+      detail = exceptionClass
+        ? (errorCode ? `${errorCode}:${exceptionClass}` : exceptionClass).slice(0, 140)
+        : errorCode;
+      const stack = sanitizeStackFrames(rawEvent.frames, "com.piyushdoorwar.ahaarly");
+      topFrame = stack.topFrame;
+      errorLog = {
+        type: category === "crash" ? "android_crash" : "android_error",
+        event: name,
+        appVersion,
+        sdkInt,
+        screen,
+        errorCode,
+        exceptionClass: exceptionClass || undefined,
+        topFrame: topFrame || undefined,
+        frames: stack.frames,
+      };
+    } else {
+      const candidateDetail = typeof rawEvent.detail === "string" ? rawEvent.detail : "";
+      if (!ALLOWED_FEATURE_DETAILS.has(candidateDetail)) {
+        return Response.json({ error: "invalid_event_detail" }, { status: 400 });
+      }
+      detail = candidateDetail;
+    }
+
+    const count = Math.max(1, Math.min(10_000, Math.trunc(finiteMetric(rawEvent.count ?? 1, 10_000)) || 1));
+    const durationMs = finiteMetric(rawEvent.durationMs ?? 0, 3_600_000);
+    const secondary = category === "crash" ? 1 : finiteMetric(rawEvent.secondary ?? 0, 10_000);
+
+    prepared.push({
+      dataPoint: {
+        indexes: [installId],
+        blobs: [category, name, appVersion, String(sdkInt), screen, detail, topFrame],
+        doubles: [count, durationMs, secondary],
+      },
+      errorLog,
+    });
+  }
+
+  for (const item of prepared) {
+    if (env.ANDROID_TELEMETRY && typeof env.ANDROID_TELEMETRY.writeDataPoint === "function") {
+      env.ANDROID_TELEMETRY.writeDataPoint(item.dataPoint);
+    }
+    if (item.errorLog) {
+      console.error(JSON.stringify(item.errorLog));
+    }
+  }
+
+  return Response.json({ status: "accepted", written: prepared.length }, { status: 202 });
+}
+
+/**
+ * Handles POST /telemetry/v1/backend (`OB-01`..`OB-04`, `OB-07`).
+ * @param {Request} request
+ * @param {Record<string, any>} env
+ * @returns {Promise<Response>}
+ */
+async function handleBackendTelemetry(request, env) {
+  const expectedSecret =
+    typeof env.TELEMETRY_BACKEND_SECRET === "string" ? env.TELEMETRY_BACKEND_SECRET.trim() : "";
+  const authHeader = request.headers.get("authorization") || "";
+  const bearerPrefix = "Bearer ";
+  if (!expectedSecret || !authHeader.startsWith(bearerPrefix)) {
+    return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const providedSecret = authHeader.slice(bearerPrefix.length).trim();
+  if (!providedSecret || !(await verifyBearerSecret(providedSecret, expectedSecret))) {
+    return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const bodyResult = await readBoundedJsonText(request, MAX_BODY_BYTES);
+  if (!bodyResult.ok) {
+    return Response.json({ error: bodyResult.error }, { status: bodyResult.status });
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(bodyResult.text);
+  } catch {
+    return Response.json({ error: "invalid_json" }, { status: 400 });
+  }
+
+  if (!payload || typeof payload !== "object") {
+    return Response.json({ error: "invalid_payload" }, { status: 400 });
+  }
+
+  const kind = typeof payload.kind === "string" ? payload.kind : "";
+  if (!BACKEND_KINDS.has(kind)) {
+    return Response.json({ error: "invalid_kind" }, { status: 400 });
+  }
+
+  const environment = scrubString(payload.environment || "production", 32) || "production";
+  const version = VERSION_RE.test(String(payload.version || ""))
+    ? String(payload.version)
+    : "unknown";
+  const route = scrubString(payload.route || "system", 120) || "system";
+  const statusGroup = scrubString(payload.status || "ok", 32) || "ok";
+  const exceptionClass = kind === "server_error" ? sanitizeExceptionClass(payload.exceptionClass) : "";
+
+  /** @type {number[]} */
+  let doubles;
+  if (kind === "heartbeat") {
+    const m = payload.metrics && typeof payload.metrics === "object" ? payload.metrics : {};
+    doubles = [
+      finiteMetric(m.processCpuPct, 6400),
+      finiteMetric(m.vmMemoryUsedPct, 100),
+      finiteMetric(m.workingSetMb, 1_000_000),
+      finiteMetric(m.gcHeapMb, 1_000_000),
+      finiteMetric(m.gen2GcDelta, 1_000_000),
+      finiteMetric(m.threadCount, 100_000),
+      finiteMetric(m.threadPoolPending, 10_000_000),
+      finiteMetric(m.vmDiskUsedPct, 100),
+      m.postgresReady ? 1 : 0,
+      finiteMetric(m.postgresLatencyMs, 600_000),
+      finiteMetric(m.postgresConnections, 100_000),
+      finiteMetric(m.postgresSizeMb, 10_000_000),
+      finiteMetric(m.httpRequests, 100_000_000),
+      finiteMetric(m.http5xx, 100_000_000),
+      finiteMetric(m.http429, 100_000_000),
+      finiteMetric(m.httpP95Ms, 600_000),
+      finiteMetric(m.catalogHits, 100_000_000),
+      finiteMetric(m.catalogUpstreamFetches, 100_000_000),
+      finiteMetric(m.catalogUpstreamFailures, 100_000_000),
+    ];
+  } else {
+    const statusCode = finiteMetric(payload.statusCode ?? 500, 599);
+    const stack = sanitizeStackFrames(payload.frames, "Ahaarly.Api");
+    doubles = [1, statusCode];
+    console.error(
+      JSON.stringify({
+        type: "backend_server_error",
+        environment,
+        version,
+        route,
+        status: statusGroup,
+        statusCode,
+        exceptionClass: exceptionClass || "Exception",
+        topFrame: stack.topFrame || undefined,
+        frames: stack.frames,
+      }),
+    );
+  }
+
+  if (env.BACKEND_METRICS && typeof env.BACKEND_METRICS.writeDataPoint === "function") {
+    env.BACKEND_METRICS.writeDataPoint({
+      indexes: [kind],
+      blobs: [environment, version, route, statusGroup, exceptionClass],
+      doubles,
+    });
+  }
+
+  return Response.json({ status: "accepted" }, { status: 202 });
+}
+
+export default {
+  /**
+   * @param {Request} request
+   * @param {Record<string, any>} env
+   * @returns {Promise<Response>}
+   */
+  async fetch(request, env) {
+    try {
+      const url = new URL(request.url);
+
+      if (request.method === "GET" && url.pathname === "/telemetry/health") {
+        return Response.json(
+          { status: "ready" },
+          { headers: { "Cache-Control": "no-store" } },
+        );
+      }
+
+      if (request.method !== "POST") {
+        return Response.json({ error: "method_not_allowed" }, { status: 405 });
+      }
+
+      const contentType = (request.headers.get("content-type") || "").toLowerCase();
+      if (!contentType.includes("application/json")) {
+        return Response.json({ error: "unsupported_media_type" }, { status: 415 });
+      }
+
+      if (url.pathname === "/telemetry/v1/android") {
+        return await handleAndroidTelemetry(request, env);
+      }
+
+      if (url.pathname === "/telemetry/v1/backend") {
+        return await handleBackendTelemetry(request, env);
+      }
+
+      return Response.json({ error: "not_found" }, { status: 404 });
+    } catch (err) {
+      const exceptionClass = err instanceof Error ? sanitizeExceptionClass(err.name) : "Error";
+      console.error(
+        JSON.stringify({
+          type: "telemetry_worker_error",
+          exceptionClass,
+          path: new URL(request.url).pathname,
+        }),
+      );
+      return Response.json({ error: "internal_error" }, { status: 500 });
+    }
+  },
+};

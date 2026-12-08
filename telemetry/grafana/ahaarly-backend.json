@@ -1,0 +1,283 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_CLOUDFLARE_ANALYTICS_ENGINE",
+      "label": "Cloudflare Analytics Engine",
+      "description": "Altinity ClickHouse data source connected to Cloudflare Workers Analytics Engine SQL API",
+      "type": "datasource",
+      "pluginId": "vertamedia-clickhouse-datasource",
+      "pluginName": "Altinity plugin for ClickHouse"
+    }
+  ],
+  "title": "Ahaarly Backend, VM & PostgreSQL",
+  "uid": "ahaarly-backend-obs",
+  "description": "First-party VM, .NET 10 runtime, PostgreSQL, API traffic, and barcode catalog metrics from Cloudflare Workers Analytics Engine (spec 21).",
+  "tags": ["ahaarly", "backend", "cloudflare"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": { "from": "now-24h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data Source",
+        "type": "datasource",
+        "query": "vertamedia-clickhouse-datasource",
+        "current": {},
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "PostgreSQL Readiness (%)",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 99 },
+              { "color": "green", "value": 99.9 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT SUM(_sample_interval * double9) * 100.0 / SUM(_sample_interval) AS readiness_pct FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "API Requests",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "decimals": 0 },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT SUM(_sample_interval * double13) AS total_requests FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "HTTP 5xx Errors",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT SUM(_sample_interval * double14) AS http_5xx FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "PostgreSQL DB Size",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": {
+        "defaults": { "unit": "decmbytes", "decimals": 1 },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT MAX(double12) AS db_size_mb FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "VM & Process Utilisation (.NET CPU %, VM RAM %, VM Disk %)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "min": 0 },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double1) / SUM(_sample_interval) AS dotnet_cpu_pct, SUM(_sample_interval * double2) / SUM(_sample_interval) AS vm_ram_pct, SUM(_sample_interval * double8) / SUM(_sample_interval) AS vm_disk_pct FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter GROUP BY t ORDER BY t"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": ".NET 10 Memory: Working Set vs Managed GC Heap (MB)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": {
+        "defaults": { "unit": "decmbytes", "min": 0 },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double3) / SUM(_sample_interval) AS working_set_mb, SUM(_sample_interval * double4) / SUM(_sample_interval) AS gc_heap_mb, MAX(double3) AS peak_working_set_mb FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter GROUP BY t ORDER BY t"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": ".NET 10 ThreadPool Threads, Pending Queue & Gen 2 GC",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "min": 0 },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double6) / SUM(_sample_interval) AS threadpool_threads, MAX(double7) AS pending_work_items, SUM(_sample_interval * double5) AS gen2_collections FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter GROUP BY t ORDER BY t"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "PostgreSQL Ping Latency (ms) & Active Connections",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": {
+        "defaults": { "unit": "ms", "min": 0 },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double10) / SUM(_sample_interval) AS pg_ping_avg_ms, MAX(double10) AS pg_ping_max_ms, SUM(_sample_interval * double11) / SUM(_sample_interval) AS pg_active_connections FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter GROUP BY t ORDER BY t"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "API Requests, Rate Limits (429), 5xx & p95 Latency (ms)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "min": 0 },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double13) AS requests, SUM(_sample_interval * double15) AS rate_limited_429, SUM(_sample_interval * double14) AS errors_5xx, MAX(double16) AS p95_latency_ms FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter GROUP BY t ORDER BY t"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Barcode Catalog: Cache Hits vs Open Food Facts Upstream",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "min": 0 },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double17) AS cache_hits, SUM(_sample_interval * double18) AS upstream_fetches, SUM(_sample_interval * double19) AS upstream_failures_or_stale FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter GROUP BY t ORDER BY t"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Unhandled Backend Server Errors by Route & Exception",
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 28 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob3 AS route, blob5 AS exception_type, blob2 AS version, SUM(_sample_interval * double1) AS occurrences FROM ahaarly_backend WHERE index1 = 'server_error' AND $timeFilter GROUP BY route, exception_type, version ORDER BY occurrences DESC LIMIT 25"
+        }
+      ]
+    }
+  ]
+}

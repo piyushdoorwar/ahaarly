@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Threading.RateLimiting;
 using Ahaarly.Api.Catalog;
 using Ahaarly.Api.Identity;
 using Ahaarly.Api.Operations;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +27,14 @@ builder.Services.AddDbContext<CatalogDb>((provider, options) =>
 builder.Services.AddScoped<ProductCatalog>();
 builder.Services.AddSingleton<LookupLocks>();
 builder.Services.AddSingleton<LookupSnapshot>();
+builder.Services.AddSingleton<HttpTelemetryBuffer>();
+builder.Services.AddSingleton<TelemetryReporter>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<TelemetryReporter>());
+builder.Services.AddHttpClient(TelemetryReporter.HttpClientName, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(5);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("Ahaarly-Backend/1.0");
+}).RemoveAllLoggers();
 builder.Services.AddSingleton<UpstreamBudget>();
 builder.Services.AddSingleton<GoogleTokenVerifier>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -68,8 +78,25 @@ using (var startup = app.Services.CreateScope())
     _ = startup.ServiceProvider.GetRequiredService<CatalogDb>();
 }
 var adminEnabled = AdminAccess.ReadSettings(app.Configuration) is not null;
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api/health"))
+    {
+        await next(context);
+        return;
+    }
+
+    var start = Stopwatch.GetTimestamp();
+    await next(context);
+    var elapsedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    context.RequestServices.GetRequiredService<HttpTelemetryBuffer>()
+        .Record(context.Response.StatusCode, elapsedMs);
+});
 app.UseExceptionHandler(error => error.Run(async context =>
 {
+    var failure = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    context.RequestServices.GetRequiredService<TelemetryReporter>()
+        .EnqueueServerError(context, StatusCodes.Status503ServiceUnavailable, failure);
     context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
     await context.Response.WriteAsJsonAsync(new { error = "service_unavailable" });
 }));

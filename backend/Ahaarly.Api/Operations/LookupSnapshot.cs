@@ -21,6 +21,12 @@ internal sealed class LookupSnapshot
         }
     }
 
+    internal long[] CountsSnapshot()
+    {
+        lock (sync)
+            return (long[])counts.Clone();
+    }
+
     internal object Read(int totalUsers = 0, int activeUsersLast30Days = 0, int activeSessions = 0)
     {
         lock (sync)

@@ -1,0 +1,215 @@
+// OB-02, OB-06, OB-07: Allow-lists and PII/secret scrubber for first-party telemetry.
+
+export const UUID_V4_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const VERSION_RE = /^[0-9A-Za-z._+-]{1,32}$/;
+
+export const ANDROID_SCREENS = new Set([
+  "day_chat",
+  "my_foods",
+  "barcode",
+  "dashboard",
+  "settings",
+  "backup",
+  "auth",
+  "update",
+  "app",
+]);
+
+/** @type {Record<string, ReadonlySet<string>>} */
+export const ANDROID_EVENTS_BY_CATEGORY = {
+  lifecycle: new Set(["app_open"]),
+  feature: new Set([
+    "dashboard_opened",
+    "chat_message_sent",
+    "lookup_tool_used",
+    "proposal_confirmed",
+    "my_food_saved",
+    "barcode_lookup",
+    "backup_completed",
+    "update_action",
+  ]),
+  health_connect: new Set(["hc_read", "hc_write"]),
+  error: new Set([
+    "claude_error",
+    "backend_error",
+    "hc_error",
+    "drive_backup_error",
+    "update_error",
+  ]),
+  crash: new Set(["uncaught_exception"]),
+};
+
+export const ALLOWED_FEATURE_DETAILS = new Set([
+  "",
+  "text_only",
+  "with_photo",
+  "with_dictation",
+  "photo_and_dictation",
+  "search_my_foods",
+  "get_food_log",
+  "get_health_data",
+  "food",
+  "drink",
+  "ai_chat",
+  "barcode",
+  "manual_edit",
+  "scan_hit",
+  "scan_miss",
+  "manual_hit",
+  "manual_miss",
+  "lookup_error",
+  "nutrition",
+  "hydration",
+  "steps",
+  "weight",
+  "height",
+  "body_fat",
+  "active_calories",
+  "exercise",
+  "manual_export",
+  "manual_import",
+  "drive_auto",
+  "drive_restore",
+  "available",
+  "installed",
+  "cancelled",
+  "failed",
+]);
+
+export const ALLOWED_ERROR_CODES = new Set([
+  "",
+  "http_400",
+  "http_401",
+  "http_403",
+  "http_404",
+  "http_429",
+  "http_500",
+  "http_502",
+  "http_503",
+  "timeout",
+  "network",
+  "permission_denied",
+  "schema_invalid",
+  "hash_mismatch",
+  "unexpected",
+]);
+
+export const BACKEND_KINDS = new Set(["heartbeat", "server_error"]);
+
+const SECRET_PATTERNS = [
+  /sk-ant-[A-Za-z0-9_-]+/gi,
+  /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+  /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
+  /\bcontent:\/\/[^\s"'<>]+/gi,
+  /\/data\/(?:user|data)\/[^\s"'<>]+/gi,
+  /\b\d{8,14}\b/g,
+];
+
+/**
+ * Scrubs secret patterns, emails, device URIs, and GTIN barcodes from a string,
+ * and caps length to maxLen characters.
+ * @param {unknown} input
+ * @param {number} maxLen
+ * @returns {string}
+ */
+export function scrubString(input, maxLen = 160) {
+  if (typeof input !== "string" || input.length === 0) {
+    return "";
+  }
+  let cleaned = input.replace(/[\r\n\t]+/g, " ").trim();
+  for (const pattern of SECRET_PATTERNS) {
+    cleaned = cleaned.replace(pattern, "[REDACTED]");
+  }
+  if (cleaned.length > maxLen) {
+    cleaned = cleaned.slice(0, maxLen);
+  }
+  return cleaned;
+}
+
+/**
+ * Sanitizes an exception class name (never includes Throwable.message).
+ * @param {unknown} rawClass
+ * @returns {string}
+ */
+export function sanitizeExceptionClass(rawClass) {
+  if (typeof rawClass !== "string" || rawClass.length === 0) {
+    return "";
+  }
+  const token = scrubString(rawClass, 120).split(/[:\s]/)[0] ?? "";
+  return /^[A-Za-z0-9_.$]{1,120}$/.test(token) ? token : "Exception";
+}
+
+/**
+ * Sanitizes up to 40 structured stack frames and returns compact formatted frames
+ * capped at 8 KB total, plus the top application frame (`Class.method:line`).
+ * @param {unknown} framesInput
+ * @param {string} appPackagePrefix
+ * @returns {{ frames: string[], topFrame: string }}
+ */
+export function sanitizeStackFrames(framesInput, appPackagePrefix = "") {
+  if (!Array.isArray(framesInput)) {
+    return { frames: [], topFrame: "" };
+  }
+  /** @type {string[]} */
+  const frames = [];
+  let topFrame = "";
+  let totalBytes = 0;
+
+  for (const item of framesInput.slice(0, 40)) {
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+    const className = scrubString(item.className, 140).replace(/[^A-Za-z0-9_.$<>]/g, "");
+    const methodName = scrubString(item.methodName, 80).replace(/[^A-Za-z0-9_$<>-]/g, "");
+    const fileName = scrubString(item.fileName, 80).replace(/[^A-Za-z0-9_.-]/g, "");
+    const line =
+      typeof item.lineNumber === "number" &&
+      Number.isInteger(item.lineNumber) &&
+      item.lineNumber >= 0 &&
+      item.lineNumber <= 1_000_000
+        ? item.lineNumber
+        : 0;
+    if (!className && !methodName) {
+      continue;
+    }
+    const shortClass = className.split(".").pop() || className;
+    const formatted = `${className}.${methodName || "?"}(${fileName || "Unknown"}:${line})`;
+    if (totalBytes + formatted.length > 8000) {
+      break;
+    }
+    totalBytes += formatted.length + 1;
+    frames.push(formatted);
+    if (!topFrame && (!appPackagePrefix || className.startsWith(appPackagePrefix))) {
+      topFrame = `${shortClass}.${methodName || "?"}:${line}`.slice(0, 120);
+    }
+  }
+
+  if (!topFrame && frames.length > 0) {
+    const first = framesInput[0];
+    const cls = scrubString(first?.className, 140).split(".").pop() || "Unknown";
+    const fn = scrubString(first?.methodName, 80).replace(/[^A-Za-z0-9_$<>-]/g, "") || "?";
+    const ln =
+      typeof first?.lineNumber === "number" && Number.isInteger(first.lineNumber) && first.lineNumber >= 0
+        ? first.lineNumber
+        : 0;
+    topFrame = `${cls}.${fn}:${ln}`.slice(0, 120);
+  }
+
+  return { frames, topFrame };
+}
+
+/**
+ * Coerces a numeric metric into a finite non-negative number (or fallback 0).
+ * @param {unknown} value
+ * @param {number} max
+ * @returns {number}
+ */
+export function finiteMetric(value, max = 1e12) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    return 0;
+  }
+  return Math.min(value, max);
+}
