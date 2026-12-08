@@ -118,6 +118,7 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/ahaarly-$AHAARLY_VERSION.apk"
           cp app/build/outputs/bundle/release/app-release.aab "dist/ahaarly-$AHAARLY_VERSION.aab"
+          gzip -9 -c app/build/outputs/mapping/release/mapping.txt > "dist/ahaarly-$AHAARLY_VERSION-mapping.txt.gz"
           "$apksigner" verify --print-certs "dist/ahaarly-$AHAARLY_VERSION.apk" | grep -v -i "sha-1"
           jarsigner -verify "dist/ahaarly-$AHAARLY_VERSION.aab" > "$RUNNER_TEMP/aab-signature.log"
           grep -Fx "jar verified." "$RUNNER_TEMP/aab-signature.log"

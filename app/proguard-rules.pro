@@ -9,3 +9,8 @@
     <init>();
     public java.util.List getComponents();
 }
+
+# OB-06c: keep class and method names so crash and error frames in telemetry are readable.
+# The source is public, so obfuscation hides nothing. Shrinking and optimisation still run;
+# the release attaches mapping.txt to decode line numbers changed by inlining.
+-dontobfuscate
