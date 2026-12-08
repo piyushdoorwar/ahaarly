@@ -1,0 +1,180 @@
+# 22 Assistant skills
+
+Status: Approved
+
+Claude's chat work is organised as **skills**: one skill per job the user can ask for.
+A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
+database, Health Connect, and screens are. Each skill has five parts:
+
+1. **Trigger**: what the user says or does that calls for it.
+2. **Contract**: the tool (or `request_app_action` type) and its fields, in a hand-written
+   strict JSON schema. A field Claude must always state is required. "Unknown" is an
+   explicit `null`, never an omitted field.
+3. **Guide**: a short playbook in the tool description (when to use it, what to ask
+   first, one example). Tool definitions are static and prompt-cached (CL-01), so a guide
+   costs cache reads, not fresh input, on every turn.
+4. **Validator**: pure Kotlin in `core/` that accepts the call or rejects it with
+   reasons. The validator, not the model, decides what reaches a review or an action.
+5. **Tests**: unit tests on the validator and live scenario cases (SK-30..SK-33).
+
+This spec governs where it overlaps [06 Claude](06-claude.md) (CL-05, CL-08),
+[13 My Foods](13-my-foods.md), [14 Chat interaction](14-chat-interaction.md#in-app-actions-from-chat),
+[15 Lookup tools](15-lookup-tools-and-health-context.md) and
+[17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-12, DH-13).
+
+## Why
+
+A drink proposal without `volume_ml` passed the schema (the field was optional), was
+dropped by the app, and the app showed its own question ("How much ... did you
+drink?") as if Claude had asked it. Claude's next tool result only said `discarded`,
+so it repeated the same call and the chat looped. Saved foods could likewise reach the
+editor without protein or carbohydrate, because the schema kept them in an open list.
+Asking to open the dashboard did nothing, because no action could express it.
+
+## Skill catalog
+
+| Skill | Trigger (examples) | Contract |
+|---|---|---|
+| SK-A Log food | "I had 2 rotis and dal", a meal photo | `propose_food_entries.items` |
+| SK-B Log drink | "300 ml coke zero", "finished my bottle" | `propose_food_entries.drinks` |
+| SK-C Save to My Foods | "save this to my foods", a label photo in the My Foods chat | `draft_my_food` (new) or `request_app_action` `save_food` |
+| SK-D Update a My Food | "the oats are 380 kcal per 100 g, fix it" | `draft_my_food` (update of an existing food) |
+| SK-E Delete an entry | "remove yesterday's chai" | `request_app_action` `delete_entry` |
+| SK-F Open a screen | "open the dashboard", "scan a barcode", "show my foods" | `request_app_action` `open_screen` |
+| SK-G Copy | "copy today's totals" | `request_app_action` `copy_*` |
+| SK-H Show a day's log | "what did I eat yesterday" | `request_app_action` `show_log` |
+| SK-I Look up | "how much protein this week" | `search_my_foods`, `get_food_log`, `get_health_data` (spec 15) |
+
+A skill does not need its own API tool. Several skills share a tool when that keeps the
+strict-schema budget (CL-05c) and the cached prefix small; each still has its own guide
+section, validator, and tests.
+
+## Shared rules
+
+- SK-01 Every field the validator needs is required in the schema. A value Claude does
+  not know is `null`. An optional (omittable) field is allowed only where its absence has
+  one meaning that needs no follow-up (for example `consumed_at_local`: no time given).
+  *(test: schema check per skill)*
+- SK-02 Validators live in `core/` and return either `Valid(payload)` or
+  `Invalid(errors)`, where each error has a stable code, the field path, and a one-line
+  reason written for Claude (`drinks[0].volume_ml: missing; give the consumed mL or ask
+  the user`). *(test)*
+- SK-03 A call with any invalid part is rejected whole. Nothing from it is shown, saved
+  or executed, so a corrected call replaces it cleanly.
+- SK-04 A rejected call is answered in the same turn with a `tool_result` that has
+  `is_error: true` and the error list as its content. Claude continues the turn and
+  corrects the call. Each correction request writes its own usage row (purpose `chat`),
+  like a lookup (LT-04).
+- SK-05 At most 2 corrections per user message, counted separately from the 4 lookups
+  (LT-02). After the second failed correction the app sends one more error result that
+  tells Claude to stop calling that tool and ask the user one short question in its own
+  words. If Claude still calls the tool, the app ends the turn with "Claude couldn't
+  complete that request" and Retry.
+- SK-06 The app never writes text into the assistant's message. Questions such as "How
+  much did you drink?", "Which saved latte did you have?", or "Which day?" come from
+  Claude, prompted by a validator error. App status (progress, outcomes of approved
+  actions) appears as app UI, not as chat text in Claude's voice.
+- SK-07 Rejected calls and their error results are stored with the turn, append-only
+  (CL-09), and replayed inside the 12-exchange window, so Claude can see what failed.
+  While a correction runs, the status line reads "Checking the details…".
+- SK-08 The CL-08 tool result for a reviewed proposal keeps its statuses. A `discarded`
+  result also carries `"reason": "user_discarded"`, so Claude can tell a user's choice
+  from a rejected call.
+- SK-09 Dates in a call are resolved by the app. Claude passes a food date as
+  `YYYY-MM-DD` computed from the turn's date line (CL-02), or `null` for the current food
+  day. Relative words ("yesterday", "last night") are resolved against the time the
+  message was sent and the 04:00 boundary (spec 14). A date after today's food day is
+  rejected.
+
+## SK-A Log food
+
+- SK-10 Contract unchanged from CL-05 and spec 13 (all item fields required, nullable
+  where unknown).
+- SK-11 Validator errors: negative or non-finite numbers; quantity not above 0; unknown
+  `my_food_id`; a saved food with several matching variants and no evidence which one
+  (`my_food_id: ambiguous; ask which of <names>`); `food_date` invalid or in the future;
+  `eaten_at_local` not `HH:mm` or later than the send time.
+
+## SK-B Log drink
+
+- SK-12 Contract change: `drinks[].volume_ml` is required and nullable. `my_bottle_fraction`
+  stays optional. The other drink fields keep their current optionality. *(test: schema)*
+- SK-13 Validator: exactly one of a positive `volume_ml` (at most the MAX_DRINK_ML limit)
+  or a `my_bottle_fraction` in 0..1 for plain water. A fraction without a saved bottle
+  size is rejected with `ask the user for the bottle capacity or the mL drunk`. A
+  `food_item_index` must point to an item in the same call; an `existing_food_id` must be
+  a logged entry without a linked drink. *(test)*
+- SK-14 Guide: units such as "1 can" or "a glass" are converted by Claude to mL only when
+  the pack size is stated or shown; otherwise Claude asks. "300 ml" is a volume.
+
+## SK-C Save to My Foods and SK-D Update a My Food
+
+- SK-15 Contract change to `draft_my_food`: add required, nullable top-level `kcal`,
+  `protein_g`, `carbs_g`, and `fat_g` for the reference portion, and a required boolean
+  `packaged`. Other nutrients stay in `values`. `name`, `portion` and `unit` stay
+  required and non-null. *(test: schema)*
+- SK-16 Validator: `name` not blank; `portion` above 0; `kcal`, `protein_g`, `carbs_g`
+  and `fat_g` present (zero is valid, `null` is not). When `packaged` is true, `brand`
+  and `size` are required. A missing value is rejected with `read it from the label or
+  ask the user`; Claude never fills an unknown value with an estimate for a packaged
+  food. *(test)*
+- SK-17 This matches the save rule in spec 13 (MF-Q6b): the editor's Save stays disabled
+  for the same missing fields, so a draft that passed the validator can always be saved.
+- SK-18 An update keeps every field the user did not ask to change. A draft that drops a
+  saved value without a stated reason is rejected (`values.<key>: removed; keep the saved
+  value unless the user asked to remove it`). *(test)*
+- SK-19 `save_food` from the food chat reuses the logged or proposed item's values and
+  opens the same editor. It is rejected when that item lacks a required field, so Claude
+  asks for it first.
+
+## SK-E Delete an entry
+
+- SK-20 `delete_entry` targets one logged entry by ID from the current context or a
+  `get_food_log` result. A target that matches several entries or none is rejected with
+  the candidate names and dates, so Claude asks which one. The confirmation modal from
+  spec 14 is unchanged.
+
+## SK-F Open a screen
+
+- SK-21 Add `open_screen` to `request_app_action` with a new optional `screen` field:
+  `dashboard`, `food_log`, `my_foods`, `barcode_scanner`, `drinks`, `settings`, `profile`.
+  `food_log` and `drinks` take the existing `date` field; without it they open today's
+  food day. *(test)*
+- SK-22 Opening a screen needs no confirmation; Back returns to the same chat and draft.
+  The chat shows a small app line "Opened Dashboard" under the reply. `barcode_scanner`
+  opens the scanner sheet of spec 20.
+
+## SK-G Copy and SK-H Show a day's log
+
+- SK-23 Contracts and behavior unchanged from spec 14. Their validators reject a missing
+  target the same way as SK-20.
+
+## Strict-schema budget
+
+- SK-24 The CL-05c limits hold for every request. The food-logging chat sends
+  `propose_food_entries`, `request_app_action`, and the lookup tools; the My Foods chat
+  sends `draft_my_food` and `search_my_foods`. A unit test counts union and optional
+  parameters across each request's tool set and fails above 16 unions or 24 optional
+  parameters. *(test)*
+
+## Tests
+
+- SK-30 Each validator has unit tests named by requirement ID, using recorded tool inputs
+  with invented foods (RL-11): a drink without volume, a drink with both volume and
+  bottle fraction, a packaged My Food without protein, a My Food update that drops a
+  value, an ambiguous delete, an unknown screen. *(test)*
+- SK-31 A JVM test drives the correction loop with a fake Claude client: a rejected
+  drink, then a corrected one, produces one proposal, three stored blocks (call, error
+  result, corrected call), two usage rows, and no app-written chat text. A third failure
+  ends the turn as SK-05 describes. *(test)*
+- SK-32 A live scenario suite (`scripts/skill_scenarios`) sends scripted chats to the
+  real API with a key from the developer's environment, never from the repo. Each case
+  passes or fails on the tool call Claude makes after validation. Cases: "300 ml coke zero
+  sugar"; "1 can coke zero" (asks for size or uses a stated 300 ml); "finished my bottle"
+  with and without a saved size; "open the dashboard"; "scan a barcode"; "remove
+  yesterday's chai" with one and with two chai entries; "save this to my foods" from a
+  label described in text with protein missing; "the oats are 380 kcal per 100 g".
+- SK-33 The scenario suite costs real API usage, so it runs on demand and before a
+  release, not in CI. It prints a pass count and token usage; failures name the case and
+  the validator errors. Results are not committed when they contain model output beyond
+  the tool call.

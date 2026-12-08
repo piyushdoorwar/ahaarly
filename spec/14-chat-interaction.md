@@ -155,9 +155,13 @@ review steps.
 | “Log this for yesterday” | Show the usual editable nutrition proposal in the current chat with yesterday as the food date. Confirm it through the normal logging review. |
 | “Remove this from Health Connect” | Show a confirmation modal with the identified Ahaarly entry, its date, and where it will be removed. The existing review removes it from Health Connect and the day log after I confirm. |
 | “Copy this” or “Give me today's totals to copy” | Copy the clearly identified message, entry, or totals as readable text when requested. Show what was copied and offer the result in chat when requested. |
+| “Open the dashboard” or “Scan a barcode” | Open the named screen (dashboard, food log, My Foods, barcode scanner, drinks, Settings, Profile) without a confirmation. Back returns to the same chat and draft (SK-21, SK-22). |
 | “Add this to My Foods” | Open a prefilled, editable confirmation modal showing the food, portion, and nutrition. Add it to the library when I confirm. A **Save to My Foods** suggestion opens the same modal when selected. |
 
 App actions have a validated target and execute at most once for a completed turn.
+A target that cannot be validated goes back to Claude as an error so it asks me, and the
+app never adds its own question to Claude's reply ([22 Assistant skills](22-assistant-skills.md),
+SK-04 to SK-06).
 Dismiss a confirmation modal to return to the conversation. Show the resulting state
 after an approved action succeeds or fails. The ordinary message actions and reviews
 are available alongside the chat shortcuts.

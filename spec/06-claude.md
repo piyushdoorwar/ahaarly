@@ -8,7 +8,8 @@ phone. No proxy.
 ## Request assembly (chat)
 
 - CL-01 Order is fixed so the cache prefix stays stable *(test: RequestPlan)*:
-  1. `tools`: the one `propose_food_entries` tool (static).
+  1. `tools`: the static tool set for the chat (`propose_food_entries`,
+     `request_app_action`, and the lookup tools of spec 15; skills in spec 22).
   2. `system` block 1: the static system prompt (in the repo, no personal data).
   3. `system` block 2: profile summary + my notes. **Cache breakpoint here.**
   4. `system` block 3: relevant my foods (changes per call, after the breakpoint).
@@ -80,6 +81,9 @@ phone. No proxy.
 }
 ```
 
+- CL-05d Field requirements, validators, and per-skill guides for every tool follow
+  [22 Assistant skills](22-assistant-skills.md). Where 22 changes a contract (SK-12,
+  SK-15, SK-21), it supersedes the schema shown above.
 - CL-05a The nutrient enum and the unit table in the system prompt are generated from
   `NutrientCatalog` at build time of the request, so schema, prompt and storage cannot drift.
   The tool definition is still byte-identical between calls (cache-stable). *(test)*
@@ -109,6 +113,8 @@ phone. No proxy.
   Claude what I actually logged, including my edits. Only a confirmed result includes
   item values (D-04). Review, Save, and Discard work
   locally. Once sent, the tool result stays fixed in the recorded user turn.
+  A `discarded` result carries `"reason": "user_discarded"` (SK-08). A call the app
+  rejects is answered in the same turn with an `is_error` result instead (SK-04, SK-05).
 - CL-09 Assistant content blocks (including thinking blocks) are stored verbatim in
   `message.api_content` and replayed unchanged. The thread is append-only: no earlier
   message is ever edited or removed in what is sent (current models check this).

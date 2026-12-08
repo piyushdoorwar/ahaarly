@@ -2,6 +2,30 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-08 Chat work organised as code skills with validators (spec 22)
+
+- **Each chat job is a skill: a strict tool contract, a guide in the tool description,
+  a `core/` validator, and tests.** Why: a drink proposal without `volume_ml` passed the
+  optional schema field, the app dropped it and posted its own question in Claude's
+  voice, and the tool result only said `discarded`, so the chat looped. Saved foods
+  reached the editor without macros for the same reason. Required (nullable) fields,
+  validator errors returned to Claude as `is_error` tool results, and at most 2 silent
+  corrections make behavior predictable and testable.
+- **The app never writes into Claude's reply.** Questions come from Claude after a
+  validator error, so the user always answers something Claude actually asked.
+- **Selective required fields.** The food chat already uses 11 of the 16 union-typed
+  parameters allowed across strict tools (CL-05c), so only `volume_ml` becomes required
+  and nullable for drinks; the budget is enforced by a test (SK-24).
+- **Live scenario suite on demand, not in CI.** It spends real API tokens; validator unit
+  tests cover regressions for free.
+- Alternatives: Anthropic Agent Skills (rejected: they run in Anthropic's code-execution
+  sandbox, add container cost, and cannot reach the phone's database, Health Connect, or
+  screens); putting all task instructions in the system prompt (rejected: grows every
+  request and gives no validation); one API tool per skill (rejected for now: exceeds the
+  strict-schema budget; skills share tools where needed).
+- **One number formatter (ND-01..ND-04).** The totals strip showed `65.39999999999999 g`
+  because screens format sums themselves; display rounding now lives in one place.
+
 ## 2026-12-08 Use the local preview for Android UI design
 
 The free Figma plan's MCP limits interrupted design iterations. Maintain the prototype in

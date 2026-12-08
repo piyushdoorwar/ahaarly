@@ -48,10 +48,12 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved |
 | 20 | [20-barcode-lookup.md](20-barcode-lookup.md) | Android barcode capture, catalog lookup, and review | Approved |
 | 21 | [21-observability.md](21-observability.md) | Cloudflare telemetry Worker, .NET/VM/DB metrics, Android usage and crashes, Grafana dashboards | Approved |
+| 22 | [22-assistant-skills.md](22-assistant-skills.md) | Chat skills: tool contracts, validators, self-correction, scenario tests | Approved |
 | -- | [open-questions.md](open-questions.md) | Questions waiting on an answer | -- |
 | -- | [decisions.md](decisions.md) | Decision log | -- |
 
 Design tokens and components live in [../DESIGN.md](../DESIGN.md).
 
 [13 My Foods](13-my-foods.md) and [14 Chat interaction](14-chat-interaction.md)
-govern overlapping older requirements.
+govern overlapping older requirements. [22 Assistant skills](22-assistant-skills.md)
+governs tool contracts and validation where it overlaps 06, 13, 14, 15 and 17.

@@ -104,6 +104,8 @@ against my own targets today and how those same measures changed over the past s
   **coffee** or **bottle** without a known consumed amount does not create a volume. Preserve
   the existing food-day rules for **yesterday** and for retrying the same turn (spec 14).
   The review shows the drink, consumed volume and date/time before anything is logged.
+  Every drink in a proposal states its volume or `null`; a drink without a usable volume
+  goes back to Claude to ask, never to an app-written question (SK-12, SK-13, SK-06).
 - DH-13 A drink with nutrition to log, such as a milk coffee, can have a nutrition row and a
   linked hydration row in the same review. Save the pair in one local transaction. The
   nutrition row contributes nutrients and the hydration row contributes volume once. Record

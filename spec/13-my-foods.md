@@ -65,7 +65,10 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
   or send clearer evidence in chat. The required fields are the name,
   reference portion, calories, protein, total carbohydrate, and total fat. If a
   required field is blank, Save is disabled. Nutrients that are unknown stay blank.
-  A zero provided by the source or entered by me is a valid value.
+  A zero provided by the source or entered by me is a valid value. A packaged food also
+  needs its brand and size. The AI draft is checked against the same fields before it
+  reaches the editor, and a gap goes back to Claude to read the label or ask me
+  ([22 Assistant skills](22-assistant-skills.md), SK-15 to SK-19).
 - Photos belong to the temporary chat and can be reused during corrections and Retry.
   Keep the structured food details after saving and clear
   the temporary attachments when the session is saved or discarded.
