@@ -21,6 +21,7 @@ class ReleaseGeneratorTests(unittest.TestCase):
     def test_pb_09_publish_dir_verifies_apk_checksum_and_rewrites_first_party_urls(self):
         apk_bytes = b"signed-apk-binary-fixture"
         apk_sha = hashlib.sha256(apk_bytes).hexdigest()
+        root = "https://github.com/piyushdoorwar/ahaarly"
         release_list = [
             {
                 "tag_name": "v0.2.4",
@@ -28,7 +29,14 @@ class ReleaseGeneratorTests(unittest.TestCase):
                 "prerelease": True,
                 "published_at": "2026-12-07T12:00:00Z",
                 "html_url": "https://github.com/piyushdoorwar/ahaarly/releases/tag/v0.2.4",
-                "body": "### Added\n- Transition **first-party** updater",
+                "body": (
+                    "## What's Changed\n"
+                    f"* Transition **first-party** updater by @maintainer in {root}/pull/1\n"
+                    f"* [Fix photo capture]({root}/pull/2)\n"
+                    "## New Contributors\n"
+                    f"* @maintainer made their first contribution in {root}/pull/1\n"
+                    f"**Full Changelog**: {root}/compare/v0.2.3...v0.2.4"
+                ),
                 "assets": [
                     {
                         "name": "ahaarly-0.2.4.apk",
@@ -69,7 +77,12 @@ class ReleaseGeneratorTests(unittest.TestCase):
             self.assertEqual(latest["notes_url"], "https://ahaarly.piyushdoorwar.com/releases/")
             self.assertEqual(latest["apk_sha256"], apk_sha)
             self.assertEqual((pub / "downloads" / "ahaarly-0.2.4.apk").read_bytes(), apk_bytes)
-            self.assertIsNone(releases[0]["html_url"])
+            self.assertNotIn("html_url", releases[0])
+            clean_notes = "## What's Changed\n* Transition **first-party** updater\n* Fix photo capture"
+            self.assertEqual(releases[0]["notes"], clean_notes)
+            self.assertEqual(latest["notes"], clean_notes)
+            for filename in ("latest.json", "releases.json"):
+                self.assertNotIn(root, (pub / filename).read_text())
 
     def test_release_tag_without_signed_apk_is_rejected(self):
         with (

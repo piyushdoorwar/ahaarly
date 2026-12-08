@@ -1,6 +1,6 @@
 # Ahaarly
 
-> Ahaarly is a free, open-source Android app (Android 14 or newer) that logs food into Health Connect by chat. You describe a meal or photograph it, Claude estimates the nutrition using your own Anthropic API key, you review and edit every value in a table, and only then are nutrition records written to Health Connect. Sign in with Google. The app keeps your food log on your phone, with optional backup to your Google Drive. The app has no ads or third-party tracking SDKs; anonymous first-party diagnostics and usage counts are on by default and can be turned off in Settings.
+> Ahaarly is a free Android app (Android 14 or newer) that logs food into Health Connect by chat. You describe a meal or photograph it, Claude estimates the nutrition using your own Anthropic API key, you review and edit every value in a table, and only then are nutrition records written to Health Connect. Sign in with Google. The app keeps your food log on your phone, with optional backup to your Google Drive. The app has no ads or third-party tracking SDKs; anonymous first-party diagnostics and usage counts are on by default and can be turned off in Settings.
 
 ## How it works
 
@@ -36,5 +36,3 @@ Download the signed APK from https://ahaarly.piyushdoorwar.com/ on an Android ph
 - [Home](https://ahaarly.piyushdoorwar.com/): overview, features and install
 - [Releases](https://ahaarly.piyushdoorwar.com/releases/): versions and release notes
 - [Privacy policy](https://ahaarly.piyushdoorwar.com/privacy/)
-- [Source code](https://github.com/piyushdoorwar/ahaarly)
-- [Issues](https://github.com/piyushdoorwar/ahaarly/issues)

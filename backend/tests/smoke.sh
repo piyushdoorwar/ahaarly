@@ -47,7 +47,6 @@ apk = (tmp / "public" / "downloads" / "ahaarly-1.2.3.apk").read_bytes()
     "tag": "v1.2.3",
     "published_at": "2026-12-07T10:00:00Z",
     "prerelease": False,
-    "html_url": None,
     "notes": "### Added\n- **Packaged food catalog** on PostgreSQL",
 }], indent=2) + "\n")
 

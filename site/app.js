@@ -24,7 +24,10 @@
     fetch(base + "latest.json", { cache: "no-cache" })
       .then((res) => (res.ok ? res.json() : null))
       .then((latest) => {
-        if (!latest || !latest.version || !/^https:\/\//.test(latest.apk_url || "")) return;
+        const version = latest?.version;
+        if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) return;
+        const apk = `https://ahaarly.piyushdoorwar.com/downloads/ahaarly-${version}.apk`;
+        if (latest.apk_url !== apk) return;
         const parts = [`Version ${latest.version}`];
         if (Number.isFinite(latest.apk_size) && latest.apk_size > 0) {
           parts.push(`${(latest.apk_size / 1048576).toFixed(1)} MB`);

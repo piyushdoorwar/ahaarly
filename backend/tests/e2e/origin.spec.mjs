@@ -45,6 +45,8 @@ test("PB-08 / PB-09 / SU-03 / SU-04: home page hydrates download button, runs in
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
   await expect(page).toHaveTitle(/Ahaarly/i);
+  await expect(page.locator('a[href*="github.com/piyushdoorwar/ahaarly"]')).toHaveCount(0);
+  await expect(page.getByText(/open source/i)).toHaveCount(0);
 
   const primaryDownload = page.locator("[data-download]").first();
   await expect(primaryDownload).toHaveAttribute(
@@ -72,17 +74,25 @@ test("PB-08 / PB-09 / SU-03 / SU-04: home page hydrates download button, runs in
   expect(errors).toEqual([]);
 });
 
-test("SU-03: missing version manifest leaves a local release link", async ({ page, baseURL }) => {
-  guardExternalRequests(page, baseURL);
-  await page.route("**/latest.json", (route) => route.fulfill({ json: {} }));
-  await page.goto("/");
-  const download = page.locator("[data-download]").first();
-  await expect(download).toHaveAttribute("href", "releases/");
-  await download.click();
-  await expect(page).toHaveURL(new URL("/releases/", baseURL).href);
-});
+for (const [scenario, manifest] of [
+  ["missing version", {}],
+  ["legacy private download", {
+    version: "1.2.3",
+    apk_url: "https://github.com/piyushdoorwar/ahaarly/releases/download/v1.2.3/ahaarly-1.2.3.apk",
+  }],
+]) {
+  test(`SU-03: ${scenario} leaves a local release link`, async ({ page, baseURL }) => {
+    guardExternalRequests(page, baseURL);
+    await page.route("**/latest.json", (route) => route.fulfill({ json: manifest }));
+    await page.goto("/");
+    const download = page.locator("[data-download]").first();
+    await expect(download).toHaveAttribute("href", "releases/");
+    await download.click();
+    await expect(page).toHaveURL(new URL("/releases/", baseURL).href);
+  });
+}
 
-test("PB-08 / PB-09 / SU-02: releases page renders release notes, SHA-256 checksum, and omits GitHub link when html_url is null", async ({
+test("PB-08 / PB-09 / SU-02: releases page renders release notes, SHA-256 checksum, and a first-party APK", async ({
   page,
   baseURL,
 }) => {
@@ -97,7 +107,7 @@ test("PB-08 / PB-09 / SU-02: releases page renders release notes, SHA-256 checks
   await expect(latestCard.locator(".badge-latest")).toHaveText("Latest");
   await expect(latestCard.locator(".changelog .md")).toContainText("Packaged food catalog");
   await expect(latestCard.locator('.release-links a[href*="ahaarly-1.2.3.apk"]')).toBeVisible();
-  await expect(latestCard.locator(".release-links a", { hasText: "Release on GitHub" })).toHaveCount(0);
+  await expect(page.locator('a[href*="github.com/piyushdoorwar/ahaarly"]')).toHaveCount(0);
 
   const checksum = page.locator("[data-checksum]");
   await expect(checksum).toBeVisible();
@@ -122,7 +132,8 @@ test("PB-08 / SU-02 / SU-04: privacy page, SEO/static assets, and beacon-free cu
   expect(privacyRes?.status()).toBe(200);
   await expect(page.locator("h1")).toContainText("Where your data goes");
   await expect(page.getByRole("heading", { name: "Google sign-in and your Ahaarly account" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Barcode lookups" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Camera and barcode lookups", exact: true })).toBeVisible();
+  await expect(page.locator('a[href*="github.com/piyushdoorwar/ahaarly"]')).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Google Drive backup" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Diagnostics and usage" })).toBeVisible();
   expect(errors).toEqual([]);
@@ -131,6 +142,7 @@ test("PB-08 / SU-02 / SU-04: privacy page, SEO/static assets, and beacon-free cu
   const notFoundRes = await page.goto("/definitely-not-a-page");
   expect(notFoundRes?.status()).toBe(404);
   await expect(page.locator(".code")).toHaveText("404");
+  await expect(page.getByRole("link", { name: "Android downloads" })).toHaveAttribute("href", "/releases/");
   expect(beaconRequests).toEqual([]);
   expect(
     errors.filter((msg) => !msg.includes("status of 404"))

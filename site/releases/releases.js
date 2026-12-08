@@ -21,7 +21,6 @@
       .replace(/'/g, "&#39;");
 
   const icon = (name) => `<svg class="ic" aria-hidden="true"><use href="${ICONS}#i-${name}" /></svg>`;
-  const safeUrl = (u) => (/^https:\/\//.test(u || "") ? u : "");
 
   function formatDate(iso) {
     const d = new Date(iso);
@@ -71,8 +70,7 @@
 
   function renderRelease(r, isLatest) {
     const notes = String(r.notes || "").trim();
-    const apk = isLatest && latest && latest.version === r.version ? safeUrl(latest.apk_url) : "";
-    const page = safeUrl(r.html_url);
+    const apk = isLatest && latest && latest.version === r.version ? latest.apk_url : "";
     return `<article class="release${isLatest ? " latest" : ""}">
       <div class="release-head">
         <h3>Ahaarly ${esc(r.version)}</h3>
@@ -88,10 +86,7 @@
             </details>`
           : ""
       }
-      <div class="release-links">
-        ${apk ? `<a href="${esc(apk)}">${icon("download")}Download APK</a>` : ""}
-        ${page ? `<a href="${esc(page)}" rel="noreferrer">${icon("github")}Release on GitHub</a>` : ""}
-      </div>
+      ${apk ? `<div class="release-links"><a href="${esc(apk)}">${icon("download")}Download APK</a></div>` : ""}
     </article>`;
   }
 
