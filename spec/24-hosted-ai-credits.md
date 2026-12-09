@@ -29,6 +29,11 @@ Credits only feel worth buying if they last, so cost control comes before pricin
   digital goods bought in a Play app. Credits are consumable in-app products; the API
   verifies each purchase token with Google before adding credits, and grants each
   purchase once.
+  Users pay with whatever methods Google Play offers them (in India, for example UPI,
+  cards and Play balance); Ahaarly never handles payment details. Before M12, set up the
+  Play Console payments (merchant) profile and test purchases with license testers on
+  the internal track. Billing arrives as an ordinary app update after the production
+  launch; the launch itself (M11) sells nothing.
 - HA-04 **Credits are shown per action, not per token.** The app shows estimated costs such
   as "typed meal: 1 credit", "photo log: 3 credits", with the balance always visible in
   AI setup and before a photo is sent when the balance is low. The API still meters actual
