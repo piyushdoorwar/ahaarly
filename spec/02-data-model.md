@@ -1,6 +1,6 @@
 # 02 Data model
 
-Status: Approved
+Status: Built (except a test named for ND-01)
 
 Room database `ahaarly.db`, app-private. Times are stored as epoch millis (UTC) plus the zone
 offset in seconds where the local time matters. Dates are ISO `yyyy-MM-dd` strings. IDs

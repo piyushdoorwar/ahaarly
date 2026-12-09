@@ -28,7 +28,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 |---|---|---|---|
 | 00 | [00-product.md](00-product.md) | Goal, scope, milestones, glossary | Approved |
 | 01 | [01-architecture.md](01-architecture.md) | Stack, versions, packages, file layout | Approved |
-| 02 | [02-data-model.md](02-data-model.md) | Room schema and invariants | Approved |
+| 02 | [02-data-model.md](02-data-model.md) | Room schema and invariants | Built (except a test named for ND-01) |
 | 03 | [03-health-connect.md](03-health-connect.md) | Permissions, write, update, delete | Approved |
 | 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Approved |
 | 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Approved |
