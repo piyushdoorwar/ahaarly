@@ -146,7 +146,8 @@ class LiveClaudeContractTest {
                     "quantity=${item.quantity} ${item.unit}", "invented-roti-id", item.replacesEntryId)
                 assertEquals(3.0, item.quantity, 1e-9)
             } else {
-                assertTrue(ProposalParser.replacesOpenProposal(input))
+                assertTrue("SK-32 replace: replaces_entry_id=${item.replacesEntryId}, quantity=${item.quantity} ${item.unit}",
+                    ProposalParser.replacesOpenProposal(input))
                 assertEquals(1.0, item.quantity, 1e-9)
             }
         }

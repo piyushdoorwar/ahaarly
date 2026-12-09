@@ -75,7 +75,7 @@ class SkillContractTest {
         assertEquals("boolean", properties.getValue("replaces_open_proposal").jsonObject.getValue("type").jsonPrimitive.content)
         assertEquals(listOf("string", "null"), item.getValue("properties").jsonObject.getValue("replaces_entry_id").jsonObject
             .getValue("type").jsonArray.map { it.jsonPrimitive.content })
-        assertTrue(input.getValue("required").jsonArray.none { it.jsonPrimitive.content == "replaces_open_proposal" })
+        assertTrue(input.getValue("required").jsonArray.any { it.jsonPrimitive.content == "replaces_open_proposal" })
         assertTrue(item.getValue("required").jsonArray.any { it.jsonPrimitive.content == "replaces_entry_id" })
         val patch = """{"replaces_open_proposal":true,"items":[{"name":"Invented roti","quantity":2,"unit":"roti",
             "meal_type":"lunch","kcal":123.456,"protein_g":1,"carbs_g":1,"fat_g":1,"confidence":"high",
