@@ -21,6 +21,9 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
 - Select **Claude follow-up fails**, send a chat message, then open **Settings > Usage**. The completed request appears in the call count. Switch to **Working** to retry the message from its inline error.
 - Select **Claude key rejected** to see **Open Settings** beside **Retry** and **Discard**. Select **Update required** to review the prompt in sign-in, Profile, and online barcode lookup.
 - Log and review a bowl of dal to see a repeat meal offered for **Save to My Foods**.
+- Open **Food log > Log manually** to enter a food and review it before saving.
+- Connect demo Drive in **Backup**, then select **Drive backup overdue** in **Connections**. **Back up now** clears the warning.
+- In the **Add food** chat, send `Which pack size should I use?`. Select a pack and send it, or tap **Other** to type an answer. Reload and resume the draft from My Foods to check the saved choice.
 - Use **Theme** to check light and dark mode. **Reset demo** restores the sample data after confirmation.
 
 The preview uses fixture responses for services and device features. Camera and

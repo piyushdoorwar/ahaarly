@@ -658,6 +658,13 @@ function replyFood(message) {
       return;
     }
     const text = message.text;
+    if (/\b(?:which|choose)\b.*\b(?:pack|size)\b/i.test(text)) {
+      finishReply(ui.foodMessages, message, { choice: { question: "Which pack size should I use?", multi: false, options: [
+        { label: "250 g pack", value: "250g" }, { label: "500 g pack", value: "500g" }
+      ] } });
+      addUsage("My Foods", Boolean(message.photos.length));
+      return;
+    }
     const previous = ui.draft || (message.photos.length || /oats/i.test(text) ? V.product : {});
     const name = text.match(/^(?:add|save|create)\s+([^,.:]+)/i)?.[1];
     ui.draft = { ...previous, id: ui.data.id || previous.id, name: name || previous.name || text.split(/[,.]/)[0].slice(0, 72) };
@@ -680,30 +687,33 @@ function replyFood(message) {
   }, ui.foodMessages);
   ui.busy.message = message;
 }
-function send() {
+function send(answer) {
   if (ui.busy) return;
-  const text = value(ui.composer);
-  if (!text && !ui.photos.length) return;
+  const text = answer?.labels.join(", ") ?? value(ui.composer);
+  const photos = answer ? [] : ui.photos;
+  if (!text && !photos.length) return;
   if (!state.settings.key) {
     ui.error = "Add an Anthropic API key to chat.";
     return;
   }
   ui.error = "";
-  const message = { role: "user", text, photos: ui.photos, date: V.today, unanswered: true };
-  ui.composer = "";
-  ui.photos = [];
+  const message = { role: "user", text, photos, date: V.today, unanswered: true };
+  if (!answer) {
+    ui.composer = "";
+    ui.photos = [];
+  }
+  const messages = ui.page === "foodChat" ? ui.foodMessages : day().messages;
+  if (answer) answer.choice.answer = answer.values;
+  // SK-45: sending a later message closes an open choice card.
+  for (const earlier of messages) {
+    if (earlier.choice && !earlier.choice.answer) Object.assign(earlier.choice, { answer: [], typed: true });
+  }
+  messages.push(message);
   if (ui.page === "foodChat") {
-    ui.foodMessages.push(message);
     replyFood(message);
     return;
   }
-  const chat = day();
-  // SK-45: sending a later message closes an open choice card.
-  for (const earlier of chat.messages) {
-    if (earlier.choice && !earlier.choice.answer) Object.assign(earlier.choice, { answer: [], typed: true });
-  }
-  chat.messages.push(message);
-  reply(chat, message);
+  reply(day(), message);
 }
 function setNutrients(food, base, changes) {
   for (const [key, label, , max] of V.nutrients) {
@@ -805,7 +815,7 @@ function prepareRestore(copy) {
   const photo = url => typeof url === "string" && (!url || url === samplePhoto || url === "assets/mark.svg" || /^data:image\/(?:webp|jpeg|png|gif);base64,/.test(url));
   const food = row => typeof row.name === "string" && typeof row.unit === "string" && isPositive(row.amount)
     && V.nutrients.every(([key]) => row[key] == null || (typeof row[key] === "number" && Number.isFinite(row[key])));
-  const message = row => row && ["user", "assistant"].includes(row.role) && (typeof row.text === "string" || row.action)
+  const message = row => row && ["user", "assistant"].includes(row.role) && (typeof row.text === "string" || row.action || row.choice)
     && (row.photo == null || photo(row.photo)) && (row.photos == null || Array.isArray(row.photos) && row.photos.every(photo));
   const valid = copy && (copy.version == null || copy.version === 1)
     && records(copy.chats, chat => typeof chat.title === "string" && (!chat.date || validDate(chat.date))
@@ -986,6 +996,7 @@ function dispatch(action) {
     case "usagePeriod": ui.usagePeriod = a; ui.usageBar = null; break;
     case "usageBar": ui.usageBar = ui.usageBar === a ? null : a; break;
     case "send": send(); break;
+    case "focusComposer": app.querySelector('textarea[name="composer"]')?.focus(); return;
     case "retryReply": {
       const messages = b ? ui.foodMessages : day().messages;
       const message = messages[a];
@@ -1011,9 +1022,9 @@ function dispatch(action) {
     case "zoom": ui.zoom = Math.min(3, Math.max(1, (ui.zoom || 1) + a * 0.5)); break;
     case "toggleZoom": ui.zoom = ui.zoom > 1 ? 1 : 2; break;
     case "changePhoto": data.index = Math.max(0, Math.min(data.photos.length - 1, data.index + a)); ui.zoom = 1; break;
-    case "copyMessage": copyText((data.editor ? ui.foodMessages : day().messages)[a]?.text); close(true); break;
+    case "copyMessage": copyText(V.messageCopy((data.editor ? ui.foodMessages : day().messages)[a])); close(true); break;
     case "shareMessage": {
-      const text = (data.editor ? ui.foodMessages : day().messages)[data.index]?.text;
+      const text = V.messageCopy((data.editor ? ui.foodMessages : day().messages)[data.index]);
       if (text && navigator.share) navigator.share({ text }).catch(() => {});
       else open("share", data);
       break;
@@ -1023,19 +1034,17 @@ function dispatch(action) {
       open("foodEditor", { fromLog: b, suggestionIndex: a });
       break;
     case "pickChoice": {
-      const message = day().messages[a];
+      const message = (replace ? ui.foodMessages : day().messages)[a];
       if (!message?.choice || message.choice.answer) break;
       const picks = message.choice.picks || [];
       message.choice.picks = message.choice.multi ? (picks.includes(b) ? picks.filter(v => v !== b) : [...picks, b]) : [b];
       break;
     }
     case "sendChoice": {
-      const message = day().messages[a];
+      const message = (b ? ui.foodMessages : day().messages)[a];
       const picks = message?.choice?.picks || [];
       if (!message?.choice || message.choice.answer || !picks.length) break;
-      message.choice.answer = picks;
-      ui.composer = message.choice.options.filter(o => picks.includes(o.value)).map(o => o.label).join(", ");
-      send();
+      send({ choice: message.choice, values: picks, labels: message.choice.options.filter(o => picks.includes(o.value)).map(o => o.label) });
       break;
     }
     case "openScreen": {
@@ -1060,10 +1069,15 @@ function dispatch(action) {
       close(); break;
     }
     case "saveReview": saveReview(a, b); break;
+    case "logManually": {
+      const time = state.date === V.today ? new Date().toTimeString().slice(0, 5) : "12:00";
+      open("editItem", { manual: { name: "", amount: 1, unit: "serving", meal: "Other", date: state.date, time, source: "manual" } });
+      break;
+    }
     case "applyItem": {
       const rows = data.proposal ? proposalAt(day(), data.message)?.foods : data.review ? ui.review?.foods : state.foodLog;
       const index = data.proposal || data.review ? data.index : rows.findIndex(f => f.id === data.id);
-      const old = rows?.[index];
+      const old = data.manual || rows?.[index];
       if (!old) break;
       const changed = { ...old, ...draft };
       if (!value(changed.name) || !value(changed.unit) || !isPositive(changed.amount) || !validDate(changed.date) || !loggedTime(changed.time)) { notify("Check the item name, portion, and date or time."); break; }
@@ -1071,7 +1085,10 @@ function dispatch(action) {
       if (!setNutrients(changed, scaled, draft)) break;
       delete changed.more;
       changed.amount = amount(changed.amount);
-      if (data.id) {
+      if (data.manual && !V.coreNutrients.slice(0, 4).every(([key]) => changed[key] != null)) {
+        notify("Enter calories, protein, carbohydrate, and fat."); break;
+      }
+      if (data.manual || data.id) {
         review([changed]);
       } else { rows[index] = changed; close(); }
       break;
@@ -1243,14 +1260,16 @@ function dispatch(action) {
     case "clearUsage": state.calls = []; close(); notify("Usage cleared"); break;
     case "connectDrive":
       simulate("drive", online => {
-        if (online) { state.drive = true; close(); }
+        if (online) { state.drive = true; state.driveError = null; close(); }
         notify(online ? "Google Drive connected" : "Couldn't connect to Google Drive. Try again.");
       });
       break;
     case "disconnectDrive": state.drive = false; close(true); notify("Google Drive disconnected"); break;
     case "backupDrive":
       simulate("drive", online => {
-        if (!online) { notify("Couldn't save the backup to Drive. Try again."); return; }
+        if (!online) { state.driveError = "No connection. Try again."; return; }
+        state.driveError = null;
+        ui.backupChecked = true;
         state.driveFiles.unshift({ id: nextId(), label: "Ahaarly backup · " + V.dateLabel(V.today), size: "Demo backup", copy: structuredClone(snapshot()) });
         state.driveFiles = state.driveFiles.slice(0, 5);
         notify("Backup saved to demo Drive");
@@ -1311,7 +1330,7 @@ function dispatch(action) {
     if (ui.modal) focusOverlay();
     else if (lastFocus) Array.from(document.querySelectorAll("button")).find(button => (button.getAttribute("aria-label") || button.textContent) === lastFocus)?.focus();
   }
-  if (id === "send" || id === "retryReply") scrollToLatest();
+  if (id === "send" || id === "sendChoice" || id === "retryReply") scrollToLatest();
 }
 
 document.addEventListener("pointerdown", () => { suppressChatClick = false; }, true);
@@ -1340,7 +1359,7 @@ theme.addEventListener("change", () => {
   document.documentElement.dataset.theme = theme.value;
   try { localStorage.setItem(storageKey + "-theme", JSON.stringify(theme.value)); } catch { /* Theme works for this visit. */ }
 });
-connections.addEventListener("change", () => { ui.mode = connections.value; draw(); });
+connections.addEventListener("change", () => { ui.mode = connections.value; ui.backupChecked = false; draw(); });
 resetButton.addEventListener("click", () => dispatch(["open", "resetDemo"]));
 
 draw();

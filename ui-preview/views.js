@@ -163,14 +163,17 @@ const Ahaarly = (() => {
     );
   }
   // SK-43: radio buttons for one answer, checkboxes for several; read-only once answered.
-  function choiceCard(choice, index, busy) {
+  const messageCopy = m => !m ? "" : [
+    m.text, m.choice && [m.choice.question, ...m.choice.options.map(option => "- " + option.label)].join("\n")
+  ].filter(Boolean).join("\n\n");
+  function choiceCard(choice, index, busy, editor) {
     const picked = choice.answer || choice.picks || [];
     const answered = Boolean(choice.answer);
-    return card(t(choice.question, "title"),
+    return card(message("assistant", choice.question, open("messageActions", { index, editor })),
       choice.options.map(option => node("choiceOption", { label: option.label, multi: choice.multi, selected: picked.includes(option.value),
-        action: answered || busy ? null : ["pickChoice", index, option.value] })),
+        action: answered || busy ? null : ["pickChoice", index, option.value, editor] })),
       answered ? (choice.typed && t("Answered in chat", "label", "muted"))
-        : col(t("Or type a different answer below.", "label", "muted"), button("Send", picked.length && !busy ? ["sendChoice", index] : null)));
+        : col(button("Other", busy ? null : ["focusComposer"], "text"), button("Send", picked.length && !busy ? ["sendChoice", index, editor] : null)));
   }
   function chatTurn(m, index, priorDate, s, busy, editor = false, running) {
     const photos = m.photos || (m.photo ? [m.photo] : []);
@@ -186,7 +189,7 @@ const Ahaarly = (() => {
           ["auth", "missing_key"].includes(m.failure) && button("Open Settings", busy ? null : go("ai"), "text"))),
       m.proposal && estimate(m.proposal, index, busy),
       m.opened && card(t("Opened " + m.opened.label, "title"), button("Open again", ["openScreen", index], "text")),
-      m.choice && choiceCard(m.choice, index, busy),
+      m.choice && choiceCard(m.choice, index, busy, editor),
       savedSummary(m.saved, s),
       (m.suggestions || []).map(suggestion => {
         const entry = s.foodLog.find(food => food.id === suggestion.id);
@@ -372,7 +375,7 @@ const Ahaarly = (() => {
         unsynced.length && col(t(unsynced.length + (unsynced.length === 1 ? " entry is" : " entries are") + " not in Health Connect", "title", "warning"),
           row("", days.map(d => button(dateLabel(d), d === s.date ? null : ["selectDate", d], "text"))),
           button("Retry all", ["retryFood", unsynced.map(f => f.id)], "text")),
-        total(foodLog), row("", button("Log saved food", open("pickFood"))),
+        total(foodLog), row("", button("Log manually", ["logManually"]), button("Log saved food", open("pickFood"), "text")),
         foodLog.length ? meals.map(meal => {
           const entries = foodLog.filter(f => f.meal === meal);
           if (!entries.length) return null;
@@ -487,6 +490,8 @@ const Ahaarly = (() => {
         section("Google Drive", s.drive ? [
           link(demo.email, "Connected", open("driveAccount"), "", "check"),
           t(s.driveFiles.length ? "Last backup " + s.driveFiles[0].label.replace("Ahaarly backup · ", "") : "No backups yet", "bodyMedium", "muted"),
+          s.driveError ? t(s.driveError, "bodyMedium", "warning")
+            : ui.mode === "backup-overdue" && !ui.backupChecked && t("No backup since " + dateLabel(addDate(today, -4)), "bodyMedium", "warning"),
           button(ui.busy?.operation === "drive" ? "Backing up…" : "Back up now", ui.busy ? null : ["backupDrive"], "primary", true),
           button("More options", open("driveMore"), "text")
         ] : [t("Keep up to five backups in hidden storage in your Google account. Restore them here.", "bodyMedium", "muted"),
@@ -625,7 +630,7 @@ const Ahaarly = (() => {
         button("Use sample transcript", ["dictate"]), button("Stop", ["close"], "text")], "sheet");
       case "messageActions": return modal("", [link("Copy", "", ["copyMessage", data.index], "", "copy"),
         link("Share", "", ["shareMessage"], "", "share")], "sheet");
-      case "share": return modal("Share message", [t((data.editor ? ui.foodMessages : chat.messages)[data.index]?.text || ""),
+      case "share": return modal("Share message", [t(messageCopy((data.editor ? ui.foodMessages : chat.messages)[data.index])),
         button("Copy text", ["copyMessage", data.index])], "sheet");
       case "chooseEntry": return modal("Which entry?", [
         data.targets.map(id => s.foodLog.find(food => food.id === id)).filter(Boolean)
@@ -645,18 +650,18 @@ const Ahaarly = (() => {
           button("Save", foods.length || drinks.length ? ["saveReview", data.source, data.message] : null, "primary", true), button("Back", ["close"], "text")], "sheet");
       }
       case "editItem": {
-        const source = data.proposal ? proposal?.foods[data.index] : data.review ? ui.review?.foods[data.index] : s.foodLog.find(f => f.id === data.id);
+        const source = data.manual || (data.proposal ? proposal?.foods[data.index] : data.review ? ui.review?.foods[data.index] : s.foodLog.find(f => f.id === data.id));
         const f = { ...(source || roti), ...draft };
         if (source && f.scale !== false && Number(f.amount) > 0) {
           const scaled = D.scaleFood(source, Number(f.amount), f.unit);
           for (const [key] of nutrients) if (!(key in draft)) f[key] = scaled[key];
         }
-        return modal("Edit item", [field("Name", "name", f.name), field("Food date (YYYY-MM-DD)", "date", f.date, "date"),
-          row("split", editAmount("Quantity", f.amount), field("Unit", "unit", f.unit)), toggle("Scale nutrients with quantity", f.scale !== false, ["formToggle", "scale"]),
+        return modal(data.manual ? "Log food manually" : "Edit item", [field("Name", "name", f.name), field("Food date (YYYY-MM-DD)", "date", f.date, "date"),
+          row("split", editAmount("Quantity", f.amount), field("Unit", "unit", f.unit)), !data.manual && toggle("Scale nutrients with quantity", f.scale !== false, ["formToggle", "scale"]),
           row("split", field("Meal", "meal", f.meal, "select", meals), field("Time (HH:mm)", "time", f.time, "time")),
           nutrientFields(f), draft.more && nutrientFields(f, true),
           button(draft.more ? "Hide extra nutrients" : "More nutrients", ["formToggle", "more"], "text"),
-          data.proposal && button("Remove item", ["removeProposalItem", data.index], "danger"), actionFooter("Apply", ["applyItem"])
+          data.proposal && button("Remove item", ["removeProposalItem", data.index], "danger"), actionFooter(data.manual ? "Review and save" : "Apply", ["applyItem"])
         ], "sheet");
       }
       case "pickFood": {
@@ -807,7 +812,7 @@ const Ahaarly = (() => {
     }
   }
 
-  return { ...D, initials, page, overlay, folded };
+  return { ...D, initials, page, overlay, folded, messageCopy };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
