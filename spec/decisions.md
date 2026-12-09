@@ -4,6 +4,19 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Credits come right after the Play launch, as M12 (spec 24).** Why: most Indian users
+  will never set up an Anthropic key, so credits decide whether the main feature reaches
+  them, and they are the revenue model. Not in the launch itself, because it is the
+  largest piece of work and pricing needs closed-test data.
+- **The credits backend is a thin proxy (HA-02).** Why: a second copy of routing, skills
+  and validators in .NET would drift from the app's. The proxy checks, forwards, meters
+  and debits; it rejects other models, unknown tools and oversized requests so it cannot
+  be used as free Claude.
+- **Starter credits replace the review key after M12 (HA-06).** Why: new users and Play
+  reviewers both see the AI without an Anthropic account. One grant per account and
+  device limits abuse.
+- **Credits on the Play build only at first (HA-07).** Why: Play Billing works only there;
+  a site payment provider can come later.
 - **The existing release key becomes Play's app signing key (RL-14, PL-Q9).** Why: with
   Play's own key, site and Play builds would have different signatures and site users
   would have to uninstall (and restore a backup) to move to Play. A separate upload key

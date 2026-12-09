@@ -33,7 +33,8 @@ and are listed here.
   review. They also mention quick entries ("250 ml water") that work without the key.
 - PL-04 After each review round the key is revoked and a new one created for the next
   submission. The date of each rotation is logged in `decisions.md`, never the key.
-- PL-05 There is no demo mode with canned AI replies. Why: reviewers should see what users
+- PL-05 Once credits ship (M12), starter credits (HA-06) replace the review key and
+  PL-02..PL-04 retire. There is no demo mode with canned AI replies. Why: reviewers should see what users
   get, and a fake mode is extra code to maintain.
 
 ## Google sign-in consent screen (PL-Q8)
