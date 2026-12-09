@@ -4,6 +4,12 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Grafana is the one place to watch Ahaarly (OB-L10..OB-L12).** Why: alerts must run
+  when nobody is looking, and the business numbers live in PostgreSQL behind `/admin`,
+  which no connector reaches. The heartbeat sends daily totals to Grafana and one
+  overview dashboard sits on top. An artifact dashboard built from connectors was
+  considered: it cannot alert and cannot see accounts or credits; it may come later as a
+  summary view of Grafana.
 - **Usage shows an estimated cost for own-key users (UL-06..UL-08, PL-Q16).** Why: public
   users paying Anthropic want to know what Ahaarly costs them. A shipped price table,
   checked against Anthropic's pricing page each release and dated, keeps the estimate

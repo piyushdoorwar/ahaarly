@@ -254,3 +254,25 @@ Android telemetry, and an update to the privacy text (OB-09) before it ships.
   while Claude calls go from the phone. When spec 24 routes Claude through the API, add
   .NET OpenTelemetry tracing for app-to-API-to-Claude requests (timings, token counts,
   status, no content) exported to Grafana Cloud.
+- OB-L10 **Business totals from the server.** The daily heartbeat (OB-L1) also sends
+  totals computed in PostgreSQL: the account cap, admitted accounts and waitlist length
+  (GA-09..GA-11); starter credits granted and the day's starter budget used (HA-06);
+  credit packs bought (count and gross amount per pack), credits debited, and the total
+  outstanding balance (spec 24); AI proxy requests and Anthropic cost (HA-02); catalog
+  drafts submitted, pending and approved, and approved products (SC-07..SC-15); reports
+  submitted and pending (RP-05); deletion requests pending (GA-L2). Counts and sums only,
+  never a per-account row. Lands with the features it counts; required before the open
+  beta (M10c). *(test: the heartbeat payload holds only the listed totals)*
+- OB-L11 **One overview dashboard.** Commit `telemetry/grafana/ahaarly-overview.json`, the
+  operator's single place to watch Ahaarly, top to bottom: business (accounts, waitlist,
+  active users, credits bought and used, revenue against Anthropic cost), work waiting
+  (drafts, reports, deletion requests), app health (crash-free rate, ANRs, error rates),
+  AI (cost per message, tier split, escalations, OB-L2), backend and VM (latency, 5xx,
+  memory, open proxy streams), and Cloudflare (requests, WAF blocks, tunnel status).
+  Each panel links to the detailed dashboard (`ahaarly-backend.json`,
+  `ahaarly-android.json`). Alerts (OB-L6, PB-12) are defined on the same data. `/admin`
+  stays the place to act (approve drafts, review reports, raise the cap); Grafana is the
+  place to watch.
+- OB-L12 A Claude artifact that summarises the overview dashboard through the Grafana
+  connector may follow later as a lighter daily view. It reads Grafana only; it never
+  becomes a second source of truth or holds alerts.
