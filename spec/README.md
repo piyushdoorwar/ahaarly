@@ -48,7 +48,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved (GA-01..GA-06 and GA-08 Built; GA-07, GA-09..GA-11 and GA-L1..GA-L8 Approved) |
 | 20 | [20-barcode-lookup.md](20-barcode-lookup.md) | Android barcode capture, catalog lookup, and review | Built (test to name: BC-03; spec 27 changes BC-04..BC-06) |
 | 21 | [21-observability.md](21-observability.md) | Cloudflare telemetry Worker, .NET/VM/DB metrics, Android usage and crashes, Grafana dashboards | Built |
-| 22 | [22-assistant-skills.md](22-assistant-skills.md) | Chat skills: tool contracts, validators, self-correction, scenario tests | Built |
+| 22 | [22-assistant-skills.md](22-assistant-skills.md) | Chat skills: tool contracts, validators, self-correction, scenario tests | Approved (Built except SK-60..SK-64) |
 | 23 | [23-play-launch.md](23-play-launch.md) | Google Play build, review access, policy forms, listing, closed test | Draft |
 | 24 | [24-hosted-ai-credits.md](24-hosted-ai-credits.md) | Hosted AI through the Ahaarly API, Play Billing credits, cost levers | Draft |
 | 25 | [25-meal-planner.md](25-meal-planner.md) | Food preferences, daily meal plans, week digest, plan nudge | Draft |

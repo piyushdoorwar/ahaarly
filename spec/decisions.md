@@ -42,6 +42,11 @@ approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code
 - **Starters in an empty daily chat (EC-01, EC-02).** Why: a blank chat gives no hint of
   what works, above all without a key. The QE-04 builder already makes examples from my
   own data; showing them up front costs nothing.
+- **Show saved values on an app card, not in Claude's text (SK-60..SK-64).** Why: asked
+  "how much protein in my oats", Claude answers by retyping the stored figures,
+  which it can misquote. A card built from the database, plus a rule not to repeat its numbers,
+  makes the figure come from one place. `show_food` reuses `request_app_action`'s
+  `query`, so no strict-schema budget is spent.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 

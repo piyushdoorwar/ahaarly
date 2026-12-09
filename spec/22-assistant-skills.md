@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Built
+Status: Approved (Built except SK-60..SK-64)
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -44,6 +44,7 @@ Asking to open the dashboard did nothing, because no action could express it.
 | SK-F Open a screen | "open the dashboard", "scan a barcode", "show my foods" | `request_app_action` `open_screen` |
 | SK-G Copy | "copy today's totals" | `request_app_action` `copy_*` |
 | SK-H Show a day's log | "what did I eat yesterday" | `request_app_action` `show_log` |
+| SK-K Show a saved food | "how much protein is in my oats", "show my paneer wrap" | `request_app_action` `show_food` |
 | SK-I Look up | "how much protein this week" | `search_my_foods`, `get_food_log`, `get_health_data` (spec 15) |
 | SK-J Ask with options | Any question with a short list of answers: which saved food, which entry, which size | `ask_choice` |
 | SK-L Edit an entry | "actually it was 2 rotis", "make lunch dal one bowl", "that chai was yesterday" | `propose_food_entries.items[].replaces_entry_id`, `replaces_open_proposal` |
@@ -195,6 +196,31 @@ section, validator, and tests.
   example with English phrase patterns) to decide whether a copy, delete, or save was
   "really" asked for; that judgment belongs to Claude and the guide, and the app checks
   only the target and the data.
+
+## SK-K Show a saved food, and cards over numbers in text
+
+Numbers I already have in the app (a saved food's nutrients, a day's log) are shown by
+the app from its own data, not retyped by Claude, so a reply cannot misquote them.
+
+- SK-60 Add `show_food` to `request_app_action`'s `type` enum. It names the saved food in
+  the existing `query` field, by its ref (preferred) or exact name. No new field, so the
+  strict-schema budget (SK-24) is unchanged. *(test: schema)*
+- SK-61 Validator: `query` matches exactly one My Food by ref, name or alias. None or
+  several are rejected with the candidates (as SK-20), so Claude asks with `ask_choice`.
+  *(test)*
+- SK-62 The card is built from the stored food only: its icon or lettered tile (DESIGN.md
+  IC-04, IC-07), name, brand and product size, the reference portion, kcal and
+  protein / carbs / fat / fibre, then any extra nutrients it has (none shown empty), and
+  the follow-up buttons of FU-02. Like SK-H, it needs no confirmation and never writes.
+  *(test)*
+- SK-63 Guide: when the answer is a saved food's values, use `show_food`; when it is a
+  day's logged entries or totals, use `show_log` (SK-H). Then write only what matters
+  about it (one or two sentences: how it compares, what to watch), never the card's
+  numbers again in text or a Markdown table. Totals Claude works out across several days
+  from `get_food_log` (no card covers them) stay in text, from the lookup's values only.
+- SK-64 Live scenarios (SK-32): "how much protein is in my oats" with oats in My Foods
+  yields `show_food` and a reply without the protein figure; with two oats foods it yields
+  `ask_choice` first.
 
 ## SK-J Ask with options
 
