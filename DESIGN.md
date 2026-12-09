@@ -152,3 +152,48 @@ original drawing (inspired by a stock bowl icon, no stock artwork used).
 Material Symbols (outlined). The Android drawable resources provide icon artwork to
 both Compose and the local preview's generated SVG sprite. Center each icon within its
 touch target. No emojis.
+
+Icons are chosen by name, never drawn. Every glyph in the app comes from one icon set,
+named in data, so the same thing always has the same icon.
+
+- IC-01 **Taken, not drawn.** Every UI icon is a Material Symbols glyph (Apache 2.0, from
+  Google's official release), taken unchanged by its official name: outlined, weight 400,
+  grade 0, optical size 24, fill 0. A selected state may use the same symbol with fill 1.
+  No hand-drawn or hand-edited paths. The only drawn artwork is the logo (below) and the
+  exceptions listed in IC-06.
+- IC-02 **One manifest.** `app/icons.json` lists each icon's role (`food_log`, `meal_lunch`,
+  `status_failed`) and its symbol name. A script (`scripts/fetch_icons.py`) fetches the
+  listed glyphs from the official release into `res/drawable/ic_<role>.xml`, and the local
+  preview's sprite is generated from the same files. Adding an icon means adding a line to
+  the manifest and running the script. *(test: every `ic_*` drawable except the launcher
+  files is in the manifest, and every manifest role has its drawable)*
+- IC-03 **One registry in code.** `ui/theme/AppIcons.kt` maps each role to its drawable.
+  Composables ask for a role (`AppIcons.mealLunch`), never a raw drawable, so changing a
+  symbol is a manifest edit only.
+- IC-04 **Fixed icons for domain kinds**, used wherever that kind appears (chat cards,
+  Food log, My Foods, review table, dashboard). The candidate symbols are checked against
+  the Material Symbols catalogue when the manifest is written; a name that does not exist
+  is replaced there and in this table:
+
+  | Role | Symbol |
+  |---|---|
+  | Breakfast | `breakfast_dining` |
+  | Lunch | `lunch_dining` |
+  | Dinner | `dinner_dining` |
+  | Snack | `cookie` |
+  | Meal type unknown | `restaurant` |
+  | Water and drinks | `water_drop` |
+  | Saved food (My Foods) | `bookmark` |
+  | Packaged food from a barcode | `barcode_scanner` |
+
+- IC-05 **Fixed status glyphs** for anything the app or Claude is doing in the chat
+  (lookups, Health Connect writes, sync, app actions): running `progress_activity` (as
+  an indeterminate indicator), done `check_circle` in `muted`, failed `error` in `warning`,
+  waiting `schedule` in `muted`. The same four mean the same thing on every screen.
+- IC-06 **Exceptions are listed here and nowhere else.** Today: the Food log plate (two
+  concentric circles, FL-01), until a Material Symbol replaces it. A new exception needs a
+  line in this list and a reason in `spec/decisions.md`.
+- IC-07 **Lettered tile when there is no picture.** A saved or packaged food with no
+  image shows a 40dp tile with the first letter of its name in `accent` on `primaryTint`,
+  6dp radius, as the profile avatar does with initials. Never a generic placeholder
+  picture.

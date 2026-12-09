@@ -2,6 +2,21 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 Ideas from reviewing another Claude chat assistant
+
+A review of a web-based Claude assistant (a tool loop over an MCP server, with
+approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code.
+
+- **Icons come from Material Symbols by name, through one manifest and one registry
+  (IC-01..IC-07).** Why: the drawables were copied or drawn by hand one at a time
+  (the Food log plate is hand-drawn), so nothing kept them in one style or checked that a
+  kind always used the same glyph. Naming icons in data, with fixed glyphs per food kind
+  and per status, keeps them consistent and makes a new icon a one-line change.
+  Alternatives: bundling the Material Symbols variable font and drawing glyphs by
+  ligature (rejected: several MB for a few dozen icons, and the preview sprite reads
+  drawables); keep hand-made drawables (rejected: the drift this fixes). The plate stays
+  as the one listed exception until a symbol replaces it.
+
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
 - **Grafana is the one place to watch Ahaarly (OB-L10..OB-L12).** Why: alerts must run
