@@ -97,4 +97,14 @@ class NutritionMappingTest {
             assertEquals(meal, NutritionRecordMapper.mealOf(NutritionRecordMapper.mealType(meal)))
         }
     }
+
+    @Test fun `HC-06 the same entry keeps one client record id and a higher version replaces it`() {
+        val first = NutritionRecordMapper.toRecord(item())
+        val again = NutritionRecordMapper.toRecord(item())
+        val edited = NutritionRecordMapper.toRecord(item().copy(hcVersion = 4))
+        assertEquals(first.metadata.clientRecordId, again.metadata.clientRecordId)
+        assertEquals(first.metadata.clientRecordVersion, again.metadata.clientRecordVersion)
+        assertEquals(first.metadata.clientRecordId, edited.metadata.clientRecordId)
+        assertTrue(edited.metadata.clientRecordVersion > first.metadata.clientRecordVersion)
+    }
 }

@@ -5,6 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.piyushdoorwar.ahaarly.core.model.MyFood
 
 class BarcodeTest {
     @Test fun `BC-02 validates retail lengths and preserves canonical leading zeroes`() {
@@ -46,5 +47,12 @@ class BarcodeTest {
         assertEquals(1.2, scaled.getValue("fiber_g"), 0.001)
         assertEquals(80.0, scaled.getValue("sodium"), 0.001)
         assertTrue(product.copy(product = facts.copy(basis = null)).asFood().nutrients.isEmpty())
+    }
+
+    @Test fun `BC-03 a typed code matches a saved food stored under its canonical barcode`() {
+        val saved = MyFood(name = "Invented biscuits", barcode = canonicalBarcode("012345678905"))
+        assertEquals(saved.barcode, canonicalBarcode("0012345678905"))
+        assertEquals(saved.barcode, canonicalBarcode("00012345678905"))
+        assertTrue("Barcode" in MyFood(name = "Invented biscuits", barcode = "012345678905").issues())
     }
 }

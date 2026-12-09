@@ -116,4 +116,75 @@ class SkillContractTest {
         val stop = Json.parseToJsonElement(SkillLimits.errorResult(listOf("x"), stop = true)).jsonObject
         assertTrue(stop["next"]!!.jsonPrimitive.content.startsWith("Do not call this tool again"))
     }
+
+    private fun properties(name: String): JsonObject =
+        schema(name).getValue("input_schema").jsonObject.getValue("properties").jsonObject
+
+    private fun types(property: JsonElement): List<String> = when (val type = property.jsonObject["type"]) {
+        is JsonArray -> type.map { it.jsonPrimitive.content }
+        null -> emptyList()
+        else -> listOf(type.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `SK-01 strict tools leave a field optional only where its absence has one meaning`() {
+        val optional = mutableListOf<String>()
+        fun walk(tool: String, node: JsonObject, path: String) {
+            val required = (node["required"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty().toSet()
+            (node["properties"] as? JsonObject)?.forEach { (key, value) ->
+                if (key !in required) optional += "$tool:$path$key"
+                walk(tool, value.jsonObject, "$path$key.")
+            }
+            (node["items"] as? JsonObject)?.let { walk(tool, it, "$path[].") }
+        }
+        listOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, RequestPlan.MY_FOOD_TOOL, ChoiceQuestion.TOOL)
+            .forEach { walk(it, schema(it).getValue("input_schema").jsonObject, "") }
+        // Each one: absent means "not linked", "the chat's day", "no time given", or "not this action type".
+        assertEquals(setOf(
+            "propose_food_entries:drinks.[].my_bottle_fraction", "propose_food_entries:drinks.[].food_item_index",
+            "propose_food_entries:drinks.[].existing_food_id", "propose_food_entries:drinks.[].food_date",
+            "propose_food_entries:drinks.[].consumed_at_local",
+            "request_app_action:date", "request_app_action:entry_id", "request_app_action:message_id",
+            "request_app_action:query", "request_app_action:screen",
+        ), optional.toSet())
+    }
+
+    @Test
+    fun `SK-15 draft_my_food requires nullable macros and a packaged flag`() {
+        val input = schema(RequestPlan.MY_FOOD_TOOL).getValue("input_schema").jsonObject
+        val required = input.getValue("required").jsonArray.map { it.jsonPrimitive.content }.toSet()
+        val fields = properties(RequestPlan.MY_FOOD_TOOL)
+        listOf("kcal", "protein_g", "carbs_g", "fat_g").forEach {
+            assertTrue(it in required)
+            assertEquals(listOf("number", "null"), types(fields.getValue(it)))
+        }
+        assertTrue("packaged" in required)
+        assertEquals(listOf("boolean"), types(fields.getValue("packaged")))
+        mapOf("name" to "string", "portion" to "number", "unit" to "string").forEach { (field, type) ->
+            assertTrue(field in required)
+            assertEquals(listOf(type), types(fields.getValue(field)))
+        }
+    }
+
+    @Test
+    fun `SK-21 open_screen offers exactly the listed screens`() {
+        val screen = properties(RequestPlan.APP_ACTION_TOOL).getValue("screen").jsonObject
+        assertEquals(listOf("dashboard", "food_log", "my_foods", "barcode_scanner", "drinks", "settings", "profile"),
+            screen.getValue("enum").jsonArray.map { it.jsonPrimitive.content })
+        val action = Json.decodeFromString<RequestedAction>("""{"type":"open_screen","screen":"drinks","date":"2026-12-07"}""")
+        assertEquals("drinks", action.screen)
+        assertEquals("2026-12-07", action.date)
+    }
+
+    @Test
+    fun `SK-40 ask_choice requires a question, multi and two to six labelled options`() {
+        val input = schema(ChoiceQuestion.TOOL).getValue("input_schema").jsonObject
+        assertEquals(setOf("question", "multi", "options"), input.getValue("required").jsonArray.map { it.jsonPrimitive.content }.toSet())
+        val fields = properties(ChoiceQuestion.TOOL)
+        assertEquals(listOf("string"), types(fields.getValue("question")))
+        assertEquals(listOf("boolean"), types(fields.getValue("multi")))
+        val option = fields.getValue("options").jsonObject.getValue("items").jsonObject
+        assertEquals(setOf("label", "value"), option.getValue("required").jsonArray.map { it.jsonPrimitive.content }.toSet())
+        assertEquals("true", schema(ChoiceQuestion.TOOL).getValue("strict").jsonPrimitive.content)
+    }
 }

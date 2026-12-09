@@ -18,6 +18,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import com.piyushdoorwar.ahaarly.core.model.MyFood
 
 class BackupCodecTest {
     @get:Rule val temporary = TemporaryFolder()
@@ -141,4 +142,13 @@ class BackupCodecTest {
         settings = BackupPreferences(model = "chat-model", summaryModel = "summary-model", photoDays = 90),
         images = emptyMap(),
     )
+
+    @Test fun `BK-20 BK-21 a saved food missing a required value is kept and marked for review`() {
+        val old = StoredFood("old", """{"name":"Invented chikki","portion":1,"unit":"piece",
+            "nutrients":{"kcal":120,"carbs_g":15,"fat_g":6}}""", 3)
+        val restored = BackupCodec.read(encode(snapshot().copy(foods = listOf(old))).inputStream(), temporary.newFolder())
+        val food = Json.decodeFromString<MyFood>(restored.foods.single().data)
+        assertEquals("Invented chikki", food.name)
+        assertEquals(listOf("Protein"), food.issues())
+    }
 }
