@@ -72,6 +72,21 @@ against my own targets today and how those same measures changed over the past s
   connected data in the detail pages. On overview cards, show source status when action
   is available or a changing condition needs explaining. Dashboard calculations work
   on the device without a Claude key. [Android step tracking](https://developer.android.com/health-and-fitness/health-connect/features/steps) · [Health Connect aggregation](https://developer.android.com/health-and-fitness/health-connect/aggregate-data)
+- DH-07a **No connection flash on open.** "Not checked yet" is its own state, never shown
+  as disconnected. Until the app knows a source's state (saved setting read, Health Connect
+  availability and granted permissions checked), its card shows no **Connect**, permission,
+  unavailable or error message. Local totals render at once. Each Health Connect figure
+  holds its final size with a neutral placeholder of the same height until it has a value
+  or a settled state, so nothing above or below it moves (no layout shift). Only a settled
+  state (DH-07: disabled, permission removed, unavailable, empty, read error) may show an
+  action. *(Observed: on first open the cards briefly show **Connect**, then it disappears
+  once the check returns.)*
+- DH-07b The connection check does not wait for the dashboard. The app checks availability
+  and granted permissions at app start and on return to the foreground, off the main
+  thread, and keeps the last result in memory; the dashboard starts from it and refreshes
+  in the background. A change found by the refresh (for example a permission revoked in
+  Health Connect) updates only that card's message, in place. *(test: a dashboard state
+  built before the check finishes contains no Connect action)*
 - DH-08 Keep all four optional targets editable in **Profile** and link to them from the
   dashboard. Keep the user's existing calorie and protein targets and their validation. Accept
   positive whole numbers for fluids and steps. Let the user clear any target. The targets for
@@ -148,6 +163,11 @@ against my own targets today and how those same measures changed over the past s
   today's totals, then select a previous day in Last 7 days and open that day's Food log or
   drinks. Navigate back and check the chat and draft are still there. Check that large text and
   TalkBack expose the date, value, target and missing-data state for each chart point.
+- For DH-07a and DH-07b, cold-start the app with all three sources connected and open the
+  Dashboard at once: no **Connect** or permission message appears at any point and no card
+  jumps. Repeat with one source disconnected: its **Connect** appears in place without
+  moving the cards around it. Revoke a permission in Health Connect, return to the app, and
+  check only that card's message changes.
 - For DH-04 to DH-06 *(test)*, log 500 mL water and 200 mL black coffee at 03:59, another drink at
   04:00, and a zero-calorie food entry. Verify day assignment and distinguish a measured zero,
   an empty day, a partial day, pending deletion, and a local save awaiting sync. Verify the

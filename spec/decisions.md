@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 Dashboard never flashes Connect while it is still checking (DH-07a, DH-07b)
+
+- **"Not checked yet" is a separate state from "not connected", and the check starts at
+  app start rather than when the dashboard opens.** Why: on first open the cards showed
+  **Connect** and then removed it once the permission check returned, which shifts the
+  layout and looks like the app forgot the connection. Alternatives: a full-screen
+  loading spinner (rejected: hides local totals that are ready at once), or a fixed delay
+  before showing actions (rejected: still flashes on a slow check and delays a real
+  **Connect**).
+
 ## 2026-12-09 Food log opens from the chat header (FL-01..FL-11)
 
 - **Move the Food log from the chat menu to a header icon beside My Foods, opening on
