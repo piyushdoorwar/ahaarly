@@ -9,7 +9,7 @@ Status: Approved (manual JSON export/import `BK-01`..`BK-08` is Built; Google Dr
 ```json
 {
   "format": "ahaarly-backup",
-  "version": 2,
+  "version": 3,
   "exported_at": "2026-12-06T13:05:00+05:30",
   "app_version": "0.1.0",
   "food_entries": [],
@@ -37,6 +37,8 @@ Status: Approved (manual JSON export/import `BK-01`..`BK-08` is Built; Google Dr
   photo is stored under `images` as `profile/photo.jpg`. Version 2 also includes local drink
   entries, target history, and the saved bottle capacity (DH-15). A version 1 backup restores
   without drink entries or a saved bottle, using DH-09 for existing Profile targets.
+  Version 3 retains chat edit snapshots and proposal resolutions (SK-54 to SK-58). Older
+  apps refuse these backups so they cannot restore an edit as a proposal to add another entry.
 - BK-05 Import opens a file through the system picker, validates `format` and `version`,
   shows counts ("212 entries, 48 days, 15 my foods"), and asks to **replace** all local data.
   Stage and validate attachments before confirmation. Replace the Room rows in one
