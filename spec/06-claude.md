@@ -202,11 +202,10 @@ phone. No proxy.
   fast-model classifier then. Token cost per message is open in
   [open-questions](open-questions.md) TC-Q1..TC-Q5 (usage shows mostly cache writes).
 
-## Summary calls (spec 08)
+## Summary calls
 
-- CL-14 Day and profile summaries are separate, non-streaming calls with no tools and a
-  plain-text answer, using the fast tier (MR-02) at effort
-  `low`.
+- ~~CL-14~~ Removed: day and profile summaries were dropped and never built
+  ([08](08-memory.md)).
 
 ## Logging
 

@@ -4,7 +4,7 @@ Status: Built
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
-These requirements govern My Foods when they overlap [08 Memory](08-memory.md) and
+These requirements govern My Foods when they overlap the folded [08 Memory](08-memory.md) and
 [07 Confirmation](07-confirmation.md).
 
 ## Open My Foods

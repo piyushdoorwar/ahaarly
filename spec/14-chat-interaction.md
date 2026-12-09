@@ -6,7 +6,7 @@ These requirements apply to the food-logging chat and the temporary My Foods cha
 unless a requirement names one of them. They govern chat behavior when they overlap
 [02 Data model](02-data-model.md), [05 Day chat](05-day-chat.md),
 [06 Claude integration](06-claude.md), [07 Confirmation](07-confirmation.md),
-[08 Memory](08-memory.md), and [09 Backup](09-backup.md).
+and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 and 15.)
 
 ## Conversations and dates
 

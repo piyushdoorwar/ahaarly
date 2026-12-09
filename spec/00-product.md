@@ -36,7 +36,7 @@ same code; the Play build drops the in-app updater (UP-09).
 | P-03 | Date picker; one chat thread per date; text and photos | 05 |
 | P-04 | Claude returns structured food proposals through tool use | 06 |
 | P-05 | Editable confirmation card; Confirm writes to Health Connect | 07 |
-| P-06 | Memory: day messages, my foods, day summaries, profile summary | 08 |
+| P-06 | Memory: the bounded chat context, My Foods, and lookups for history and About me | 13, 14, 15 |
 | P-07 | Full backup export/import as JSON | 09 |
 | P-08 | Per-call usage log | 10 |
 | P-09 | Signed release APK and AAB built by GitHub Actions on tag push | 11 |
@@ -108,8 +108,8 @@ passing.
   before anything is written. Micronutrient estimates are especially rough, so Claude leaves
   them out unless it has a real basis (CL-05b).
 - **R-04 Aggressive battery management (HyperOS).** Xiaomi's OS can delay or kill
-  background work. Summaries therefore also catch up on app start (MM-06); nothing that
-  matters (Health Connect writes) runs in the background.
+  background work, so nothing that matters (Health Connect writes) runs in the
+  background.
 - **R-05 Play review.** Health Connect permissions each need a justification, AI features
   fall under Play's AI-generated content policy, and reviewers must get past Google sign-in
   and see the AI work without their own key (PL-Q3, PL-Q6, PL-Q7). A rejection delays M9
@@ -125,7 +125,4 @@ passing.
 - **Entry**: one food item in the user's log (`food_entry`), proposed then confirmed then
   synced.
 - **My food**: an exact item the user eats repeatedly, with known serving and macros.
-- **Day summary**: a short note describing one day's eating, written by Claude.
-- **Profile summary**: compact prose about the user's habits and preferences, built from
-  day summaries.
 - **Shared catalog**: Ahaarly's own reviewed packaged products, keyed by barcode (27).

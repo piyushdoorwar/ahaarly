@@ -6,8 +6,9 @@ Claude gets data when it asks for it, instead of in every request. The same mech
 lets it read my body and activity data from Health Connect, so it can answer questions
 such as "what should I eat tomorrow?" with my log, goals, and activity in view.
 
-These requirements would govern the saved-food context in
-[13 My Foods](13-my-foods.md#use-a-food-in-chat) and [08 Memory](08-memory.md) MM-03.
+These requirements govern the saved-food context in
+[13 My Foods](13-my-foods.md#use-a-food-in-chat). They replace the old memory spec
+([08](08-memory.md), folded).
 
 ## Why lookups, and where they do not pay
 
