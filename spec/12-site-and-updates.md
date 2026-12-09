@@ -121,10 +121,11 @@ newer versions and can update itself.
   chat banner dismissed. Check that **Update** still works from the banner, and verify
   recovery after a cancelled install and the first-use permission flow.
 
-- UP-10 The API's optional `Android:MinSupportedVersion` setting provides both
-  `latest.json`'s `min_supported` and the minimum for sign-in, account refresh, profile
-  sync, and catalog requests. Set it only after a compatible APK is available. Without
-  a minimum, existing clients continue as before. When configured, Android sends its
+- UP-10 The release workflow publishes the optional `AHAARLY_MIN_SUPPORTED_VERSION`
+  repository variable as `latest.json`'s `min_supported`. The minimum must be a release
+  version no higher than the APK shipped with that manifest. The API reads the active
+  manifest to apply the same minimum to sign-in, account refresh, profile sync, and
+  catalog requests. Without a minimum, existing clients continue as before. Android sends its
   release version in `X-Ahaarly-Version`; older release versions and clients without
   a header receive `426 Upgrade Required` with `error: "update_required"` and
   `min_supported`. Local `-dev` builds send their build version and can use the API
