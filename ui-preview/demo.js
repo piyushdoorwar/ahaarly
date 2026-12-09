@@ -139,6 +139,13 @@ const PreviewDemo = (() => {
     return result;
   }
 
+  const editableFields = ["name", "amount", "unit", "date", "time", "meal", ...nutrients.map(([key]) => key)];
+  const logChanges = (before, after) => editableFields.filter(key => before[key] !== after[key]);
+  const changedLogTarget = (food, rows) => {
+    const current = rows.find(row => row.id === food.before?.id);
+    return food.before && (!current || (current.version || 0) !== (food.before.version || 0) || logChanges(food.before, current).length);
+  };
+
   function packagedAmount(food) {
     const size = /^([0-9]+(?:\.[0-9]+)?)\s*(g|kg|ml|l)$/i.exec(food.size?.trim() || "");
     if (size) {
@@ -160,7 +167,7 @@ const PreviewDemo = (() => {
   const validDrink = input => isPositive(input) && amount(input) <= 100000;
   const loggedTime = input => /^([01]\d|2[0-3]):[0-5]\d$/.test(input || "");
 
-  function responseTo(text, photos, chat, state) {
+  function responseTo(text, photos, chat, state, targetId) {
     const input = text.toLowerCase();
     const defaultDate = chat.date || today;
     const explicitDate = input.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
@@ -188,6 +195,29 @@ const PreviewDemo = (() => {
       if (!targets.length) return { text: "I couldn't find a logged food to match that request." };
       const removing = /^(remove|delete)/.test(input);
       return { action: { type: removing ? "remove" : "save", title: removing ? "Remove a food entry" : "Save to My Foods", targets: targets.map(f => f.id) } };
+    }
+    if (/^(actually|make|change|edit|correct|move)\b/.test(input) || /\bwas yesterday\b/.test(input)) {
+      const stillOpen = message => message.proposal && !message.proposal.resolution &&
+        !message.proposal.foods.some(food => changedLogTarget(food, state.foodLog));
+      const open = chat.messages.findLast(stillOpen) || (stillOpen(chat) && chat);
+      const lastSaved = chat.messages.findLast(message => message.saved && typeof message.saved === "object")?.saved;
+      const named = logged.filter(row => input.includes(row.name.toLowerCase()));
+      const recent = state.foodLog.filter(row => lastSaved?.foods?.includes(row.id) || lastSaved?.edits?.some(edit => edit.id === row.id));
+      const candidates = targetId ? state.foodLog.filter(row => row.id === targetId) : named.length ? named : recent.length ? recent : logged;
+      const quantity = input.replace(/\d{4}-\d{2}-\d{2}|\d\d:\d\d/g, "").match(/\b(\d+(?:\.\d+)?|one|two|three|half)\b/)?.[1];
+      const target = open ? open.proposal.foods.find(f => input.includes(f.name.toLowerCase())) || open.proposal.foods[0] : candidates[0];
+      if (!target) return { text: "Which logged food would you like to change?" };
+      if (!open && candidates.length > 1) return { choice: { question: "Which entry do you want to edit?", multi: false,
+        options: candidates.map(f => ({ label: f.name + " · " + portion(f) + " · " + f.date, value: String(f.id) })), correction: input } };
+      const amount = quantity === "half" ? Number(target.amount) / 2 : ({ one: 1, two: 2, three: 3 }[quantity] || Number(quantity));
+      const patch = isPositive(amount) ? scaleFood(target, amount, target.unit) : { ...target };
+      if (explicitDate || /\b(today|yesterday)\b/.test(input)) patch.date = date;
+      if (/\d\d:\d\d/.test(input)) patch.time = time;
+      const namedMeal = meals.find(name => input.includes(name.toLowerCase()));
+      if (namedMeal) patch.meal = namedMeal;
+      if (!logChanges(target, patch).length) return { text: "What would you like to change about " + target.name + "?" };
+      if (open) return { proposal: { ...open.proposal, foods: open.proposal.foods.map(f => f === target ? patch : f) }, supersedes: open };
+      return { proposal: { foods: [{ ...patch, before: { ...target } }], drinks: [] } };
     }
     if (/^(what|show|how|tell|suggest|recommend|compare|can you|plan)/.test(input) && !/\b(log|had|ate|drank)\b/.test(input)) {
       return { text: /protein|calor|total|today/.test(input)
@@ -229,7 +259,8 @@ const PreviewDemo = (() => {
   }
 
   return { value, amount, isPositive, validDrink, loggedTime, validDate, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
-    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount };
+    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount,
+    logChanges, changedLogTarget };
 })();
 
 if (typeof module === "object") module.exports = PreviewDemo;

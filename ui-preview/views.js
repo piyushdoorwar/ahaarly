@@ -138,13 +138,34 @@ const Ahaarly = (() => {
     auth: "Key rejected. Check your Anthropic API key in Settings.",
     missing_key: "Add an Anthropic API key in Settings, then retry."
   };
-  const estimate = (proposal, index, busy) => card(
-    t("Nutrition estimate", "title"),
-    proposal.foods.map((f, i) => node("proposal", { food: f, action: busy ? null : open("editItem", { proposal: true, index: i, message: index }) })),
-    proposal.drinks.map((d, i) => link(d.name, number(d.amount) + " mL · " + d.date, busy ? null : open("editDrink", { proposal: true, index: i, message: index }))),
-    row("between", t("Total", "title"), t(number(sum(proposal.foods, "kcal")) + " kcal", "title")),
-    row("", button("Review and save", busy ? null : open("review", { source: "chat", message: index })), button("Discard", busy ? null : ["discardProposal", index], "text"))
-  );
+  const previousDetails = f => {
+    if (!f.before) return "";
+    const changed = D.logChanges(f.before, f);
+    const description = [changed.includes("name") && f.before.name,
+      changed.some(key => key === "amount" || key === "unit") && portion(f.before),
+      ...nutrients.filter(([key]) => changed.includes(key)).map(([key, label, unit]) => f.before[key] == null ? label + " unreported" : number(f.before[key]) + " " + unit + (key === "kcal" ? "" : " " + label.toLowerCase())),
+      changed.includes("meal") && f.before.meal, changed.includes("date") && dateLabel(f.before.date), changed.includes("time") && f.before.time];
+    return description.filter(Boolean).join(", ");
+  };
+  function estimate(proposal, index, busy, s) {
+    const edits = proposal.foods.filter(f => f.before).length;
+    const adds = proposal.foods.length - edits + proposal.drinks.length;
+    const stale = proposal.foods.some(food => D.changedLogTarget(food, s.foodLog));
+    const readonly = proposal.resolution === "superseded";
+    return card(
+      edits ? node("structured", { className: "row editing-strip" }, [node("inlineIcon", { name: "edit" }),
+        t(adds ? "Editing " + edits + (edits === 1 ? " entry" : " entries") + ", adding " + adds
+          : "Editing " + edits + " logged " + (edits === 1 ? "entry" : "entries"), "title")]) : t("Nutrition estimate", "title"),
+      proposal.foods.map((f, i) => node("proposal", { food: f, was: previousDetails(f), action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) })),
+      proposal.drinks.map((d, i) => link(d.name, number(d.amount) + " mL · " + d.date, busy || stale || readonly ? null : open("editDrink", { proposal: true, index: i, message: index }))),
+      row("between", t("Total", "title"), t(number(sum(proposal.foods, "kcal")) + " kcal", "title")),
+      readonly ? t("Replaced by the proposal below", "label", "muted") : [
+        stale && t("This entry changed since Claude proposed this", "label", "warning"),
+        row("", button(edits ? "Review changes" : "Review and save", busy || stale ? null : open("review", { source: "chat", message: index })),
+          button("Discard", busy || stale ? null : ["discardProposal", index], "text"))
+      ]
+    );
+  }
   function savedSummary(saved, s) {
     if (!saved) return null;
     if (typeof saved === "string") return t(saved, "label");
@@ -152,6 +173,8 @@ const Ahaarly = (() => {
     const drinks = s.drinks.filter(drink => saved.drinks.includes(drink.id));
     const synced = foods.every(food => food.synced);
     return col(
+      saved.edits?.length > 0 && [t("Updated " + saved.edits.length + (saved.edits.length === 1 ? " entry" : " entries"), "label"),
+        saved.edits.map(edit => t(edit.name + ": " + number(edit.previousKcal) + " → " + number(edit.kcal) + " kcal", "label", "muted"))],
       foods.length > 0 && [
         row("", synced && node("inlineIcon", { name: "check" }), t("Logged " + foods.length + (foods.length === 1 ? " item, " : " items, ") + number(sum(foods, "kcal")) + " kcal", "label")),
         t(foods.find(food => food.syncError)?.syncError || (synced ? "Synced to Health Connect" : "Waiting to sync"), "label", synced ? "muted" : "warning"),
@@ -189,7 +212,7 @@ const Ahaarly = (() => {
         row("", button("Retry", busy ? null : ["retryReply", index, editor], "text"),
           button("Discard", busy ? null : ["discardReply", index, editor], "text"),
           ["auth", "missing_key"].includes(m.failure) && button("Open Settings", busy ? null : go("ai"), "text"))),
-      m.proposal && estimate(m.proposal, index, busy),
+      m.proposal && estimate(m.proposal, index, busy, s),
       m.opened && card(t("Opened " + m.opened.label, "title"), button("Open again", ["openScreen", index], "text")),
       m.choice && choiceCard(m.choice, index, busy, editor),
       savedSummary(m.saved, s),
@@ -366,7 +389,7 @@ const Ahaarly = (() => {
         return screen("Ahaarly", [
           current.messages.length ? [
             current.messages.map((m, i) => chatTurn(m, i, current.messages[i - 1]?.date, s, busy, false, ui.busy?.message)),
-            current.proposal && estimate(current.proposal, null, busy), savedSummary(current.saved, s)
+            current.proposal && estimate(current.proposal, null, busy, s), savedSummary(current.saved, s)
           ] : center(mark(), t("What did you eat?", "headline"), t(current.date === today ? "New day, new chat. Tell me what you ate." : "Describe a meal or add a photo.", "bodyLarge", "muted"),
             !sx.key && button("Set up API key", go("ai"), "text")),
           chatStatus(busy, ui.error)
@@ -663,13 +686,16 @@ const Ahaarly = (() => {
         const review = data.source === "chat" ? proposal : ui.review;
         const foods = review?.foods || [];
         const drinks = review?.drinks || [];
-        return modal(foods.length ? (drinks.length ? "Review and save" : "Save to Health Connect") : "Review drinks", [
+        const editing = foods.some(f => f.before);
+        return modal(editing ? "Review changes" : foods.length ? (drinks.length ? "Review and save" : "Save to Health Connect") : "Review drinks", [
+          editing && foods.map(f => f.before ? t(f.name + " · Was: " + previousDetails(f) + " → " + portion(f) + " · " + number(f.kcal) + " kcal", "label") : t("Add " + f.name, "label")),
           foods.length > 0 && t("Tap an item to edit it. Scroll across to see all nutrients.", "bodyMedium", "muted"),
           foods.length > 0 && node("review", { foods, source: data.source, message: data.message }),
           drinks.length > 0 && section(s.settings.syncDrinks ? "Drinks · Sync to Health Connect" : "Drinks · Save to Ahaarly",
             drinks.map((d, index) => link(d.name, number(d.amount) + " mL · " + d.time, open("editDrink", { proposal: true, index, message: data.message })))),
           review?.saveFood && foodChanges(s.foods, review.saveFood),
-          button("Save", foods.length || drinks.length ? ["saveReview", data.source, data.message] : null, "primary", true), button("Back", ["close"], "text")], "sheet");
+          button("Save", (foods.length || drinks.length) && !foods.some(f => D.changedLogTarget(f, s.foodLog))
+            ? ["saveReview", data.source, data.message] : null, "primary", true), button("Back", ["close"], "text")], "sheet");
       }
       case "editItem": {
         const source = data.manual || (data.proposal ? proposal?.foods[data.index] : data.review ? ui.review?.foods[data.index] : s.foodLog.find(f => f.id === data.id));

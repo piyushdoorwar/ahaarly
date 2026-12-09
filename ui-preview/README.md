@@ -11,6 +11,9 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
 **Use demo key** to try sending messages.
 
 - Send `I had two rotis and a bowl of dal for lunch`, then edit a portion and save the estimate.
+- Log `I had 2 rotis for lunch` and save it, then send `Actually it was 3`. Review the
+  changes and save to update that entry. Try `Make it half` with an unsaved estimate to
+  replace the open card.
 - Send `I drank 350 mL water`, then open Dashboard and view Drinks.
 - Select **Health Connect checking**, then open Dashboard. Check that local totals appear
   immediately and the Connect controls settle in place for disconnected sources.

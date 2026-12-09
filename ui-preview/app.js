@@ -320,6 +320,7 @@ function block(d) {
       add(el("div", "row between"), [el("strong", "bodyMedium", d.food.name), el("strong", "bodyMedium", V.number(d.food.kcal) + " kcal")]),
       el("p", "t label muted", V.portion(d.food) + " · " + d.food.meal),
       el("p", "t label muted", V.macros(d.food)),
+      d.was && el("p", "t label muted", "Edit · Was: " + d.was),
       d.food.low && el("span", "label warning", "Check this")
     ]);
     case "metrics": return add(el("div", "metrics"), d.items.map(([label, value]) => add(el("div", "metric"), [el("span", "label muted", label), el("strong", "", String(value))])));
@@ -425,7 +426,10 @@ function reviewTable(d) {
   const header = add(el("tr"), ["Item / time / meal", ...columns.map(([, name, unit]) => name + " (" + unit + ")")].map(label => el("th", "", label)));
   const rows = d.foods.map((f, index) => add(el("tr"), [
     add(el("td"), [act("", "Edit " + f.name, ["open", "editItem", { index, proposal: d.source === "chat", review: d.source !== "chat", message: d.message }], [f.name]), el("div", "muted", f.date + " · " + f.time + " · " + f.meal)]),
-    columns.map(([key]) => el("td", "", f[key] == null ? "—" : V.number(f[key])))
+    columns.map(([key]) => {
+      const after = f[key] == null ? "—" : V.number(f[key]);
+      return el("td", "", f.before && f.before[key] !== f[key] ? (f.before[key] == null ? "—" : V.number(f.before[key])) + " → " + after : after);
+    })
   ]));
   const total = add(el("tr"), [el("th", "", "Total"), columns.map(([key]) => el("td", "", V.number(V.sum(d.foods, key))))]);
   return add(el("div", "table"), [add(el("table"), [add(el("thead"), [header]), add(el("tbody"), [rows, total])])]);
@@ -680,7 +684,11 @@ function reply(chat, message) {
       message.failure = "network";
       return;
     }
-    const result = responseTo(message.text, message.photos || (message.photo ? [message.photo] : []), chat, state);
+    const result = responseTo(message.correction || message.text, message.photos || (message.photo ? [message.photo] : []), chat, state, message.targetId);
+    if (result.supersedes) {
+      result.supersedes.proposal.resolution = "superseded";
+      delete result.supersedes;
+    }
     finishReply(chat.messages, message, result);
     addUsage("Chat", hasPhotos);
     if (result.opened) result.opened.page === "scanner" ? open("scanner", { origin: "day" })
@@ -739,6 +747,7 @@ function send(answer) {
   }
   ui.error = "";
   const message = { role: "user", text, photos, date: V.today, unanswered: true };
+  if (answer?.choice.correction) Object.assign(message, { correction: answer.choice.correction, targetId: Number(answer.values[0]) });
   if (!answer) {
     ui.composer = "";
     ui.photos = [];
@@ -787,11 +796,18 @@ function saveReview(source, index) {
   }
   const online = ui.mode !== "offline";
   const writesNutrition = state.settings.nutrition && !ui.busy;
-  const saved = { foods: [], drinks: [] };
+  if (pending.resolution || pending.foods.some(food => V.changedLogTarget(food, state.foodLog))) { close(true); return; }
+  const saved = { foods: [], drinks: [], edits: [] };
   for (const food of pending.foods) {
-    const item = { ...food, synced: false, syncError: "Health Connect permission not granted" };
+    const { before, ...values } = food;
+    const item = { ...values, version: (values.version || 0) + 1, synced: false, syncError: "Health Connect permission not granted" };
     upsert(state.foodLog, item);
-    saved.foods.push(item.id);
+    if (before) {
+      saved.edits.push({ id: item.id, name: item.name, kcal: item.kcal, previousKcal: before.kcal });
+      const drink = state.drinks.find(row => row.foodEntryId === item.id);
+      if (drink) Object.assign(drink, { date: item.date, time: item.time,
+        amount: item.unit.toLowerCase() === "ml" && item.amount !== before.amount ? item.amount : drink.amount });
+    } else saved.foods.push(item.id);
   }
   for (const drink of pending.drinks) {
     const item = { ...drink, synced: state.settings.syncDrinks && online };
@@ -801,7 +817,8 @@ function saveReview(source, index) {
     saved.drinks.push(item.id);
   }
   if (pending.saveFood) saveProduct(pending.saveFood);
-  const count = saved.foods.length + saved.drinks.length;
+  const written = [...saved.foods, ...saved.edits.map(edit => edit.id)];
+  const count = written.length + saved.drinks.length;
   if (source === "chat") {
     message.saved = saved;
     delete message.proposal;
@@ -821,7 +838,7 @@ function saveReview(source, index) {
   }
   ui.review = null;
   close(true);
-  if (writesNutrition && saved.foods.length) syncLog(saved.foods);
+  if (writesNutrition && written.length) syncLog(written);
   notify(count === 1 ? "Entry saved" : count + " entries saved");
 }
 function syncLog(ids) {

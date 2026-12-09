@@ -127,6 +127,7 @@
 .dashboard-period { padding: 0 20px 8px; }
 .fixed-date { padding-inline: 16px; }
 .log-entry { display: flex; align-items: flex-start; }
+.editing-strip { padding: 8px; border-radius: 8px; background: var(--primaryTint); color: var(--accent); }
 .log-entry-content { flex: 1; align-items: stretch; min-height: 48px; padding: 4px 0; border: 0; background: transparent; text-align: start; }
 .app-header.chat h1 { min-width: 0; }
 .app-header.chat small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
