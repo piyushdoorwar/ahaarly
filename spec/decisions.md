@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 Fix a missing serving equivalent from chat (SK-25)
+
+- Offer the editor from a review or from Claude's follow-up if the conversion failure
+  left no review to open. Saving the equivalent changes future estimates and preserves
+  the values already proposed or logged.
+
 ## 2026-12-09 Report proposal resolution after a pending result was sent (CL-08, SK-57, SK-58)
 
 - A correction may supersede a proposal after the correction request already sent its

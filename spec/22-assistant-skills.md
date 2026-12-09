@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Built
+Status: Approved (SK-25 editor shortcut and SK-26 ambiguous saved-food validation to build)
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -107,7 +107,13 @@ section, validator, and tests.
   equivalent (`my_food_id: 200 g cannot be converted; saved per 1 cup, no weight known`).
   Claude then asks for the amount in a convertible unit, or, if the user prefers, logs the
   item as a fresh estimate without `my_food_id`. After such a case the review offers
-  **Add a weight to the saved food**, which opens the My Foods editor. *(test)*
+  **Add a weight to the saved food** or **Add a volume to the saved food**, depending on
+  the requested unit. If Claude asks for a different amount before a review exists,
+  show the shortcut under its reply. The My Foods editor opens to the equivalent for
+  that reference portion. Saving updates the same saved food for future estimates and
+  returns to the open chat or review. Any existing estimate still requires review before
+  being logged. Show the shortcut only while the saved food still needs that equivalent.
+  *(test)*
 - SK-26 Choosing between saved foods. Claude picks a saved food by its ID from the cached
   list or a `search_my_foods` result; the app does not guess from keywords in the user's
   messages. When several saved foods share a name and the conversation does not identify
