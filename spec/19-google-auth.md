@@ -112,4 +112,21 @@ Status: Deferred for the sideload release. Required before publishing on Google 
   its server-stored profile and session data, and sends a confirmation to the
   verified account email. The request records when review and deletion happened.
   Set the retention and cleanup rules for request records before implementation.
-  Automated review and deletion can follow later.
+  Automated review and deletion can follow later. Deleting an account also removes its
+  ID from any pending catalog drafts (SC-10).
+- GA-L4 **Web deletion page (PL-Q4).** `https://ahaarly.piyushdoorwar.com/delete-account`
+  lets someone request deletion without the app, for Play's data deletion URL. The page
+  uses the site's design and explains what is deleted (the Ahaarly account, its
+  server-stored profile, and sessions) and what is not (data on the phone, backups in
+  the user's Drive, which they can delete there, and product data already shared to the
+  catalog, which carries no account ID once reviewed, SC-10). It offers **Sign in with
+  Google** (Google Identity Services with the same Web Client ID as GA-01), then
+  **Request deletion** with a confirmation step. *(test)*
+- GA-L5 The page sends the Google ID token once to
+  `POST /api/v1/account/deletion-request`, which verifies it exactly as GA-01 and creates
+  no session or cookie. A known account gets the same pending request, suspension and
+  session revocation as GA-L2, and the page shows the reference. A retry for an open
+  request shows the existing reference. A Google account with no Ahaarly account gets
+  "There is no Ahaarly account for this Google account" and nothing is created. The
+  endpoint is rate-limited per IP (`429`) and never logs tokens or bodies. The site's
+  privacy page and the in-app privacy page link to this page. *(test)*

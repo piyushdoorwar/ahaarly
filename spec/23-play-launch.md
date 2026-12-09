@@ -15,6 +15,7 @@ and are listed here.
 |---|---|
 | PL-Q1 Public app, Play in scope | [00 Product](00-product.md): P-18, milestones M8 to M11 |
 | PL-Q2 First run without an API key | [04 Settings](04-settings.md) ST-16..ST-20; [14 Logging without AI](14-chat-interaction.md#logging-without-ai) QE-01..QE-07 |
+| PL-Q4 Web link for account deletion | [19 Google sign-in](19-google-auth.md) GA-L4, GA-L5; the URL goes in Play Console's data deletion field |
 
 ## Review access (PL-Q3)
 

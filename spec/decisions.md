@@ -4,6 +4,10 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Account deletion on the web uses Google sign-in (GA-L4, GA-L5, PL-Q4).** Why: it
+  proves the requester owns the account with the check the backend already has, and feeds
+  the same review queue as the app. The endpoint takes the ID token once and creates no
+  session. Alternative: email instructions, simpler but every request is manual.
 - **Play reviewers get a spend-limited review key, not a demo mode (PL-01..PL-05, PL-Q3).**
   Why: reviewers must see the real AI working; a separate Anthropic workspace with a low
   spend limit caps the risk, the key lives only in the Play Console notes, and it is
