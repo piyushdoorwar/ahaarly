@@ -100,7 +100,7 @@
 .dashboard-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 16px; }
 .dashboard-metric { gap: 4px; }
 .dashboard-amount { min-height: 38px; font-size: 30px; line-height: 38px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.dashboard-amount small { margin-inline-start: 4px; color: var(--muted); font-size: 14px; font-weight: 400; }
+.dashboard-amount small { margin-inline-start: 4px; color: var(--muted); font-size: 14px; font-weight: 400; line-height: 1; }
 .dashboard-amount.placeholder { color: var(--muted); }
 .dashboard-source { display: grid; }
 .dashboard-source > * { grid-area: 1 / 1; align-self: start; justify-self: start; }
