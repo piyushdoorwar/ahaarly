@@ -124,6 +124,25 @@ Options under consideration:
 Inputs that will decide it: barcode miss counts by source (OB-L5), the VM's disk budget,
 and the Open Food Facts rate limits at the expected number of users.
 
+## Capacity and per-user limits (PL-Q11)
+
+- PB-10 Every authenticated endpoint is rate-limited per account, in addition to the per-IP
+  limits on sign-in (GA-01): a general limit (starting value 60 requests a minute) and a
+  tighter one for the AI proxy (starting value 20 requests a minute), plus the daily AI
+  cap of HA-14. Limits live in configuration, not code. Above a limit the API returns
+  `429` with a `Retry-After` header and a reason (`rate_limited` or `daily_ai_cap`); the
+  app shows a plain message saying when to try again, and keeps the draft (DC-17). The
+  starting values are tuned by PB-11. *(test)*
+- PB-11 Before the production release (M11), load-test the API on the production VM
+  size: the AI proxy with streamed responses from a stub that delays like Anthropic (many
+  open streams, little CPU), catalog lookups, and sign-ins. Record the number of
+  concurrent users and open streams it holds at acceptable latency and memory, in
+  `decisions.md`. Resize the Lightsail VM, or set the limits lower, if the result is below
+  the closed-test peak with headroom. Never load-test against Anthropic's real API.
+- PB-12 Before production, add Grafana alerts (OB-L6) for VM memory above 85% for 10
+  minutes, AI proxy error rate above 5% for 10 minutes, and AI proxy time to first byte
+  above a threshold set from PB-11.
+
 ## Edge observability, after cutover
 
 Status: Deferred until after the AWS and Cloudflare cutover.

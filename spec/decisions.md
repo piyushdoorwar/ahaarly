@@ -4,6 +4,10 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Per-account limits, a load test and alerts before production (PB-10..PB-12, PL-Q11).**
+  Why: with credits, every AI request from a credit user crosses one Lightsail VM, and
+  the proxy mostly holds open streams, so concurrency, not CPU, sets capacity. Limits
+  start conservative and are tuned from the load test.
 - **Credits ship with the production launch (M10b, spec 24).** Built and tested during
   the 14-day closed test, priced from its usage data, and on sale from the first
   production release. Why: most Indian users will never set up an Anthropic key, so
