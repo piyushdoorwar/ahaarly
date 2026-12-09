@@ -33,7 +33,13 @@ import com.piyushdoorwar.ahaarly.ui.update.UpdateRequiredNotice
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import kotlinx.coroutines.CancellationException
 
-internal data class BarcodeMatch(val food: MyFood, val savedId: String? = null, val fromCatalog: Boolean = false, val stale: Boolean = false)
+internal data class BarcodeMatch(
+    val food: MyFood,
+    val savedId: String? = null,
+    val fromCatalog: Boolean = false,
+    val stale: Boolean = false,
+    val editManually: Boolean = false,
+)
 
 internal fun BarcodeMatch.catalogNote(): String? = if (!fromCatalog) null else {
     "Source: Open Food Facts (ODbL)." + if (stale) " Showing cached catalog figures." else ""
@@ -57,6 +63,7 @@ internal fun BarcodeLookup(
     var request by remember { mutableStateOf(recheck?.food?.barcode) }
     var error by remember { mutableStateOf<String?>(null) }
     var missing by remember { mutableStateOf(false) }
+    var unavailable by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(recheck == null) }
     var fromCameraScan by remember { mutableStateOf(false) }
     val code = canonicalBarcode(input)
@@ -67,6 +74,7 @@ internal fun BarcodeLookup(
         fromCameraScan = false
         error = null
         missing = false
+        unavailable = false
         try {
             if (recheck == null) {
                 val saved = MyFoodRepository(app.container.database).findByBarcode(barcode)
@@ -81,6 +89,7 @@ internal fun BarcodeLookup(
             val session = app.container.sessions.useSaved()
             if (session == null) {
                 error = "Sign in again to use the online catalog."
+                unavailable = true
                 return@LaunchedEffect
             }
             try {
@@ -105,6 +114,7 @@ internal fun BarcodeLookup(
                         app.container.telemetry.recordFeature("barcode_lookup", "barcode", detail = "lookup_error")
                         app.container.telemetry.recordError("backend_error", "barcode", e, httpStatus = e.statusCode)
                         error = "Barcode lookup is temporarily unavailable."
+                        unavailable = true
                     }
                 }
             }
@@ -114,6 +124,7 @@ internal fun BarcodeLookup(
             app.container.telemetry.recordFeature("barcode_lookup", "barcode", detail = "lookup_error")
             app.container.telemetry.recordError("backend_error", "barcode", e)
             error = "Barcode lookup is temporarily unavailable."
+            unavailable = true
         } finally {
             request = null
         }
@@ -150,7 +161,7 @@ internal fun BarcodeLookup(
                     }
                     if (updateRequired == null || recheck == null) {
                         OutlinedTextField(
-                            input, { input = it; error = null; missing = false },
+                            input, { input = it; error = null; missing = false; unavailable = false },
                             label = { Text("Barcode number") }, singleLine = true, readOnly = recheck != null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             isError = input.isNotBlank() && code == null,
@@ -160,17 +171,19 @@ internal fun BarcodeLookup(
                         )
                     }
                     error?.let { Text(it) }
-                    if (missing || (updateRequired != null && code != null)) {
-                        if (missing && updateRequired == null) Text("This barcode isn't in the catalog yet.")
-                        if (recheck == null) {
-                            TextButton(onClick = { onCamera(code) }) { Text("Photograph label with AI") }
-                            TextButton(onClick = {
-                                latestMatch(BarcodeMatch(MyFood(barcode = code)))
-                            }) { Text("Enter manually") }
-                        }
+                    val updateBlocked = updateRequired != null
+                    if (missing && !updateBlocked) Text("This barcode isn't in the catalog yet.")
+                    if (recheck == null && (missing || updateBlocked) && code != null) {
+                        TextButton(onClick = { onCamera(code) }) { Text("Photograph label with AI") }
+                    }
+                    if (code != null && (unavailable || (missing || updateBlocked) && recheck == null)) {
+                        TextButton(onClick = {
+                            val food = recheck?.food ?: MyFood(barcode = code)
+                            latestMatch(BarcodeMatch(food, recheck?.id, editManually = true))
+                        }) { Text("Enter manually") }
                     }
                     if (!missing && recheck == null) {
-                        TextButton(onClick = { error = null; scanning = true }) { Text("Scan barcode") }
+                        TextButton(onClick = { error = null; unavailable = false; scanning = true }) { Text("Scan barcode") }
                     }
                 }
             }

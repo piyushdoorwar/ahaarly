@@ -145,7 +145,7 @@ fun MyFoodsScreen(
         onDismiss = { barcodeOpen = false; recheck = null },
         onMatch = { result ->
             barcodeOpen = false
-            if (result.savedId != null && !result.fromCatalog && result.food.name != null) {
+            if (result.savedId != null && !result.fromCatalog && !result.editManually) {
                 edit = false
                 selectedId = result.savedId
                 matchedSavedId = result.savedId
