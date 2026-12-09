@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 object RequestPlan {
@@ -74,6 +75,8 @@ object RequestPlan {
         Keep the values on a single reference portion and include a known equivalent weight or volume.
         Use draft_my_food with the full editable draft whenever you have an update. Preserve supplied fields unless corrected.
         Omit unreadable or unknown values. Never turn a missing value into zero. Ask a short question for missing essentials.
+        If there are a few known answers (such as reference portions or package sizes visible on the label), use ask_choice
+        and end the reply without also sending a draft. For an open-ended answer, ask in text.
         The app will show the draft and the user will confirm or edit it. Do not say that you saved it.
     """.trimIndent() + "\n" + NutrientCatalog.all.joinToString("\n") { "${it.key}: ${it.unit.symbol}" })))
 
@@ -86,5 +89,14 @@ object RequestPlan {
     fun text(value: String): JsonObject = buildJsonObject {
         put("type", "text")
         put("text", value)
+    }
+
+    /** FR-02 / SK-44: a retry keeps original results only for the currently open tool calls. */
+    internal fun withToolResults(blocks: JsonArray, results: List<JsonObject>): JsonArray {
+        val (original, input) = blocks.partition { (it as? JsonObject)?.get("type") == JsonPrimitive("tool_result") }
+        val byId = original.filterIsInstance<JsonObject>().associateBy {
+            (it["tool_use_id"] as? JsonPrimitive)?.contentOrNull
+        }
+        return JsonArray(results.map { byId[(it["tool_use_id"] as? JsonPrimitive)?.contentOrNull] ?: it } + input)
     }
 }

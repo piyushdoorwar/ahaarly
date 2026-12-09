@@ -46,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -74,6 +76,7 @@ private enum class AttachmentSheet { Actions, Camera, Photos }
 fun ChatComposer(
     draft: ChatDraft, enabled: Boolean, vm: DraftActions, draftId: String, modifier: Modifier = Modifier,
     onBarcode: (() -> Unit)? = null, requestLabelPhoto: Boolean = false, onLabelPhotoRequested: (() -> Unit)? = null,
+    focusRequester: FocusRequester = remember(draftId) { FocusRequester() },
 ) {
     var attachmentSheet by remember(draftId) { mutableStateOf<AttachmentSheet?>(null) }
     var focused by remember { mutableStateOf(false) }
@@ -152,7 +155,7 @@ fun ChatComposer(
                     value = draft.text,
                     onValueChange = vm::type,
                     enabled = enabled,
-                    modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused },
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester).onFocusChanged { focused = it.isFocused },
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink),
                     cursorBrush = SolidColor(colors.accent),
                     minLines = 1,

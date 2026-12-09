@@ -351,11 +351,7 @@ class DayChatRepository(
         Json.decodeFromString<JsonArray>(previous.api_content).map { it.jsonObject }
             .filter { it.isProposal() || it.isTool(RequestPlan.APP_ACTION_TOOL) || it.isTool(ChoiceQuestion.TOOL) }.map { tool ->
             // SK-44: a choice card is answered by the selection, or as typed when I wrote a reply instead.
-            if (tool.isTool(ChoiceQuestion.TOOL)) return@map buildJsonObject {
-                put("type", "tool_result")
-                put("tool_use_id", requireNotNull(tool.field("id")))
-                put("content", ChoiceQuestion.answer(choice))
-            }
+            if (tool.isTool(ChoiceQuestion.TOOL)) return@map ChoiceQuestion.toolResult(requireNotNull(tool.field("id")), choice)
             val isAction = tool.isTool(RequestPlan.APP_ACTION_TOOL)
             val outcome = when {
                 isAction -> actions.firstOrNull { it.id == previous.id }?.state ?: "unavailable"
@@ -494,10 +490,5 @@ private data class TurnOutcome(
 )
 
 /** Keep the original answer to any tool still awaiting its result (in particular a tapped choice). */
-internal fun ChatMessage.withToolResults(results: List<JsonObject>): ChatMessage {
-    val blocks = Json.decodeFromString<JsonArray>(api_content).map { it.jsonObject }
-    val (original, input) = blocks.partition { it.field("type") == "tool_result" }
-    val byId = original.associateBy { it.field("tool_use_id") }
-    val prefix = results.map { byId[it.field("tool_use_id")] ?: it }
-    return copy(api_content = JsonArray(prefix + input).toString())
-}
+internal fun ChatMessage.withToolResults(results: List<JsonObject>): ChatMessage =
+    copy(api_content = RequestPlan.withToolResults(Json.decodeFromString(api_content), results).toString())

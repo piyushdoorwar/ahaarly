@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -32,10 +33,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
+import com.piyushdoorwar.ahaarly.core.chat.choiceState
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
@@ -49,6 +54,7 @@ import com.piyushdoorwar.ahaarly.ui.barcode.catalogNote
 import com.piyushdoorwar.ahaarly.ui.day.ChatComposer
 import com.piyushdoorwar.ahaarly.ui.day.ChatMarkdown
 import com.piyushdoorwar.ahaarly.ui.day.ChatStatus
+import com.piyushdoorwar.ahaarly.ui.day.ChoiceMessage
 import com.piyushdoorwar.ahaarly.ui.day.FailedReply
 import com.piyushdoorwar.ahaarly.ui.day.MessageWithActions
 import com.piyushdoorwar.ahaarly.ui.day.PhotoThumbnail
@@ -207,6 +213,8 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
 @Composable
 fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: () -> Unit) {
     val session by vm.session.collectAsStateWithLifecycle()
+    val composerFocus = remember(session.id) { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
     val saved = foods.firstOrNull { it.id == session.foodId }?.food
     val colors = LocalAhaarlyColors.current
@@ -216,7 +224,8 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
     var viewing by remember(session.id) { mutableStateOf<Pair<List<java.io.File>, Int>?>(null) }
     val list = rememberLazyListState()
     val hasStatus = session.action.sending || session.action.error != null
-    val count = session.turns.count { !it.hidden } + (if (session.hasProposal) 1 else 0) + (if (hasStatus) 1 else 0)
+    val turns = session.turns.filterNot(FoodTurn::hidden)
+    val count = turns.size + (if (session.hasProposal) 1 else 0) + (if (hasStatus) 1 else 0)
     val follow = !list.canScrollForward
 
     fun close() {
@@ -241,19 +250,28 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
         SectionHeader(if (session.foodId == null) "Add food" else "Update food", ::close)
         LazyColumn(Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            items(session.turns.filterNot(FoodTurn::hidden), key = FoodTurn::id) { turn ->
+            itemsIndexed(turns, key = { _, turn -> turn.id }) { index, turn ->
                 Column {
-                    MessageWithActions(turn.sentAt, if (turn.user) turn.text else readableMarkdown(turn.text), Modifier.fillMaxWidth(),
-                        if (turn.user) Alignment.End else Alignment.Start) {
-                        turn.photos.chunked(2).forEach { group ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                group.forEach { file -> PhotoThumbnail(file, Modifier.size(96.dp)) { viewing = turn.photos to turn.photos.indexOf(file) } }
+                    val asked = if (turn.user) null else remember(turn.blocks) { ChoiceQuestion.fromBlocks(turn.blocks) }
+                    if (asked != null) {
+                        val later = turns.asSequence().drop(index + 1).filter(FoodTurn::user).map(FoodTurn::blocks)
+                        ChoiceMessage(turn.sentAt, turn.text, asked, choiceState(later, asked.toolId),
+                            enabled = !session.action.busy && !saving,
+                            onOther = { composerFocus.requestFocus(); keyboard?.show() },
+                            onSend = { _, values -> vm.answerChoice(asked.toolId, values) })
+                    } else {
+                        MessageWithActions(turn.sentAt, if (turn.user) turn.text else readableMarkdown(turn.text), Modifier.fillMaxWidth(),
+                            if (turn.user) Alignment.End else Alignment.Start) {
+                            turn.photos.chunked(2).forEach { group ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    group.forEach { file -> PhotoThumbnail(file, Modifier.size(96.dp)) { viewing = turn.photos to turn.photos.indexOf(file) } }
+                                }
                             }
-                        }
-                        if (turn.text.isNotBlank()) {
-                            if (turn.user) Surface(shape = MaterialTheme.shapes.medium, color = colors.primaryTint) {
-                                Text(turn.text, Modifier.padding(10.dp))
-                            } else ChatMarkdown(turn.text)
+                            if (turn.text.isNotBlank()) {
+                                if (turn.user) Surface(shape = MaterialTheme.shapes.medium, color = colors.primaryTint) {
+                                    Text(turn.text, Modifier.padding(10.dp))
+                                } else ChatMarkdown(turn.text)
+                            }
                         }
                     }
                     if (turn.unanswered && session.action.turnId != turn.id) {
@@ -281,7 +299,8 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
         }
         ChatComposer(session.draft, !session.action.busy && !saving, vm, session.id,
             Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 16.dp, vertical = 8.dp),
-            requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest)
+            requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest,
+            focusRequester = composerFocus)
     }
     viewing?.let { (files, start) -> PhotoViewer(files, start) { viewing = null } }
     if (review) MyFoodEditor(session.food, onDismiss = { if (!saving) review = false }, onSave = { food ->

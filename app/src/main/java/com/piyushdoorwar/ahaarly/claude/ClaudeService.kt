@@ -66,7 +66,7 @@ class ClaudeService internal constructor(
         listOf(tool(RequestPlan.PROPOSAL_TOOL), tool(RequestPlan.APP_ACTION_TOOL), tool(ChoiceQuestion.TOOL)) +
             Lookups.names.sorted().map(::tool)
     }
-    private val editorTools by lazy { listOf(tool(RequestPlan.MY_FOOD_TOOL)) }
+    private val editorTools by lazy { listOf(tool(RequestPlan.MY_FOOD_TOOL), tool(ChoiceQuestion.TOOL)) }
 
     suspend fun models(key: String): List<ClaudeModel> = withContext(Dispatchers.IO) {
         val client = connect(key)

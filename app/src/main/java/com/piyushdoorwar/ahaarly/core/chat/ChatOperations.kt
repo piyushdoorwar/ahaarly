@@ -3,6 +3,9 @@ package com.piyushdoorwar.ahaarly.core.chat
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 @Serializable
 data class RequestedAction(
@@ -30,6 +33,23 @@ data class ActionDetails(
 
 object ChatPayload {
     private val json = Json { ignoreUnknownKeys = true }
+
+    /** SK-41: a My Foods turn can ask one choice or supply one draft. */
+    internal fun editorReply(calls: List<JsonObject>): MyFood? {
+        if (calls.isEmpty()) return null
+        require(calls.size == 1) { "Use one tool call. Ask a choice or send a draft in this reply." }
+        val call = calls.single()
+        val name = (call["name"] as? JsonPrimitive)?.contentOrNull
+        val input = requireNotNull(call["input"] as? JsonObject) { "$name: provide tool input" }
+        return when (name) {
+            RequestPlan.MY_FOOD_TOOL -> editorDraft(input.toString())
+            ChoiceQuestion.TOOL -> {
+                ChoiceQuestion.parse(input.toString())
+                null
+            }
+            else -> throw IllegalArgumentException("Use draft_my_food or ask_choice in My Foods.")
+        }
+    }
 
     /** SK-15..SK-17: the draft as an editable food; throws with reasons Claude can act on. */
     fun editorDraft(input: String): MyFood {

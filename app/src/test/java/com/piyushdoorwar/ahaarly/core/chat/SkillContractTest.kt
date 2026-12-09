@@ -62,7 +62,7 @@ class SkillContractTest {
 
     @Test
     fun `SK-24 the My Foods chat stays within the strict schema limits`() {
-        val (unions, optional) = requestBudget(listOf(RequestPlan.MY_FOOD_TOOL))
+        val (unions, optional) = requestBudget(listOf(RequestPlan.MY_FOOD_TOOL, ChoiceQuestion.TOOL))
         assertTrue("unions $unions", unions <= 16)
         assertTrue("optional $optional", optional <= 24)
     }

@@ -51,7 +51,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,8 @@ import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
+import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
+import com.piyushdoorwar.ahaarly.core.chat.choiceState
 import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PENDING
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PROPOSED
@@ -91,6 +95,8 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 
 @Composable
 fun DayScreen(
@@ -117,6 +123,8 @@ fun DayScreen(
     onDismissDriveRestore: () -> Unit,
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
+    val composerFocus = remember(chat.id) { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val today by vm.today.collectAsStateWithLifecycle()
     var barcodeOpen by remember(chat.id) { mutableStateOf(false) }
     var labelPhoto by remember(chat.id) { mutableStateOf(false) }
@@ -143,8 +151,14 @@ fun DayScreen(
         content.drinks.takeIf { content.chatId == chat.id }.orEmpty().groupBy(DrinkEntry::proposalMessageId)
     }
     // LT-03: lookup calls and results are stored for replay but are not shown.
-    val messages = content.messages.takeIf { content.chatId == chat.id }.orEmpty().filter { message ->
-        message.text != null || message.image_paths != null || message.awaiting_reply ||
+    val thread = content.messages.takeIf { content.chatId == chat.id }.orEmpty()
+    val choices = remember(thread) {
+        thread.filter { it.role == "assistant" }.mapNotNull { message ->
+            message.choiceBlocks()?.let(ChoiceQuestion::fromBlocks)?.let { message.id to it }
+        }.toMap()
+    }
+    val messages = thread.filter { message ->
+        message.id in choices || message.text != null || message.image_paths != null || message.awaiting_reply ||
             entries.any { it.proposal_message_id == message.id } || drinksByMessage[message.id].orEmpty().any {
                 it.status == DRINK_PROPOSED || it.isLoggedDrink()
             } || content.actions.any { it.message_id == message.id }
@@ -243,7 +257,14 @@ fun DayScreen(
                         }
                         if (date != prior) Text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
                             color = colors.muted, style = MaterialTheme.typography.labelMedium)
-                        if (message.text != null || message.image_paths != null) {
+                        val asked = choices[message.id]
+                        if (asked != null) {
+                            val later = messages.asSequence().drop(index + 1).filter { it.role == "user" }
+                                .mapNotNull(ChatMessage::choiceBlocks)
+                            ChoiceMessage(message.created_at, message.text, asked, choiceState(later, asked.toolId),
+                                enabled = !action.busy, onOther = { composerFocus.requestFocus(); keyboard?.show() },
+                                onSend = vm::answerChoice)
+                        } else if (message.text != null || message.image_paths != null) {
                             MessageBubble(message, retentionDays, vm.photos::file)
                         } else if (proposal.isNotEmpty() || saved.isNotEmpty()) {
                             val summary = (proposal + saved).joinToString("\n") { row ->
@@ -294,11 +315,6 @@ fun DayScreen(
                                 }
                             }
                         }
-                        askedChoice(message)?.let { asked ->
-                            ChoiceCard(asked, choiceState(messages, index, asked.toolId), enabled = !action.busy) {
-                                    labels, values -> vm.answerChoice(labels, values)
-                            }
-                        }
                     }
                 }
                 if (showStatus) item {
@@ -310,6 +326,7 @@ fun DayScreen(
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
+                focusRequester = composerFocus,
             )
         }
     }
@@ -373,6 +390,8 @@ fun DayScreen(
         )
     }
 }
+
+private fun ChatMessage.choiceBlocks(): JsonArray? = runCatching { Json.decodeFromString<JsonArray>(api_content) }.getOrNull()
 
 @Composable
 private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit) {

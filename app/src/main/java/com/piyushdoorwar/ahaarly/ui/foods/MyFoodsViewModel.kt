@@ -18,13 +18,14 @@ import com.piyushdoorwar.ahaarly.claude.claudeFailure
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.telemetry.ClaudeErrorReason
 import com.piyushdoorwar.ahaarly.core.chat.ChatPayload
+import com.piyushdoorwar.ahaarly.core.chat.ChoiceOption
+import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
 import com.piyushdoorwar.ahaarly.data.db.recordUsage
-import com.piyushdoorwar.ahaarly.data.db.isTool
 import com.piyushdoorwar.ahaarly.ui.day.ChatAction
 import com.piyushdoorwar.ahaarly.ui.day.ChatDraft
 import com.piyushdoorwar.ahaarly.ui.day.DraftActions
@@ -240,6 +241,14 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun retryReply(id: String) = sendTurn(id)
 
+    fun answerChoice(toolId: String, values: List<String>) {
+        val last = _session.value.turns.lastOrNull()?.takeUnless { it.user || it.hidden } ?: return
+        val asked = ChoiceQuestion.fromBlocks(last.blocks)?.takeIf { it.toolId == toolId } ?: return
+        val picked = asked.question.options.filter { it.value in values }
+        if (picked.isEmpty() || picked.size != values.size || (!asked.question.multi && picked.size != 1)) return
+        sendTurn(id = null, picked = picked)
+    }
+
     fun discardReply(id: String) {
         val state = _session.value
         if (state.action.busy) return
@@ -254,10 +263,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }, action = ChatAction()) }
     }
 
-    private fun sendTurn(id: String?) {
+    private fun sendTurn(id: String?, picked: List<ChoiceOption>? = null) {
         val before = _session.value
         val retry = id?.let { before.turns.firstOrNull { turn -> turn.id == id && turn.unanswered } ?: return }
-        if (retry == null && before.draft.text.isBlank() && before.draft.photos.isEmpty()) return
+        val original = picked?.let { ChatDraft(text = it.joinToString(", ", transform = ChoiceOption::label)) } ?: before.draft
+        if (retry == null && original.text.isBlank() && original.photos.isEmpty()) return
         work(sending = true) {
             val key = container.keys.useSaved()
             if (key == null) {
@@ -266,21 +276,27 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 return@work
             }
             val completed = before.turns.filterNot(FoodTurn::unanswered)
-            val prefix = completed.lastOrNull()?.blocks.orEmpty().map { it.jsonObject }.filter { it.isTool(RequestPlan.MY_FOOD_TOOL) }
-                .map { tool -> buildJsonObject {
-                    put("type", "tool_result")
-                    put("tool_use_id", requireNotNull(tool["id"]).jsonPrimitive.content)
-                    put("content", "The draft was displayed for review.")
-                } }
-            val original = before.draft
-            val input = retry?.blocks?.filter { it.jsonObject["type"]?.jsonPrimitive?.contentOrNull != "tool_result" }
-                ?: RequestPlan.textBlocks("Current editable draft:\n${Json.encodeToString(before.food.copy(barcode = null))}", original.text.trim())
-            val requestBlocks = JsonArray(prefix + input)
+            val prefix = completed.lastOrNull()?.takeUnless(FoodTurn::user)?.blocks.orEmpty()
+                .map { it.jsonObject }.filter { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" }
+                .map { tool ->
+                    val toolId = tool.getValue("id").jsonPrimitive.content
+                    if (tool["name"]?.jsonPrimitive?.contentOrNull == ChoiceQuestion.TOOL) {
+                        ChoiceQuestion.toolResult(toolId, picked?.map(ChoiceOption::value))
+                    } else buildJsonObject {
+                        put("type", "tool_result")
+                        put("tool_use_id", toolId)
+                        put("content", "The draft was displayed for review.")
+                    }
+                }
+            val input = retry?.blocks ?: JsonArray(RequestPlan.textBlocks(
+                "Current editable draft:\n${Json.encodeToString(before.food.copy(barcode = null))}", original.text.trim(),
+            ))
+            val requestBlocks = RequestPlan.withToolResults(input, prefix)
             val turn = retry?.copy(blocks = requestBlocks)
                 ?: FoodTurn(System.currentTimeMillis(), true, original.text.trim(), requestBlocks, original.photos, unanswered = true)
             update { state ->
                 val action = state.action.copy(turnId = turn.id)
-                if (retry == null) state.copy(turns = state.turns + turn, draft = ChatDraft(), action = action)
+                if (retry == null) state.copy(turns = state.turns + turn, draft = if (picked == null) ChatDraft() else state.draft, action = action)
                 else state.copy(action = action)
             }
             // MR-03: a turn that adds photos goes to the deep tier.
@@ -316,10 +332,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     return@work
                 }
                 val blocks = reply.blocks.map { it.jsonObject }
-                val call = blocks.firstOrNull { it.isTool(RequestPlan.MY_FOOD_TOOL) }
-                val parsed = call?.let { runCatching { ChatPayload.editorDraft(requireNotNull(it["input"]).toString()) } }
-                val problem = parsed?.exceptionOrNull()
-                if (call != null && problem != null) {
+                val calls = if (reply.stopReason == "tool_use") blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" } else emptyList()
+                val parsed = runCatching { ChatPayload.editorReply(calls) }
+                val problem = parsed.exceptionOrNull()
+                if (problem != null) {
                     if (problem !is IllegalArgumentException) throw problem
                     failures++
                     if (stopSent) {
@@ -331,19 +347,21 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     }
                     val allowed = SkillLimits.MAX_CORRECTIONS + if (route.reason == RouteReason.ESCALATION) 1 else 0
                     stopSent = failures > allowed
-                    val result = JsonArray(listOf(buildJsonObject {
-                        put("type", "tool_result")
-                        put("tool_use_id", requireNotNull(call["id"]).jsonPrimitive.content)
-                        put("content", SkillLimits.errorResult(problem.message.orEmpty().split("; "), stop = stopSent))
-                        put("is_error", true)
-                    }))
+                    val result = JsonArray(calls.map { call ->
+                        buildJsonObject {
+                            put("type", "tool_result")
+                            put("tool_use_id", call.getValue("id").jsonPrimitive.content)
+                            put("content", SkillLimits.errorResult(problem.message.orEmpty().split("; "), stop = stopSent))
+                            put("is_error", true)
+                        }
+                    })
                     val now = System.currentTimeMillis()
                     requested += FoodTurn(now, false, "", reply.blocks, hidden = true)
                     requested += FoodTurn(now, true, "", result, hidden = true)
                     update { state -> state.copy(action = state.action.copy(replyText = "", status = "Checking the details…")) }
                     continue
                 }
-                val proposed = parsed?.getOrNull()
+                val proposed = parsed.getOrThrow()
                 val text = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "text" }
                     .mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("\n\n")
                 update { state -> state.copy(
