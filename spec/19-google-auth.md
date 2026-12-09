@@ -1,6 +1,6 @@
 # 19 Google sign-in and user accounts
 
-Status: Approved (backend OIDC/PostgreSQL `GA-01`..`GA-04` and Android Credential Manager gate `GA-05`..`GA-06` are Built and tested; pre-push privacy disclosure update and live origin verification `GA-07` are Approved)
+Status: Approved (GA-01..GA-06 and GA-08 Built; GA-07, GA-09..GA-11 and GA-L1..GA-L8 Approved)
 
 Ahaarly requires a verified Google account before entering the app or calling
 application APIs. PostgreSQL stores basic user account details, onboarding state,
