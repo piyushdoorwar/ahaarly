@@ -1,6 +1,6 @@
 # 06 Claude integration
 
-Status: Built
+Status: Approved (Built except label-photo routing in MR-03, spec 28)
 
 All calls go to the Messages API through the official Java SDK, with my key, from the
 phone. No proxy.
