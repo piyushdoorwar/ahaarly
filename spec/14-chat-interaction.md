@@ -189,7 +189,7 @@ review steps.
 | “Remove this from Health Connect” | Show a confirmation modal with the identified Ahaarly entry, its date, and where it will be removed. The existing review removes it from Health Connect and the day log after I confirm. |
 | “Copy this” or “Give me today's totals to copy” | Copy the clearly identified message, entry, or totals as readable text when requested. Show what was copied and offer the result in chat when requested. |
 | “Open the dashboard” or “Scan a barcode” | Open the named screen (dashboard, food log, My Foods, barcode scanner, drinks, Settings, Profile) without a confirmation. Back returns to the same chat and draft (SK-21, SK-22). |
-| “Add this to My Foods” | Open a prefilled, editable confirmation modal showing the food, portion, and nutrition. Add it to the library when I confirm. A **Save to My Foods** suggestion opens the same modal when selected. |
+| “Add this to My Foods” | Open the temporary My Foods AI session seeded with the item. Claude drafts one reference portion with scaled nutrients (spec 13, MF-12 to MF-15). I review and save it there. A **Save to My Foods** suggestion starts the same session. |
 
 App actions have a validated target and execute at most once for a completed turn.
 A target that cannot be validated goes back to Claude as an error so it asks me, and the

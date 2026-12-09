@@ -153,9 +153,20 @@ section, validator, and tests.
   equivalent so later amounts in g or mL convert (spec 13, MF-Q2). The validator accepts a
   draft without one, but the editor shows "Add a weight or volume so other amounts can be
   logged" until it is filled or dismissed.
-- SK-19 `save_food` from the food chat reuses the logged or proposed item's values and
-  opens the same editor. It is rejected when that item lacks a required field, so Claude
-  asks for it first.
+- SK-19 `save_food` from the food chat no longer copies the item into the editor. It
+  starts the spec 13 MF-12 save: the temporary My Foods session, seeded with the logged
+  or proposed item, where Claude drafts one reference portion (MF-13). It is still
+  rejected when the item lacks a required nutrient, so Claude asks for it first.
+- SK-59 Validator for a draft seeded from an entry (MF-14). When the eaten amount and the
+  reference portion convert to one unit, directly or through an equivalent, each
+  nutrient must equal the entry's value times the ratio, within 2% or 0.5 of the
+  nutrient's unit, whichever is larger. A mismatch is rejected once, with the expected
+  values (`kcal: expected 120 for 1 bowl (100 ml) from 300 kcal per 250 ml`). If Claude
+  sends the same values again with a reason in its reply (a label read, MF-15), the
+  draft passes and the editor marks those nutrients. A nutrient on the entry that is
+  missing from the draft is rejected (`values.<key>: carry the logged value, scaled`).
+  If the two amounts cannot be converted, the draft is rejected with `ask the user for
+  the weight or volume of <portion>`. *(test)*
 
 ## SK-E Delete an entry
 
@@ -308,7 +319,8 @@ any other write.
   sugar"; "1 can coke zero" (asks for size or uses a stated 300 ml); "finished my bottle"
   with and without a saved size; "open the dashboard"; "scan a barcode"; "remove
   yesterday's chai" with one and with two chai entries; "save this to my foods" from a
-  label described in text with protein missing; "the oats are 380 kcal per 100 g";
+  label described in text with protein missing; "save the dal to my foods" after logging 250 ml of dal (expects a
+  household portion with its mL equivalent and values scaled by SK-59); "the oats are 380 kcal per 100 g";
   "200 g of <a food saved per cup>" with no weight equivalent; two saved foods with the
   same name and different sizes (expects `ask_choice` with both IDs); "2 rotis" logged,
   then "actually it was 3" (expects one item with `replaces_entry_id`, no new entry and no

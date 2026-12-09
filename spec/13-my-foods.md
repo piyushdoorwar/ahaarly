@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Approved
+Status: Approved (MF-11 to MF-15 to build)
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -118,10 +118,48 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
   pending or failed. Exclude unconfirmed proposals and entries pending deletion.
   Offer it once per food per conversation, keyed by normalised name, brand, and size
   together. Skip foods already in My Foods and foods that would fail the save rules.
-  Selecting the suggestion opens an editable confirmation modal populated from the
-  chat. I can also ask to save a food directly in chat. *(test)*
-  The [chat actions spec](14-chat-interaction.md#in-app-actions-from-chat) describes
-  the confirmation flow.
+  Selecting the suggestion starts the MF-12 save. I can also ask to save a food directly
+  in chat. *(test)*
+
+## Save a logged food
+
+A logged entry records what I ate, such as 250 ml of dal. A saved food records one
+reference portion, such as 1 bowl = 100 ml, so later amounts scale from it. Copying the
+entry's fields into the editor saves the eaten amount as the portion. It can also leave the
+portion without a unit or equivalent. So a save from chat goes through the same AI session
+as **Add food**.
+
+- MF-12 **Save to My Foods** from a chat proposal, the MF-11 suggestion, a Food log row
+  (FL-09) or a chat request (`save_food`, SK-19) opens the temporary My Foods AI session
+  (Add and edit a food) seeded with the logged item. It does not open a modal prefilled
+  with the entry's fields. The seed is app context, not a message I typed. It contains
+  the name, brand, size, amount and unit eaten, any weight or volume equivalent, and every
+  nutrient value of the entry. It also contains the text and photos from the source
+  conversation that describe the item, within the session's 6-photo limit. Claude's
+  first reply is a `draft_my_food` card, which I can refine in that chat or edit before
+  Save, as for **Add food**. *(test: the seed carries every entry nutrient)*
+- MF-13 Claude chooses the reference portion; the app does not take it from the entry.
+  - A packaged food uses the label's serving or the whole pack (`1 pack`) with its
+    weight or volume, and its brand and size.
+  - A dish or loose food uses a household portion with its equivalent, such as
+    `1 bowl = 100 ml`, `1 roti = 40 g` or `1 cup = 240 ml`. Use `100 g` or `100 ml` only
+    when no natural portion fits.
+  - Weight or volume is always kept: if the entry was in g or mL, the portion carries the
+    equivalent (SK-27).
+  - When the unit is unclear (`1 pack` of unknown size, `a bowl` with no volume) Claude
+    asks, with `ask_choice` where the answers are few (SK-41). It does not guess the unit.
+  - The name drops the amount (`250 ml dal` saves as `Dal`).
+- MF-14 Nutrients scale from the entry to the chosen portion: each value is the entry's
+  value times the portion's amount divided by the amount eaten, in the same unit. For
+  250 ml of dal at 300 kcal saved as `1 bowl = 100 ml`, the saved bowl is 120 kcal.
+  Every nutrient on the entry is carried, with zeros kept as zeros. The app checks the
+  draft against this ratio (SK-59). The editor shows a line such as
+  `From your log: 250 ml = 300 kcal, so 1 bowl (100 ml) = 120 kcal` above the
+  values. *(test)*
+- MF-15 If the source conversation has a clearer source than the entry, such as a label
+  photo, Claude may use the label values instead. It must say which values changed and
+  why. The editor marks those nutrients **Differs from your log** with the scaled value
+  beside them. Saving the food does not change the logged entry.
 
 ## Release checks
 
@@ -133,3 +171,7 @@ These requirements govern My Foods when they overlap [08 Memory](08-memory.md) a
   same nutrient totals in both reviews. Change the saved food and check past entries.
 - Ask for a product with two matching brands or sizes. Check that chat asks which
   item, uses the selected food's saved values, and confirms before saving an entry.
+- Log 250 ml of dal in chat and choose **Save to My Foods**. The AI session opens with a
+  draft such as `1 bowl = 100 ml` whose values are the logged ones times 100/250. Then
+  log `2 bowls` and check 200 ml worth of nutrients. Log `1 pack` of a snack with no
+  pack size shown and check that Claude asks for the size before drafting.

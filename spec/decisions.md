@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 Save from chat goes through the My Foods AI session (MF-12..MF-15, SK-59)
+
+- **Save to My Foods from chat seeds the temporary My Foods AI session with the logged item.
+  Claude chooses one reference portion and scales the nutrients to it.** Why: copying the
+  entry into the editor saved the eaten amount as the portion (250 ml of dal as the
+  serving), often without a unit, equivalent or pack size, and values drifted. **Add food**
+  in My Foods already gave good drafts. Alternatives: a fixed rule in the app (per 100 g
+  or 100 ml), rejected because it cannot pick a bowl, roti or pack; or a smarter prefilled
+  modal, rejected because it would be a second editor to maintain.
+- **The app checks the scaling, Claude chooses the portion.** Choosing a household portion
+  and its equivalent needs judgement. Scaling is arithmetic, so SK-59 checks it and
+  allows a reasoned label override (MF-15).
+
 ## 2026-12-09 Fix a missing serving equivalent from chat (SK-25)
 
 - Offer the editor from a review or from Claude's follow-up if the conversion failure
