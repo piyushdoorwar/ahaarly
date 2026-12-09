@@ -48,6 +48,19 @@ approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code
   makes the figure come from one place. `show_food` reuses `request_app_action`'s
   `query`, so no strict-schema budget is spent.
 
+## 2026-12-09 Code to change to match the spec (found while naming tests)
+
+- **The dashboard moves to the shared number formatter (ND-01, ND-02).** It formatted
+  every number to one decimal with locale grouping, so kcal and mL could show decimals.
+  The spec wins; grouping moves into the shared formatter. Alternative: let the dashboard
+  keep its own, rejected because the same value would read differently on two screens.
+- **Restore falls back to the default for an unknown setting (BK-22).** The code refused
+  the whole backup for an unoffered photo retention value. The spec wins.
+- **Validators move from the chat repository into `core/` (SK-02).** Why: they mix Room
+  calls with pure checks, so SK-13, SK-18, SK-30, SK-31 and HC-20 cannot be unit-tested on
+  the JVM. A refactor with no behaviour change, followed by the missing tests.
+- All three are code work for the next session; the specs are already right or updated.
+
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
 - **Grafana is the one place to watch Ahaarly (OB-L10..OB-L12).** Why: alerts must run
