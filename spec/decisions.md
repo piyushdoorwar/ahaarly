@@ -16,6 +16,21 @@ approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code
   ligature (rejected: several MB for a few dozen icons, and the preview sprite reads
   drawables); keep hand-made drawables (rejected: the drift this fixes). The plate stays
   as the one listed exception until a symbol replaces it.
+- **Outside text is data, never instructions (CL-16).** Why: the system prompt had no
+  such rule, while label OCR, shared-catalog names and Health Connect data now reach
+  Claude, and some of that text is written by other people. The validators already
+  gate every write; the prompt rule stops Claude acting on planted text before that.
+- **Claude stays on food (CL-17).** Why: the prompt never said what is out of scope. On
+  hosted credits an off-topic essay costs Ahaarly money; with an own key it costs the
+  user. A one-sentence decline costs little and keeps the chat open. Alternative: a
+  classifier call first (rejected: a call and latency on every message, MR-01).
+- **A pinned prompt version on usage rows and reports (CL-18).** Why: prompt changes
+  were invisible after the fact, so a bad reply in a report could not be tied to the
+  prompt that wrote it. A hash test forces the bump.
+- **`pause_turn` and unknown stop reasons are treated as interrupted (CL-10).** Why:
+  CL-10 listed only four reasons; Ahaarly sends no server-side tools, so continuing the
+  loop (what a server-tool assistant does) is not needed, but the reason must not fall
+  through to "complete".
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 

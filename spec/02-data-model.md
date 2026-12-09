@@ -120,6 +120,7 @@ Single row, `id = 1`.
 | input_tokens, output_tokens | INTEGER | |
 | cache_creation_tokens, cache_read_tokens | INTEGER | |
 | stop_reason | TEXT? | |
+| prompt_version | TEXT? | `PROMPT_VERSION` that made the call (CL-18); null on rows written before it |
 | request_id | TEXT? | For debugging with Anthropic support |
 
 ## Nutrient catalog

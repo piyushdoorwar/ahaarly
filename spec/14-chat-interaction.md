@@ -212,7 +212,8 @@ from inside the app, and the developer to act on reports.
   advice, Wrong or misleading, Other), an optional comment of up to 500 characters, and a
   preview of exactly what will be sent. Nothing is sent until **Send report**. *(test)*
 - RP-03 The report holds: the reported reply's text (and a proposal card's readable
-  summary), the reason, the comment, the model that wrote it (MR-08), and the app version.
+  summary), the reason, the comment, the model that wrote it (MR-08), the prompt version (CL-18),
+  and the app version.
   It never holds my other messages, photos, food logs, or the API key. It goes to
   `POST /api/v1/reports` with my session (GA-03), rate-limited per account (`429`).
   Offline, the sheet says so and keeps the report to send when online. *(test)*

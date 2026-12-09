@@ -32,7 +32,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 03 | [03-health-connect.md](03-health-connect.md) | Permissions, write, update, delete | Built (tests to name: HC-06, HC-20) |
 | 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Approved (Built except ST-16..ST-20) |
 | 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Built |
-| 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (Built except MR-03 label routing, spec 28) |
+| 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (Built except MR-03 label routing, spec 28, and CL-16..CL-18) |
 | 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync, edit mode | Approved (Built except CF-14) |
 | 08 | [08-memory.md](08-memory.md) | Folded into 13, 14 and 15 | Superseded |
 | 09 | [09-backup.md](09-backup.md) | Export and import | Built (tests to name: BK-20..BK-22) |
