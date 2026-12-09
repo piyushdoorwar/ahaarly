@@ -69,7 +69,7 @@ const PreviewDemo = (() => {
   const seed = () => ({
     signed: false, date: today, dayChat: 1, nextId: 40, chats: [
       { id: 1, title: "Today's chat", date: today, messages: [] },
-      { id: 2, title: "Lunch and water", date: addDate(today, -1), messages: [{ role: "user", text: "Dal tadka and two rotis for lunch." }, { role: "assistant", text: "I logged your lunch after you reviewed it." }] },
+      { id: 2, title: "Lunch and water", date: addDate(today, -1), messages: [{ role: "user", text: "Dal tadka and two rotis for lunch." }, { role: "assistant", saved: { foods: [12, 15], drinks: [] } }] },
       { id: 3, title: "Breakfast ideas", date: addDate(today, -2), messages: [{ role: "user", text: "Suggest a quick breakfast." }, { role: "assistant", text: "Try oats with curd and sliced banana." }] },
       { id: 34, title: "Lunch portions and protein", created: addDate(today, -2), messages: [{ role: "user", text: "How much protein is in a bowl of dal?" }, { role: "assistant", text: "A bowl of the sample dal has 11 g protein." }] },
       { id: 35, title: "Dinner at home", date: addDate(today, -3), messages: [{ role: "user", text: "I had roti and dal tadka for dinner." }] },

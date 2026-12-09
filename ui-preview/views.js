@@ -41,6 +41,8 @@ const Ahaarly = (() => {
   ];
   const recentDays = Array.from({ length: 7 }, (_, i) => addDate(today, i - 6));
   const byDate = (rows, date) => rows.filter(x => x.date === date);
+  const logOrigin = (s, id) => s.chats.flatMap(chat => chat.messages.flatMap((message, index) =>
+    message.saved?.foods?.includes(id) ? [{ chat: chat.id, index }] : [])).at(0);
   const initials = name => (name || "").trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
   const profileFields = p => [
     field("Name", "name", p.name), field("Birth year", "year", p.year, "number"),
@@ -370,36 +372,49 @@ const Ahaarly = (() => {
           chatStatus(busy, ui.error)
         ], {
           chat: true, preBody, subtitle: current.date === today ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
-          leading: icon("menu", "Chat menu", open("menu")), actions: [icon("list", "My Foods", go("foods"))],
+          leading: icon("menu", "Chat menu", open("menu")), actions: [
+            icon("plate", "Food log", ["openLog", current.date || today], true), icon("list", "My Foods", go("foods"))
+          ],
           footer: [compose(ui, false, busy)]
         });
       }
       case "foodLog": {
         // HC-20: entries on any day not in Health Connect, with each affected day and one retry for all.
-        const unsynced = s.foodLog.filter(f => !f.synced);
+        const pending = s.pendingRemovals || [];
+        const unsynced = s.foodLog.filter(f => !f.synced).concat(pending);
         const days = [...new Set(unsynced.map(f => f.date))].sort();
         const healthOnly = byDate(s.healthOnly || [], s.date);
         return screen("Food log", [
         unsynced.length && col(t(unsynced.length + (unsynced.length === 1 ? " entry is" : " entries are") + " not in Health Connect", "title", "warning"),
           row("", days.map(d => button(dateLabel(d), d === s.date ? null : ["selectDate", d], "text"))),
-          button("Retry all", ["retryFood", unsynced.map(f => f.id)], "text")),
+          button("Retry all", ui.busy ? null : ["retryFood", unsynced.map(f => f.id)], "text")),
         total(foodLog), row("", button("Log manually", ["logManually"]), button("Log saved food", open("pickFood"), "text")),
         foodLog.length ? meals.map(meal => {
           const entries = foodLog.filter(f => f.meal === meal);
           if (!entries.length) return null;
-          return section(meal, entries.map(f => col(t(f.name + " · " + portion(f) + " · " + number(f.kcal) + " kcal", "title"), t(f.time, "label", "muted"),
-            f.syncError && t(f.syncError, "label", "warning"),
-            row("", button("Edit", open("editItem", { id: f.id }), "text"), button("Remove", open("removeFood", { id: f.id }), "text"),
-              f.source !== "my_food" && button("Save to My Foods", open("foodEditor", { fromLog: f.id }), "text"), !f.synced && button("Retry sync", ["retryFood", f.id], "text")),
-            node("rule"))));
+          return section(meal + " · " + number(sum(entries, "kcal")) + " kcal", entries.map(f => {
+            const drink = s.drinks.find(d => d.foodEntryId === f.id);
+            const writing = ui.foodWrites?.includes(f.id);
+            const pcFat = ["P " + number(f.p) + " g", "C " + number(f.c) + " g", "F " + number(f.f) + " g"].join(" · ");
+            return col(node("logEntry", { name: f.name, edit: open("editItem", { id: f.id }), menu: open("logOptions", { id: f.id }), disabled: !!ui.busy }, [
+              t(f.name + " · " + portion(f), "title"),
+              t([f.time, number(f.kcal) + " kcal", pcFat, drink && number(drink.amount) + " mL"].filter(Boolean).join(" · "), "label", "muted"),
+              writing ? t("Saving to Health Connect", "label", "muted") : !f.synced && col(t("Not in Health Connect", "label", "warning"),
+                t(f.syncError || "Health Connect permission not granted", "label", "muted"))
+            ]), node("rule"));
+          }));
         }) : t("No foods logged for this day.", "bodyMedium", "muted"),
+        byDate(pending, s.date).length > 0 && section("Removal pending", byDate(pending, s.date).map(f => col(
+          t(f.name + " · " + number(f.kcal) + " kcal"), t(f.syncError, "label", "warning"),
+          f.syncError === "Health Connect permission not granted" && button("Allow Health Connect", open("welcome"), "text"),
+          button("Retry removal", ui.busy ? null : ["retryFood", f.id], "text")))),
         sx.nutrition && healthOnly.length > 0 && section("In Health Connect only",
           t("Ahaarly wrote these, but they are not in this food log.", "bodyMedium", "muted"),
           healthOnly.map(food => col(t(food.name + " · " + food.time + " · " + number(food.kcal) + " kcal"),
             row("", button("Add back to my log", ["addBackHealthRecord", food.id], "text"),
               button("Remove from Health Connect", open("removeHealthRecord", { id: food.id }), "text"))))),
         sx.otherNutrition && s.date === today && section("Also in Health Connect", t("165 kcal from other apps", "bodyMedium", "muted"), t("Banana · Health Connect · 11:05 · 165 kcal"))
-      ], { ...opts, preBody: [node("structured", { className: "fixed-date" }, [dateNav(s)])] });
+      ], { ...opts, preBody: [node("structured", { className: "fixed-date" }, [dateNav(s), ui.foodWrites?.length > 0 && node("status", { text: "Updating Health Connect…", busy: true })])] });
       }
       case "dashboard":
       case "nutrition":
@@ -577,9 +592,8 @@ const Ahaarly = (() => {
           return [link(c.title, m.text.slice(Math.max(0, offset - 28), offset + 112), ["selectChat", c.id, index])];
         })) : [];
         return modal("", [
-          link("New chat", "", ["newChat"], "", "attach"), link("Today's chat", "", ["openDay", today], "", "calendar"),
+          link("New chat", "", ["newChat"], "", "attach"),
           link("Search chats", "", ["formToggle", "search"], "", "search"), link("Dashboard", "", go("dashboard"), "", "dashboard"),
-          link("Food log", "", go("foodLog"), "", "plate"),
           draft.search && node("field", { label: "Search titles and messages", key: "query", value: draft.query || "", input: "search", outlined: true }),
           node("rule"),
           node("filter", { key: "query" }, [
@@ -682,6 +696,19 @@ const Ahaarly = (() => {
         const f = s.foods.find(item => item.id === data.id) || product;
         return modal(f.name, [t("Saved per " + portion(f)), editAmount("Amount eaten", draft.amount ?? f.amount), field("Unit", "unit", draft.unit ?? f.unit),
           actionFooter("Review", ["reviewServing", data.id])]);
+      }
+      case "logOptions": {
+        const food = s.foodLog.find(item => item.id === data.id);
+        if (!food) return null;
+        const origin = logOrigin(s, food.id);
+        return modal(food.name, [
+          link("Edit", "", open("editItem", { id: food.id }, true)),
+          link("Remove", "", open("removeFood", { id: food.id }, true)),
+          food.source !== "my_food" && link("Save to My Foods", "", open("foodEditor", { fromLog: food.id }, true)),
+          origin && link("Open in chat", "", ["selectChat", origin.chat, origin.index]),
+          !food.synced && !ui.foodWrites?.includes(food.id) && link("Retry sync", "", ["retryFood", food.id]),
+          food.syncError === "Health Connect permission not granted" && link("Allow Health Connect", "", open("welcome", {}, true))
+        ], "sheet");
       }
       case "removeFood": {
         const food = s.foodLog.find(item => item.id === data.id);

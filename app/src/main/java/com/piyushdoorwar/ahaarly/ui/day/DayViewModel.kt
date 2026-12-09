@@ -170,6 +170,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun linkedDrink(entryId: String) = container.database.drinkDao().observeLinked(entryId)
 
     fun log(day: LocalDate) = dao.observeEntries(day.toString())
+    fun logOrigins(day: LocalDate) = dao.observeLogOrigins(day.toString())
     fun search(query: String) = dao.searchMessages(query)
     fun openChat(id: String, jump: String? = null) {
         if (_action.value.busy) return
@@ -495,6 +496,11 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         entries.map { LocalDate.parse(it.date) }.distinct().forEach { date ->
             container.sync.retry(date, ZoneId.systemDefault(), ::canRead)
         }
+    }
+
+    fun retryLogEntry(id: String) = runAction(status = "Updating Health Connect…") {
+        container.sync.retryEntry(id, ZoneId.systemDefault(), ::canRead)
+        visibleDay?.let(::refreshOtherNutrition)
     }
 
     fun removeLogged(reviewed: FoodEntry, actionId: String? = null, linked: DrinkEntry? = null) = runAction(status = "Updating Health Connect…") {

@@ -95,6 +95,13 @@ class EntrySyncRepository(
         rows.filter { it.status == "pending_delete" }.forEach { deleteReviewed(it, null) }
     }
 
+    suspend fun retryEntry(id: String, zone: ZoneId, canRead: (LocalDate) -> Boolean) = mutex.withLock {
+        val entry = dao.entry(id)?.takeIf { it.status == "sync_failed" } ?: return@withLock
+        val confirmed = entry.copy(status = "confirmed", sync_error = null)
+        dao.updateEntries(listOf(confirmed))
+        sync(listOf(confirmed), zone, canRead)
+    }
+
     private suspend fun sync(
         entries: List<FoodEntry>,
         zone: ZoneId,

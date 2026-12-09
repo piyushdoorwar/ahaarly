@@ -33,12 +33,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -108,7 +113,6 @@ fun DayScreen(
     openAiSetup: () -> Unit,
     openFoods: () -> Unit,
     openDashboard: () -> Unit,
-    openFoodLog: () -> Unit,
     openFoodLogFor: (String) -> Unit,
     openIntent: (Intent) -> Unit,
     retentionDays: Int,
@@ -127,6 +131,7 @@ fun DayScreen(
     val composerFocus = remember(chat.id) { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val today by vm.today.collectAsStateWithLifecycle()
+    val openFoodLog = { openFoodLogFor((chat.daily ?: today).toString()) }
     var barcodeOpen by remember(chat.id) { mutableStateOf(false) }
     var labelPhoto by remember(chat.id) { mutableStateOf(false) }
     var barcodeMatch by remember(chat.id) { mutableStateOf<BarcodeMatch?>(null) }
@@ -181,12 +186,12 @@ fun DayScreen(
 
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
         ModalDrawerSheet(drawerState = drawer) {
-            ChatMenu(vm, close = { scope.launch { drawer.close() } }, openFoodLog = openFoodLog, openDashboard = openDashboard,
+            ChatMenu(vm, close = { scope.launch { drawer.close() } }, openDashboard = openDashboard,
                 profileName = profileName, profilePhoto = profilePhoto, openProfile = openProfile, openSettings = openSettings)
         }
     }) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            ChatHeader(subtitle, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods)
+            ChatHeader(subtitle, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods, onFoodLog = openFoodLog)
             if (!healthAvailable) Text("Health Connect is unavailable. Food logs stay on this device.",
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
@@ -204,7 +209,8 @@ fun DayScreen(
             val list = key(chat.id) { rememberLazyListState() }
             val showStatus = action.sending || action.status != null || action.error != null
             val latestMessage = messages.lastOrNull()
-            var seenMessageId by remember(chat.id) { mutableStateOf<String?>(null) }
+            var seenMessageId by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+            var firstScrollEffect by remember(chat.id) { mutableStateOf(true) }
             val wasAtBottom = !list.canScrollForward
             LaunchedEffect(chat.id, chat.jump, messages.size) {
                 val target = chat.jump ?: return@LaunchedEffect
@@ -216,10 +222,14 @@ fun DayScreen(
                 }
             }
             LaunchedEffect(chat.id, latestMessage?.id, showStatus, action.replyText) {
+                if (latestMessage == null && !showStatus) return@LaunchedEffect
+                val restoring = firstScrollEffect && seenMessageId != null && latestMessage?.id == seenMessageId
+                firstScrollEffect = false
                 if (chat.jump != null) return@LaunchedEffect
+                if (restoring) return@LaunchedEffect
                 val sent = latestMessage?.role == "user" && latestMessage.id != seenMessageId
                 seenMessageId = latestMessage?.id
-                if ((!wasAtBottom && !sent) || (latestMessage == null && !showStatus)) return@LaunchedEffect
+                if (!wasAtBottom && !sent) return@LaunchedEffect
                 withFrameNanos { }
                 if (list.isScrollInProgress) return@LaunchedEffect
                 val layout = list.layoutInfo
@@ -395,20 +405,26 @@ fun DayScreen(
 
 private fun ChatMessage.choiceBlocks(): JsonArray? = runCatching { Json.decodeFromString<JsonArray>(api_content) }.getOrNull()
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit) {
+private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit, onFoodLog: () -> Unit) {
     val colors = LocalAhaarlyColors.current
-    Box(
+    Row(
         Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        HeaderIcon(R.drawable.ic_menu, "Chat menu", Modifier.align(Alignment.CenterStart), onClick = onMenu)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        HeaderIcon(R.drawable.ic_menu, "Chat menu", onClick = onMenu)
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Ahaarly", style = MaterialTheme.typography.titleLarge)
             Text(subtitle, Modifier.widthIn(max = 220.dp), style = MaterialTheme.typography.labelSmall, color = colors.muted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        HeaderIcon(R.drawable.ic_list, "My Foods", Modifier.align(Alignment.CenterEnd), onClick = onFoods)
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+            tooltip = { PlainTooltip { Text("Food log") } },
+            state = rememberTooltipState(),
+        ) { HeaderIcon(R.drawable.ic_plate, "Food log", onClick = onFoodLog) }
+        HeaderIcon(R.drawable.ic_list, "My Foods", onClick = onFoods)
     }
     HorizontalDivider(color = colors.border)
 }

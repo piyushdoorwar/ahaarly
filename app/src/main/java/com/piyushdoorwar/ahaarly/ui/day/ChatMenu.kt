@@ -67,7 +67,7 @@ import kotlinx.coroutines.flow.flowOf
 
 @Composable
 internal fun ChatMenu(
-    vm: DayViewModel, close: () -> Unit, openFoodLog: () -> Unit, openDashboard: () -> Unit,
+    vm: DayViewModel, close: () -> Unit, openDashboard: () -> Unit,
     profileName: String, profilePhoto: File?, openProfile: () -> Unit, openSettings: () -> Unit,
 ) {
     val chats by vm.conversations.collectAsStateWithLifecycle()
@@ -88,10 +88,8 @@ internal fun ChatMenu(
         LazyColumn(Modifier.weight(1f)) {
             item {
                 MenuButton("New chat", R.drawable.ic_attach, !action.busy) { vm.newChat(); close() }
-                MenuButton("Today's chat", R.drawable.ic_calendar, !action.busy) { vm.openToday(); close() }
                 MenuButton("Search chats", R.drawable.ic_search, true) { searching = !searching; if (!searching) query = "" }
                 MenuButton("Dashboard", R.drawable.ic_dashboard, !action.busy) { close(); openDashboard() }
-                MenuButton("Food log", R.drawable.ic_plate, !action.busy) { close(); openFoodLog() }
                 if (searching) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     label = { Text("Search titles and messages") }, singleLine = true)
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.border)

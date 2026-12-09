@@ -178,6 +178,26 @@ function block(d) {
       message.dataset.message = d.index;
       return message;
     }
+    case "logEntry": {
+      const content = act("log-entry-content col", "Edit " + d.name, d.disabled ? null : d.edit, children());
+      if (!d.disabled) {
+        let start;
+        let timer;
+        const stop = () => { clearTimeout(timer); start = null; };
+        content.addEventListener("pointerdown", event => {
+          if (!event.isPrimary || event.button !== 0) return;
+          start = { x: event.clientX, y: event.clientY };
+          timer = setTimeout(() => { suppressChatClick = true; dispatch(d.menu); }, 500);
+        });
+        content.addEventListener("pointermove", event => {
+          if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) stop();
+        });
+        for (const event of ["pointerup", "pointercancel", "pointerleave"]) content.addEventListener(event, stop);
+        content.addEventListener("contextmenu", event => { event.preventDefault(); stop(); dispatch(d.menu); });
+      }
+      return add(el("div", "log-entry"), [content,
+        act("icon-button", "Options for " + d.name, d.disabled ? null : d.menu, [labelIcon("more")])]);
+    }
     case "strip": return add(el("div", "photo-strip row"), children());
     case "choiceOption": {
       const item = act("choice-option" + (d.selected ? " selected" : ""), d.label, d.action,
@@ -504,7 +524,8 @@ function draw() {
     surface.append(shade);
   }
   app.replaceChildren(surface);
-  body.scrollTop = !unchanged && ui.page === "day" ? body.scrollHeight : scroll;
+  body.scrollTop = ui.returnScroll ?? (!unchanged && ui.page === "day" ? body.scrollHeight : scroll);
+  delete ui.returnScroll;
   for (const dialogBody of app.querySelectorAll(".dialog-body")) dialogBody.scrollTop = dialogScroll.get(dialogBody.dataset.modal) || 0;
   if (ui.jumpToMessage != null) {
     body.querySelector('[data-message="' + ui.jumpToMessage + '"]')?.scrollIntoView({ block: "start" });
@@ -562,7 +583,8 @@ function close(all = false) {
   ui.modal = all ? null : ui.overlayHistory.pop() || null;
 }
 function go(page, data = {}) {
-  ui.history.push({ page: ui.page, data: ui.data, fields: ui.fields });
+  rememberChatDraft();
+  ui.history.push({ page: ui.page, data: ui.data, fields: ui.fields, returnScroll: app.querySelector(".body")?.scrollTop });
   close(true);
   ui.page = page;
   ui.data = data || {};
@@ -576,6 +598,7 @@ function back(force = false) {
   if (ui.page === "foodChat" && (ui.foodMessages.length || ui.draft || ui.composer || ui.photos.length) && !force) { open("discardDraft"); return; }
   close(true);
   Object.assign(ui, ui.history.pop() || { page: state.signed ? "day" : "signIn", data: {}, fields: {} });
+  if (ui.page === "day") state.date = day().date || V.today;
   ui.error = "";
 }
 function day() { return state.chats.find(c => c.id === state.dayChat) || state.chats[0]; }
@@ -660,7 +683,8 @@ function reply(chat, message) {
     const result = responseTo(message.text, message.photos || (message.photo ? [message.photo] : []), chat, state);
     finishReply(chat.messages, message, result);
     addUsage("Chat", hasPhotos);
-    if (result.opened) result.opened.page === "scanner" ? open("scanner", { origin: "day" }) : go(result.opened.page);
+    if (result.opened) result.opened.page === "scanner" ? open("scanner", { origin: "day" })
+      : go(result.opened.page, result.opened.page === "foodLog" ? { date: chat.date || V.today } : {});
   }, chat);
   ui.busy.message = message;
 }
@@ -762,11 +786,10 @@ function saveReview(source, index) {
     notify("Review the highlighted nutrient amounts."); return;
   }
   const online = ui.mode !== "offline";
+  const writesNutrition = state.settings.nutrition && !ui.busy;
   const saved = { foods: [], drinks: [] };
   for (const food of pending.foods) {
-    const item = { ...food, synced: state.settings.nutrition && online };
-    if (state.settings.nutrition && !online) item.syncError = "Couldn't sync to Health Connect";
-    else delete item.syncError;
+    const item = { ...food, synced: false, syncError: "Health Connect permission not granted" };
     upsert(state.foodLog, item);
     saved.foods.push(item.id);
   }
@@ -798,7 +821,23 @@ function saveReview(source, index) {
   }
   ui.review = null;
   close(true);
+  if (writesNutrition && saved.foods.length) syncLog(saved.foods);
   notify(count === 1 ? "Entry saved" : count + " entries saved");
+}
+function syncLog(ids) {
+  if (ui.busy) return;
+  if (!state.settings.nutrition) { open("welcome", {}, true); return; }
+  const foods = state.foodLog.filter(food => ids.includes(food.id) && !food.synced);
+  ui.foodWrites = foods.map(food => food.id);
+  simulate("foodSync", online => {
+    for (const food of foods) {
+      food.synced = online;
+      if (online) delete food.syncError; else food.syncError = "Couldn't sync to Health Connect";
+    }
+    if (online) state.pendingRemovals = (state.pendingRemovals || []).filter(food => !ids.includes(food.id));
+    delete ui.foodWrites;
+    notify(online ? "Updated Health Connect" : "Couldn't update Health Connect");
+  });
 }
 function saveProduct(food) {
   const existing = V.savedFoodFor(state.foods, food);
@@ -1066,7 +1105,8 @@ function dispatch(action) {
     }
     case "openScreen": {
       const opened = day().messages[a]?.opened;
-      if (opened) opened.page === "scanner" ? open("scanner", { origin: "day" }) : go(opened.page);
+      if (opened) opened.page === "scanner" ? open("scanner", { origin: "day" })
+        : go(opened.page, opened.page === "foodLog" ? { date: day().date || V.today } : {});
       break;
     }
     case "discardProposal":
@@ -1122,10 +1162,17 @@ function dispatch(action) {
       review([{ ...scaleFood(basis, amount(requested), unit), id: undefined, source: "my_food", date: state.date, time: "14:30", meal: "Snack" }]);
       break;
     }
-    case "deleteLog":
+    case "deleteLog": {
+      const entry = state.foodLog.find(food => food.id === a);
+      if (!entry) break;
       state.foodLog = state.foodLog.filter(f => f.id !== a);
-      if (data.actionIndex != null) day().messages[data.actionIndex].action.done = "Removed from the food log and Health Connect";
-      close(true); notify("Food entry removed"); break;
+      state.drinks = state.drinks.filter(drink => drink.foodEntryId !== a);
+      const reason = !state.settings.nutrition ? "Health Connect permission not granted"
+        : ui.mode === "offline" ? "Couldn't remove from Health Connect" : null;
+      if (reason) (state.pendingRemovals ||= []).push({ ...entry, syncError: reason });
+      else if (data.actionIndex != null) day().messages[data.actionIndex].action.done = "Removed from the food log and Health Connect";
+      close(true); notify(reason || "Food entry removed"); break;
+    }
     case "addBackHealthRecord": {
       const record = state.healthOnly?.find(food => food.id === a);
       if (!record) break;
@@ -1138,14 +1185,9 @@ function dispatch(action) {
       close(true);
       break;
     case "retryFood": {
-      if (!state.settings.nutrition) { open("welcome"); break; }
-      const foods = state.foodLog.filter(food => [].concat(a).includes(food.id));
-      const online = ui.mode !== "offline";
-      for (const food of foods) {
-        food.synced = online;
-        if (online) delete food.syncError; else food.syncError = "Couldn't sync to Health Connect";
-      }
-      notify(online ? "Synced to Health Connect" : "Couldn't sync to Health Connect"); break;
+      close(true);
+      syncLog([].concat(a));
+      break;
     }
     case "saveDrink": {
       const rows = data.proposal ? proposalAt(day(), data.message)?.drinks : state.drinks;

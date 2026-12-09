@@ -1,8 +1,11 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +19,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -29,18 +34,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
+import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.withFoodEdit
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
+import com.piyushdoorwar.ahaarly.data.db.LogOrigin
+import com.piyushdoorwar.ahaarly.data.db.foodItem
 import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.summary
+import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.foods.MyFoodEditor
@@ -53,12 +67,16 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, initialDate: String? = null, hydrationSync: Boolean = false, onBack: () -> Unit) {
+fun FoodLogScreen(
+    vm: DayViewModel, requestNutritionPermission: () -> Unit, initialDate: String?, hydrationSync: Boolean,
+    onOpenChat: (LogOrigin) -> Unit, onBack: () -> Unit,
+) {
     val today by vm.today.collectAsStateWithLifecycle()
     var date by rememberSaveable { mutableStateOf(initialDate ?: today.toString()) }
     val day = LocalDate.parse(date)
     val rows by remember(day) { vm.log(day) }.collectAsStateWithLifecycle(emptyList())
     val linkedDrinks by remember(day) { vm.linkedDrinks(day) }.collectAsStateWithLifecycle(emptyList())
+    val origins by remember(day) { vm.logOrigins(day) }.collectAsStateWithLifecycle(emptyList())
     val others by vm.otherNutrition.collectAsStateWithLifecycle()
     val logIssues by vm.logIssues.collectAsStateWithLifecycle()
     val orphans by vm.orphans.collectAsStateWithLifecycle()
@@ -69,6 +87,7 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, init
     val foodDraft by vm.foodDraft.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val logged = rows.filter(FoodEntry::isLogged)
+    val pending = rows.filter { it.status == "pending_delete" }
     var adding by remember(day) { mutableStateOf<FoodEntry?>(null) }
     var editing by remember(day) { mutableStateOf<FoodEntry?>(null) }
     var review by remember(day) { mutableStateOf<Pair<FoodEntry?, FoodEntry>?>(null) }
@@ -84,7 +103,13 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, init
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("Food log", onBack)
         FoodDatePicker(day, today, !action.busy) { date = it.toString() }
-        LazyColumn(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth), contentPadding = PaddingValues(16.dp),
+        (action.error ?: action.status)?.let { status ->
+            Text(status, Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 16.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+                color = if (action.error == null) colors.muted else colors.warning,
+                style = MaterialTheme.typography.bodyMedium)
+        }
+        LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // HC-20: entries on any day that are not in Health Connect, with one retry for all of them.
             if (unsynced.isNotEmpty()) item {
@@ -103,60 +128,49 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, init
                 }
             }
             item {
-                DayTotals(logged)
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    PrimaryButton({ adding = vm.newManualEntry(day) }, enabled = !action.busy) { Text("Log manually") }
-                    TextButton(onClick = { chooseFood = true }, enabled = !action.busy) { Text("Log saved food") }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DayTotals(logged)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                        PrimaryButton({ adding = vm.newManualEntry(day) }, enabled = !action.busy) { Text("Log manually") }
+                        TextButton(onClick = { chooseFood = true }, enabled = !action.busy) { Text("Log saved food") }
+                    }
                 }
             }
             if (logged.isEmpty()) item { Text("No foods logged for this day.", color = colors.muted) }
             MealType.entries.forEach { meal ->
                 val entries = logged.filter { it.meal_type == meal.key }
-                if (entries.isNotEmpty()) item { Text(meal.label, style = MaterialTheme.typography.titleMedium) }
+                if (entries.isNotEmpty()) item {
+                    LogGroupHeading(meal.label, "${displayAmount(entries.sumOf(FoodEntry::kcal), "kcal")} kcal", inline = true)
+                }
                 items(entries, key = { it.id }) { entry ->
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(entry.summary(), style = MaterialTheme.typography.titleSmall)
-                        val time = Instant.ofEpochMilli(entry.eaten_at).atOffset(ZoneOffset.ofTotalSeconds(entry.eaten_at_offset))
-                        Text(time.format(clock), color = colors.muted)
-                        entry.sync_error?.let { Text(it, color = colors.warning) }
-                        if (entry.sync_error == "Health Connect permission not granted") {
-                            TextButton(enabled = !action.busy, onClick = requestNutritionPermission) { Text("Allow Health Connect") }
-                        }
-                        logIssues[entry.id]?.let {
-                            Text(it, color = colors.warning)
-                            TextButton(enabled = !action.busy, onClick = { review = entry to entry }) { Text("Review and re-save") }
-                        }
-                        Row {
-                            TextButton(enabled = !action.busy, onClick = { editing = entry }) { Text("Edit") }
-                            TextButton(enabled = !action.busy, onClick = { deleting = entry }) { Text("Remove") }
-                            if (entry.source != "my_food") TextButton(enabled = !action.busy, onClick = { vm.draftFood(entry.id) }) {
-                                Text("Save to My Foods")
-                            }
-                            if (entry.status != "synced") TextButton(enabled = !action.busy, onClick = { vm.retrySync(listOf(entry)) }) { Text("Retry sync") }
-                        }
-                        HorizontalDivider(color = colors.border)
-                    }
+                    val linked = linkedDrinks.firstOrNull { it.foodEntryId == entry.id && it.status != DRINK_DELETING }
+                    val origin = origins.firstOrNull { it.id == entry.proposal_message_id }
+                    LogEntryRow(entry, linked, clock, action.busy, logIssues[entry.id], onEdit = { editing = entry },
+                        onRemove = { deleting = entry }, onSaveFood = { vm.draftFood(entry.id) },
+                        onOpenChat = origin?.let { { onOpenChat(it) } }, onRetry = { vm.retryLogEntry(entry.id) },
+                        onAllow = requestNutritionPermission, onReview = { review = entry to entry })
                 }
             }
-            items(rows.filter { it.status == "pending_delete" }, key = { it.id }) { pending ->
-                Text("${pending.summary()} · Removal pending", color = colors.warning)
-                pending.sync_error?.let { Text(it, color = colors.muted) }
-                if (pending.sync_error == "Health Connect permission not granted") {
-                    TextButton(enabled = !action.busy, onClick = requestNutritionPermission) { Text("Allow Health Connect") }
+            if (pending.isNotEmpty()) item { LogGroupHeading("Removal pending") }
+            items(pending, key = { it.id }) { entry ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(entry.summary(), color = colors.warning)
+                    entry.sync_error?.let { Text(it, color = colors.muted) }
+                    if (entry.sync_error == "Health Connect permission not granted") {
+                        TextButton(enabled = !action.busy, onClick = requestNutritionPermission) { Text("Allow Health Connect") }
+                    }
+                    TextButton(enabled = !action.busy, onClick = { vm.removeLogged(entry) }) { Text("Retry removal") }
                 }
-                TextButton(enabled = !action.busy, onClick = { vm.removeLogged(pending) }) { Text("Retry removal") }
             }
             // HC-19: Ahaarly records in Health Connect with no entry in this log.
             if (orphans.isNotEmpty()) item {
-                Text("In Health Connect only", style = MaterialTheme.typography.titleMedium)
-                Text("Ahaarly wrote these, but they are not in this food log.", color = colors.muted)
+                LogGroupHeading("In Health Connect only", "Ahaarly wrote these, but they are not in this food log.")
             }
             items(orphans, key = { "orphan:${it.recordId}" }) { orphan ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("${orphan.name} · ${orphan.time.format(clock)}" +
                         (orphan.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
-                    Row {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (orphan.entry != null) TextButton(enabled = !action.busy, onClick = { vm.restoreOrphan(orphan) }) {
                             Text("Add back to my log")
                         }
@@ -165,15 +179,12 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, init
                 }
             }
             if (others.isNotEmpty()) item {
-                Text("Also in Health Connect", style = MaterialTheme.typography.titleMedium)
-                Text("${displayAmount(others.sumOf { it.kcal ?: 0.0 }, "kcal")} kcal from other apps", color = colors.muted)
+                LogGroupHeading("Also in Health Connect", "${displayAmount(others.sumOf { it.kcal ?: 0.0 }, "kcal")} kcal from other apps")
             }
             items(others, key = { "other:${it.id}" }) { other ->
                 Text("${other.name} · ${other.source} · ${other.time.format(clock)}" +
                     (other.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
             }
-            action.status?.let { status -> item { Text(status, color = colors.muted) } }
-            action.error?.let { error -> item { Text(error, color = colors.warning) } }
         }
     }
     removingOrphan?.let { orphan ->
@@ -227,6 +238,82 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, init
         DeleteLogDialog(entry, { deleting = null }, linked) { deleting = null; vm.removeLogged(entry, linked = linked) }
     }
     foodDraft?.let { initial -> MyFoodEditor(initial, onDismiss = vm::clearFoodDraft, onSave = { vm.clearFoodDraft(); vm.saveFood(it) }) }
+}
+
+@Composable
+private fun LogGroupHeading(title: String, detail: String? = null, inline: Boolean = false) {
+    val colors = LocalAhaarlyColors.current
+    val label: @Composable () -> Unit = {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    }
+    if (inline && detail != null) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            label()
+            Text(detail, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            label()
+            if (detail != null) Text(detail, color = colors.muted)
+        }
+    }
+}
+
+@Composable
+private fun LogEntryRow(
+    entry: FoodEntry, drink: DrinkEntry?, clock: DateTimeFormatter, busy: Boolean, issue: String?,
+    onEdit: () -> Unit, onRemove: () -> Unit, onSaveFood: () -> Unit, onOpenChat: (() -> Unit)?,
+    onRetry: () -> Unit, onAllow: () -> Unit, onReview: () -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    var menuOpen by remember { mutableStateOf(false) }
+    val time = Instant.ofEpochMilli(entry.eaten_at).atOffset(ZoneOffset.ofTotalSeconds(entry.eaten_at_offset))
+    val description = buildList {
+        add(time.format(clock))
+        add("${displayAmount(entry.kcal, "kcal")} kcal")
+        add("P ${displayAmount(entry.protein_g, "g")} g")
+        add("C ${displayAmount(entry.carbs_g, "g")} g")
+        add("F ${displayAmount(entry.fat_g, "g")} g")
+        if (drink != null) add("${displayAmount(drink.volumeMl, "mL")} mL")
+    }.joinToString(" · ")
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).heightIn(min = 48.dp).combinedClickable(enabled = !busy,
+                onClickLabel = "Edit", onClick = onEdit, onLongClickLabel = "Show entry options",
+                onLongClick = { menuOpen = true }).padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("${entry.foodItem().recordName} · ${displayAmount(entry.quantity, entry.unit)} ${entry.unit}",
+                    style = MaterialTheme.typography.titleSmall)
+                Text(description, color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                when (entry.status) {
+                    "confirmed" -> Text("Saving to Health Connect", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                    "sync_failed" -> {
+                        Text("Not in Health Connect", color = colors.warning, style = MaterialTheme.typography.bodySmall)
+                        entry.sync_error?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+            }
+            Box {
+                HeaderIcon(R.drawable.ic_more, "Options for ${entry.name}", Modifier, enabled = !busy, onClick = { menuOpen = true })
+                DropdownMenu(expanded = menuOpen && !busy, onDismissRequest = { menuOpen = false }) {
+                    fun select(action: () -> Unit): () -> Unit = { menuOpen = false; action() }
+                    DropdownMenuItem(text = { Text("Edit") }, onClick = select(onEdit))
+                    DropdownMenuItem(text = { Text("Remove") }, onClick = select(onRemove))
+                    if (entry.source != "my_food") DropdownMenuItem(text = { Text("Save to My Foods") }, onClick = select(onSaveFood))
+                    if (onOpenChat != null) DropdownMenuItem(text = { Text("Open in chat") }, onClick = select(onOpenChat))
+                    if (entry.status == "sync_failed") DropdownMenuItem(text = { Text("Retry sync") }, onClick = select(onRetry))
+                    if (entry.sync_error == "Health Connect permission not granted") {
+                        DropdownMenuItem(text = { Text("Allow Health Connect") }, onClick = select(onAllow))
+                    }
+                }
+            }
+        }
+        if (issue != null) {
+            Text(issue, color = colors.warning)
+            TextButton(enabled = !busy, onClick = onReview) { Text("Review and re-save") }
+        }
+        HorizontalDivider(color = colors.border)
+    }
 }
 
 @Composable

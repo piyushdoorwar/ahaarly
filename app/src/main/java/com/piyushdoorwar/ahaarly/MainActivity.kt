@@ -172,7 +172,6 @@ class MainActivity : ComponentActivity() {
                             openAiSetup = { nav.navigate("ai_setup") },
                             openFoods = { nav.navigate("my_foods") },
                             openDashboard = { nav.navigate("dashboard") },
-                            openFoodLog = { nav.navigate("food_log") },
                             openFoodLogFor = { date -> nav.navigate("food_log/$date") },
                             openIntent = ::startActivity,
                             retentionDays = preferences?.photoDays ?: 30,
@@ -190,14 +189,14 @@ class MainActivity : ComponentActivity() {
                             onDismissDriveRestore = backup::dismissDriveRestoreOffer,
                         )
                     }
-                    composable("food_log") {
-                        FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true },
-                            hydrationSync = preferences?.hydrationSync == true) { nav.popBackStack() }
-                    }
                     composable("food_log/{date}") { entry ->
                         val date = entry.arguments?.getString("date")
                         FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true },
-                            initialDate = date, hydrationSync = preferences?.hydrationSync == true) { nav.popBackStack() }
+                            initialDate = date, hydrationSync = preferences?.hydrationSync == true,
+                            onOpenChat = { origin ->
+                                day.openChat(origin.chat_id, origin.id)
+                                nav.popBackStack("day", inclusive = false)
+                            }) { nav.popBackStack() }
                     }
                     composable("dashboard") {
                         LaunchedEffect(Unit) {

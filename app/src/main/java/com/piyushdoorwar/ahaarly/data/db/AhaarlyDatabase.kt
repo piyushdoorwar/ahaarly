@@ -193,6 +193,10 @@ interface DayDao {
     @Query("SELECT * FROM food_entry WHERE date = :day ORDER BY eaten_at, rowid")
     fun observeEntries(day: String): Flow<List<FoodEntry>>
 
+    @Query("""SELECT DISTINCT m.id, m.chat_id FROM message m JOIN food_entry f ON f.proposal_message_id = m.id
+        JOIN conversation c ON c.id = m.chat_id WHERE f.date = :day""")
+    fun observeLogOrigins(day: String): Flow<List<LogOrigin>>
+
     @Query("SELECT * FROM food_entry WHERE date = :day ORDER BY rowid")
     suspend fun entries(day: String): List<FoodEntry>
 
@@ -231,6 +235,8 @@ interface DayDao {
     @Query("DELETE FROM usage_log")
     suspend fun clearUsage()
 }
+
+data class LogOrigin(val id: String, val chat_id: String)
 
 @Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
     StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 6)
