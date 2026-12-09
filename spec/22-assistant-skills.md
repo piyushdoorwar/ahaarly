@@ -204,12 +204,15 @@ it asks with tappable options, like a choice prompt in Claude's own apps.
 - SK-44 Sending a choice adds a normal user message showing the chosen labels (for
   example "Amul Gold, 500 ml") and answers the open `ask_choice` with a `tool_result`
   `{"selected": [values]}` in the same user turn (CL-08). Typing a reply instead, or
-  choosing **Other**, answers it with `{"selected": [], "answered_in_text": true}` and the
-  typed message. *(test)*
+  sending text after tapping **Other**, answers it with `{"selected": [], "answered_in_text": true}`
+  and the typed message. **Other** only focuses the composer. Sending a choice leaves any
+  separate text or photos in the composer. Retry keeps the original selection if its
+  question is still open in Claude's context. *(test)*
 - SK-45 A card is answerable once. After an answer, or once any later message is sent,
   it turns read-only and shows the chosen options checked. Reopening the chat or
-  restoring a backup shows the same state. Copy on the reply copies the question and
-  options as text.
+  restoring a backup shows the same state. Resuming a My Foods draft restores its cards
+  and answers. Copy on the reply copies the question and options as text, including when
+  the question has no accompanying reply text.
 - SK-46 When SK-05 stops corrections and the open question has known answers, Claude uses
   `ask_choice` for it.
 
