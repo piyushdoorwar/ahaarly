@@ -4,6 +4,11 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Play reviewers get a spend-limited review key, not a demo mode (PL-01..PL-05, PL-Q3).**
+  Why: reviewers must see the real AI working; a separate Anthropic workspace with a low
+  spend limit caps the risk, the key lives only in the Play Console notes, and it is
+  rotated after each review. A demo mode would be extra code showing fake behaviour.
+
 - **Label photos are read on the phone first (spec 28).** OCR plus rules; when the rules
   are not sure, Claude gets the OCR text instead of the photo and asks for the photo
   (`request_label_photo`) only if the text is not enough. Why: a label is printed text, so

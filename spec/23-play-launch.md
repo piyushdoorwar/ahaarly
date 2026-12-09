@@ -1,0 +1,33 @@
+# 23 Google Play launch
+
+Status: Draft. Filled in one decision at a time from the Play questions (PL-Q2..PL-Q16 in
+[open-questions.md](open-questions.md)). Approved once those are answered; that is the
+first step of milestone M8 ([00 Product](00-product.md)).
+
+Ahaarly ships on Google Play next to the signed APK on the site. This spec collects what
+Play needs: the Play build, review access, policy forms, the store listing, the closed
+test and production. Decisions that change app behaviour live in the spec for that area
+and are listed here.
+
+## Decided elsewhere
+
+| Question | Where it landed |
+|---|---|
+| PL-Q1 Public app, Play in scope | [00 Product](00-product.md): P-18, milestones M8 to M11 |
+| PL-Q2 First run without an API key | [04 Settings](04-settings.md) ST-16..ST-20; [14 Logging without AI](14-chat-interaction.md#logging-without-ai) QE-01..QE-07 |
+
+## Review access (PL-Q3)
+
+- PL-01 Play reviewers sign in with any verified Google account (GA-01); no special
+  reviewer account exists in Ahaarly. The Play Console **App access** notes say so.
+- PL-02 Reviewers get an Anthropic API key from a separate Anthropic workspace used only
+  for Play review, with a low monthly spend limit set in the Anthropic Console. The key
+  appears only in the Play Console App access notes: never in the repo, the app, CI,
+  logs or any spec. *(Hard rule, CL-15.)*
+- PL-03 The App access notes give the steps: sign in with Google, open Settings > AI setup
+  and paste the key, then type "2 rotis and dal" or photograph a meal and confirm the
+  review. They also mention quick entries ("250 ml water") that work without the key.
+- PL-04 After each review round the key is revoked and a new one created for the next
+  submission. The date of each rotation is logged in `decisions.md`, never the key.
+- PL-05 There is no demo mode with canned AI replies. Why: reviewers should see what users
+  get, and a fake mode is extra code to maintain.
