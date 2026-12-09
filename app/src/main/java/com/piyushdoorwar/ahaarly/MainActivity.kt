@@ -120,6 +120,23 @@ class MainActivity : ComponentActivity() {
                 }
                 val signedIn = authState as AuthGateState.SignedIn
                 val nav = rememberNavController()
+                val pendingFood by foods.pending.collectAsStateWithLifecycle()
+                var resumeFoodDraft by rememberSaveable { mutableStateOf(false) }
+                val openEntryFood: (String, String?) -> Unit = { entryId, actionId ->
+                    if (pendingFood != null || foods.session.value.turns.isNotEmpty()) resumeFoodDraft = true
+                    else foods.startFromEntry(entryId, actionId, { nav.navigate("food_editor_chat") },
+                        { day.showError("Couldn't open this food in My Foods. Try again.") })
+                }
+                if (resumeFoodDraft) AlertDialog(
+                    onDismissRequest = { resumeFoodDraft = false }, title = { Text("You have an unfinished food draft") },
+                    text = { Text("Resume it to save or discard it before starting another food.") },
+                    confirmButton = { TextButton({
+                        resumeFoodDraft = false
+                        foods.resume()
+                        nav.navigate("food_editor_chat")
+                    }) { Text("Resume draft") } },
+                    dismissButton = { TextButton({ resumeFoodDraft = false }) { Text("Cancel") } },
+                )
                 val preferences by settings.settings.collectAsStateWithLifecycle()
                 val healthAvailable = settings.gateway.availability() == HealthConnectGateway.Availability.AVAILABLE
                 var askForNutrition by rememberSaveable { mutableStateOf(false) }
@@ -201,12 +218,14 @@ class MainActivity : ComponentActivity() {
                             },
                             onDismissDriveRestore = backup::dismissDriveRestoreOffer,
                             onBackToFoodLog = backToLog,
+                            openFoodFromEntry = openEntryFood,
                         )
                     }
                     composable("food_log/{date}") { entry ->
                         val date = LocalDate.parse(requireNotNull(entry.arguments?.getString("date")))
                         FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true },
                             day = date, hydrationSync = preferences?.hydrationSync == true,
+                            onSaveEntry = { openEntryFood(it, null) },
                             onOpenAffectedDay = { affected ->
                                 val original = day.selected.value.id
                                 day.openChat("day:$affected")

@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.prefs
 
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.LoggedFoodSeed
 import java.io.File
 import java.io.IOException
 import kotlinx.serialization.Serializable
@@ -30,9 +31,11 @@ data class SavedFoodSession(
     val turns: List<SavedFoodTurn> = emptyList(),
     val food: MyFood = MyFood(),
     val hasProposal: Boolean = false,
+    val loggedSeed: LoggedFoodSeed? = null,
+    val rejectedScaledDraft: MyFood? = null,
 ) {
     val photoNames: Set<String> get() = (draftPhotos + turns.flatMap { it.photos }).toSet()
-    val unfinished: Boolean get() = turns.isNotEmpty() || draftText.isNotBlank() || draftPhotos.isNotEmpty()
+    val unfinished: Boolean get() = turns.isNotEmpty() || draftText.isNotBlank() || draftPhotos.isNotEmpty() || loggedSeed != null
 }
 
 class FoodSessionStore(directory: File) {

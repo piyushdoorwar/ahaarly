@@ -32,17 +32,16 @@ import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
-import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.summary
-import com.piyushdoorwar.ahaarly.ui.foods.MyFoodEditor
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 @Composable
 internal fun ChatActionCard(
-    row: ChatActionRow, vm: DayViewModel, latest: Boolean, busy: Boolean, onOpenScreen: (ActionDetails) -> Unit = {},
+    row: ChatActionRow, vm: DayViewModel, latest: Boolean, busy: Boolean,
+    onOpenFoodEditor: (String, String?) -> Unit, onOpenScreen: (ActionDetails) -> Unit = {},
 ) {
     val details = remember(row.payload) { Json.decodeFromString<ActionDetails>(row.payload) }
     val colors = LocalAhaarlyColors.current
@@ -68,11 +67,13 @@ internal fun ChatActionCard(
         if (copy) handleCopy(id)
         else {
             val entry = vm.entry(id)
-            review = entry?.takeIf {
+            val available = entry?.takeIf {
                 it.isLogged() || (row.type == "save_food" && it.status == "proposed") ||
                     (row.type == "delete_entry" && it.status == "pending_delete")
             }
-            if (review == null) issue = "This item is no longer available."
+            if (available == null) issue = "This item is no longer available."
+            else if (row.type in setOf("save_food", "suggest_food")) onOpenFoodEditor(available.id, row.id)
+            else review = available
         }
     }
 
@@ -108,7 +109,11 @@ internal fun ChatActionCard(
             if (row.state == "dismissed") Text("Dismissed", color = colors.muted)
             issue?.let { Text(it, color = colors.warning) }
             if (open && (copy || canReview)) TextButton(enabled = !busy, onClick = { scope.launch { openReview() } }) {
-                Text(if (copy) "Copy" else "Review")
+                Text(when {
+                    copy -> "Copy"
+                    row.type in setOf("save_food", "suggest_food") -> "Save to My Foods"
+                    else -> "Review"
+                })
             }
             if (row.type == "open_screen") TextButton(enabled = !busy, onClick = { onOpenScreen(details) }) { Text("Open again") }
         }
@@ -131,10 +136,7 @@ internal fun ChatActionCard(
                 review = null
                 vm.removeLogged(entry, row.id, drink)
             }
-        } else MyFoodEditor(entry.asMyFood(), onDismiss = ::dismiss, onSave = {
-            review = null
-            vm.saveActionFood(row.id, it)
-        })
+        }
     }
 }
 

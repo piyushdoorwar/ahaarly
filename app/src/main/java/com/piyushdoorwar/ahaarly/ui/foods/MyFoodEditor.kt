@@ -25,8 +25,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.LoggedFoodSeed
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
+import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.ui.components.DialogHeader
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
@@ -38,6 +40,7 @@ fun MyFoodEditor(
     onBarcode: (() -> Unit)? = null, catalogNote: String? = null, onEstimate: (() -> Unit)? = null,
     saved: MyFood? = null,
     requestedEquivalent: ServingMeasure? = null,
+    loggedSeed: LoggedFoodSeed? = null,
 ) {
     var name by remember(initial) { mutableStateOf(initial.name.orEmpty()) }
     var brand by remember(initial) { mutableStateOf(initial.brand.orEmpty()) }
@@ -49,16 +52,19 @@ fun MyFoodEditor(
     var equivalentUnit by remember(initial) { mutableStateOf(initial.equivalent_unit.orEmpty()) }
     var more by remember(initial) { mutableStateOf(false) }
     val values = remember(initial) { mutableStateMapOf<String, String>().apply {
-        initial.nutrients.forEach { (key, value) -> put(key, com.piyushdoorwar.ahaarly.core.format.Numbers.editable(value, com.piyushdoorwar.ahaarly.core.model.NutrientCatalog[key]?.unit?.symbol)) }
+        initial.nutrients.forEach { (key, value) -> put(key, Numbers.editable(value, NutrientCatalog[key]?.unit?.symbol)) }
     } }
     val food = if (requestedEquivalent != null) initial.copy(equivalent_amount = equivalent.number(), equivalent_unit = equivalentUnit.optional())
     else MyFood(name.optional(), brand.optional(), size.optional(), aliases.split(',').mapNotNull { it.optional() }.distinct(),
         portion.number(), unit.optional(), equivalent.number(), equivalentUnit.optional(),
-        values.mapNotNull { (key, raw) -> raw.number()?.let { key to it } }.toMap(), initial.barcode)
+        values.mapNotNull { (key, raw) ->
+            val unchanged = initial.nutrients[key]?.takeIf { loggedSeed != null && raw == Numbers.editable(it, NutrientCatalog[key]?.unit?.symbol) }
+            (unchanged ?: raw.number())?.let { key to it }
+        }.toMap(), initial.barcode)
     val invalid = if (requestedEquivalent != null) emptyMap() else values.filter { (key, raw) ->
         raw.isNotBlank() && raw.number()?.let { value -> NutrientCatalog[key]?.let { value in 0.0..it.max } } != true
     }
-    val problems = (food.issues() + invalid.keys.map { NutrientCatalog[it]?.label ?: it } +
+    val problems = (food.issues() + loggedSeed?.problems(food).orEmpty() + invalid.keys.map { NutrientCatalog[it]?.label ?: it } +
         listOfNotNull("Equivalent weight or volume".takeIf { equivalent.isNotBlank() && equivalent.number() == null })).distinct()
     val colors = LocalAhaarlyColors.current
     val decimals = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -97,6 +103,7 @@ fun MyFoodEditor(
                         OutlinedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), label = { Text("g or ml") }, singleLine = true)
                     }
                     if (requestedEquivalent == null) {
+                        if (loggedSeed != null) LoggedPortionSummary(loggedSeed, food)
                         Text("Nutrition per reference portion", style = MaterialTheme.typography.titleSmall)
                         fields.forEach { nutrient ->
                             OutlinedTextField(values[nutrient.key].orEmpty(), { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
@@ -114,6 +121,20 @@ fun MyFoodEditor(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LoggedPortionSummary(seed: LoggedFoodSeed, food: MyFood) {
+    val colors = LocalAhaarlyColors.current
+    val expected = seed.expectedValues(food) ?: return
+    val unitText = food.equivalent_amount?.let { " (${displayAmount(it, food.equivalent_unit)} ${food.equivalent_unit})" }.orEmpty()
+    Text("From your log: ${seed.eaten.serving} = ${displayAmount(seed.eaten.nutrients.getValue("kcal"), "kcal")} kcal, " +
+        "so ${food.serving}$unitText = ${displayAmount(expected.getValue("kcal"), "kcal")} kcal", color = colors.muted)
+    seed.differences(food).forEach { (key, value) ->
+        val nutrient = NutrientCatalog[key] ?: return@forEach
+        Text("${nutrient.label} · Differs from your log (${displayAmount(value, nutrient.unit.symbol)} ${nutrient.unit.symbol})",
+            color = colors.warning, style = MaterialTheme.typography.bodySmall)
     }
 }
 

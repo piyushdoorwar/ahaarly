@@ -100,6 +100,7 @@ fun ProposalCard(
     onReview: () -> Unit, onDiscard: () -> Unit,
     drinks: List<DrinkEntry> = emptyList(), onEditDrink: (DrinkEntry) -> Unit = {},
     resolution: String? = null,
+    onSaveFood: ((FoodEntry) -> Unit)? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     Surface(
@@ -160,6 +161,11 @@ fun ProposalCard(
                         }
                     }
                     row.note?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+                }
+                if (onSaveFood != null && resolution == null && row.source != "my_food") {
+                    TextButton(enabled = enabled, onClick = { onSaveFood(row) }, modifier = Modifier.padding(horizontal = 10.dp)) {
+                        Text("Save to My Foods")
+                    }
                 }
                 HorizontalDivider(color = colors.border)
             }

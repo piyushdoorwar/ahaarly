@@ -134,6 +134,7 @@ fun DayScreen(
     onDriveRestore: () -> Unit,
     onDismissDriveRestore: () -> Unit,
     onBackToFoodLog: (() -> Unit)? = null,
+    openFoodFromEntry: (String, String?) -> Unit,
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
     val failureDetails by vm.failureDetails.collectAsStateWithLifecycle()
@@ -353,6 +354,7 @@ fun DayScreen(
                             onDiscard = { vm.discard(message.id) },
                             drinks = proposedDrinks, onEditDrink = { editingDrink = it },
                             resolution = resolution(message),
+                            onSaveFood = { openFoodFromEntry(it.id, null) },
                         )
                         if (edits.isNotEmpty()) UpdatedProposal(edits)
                         if (saved.isNotEmpty()) SavedProposal(
@@ -372,7 +374,7 @@ fun DayScreen(
                         }
                         if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
                         messageActions.filter { it.type != ADD_SERVING_EQUIVALENT }.forEach { row ->
-                            ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy) { details ->
+                            ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry) { details ->
                                 // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
                                 when (details.screen) {
                                     "dashboard", "drinks" -> openDashboard()

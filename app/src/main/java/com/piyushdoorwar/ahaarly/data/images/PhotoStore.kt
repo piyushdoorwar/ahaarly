@@ -86,6 +86,26 @@ class PhotoStore(private val context: Context) {
 
     fun file(relativePath: String): File = File(images, relativePath)
 
+    suspend fun stageRetained(paths: List<String>): List<File> = withContext(Dispatchers.IO) {
+        keepRetainedPhotos {
+            drafts.mkdirs()
+            val copies = mutableListOf<File>()
+            try {
+                for (path in paths) {
+                    val source = file(path)
+                    if (!source.isFile) continue
+                    val target = File(drafts, "${UUID.randomUUID()}.jpg")
+                    copies += target
+                    source.copyTo(target)
+                }
+                copies
+            } catch (error: Exception) {
+                copies.forEach(File::delete)
+                throw error
+            }
+        }
+    }
+
     fun profilePhoto(filename: String): File = File(profileDir, filename)
 
     suspend fun <T> keepRetainedPhotos(action: suspend () -> T): T = retentionLock.withLock { action() }

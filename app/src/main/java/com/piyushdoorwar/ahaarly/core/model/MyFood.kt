@@ -51,17 +51,22 @@ data class MyFood(
         (equivalent_amount.positive() && measure(equivalent_unit).group == requested.group)
 
     fun scale(amount: Double, reportedUnit: String): Map<String, Double>? {
+        val ratio = portionRatio(amount, reportedUnit) ?: return null
+        return nutrients.mapValues { (_, value) -> value * ratio }.takeIf { it.values.all(Double::isFinite) }
+    }
+
+    internal fun portionRatio(amount: Double, reportedUnit: String, allowNamedServing: Boolean = true): Double? {
         if (!amount.positive() || !portion.positive() || unit.isNullOrBlank() || reportedUnit.isBlank()) return null
         val reference = measure(unit)
         val intake = measure(reportedUnit)
         val ratio = when {
             reference.group == intake.group -> amount * intake.factor / (requireNotNull(portion) * reference.factor)
-            intake.group in setOf("serving", "portion") && reference.group !in setOf("mass", "volume") -> amount
+            allowNamedServing && intake.group in setOf("serving", "portion") && reference.group !in setOf("mass", "volume") -> amount
             equivalent_amount.positive() && measure(equivalent_unit).group == intake.group ->
                 amount * intake.factor / (requireNotNull(equivalent_amount) * measure(equivalent_unit).factor)
             else -> return null
         }
-        return nutrients.mapValues { (_, value) -> value * ratio }.takeIf { it.values.all(Double::isFinite) }
+        return ratio.takeIf { it.isFinite() && it > 0 }
     }
 }
 

@@ -86,6 +86,19 @@ const Ahaarly = (() => {
     }
     return node("foodChanges", { changes, checkServing: savedServing !== proposedServing && metadataChanges === changes.length });
   }
+  function logPortionComparison(source, draft) {
+    const unit = source.unit.toLowerCase();
+    const ratio = draft.equivalentUnit?.toLowerCase() === unit ? Number(draft.equivalent) / Number(source.amount)
+      : draft.unit?.toLowerCase() === unit ? Number(draft.amount) / Number(source.amount) : null;
+    if (!(ratio > 0)) return null;
+    return node("logPortionComparison", {}, [
+      t("From your log: " + portion(source) + " = " + number(source.kcal) + " kcal, so " + portion(draft) +
+        (draft.equivalent ? " (" + number(draft.equivalent) + " " + draft.equivalentUnit + ")" : "") + " = " + number(source.kcal * ratio) + " kcal", "label", "muted"),
+      nutrients.filter(([key]) => source[key] != null && draft[key] != null &&
+        Math.abs(Number(draft[key]) - source[key] * ratio) > (source[key] === 0 ? 0 : Math.max(0.5, source[key] * ratio * 0.02)))
+        .map(([key, label, unit]) => t(label + " · Differs from your log (" + number(source[key] * ratio) + " " + unit + ")", "label", "warning"))
+    ]);
+  }
   const labelOrder = ["f", "saturated_fat", "trans_fat", "polyunsaturated_fat", "monounsaturated_fat", "unsaturated_fat",
     "cholesterol", "sodium", "c", "fiber", "sugar", "p"];
   const indentedNutrients = new Set(["saturated_fat", "trans_fat", "polyunsaturated_fat", "monounsaturated_fat", "unsaturated_fat", "fiber", "sugar"]);
@@ -162,7 +175,8 @@ const Ahaarly = (() => {
       edits ? node("structured", { className: "row editing-strip" }, [node("inlineIcon", { name: "edit" }),
         t(adds ? "Editing " + edits + (edits === 1 ? " entry" : " entries") + ", adding " + adds
           : "Editing " + edits + " logged " + (edits === 1 ? "entry" : "entries"), "title")]) : t("Nutrition estimate", "title"),
-      proposal.foods.map((f, i) => node("proposal", { food: f, was: previousDetails(f), action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) })),
+      proposal.foods.map((f, i) => [node("proposal", { food: f, was: previousDetails(f), action: busy || stale || readonly ? null : open("editItem", { proposal: true, index: i, message: index }) }),
+        f.source !== "my_food" && !stale && !readonly && button("Save to My Foods", busy ? null : ["saveProposedFood", index, i], "text")]),
       proposal.drinks.map((d, i) => link(d.name, number(d.amount) + " mL · " + d.date, busy || stale || readonly ? null : open("editDrink", { proposal: true, index: i, message: index }))),
       row("between", t("Total", "title"), t(number(sum(proposal.foods, "kcal")) + " kcal", "title")),
       readonly ? t("Replaced by the proposal below", "label", "muted") : [
@@ -736,7 +750,7 @@ const Ahaarly = (() => {
         return modal(food.name, [
           link("Edit", "", open("editItem", { id: food.id }, true)),
           link("Remove", "", open("removeFood", { id: food.id }, true)),
-          food.source !== "my_food" && link("Save to My Foods", "", open("foodEditor", { fromLog: food.id }, true)),
+          food.source !== "my_food" && link("Save to My Foods", "", ["saveEntryFood", food.id]),
           origin && link("Open in chat", "", ["selectChat", origin.chat, origin.index]),
           !food.synced && !ui.foodWrites?.includes(food.id) && link("Retry sync", "", ["retryFood", food.id]),
           food.syncError === "Health Connect permission not granted" && link("Allow Health Connect", "", open("welcome", {}, true))
@@ -817,6 +831,7 @@ const Ahaarly = (() => {
           f.code && t("Barcode " + f.code, "label", "muted"),
           data.catalog && t("Source: Open Food Facts (ODbL).", "label", "muted"),
           data.origin !== "day" && foodChanges(s.foods, data.fromLog ? { ...f, id: undefined } : f),
+          data.draft && ui.sourceFood && (logPortionComparison(ui.sourceFood, f) || node("logPortionComparison")),
           data.origin !== "day" && button("Scan barcode", open("scanner", { origin: "foods", savedId: data.id || f.id, recheck: Boolean(data.id || f.id) }), "text"),
           data.barcode && button("Estimate from label photo with AI", ["barcodeFallback", true], "text"),
           field("Food name", "name", f.name), field("Brand", "brand", f.brand), field("Product size", "size", f.size),
@@ -829,6 +844,9 @@ const Ahaarly = (() => {
         ], "sheet");
       }
       case "deleteSaved": return confirm("Delete saved food?", "Past food log entries keep their saved values.", "Delete", ["deleteSaved", data.id], "danger");
+      case "finishExistingFood": return modal("You have an unfinished food draft", [
+        button("Resume draft", ["resumeFoodChat"], "text"), cancel()
+      ]);
       case "discardDraft": return modal("Discard this draft?", [t("This clears the temporary conversation and its photos."),
         row("end", button("Keep editing", ["close"], "text"), button("Discard", ui.busy ? null : ["leaveFoodChat"], "danger"))]);
       case "permission": return modal("Health Connect", [t(healthLabels[data.key] || "Allow access", "title"), t("Allow Ahaarly to use this data in Health Connect?", "bodyMedium", "muted"),

@@ -76,6 +76,8 @@ object RequestPlan {
     fun foodEditorSystem(): JsonArray = JsonArray(listOf(text("""
         Help the user build or update one library food. Read labels in photos and use information the user provides.
         Keep the values on a single reference portion and include a known equivalent weight or volume.
+        When given a logged entry, choose a reference portion independently of the eaten amount. Use the label serving or one whole pack for packaged foods, with brand, size and weight or volume. For loose food use a natural household portion with a verified equivalent, or 100 g/100 mL when none fits. Ask for the weight or volume when converting would require guessing.
+        Keep all logged nutrients, including zeros, scaled to the new reference portion. If a clearer source such as a label supplies different values, name each changed nutrient and explain the evidence in the reply. Drop the amount eaten from the food name.
         Use draft_my_food with the full editable draft whenever you have an update. Preserve supplied fields unless corrected.
         Omit unreadable or unknown values. Never turn a missing value into zero. Ask a short question for missing essentials.
         If there are a few known answers (such as reference portions or package sizes visible on the label), use ask_choice

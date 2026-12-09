@@ -29,6 +29,8 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
 - Open **Food log > Log manually** to enter a food and review it before saving.
 - Open **Lunch and water** from the chat menu, then tap **Food log** in the header.
   Open a lunch entry's menu and choose **Open in chat** to jump to its proposal.
+- Choose **Save to My Foods** from a Food log row. Review the AI draft and its portion
+  calculation. Edit a nutrient to see the scaled value beside it before saving.
 - Connect demo Drive in **Backup**, then select **Drive backup overdue** in **Connections**. **Back up now** clears the warning.
 - In the **Add food** chat, send `Which pack size should I use?`. Select a pack and send it, or tap **Other** to type an answer. Reload and resume the draft from My Foods to check the saved choice.
 - In the food chat, send `I had 170 g Homemade dal`. Use **Add a weight to the saved food**

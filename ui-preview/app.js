@@ -216,6 +216,11 @@ function block(d) {
       return add(el("div", "dashboard-source"), [spacer, add(el("div", "col"), children())]);
     }
     case "structured": return add(el("div", d.className), children());
+    case "logPortionComparison": {
+      const comparison = add(el("div", "col"), children());
+      comparison.dataset.logPortionComparison = "";
+      return comparison;
+    }
     case "dashcard": return add(el("section", "card dashboard-card"), [
       add(el("div", "card-title"), [
         d.name && add(el("span", "icon-tile"), [labelIcon(d.name)]), el("h2", "t title", d.title), d.action && block(d.action)
@@ -516,10 +521,12 @@ function refreshScaledNutrients() {
   }
 }
 function refreshFoodChanges() {
-  const comparison = app.querySelector(".dialog [data-food-changes]");
-  if (!comparison) return;
-  const updated = V.overlay(state, ui)?.children.find(node => node.type === "foodChanges");
-  if (updated) comparison.replaceWith(block(updated));
+  const children = V.overlay(state, ui)?.children || [];
+  for (const [attribute, type] of [["food-changes", "foodChanges"], ["log-portion-comparison", "logPortionComparison"]]) {
+    const comparison = app.querySelector(".dialog [data-" + attribute + "]");
+    const update = children.find(node => node.type === type);
+    if (comparison && update) comparison.replaceWith(block(update));
+  }
 }
 function refreshFilter(key) {
   const container = app.querySelector('[data-filter="' + key + '"]');
@@ -536,9 +543,9 @@ function notify(message) {
 function persist() {
   try {
     if (ui.page === "foodChat") {
-      const { foodMessages: messages, draft, composer, photos } = ui;
+      const { foodMessages: messages, draft, composer, photos, sourceFood } = ui;
       state.foodSession = messages.length || draft || composer || photos.length
-        ? { id: ui.data.id, messages, draft, composer, photos } : null;
+        ? { id: ui.data.id, messages, draft, composer, photos, sourceFood, sourceAction: ui.data.sourceAction } : null;
     }
     localStorage.setItem(storageKey, JSON.stringify(state));
     ui.storageWarning = false;
@@ -682,6 +689,13 @@ function replyFood(message) {
       return;
     }
     const text = message.text;
+    if (ui.sourceFood) {
+      const draft = entryFoodDraft(ui.sourceFood, text);
+      if (draft) ui.draft = draft;
+      finishReply(ui.foodMessages, message, { text: draft ? "Review the reference portion and scaled nutrients." : "What is the weight or volume of the reference portion?" });
+      addUsage("My Foods", Boolean(message.photos.length));
+      return;
+    }
     if (/\b(?:which|choose)\b.*\b(?:pack|size)\b/i.test(text)) {
       finishReply(ui.foodMessages, message, { choice: { question: "Which pack size should I use?", multi: false, options: [
         { label: "250 g pack", value: "250g" }, { label: "500 g pack", value: "500g" }
@@ -846,12 +860,36 @@ function beginFoodDraft(id, draft = null) {
   if (ui.page === "foodDetail") back(true);
   rememberChatDraft();
   go("foodChat", { id });
-  Object.assign(ui, { draft, foodMessages: [], composer: "", photos: [], error: "" });
+  Object.assign(ui, { draft, foodMessages: [], composer: "", photos: [], error: "", sourceFood: null });
+}
+function entryFoodDraft(source, input = "") {
+  const physical = /^(g|ml)$/i.test(source.unit);
+  const equivalent = input.match(/(\d+(?:\.\d+)?)\s*(ml|g)\b/i);
+  if (!physical && !equivalent) return null;
+  const reference = physical ? Number(equivalent?.[1] ?? 100) : Number(equivalent[1]) / source.amount;
+  const eaten = physical ? source.amount : Number(equivalent[1]);
+  const unit = physical ? source.unit : equivalent[2];
+  const portion = source.brand ? "pack" : /dal|rice|oats/i.test(source.name) ? "bowl" : physical ? unit : source.unit;
+  const { id, date, time, meal, synced, syncError, ...food } = V.scaleFood(source, source.amount * reference / eaten, portion);
+  return { ...food, name: source.name.replace(/^\d+(?:\.\d+)?\s*(?:ml|g)\s*/i, ""),
+    amount: portion === unit ? reference : 1, equivalent: portion === unit ? undefined : reference,
+    equivalentUnit: portion === unit ? undefined : unit };
+}
+function beginFromEntry(source, origin = {}) {
+  if (!source) { notify("This item is no longer available."); return; }
+  if (state.foodSession) { open("finishExistingFood"); return; }
+  beginFoodDraft(undefined);
+  ui.sourceFood = { ...source };
+  ui.data.sourceAction = origin;
+  const draft = entryFoodDraft(source);
+  ui.draft = draft;
+  ui.foodMessages.push({ role: "assistant", text: draft ? "Review the reference portion and scaled nutrients."
+    : "What is the weight or volume of the logged portion?" });
 }
 function leaveFoodDraft() {
   back(true);
   state.foodSession = null;
-  Object.assign(ui, { foodMessages: [], draft: null, composer: "", photos: [], error: "" });
+  Object.assign(ui, { foodMessages: [], draft: null, composer: "", photos: [], error: "", sourceFood: null });
   if (ui.page === "day") Object.assign(ui, ui.chatDrafts[state.dayChat]);
 }
 function snapshot() {
@@ -957,7 +995,7 @@ function handleChatAction(index, target) {
   if (target == null && targets.length > 1) { open("chooseEntry", { index, targets }); return; }
   const selected = target ?? targets[0];
   if (entry.type === "remove") open("removeFood", { id: selected, actionIndex: index });
-  else open("foodEditor", { fromLog: selected, actionIndex: index });
+  else beginFromEntry(state.foodLog.find(food => food.id === selected), { actionIndex: index });
 }
 function copyText(text, done = () => {}) {
   if (!text) return;
@@ -1082,8 +1120,10 @@ function dispatch(action) {
     }
     case "chatAction": handleChatAction(a, b); break;
     case "reviewSuggestedFood":
-      open("foodEditor", { fromLog: b, suggestionIndex: a });
+      beginFromEntry(state.foodLog.find(food => food.id === b), { suggestionIndex: a, itemId: b });
       break;
+    case "saveEntryFood": beginFromEntry(state.foodLog.find(food => food.id === a)); break;
+    case "saveProposedFood": beginFromEntry(proposalAt(day(), a)?.foods[b]); break;
     case "pickChoice": {
       const message = (replace ? ui.foodMessages : day().messages)[a];
       if (!message?.choice || message.choice.answer) break;
@@ -1252,7 +1292,8 @@ function dispatch(action) {
       const saved = state.foodSession;
       if (!saved) break;
       beginFoodDraft(saved.id, saved.draft);
-      Object.assign(ui, { foodMessages: saved.messages, composer: saved.composer, photos: saved.photos });
+      ui.data.sourceAction = saved.sourceAction;
+      Object.assign(ui, { foodMessages: saved.messages, composer: saved.composer, photos: saved.photos, sourceFood: saved.sourceFood });
       break;
     }
     case "discardFoodSession": state.foodSession = null; break;
@@ -1281,6 +1322,12 @@ function dispatch(action) {
       if (data.fromLog) delete f.id;
       if (data.origin === "day") { close(true); open("packaged", { food: f, origin: "day", date: data.date }); break; }
       saveProduct(f);
+      if (data.draft && ui.data.sourceAction) {
+        const { actionIndex, suggestionIndex, itemId } = ui.data.sourceAction;
+        if (actionIndex != null) day().messages[actionIndex].action.done = "Saved to My Foods";
+        const suggestion = day().messages[suggestionIndex]?.suggestions?.find(item => item.id === itemId);
+        if (suggestion) suggestion.done = true;
+      }
       if (data.actionIndex != null) day().messages[data.actionIndex].action.done = "Saved to My Foods";
       if (data.suggestionIndex != null) {
         const suggestion = day().messages[data.suggestionIndex]?.suggestions?.find(item => item.id === data.fromLog);

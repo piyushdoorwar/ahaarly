@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Approved (MF-11 to MF-15 to build)
+Status: Built
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.

@@ -56,7 +56,6 @@ import com.piyushdoorwar.ahaarly.data.db.summary
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
-import com.piyushdoorwar.ahaarly.ui.foods.MyFoodEditor
 import com.piyushdoorwar.ahaarly.ui.foods.SectionHeader
 import com.piyushdoorwar.ahaarly.ui.foods.number
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -70,6 +69,7 @@ import java.util.Locale
 fun FoodLogScreen(
     vm: DayViewModel, requestNutritionPermission: () -> Unit, day: LocalDate, hydrationSync: Boolean,
     onOpenAffectedDay: (LocalDate) -> Unit,
+    onSaveEntry: (String) -> Unit,
     onOpenChat: (LogOrigin) -> Unit, onBack: () -> Unit,
 ) {
     val today by vm.today.collectAsStateWithLifecycle()
@@ -83,7 +83,6 @@ fun FoodLogScreen(
     var removingOrphan by remember(day) { mutableStateOf<OrphanRecord?>(null) }
     val foods by vm.foods.collectAsStateWithLifecycle(emptyList())
     val action by vm.action.collectAsStateWithLifecycle()
-    val foodDraft by vm.foodDraft.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val logged = rows.filter(FoodEntry::isLogged)
     val pending = rows.filter { it.status == "pending_delete" }
@@ -144,7 +143,7 @@ fun FoodLogScreen(
                     val linked = linkedDrinks.firstOrNull { it.foodEntryId == entry.id && it.status != DRINK_DELETING }
                     val origin = origins.firstOrNull { it.id == entry.proposal_message_id }
                     LogEntryRow(entry, linked, clock, action.busy, logIssues[entry.id], onEdit = { editing = entry },
-                        onRemove = { deleting = entry }, onSaveFood = { vm.draftFood(entry.id) },
+                        onRemove = { deleting = entry }, onSaveFood = { onSaveEntry(entry.id) },
                         onOpenChat = origin?.let { { onOpenChat(it) } }, onRetry = { vm.retryLogEntry(entry.id) },
                         onAllow = requestNutritionPermission, onReview = { review = entry to entry })
                 }
@@ -235,7 +234,6 @@ fun FoodLogScreen(
         val linked = linkedDrinks.firstOrNull { it.foodEntryId == entry.id && it.status != DRINK_DELETING }
         DeleteLogDialog(entry, { deleting = null }, linked) { deleting = null; vm.removeLogged(entry, linked = linked) }
     }
-    foodDraft?.let { initial -> MyFoodEditor(initial, onDismiss = vm::clearFoodDraft, onSave = { vm.clearFoodDraft(); vm.saveFood(it) }) }
 }
 
 internal fun foodLogDayLabel(day: LocalDate, today: LocalDate): String = when (day) {

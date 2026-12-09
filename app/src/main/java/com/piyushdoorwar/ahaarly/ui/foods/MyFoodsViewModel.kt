@@ -11,6 +11,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
@@ -24,8 +25,23 @@ import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
+import com.piyushdoorwar.ahaarly.core.model.LoggedFoodSeed
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
+import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.core.model.folded
+import com.piyushdoorwar.ahaarly.core.model.mentionsNutritionLabel
+import com.piyushdoorwar.ahaarly.core.model.permitsLabelValues
+import com.piyushdoorwar.ahaarly.data.db.ChatMessage
+import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
+import com.piyushdoorwar.ahaarly.data.db.asMyFood
+import com.piyushdoorwar.ahaarly.data.db.imagePaths
+import com.piyushdoorwar.ahaarly.data.db.isLogged
+import com.piyushdoorwar.ahaarly.data.db.isSentByMe
+import com.piyushdoorwar.ahaarly.data.db.editOriginal
+import com.piyushdoorwar.ahaarly.data.db.matchesEditTarget
 import com.piyushdoorwar.ahaarly.data.db.recordUsage
 import com.piyushdoorwar.ahaarly.ui.day.ChatAction
 import com.piyushdoorwar.ahaarly.ui.day.ChatDraft
@@ -72,6 +88,8 @@ data class FoodSession(
     val hasProposal: Boolean = false,
     val labelPhotoRequested: Boolean = false,
     val action: ChatAction = ChatAction(),
+    val loggedSeed: LoggedFoodSeed? = null,
+    val rejectedScaledDraft: MyFood? = null,
 )
 
 private const val SESSION_PHOTOS = 6
@@ -84,6 +102,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val _session = MutableStateFlow(FoodSession())
     val session = _session.asStateFlow()
     private var job: Job? = null
+    private var preparingEntry = false
     private val sessionStore = FoodSessionStore(app.filesDir)
     private val sessionWrites = Dispatchers.IO.limitedParallelism(1)
     private val _pending = MutableStateFlow<SavedFoodSession?>(null)
@@ -102,6 +121,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val photos = container.photos
         _session.value = FoodSession(
             id = saved.id, foodId = saved.foodId, food = saved.food, hasProposal = saved.hasProposal,
+            loggedSeed = saved.loggedSeed, rejectedScaledDraft = saved.rejectedScaledDraft,
             draft = ChatDraft(saved.draftText, saved.draftPhotos.map(photos::draftPhoto).filter(File::isFile)),
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
@@ -128,6 +148,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     it.id, it.unanswered, it.replyFailure)
             },
             food = session.food, hasProposal = session.hasProposal,
+            loggedSeed = session.loggedSeed, rejectedScaledDraft = session.rejectedScaledDraft,
         )
         viewModelScope.launch(sessionWrites) {
             try {
@@ -146,6 +167,48 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         )
     }
 
+    internal fun startFromEntry(entryId: String, actionId: String?, onReady: () -> Unit, onError: () -> Unit) {
+        if (preparingEntry) return
+        preparingEntry = true
+        viewModelScope.launch {
+            var staged = emptyList<File>()
+            try {
+                val entry = dao.entry(entryId)?.takeIf { it.isLogged() || it.status == "proposed" } ?: return@launch onError()
+                if (entry.status == "proposed" && (entry.proposal_message_id?.let { dao.message(it)?.proposal_resolution } != null ||
+                    entry.editOriginal()?.let { !it.matchesEditTarget(dao.entry(it.id)) } == true)) return@launch onError()
+                val source = sourceTurns(entry)
+                staged = container.photos.stageRetained(source.flatMap(ChatMessage::imagePaths).distinct().takeLast(SESSION_PHOTOS))
+                val volume = container.database.drinkDao().linked(entry.id)?.takeUnless { it.status == "pending_delete" }?.volumeMl
+                val seed = entry.loggedFoodSeed(source.mapNotNull(ChatMessage::text), actionId, volume)
+                val turn = FoodTurn(System.currentTimeMillis(), true, "", JsonArray(listOf(RequestPlan.text(seed.prompt()))),
+                    staged, hidden = true, unanswered = true)
+                val session = FoodSession(turns = listOf(turn), loggedSeed = seed)
+                val saved = withContext(sessionWrites) { sessionStore.load() }
+                if (saved != null || _session.value.turns.isNotEmpty()) return@launch onError()
+                _session.value = session
+                persist(session)
+                staged = emptyList()
+                onReady()
+                sendTurn(turn.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onError()
+            } finally {
+                staged.forEach(File::delete)
+                preparingEntry = false
+            }
+        }
+    }
+
+    private suspend fun sourceTurns(entry: FoodEntry): List<ChatMessage> {
+        val proposal = entry.proposal_message_id?.let { dao.message(it) } ?: return emptyList()
+        val earlier = dao.messages(proposal.chat_id).takeWhile { it.id != proposal.id }.filter(ChatMessage::isSentByMe)
+        val name = folded(entry.name)
+        return earlier.takeLast(12).filter { it == earlier.lastOrNull() ||
+            (name.isNotBlank() && " $name " in " ${folded(it.text.orEmpty())} ") }.takeLast(6)
+    }
+
     fun clearLabelPhotoRequest() = update { it.copy(labelPhotoRequested = false) }
 
     fun end() {
@@ -159,11 +222,18 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     // MF-Q11: leaving the screen or the app keeps the session; only Save or Discard ends it.
     override fun onCleared() { job?.cancel() }
 
-    fun store(food: MyFood, id: String?, onSaved: () -> Unit, onError: () -> Unit) {
+    fun store(food: MyFood, id: String?, onSaved: () -> Unit, onError: () -> Unit, sourceAction: String? = null) {
         val hadAiTurns = _session.value.turns.isNotEmpty()
         viewModelScope.launch {
             try {
-                repository.save(food, id)
+                container.database.withTransaction {
+                    if (sourceAction != null) {
+                        val state = dao.action(sourceAction)?.state
+                        check(state in setOf("ready", "offered"))
+                        check(dao.transitionAction(sourceAction, requireNotNull(state), "confirmed") == 1)
+                    }
+                    repository.save(food, id)
+                }
                 val mode = when {
                     hadAiTurns -> "ai_chat"
                     !food.barcode.isNullOrBlank() -> "barcode"
@@ -292,7 +362,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     }
                 }
             val input = retry?.blocks ?: JsonArray(RequestPlan.textBlocks(
-                "Current editable draft:\n${Json.encodeToString(before.food.copy(barcode = null))}", original.text.trim(),
+                before.loggedSeed?.prompt(includeSource = false).orEmpty(),
+                if (before.hasProposal) "Current editable draft:\n${Json.encodeToString(before.food.copy(barcode = null))}" else "",
+                original.text.trim(),
             ))
             val requestBlocks = RequestPlan.withToolResults(input, prefix)
             val turn = retry?.copy(blocks = requestBlocks)
@@ -336,7 +408,26 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
                 val blocks = reply.blocks.map { it.jsonObject }
                 val calls = if (reply.stopReason == "tool_use") blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" } else emptyList()
-                val parsed = runCatching { ChatPayload.editorReply(calls) }
+                val text = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "text" }
+                    .mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("\n\n")
+                val parsed = runCatching { ChatPayload.editorReply(calls)?.also { draft ->
+                    val seed = before.loggedSeed ?: return@also
+                    val errors = seed.problems(draft)
+                    require(errors.isEmpty()) { errors.joinToString("; ") }
+                    val differences = seed.differences(draft)
+                    val hasLabelEvidence = seed.sourceText.any(::mentionsNutritionLabel) || requested.any {
+                        it.photos.any(File::isFile) || it.user && mentionsNutritionLabel(it.text)
+                    }
+                    if (differences.isNotEmpty() && !permitsLabelValues(draft, _session.value.rejectedScaledDraft, differences, text, hasLabelEvidence)) {
+                        update { it.copy(rejectedScaledDraft = draft) }
+                        val equivalent = draft.equivalent_amount?.let { " (${displayAmount(it, draft.equivalent_unit)} ${draft.equivalent_unit})" }.orEmpty()
+                        throw IllegalArgumentException(differences.entries.joinToString("; ") { (key, expected) ->
+                            val unit = NutrientCatalog[key]?.unit?.symbol
+                            "$key: expected ${displayAmount(expected, unit)} for ${draft.serving}$equivalent from " +
+                                "${displayAmount(seed.eaten.nutrients.getValue(key), unit)} $unit per ${seed.eaten.serving}"
+                        } + "; If the label is clearer, repeat the draft and name the changed nutrients and the evidence in the reply.")
+                    }
+                } }
                 val problem = parsed.exceptionOrNull()
                 if (problem != null) {
                     if (problem !is IllegalArgumentException) throw problem
@@ -365,10 +456,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     continue
                 }
                 val proposed = parsed.getOrThrow()
-                val text = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "text" }
-                    .mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("\n\n")
                 update { state -> state.copy(
                     food = proposed?.copy(barcode = state.food.barcode) ?: state.food, hasProposal = state.hasProposal || proposed != null,
+                    rejectedScaledDraft = if (proposed == null) state.rejectedScaledDraft else null,
                     turns = state.turns.filterNot { it.id == turn.id } +
                         turn.copy(unanswered = false, replyFailure = null, failureDetail = null) + requested.drop(completed.size + 1) +
                         FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
@@ -424,6 +514,21 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val after = _session.value
         // MF-Q11: save only when the conversation, draft or food changed, not on every streamed chunk.
         if (after.turns != before.turns || after.draft != before.draft || after.food != before.food ||
-            after.hasProposal != before.hasProposal || after.id != before.id) persist(after)
+            after.hasProposal != before.hasProposal || after.id != before.id || after.rejectedScaledDraft != before.rejectedScaledDraft) persist(after)
     }
+}
+
+internal fun FoodEntry.loggedFoodSeed(sourceText: List<String>, actionId: String? = null, volume: Double? = null): LoggedFoodSeed {
+    val eaten = asMyFood()
+    val portion = when {
+        ServingMeasure.entries.any(eaten::supportsEquivalent) -> eaten.copy(equivalent_amount = quantity, equivalent_unit = unit)
+        volume != null -> eaten.copy(equivalent_amount = volume, equivalent_unit = "mL")
+        else -> eaten
+    }
+    return LoggedFoodSeed(portion, sourceText, actionId)
+}
+
+private fun LoggedFoodSeed.prompt(includeSource: Boolean = true): String = buildString {
+    append("Logged food and eaten portion (app context):\n").append(Json.encodeToString(eaten))
+    if (includeSource && sourceText.isNotEmpty()) sourceText.joinTo(this, "\n", "\nText from its original conversation:\n") { it.take(1500) }
 }

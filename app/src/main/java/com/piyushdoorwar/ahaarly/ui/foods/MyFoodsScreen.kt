@@ -213,6 +213,10 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
 @Composable
 fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: () -> Unit) {
     val session by vm.session.collectAsStateWithLifecycle()
+    val pending by vm.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pending?.id) {
+        if (pending?.loggedSeed != null && session.turns.isEmpty()) vm.resume()
+    }
     val composerFocus = remember(session.id) { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -224,7 +228,7 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
     var viewing by remember(session.id) { mutableStateOf<Pair<List<java.io.File>, Int>?>(null) }
     val list = rememberLazyListState()
     val hasStatus = session.action.sending || session.action.error != null
-    val turns = session.turns.filterNot(FoodTurn::hidden)
+    val turns = session.turns.filter { !it.hidden || it.unanswered && session.action.turnId != it.id }
     val count = turns.size + (if (session.hasProposal) 1 else 0) + (if (hasStatus) 1 else 0)
     val follow = !list.canScrollForward
 
@@ -259,7 +263,7 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
                             enabled = !session.action.busy && !saving,
                             onOther = { composerFocus.requestFocus(); keyboard?.show() },
                             onSend = { _, values -> vm.answerChoice(asked.toolId, values) })
-                    } else {
+                    } else if (!turn.hidden) {
                         MessageWithActions(turn.sentAt, if (turn.user) turn.text else readableMarkdown(turn.text), Modifier.fillMaxWidth(),
                             if (turn.user) Alignment.End else Alignment.Start) {
                             turn.photos.chunked(2).forEach { group ->
@@ -295,7 +299,8 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
             }
             if (hasStatus) item { ChatStatus(session.action, openAiSetup) }
             if (count == 0) item {
-                Text("Share a label, food photo, or nutrition details.", color = colors.muted)
+                Text(session.loggedSeed?.let { "Using ${it.eaten.label} from your log." }
+                    ?: "Share a label, food photo, or nutrition details.", color = colors.muted)
             }
         }
         ChatComposer(session.draft, !session.action.busy && !saving, vm, session.id,
@@ -311,9 +316,9 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
                 saving = false
                 review = false
                 vm.showError("Couldn't save the food.")
-            })
+            }, sourceAction = session.loggedSeed?.actionId)
         }
-    }, saved = saved)
+    }, saved = saved, loggedSeed = session.loggedSeed)
     if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text("Discard this draft?") },
         text = { Text("This clears the temporary conversation and its photos.") },
         confirmButton = { TextButton(onClick = { vm.end(); onBack() }) { Text("Discard", color = colors.danger) } },

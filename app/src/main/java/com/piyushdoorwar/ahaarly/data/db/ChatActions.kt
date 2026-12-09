@@ -77,6 +77,7 @@ class ChatActions(private val dao: DayDao) {
             }
         }
         if (chosen.isEmpty()) return null
+        if (allowProposal && chosen.any { it.asMyFood().issues().isNotEmpty() }) return null
         val title = when (request.type) {
             "save_food" -> "Save to My Foods"
             "delete_entry" -> "Remove from food log and Health Connect"

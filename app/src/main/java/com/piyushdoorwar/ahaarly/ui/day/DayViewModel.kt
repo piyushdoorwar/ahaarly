@@ -22,7 +22,6 @@ import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
 import com.piyushdoorwar.ahaarly.data.db.ChatActions
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
-import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import com.piyushdoorwar.ahaarly.data.db.copyText
 import com.piyushdoorwar.ahaarly.data.db.foodItem
 import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
@@ -577,14 +576,6 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         return text.takeIf { resolveAction(row.id, "confirmed") }
     }
 
-    fun saveActionFood(actionId: String, food: MyFood) = runAction(status = "Saving to My Foods…") {
-        container.database.withTransaction {
-            if (resolveAction(actionId, "confirmed")) foodRepository.save(food)
-        }
-    }
-
-    fun saveFood(food: MyFood) = runAction(status = "Saving to My Foods…") { foodRepository.save(food) }
-
     internal fun saveEquivalent(ref: FoodReference, food: MyFood, measure: ServingMeasure, onSaved: () -> Unit) = runAction {
         if (foodRepository.saveEquivalent(ref, food, measure)) onSaved()
         else showError("The saved food changed. Open it again to add the equivalent.")
@@ -594,11 +585,6 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val state = dao.action(id)?.state ?: return false
         return state in setOf("ready", "offered") && dao.transitionAction(id, state, result) == 1
     }
-
-    fun draftFood(id: String) = viewModelScope.launch { dao.entry(id)?.let { _foodDraft.value = it.asMyFood() } }
-    private val _foodDraft = MutableStateFlow<MyFood?>(null)
-    val foodDraft = _foodDraft.asStateFlow()
-    fun clearFoodDraft() { _foodDraft.value = null }
 
     fun manualFood(ref: FoodReference, day: LocalDate, amount: Double, unit: String) =
         manualEntry(ref.food, ref.id, day, amount, unit, MealType.UNKNOWN, null)
