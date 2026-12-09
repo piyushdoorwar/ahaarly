@@ -1291,6 +1291,15 @@ function dispatch(action) {
         f.equivalent = amount(f.equivalent);
       }
       f.amount = amount(f.amount);
+      if (data.equivalentFor) {
+        if (!source || V.needsSavedEquivalent(f, data.equivalentFor)) {
+          notify("Enter an equivalent in the requested measure."); break;
+        }
+        upsert(state.foods, { ...source, equivalent: f.equivalent, equivalentUnit: f.equivalentUnit });
+        close();
+        notify("Saved to My Foods");
+        break;
+      }
       if (data.fromLog) delete f.id;
       if (data.origin === "day") { close(true); open("packaged", { food: f, origin: "day", date: data.date }); break; }
       saveProduct(f);

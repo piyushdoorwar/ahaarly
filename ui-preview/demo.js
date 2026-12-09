@@ -146,6 +146,19 @@ const PreviewDemo = (() => {
     return food.before && (!current || (current.version || 0) !== (food.before.version || 0) || logChanges(food.before, current).length);
   };
 
+  function savedMeasure(unit) {
+    const units = {
+      g: ["weight", 1], kg: ["weight", 1000], ml: ["volume", 1], l: ["volume", 1000]
+    };
+    return units[unit?.toLowerCase()];
+  }
+
+  function needsSavedEquivalent(food, unit) {
+    const requested = savedMeasure(unit)?.[0];
+    return Boolean(requested && savedMeasure(food.unit)?.[0] !== requested &&
+      !(Number(food.equivalent) > 0 && savedMeasure(food.equivalentUnit)?.[0] === requested));
+  }
+
   function packagedAmount(food) {
     const size = /^([0-9]+(?:\.[0-9]+)?)\s*(g|kg|ml|l)$/i.exec(food.size?.trim() || "");
     if (size) {
@@ -224,6 +237,21 @@ const PreviewDemo = (() => {
         ? "Your food log for this day has " + logged.length + " entries, totaling " + number(sum(logged, "kcal")) + " kcal and " + number(sum(logged, "p")) + " g protein."
         : "Try a bowl of dal with roti and plain curd. Adjust the portions to your appetite and goals." };
     }
+    const weighed = input.match(/\b(\d+(?:\.\d+)?)\s*(kg|g|ml|l)\b/);
+    const reference = weighed && state.foods.find(food => input.includes(food.name.toLowerCase()));
+    if (reference) {
+      const unit = weighed[2];
+      if (needsSavedEquivalent(reference, unit)) return {
+        text: "I have " + reference.name + " saved per " + portion(reference) + ". How many " + reference.unit + " did you have?",
+        equivalentOffers: [{ id: reference.id, unit }]
+      };
+      const direct = savedMeasure(reference.unit)?.[0] === savedMeasure(unit)[0];
+      const referenceUnits = direct ? reference.amount : reference.equivalent;
+      const referenceUnit = direct ? reference.unit : reference.equivalentUnit;
+      const ratio = Number(weighed[1]) * savedMeasure(unit)[1] / (referenceUnits * savedMeasure(referenceUnit)[1]);
+      const food = scaleFood(reference, reference.amount * ratio, unit);
+      return { proposal: { foods: [{ ...food, id: undefined, amount: Number(weighed[1]), date, time, meal, source: "my_food" }], drinks: [] } };
+    }
     const drinks = [];
     const mentionsDrink = /\b(water|drink|drank|coffee|tea|bottle)\b|mL\b/i.test(input);
     if (mentionsDrink) {
@@ -260,7 +288,7 @@ const PreviewDemo = (() => {
 
   return { value, amount, isPositive, validDrink, loggedTime, validDate, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount,
-    logChanges, changedLogTarget };
+    logChanges, changedLogTarget, needsSavedEquivalent };
 })();
 
 if (typeof module === "object") module.exports = PreviewDemo;

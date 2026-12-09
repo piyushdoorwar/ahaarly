@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Approved (SK-25 editor shortcut and SK-26 ambiguous saved-food validation to build)
+Status: Approved (SK-25 Built, SK-26 ambiguous saved-food validation to build)
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the

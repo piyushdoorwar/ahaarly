@@ -41,6 +41,15 @@ data class MyFood(
     val label: String get() = listOfNotNull(name, brand, size).joinToString(" · ")
     val serving: String get() = if (portion == null || unit == null) "" else "${displayAmount(portion, unit)} $unit"
 
+    /** SK-25: only a missing weight or volume has an equivalent the user can add. */
+    fun missingEquivalentFor(reportedUnit: String): ServingMeasure? {
+        val requested = ServingMeasure.entries.firstOrNull { it.group == measure(reportedUnit).group } ?: return null
+        return requested.takeUnless { supportsEquivalent(it) }
+    }
+
+    fun supportsEquivalent(requested: ServingMeasure): Boolean = measure(unit).group == requested.group ||
+        (equivalent_amount.positive() && measure(equivalent_unit).group == requested.group)
+
     fun scale(amount: Double, reportedUnit: String): Map<String, Double>? {
         if (!amount.positive() || !portion.positive() || unit.isNullOrBlank() || reportedUnit.isBlank()) return null
         val reference = measure(unit)
@@ -54,6 +63,10 @@ data class MyFood(
         }
         return nutrients.mapValues { (_, value) -> value * ratio }.takeIf { it.values.all(Double::isFinite) }
     }
+}
+
+enum class ServingMeasure(internal val group: String, val label: String) {
+    WEIGHT("mass", "weight"), VOLUME("volume", "volume"),
 }
 
 private data class Measure(val group: String, val factor: Double)

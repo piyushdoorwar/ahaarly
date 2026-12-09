@@ -17,6 +17,7 @@ import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
 import com.piyushdoorwar.ahaarly.data.db.ChatActions
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
@@ -583,6 +584,11 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     fun saveFood(food: MyFood) = runAction(status = "Saving to My Foods…") { foodRepository.save(food) }
+
+    internal fun saveEquivalent(ref: FoodReference, food: MyFood, measure: ServingMeasure, onSaved: () -> Unit) = runAction {
+        if (foodRepository.saveEquivalent(ref, food, measure)) onSaved()
+        else showError("The saved food changed. Open it again to add the equivalent.")
+    }
 
     private suspend fun resolveAction(id: String, result: String): Boolean {
         val state = dao.action(id)?.state ?: return false

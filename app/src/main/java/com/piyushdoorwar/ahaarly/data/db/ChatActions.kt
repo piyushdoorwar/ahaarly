@@ -8,6 +8,7 @@ import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneOffset
@@ -105,6 +106,20 @@ class ChatActions(private val dao: DayDao) {
         }
     }
 }
+
+internal const val ADD_SERVING_EQUIVALENT = "add_serving_equivalent"
+
+internal data class ServingEquivalentOffer(val foodId: String, val measure: ServingMeasure) {
+    val label get() = "Add a ${measure.label} to the saved food"
+
+    fun action(messageId: String) = ChatActionRow("equivalent:$messageId:$foodId:${measure.name}", messageId,
+        ADD_SERVING_EQUIVALENT, Json.encodeToString(ActionDetails(label, targets = listOf(EntryTarget(foodId, measure.name)))), "offered")
+}
+
+internal fun ChatActionRow.servingEquivalentOffer(): ServingEquivalentOffer? = if (type == ADD_SERVING_EQUIVALENT) runCatching {
+    val target = Json.decodeFromString<ActionDetails>(payload).targets.single()
+    ServingEquivalentOffer(target.id, ServingMeasure.valueOf(target.label))
+}.getOrNull() else null
 
 /** MF-11: a recognizable brand or three approved logs, including the current one. */
 internal fun MyFood.eligibleForSuggestion(savedLabels: Set<String>, loggedNames: List<LoggedFoodName>): Boolean {

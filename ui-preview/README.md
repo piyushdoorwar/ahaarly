@@ -31,6 +31,8 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
   Open a lunch entry's menu and choose **Open in chat** to jump to its proposal.
 - Connect demo Drive in **Backup**, then select **Drive backup overdue** in **Connections**. **Back up now** clears the warning.
 - In the **Add food** chat, send `Which pack size should I use?`. Select a pack and send it, or tap **Other** to type an answer. Reload and resume the draft from My Foods to check the saved choice.
+- In the food chat, send `I had 170 g Homemade dal`. Use **Add a weight to the saved food**
+  to set one bowl to 85 g, then send the message again and review the two-bowl estimate.
 - Use **Theme** to check light and dark mode. **Reset demo** restores the sample data after confirmation.
 
 The preview uses fixture responses for services and device features. Camera and

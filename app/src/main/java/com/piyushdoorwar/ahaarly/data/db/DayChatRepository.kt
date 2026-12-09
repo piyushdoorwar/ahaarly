@@ -136,6 +136,7 @@ class DayChatRepository(
         // SK-04, SK-05, MR-05: a rejected call goes back to Claude with the reasons, in the same turn.
         val extra = mutableListOf<JsonObjectMessage>()
         val hidden = mutableListOf<ChatMessage>()
+        val equivalentOffers = linkedSetOf<ServingEquivalentOffer>()
         var used = 0
         var failures = 0
         var stopSent = false
@@ -180,7 +181,7 @@ class DayChatRepository(
             if (reply.stopReason !in setOf("end_turn", "tool_use")) {
                 return ReplyFailure.fromStop(reply.stopReason)
             }
-            outcome = evaluate(reply, history, day, sentAt, library, settings)
+            outcome = evaluate(reply, history, day, sentAt, library, settings, equivalentOffers::add)
             val call = calls.firstOrNull() ?: break
             if (outcome.errors.isEmpty()) break
             failures++
@@ -222,6 +223,7 @@ class DayChatRepository(
             if (entries.isNotEmpty()) dao.insertEntries(entries)
             if (drinks.isNotEmpty()) db.drinkDao().restore(drinks)
             if (action != null) dao.insertAction(action)
+            equivalentOffers.forEach { dao.insertAction(it.action(assistantId)) }
             val title = entries.firstOrNull()?.name ?: drinks.firstOrNull()?.label ?: history.firstNotNullOfOrNull {
                 it.text?.trim()?.lineSequence()?.firstOrNull()?.take(56)?.takeIf(String::isNotBlank)
             }
@@ -234,7 +236,7 @@ class DayChatRepository(
     /** SK-02..SK-03: read the reply's calls and collect every reason to reject them, without saving anything. */
     private suspend fun evaluate(
         reply: ClaudeReply, history: List<ChatMessage>, day: LocalDate, sentAt: ZonedDateTime,
-        library: List<FoodReference>, settings: Settings,
+        library: List<FoodReference>, settings: Settings, onMissingEquivalent: (ServingEquivalentOffer) -> Unit,
     ): TurnOutcome {
         val blocks = reply.blocks.map { it.jsonObject }
         val assistantId = UUID.randomUUID().toString()
@@ -269,8 +271,8 @@ class DayChatRepository(
         val superseded = if (replacing) latestOpenProposal(history) else null
         val usedTargets = mutableSetOf<String>()
         val resolved = items.mapIndexed { index, item ->
-            if (item.replacesEntryId == null) item.toEntry(index, assistantId, day, sentAt, library)
-            else resolveEdit(item, index, assistantId, day, sentAt, library, history, usedTargets)
+            if (item.replacesEntryId == null) item.toEntry(index, assistantId, day, sentAt, library, onMissingEquivalent)
+            else resolveEdit(item, index, assistantId, day, sentAt, library, history, usedTargets, onMissingEquivalent)
         }
         resolved.mapNotNullTo(errors) { it.second }
         val linkedFoods = mutableSetOf<String>()
@@ -315,6 +317,7 @@ class DayChatRepository(
     private suspend fun resolveEdit(
         item: EstimatedFood, index: Int, messageId: String, today: LocalDate, sentAt: ZonedDateTime,
         library: List<FoodReference>, history: List<ChatMessage>, used: MutableSet<String>,
+        onMissingEquivalent: (ServingEquivalentOffer) -> Unit,
     ): Pair<FoodEntry?, String?> {
         val id = requireNotNull(item.replacesEntryId)
         val field = "items[$index].replaces_entry_id"
@@ -346,7 +349,7 @@ class DayChatRepository(
         val correctedDate = item.foodDate ?: LocalDate.parse(original.date)
         val keepTime = item.time == null && correctedDate.toString() == original.date
         val (row, error) = item.copy(foodDate = correctedDate, time = if (keepTime) null else item.time ?: time)
-            .toEntry(index, messageId, today, sentAt, library)
+            .toEntry(index, messageId, today, sentAt, library, onMissingEquivalent)
         if (row == null) return null to error
         val adjusted = row.copy(
             eaten_at = if (keepTime) original.eaten_at else row.eaten_at,
@@ -555,6 +558,7 @@ class DayChatRepository(
     /** SK-11, SK-25, SK-26: Claude picks saved foods by ID; problems go back to Claude, not to the chat. */
     private fun EstimatedFood.toEntry(
         index: Int, messageId: String, fallback: LocalDate, now: ZonedDateTime, library: List<FoodReference>,
+        onMissingEquivalent: (ServingEquivalentOffer) -> Unit,
     ): Pair<FoodEntry?, String?> {
         val at = "items[$index]"
         val day = foodDate ?: fallback
@@ -566,6 +570,7 @@ class DayChatRepository(
         val saved = ref?.food
         val values = saved?.scale(quantity, unit)
         if (saved != null && values == null) {
+            saved.missingEquivalentFor(unit)?.let { onMissingEquivalent(ServingEquivalentOffer(ref.id, it)) }
             val equivalent = saved.equivalent_amount?.let { " = $it ${saved.equivalent_unit.orEmpty()}" } ?: ", no weight or volume known"
             return null to "$at.my_food_id: $quantity $unit cannot be converted; saved per ${saved.serving}$equivalent. " +
                 "Ask for the amount in that unit, or log a fresh estimate without my_food_id if the user prefers"

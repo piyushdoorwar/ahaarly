@@ -147,6 +147,12 @@ const Ahaarly = (() => {
       changed.includes("meal") && f.before.meal, changed.includes("date") && dateLabel(f.before.date), changed.includes("time") && f.before.time];
     return description.filter(Boolean).join(", ");
   };
+  const equivalentButtons = (s, offers, busy) => (offers || []).map(offer => {
+    const food = s.foods.find(f => f.id === offer.id);
+    if (!food || !D.needsSavedEquivalent(food, offer.unit)) return null;
+    const label = /^(g|kg)$/i.test(offer.unit) ? "Add a weight to the saved food" : "Add a volume to the saved food";
+    return button(label, busy ? null : open("foodEditor", { id: food.id, equivalentFor: offer.unit }), "text");
+  });
   function estimate(proposal, index, busy, s) {
     const edits = proposal.foods.filter(f => f.before).length;
     const adds = proposal.foods.length - edits + proposal.drinks.length;
@@ -215,6 +221,7 @@ const Ahaarly = (() => {
       m.proposal && estimate(m.proposal, index, busy, s),
       m.opened && card(t("Opened " + m.opened.label, "title"), button("Open again", ["openScreen", index], "text")),
       m.choice && choiceCard(m.choice, index, busy, editor),
+      !m.proposal && equivalentButtons(s, m.equivalentOffers, busy),
       savedSummary(m.saved, s),
       (m.suggestions || []).map(suggestion => {
         const entry = s.foodLog.find(food => food.id === suggestion.id);
@@ -694,6 +701,7 @@ const Ahaarly = (() => {
           drinks.length > 0 && section(s.settings.syncDrinks ? "Drinks · Sync to Health Connect" : "Drinks · Save to Ahaarly",
             drinks.map((d, index) => link(d.name, number(d.amount) + " mL · " + d.time, open("editDrink", { proposal: true, index, message: data.message })))),
           review?.saveFood && foodChanges(s.foods, review.saveFood),
+          data.source === "chat" && equivalentButtons(s, chat.messages[data.message]?.equivalentOffers, false),
           button("Save", (foods.length || drinks.length) && !foods.some(f => D.changedLogTarget(f, s.foodLog))
             ? ["saveReview", data.source, data.message] : null, "primary", true), button("Back", ["close"], "text")], "sheet");
       }
@@ -802,6 +810,11 @@ const Ahaarly = (() => {
       case "foodEditor": {
         const source = data.food || (data.draft ? ui.draft : data.id ? s.foods.find(f => f.id === data.id) : s.foodLog.find(f => f.id === data.fromLog));
         const f = { name: "", amount: 1, unit: "serving", ...source, ...draft };
+        if (data.equivalentFor) return modal("Edit saved food", [
+          t(f.name, "title"), t("Reference portion: " + portion(f), "label", "muted"),
+          row("split", field("Equivalent", "equivalent", f.equivalent, "decimal"), field("g or ml", "equivalentUnit", f.equivalentUnit)),
+          actionFooter("Save", ["saveFood"])
+        ], "sheet");
         return modal(data.id ? "Edit saved food" : data.barcode && data.origin === "day" ? "Packaged food details" : "Save to My Foods", [
           f.code && t("Barcode " + f.code, "label", "muted"),
           data.catalog && t("Source: Open Food Facts (ODbL).", "label", "muted"),

@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.data.db
 import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import java.util.UUID
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -26,6 +27,15 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
     }
 
     suspend fun delete(id: String) = dao.deleteFood(id)
+
+    suspend fun saveEquivalent(ref: FoodReference, edited: MyFood, measure: ServingMeasure): Boolean = database.withTransaction {
+        val current = snapshot().firstOrNull { it.id == ref.id } ?: return@withTransaction false
+        if (current.food != ref.food) return@withTransaction false
+        val revised = current.food.copy(equivalent_amount = edited.equivalent_amount, equivalent_unit = edited.equivalent_unit)
+        if (!revised.supportsEquivalent(measure)) return@withTransaction false
+        save(revised, ref.id)
+        true
+    }
 }
 
 private fun StoredFood.reference() = FoodReference(id, Json.decodeFromString<MyFood>(data))

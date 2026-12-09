@@ -67,11 +67,14 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
+import com.piyushdoorwar.ahaarly.data.db.ADD_SERVING_EQUIVALENT
 import com.piyushdoorwar.ahaarly.data.db.EDIT_APPLIED
 import com.piyushdoorwar.ahaarly.data.db.PROPOSAL_TARGET_CHANGED
 import com.piyushdoorwar.ahaarly.data.db.editOriginal
 import com.piyushdoorwar.ahaarly.data.db.matchesEditTarget
+import com.piyushdoorwar.ahaarly.data.db.servingEquivalentOffer
 import com.piyushdoorwar.ahaarly.data.db.withFoodEdit
+import com.piyushdoorwar.ahaarly.ui.foods.MyFoodEditor
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.choiceState
@@ -201,6 +204,25 @@ fun DayScreen(
     var reviewing by remember(chat.id) { mutableStateOf<String?>(null) }
     var editing by remember(chat.id) { mutableStateOf<String?>(null) }
     var editingDrink by remember(chat.id) { mutableStateOf<DrinkEntry?>(null) }
+    var editingEquivalent by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+    val savedFoods by vm.foods.collectAsStateWithLifecycle(emptyList())
+    val equivalentOffers = remember(content.actions, savedFoods, content.chatId, chat.id) {
+        if (content.chatId != chat.id) emptyList() else content.actions.mapNotNull { row ->
+            val offer = row.servingEquivalentOffer() ?: return@mapNotNull null
+            val ref = savedFoods.firstOrNull { it.id == offer.foodId && !it.food.supportsEquivalent(offer.measure) }
+                ?: return@mapNotNull null
+            Triple(row, ref, offer)
+        }
+    }
+    val selectedEquivalent = equivalentOffers.firstOrNull { it.first.id == editingEquivalent }
+    val equivalentButtons: @Composable (String?) -> Unit = { messageId ->
+        equivalentOffers.filter { it.first.message_id == messageId }.forEach { (row, ref, offer) ->
+            Column {
+                Text(ref.food.label, color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                TextButton(enabled = !action.busy, onClick = { editingEquivalent = row.id }) { Text(offer.label) }
+            }
+        }
+    }
     val reviewDrinks = reviewing?.let { drinksByMessage[it] }.orEmpty().filter { it.status == DRINK_PROPOSED }
     val reviewRows = reviewing?.let { byMessage[it] }.orEmpty().filter { it.status == "proposed" }
     val reviewOriginals = reviewRows.mapNotNull { row -> originals[row.id]?.let { row.id to it } }.toMap()
@@ -346,7 +368,8 @@ fun DayScreen(
                                 }
                             }
                         }
-                        messageActions.forEach { row ->
+                        if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
+                        messageActions.filter { it.type != ADD_SERVING_EQUIVALENT }.forEach { row ->
                             ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy) { details ->
                                 // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
                                 when (details.screen) {
@@ -416,11 +439,18 @@ fun DayScreen(
             reviewing = null
             vm.approve(reviewRows, reviewDrinks, reviewLinked)
         },
-        enabled = !action.busy && !reviewResolved && editing == null && editingDrink == null &&
+        enabled = !action.busy && !reviewResolved && editing == null && editingDrink == null && selectedEquivalent == null &&
             (reviewOriginals.isEmpty() || targets != null && linked != null),
         drinks = reviewDrinks, hydrationSync = hydrationSync, onEditDrink = { editingDrink = it },
         editOriginals = reviewOriginals, revisedDrinks = changedDrinks, targetChanged = reviewResolved,
+        equivalentActions = if (equivalentOffers.any { it.first.message_id == reviewing }) ({ equivalentButtons(reviewing) }) else null,
     )
+    selectedEquivalent?.let { (_, ref, offer) ->
+        MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food, requestedEquivalent = offer.measure,
+            onDismiss = { editingEquivalent = null }, onSave = { food ->
+                vm.saveEquivalent(ref, food, offer.measure) { editingEquivalent = null }
+            })
+    }
     editingDrink?.let { row ->
         DrinkProposalEditor(row, onDismiss = { editingDrink = null }, onSave = {
             vm.editDrink(row, it)

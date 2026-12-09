@@ -31,6 +31,17 @@ class MyFoodTest {
         assertTrue(food.copy(equivalent_unit = "bowl").issues().isNotEmpty())
     }
 
+    @Test fun `SK-25 offers the missing measure and uses the equivalent for future scaling`() {
+        val withoutEquivalent = food.copy(equivalent_amount = null, equivalent_unit = null)
+        assertNull(withoutEquivalent.scale(170.0, "g"))
+        assertEquals(ServingMeasure.WEIGHT, withoutEquivalent.missingEquivalentFor("grams"))
+        assertEquals(ServingMeasure.VOLUME, withoutEquivalent.missingEquivalentFor("mL"))
+        assertNull(withoutEquivalent.missingEquivalentFor("bowls"))
+        assertNull(food.missingEquivalentFor("kg"))
+        assertEquals(withoutEquivalent.scale(2.0, "cups"), food.scale(170.0, "g"))
+        assertEquals(ServingMeasure.VOLUME, food.missingEquivalentFor("mL"))
+    }
+
     @Test fun `small libraries have a stable prefix while large libraries match aliases and brands`() {
         val matches = listOf(FoodReference("b", food), FoodReference("a", food.copy(brand = "Other")))
         assertEquals(listOf("a", "b"), MyFoodMatcher.matches(matches, "today").map { it.id })

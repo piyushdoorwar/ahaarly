@@ -203,6 +203,7 @@ fun ReviewSheet(
     onEditDrink: ((DrinkEntry) -> Unit)? = null,
     editOriginals: Map<String, FoodEntry> = emptyMap(), revisedDrinks: List<DrinkEntry> = emptyList(),
     targetChanged: Boolean = false,
+    equivalentActions: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     val records = remember(rows) { rows.map { NutritionRecordMapper.review(it.foodItem()) } }
@@ -227,6 +228,7 @@ fun ReviewSheet(
             if (records.isNotEmpty()) Text("Tap an item to edit it. Scroll across to see all nutrients.", color = colors.muted,
                 style = MaterialTheme.typography.bodyMedium)
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 540.dp)) {
+                if (equivalentActions != null) item { equivalentActions() }
                 if (editOriginals.isNotEmpty()) items(rows, key = { it.id }) { row ->
                     val before = editOriginals[row.id]
                     Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
