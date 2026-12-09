@@ -32,7 +32,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 03 | [03-health-connect.md](03-health-connect.md) | Permissions, write, update, delete | Approved |
 | 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Approved |
 | 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Approved |
-| 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Built |
+| 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (CL-10, CL-12 chat copy to build) |
 | 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync | Approved (CF-10 Built) |
 | 08 | [08-memory.md](08-memory.md) | My foods, day summaries, profile summary (partly superseded by 15) | Approved |
 | 09 | [09-backup.md](09-backup.md) | Export and import | Approved (BK-14, BK-23 Built) |
@@ -40,7 +40,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Built |
 | 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Approved (UP-10 Built) |
 | 13 | [13-my-foods.md](13-my-foods.md) | Saved foods, nutrition capture, portions, and chat reuse | Approved (MF-11 Built) |
-| 14 | [14-chat-interaction.md](14-chat-interaction.md) | Conversations, streaming, dictation, Markdown, and in-app actions | Approved (FR-01..FR-05 Built) |
+| 14 | [14-chat-interaction.md](14-chat-interaction.md) | Conversations, streaming, dictation, Markdown, and in-app actions | Approved (FR-01..FR-06 Built) |
 | 15 | [15-lookup-tools-and-health-context.md](15-lookup-tools-and-health-context.md) | Lookup tools, body and activity data, goals | Built |
 | 16 | [16-profile-and-navigation.md](16-profile-and-navigation.md) | Profile in the chat menu footer, Settings entry, header | Approved |
 | 17 | [17-dashboard-and-hydration.md](17-dashboard-and-hydration.md) | Today and seven-day progress, targets, and drink logging | Approved |

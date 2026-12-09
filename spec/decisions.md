@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 Keep the CL-12 detail line beside FR-04 copy in the chats
+
+- **Show the API's own message for request problems again, without storing it.** Why: the
+  FR-04 rewrite replaced it with a generic "app problem" line, so a bad request could no
+  longer be diagnosed from the screen (the point of CL-12). Only the reason code is
+  persisted, so the line lasts until the app restarts. Alternatives: store the API message
+  with the turn (rejected: keeps response text on disk), or drop CL-12 in the chats
+  (rejected: telemetry alone does not carry the message).
+
 ## 2026-12-09 Restore impact, usage, and barcode recovery (BK-23, UL-01, BC-06)
 
 - **Compare IDs to show the impact of restoring.** A food's logging date can predate

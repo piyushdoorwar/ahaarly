@@ -141,8 +141,9 @@ phone. No proxy.
 ## Responses and errors
 
 - CL-10 Check `stop_reason` before reading content: `end_turn` / `tool_use` are normal;
-  `max_tokens` shows "Reply was cut off" with Retry; `refusal` shows a neutral "Claude
-  couldn't help with that message" and records nothing.
+  `max_tokens` says the reply was cut off; `refusal` says neutrally that Claude couldn't
+  help with that message. Neither saves entries. In the chats the message stays unresolved
+  with Retry and Discard ([FR-01..FR-06](14-chat-interaction.md#failed-replies)).
 - CL-11 Server-side refusal fallback (`fallbacks: "default"`, beta header) is enabled if the
   pinned SDK version supports it; logged in `decisions.md` either way.
 - CL-12 SDK typed exceptions map to messages: 401 "Key rejected, check Settings", 429
@@ -152,7 +153,10 @@ phone. No proxy.
   "Claude rejected the request (<status>): <the API's error message>", trimmed to 200
   characters, so a bad request can be diagnosed from the screen. The API message never
   contains the key and is not logged. A failure inside the app before or after the
-  call shows "Claude could not process the request (<error kind>)".
+  call shows "Claude could not process the request (<error kind>)". In the two chats the
+  inline copy follows FR-04. For request problems and failures inside the app, this
+  detail line also appears under that copy until the app restarts. It is not stored with
+  the message. Settings (key test) and summaries keep the messages above.
 - CL-13 Every successful call writes a `usage_log` row (spec 10).
 
 ## Model routing

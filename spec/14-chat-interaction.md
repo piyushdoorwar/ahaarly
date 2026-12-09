@@ -124,11 +124,12 @@ Claude call in either chat.
   key; `rate_limited`, `overloaded` and `server_error` say to retry in a moment;
   `network` says to check the connection; `interrupted` offers Retry; request problems
   (`grammar_too_large`, `prompt_too_long`, `invalid_tool_schema`, `invalid_request`,
-  `model_not_found`) say it is an app problem that has been reported, and still allow
-  Retry and discard.
+  `model_not_found`) say it is an app problem that Diagnostics can report, add the CL-12
+  detail line until the app restarts, and still allow Retry and discard. Only the reason
+  code is stored.
 - FR-05 A failed message and its error survive leaving the chat and restarting the app,
   so I can still retry or discard it later. *(test)*
-- While a request is running, only that attempt holds the composer. After an app restart,
+- FR-06 While a request is running, only that attempt holds the composer. After an app restart,
   an unanswered turn with no recorded error is shown as interrupted. Unanswered turns
   are omitted from Claude's history until successfully retried. Retry keeps the original
   message ID, send time, food-day context and retained photos. If later exchanges already
