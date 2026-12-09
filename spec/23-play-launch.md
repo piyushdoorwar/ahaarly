@@ -35,3 +35,16 @@ and are listed here.
   submission. The date of each rotation is logged in `decisions.md`, never the key.
 - PL-05 There is no demo mode with canned AI replies. Why: reviewers should see what users
   get, and a fake mode is extra code to maintain.
+
+## Google sign-in consent screen (PL-Q8)
+
+- PL-06 Brand verification of the OAuth consent screen in Google Cloud project
+  `362336860135` is complete before the closed test (M10): app name **Ahaarly**, the app
+  logo, a support email, `piyushdoorwar.com` verified in Google Search Console (DNS
+  record in Cloudflare), and the privacy policy (`/privacy/`) and terms (`/terms/`) links
+  on that domain.
+- PL-07 The only Google API scope beyond sign-in is `drive.appdata` (BK-10), which Google
+  lists as non-sensitive, so full OAuth app verification is not needed. Ahaarly never
+  requests wider Drive or other Google scopes; adding one is a spec change first.
+- PL-08 Before each Play submission, re-check the scope categories shown in the Cloud
+  Console and record the date and result in `decisions.md`.

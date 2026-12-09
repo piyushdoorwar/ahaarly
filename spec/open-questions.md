@@ -42,7 +42,6 @@ start date drives the launch date.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| PL-Q8 | Google OAuth consent screen: move to production with branding verification, and confirm how Google classifies the `drive.appdata` scope. | Verify branding before the closed test; check the scope classification in the Cloud console | 09, 19 |
 | PL-Q9 | Play build and release pipeline: the separate flavor without the updater (UP-09), uploading the AAB to Play from CI, and keeping version codes monotonic across site and Play builds. | `site` and `play` flavors; CI uploads the `play` AAB to the internal or closed track | 11, 12 |
 | PL-Q10 | Store listing and Play Console forms: Data safety (from RL-16), content rating, short and long description, feature graphic, screenshots. | Screenshots from the local preview or invented data only (RL-11) | 11, 12 |
 | PL-Q11 | Backend under public load: per-user rate limits on authenticated endpoints and Lightsail capacity. | Add per-user limits; check capacity before production | 18, 19, 21 |
@@ -65,6 +64,7 @@ start date drives the launch date.
 | PL-Q5 | A terms page on the site, "Estimates, not medical advice" in onboarding and under AI estimates, and a minimum age of 18. | [23 Play launch](23-play-launch.md) |
 | PL-Q6 | Required by Play. **Report** on every AI reply sends only that reply, a reason and an optional comment to an admin queue; the reporter's ID is removed at review. | [14 Chat interaction](14-chat-interaction.md) RP-01..RP-06 |
 | PL-Q7 | Keep eight: nutrition and hydration write and read, steps, active calories, weight, height. Drop body fat, exercise sessions and older history from both builds. | [15 Health context](15-lookup-tools-and-health-context.md), [11 Release](11-release-and-repo.md) RL-15 |
+| PL-Q8 | `drive.appdata` is non-sensitive, so no full app verification; brand verification of the consent screen before the closed test; no wider scopes. | [23 Play launch](23-play-launch.md) PL-06..PL-08 |
 | PL-Q17 | Product fields only go to Ahaarly's review queue; nothing goes to Open Food Facts. | [27 Shared food catalog](27-shared-food-catalog.md) SC-07, SC-08 |
 | SC-Q2 | **Share new products with Ahaarly** is on by default, with a one-time note and the privacy policy. | [27 Shared food catalog](27-shared-food-catalog.md) SC-08 |
 | SC-Q1 | A product draft keeps the submitting account's ID until review, for the daily limit and blocking abuse only; review removes it. | [27 Shared food catalog](27-shared-food-catalog.md) SC-10 |

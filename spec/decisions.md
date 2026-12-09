@@ -4,6 +4,9 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Brand verification, not full OAuth verification (PL-06..PL-08, PL-Q8).** Why: the only
+  extra scope, `drive.appdata`, is non-sensitive (checked 2026-12-09 on Google's Drive
+  scope page), and a branded consent screen avoids putting off testers and users.
 - **Eight Health Connect permissions for launch (PL-Q7).** Dropped body fat, exercise
   sessions and older history from both builds. Why: each permission needs a Play
   justification tied to a visible feature; these three only added context for Claude,
