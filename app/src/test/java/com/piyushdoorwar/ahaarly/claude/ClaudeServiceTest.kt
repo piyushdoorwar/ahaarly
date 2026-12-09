@@ -10,6 +10,7 @@ import java.io.File
 import java.net.InetSocketAddress
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -20,6 +21,33 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ClaudeServiceTest {
+    @Test fun `UL-01 records a completed lookup before an interrupted follow-up`() = runBlocking {
+        val calls = AtomicInteger()
+        val lookup = streamFixture("get_food_log", "{}")
+        val stoppedEarly = lookup.substringBefore("event: message_stop")
+        withServer("/v1/messages", contentType = "text/event-stream", response = { _, _ ->
+            when (calls.incrementAndGet()) {
+                1 -> lookup
+                2 -> stoppedEarly
+                else -> lookup.replace("\"stop_reason\":\"tool_use\"", "\"stop_reason\":\"max_tokens\"")
+            }
+        }) { service ->
+            val route = ModelRouting.chat(emptyList(), newPhotos = false)
+            val turns = listOf(JsonObjectMessage("""{"role":"user","content":"Describe today's invented log"}"""))
+            val recorded = mutableListOf<ClaudeReply>()
+            val capture: suspend (ClaudeReply) -> Unit = { recorded.add(it) }
+
+            service.reply("fixture", route, turns, onComplete = capture)
+            val failure = runCatching { service.reply("fixture", route, turns, onComplete = capture) }.exceptionOrNull()
+            assertTrue((failure as ClaudeCallException).cause is InterruptedReply)
+            assertEquals(listOf("tool_use"), recorded.map(ClaudeReply::stopReason))
+
+            service.reply("fixture", route, turns, onComplete = capture)
+            assertEquals(listOf("tool_use", "max_tokens"), recorded.map(ClaudeReply::stopReason))
+            assertEquals(listOf(12L, 12L), recorded.map(ClaudeReply::outputTokens))
+        }
+    }
+
     @Test fun `CL-01 SDK sends image and tool blocks with stable cache controls and reports usage`() = runBlocking {
         val requests = LinkedBlockingQueue<Pair<String?, String>>()
         withServer("/v1/messages", contentType = "text/event-stream", response = { _, exchange ->

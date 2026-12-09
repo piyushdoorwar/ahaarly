@@ -11,7 +11,6 @@ import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.chat.RouteReason
 import com.piyushdoorwar.ahaarly.core.chat.SkillLimits
-import com.piyushdoorwar.ahaarly.core.chat.Route
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
@@ -134,7 +133,6 @@ class DayChatRepository(
         // SK-04, SK-05, MR-05: a rejected call goes back to Claude with the reasons, in the same turn.
         val extra = mutableListOf<JsonObjectMessage>()
         val hidden = mutableListOf<ChatMessage>()
-        val usages = mutableListOf<UsageRow>()
         var used = 0
         var failures = 0
         var stopSent = false
@@ -155,14 +153,12 @@ class DayChatRepository(
                 api_content = results.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
         }
         while (true) {
-            reply = claude.reply(key, route, plan + extra, onText, system)
-            usages += reply.usage(day, System.currentTimeMillis(), route)
+            reply = claude.reply(key, route, plan + extra, onText, system, onComplete = dao.recordUsage("chat", route, day))
             val calls = reply.blocks.map { it.jsonObject }.takeIf { reply.stopReason == "tool_use" }
                 ?.filter { it.field("type") == "tool_use" }.orEmpty()
             val lookup = calls.firstOrNull { it.field("name") in Lookups.names }
             if (lookup != null) {
                 if (used > Lookups.MAX_PER_MESSAGE) {
-                    usages.forEach { dao.insertUsage(it) }
                     return ReplyFailure.LOOKUP_LIMIT
                 }
                 val name = requireNotNull(lookup.field("name"))
@@ -179,7 +175,6 @@ class DayChatRepository(
                 continue
             }
             if (reply.stopReason !in setOf("end_turn", "tool_use")) {
-                usages.forEach { dao.insertUsage(it) }
                 return ReplyFailure.fromStop(reply.stopReason)
             }
             outcome = evaluate(reply, history, day, sentAt, library, settings)
@@ -187,7 +182,6 @@ class DayChatRepository(
             if (outcome.errors.isEmpty()) break
             failures++
             if (stopSent) {
-                usages.forEach { dao.insertUsage(it) }
                 return ReplyFailure.CORRECTION_LIMIT
             }
             if (failures > SkillLimits.MAX_CORRECTIONS && route.tier == ModelTier.FAST) {
@@ -206,7 +200,6 @@ class DayChatRepository(
         val replyText = if (action == null) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
         val visibleText = replyText.joinToString("\n\n").ifBlank { null }
         db.withTransaction {
-            usages.forEach { dao.insertUsage(it) }
             // FR-05: save the retried exchange after any newer completed replies.
             check(dao.deleteUnanswered(chat, turnId) == 1)
             dao.insert(waiting.copy(awaiting_reply = false, reply_failure = null))
@@ -339,11 +332,7 @@ class DayChatRepository(
             .mapNotNull { message -> message.text?.let { (message.role == "user") to it } }
         if (messages.isEmpty()) return null
         val route = ModelRouting.title(settings.models)
-        val reply = claude.title(key, route, ChatTitle.transcript(messages))
-        dao.insertUsage(UsageRow(created_at = System.currentTimeMillis(), purpose = "title", date = null,
-            model = reply.model, input_tokens = reply.inputTokens, output_tokens = reply.outputTokens,
-            cache_creation_tokens = reply.cacheWrite, cache_read_tokens = reply.cacheRead,
-            stop_reason = reply.stopReason, request_id = reply.requestId, route = route.reason.key))
+        val reply = claude.title(key, route, ChatTitle.transcript(messages), onComplete = dao.recordUsage("title", route))
         val text = reply.blocks.map { it.jsonObject }.filter { it["type"]?.jsonPrimitive?.content == "text" }
             .joinToString(" ") { it["text"]?.jsonPrimitive?.content.orEmpty() }
         return ChatTitle.clean(text)
@@ -494,20 +483,6 @@ fun ChatMessage.imagePaths(): List<String> = image_paths?.let { Json.decodeFromS
 private fun JsonObject.field(key: String): String? = get(key)?.jsonPrimitive?.contentOrNull
 internal fun JsonObject.isTool(name: String): Boolean = field("type") == "tool_use" && field("name") == name
 private fun JsonObject.isProposal(): Boolean = isTool(RequestPlan.PROPOSAL_TOOL)
-
-private fun ClaudeReply.usage(day: LocalDate, at: Long, route: Route) = UsageRow(
-    route = route.reason.key,
-    created_at = at,
-    purpose = "chat",
-    date = day.toString(),
-    model = model,
-    input_tokens = inputTokens,
-    output_tokens = outputTokens,
-    cache_creation_tokens = cacheWrite,
-    cache_read_tokens = cacheRead,
-    stop_reason = stopReason,
-    request_id = requestId,
-)
 
 /** SK-02: what one reply would save, and every reason it cannot. */
 private data class TurnOutcome(

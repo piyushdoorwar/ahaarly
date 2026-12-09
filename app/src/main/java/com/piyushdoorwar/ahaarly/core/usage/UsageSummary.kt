@@ -9,6 +9,7 @@ import java.time.ZoneId
 data class UsageCall(
     val at: Long, val purpose: String, val model: String,
     val input: Long, val output: Long, val cacheWrite: Long, val cacheRead: Long,
+    val id: Long = 0,
 ) {
     val total: Long get() = input + output + cacheWrite + cacheRead
 }

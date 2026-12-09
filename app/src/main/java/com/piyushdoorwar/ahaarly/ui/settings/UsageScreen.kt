@@ -70,7 +70,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val today = DayBoundary.dayOf(Instant.now(), zone)
     val all = remember(rows) {
         rows.map { UsageCall(it.created_at, it.purpose, it.model, it.input_tokens, it.output_tokens,
-            it.cache_creation_tokens, it.cache_read_tokens) }
+            it.cache_creation_tokens, it.cache_read_tokens, it.id) }
     }
     val summary = remember(all, period, today) { UsageSummary(all, period, today, zone) }
     val time = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH) }
@@ -127,7 +127,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 Text(if (day == today) "Today" else day.format(dayLabel), style = MaterialTheme.typography.labelLarge,
                     color = colors.muted, modifier = Modifier.padding(top = 4.dp))
             }
-            items(calls, key = { "${it.at}-${it.purpose}-${it.total}" }) { call ->
+            items(calls, key = UsageCall::id) { call ->
                 Column {
                     Row(Modifier.fillMaxWidth()) {
                         Text("${Instant.ofEpochMilli(call.at).atZone(zone).format(time)} · ${purposeLabel(call.purpose)}",

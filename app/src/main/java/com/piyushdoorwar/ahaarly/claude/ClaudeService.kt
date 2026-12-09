@@ -26,6 +26,7 @@ import com.piyushdoorwar.ahaarly.core.chat.Route
 import com.piyushdoorwar.ahaarly.core.telemetry.ClaudeErrorReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -87,13 +88,18 @@ class ClaudeService internal constructor(
         messages: List<JsonObjectMessage>,
         onText: (String) -> Unit = {},
         system: JsonArray = RequestPlan.system(),
-    ): ClaudeReply = tagged(route) { streamingReply(key, route, messages, onText, system, logTools) }
+        onComplete: suspend (ClaudeReply) -> Unit = {},
+    ): ClaudeReply = tagged(route) { streamingReply(key, route, messages, onText, system, logTools, onComplete) }
 
-    suspend fun foodReply(key: String, route: Route, messages: List<JsonObjectMessage>, onText: (String) -> Unit) =
-        tagged(route) { streamingReply(key, route, messages, onText, RequestPlan.foodEditorSystem(), editorTools) }
+    suspend fun foodReply(
+        key: String, route: Route, messages: List<JsonObjectMessage>,
+        onComplete: suspend (ClaudeReply) -> Unit = {}, onText: (String) -> Unit,
+    ) = tagged(route) { streamingReply(key, route, messages, onText, RequestPlan.foodEditorSystem(), editorTools, onComplete) }
 
     /** Spec 14, MR-06: a short chat title on the fast tier, low effort, no tools. */
-    suspend fun title(key: String, route: Route, transcript: String): ClaudeReply = tagged(route) { titleCall(key, route, transcript) }
+    suspend fun title(
+        key: String, route: Route, transcript: String, onComplete: suspend (ClaudeReply) -> Unit = {},
+    ): ClaudeReply = tagged(route) { titleCall(key, route, transcript, onComplete) }
 
     /** OB-06a: failed calls carry the route's tier so telemetry can report it. */
     private suspend fun tagged(route: Route, call: suspend () -> ClaudeReply): ClaudeReply = try {
@@ -104,7 +110,9 @@ class ClaudeService internal constructor(
         throw ClaudeCallException(route.tier, e)
     }
 
-    private suspend fun titleCall(key: String, route: Route, transcript: String): ClaudeReply = withContext(Dispatchers.IO) {
+    private suspend fun titleCall(
+        key: String, route: Route, transcript: String, onComplete: suspend (ClaudeReply) -> Unit,
+    ): ClaudeReply = withContext(Dispatchers.IO) {
         val params = MessageCreateParams.builder()
             .model(route.model)
             .maxTokens(1024)
@@ -126,7 +134,7 @@ class ClaudeService internal constructor(
                 cacheWrite = usage.cacheCreationInputTokens().orElse(0),
                 cacheRead = usage.cacheReadInputTokens().orElse(0),
                 requestId = raw.headers().values("request-id").firstOrNull(),
-            )
+            ).also { withContext(NonCancellable) { onComplete(it) } }
         } finally {
             client.close()
         }
@@ -134,7 +142,7 @@ class ClaudeService internal constructor(
 
     private suspend fun streamingReply(
         key: String, route: Route, messages: List<JsonObjectMessage>, onText: (String) -> Unit,
-        system: JsonArray, tools: List<BetaToolUnion>,
+        system: JsonArray, tools: List<BetaToolUnion>, onComplete: suspend (ClaudeReply) -> Unit,
     ): ClaudeReply =
         withContext(Dispatchers.IO) {
             val params = MessageCreateParams.builder()
@@ -193,7 +201,7 @@ class ClaudeService internal constructor(
                         cacheWrite = usage.cacheCreationInputTokens().orElse(0),
                         cacheRead = usage.cacheReadInputTokens().orElse(0),
                         requestId = raw.headers().values("request-id").firstOrNull(),
-                    )
+                    ).also { withContext(NonCancellable) { onComplete(it) } }
                 }
             } finally {
                 client.close()

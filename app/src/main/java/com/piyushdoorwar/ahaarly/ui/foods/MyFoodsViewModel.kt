@@ -23,7 +23,7 @@ import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
-import com.piyushdoorwar.ahaarly.data.db.UsageRow
+import com.piyushdoorwar.ahaarly.data.db.recordUsage
 import com.piyushdoorwar.ahaarly.data.db.isTool
 import com.piyushdoorwar.ahaarly.ui.day.ChatAction
 import com.piyushdoorwar.ahaarly.ui.day.ChatDraft
@@ -299,7 +299,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
                 val reply = try {
                     val partial = StringBuilder()
-                    container.claude.foodReply(key, route, plan) { chunk ->
+                    container.claude.foodReply(key, route, plan, onComplete = dao.recordUsage("my_food", route)) { chunk ->
                         val text = partial.append(chunk).toString()
                         update { state -> if (state.id == before.id) state.copy(action = state.action.copy(replyText = text)) else state }
                     }
@@ -311,10 +311,6 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     failReply(turn.id, failure.reason)
                     return@work
                 }
-                dao.insertUsage(UsageRow(created_at = System.currentTimeMillis(), purpose = "my_food", date = null,
-                    model = reply.model, input_tokens = reply.inputTokens, output_tokens = reply.outputTokens,
-                    cache_creation_tokens = reply.cacheWrite, cache_read_tokens = reply.cacheRead,
-                    stop_reason = reply.stopReason, request_id = reply.requestId, route = route.reason.key))
                 if (reply.stopReason !in setOf("end_turn", "tool_use")) {
                     failReply(turn.id, ReplyFailure.fromStop(reply.stopReason))
                     return@work
