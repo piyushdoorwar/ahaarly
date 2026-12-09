@@ -1,8 +1,8 @@
 # 27 Shared food catalog
 
-Status: Draft. Direction agreed in discussion on 2026-12-09; open points are in
-[open-questions.md](open-questions.md) (SC-Q3 and SC-Q4). Nothing here is built until it is
-Approved.
+Status: Approved 2026-12-09, ready to build. "Label insight, later" stays an idea for a
+separate spec. Open points, outside the first build, are in
+[open-questions.md](open-questions.md) (SC-Q3 and SC-Q4).
 
 Ahaarly builds its own catalog of packaged products from what users scan in India. A
 product enters the catalog once: the first user who scans an unknown barcode reads its
