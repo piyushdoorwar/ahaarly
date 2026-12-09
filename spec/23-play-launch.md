@@ -15,6 +15,7 @@ and are listed here.
 |---|---|
 | PL-Q1 Public app, Play in scope | [00 Product](00-product.md): P-18, milestones M8 to M11, credits in M10b, open beta M10c |
 | PL-Q2 First run without an API key | [04 Settings](04-settings.md) ST-16..ST-20; [14 Logging without AI](14-chat-interaction.md#logging-without-ai) QE-01..QE-07 |
+| PL-Q12 Device coverage and testing | PL-24..PL-27 below |
 | PL-Q4 Web link for account deletion | [19 Google sign-in](19-google-auth.md) GA-L4, GA-L5; the URL goes in Play Console's data deletion field |
 | PL-Q5 Terms, health disclaimer, minimum age 18 | [12 Site](12-site-and-updates.md) SU-02 terms page; [07 Confirmation](07-confirmation.md) CF-14; [19 Google sign-in](19-google-auth.md) GA-05; [04 Settings](04-settings.md) ST-16; Play content settings and target audience 18+ |
 | PL-Q6 In-app reporting of AI replies | [14 Reporting AI replies](14-chat-interaction.md#reporting-ai-replies-pl-q6) RP-01..RP-06 |
@@ -170,3 +171,23 @@ Re-read each Play Console form when filling it in; the questions change.
 - PL-23 Promotion to production (M11) happens when the load test (PB-11), alerts, review
   time for catalog drafts and reports, and the starter-credit budget all show room for
   more users. The account cap stays in place after production.
+
+## Device coverage and testing (PL-Q12)
+
+- PL-24 Every upload to a Play test track gets Play's **pre-launch report**. It is read
+  before each promotion (internal to closed, closed to open, open to production); crashes,
+  ANRs and serious accessibility findings block the promotion until fixed or explained in
+  `decisions.md`.
+- PL-25 Closed-test testers are recruited to cover phones common in India: at least one
+  each of Samsung, Xiaomi or Redmi, Realme or Oppo, and a Pixel, plus one phone with
+  4 GB of memory or less and one on the oldest Android version the app supports. The
+  tester list stays outside the repo.
+- PL-26 CI runs a small set of UI smoke tests on an Android emulator for each pull to
+  `main`, with invented data and fakes for Google sign-in, Health Connect and Claude:
+  sign-in screen to chat; "250 ml water" to the review card to saved (QE-01); adding a
+  food in My Foods; a backup export. Keep the set small and stable; it guards the main
+  paths, not every screen. Check the current emulator and test library releases when
+  adding them; pin in `gradle/libs.versions.toml`. *(test)*
+- PL-27 Before each promotion, run the release checks in each spec on the developer's
+  phone, and before production review the open beta's crash-free rate and ANRs (spec 21,
+  OB-L7).
