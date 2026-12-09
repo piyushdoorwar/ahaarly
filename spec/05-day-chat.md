@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved
+Status: Built
 
 ## Date
 
@@ -19,10 +19,8 @@ Status: Approved
 
 ## Thread
 
-- DC-05 (Superseded by [14 Chat interaction](14-chat-interaction.md): a food day has a
-  default chat and conversations can span days.) Each date has exactly one thread. Opening a date shows its messages oldest first.
-  An empty date asks what I ate, offers text or a photo, and links directly to **AI setup**
-  if a key is needed.
+- ~~DC-05~~ Replaced by [14 Chat interaction](14-chat-interaction.md): a food day has a
+  default chat and conversations can span days.
 - DC-06 Assistant messages show Claude's text. A proposal renders as a confirmation card
   inside the thread (spec 07). Confirmed and synced entries also appear in a compact
   "Logged today" list grouped by meal.
