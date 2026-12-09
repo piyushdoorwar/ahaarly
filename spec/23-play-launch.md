@@ -65,3 +65,91 @@ and are listed here.
 - PL-11 Promotion from internal to closed testing and to production is a manual step in
   Play Console. CI never promotes. The site release and the internal upload use the same
   tag, so both stores show the same version.
+
+## Store listing and Play Console forms (PL-Q10)
+
+Draft for review. Nothing here goes into Play Console until the operator approves it.
+Re-read each Play Console form when filling it in; the questions change.
+
+### Listing
+
+- PL-12 **App name:** Ahaarly. **Category:** Health & Fitness. **Contact:** a support
+  email and `https://ahaarly.piyushdoorwar.com`. **Privacy policy:** `/privacy/`. No ads.
+- PL-13 **Short description** (80 characters at most; this draft is 76):
+
+  > Log Indian meals by chat or photo and save every nutrient to Health Connect.
+
+- PL-14 **Full description** (draft; no emojis, no ranking or "best" claims, which Play
+  does not allow):
+
+  > Ahaarly is a food log you talk to. Type "2 rotis, dal and a bowl of rice" or take a
+  > photo of your thali, and Ahaarly estimates calories, protein, carbs, fat and the
+  > other nutrients Health Connect accepts. You check every figure before anything is
+  > saved, then Ahaarly writes it to Health Connect, where other health apps can read it.
+  >
+  > What you can do:
+  > - Log meals and drinks by typing, speaking or taking a photo.
+  > - Scan a packaged food's barcode, or photograph its label to read the nutrition
+  >   table.
+  > - Save foods you eat often and log them again in one tap.
+  > - See today's and this week's totals against your own targets.
+  > - Log water and other drinks, and track your daily fluids.
+  > - Simple entries such as "250 ml water" or "lunch 600 kcal" work without AI.
+  > - Back up to your own Google Drive.
+  >
+  > AI estimates use Claude, by Anthropic. Buy credits in the app, or use your own
+  > Anthropic API key. New accounts get free starter credits.
+  >
+  > Your meals, chats and photos stay on your phone. Ahaarly's server keeps only your
+  > account and basic profile.
+  >
+  > Nutrition figures are estimates, not medical advice. Ahaarly is for adults (18+).
+
+- PL-15 **Graphics:** the app icon (512 x 512), a feature graphic (1024 x 500), and six
+  phone screenshots: a day's chat with a meal estimate, the review table before Health
+  Connect, a barcode result, the dashboard, My Foods, and the drink sheet. All from the
+  local UI preview (`ui-preview/`) with invented foods and numbers (RL-11); never from a
+  real device log.
+
+### Data safety answers
+
+- PL-16 Draft answers, from RL-16 and the specs named. "Collected" means sent off the
+  phone; data only processed on the phone is not declared. All transfers use HTTPS. Users
+  can request deletion in the app and on the web (GA-L1..GA-L5).
+
+  | Data type (Play) | Collected | Shared | Why | Optional | Source |
+  |---|---|---|---|---|---|
+  | Name, email address, user IDs | Yes | No | Account management | No (sign-in required) | GA-02 |
+  | Health info, fitness info (nutrition, weight, height, steps, active calories) | Yes | No | App functionality: sent to Claude only in a lookup the user's question triggers | Yes | HX-02, LT-01 |
+  | Photos | Yes | No | App functionality: meal photos, and label photos Claude asks for | Yes | DC-10, LR-08 |
+  | Other in-app messages (chat text) | Yes | No | App functionality: sent to Claude to estimate food | No | 06 |
+  | Other user-generated content (product data, AI reply reports) | Yes | No | App functionality, fraud prevention | Yes | SC-07, RP-03 |
+  | Purchase history | Yes | No | App functionality: credit balance | Yes | HA-03 |
+  | Crash logs, diagnostics, other app performance data | Yes | No | Analytics | Yes (Diagnostics and usage switch) | OB-05, OB-06 |
+  | App interactions | Yes | No | Analytics | Yes | OB-06 |
+  | Device or other IDs (random install ID) | Yes | No | Analytics | Yes | OB-05 |
+
+  Open points to settle while filling in the form:
+  - Anthropic processes chat text, photos and health lookups. With credits it acts as
+    Ahaarly's service provider; with the user's own key the user chose it. Confirm
+    against Play's definitions that both count as "collected, not shared", and whether
+    the proxy's traffic qualifies as "processed ephemerally" (HA-02 stores nothing).
+  - Audio: dictation uses Android speech recognition; confirm whether the optional online
+    fallback (RL-16) must be declared.
+  - Barcodes sent for catalog lookup are not linked to the user (RL-16); confirm they
+    need no entry.
+
+### Content rating and audience
+
+- PL-17 **Content rating (IARC questionnaire):** no violence, sexual content, profanity,
+  drugs, alcohol or tobacco references beyond food logging, no gambling, no location
+  sharing, no user-to-user communication. Answer yes to digital purchases (credits).
+  Answer honestly any question about AI-generated content or a chatbot: Ahaarly has one,
+  with in-app reporting (RP-01). Expected result: a general-audience rating with in-app
+  purchases noted.
+- PL-18 **Target audience and content:** 18 and over only (PL-Q5), so the Families
+  policy does not apply. Not designed for children. No ads; not a news, government or
+  financial app.
+- PL-19 **Health declarations:** the Health Connect permissions declaration (HX-04,
+  PL-Q7) and Play's health apps declaration, stating that Ahaarly is a nutrition log, not
+  a medical device, and gives no diagnosis or treatment.
