@@ -1,7 +1,7 @@
 # 27 Shared food catalog
 
 Status: Draft. Direction agreed in discussion on 2026-12-09; open points are in
-[open-questions.md](open-questions.md) (SC-Q1 to SC-Q4). Nothing here is built until it is
+[open-questions.md](open-questions.md) (SC-Q2 to SC-Q4). Nothing here is built until it is
 Approved.
 
 Ahaarly builds its own catalog of packaged products from what users scan in India. A
@@ -95,9 +95,10 @@ Facts, and health ratings (outlined under "Label insight, later").
   limited number of drafts a day (`429` above it). Drafts for the same barcode are grouped
   for review. *(test)*
 - SC-10 Drafts are never returned to users. Only approved rows are served (SC-14).
-  Whether a draft keeps the submitting account's ID is SC-Q1. If it does, the ID is used
-  only for rate limits and blocking abuse, is never shown or exported, and is removed
-  when the draft is reviewed.
+  A draft keeps the submitting account's ID until it is reviewed (SC-Q1). The ID is used
+  only for the daily limit (SC-09) and for blocking abuse. It is never shown in `/admin`,
+  never exported, and never copied to an approved row or the audit log. Approving or
+  rejecting a draft group removes the IDs from every draft in it. *(test)*
 
 ## Admin and review
 

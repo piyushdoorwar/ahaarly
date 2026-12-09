@@ -22,6 +22,10 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - **`/admin` checks an email allowlist behind Cloudflare Access (SC-11).** Why: the
   backend verified the Access token but not whose it was, and `/admin` gains write
   actions.
+- **A draft keeps the submitter's account ID until review (SC-10, SC-Q1).** Why: without
+  it the daily limit and blocking a spammer are impossible; removing it at review keeps
+  approved catalog rows unlinked from any person. Alternative: fully anonymous drafts,
+  rejected because a per-IP limit is weak behind mobile networks.
 
 ## 2026-12-09 `replaces_entry_id` is required and nullable (SK-50)
 

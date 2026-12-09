@@ -58,11 +58,16 @@ start date drives the launch date.
 | PL-Q14 | Already specified but not built for Play: account deletion (GA-L1..GA-L3) and the Play flavor (UP-09). Also deferred: edge alerts and logs (PB-L1, PB-L2). When do they land? | Deletion and flavor before the closed test; PB-L1/L2 after launch | 12, 18, 19 |
 | PL-Q16 | UL-04 shows no money amounts. Public users pay Anthropic with their own key and will want to know what Ahaarly costs them. Show an estimate? | Show an estimated cost per period from a price table shipped with the app, labelled as an estimate with a link to the Anthropic console | 10 |
 | PL-Q17 | Answered 2026-12-09 by spec 27 (SC-07, SC-08): product fields only go to Ahaarly's review queue; nothing goes to Open Food Facts. Default of the switch is SC-Q2. | -- | 27 |
-| SC-Q1 | Does a product draft keep the submitting account's ID (for rate limits and blocking spam, removed after review), or is it fully anonymous? | Keep it until review, never shown or exported | 27 SC-10 |
-| SC-Q2 | Is **Share new products with Ahaarly** on by default (with a one-time notice and the privacy policy), or off until I turn it on? | On by default if SC-Q1 removes the ID after review; otherwise ask | 27 SC-08, 11 RL-16 |
+| SC-Q2 | Is **Share new products with Ahaarly** on by default (with a one-time notice and the privacy policy), or off until I turn it on? | On by default: SC-Q1 removes the account ID at review | 27 SC-08, 11 RL-16 |
 | SC-Q3 | Should home-cooked dishes (AI estimates per 100 g) go into the shared catalog too, or only barcoded products? | Barcoded products only at first; revisit once the review load is known | 27 |
 | SC-Q4 | Which published standard sets the label insight thresholds, and do flags come before a score? | Plain flags first; pick the standard when SC-L1 becomes its own spec | 27 SC-L1..SC-L4 |
 | PL-Q15 | Spec hygiene: the index marks every area Approved even where the code is done, and spec 08 is mostly superseded by 15. | Mark finished areas Built; retire or fold spec 08; strike superseded lines in 05 (DC-05) and 07 (CF-07, CF-08), already marked | README, 08 |
+
+## Answered (2026-12-09)
+
+| ID | Answer | Landed in |
+|---|---|---|
+| SC-Q1 | A product draft keeps the submitting account's ID until review, for the daily limit and blocking abuse only; review removes it. | [27 Shared food catalog](27-shared-food-catalog.md) SC-10 |
 
 ## Answered (2026-12-08)
 
