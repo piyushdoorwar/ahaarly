@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 Food log opens from the chat header (FL-01..FL-11)
+
+- **Move the Food log from the chat menu to a header icon beside My Foods, opening on
+  the open chat's day.** Why: each food day already has its own chat, so a separate
+  dated destination in the menu repeated the chat's job; the log is a view of the day I
+  am looking at. Replaces CHAT-Q5. Alternatives: keep both entries (rejected: two ways to
+  the same screen), or show the log inline in the chat (rejected: it would push the
+  conversation away and duplicates the totals strip).
+- **Fix what a review of the current screen found** (FL-06 to FL-10): grouped headings
+  overlapping their text, a fixed row of up to four text buttons per entry, Retry shown
+  while a write is still running, no macros or meal subtotals on rows, and status text
+  placed below the whole list.
+
 ## 2026-12-09 Edit a logged entry from chat (SK-50..SK-58)
 
 - **Claude edits an entry by ID inside `propose_food_entries`, not with a new action.**

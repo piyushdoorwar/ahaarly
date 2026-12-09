@@ -19,7 +19,7 @@ unless a requirement names one of them. They govern chat behavior when they over
   title for a chat I started manually. Reopening a default chat from history keeps it
   tied to its day. The totals strip under the header shows the logged totals for the
   open default chat's day and is hidden in a manually started chat, so **New chat**
-  opens clean. The **Food log** has totals for any day.
+  opens clean. The **Food log** (header plate icon, FL-01) has totals for any day.
 - A conversation can continue across dates, with
   a date divider above the first message of each new food day. A day change while I
   am in a conversation keeps that conversation and its draft open.
@@ -42,12 +42,12 @@ unless a requirement names one of them. They govern chat behavior when they over
 ## Chat menu, history, and search
 
 - Center the Ahaarly wordmark in the chat header, with a three-dot menu on the left.
-  The menu opens **New chat**, **Search chats**, **Food log**, and the list of all
+  The menu opens **New chat**, **Search chats**, **Dashboard**, and the list of all
   conversations, starting with the most recently used. Selecting a chat opens it and
-  lets me continue it. **Food log** opens a dated view with a date picker and totals
-  for the selected food day. The menu's footer holds my profile and the Settings icon
+  lets me continue it. The **Food log** opens from the chat header on the open chat's
+  day ([26 Food log](26-food-log.md), FL-01 to FL-03). The menu's footer holds my profile and the Settings icon
   ([16 Profile and navigation](16-profile-and-navigation.md), PR-02 to PR-04).
-- Use a consistent icon for each menu action. **Food log** has a plate icon. A default
+- Use a consistent icon for each menu action. A default
   daily chat has a calendar icon showing its day of the month, such as `6`. A chat I
   started manually has a chat icon. Show each chat's creation date in the list so
   the month and year are available alongside the title. The icon number is the date.

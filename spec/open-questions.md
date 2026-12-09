@@ -114,7 +114,7 @@ start date drives the launch date.
 | MF-Q9 | Corrections to a saved food apply to future use. Past logs keep their saved values. | 13 |
 | CHAT-Q1 | A conversation can span days. New chat starts a fresh conversation, and logging for yesterday keeps the same conversation and uses yesterday's food date. | 14 |
 | CHAT-Q4 | The left chat menu provides search and access to all resumable conversations. Chats get a title based on the conversation and can be renamed. | 14 |
-| CHAT-Q5 | Food log is in the left menu, with a plate icon and a date picker in the log view. | 14 |
+| CHAT-Q5 | Food log is in the left menu, with a plate icon and a date picker in the log view. Superseded 2026-12-09: it opens from the chat header on the open chat's day. | 14, 26 |
 | CHAT-Q6 | Show a confirmation modal before deleting a food log entry or adding a food to My Foods from chat. Show progress while a request is in flight. | 14 |
 | CHAT-Q7 | Open today's default chat on the same day and offer a fresh chat on the next food day. Previous chats can be continued. Show creation dates in the chat list, with day numbers on the default daily chat icons. | 14 |
 | CHAT-Q8 | Use Android's on-device speech recognition when available. Offer the device's Android speech service as a fallback with a prompt explaining that it may process audio online. | 14 |

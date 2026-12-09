@@ -10,7 +10,8 @@ and [14 Chat interaction](14-chat-interaction.md).
 ## Chat header
 
 - PR-01 The chat header has the three-dot chat menu on the left, the Ahaarly wordmark in
-  the centre, and the My Foods icon on the right. Settings is not in the header. The
+  the centre, and on the right the Food log icon (plate, [26](26-food-log.md) FL-01)
+  followed by the My Foods icon. Settings is not in the header. The
   AI setup shortcuts in the empty chat and in key errors stay as they are (DC-08).
 
 ## Menu footer
