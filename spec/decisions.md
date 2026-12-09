@@ -4,6 +4,10 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Usage shows an estimated cost for own-key users (UL-06..UL-08, PL-Q16).** Why: public
+  users paying Anthropic want to know what Ahaarly costs them. A shipped price table,
+  checked against Anthropic's pricing page each release and dated, keeps the estimate
+  honest; unknown models show no figure rather than a guess. Credit users see credits.
 - **Drive backups stay without app-level encryption (BK-11, PL-Q13).** Why: a key kept
   only on the phone is lost exactly when a restore is needed, and a user passphrase that
   is forgotten makes the backup unreadable with no recovery. The folder is private to

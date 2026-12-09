@@ -88,7 +88,7 @@ without it; only the features that call Claude ask for a key.
   measured usage (OB-L2, the usage log in spec 10), shipped with the app and refreshed with
   each release. It is labelled as an estimate and never written from memory. Until
   measured figures exist, the note says that cost depends on use and links to the
-  Anthropic pricing page. Shares its price table with PL-Q16.
+  Anthropic pricing page. Shares its price table with Usage (UL-06, UL-08).
 - ST-19 The empty-chat prompt to set up AI (the existing `ConversationPrompt`) stays for
   users who skipped ST-16. AI setup and the Settings row show "Not set up" until a key is
   saved.

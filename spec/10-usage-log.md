@@ -17,5 +17,20 @@ Status: Approved
   with calls and tokens; then the calls newest first, grouped by day, each row with
   time, purpose, model and input/output tokens. *(test: period totals and buckets)*
 - UL-03 Cache read tokens are shown separately so I can see prompt caching working.
-- UL-04 No money amounts in v1 (prices change; the console is the source of truth).
+- ~~UL-04~~ Replaced by UL-06 and UL-07 (PL-Q16): no money amounts in v1.
+- UL-06 **Estimated cost for own-key users (PL-Q16).** For calls made with the user's own
+  key, Usage adds an estimated cost in US dollars for the period, and the average per
+  logged meal, beside the token headline. The estimate multiplies each row's input,
+  output, cache write and cache read tokens by that model's prices from a price table
+  shipped with the app (`core/`, pure Kotlin, with tests). The table is copied from
+  Anthropic's pricing page when a release is built and refreshed every release, never
+  written from memory, and records the date it was checked. A model missing from the
+  table shows "cost not known" for its rows rather than a guess. The figure is labelled
+  "Estimate. Anthropic's console shows what you are billed", with a link. No other
+  currency is shown. *(test)*
+- UL-07 **Credit users see credits.** Calls made with credits (spec 24) show the credits
+  each one used and the balance, never dollars (HA-04). A period with both kinds shows
+  both, separately.
+- UL-08 The Set up AI cost note (ST-18) reads from the same price table and measured
+  usage, so the two never disagree.
 - UL-05 "Clear usage log" deletes all rows after a confirmation.
