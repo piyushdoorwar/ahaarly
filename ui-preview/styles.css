@@ -437,3 +437,12 @@
 .choice-option.selected .choice-mark.radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); }
 .choice-option.selected .choice-mark.check { background: var(--primary); }
 .choice-option.selected .choice-mark.check::after { content: ""; width: 5px; height: 10px; border: solid var(--background); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); }
+
+.usage-bars {
+  border-bottom: 1px solid var(--border);
+  gap: 2px;
+  height: 96px;
+}
+.usage-bars button { min-width: 0; }
+.usage-bars i { background: var(--accent); border: 0; }
+.usage-bars:has(button[aria-pressed=true]) button[aria-pressed=false] i { opacity: .35; }

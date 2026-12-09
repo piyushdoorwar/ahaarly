@@ -16,6 +16,11 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
 - Send `Open the dashboard` or `Scan a barcode` to open that screen from chat.
 - In My Foods, use **Barcode** and **Scan barcode** to try the sample match or the manual entry flow.
 - Switch **Connections** to **Offline** to try failed sign-in, chat, catalog, Drive, update, and sync flows. Switch back to **Working** to retry.
+- In **Offline** mode, scan the unknown barcode. **Enter manually** keeps its number in the editor. For a saved food, **Re-check catalog** keeps its existing values available for manual editing.
+- From **Settings > Backup > Export or import > Import backup**, choose **Use sample backup** to see which local entries would be removed. **Cancel** returns without restoring. If you restore with nutrition access enabled, the demo's saved nutrition records are visible under **In Health Connect only** in Food log.
+- Select **Claude follow-up fails**, send a chat message, then open **Settings > Usage**. The completed request appears in the call count. Switch to **Working** to retry the message from its inline error.
+- Select **Claude key rejected** to see **Open Settings** beside **Retry** and **Discard**. Select **Update required** to review the prompt in sign-in, Profile, and online barcode lookup.
+- Log and review a bowl of dal to see a repeat meal offered for **Save to My Foods**.
 - Use **Theme** to check light and dark mode. **Reset demo** restores the sample data after confirmation.
 
 The preview uses fixture responses for services and device features. Camera and

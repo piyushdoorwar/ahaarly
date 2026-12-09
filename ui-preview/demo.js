@@ -85,6 +85,7 @@ const PreviewDemo = (() => {
       entry(19, { ...curd, date: addDate(today, -5), meal: "Snack", time: "16:30" }),
       entry(20, { ...dal, date: addDate(today, -6) })
     ],
+    healthOnly: [entry(37, { ...dal, name: "Poha", kcal: 250, date: addDate(today, -6), meal: "Breakfast", time: "08:40" })],
     foods: [
       { ...product, id: 4 }, { ...curd, id: 5, name: "Plain curd", brand: "", size: "" }, { ...dal, id: 6, name: "Homemade dal", brand: "", size: "" },
       { id: 25, name: "Aloo sabzi (dry potato fry, less oil)", amount: 100, unit: "g", kcal: 115, p: 2, c: 20, f: 3 },
@@ -212,7 +213,8 @@ const PreviewDemo = (() => {
       const f = saved || [roti, dal, curd][i];
       const match = input.match(new RegExp("(\\d+(?:\\.\\d+)?|one|two|three)\\s*(?:bowls? of |pieces? of )?" + name));
       const quantity = match ? ({ one: 1, two: 2, three: 3 }[match[1]] || Number(match[1])) : f.amount;
-      return isPositive(quantity) ? [{ ...scaleFood(f, quantity, f.unit), id: undefined, date, time, meal, low: !saved && name === "curd" }] : [];
+      return isPositive(quantity) ? [{ ...scaleFood(f, quantity, f.unit), id: undefined, date, time, meal,
+        source: saved ? "my_food" : "claude", low: !saved && name === "curd" }] : [];
     });
     if (/\boats\b/.test(input)) {
       const quantity = Number(input.match(/(\d+(?:\.\d+)?)\s*g\b/)?.[1]) || 40;
