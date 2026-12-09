@@ -462,8 +462,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     "proposal_confirmed", "day_chat", detail = "drink", secondary = drinkRows.size.toDouble(),
                 )
             }
-            val library = dao.foods()
-            entries.forEach { chatActions.suggest(chat, it, library) }
+            if (entries.isNotEmpty()) chatActions.suggest(chat, entries, foodRepository.snapshot())
         }
     }
 

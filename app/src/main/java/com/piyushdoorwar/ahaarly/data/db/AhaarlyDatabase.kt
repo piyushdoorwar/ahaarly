@@ -42,6 +42,8 @@ data class Conversation(
 
 data class ChatSearchHit(val chat_id: String, val message_id: String, val title: String, val excerpt: String)
 
+data class LoggedFoodName(val name: String, val count: Int)
+
 @Entity(tableName = "my_food")
 @Serializable
 data class StoredFood(@PrimaryKey val id: String, val data: String, val updated_at: Long)
@@ -201,8 +203,8 @@ interface DayDao {
     @Query("SELECT * FROM food_entry WHERE proposal_message_id = :message ORDER BY rowid")
     suspend fun proposalEntries(message: String): List<FoodEntry>
     @Query("SELECT * FROM food_entry WHERE id = :id") suspend fun entry(id: String): FoodEntry?
-    @Query("SELECT * FROM food_entry WHERE status IN ('confirmed', 'synced', 'sync_failed') AND lower(name) = lower(:name) ORDER BY eaten_at DESC LIMIT 3")
-    suspend fun recentMatches(name: String): List<FoodEntry>
+    @Query("SELECT name, count(*) AS count FROM food_entry WHERE status IN ('confirmed', 'synced', 'sync_failed') GROUP BY name")
+    suspend fun loggedFoodNames(): List<LoggedFoodName>
     @Query("DELETE FROM food_entry WHERE id = :id AND status = 'pending_delete'") suspend fun finishDelete(id: String)
 
     @Insert suspend fun insert(message: ChatMessage)
