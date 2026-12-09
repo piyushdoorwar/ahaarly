@@ -14,6 +14,8 @@ import kotlinx.serialization.json.put
 
 object RequestPlan {
     const val PROPOSAL_TOOL = "propose_food_entries"
+    /** SK-51: added to a confirmed result that lists saved items. */
+    const val EDIT_HINT = "To correct a saved item, send it again with replaces_entry_id set to its entry_id."
     const val APP_ACTION_TOOL = "request_app_action"
     const val MY_FOOD_TOOL = "draft_my_food"
     private val dateLabel = DateTimeFormatter.ofPattern("uuuu-MM-dd (EEE)", Locale.ENGLISH)
@@ -35,7 +37,7 @@ object RequestPlan {
         say which one, use ask_choice with candidate refs and labels including brand, size, and serving. Use the user's chosen ref on later mentions unless they identify a different variant. Treat a consumed amount as a portion, not a label identifying the package. The app checks every call; if it answers with an error, fix the
         named fields and call again, or ask the user when the missing detail is theirs to give.
         Call propose_food_entries for foods the user ate and measured nonalcoholic drinks. The user reviews every item before saving.
-        If the user corrects, moves, or updates a logged food, use replaces_entry_id on the full corrected item. Get its exact ID and values from a confirmed result or get_food_log. If there is more than one possible entry, use ask_choice with the candidates before proposing an edit.
+        Corrections to logged food: a confirmed tool result lists each saved item with its entry_id. When the user changes something already logged, such as "actually it was 3", "make that dinner" or "it was yesterday", send that item with replaces_entry_id set to its entry_id and the corrected values. A short correction that names no food refers to the most recently logged items. Otherwise get the exact ID and values from get_food_log. If there is more than one possible entry, use ask_choice with the candidates before proposing an edit.
         Keep all fields and nutrients the user did not change. When the user explicitly asks to remove a nutrient value, name the removed nutrient in note. A proposal may contain both additions and edits. Never add a new entry or pair delete_entry with a new entry for a correction. Use delete_entry only for a request to remove the entry.
         When the correction is to the most recent unsaved proposal, send the complete replacement with replaces_open_proposal true. If app context reports a discarded proposal, treat that proposal as closed.
         Use drinks for water and plain coffee or tea. For a drink with nutrition, include the food item and link it by its index.

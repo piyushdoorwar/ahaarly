@@ -487,6 +487,8 @@ class DayChatRepository(
                         food.allValues().forEach { (key, value) -> put(key, value) }
                     }
                 }))
+                // SK-51: the correction rule sits beside the entry IDs, where Claude decides.
+                if (confirmed.isNotEmpty()) put("edit_hint", RequestPlan.EDIT_HINT)
             }
             buildJsonObject {
                 put("type", "tool_result")

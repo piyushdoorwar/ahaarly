@@ -131,7 +131,7 @@ class LiveClaudeContractTest {
         }
         val assistant = JsonObjectMessage("""{"role":"assistant","content":${original.blocks}}""")
         val cases = listOf(
-            "Actually it was 3" to """{"status":"confirmed","items":[{"entry_id":"invented-roti-id","name":"Invented rotis","quantity":2,"unit":"roti","meal_type":"lunch","kcal":240,"protein_g":4,"carbs_g":36,"fat_g":6}]}""",
+            "Actually it was 3" to """{"status":"confirmed","items":[{"entry_id":"invented-roti-id","name":"Invented rotis","quantity":2,"unit":"roti","meal_type":"lunch","kcal":240,"protein_g":4,"carbs_g":36,"fat_g":6}],"edit_hint":"${RequestPlan.EDIT_HINT}"}""",
             "Make it half" to """{"status":"pending","items":[]}""",
         )
         for ((text, status) in cases) {
@@ -142,7 +142,8 @@ class LiveClaudeContractTest {
             val input = tool.getValue("input").toString()
             val item = ProposalParser.parse(input).single()
             if (text.startsWith("Actually")) {
-                assertEquals("invented-roti-id", item.replacesEntryId)
+                assertEquals("SK-32 edit: replaces_open_proposal=${ProposalParser.replacesOpenProposal(input)}, " +
+                    "quantity=${item.quantity} ${item.unit}", "invented-roti-id", item.replacesEntryId)
                 assertEquals(3.0, item.quantity, 1e-9)
             } else {
                 assertTrue(ProposalParser.replacesOpenProposal(input))

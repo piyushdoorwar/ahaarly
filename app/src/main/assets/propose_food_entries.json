@@ -41,7 +41,7 @@
           "properties": {
             "replaces_entry_id": {
               "type": "string",
-              "description": "Exact logged entry ID for a correction. Send all the corrected entry's values. Omit when adding a new entry."
+              "description": "Set to the entry_id of a logged entry (from a confirmed tool result or get_food_log) when this item corrects it, then send all its corrected values. Omit only for food not yet logged."
             },
             "name": {
               "type": "string"
