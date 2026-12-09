@@ -28,9 +28,9 @@ Credits only feel worth buying if they last, so cost control comes before pricin
 
 ## Cost levers, in expected order of savings
 
-- HA-10 Skip Claude when the answer is known: barcode catalog hits (spec 20), exact saved
-  food matches (spec 13), and plain drinks with a stated volume ("300 ml water") handled by
-  app rules.
+- HA-10 Skip Claude when the answer is known: barcode catalog hits (spec 27), and quick
+  entries read by fixed rules: drinks with a volume, stated calories, and exact saved
+  food matches ([14 Logging without AI](14-chat-interaction.md#logging-without-ai)).
 - HA-11 Route by need (MR-03): the fast tier for text, the deep tier only for photos and
   escalations.
 - HA-12 Smaller meal photos: send meal photos at a lower resolution than label and

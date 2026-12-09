@@ -4,6 +4,12 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Chat reads simple entries with fixed rules, with or without a key (QE-01..QE-07).**
+  Why: "250 ml water", "lunch 600 kcal" and "2 roti" from My Foods need no AI, so users
+  without a key can still log by chat, and users with a key get an instant, free answer
+  (HA-10). A message counts only when all of it is understood, the rules never guess, and
+  every entry still goes through the review card. One vocabulary catalog holds the words,
+  including common Hindi ones, so it can grow with tests.
 - **A new user can use the app without an API key (ST-16..ST-19, PL-Q2).** Why: most
   public users have no key, and a key wall at first launch loses them before they see the
   app. Only features that call Claude ask for a key, at the moment they are used, and the

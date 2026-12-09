@@ -200,7 +200,69 @@ Dismiss a confirmation modal to return to the conversation. Show the resulting s
 after an approved action succeeds or fails. The ordinary message actions and reviews
 are available alongside the chat shortcuts.
 
+## Logging without AI
+
+Simple entries do not need Claude. The app reads them with fixed rules, with or without
+an API key, so a user without a key can still log by chat and a user with a key gets an
+instant, free answer for plain entries (HA-10).
+
+- QE-01 **What the rules read.** A message is a quick entry when the whole of it is one or
+  more of these, joined by commas, "and" or new lines:
+  - **A drink with a volume:** "250 ml water", "1 L water", "1 glass water", "my bottle".
+    Plain water becomes a hydration-only row (DH-12). A glass uses a **Glass size** in
+    Settings (default 250 mL); **my bottle** and half a bottle use the bottle preset
+    (DH-10). Any other drink is read only when it matches a My Foods item (below), since
+    the rules cannot know its nutrients.
+  - **Stated numbers:** "lunch 600 kcal", "dinner 550 cal, 30 g protein, 60 g carbs". The
+    entry carries exactly the stated values, is named after the meal word or the text
+    ("Lunch"), and its meal type comes from the meal word. Calories are required; other
+    nutrients are optional, use `NutrientCatalog` keys, and pass its range checks.
+  - **A saved food with an amount:** "2 roti", "1 bowl dal", "half plate poha", when the
+    name or an alias matches exactly one My Foods item (the existing `SavedFoodSelection`
+    matching) and the amount is a number with that item's portion or a unit it can scale
+    to (MF-14).
+  - **A meal word or time**, optional on any of the above: "breakfast 2 roti", "at 9 pm
+    250 ml water". Without one, the time is now on today's chat, or as DH-10 for an
+    earlier day. *(test)*
+- QE-02 **Vocabulary.** The words the rules understand live in one pure-Kotlin catalog in
+  `core/` (`QuickEntryVocabulary`), never scattered in code: units and their spellings
+  (ml, mL, millilitre, l, litre, liter, glass, cup, bottle, kcal, cal, calories, g, gram),
+  number words and fractions (one, two, half, quarter, 1/2, ½, dedh, dhai), meal words
+  (breakfast, lunch, dinner, snack, nashta, khana), drink words (water, pani, paani), and
+  filler words that are ignored ("I had", "drank", "ate", "just"). My Foods names and
+  aliases extend it per user. Unit tests cover each entry. Adding a word is a change to
+  the catalog and its tests only. *(test)*
+- QE-03 **All or nothing.** If any part of the message is not understood, the rules log
+  nothing from it. With a key, the message goes to Claude as usual. Without a key, the app
+  answers in the chat (QE-04). The rules never guess: an ambiguous food name (more than
+  one My Foods match), a missing amount, or a volume out of range is not a quick entry.
+  *(test)*
+- QE-04 **Help reply without a key.** When a message is not understood, the app replies
+  in the chat as Ahaarly, not as Claude: it says that without an AI key it understands
+  simple entries only, lists what it did read if anything, and gives three examples built
+  from the user's own data where possible (a My Foods item, their glass size, a meal word).
+  The reply ends with **Set up AI**. The message stays in the chat and can be edited and
+  sent again. These replies are local only and never sent to Claude later. *(test)*
+- QE-05 **Review as usual.** A quick entry opens the same proposal card and review table
+  as a Claude proposal (CF-11), marked **Read without AI**. Nothing reaches Health Connect
+  without confirmation. Corrections ("actually 3") are not understood by the rules; the
+  user edits the card instead, or Claude handles them when a key exists. *(test)*
+- QE-06 **One-time note.** The first time a user without a key opens a chat, a single note
+  explains: without an AI key, Ahaarly understands simple entries like "250 ml water",
+  "lunch 600 kcal" or "2 roti" from My Foods; photos, descriptions and questions need AI.
+  It links to **Set up AI** and is recorded in `seenNotices` (GA-02).
+- QE-07 **Out of reach without AI:** photos and label reading, free descriptions ("rajma
+  chawal at a wedding"), corrections, questions, day summaries and the profile summary.
+  The photo and camera actions show that they need AI instead of failing after the photo
+  is taken.
+
 ## Release checks
+
+- Without a key, send "250 ml water", "lunch 600 kcal", "2 roti" (with roti in My Foods),
+  "breakfast 2 roti and 1 glass water", and "rajma chawal at a wedding". Check the four
+  proposal cards marked **Read without AI**, and the help reply with examples and
+  **Set up AI** for the last. With a key, send "250 ml water" and check in Usage that no
+  Claude call was made (QE-01..QE-07).
 
 - Upgrade a database containing existing threads, photos, and Health Connect entries.
   Verify history search, continuing an old chat, today's default at the 04:00 rollover,

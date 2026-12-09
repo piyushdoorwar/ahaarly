@@ -21,8 +21,8 @@ Status: Approved
   the updated state. Verify that Usage and Privacy Policy open directly from Settings.
 - Sign in as a new account with no key. Check that **Set up AI** shows once, that **Get a
   key** opens the browser, and that **Skip for now** lands in chat. Without a key, add a
-  food by hand, log it, scan a catalog barcode, and check the dashboard; then send a
-  message and check that the key sheet opens and the message is kept (ST-16..ST-19).
+  food by hand, log it, scan a catalog barcode, and check the dashboard; then attach a
+  photo and check that the key sheet opens and the draft is kept (ST-16..ST-19).
 - On gesture navigation, swipe inward and release from the left edge in Settings, AI setup,
   and Health Connect. Check that the page slides left at full size, the previous page is revealed,
   and a cancelled swipe restores the current page. Check that the header Back button
@@ -76,10 +76,12 @@ without it; only the features that call Claude ask for a key.
 - ST-17 Without a key, everything that does not call Claude works: the food log, My Foods
   (adding and editing by hand, barcode lookup and catalog hits, SC-04), logging a saved
   food or a catalog product through the portion sheet, the dashboard, drinks with a stated
-  volume, Health Connect sync, backup, and Settings. Anything that needs Claude (sending a
-  chat message, reading a label photo, web search) opens a short sheet instead: "Add your
-  API key to log with AI", with **Set up AI** and **Not now**. The typed message, staged
-  photos and draft stay in place (DC-17) and send once a key is saved. *(test)*
+  volume, Health Connect sync, backup, and Settings. Chat reads simple entries with
+  fixed rules ([14 Logging without AI](14-chat-interaction.md#logging-without-ai), QE-01..
+  QE-07) and replies with examples when it cannot. Anything else that needs Claude
+  (attaching a photo, reading a label, web search) opens a short sheet instead: "Add your
+  API key to log with AI", with **Set up AI** and **Not now**. Staged photos and drafts
+  stay in place (DC-17) and send once a key is saved. *(test)*
 - ST-18 The cost note shows a range per typical day of logging and per photo, taken from
   measured usage (OB-L2, the usage log in spec 10), shipped with the app and refreshed with
   each release. It is labelled as an estimate and never written from memory. Until
@@ -102,6 +104,8 @@ without it; only the features that call Claude ask for a key.
 ## Photos
 
 - ST-10 Photo retention: 7 days, 30 days (default), 90 days, or Keep forever (DC-14).
+- ST-20 **Glass size** for quick entries (QE-01): 200, 250 (default) or 300 mL, or a custom
+  value within DH-10's limits.
 
 ## Other settings screens
 
