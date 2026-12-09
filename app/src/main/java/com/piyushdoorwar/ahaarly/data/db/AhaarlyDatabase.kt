@@ -119,6 +119,8 @@ interface BackupDao {
     @Query("SELECT * FROM conversation ORDER BY rowid") suspend fun conversations(): List<Conversation>
     @Query("SELECT * FROM message ORDER BY rowid") suspend fun messages(): List<ChatMessage>
     @Query("SELECT * FROM food_entry ORDER BY rowid") suspend fun entries(): List<FoodEntry>
+    @Query("SELECT id FROM food_entry WHERE status IN ('confirmed', 'synced', 'sync_failed')")
+    suspend fun loggedFoodIds(): List<String>
     @Query("SELECT * FROM chat_action ORDER BY rowid") suspend fun actions(): List<ChatActionRow>
     @Query("SELECT * FROM usage_log ORDER BY id") suspend fun usage(): List<UsageRow>
 

@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 
 enum class BackupStartup { RESTORING, READY, FAILED }
 
-data class BackupCounts(val entries: Int, val days: Int, val foods: Int, val chats: Int)
+data class BackupCounts(val entries: Int, val days: Int, val foods: Int, val chats: Int, val missingLogEntries: Int)
 
 data class BackupUiState(
     val busy: Boolean = false,
@@ -84,7 +84,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         val data = inspected.data
         val days = (data.entries.map { it.date } + data.drinks.map { it.date } + data.messages.map { it.date }).toSet().size
         _state.value = BackupUiState(counts = BackupCounts(data.entries.size + data.drinks.size,
-            days, data.foods.size, data.conversations.size))
+            days, data.foods.size, data.conversations.size, inspected.missingLogEntries))
     }
 
     fun dismissDriveRestoreOffer() {

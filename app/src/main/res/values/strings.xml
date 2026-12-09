@@ -2,6 +2,12 @@
 <resources>
     <string name="app_name">Ahaarly</string>
     <string name="backup_counts">%1$s across %2$s, %3$s, %4$s.</string>
+    <string name="backup_all_log_entries_included">All current log entries are included in this backup.</string>
+    <string name="backup_health_connect_preserved">Records already saved to Health Connect stay there.</string>
+    <plurals name="backup_missing_log_entries">
+        <item quantity="one">%d local entry is missing from this backup and will be removed from your Ahaarly log.</item>
+        <item quantity="other">%d local entries are missing from this backup and will be removed from your Ahaarly log.</item>
+    </plurals>
     <plurals name="backup_entries">
         <item quantity="one">%d entry</item>
         <item quantity="other">%d entries</item>

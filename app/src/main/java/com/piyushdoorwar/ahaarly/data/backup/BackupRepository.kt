@@ -39,7 +39,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 
-internal data class BackupPreview(val data: BackupSnapshot, val staging: File)
+internal data class BackupPreview(val data: BackupSnapshot, val staging: File, val missingLogEntries: Int)
 
 @Serializable
 private data class RestorePreferences(
@@ -102,7 +102,10 @@ internal class BackupRepository(
         try {
             val data = inputStream().buffered().use { BackupCodec.read(it, staging) }
             validate(data)
-            BackupPreview(data, staging)
+            val missingLogEntries = database.withTransaction {
+                data.missingLogEntries(backup.loggedFoodIds(), database.drinkDao().loggedIds())
+            }
+            BackupPreview(data, staging, missingLogEntries)
         } catch (e: Exception) {
             staging.deleteRecursively()
             throw e

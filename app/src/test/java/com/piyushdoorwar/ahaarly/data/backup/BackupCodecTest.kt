@@ -6,6 +6,7 @@ import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.Conversation
+import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.StoredFood
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
@@ -19,6 +20,21 @@ import org.junit.rules.TemporaryFolder
 
 class BackupCodecTest {
     @get:Rule val temporary = TemporaryFolder()
+
+    @Test fun `BK-23 counts logged entries the backup would remove from the local log`() {
+        val meal = FoodEntry("older", "2026-12-06", 1, 0, "lunch", "Invented wrap", null,
+            1.0, "piece", 190.0, 10.0, 25.0, 6.0, null, "{}", "high", null,
+            proposal_message_id = null, status = "synced", created_at = 1, updated_at = 1)
+        val drink = DrinkEntry("drink", meal.date, 1, 0, "Water", true, 250.0)
+        val backup = snapshot().copy(
+            entries = listOf(meal, meal.copy(id = "draft", status = "proposed")),
+            drinks = listOf(drink, drink.copy(id = "deleted", status = "pending_delete")),
+        )
+        assertEquals(0, backup.missingLogEntries(listOf(meal.id), listOf(drink.id)))
+        assertEquals(4, backup.missingLogEntries(
+            listOf(meal.id, "newer", "draft"), listOf(drink.id, "new-drink", "deleted"),
+        ))
+    }
 
     @Test fun `BK-02 round trips saved data and streams photos`() {
         val photo = temporary.newFile("avatar.jpg").apply { writeBytes(ByteArray(32_000) { it.toByte() }) }

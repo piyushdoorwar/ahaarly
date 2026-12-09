@@ -212,6 +212,13 @@ fun BackupScreen(
                         pluralStringResource(R.plurals.backup_saved_foods, counts.foods, counts.foods),
                         pluralStringResource(R.plurals.backup_chats, counts.chats, counts.chats)))
                     Text("This replaces the data currently on this device with the contents of the backup.")
+                    val missing = counts.missingLogEntries
+                    if (missing > 0) {
+                        Text(pluralStringResource(R.plurals.backup_missing_log_entries, missing, missing), color = colors.warning)
+                    } else {
+                        Text(stringResource(R.string.backup_all_log_entries_included))
+                    }
+                    Text(stringResource(R.string.backup_health_connect_preserved))
                 }
             },
             confirmButton = {

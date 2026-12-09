@@ -37,6 +37,9 @@ interface DrinkDao {
     @Query("SELECT * FROM drink_entry ORDER BY consumedAt")
     suspend fun all(): List<DrinkEntry>
 
+    @Query("SELECT id FROM drink_entry WHERE status NOT IN ('proposed', 'pending_delete')")
+    suspend fun loggedIds(): List<String>
+
     @Query("SELECT * FROM drink_entry WHERE id = :id")
     suspend fun entry(id: String): DrinkEntry?
 
