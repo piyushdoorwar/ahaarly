@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Approved (Built except SK-60..SK-64)
+Status: Approved (Built except SK-60..SK-64; and SK-02: the validators still live in the chat repository, not `core/`, so SK-13, SK-18, SK-30 and SK-31 have no unit tests yet)
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
