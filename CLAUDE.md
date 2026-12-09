@@ -4,7 +4,7 @@ Guidance for working in the Ahaarly codebase.
 
 ## What Ahaarly is
 
-A personal, sideloaded Android app (single user, Play Store possible later) that logs food,
+A public Android app, first for India, distributed from the Ahaarly site and on Google Play, that logs food,
 with every nutrient Health Connect accepts, into Health Connect. Each food day has a default chat,
 and older conversations can continue across days. Claude uses the user's own API key to estimate
 what was eaten. The user reviews the proposal before Ahaarly writes `NutritionRecord`s.
@@ -72,4 +72,5 @@ assembly and backup encoding are tested on the JVM.
 
 M0 scaffold -> M1 Health Connect hardcoded write (checked in Health Connect's data view) -> M2
 settings + key -> M3 chat + Claude -> M4 confirm card -> M5 memory -> M6 backup ->
-M7 CI release. Details in [spec/00-product.md](spec/00-product.md).
+M7 CI release -> M8 Play readiness -> M9 internal test -> M10 closed test -> M11 Play production.
+Details in [spec/00-product.md](spec/00-product.md).
