@@ -48,3 +48,18 @@ and are listed here.
   requests wider Drive or other Google scopes; adding one is a spec change first.
 - PL-08 Before each Play submission, re-check the scope categories shown in the Cloud
   Console and record the date and result in `decisions.md`.
+
+## Build, signing and upload (PL-Q9)
+
+- PL-09 The `play` flavor (UP-09) is the Play build. Its signing follows RL-14: the
+  existing release key is Play's app signing key, and a separate upload key signs the
+  AAB. Enrolling the existing key happens once, when the app is created in Play Console.
+- PL-10 On each release tag, the release workflow uploads the signed `play` AAB to Play's
+  **internal testing** track through the Google Play Developer API, using a Play Console
+  service account with release rights for Ahaarly only. Its key is a GitHub secret in the
+  `production` environment, never in the repo or logs. Release notes come from the same
+  text as the site release (SU-05). Check the current API and any upload action's
+  release page before choosing; pin it in the workflow.
+- PL-11 Promotion from internal to closed testing and to production is a manual step in
+  Play Console. CI never promotes. The site release and the internal upload use the same
+  tag, so both stores show the same version.

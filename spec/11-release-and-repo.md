@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Built
+Status: Approved (Built except RL-14 Play app signing, PL-Q9)
 
 ## Identity
 
@@ -54,8 +54,13 @@ Status: Built
 
 ## Google Play readiness (later, but not blocked now)
 
-- RL-14 The release keystore is created so it can later serve as the Play upload key (Play
-  App Signing). The release workflow also builds an `.aab` alongside the APK.
+- RL-14 The existing release keystore becomes Play's **app signing key**: it is uploaded to
+  Play App Signing when the app is created in Play Console, so site APKs and Play installs
+  carry the same signature and a site install can be updated in place by the Play build
+  (PL-Q9). A separate **upload key** signs the `.aab` that CI sends to Play; Play re-signs
+  it with the app signing key. Both keystores and their passwords live only in CI secrets
+  and offline backups, never in the repo. The release workflow builds the site APK and the
+  `play` AAB from the same tag.
 - RL-15 Permissions: `INTERNET`, `WRITE_NUTRITION`, `READ_NUTRITION`, `RECORD_AUDIO`
   on demand for [dictation](14-chat-interaction.md#mic-dictation), `CAMERA` on demand
   for the in-app camera and barcode scanner (DC-10, BC-02), and in

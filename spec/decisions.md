@@ -4,6 +4,12 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **The existing release key becomes Play's app signing key (RL-14, PL-Q9).** Why: with
+  Play's own key, site and Play builds would have different signatures and site users
+  would have to uninstall (and restore a backup) to move to Play. A separate upload key
+  signs what CI sends. Alternative: a Play-generated key, simpler but splits the users.
+- **`site` and `play` flavors from one tag; CI uploads to the internal track only.**
+  Why: one version number everywhere, and a person promotes each release in Play Console.
 - **Brand verification, not full OAuth verification (PL-06..PL-08, PL-Q8).** Why: the only
   extra scope, `drive.appdata`, is non-sensitive (checked 2026-12-09 on Google's Drive
   scope page), and a branded consent screen avoids putting off testers and users.

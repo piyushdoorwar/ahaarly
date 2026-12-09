@@ -42,7 +42,6 @@ start date drives the launch date.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| PL-Q9 | Play build and release pipeline: the separate flavor without the updater (UP-09), uploading the AAB to Play from CI, and keeping version codes monotonic across site and Play builds. | `site` and `play` flavors; CI uploads the `play` AAB to the internal or closed track | 11, 12 |
 | PL-Q10 | Store listing and Play Console forms: Data safety (from RL-16), content rating, short and long description, feature graphic, screenshots. | Screenshots from the local preview or invented data only (RL-11) | 11, 12 |
 | PL-Q11 | Backend under public load: per-user rate limits on authenticated endpoints and Lightsail capacity. | Add per-user limits; check capacity before production | 18, 19, 21 |
 | PL-Q12 | Device coverage and test depth: only tested on one Xiaomi phone, no UI or instrumented tests. | Use the closed test for device spread; add smoke UI tests for sign-in, chat, confirm and backup | 01, new 23 |
@@ -65,6 +64,7 @@ start date drives the launch date.
 | PL-Q6 | Required by Play. **Report** on every AI reply sends only that reply, a reason and an optional comment to an admin queue; the reporter's ID is removed at review. | [14 Chat interaction](14-chat-interaction.md) RP-01..RP-06 |
 | PL-Q7 | Keep eight: nutrition and hydration write and read, steps, active calories, weight, height. Drop body fat, exercise sessions and older history from both builds. | [15 Health context](15-lookup-tools-and-health-context.md), [11 Release](11-release-and-repo.md) RL-15 |
 | PL-Q8 | `drive.appdata` is non-sensitive, so no full app verification; brand verification of the consent screen before the closed test; no wider scopes. | [23 Play launch](23-play-launch.md) PL-06..PL-08 |
+| PL-Q9 | `site` and `play` flavors with the same app ID and version code; CI uploads the `play` AAB to the internal track; the existing release key becomes Play's app signing key so site installs can move to Play in place. | [12 Site](12-site-and-updates.md) UP-09, [11 Release](11-release-and-repo.md) RL-14, [23 Play launch](23-play-launch.md) PL-09..PL-11 |
 | PL-Q17 | Product fields only go to Ahaarly's review queue; nothing goes to Open Food Facts. | [27 Shared food catalog](27-shared-food-catalog.md) SC-07, SC-08 |
 | SC-Q2 | **Share new products with Ahaarly** is on by default, with a one-time note and the privacy policy. | [27 Shared food catalog](27-shared-food-catalog.md) SC-08 |
 | SC-Q1 | A product draft keeps the submitting account's ID until review, for the daily limit and blocking abuse only; review removes it. | [27 Shared food catalog](27-shared-food-catalog.md) SC-10 |

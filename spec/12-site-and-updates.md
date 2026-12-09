@@ -147,8 +147,12 @@ newer versions and can update itself.
   can sync. Local barcode matches, chat with Claude, the food log, Health Connect, and
   backups keep working for signed-in users. *(test)*
 
-## Play Store later
+## Play build
 
-- UP-09 If the app is ever published on Google Play, the Play build drops the updater and
-  `REQUEST_INSTALL_PACKAGES` (Play restricts that permission and updates apps itself),
-  through a separate build flavor. The site build keeps it.
+- UP-09 Two product flavors in one `distribution` dimension, with the same application ID
+  and the same `versionCode` and `versionName` for a release tag: `site` (the APK on the
+  site, with the updater and `REQUEST_INSTALL_PACKAGES`) and `play` (the AAB for Google
+  Play, without the updater, its Settings section, or that permission, since Play updates
+  apps itself). Both are signed with the same app signing key (RL-14), so either can
+  update the other. *(test: the `play` merged manifest has no `REQUEST_INSTALL_PACKAGES`
+  and no updater component)*
