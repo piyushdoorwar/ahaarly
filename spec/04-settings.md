@@ -19,6 +19,10 @@ Status: Approved
 - Open **Health Connect** from Settings. Check nutrition permissions, Dashboard reads, drink
   sync, and Claude access on that page. Change a permission, return from Android, and check
   the updated state. Verify that Usage and Privacy Policy open directly from Settings.
+- Sign in as a new account with no key. Check that **Set up AI** shows once, that **Get a
+  key** opens the browser, and that **Skip for now** lands in chat. Without a key, add a
+  food by hand, log it, scan a catalog barcode, and check the dashboard; then send a
+  message and check that the key sheet opens and the message is kept (ST-16..ST-19).
 - On gesture navigation, swipe inward and release from the left edge in Settings, AI setup,
   and Health Connect. Check that the page slides left at full size, the previous page is revealed,
   and a cancelled swipe restores the current page. Check that the header Back button
@@ -57,6 +61,33 @@ Status: Approved
   ...xxxx", and the latest test result, with **Test key**, **Replace**, and **Remove**
   (danger colour). The password field appears only after **Replace**, with **Save key**
   and **Cancel**.
+
+## First run without a key (PL-Q2)
+
+Most new users have no Anthropic API key. The app explains how to get one and stays useful
+without it; only the features that call Claude ask for a key.
+
+- ST-16 After the first sign-in (GA-05), a one-time **Set up AI** screen explains in plain
+  words that Ahaarly uses the user's own Anthropic API key, that Anthropic bills the user
+  directly, and what a typical day of logging costs (ST-18). It offers **Get a key**
+  (opens the Anthropic Console's API keys page in the browser; check the current URL when
+  building), a key field with **Save key** (as ST-01..ST-05a), and **Skip for now**. Seen
+  once per account, recorded in `seenNotices` (GA-02). *(test)*
+- ST-17 Without a key, everything that does not call Claude works: the food log, My Foods
+  (adding and editing by hand, barcode lookup and catalog hits, SC-04), logging a saved
+  food or a catalog product through the portion sheet, the dashboard, drinks with a stated
+  volume, Health Connect sync, backup, and Settings. Anything that needs Claude (sending a
+  chat message, reading a label photo, web search) opens a short sheet instead: "Add your
+  API key to log with AI", with **Set up AI** and **Not now**. The typed message, staged
+  photos and draft stay in place (DC-17) and send once a key is saved. *(test)*
+- ST-18 The cost note shows a range per typical day of logging and per photo, taken from
+  measured usage (OB-L2, the usage log in spec 10), shipped with the app and refreshed with
+  each release. It is labelled as an estimate and never written from memory. Until
+  measured figures exist, the note says that cost depends on use and links to the
+  Anthropic pricing page. Shares its price table with PL-Q16.
+- ST-19 The empty-chat prompt to set up AI (the existing `ConversationPrompt`) stays for
+  users who skipped ST-16. AI setup and the Settings row show "Not set up" until a key is
+  saved.
 
 ## Model and effort
 
