@@ -8,8 +8,9 @@ Ahaarly builds its own catalog of packaged products from what users scan in Indi
 product enters the catalog once: the first user who scans an unknown barcode reads its
 label with AI, checks the values, and the product data (not who logged it) goes to a
 review queue. After it is approved, every later scan of that barcode answers at once,
-without AI. Open Food Facts stays useful, but only on the phone: the app looks products
-up there directly and never sends anything from it to Ahaarly's server.
+without AI. Ahaarly uses no outside product database: not Open Food Facts, not on the
+server and not on the phone. To cover common products early, the operator photographs
+them through the same flow (SC-17).
 
 When this spec is approved it replaces the "Catalog sourcing (draft)" section of
 [18 Packaged food backend](18-packaged-food-backend.md) and governs where it overlaps
@@ -19,33 +20,29 @@ at the end.
 
 ## Scope
 
-In: packaged products with a barcode, Open Food Facts lookups from the phone,
-contributing products read from a label photo or a cited web page, a review queue in
-`/admin`, and an email allowlist for `/admin`.
+In: packaged products with a barcode, contributing products read from a label photo or a
+cited web page, a check that the label photo matches the scanned barcode, operator
+seeding, a review queue in `/admin`, and an email allowlist for `/admin`.
 
-Out, for now: home-cooked dishes in the shared catalog (SC-Q3), contributing to Open Food
-Facts, and health ratings (outlined under "Label insight, later").
+Out: Open Food Facts and any other outside product database, scraping retailer sites, and
+bulk web searches by barcode. Out for now: home-cooked dishes in the shared catalog
+(SC-Q3) and health ratings (outlined under "Label insight, later").
 
-## Sources and the licence boundary
+## Sources
 
 - SC-01 The shared catalog holds only product data read from the product itself (a photo
   of its label) or from a cited web page. Every row records its `source`: `label_photo`
-  or `web_search`, and for `web_search` the page URL. The catalog never holds data from
-  Open Food Facts: not the name, brand, quantity, nutrients or ingredients, and not the
-  link between a barcode and a product. It never holds AI values from memory or gaps that
-  AI filled. Why: Open Food Facts is under ODbL, and copying one product at a time from
-  every scan would rebuild their barcode-to-product mapping, making our catalog a derived
-  database under share-alike. AI guesses for a specific product are not reliable enough
-  to give every user. *(test)*
-- SC-02 The app calls the Open Food Facts read API directly from the phone, without a key,
-  with the Ahaarly User-Agent. The server does not proxy or cache it. A result is shown
-  with ODbL attribution. I can log it and save it to my own My Foods, where it is marked
-  `source = open_food_facts`. Missing fields can be filled by AI on the phone, marked as
-  estimated. None of this is sent to Ahaarly's server, and a My Foods item whose source
-  is Open Food Facts or an AI estimate is never offered as a contribution. *(test)*
-- SC-03 Settings has a **Look up products on Open Food Facts** switch, on by default. The
-  switch and the privacy policy say that Open Food Facts receives the barcode and the
-  phone's IP address. With it off, the app skips that step.
+  or `web_search`, and for `web_search` the page URL. It never holds data from an outside
+  product database, AI values from memory, or gaps that AI filled. Why: an outside
+  database brings its own licence and gaps, and AI guesses for a specific product are not
+  reliable enough to give every user. *(test)*
+- ~~SC-02~~ Removed 2026-12-09: no Open Food Facts lookup from the phone.
+- ~~SC-03~~ Removed 2026-12-09: no Open Food Facts switch in Settings.
+- SC-16 A saved food in My Foods records how its values were captured: `label_photo`,
+  `web_search` (with its URL), `ai_estimate`, `manual`, or `unknown`. Only `label_photo`
+  and `web_search` foods can be contributed (SC-07). Foods saved before this ships,
+  including any from the current server lookup (PB-01), are `unknown` and are never
+  contributed. Backup and restore keep the value (spec 09). *(test)*
 
 ## Scan flow
 
@@ -54,19 +51,18 @@ Facts, and health ratings (outlined under "Label insight, later").
   1. My Foods on the phone (BC-03).
   2. The Ahaarly catalog: `GET /api/v1/catalog/products/{barcode}` (SC-14). A match
      opens the existing preview and portion sheets (BC-05) without any AI call.
-  3. Open Food Facts from the phone (SC-02), when the switch is on.
-  4. Nothing found: offer **Photograph the label**, **Search the web** (SC-06) and
-     **Enter manually**.
-  Offline, or when the catalog returns `429` or `503`, the app goes on to step 3 and
-  then step 4 and says that the Ahaarly catalog could not be reached. *(test)*
-- SC-05 After an Open Food Facts match, the sheet shows a quiet prompt: "Not in Ahaarly
-  yet. Photograph the label to add it for everyone." It can be dismissed and does not
-  block logging. It is not shown when contributions are off (SC-08).
+  3. Nothing found: "Not in Ahaarly yet." Offer **Photograph the label** (SC-06),
+     **Search the web** (SC-06) and **Enter manually**.
+  Offline, or when the catalog returns `429` or `503`, the app says the Ahaarly catalog
+  could not be reached and offers the same three actions plus **Try again**. *(test)*
+- ~~SC-05~~ Removed 2026-12-09: there is no Open Food Facts match to prompt from.
 - SC-06 **Label photo.** The existing label-photo flow (spec 13) reads the name, brand,
   pack size, nutrients per 100 g or 100 ml, serving size when printed, and the
-  ingredients from the photo. I check them in the food editor before saving.
+  ingredients from the photo. I check them in the food editor before saving. The app also
+  looks for a barcode in the label photo on the device (ML Kit, BC-02 formats) and
+  records the result for the draft (SC-18).
   **Web search** is the fallback when I cannot photograph the label: Claude searches only
-  after a miss in steps 1 to 3, the app says it is about to search, and with my own API
+  after a miss in steps 1 and 2, the app says it is about to search, and with my own API
   key the search is billed to my key. A web result can be contributed only when it cites
   the page it came from (the brand's site or a retailer listing). Check how the current
   Anthropic SDK exposes web search before building this; do not rely on memory.
@@ -81,9 +77,9 @@ Facts, and health ratings (outlined under "Label insight, later").
   - serving size, when printed
   - ingredients text, as printed
   - `source` (`label_photo` or `web_search`) and, for web, the source URL
+  - for `label_photo`, whether the scanned barcode was also seen in the photo (SC-18)
   - app version
-  It never holds the photo, how much I ate, when or which meal, my notes, or anything
-  from Open Food Facts. A failed send is retried in the background and dropped after
+  It never holds the photo, how much I ate, when or which meal, or my notes. A failed send is retried in the background and dropped after
   seven days. *(test)*
 - SC-08 Settings has a **Share new products with Ahaarly** switch. Proposed default: on,
   shown once with a short explanation the first time a product would be shared, and
@@ -99,6 +95,12 @@ Facts, and health ratings (outlined under "Label insight, later").
   only for the daily limit (SC-09) and for blocking abuse. It is never shown in `/admin`,
   never exported, and never copied to an approved row or the audit log. Approving or
   rejecting a draft group removes the IDs from every draft in it. *(test)*
+- SC-18 **Barcode match.** When the label photo shows a barcode that differs from the
+  scanned one, the app says so and asks me to retake the photo or rescan. I can still log
+  the food and save it to My Foods, but it is not contributed until the codes match.
+  When no barcode is visible in the photo, the draft is sent marked `not_seen`, and the
+  review queue shows that mark. Why: pairing one product's barcode with another
+  product's label is the most likely way wrong data enters the catalog. *(test)*
 
 ## Admin and review
 
@@ -108,7 +110,7 @@ Facts, and health ratings (outlined under "Label insight, later").
   matches `Admin:AllowedEmails` (configured on the VM, never in the repo). An empty or
   missing list denies everyone. This applies to every `/admin` route. *(test)*
 - SC-12 `/admin` gains a review queue: drafts grouped by barcode, with every submitted
-  version side by side, the source and its URL. I can approve one version, edit it first,
+  version side by side, the source and its URL, and the barcode-match mark (SC-18). I can approve one version, edit it first,
   or reject the group with a reason. Write actions are `POST` requests that need the
   Access token and a same-origin `Origin` header, and every action is written to an audit
   log (who, when, which barcode, the action, and the values before and after). *(test)*
@@ -121,8 +123,17 @@ Facts, and health ratings (outlined under "Label insight, later").
   fields, `source`, `version` and `updatedAt`. It returns `404` when there is no approved
   row. It makes no upstream call. *(test)*
 - SC-15 `/admin` adds counts: drafts pending, approved products, and scan results by the
-  step that answered (Ahaarly catalog, Open Food Facts, none). Counts only, no barcodes
+  step that answered (My Foods, Ahaarly catalog, none). Counts only, no barcodes
   linked to accounts. Trends and charts live in Grafana (OB-L5), not in `/admin`.
+
+## Seeding
+
+- SC-17 The operator seeds the catalog by scanning and photographing common products
+  with the normal app flow (SC-04, SC-06), signed in with an account whose email is in
+  `Admin:AllowedEmails`. The server recognises those drafts, exempts them from the daily
+  limit (SC-09), and lets the review queue approve them in bulk. They still pass
+  validation, and every bulk approval is written to the audit log. Nothing is scraped or
+  imported. *(test)*
 
 ## Label insight, later
 
@@ -144,12 +155,15 @@ what is in it without reading the label.
 
 Kept in place until the code catches up, each marked with a pointer here:
 
-- PB-01..PB-03: the server's Open Food Facts lookup, 30-day refresh and miss cache move to
-  the phone (SC-02). The server's `products` table holds Open Food Facts data, so it
-  cannot seed the shared catalog. Drop it when SC-02 ships.
+- PB-01..PB-03: the server's Open Food Facts lookup, 30-day refresh and miss cache are
+  removed, along with the Open Food Facts client and User-Agent. The server's `products`
+  table holds Open Food Facts data, so it cannot seed the shared catalog. Drop it when
+  SC-14 ships.
 - PB-04 and GA-04: `/admin` is no longer read-only (SC-11, SC-12).
 - The "Catalog sourcing (draft)" section of spec 18 (CS-O1..CS-O5).
-- BC-04 and BC-06: the lookup order (SC-04) and the miss actions.
+- BC-04 and BC-06: the lookup order (SC-04) and the miss actions. BC-05: the Open Food
+  Facts attribution and the stale-figures note go; nutrient mapping reads SC-14 fields.
+- OB-L5: barcode results are counted by the SC-04 step, not by outside source.
 - PL-Q11 (Open Food Facts request budget) and PL-Q17 (answered by SC-07, SC-08).
-- RL-16, `site/privacy/index.html` and `PrivacyActivity`: Open Food Facts lookups from the
-  phone (SC-03) and product sharing (SC-08).
+- RL-16, `site/privacy/index.html` and `PrivacyActivity`: remove the Open Food Facts
+  lookup disclosure and describe product sharing (SC-08).

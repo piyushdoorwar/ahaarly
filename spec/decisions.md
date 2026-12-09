@@ -2,7 +2,26 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 No Open Food Facts at all; barcode match check and operator seeding (spec 27)
+
+- **Drop Open Food Facts from the phone too (SC-02, SC-03, SC-05 removed).** Why: Indian
+  coverage is thin, and dropping it removes the licence boundary, the IP disclosure, a
+  Settings switch, and the rule that its data must never be contributed. Cost: an empty
+  catalog at first, so every early scan needs a label photo and an AI call.
+- **Seed by photographing products, not by scraping (SC-17).** Why: the operator's own
+  label photos are the best data and carry no terms-of-service or licence risk. Retailer
+  scraping is usually against their terms, and bulk web search by barcode matches poorly
+  because Indian retail pages rarely show the code.
+- **Check that the label photo shows the scanned barcode (SC-18).** Why: a barcode paired
+  with the wrong product's label is the likeliest bad contribution.
+- **My Foods records how each food was captured (SC-16).** Why: only label-photo and cited
+  web foods can be contributed; older foods, including any from the current Open Food
+  Facts lookup, are `unknown` and stay private.
+
 ## 2026-12-09 Own shared food catalog; Open Food Facts only on the phone (spec 27, Draft)
+
+Partly superseded by the entry above: Open Food Facts is no longer used on the phone.
+
 
 - **No import from Open Food Facts; Ahaarly builds its own barcode catalog.** Why: Indian
   packaged foods are thinly covered, the full export is too large for the VM, and every

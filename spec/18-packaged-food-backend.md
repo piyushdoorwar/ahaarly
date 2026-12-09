@@ -4,8 +4,8 @@ Status: Approved (backend API, PostgreSQL schema, container stack, transition up
 
 ## Product lookup
 
-> Superseded once [spec 27](27-shared-food-catalog.md) is approved: Open Food Facts
-> lookups move to the phone, and the server serves only Ahaarly's own reviewed catalog.
+> Superseded once [spec 27](27-shared-food-catalog.md) is approved: Ahaarly stops using
+> Open Food Facts, and the server serves only its own reviewed catalog.
 > PB-01..PB-04 stay as written until that code ships.
 
 - PB-01 `GET /api/v1/products/{barcode}` requires a valid signed-in Ahaarly
@@ -86,8 +86,8 @@ Status: Approved (backend API, PostgreSQL schema, container stack, transition up
 ## Catalog sourcing (draft)
 
 Status: Replaced by [spec 27 Shared food catalog](27-shared-food-catalog.md) (2026-12-09):
-no import from Open Food Facts; Ahaarly builds its own catalog from label photos and cited
-web pages. Kept below for the reasoning. Today the catalog fetches one barcode at a time from the Open Food Facts API
+Ahaarly uses no outside product database and builds its own catalog from label photos and
+cited web pages. Kept below for the reasoning. Today the catalog fetches one barcode at a time from the Open Food Facts API
 and keeps what it found (PB-03).
 
 Constraints known so far:

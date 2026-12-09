@@ -11,7 +11,7 @@ CF-11).
 
 > Once [spec 27](27-shared-food-catalog.md) is approved, its lookup order (SC-04) replaces
 > the server request in BC-04 and the miss actions in BC-06: My Foods, then Ahaarly's
-> catalog, then Open Food Facts from the phone, then a label photo or web search.
+> catalog, then a label photo or web search. Open Food Facts is no longer used.
 
 ## Entry points and capture
 
