@@ -2,6 +2,27 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 No third-party product sources; back photo first; seeding mode (spec 27)
+
+- **No third-party product database or lookup API for now.** Why: FSSAI publishes no
+  product data (FoSCoS lists food businesses only); GS1 India DataKart has no public API
+  or reuse terms we could find; using another register's barcode-to-name mapping repeats
+  the Open Food Facts problem. GS1 and brand files stay possible with written terms.
+- **One photo of the back of the pack, the front only when the name is missing (SC-06).**
+  Why: FSSAI rules put the nutrition table, ingredients, brand, manufacturer and licence
+  number on the pack, so one photo usually gives everything.
+- **Keep the FSSAI licence number in drafts.** Why: the operator can check a doubtful
+  manufacturer on FoSCoS by hand.
+- **No scraping retailer or delivery apps (Amazon, Blinkit, Swiggy Instamart).** Why:
+  their terms forbid it, pages rarely show the barcode, and photos may show old labels.
+  Manual use of a page is allowed only when the barcode is visible, recorded as a cited
+  web source without its images (SC-20).
+- **Seeding mode for the operator and invited seeders (SC-17).** Why: 1,000 to 2,000
+  barcodes from real packs is a few store visits, and gives the catalog a start before
+  users arrive.
+- **Nudge for the barcode on every packaged food logged without one (SC-19).** Why: the
+  barcode is the lookup key; without it a product cannot be found again or shared.
+
 ## 2026-12-09 No Open Food Facts at all; barcode match check and operator seeding (spec 27)
 
 - **Drop Open Food Facts from the phone too (SC-02, SC-03, SC-05 removed).** Why: Indian

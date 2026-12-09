@@ -8,9 +8,10 @@ Ahaarly builds its own catalog of packaged products from what users scan in Indi
 product enters the catalog once: the first user who scans an unknown barcode reads its
 label with AI, checks the values, and the product data (not who logged it) goes to a
 review queue. After it is approved, every later scan of that barcode answers at once,
-without AI. Ahaarly uses no outside product database: not Open Food Facts, not on the
-server and not on the phone. To cover common products early, the operator photographs
-them through the same flow (SC-17).
+without AI. Ahaarly uses no third-party product source for now: no outside database or
+lookup API, on the server or on the phone. The barcode is the key, so the app nudges me
+to scan it whenever I log a packaged food (SC-19). To cover common products early, the
+operator and invited seeders photograph them in a fast seeding mode (SC-17).
 
 When this spec is approved it replaces the "Catalog sourcing (draft)" section of
 [18 Packaged food backend](18-packaged-food-backend.md) and governs where it overlaps
@@ -20,13 +21,21 @@ at the end.
 
 ## Scope
 
-In: packaged products with a barcode, contributing products read from a label photo or a
-cited web page, a check that the label photo matches the scanned barcode, operator
+In: packaged products sold in India with a barcode, capturing them from a photo of the
+back of the pack, nudges to scan the barcode, contributing products read from a label
+photo or a cited web page, a check that the label photo matches the scanned barcode,
 seeding, a review queue in `/admin`, and an email allowlist for `/admin`.
 
-Out: Open Food Facts and any other outside product database, scraping retailer sites, and
-bulk web searches by barcode. Out for now: home-cooked dishes in the shared catalog
-(SC-Q3) and health ratings (outlined under "Label insight, later").
+Out: Open Food Facts and any other third-party product database or lookup API, and
+automated collection (scraping) from retailer or delivery apps and sites such as Amazon,
+Blinkit or Swiggy Instamart. Why: their terms forbid it, their pages rarely show the
+barcode, and their photos may show an older label. Out for now: home-cooked dishes in the
+shared catalog (SC-Q3) and health ratings (outlined under "Label insight, later").
+
+Possible future sources, each only with written terms that allow storing and serving the
+data: GS1 India DataKart (the register of Indian `890` barcodes) and bulk files from
+brands. FSSAI publishes no product or nutrition data; its FoSCoS register covers food
+businesses only.
 
 ## Sources
 
@@ -56,9 +65,13 @@ bulk web searches by barcode. Out for now: home-cooked dishes in the shared cata
   Offline, or when the catalog returns `429` or `503`, the app says the Ahaarly catalog
   could not be reached and offers the same three actions plus **Try again**. *(test)*
 - ~~SC-05~~ Removed 2026-12-09: there is no Open Food Facts match to prompt from.
-- SC-06 **Label photo.** The existing label-photo flow (spec 13) reads the name, brand,
-  pack size, nutrients per 100 g or 100 ml, serving size when printed, and the
-  ingredients from the photo. I check them in the food editor before saving. The app also
+- SC-06 **Label photo, back of the pack first.** After a miss the app asks for one photo
+  of the back of the pack, where Indian labels print the nutrition table, ingredients,
+  brand, manufacturer, FSSAI licence number and net quantity. The existing label-photo
+  flow (spec 13) reads from it the name, brand, pack size, nutrients per 100 g or 100 ml,
+  serving size when printed, ingredients, and the 14-digit FSSAI licence number. Only
+  when no clear product name is found does the app ask for one photo of the front, or let
+  me type the name. I check the values in the food editor before saving. The app also
   looks for a barcode in the label photo on the device (ML Kit, BC-02 formats) and
   records the result for the draft (SC-18).
   **Web search** is the fallback when I cannot photograph the label: Claude searches only
@@ -76,6 +89,8 @@ bulk web searches by barcode. Out for now: home-cooked dishes in the shared cata
   - per-100 basis (`g` or `ml`) and nutrients per 100, keyed by `NutrientCatalog` keys
   - serving size, when printed
   - ingredients text, as printed
+  - FSSAI licence number, when printed (for checking the manufacturer on FoSCoS by hand
+    during review)
   - `source` (`label_photo` or `web_search`) and, for web, the source URL
   - for `label_photo`, whether the scanned barcode was also seen in the photo (SC-18)
   - app version
@@ -101,6 +116,16 @@ bulk web searches by barcode. Out for now: home-cooked dishes in the shared cata
   When no barcode is visible in the photo, the draft is sent marked `not_seen`, and the
   review queue shows that mark. Why: pairing one product's barcode with another
   product's label is the most likely way wrong data enters the catalog. *(test)*
+
+## Barcode nudges
+
+- SC-19 The app asks for the barcode whenever a packaged food is logged without one:
+  - After a label photo in chat or My Foods, the review card offers **Scan barcode** so
+    the product can be found next time and shared (SC-07).
+  - A My Foods item captured from a label photo without a barcode shows **Add barcode**
+    on its detail page.
+  - The nudge is a single, dismissable line. It never blocks logging or saving, and a
+    dismissed nudge is not shown again for that food. *(test)*
 
 ## Admin and review
 
@@ -128,12 +153,27 @@ bulk web searches by barcode. Out for now: home-cooked dishes in the shared cata
 
 ## Seeding
 
-- SC-17 The operator seeds the catalog by scanning and photographing common products
-  with the normal app flow (SC-04, SC-06), signed in with an account whose email is in
-  `Admin:AllowedEmails`. The server recognises those drafts, exempts them from the daily
-  limit (SC-09), and lets the review queue approve them in bulk. They still pass
-  validation, and every bulk approval is written to the audit log. Nothing is scraped or
-  imported. *(test)*
+Target: the first 1,000 to 2,000 barcodes, starting with the most-bought categories
+(biscuits, namkeen, noodles, dairy, beverages, atta and ready mixes). Each pack size has
+its own barcode, so variants count separately. Measure the AI cost on the first 50 before
+going further.
+
+- SC-17 **Seeding mode.** Accounts whose email is in `Admin:AllowedEmails` or
+  `Catalog:SeederEmails` (configured on the VM, never in the repo) see **Add products**
+  in My Foods. It loops: scan the barcode, photograph the back (and the front if asked,
+  SC-06), check the values, next. It skips the portion sheet and logging, and does not
+  save to My Foods. Barcodes already approved in the catalog are reported and skipped.
+  Drafts from these accounts are exempt from the daily limit (SC-09). The operator's own
+  drafts can be approved in bulk; invited seeders' drafts go through normal review. All
+  drafts still pass validation, and every approval is written to the audit log.
+  *(test)*
+- SC-20 **Where seed data comes from.** Physical packs in a store or at home come first:
+  the label is current and the barcode is certain. A retailer product page may be used
+  by hand, never by script, only when one of its photos clearly shows the back of the
+  pack with the barcode, which the seeder scans from the screen. Such an entry is a
+  `web_search` source with the page URL, its values are typed or read by AI from the
+  page, and no image from the page is stored. A later label photo from a user can
+  replace it in review.
 
 ## Label insight, later
 
