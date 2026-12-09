@@ -37,5 +37,10 @@ Status: Approved
   *(test: suggestion rule)*
 - CF-09 A confirmed entry can be edited or deleted later from the "Logged today" list
   (HC-09, HC-10).
-- CF-10 I can add an entry manually (no Claude call) from the "Logged today" list, from a
-  my food or from scratch. `source = my_food` or `manual`.
+- CF-10 **Food log** offers **Log manually** and **Log saved food**, with no Claude call.
+  **Log manually** opens the food editor on the selected food day with blank nutrition
+  fields and the default time for that day (DC-13). Enter a name, positive quantity, unit,
+  calories, protein, carbohydrate and fat. A supplied zero is valid and unknown optional
+  nutrients stay blank. **Review and save** opens CF-11. Cancel or dismiss before approving
+  the review to leave the log and Health Connect untouched. Use `source = manual` for a
+  from-scratch entry and `my_food` for a saved food.
