@@ -25,6 +25,61 @@ namespace Ahaarly.Api.Tests;
 public sealed class ApiIntegrationTests
 {
     [Fact]
+    public async Task UP_10_active_manifest_gates_old_clients_and_preserves_the_update_path()
+    {
+        var publication = Directory.CreateTempSubdirectory("ahaarly-version-floor-");
+        try
+        {
+            const string latest = """{"schema":1,"version":"0.2.11","min_supported":"0.2.10"}""";
+            var manifest = Path.Combine(publication.FullName, "latest.json");
+            await File.WriteAllTextAsync(manifest, latest);
+            await using var harness = await TestOrigin.CreateAsync(extraConfig: new Dictionary<string, string?>
+            {
+                ["ReleaseDirectory"] = publication.FullName,
+            });
+            using var client = harness.Factory.CreateClient();
+            foreach (var (method, path) in new[]
+            {
+                (HttpMethod.Post, "/api/v1/auth/google"), (HttpMethod.Get, "/api/v1/me"),
+                (HttpMethod.Put, "/api/v1/me/profile/"), (HttpMethod.Get, "/api/v1/products/1234567890128"),
+            })
+            {
+                using var request = new HttpRequestMessage(method, path);
+                request.Headers.Add("X-Ahaarly-Version", "0.2.9");
+                using var response = await client.SendAsync(request);
+                Assert.Equal(HttpStatusCode.UpgradeRequired, response.StatusCode);
+                Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+                var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.Equal("update_required", payload.GetProperty("error").GetString());
+                Assert.Equal("0.2.10", payload.GetProperty("min_supported").GetString());
+            }
+
+            Assert.Equal(HttpStatusCode.UpgradeRequired, (await client.GetAsync("/api/v1/me")).StatusCode);
+            foreach (var version in new[] { "0.2.10", "0.2.11", "0.0.0-dev" })
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/me");
+                request.Headers.Add("X-Ahaarly-Version", version);
+                Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(request)).StatusCode);
+            }
+            using var legacy = new HttpRequestMessage(HttpMethod.Get, "/api/v1/me");
+            legacy.Headers.UserAgent.ParseAdd("Ahaarly/0.2.10");
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(legacy)).StatusCode);
+
+            Assert.Equal(latest, await client.GetStringAsync("/latest.json"));
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/health")).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/api/v1/auth/logout", null)).StatusCode);
+
+            // A subsequent publication can remove the floor without restarting the API.
+            await File.WriteAllTextAsync(manifest, """{"schema":1,"version":"0.2.11"}""");
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/me")).StatusCode);
+        }
+        finally
+        {
+            publication.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task PB_01_PB_02_and_GA_04_http_contract_requires_auth_and_covers_200_400_404_503_and_429()
     {
         using var googleKeys = new TestGoogleIssuer();

@@ -73,7 +73,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--publish-dir", type=Path, required=True, help="Output for the signed APK and manifests")
     parser.add_argument("--tag", help="Require this published tag to be the latest signed release")
+    parser.add_argument("--min-supported", help="Minimum Android release version supported by the API")
     args = parser.parse_args()
+    minimum = args.min_supported
+    if minimum and not re.fullmatch(r"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}", minimum):
+        parser.error("--min-supported must be MAJOR.MINOR.PATCH")
     output = args.publish_dir
     output.mkdir(parents=True, exist_ok=True)
     tagged = []
@@ -93,7 +97,7 @@ def main():
     (output / "releases.json").write_text(json.dumps(listing, indent=2) + "\n")
 
     latest = {}
-    for _, r in tagged:
+    for release_version, r in tagged:
         version = r["tag_name"][1:]
         assets = {a["name"]: a for a in r.get("assets", [])}
         apk = assets.get(f"ahaarly-{version}.apk")
@@ -105,6 +109,8 @@ def main():
                     if (match := re.fullmatch(r"([a-f0-9]{64}) [ *]" + re.escape(apk["name"]), line))), None)
         if not sha:
             continue
+        if minimum and tuple(map(int, minimum.split("."))) > release_version:
+            raise ValueError("The minimum supported version exceeds the published APK version")
         content = get(apk["url"], accept="application/octet-stream")
         if hashlib.sha256(content).hexdigest() != sha or len(content) != apk["size"]:
             raise ValueError(f"Signed release asset failed verification: {apk['name']}")
@@ -122,6 +128,8 @@ def main():
             "notes_url": f"{PUBLIC_SITE}/releases/",
             "notes": public_notes(r.get("body"))[:2000],
         }
+        if minimum:
+            latest["min_supported"] = minimum
         break
     if args.tag and latest.get("tag") != args.tag:
         raise ValueError(f"Expected {args.tag} as the latest signed release, found {latest.get('tag')}")

@@ -130,10 +130,12 @@ app.MapUserAuth();
 app.MapProductLookup();
 
 var published = app.Configuration["ReleaseDirectory"];
+PhysicalFileProvider? releaseManifests = null;
 if (!string.IsNullOrWhiteSpace(published) && Directory.Exists(published))
 {
     var manifestDirectory = app.Configuration["ReleaseManifestDirectory"] ?? published;
     var manifests = new PhysicalFileProvider(manifestDirectory);
+    releaseManifests = manifests;
     app.MapGet("/latest.json", (HttpContext context) => PublicManifest(manifests, "latest.json", context));
     app.MapGet("/releases.json", (HttpContext context) => PublicManifest(manifests, "releases.json", context));
     var downloads = Path.Combine(published, "downloads");
@@ -156,6 +158,26 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseRouting();
 app.UseRateLimiter();
+if (releaseManifests is { } activeManifests)
+{
+    app.Use(async (context, next) =>
+    {
+        if (!AndroidCompatibility.AppliesTo(context.Request.Path) ||
+            await AndroidCompatibility.ReadMinimum(activeManifests, context.RequestAborted) is not { } minimum ||
+            !AndroidCompatibility.RequiresUpgrade(context.Request, minimum))
+        {
+            await next(context);
+            return;
+        }
+        context.Response.Headers.CacheControl = "no-store";
+        context.Response.StatusCode = StatusCodes.Status426UpgradeRequired;
+        await context.Response.WriteAsJsonAsync(new
+        {
+            error = "update_required",
+            min_supported = minimum.ToString(),
+        });
+    });
+}
 if (adminEnabled)
 {
     app.UseAuthentication();

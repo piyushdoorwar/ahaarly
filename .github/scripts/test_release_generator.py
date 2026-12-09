@@ -66,6 +66,7 @@ class ReleaseGeneratorTests(unittest.TestCase):
                 mock.patch.object(MOD, "get", side_effect=fake_get),
                 mock.patch.object(sys, "argv", [
                     "generate_site_releases.py", "--publish-dir", str(pub), "--tag", "v0.2.4",
+                    "--min-supported", "0.2.3",
                 ]),
             ):
                 MOD.main()
@@ -73,6 +74,7 @@ class ReleaseGeneratorTests(unittest.TestCase):
             latest = json.loads((pub / "latest.json").read_text())
             releases = json.loads((pub / "releases.json").read_text())
             self.assertEqual(latest["version"], "0.2.4")
+            self.assertEqual(latest["min_supported"], "0.2.3")
             self.assertEqual(latest["apk_url"], "https://ahaarly.piyushdoorwar.com/downloads/ahaarly-0.2.4.apk")
             self.assertEqual(latest["notes_url"], "https://ahaarly.piyushdoorwar.com/releases/")
             self.assertEqual(latest["apk_sha256"], apk_sha)
@@ -83,6 +85,17 @@ class ReleaseGeneratorTests(unittest.TestCase):
             self.assertEqual(latest["notes"], clean_notes)
             for filename in ("latest.json", "releases.json"):
                 self.assertNotIn(root, (pub / filename).read_text())
+
+            with (
+                mock.patch.object(MOD, "releases", return_value=release_list),
+                mock.patch.object(MOD, "get", side_effect=fake_get),
+                mock.patch.object(sys, "argv", [
+                    "generator", "--publish-dir", str(pub / "incompatible"), "--min-supported", "0.2.10",
+                ]),
+            ):
+                with self.assertRaisesRegex(ValueError, "minimum supported version exceeds"):
+                    MOD.main()
+            self.assertFalse((pub / "incompatible" / "latest.json").exists())
 
     def test_release_tag_without_signed_apk_is_rejected(self):
         with (

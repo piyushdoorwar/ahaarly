@@ -258,10 +258,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          MIN_SUPPORTED_VERSION: ${{ vars.AHAARLY_MIN_SUPPORTED_VERSION }}
         run: |
           publication="$RUNNER_TEMP/publication"
           python3 .github/scripts/generate_site_releases.py \
-            --publish-dir "$publication" --tag "$RELEASE_TAG"
+            --publish-dir "$publication" --tag "$RELEASE_TAG" --min-supported "$MIN_SUPPORTED_VERSION"
           cp -a site "$publication/site"
           rm "$publication/site/"{latest,releases}.json
       - uses: actions/upload-artifact@v7
