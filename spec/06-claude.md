@@ -1,6 +1,6 @@
 # 06 Claude integration
 
-Status: Built
+Status: Approved (CL-08 entry_id to build; the rest Built)
 
 All calls go to the Messages API through the official Java SDK, with my key, from the
 phone. No proxy.
@@ -124,7 +124,8 @@ phone. No proxy.
 - CL-08 A `tool_use` block must be answered in the next user turn sent to Claude. The
   app prepends a `tool_result` for each open `tool_use` to the next message I send:
   `{"status":"confirmed"|"discarded"|"pending", "items":[final values]}`. This tells
-  Claude what I actually logged, including my edits. Only a confirmed result includes
+  Claude what I actually logged, including my edits. Each confirmed item carries its
+  `entry_id` so later corrections can target it (SK-51). Only a confirmed result includes
   item values (D-04). Review, Save, and Discard work
   locally. Once sent, the tool result stays fixed in the recorded user turn.
   A `discarded` result carries `"reason": "user_discarded"` (SK-08). A call the app

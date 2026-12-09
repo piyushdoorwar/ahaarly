@@ -185,6 +185,7 @@ review steps.
 |---|---|
 | “Show me yesterday” | Show yesterday's logged entries using Ahaarly's 04:00 day boundary. The current conversation stays active. |
 | “Log this for yesterday” | Show the usual editable nutrition proposal in the current chat with yesterday as the food date. Confirm it through the normal logging review. |
+| “Actually it was 2 rotis” or “Move that chai to yesterday” | Show the proposal card in edit mode: an **Editing** strip and the logged values beside the new ones. Saving through the review updates the same entry in the log and in Health Connect, never a second copy ([22](22-assistant-skills.md), SK-50 to SK-58). |
 | “Remove this from Health Connect” | Show a confirmation modal with the identified Ahaarly entry, its date, and where it will be removed. The existing review removes it from Health Connect and the day log after I confirm. |
 | “Copy this” or “Give me today's totals to copy” | Copy the clearly identified message, entry, or totals as readable text when requested. Show what was copied and offer the result in chat when requested. |
 | “Open the dashboard” or “Scan a barcode” | Open the named screen (dashboard, food log, My Foods, barcode scanner, drinks, Settings, Profile) without a confirmation. Back returns to the same chat and draft (SK-21, SK-22). |

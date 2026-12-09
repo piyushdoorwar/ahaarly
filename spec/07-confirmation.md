@@ -25,6 +25,10 @@ Status: Approved
   builds the NutritionRecords)*
 - CF-12 Edits and deletes of synced entries go through the same sheet, showing before ->
   after for edits and the records to remove for deletes.
+- CF-13 A proposal from Claude that edits logged entries uses the same card in edit mode
+  ([22 Assistant skills](22-assistant-skills.md), SK-54 to SK-57): an **Editing** strip,
+  **Was:** values on each edit row, **Review changes**, and the CF-12 sheet. Saving updates
+  the entry in place.
 - CF-06 After Confirm the card collapses to a summary row ("Logged 3 items, 640 kcal") with
   a sync state: synced, syncing, or failed with Retry.
 - CF-07 (Superseded by [13 My Foods](13-my-foods.md) and spec 14's **Add this to My

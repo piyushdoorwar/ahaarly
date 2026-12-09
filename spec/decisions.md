@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 Edit a logged entry from chat (SK-50..SK-58)
+
+- **Claude edits an entry by ID inside `propose_food_entries`, not with a new action.**
+  Why: asking to change a logged food added it again, or needed a delete first, because
+  no tool could say "this replaces that entry" and confirmed results carried no IDs. An
+  optional `replaces_entry_id` reuses the card, editor, review sheet and validator, and
+  keeps the strict-schema union count unchanged. Alternatives: an `edit_entry` app action
+  (rejected: it would need its own nutrient fields and editor), or delete then re-add
+  (rejected: two writes, a new Health Connect record, and the current failure).
+- **The card says it is editing.** An **Editing** strip and **Was:** values make clear
+  nothing new is being logged, so the review is not mistaken for a duplicate.
+- **An unsaved card can be replaced** with `replaces_open_proposal`, so "make it half"
+  before saving does not leave two live cards.
+
 ## 2026-12-09 Keep the CL-12 detail line beside FR-04 copy in the chats
 
 - **Show the API's own message for request problems again, without storing it.** Why: the
