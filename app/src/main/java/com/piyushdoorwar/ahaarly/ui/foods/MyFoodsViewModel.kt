@@ -14,6 +14,7 @@ import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
+import com.piyushdoorwar.ahaarly.claude.claudeError
 import com.piyushdoorwar.ahaarly.claude.claudeFailure
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.telemetry.ClaudeErrorReason
@@ -58,6 +59,8 @@ data class FoodTurn(
     val id: String = UUID.randomUUID().toString(),
     val unanswered: Boolean = false,
     val replyFailure: String? = null,
+    /** CL-12: diagnosable detail, in memory only (not in [SavedFoodTurn]). */
+    val failureDetail: String? = null,
 )
 
 data class FoodSession(
@@ -257,9 +260,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         turn.photos.forEach(File::delete)
     }
 
-    private fun failReply(id: String, reason: String) {
+    private fun failReply(id: String, reason: String, detail: String? = null) {
         update { state -> state.copy(turns = state.turns.map { turn ->
-            if (turn.id == id) turn.copy(replyFailure = reason) else turn
+            if (turn.id == id) turn.copy(replyFailure = reason, failureDetail = detail) else turn
         }, action = ChatAction()) }
     }
 
@@ -324,7 +327,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 } catch (e: Exception) {
                     val failure = claudeFailure(e)
                     container.telemetry.recordClaudeError("my_foods", e, failure)
-                    failReply(turn.id, failure.reason)
+                    failReply(turn.id, failure.reason, claudeError(e).takeIf { ReplyFailure.showsDetail(failure.reason) })
                     return@work
                 }
                 if (reply.stopReason !in setOf("end_turn", "tool_use")) {
@@ -367,7 +370,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 update { state -> state.copy(
                     food = proposed?.copy(barcode = state.food.barcode) ?: state.food, hasProposal = state.hasProposal || proposed != null,
                     turns = state.turns.filterNot { it.id == turn.id } +
-                        turn.copy(unanswered = false, replyFailure = null) + requested.drop(completed.size + 1) +
+                        turn.copy(unanswered = false, replyFailure = null, failureDetail = null) + requested.drop(completed.size + 1) +
                         FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
                     action = ChatAction(),
                 ) }
@@ -403,11 +406,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 block()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 if (_session.value.id == id) {
                     val turnId = _session.value.action.turnId
                     if (turnId == null) showError("Couldn't complete that request. Try again.")
-                    else failReply(turnId, ClaudeErrorReason.OTHER)
+                    else failReply(turnId, ClaudeErrorReason.OTHER, claudeError(e))
                 }
             } finally {
                 if (_session.value.id == id && _session.value.action.busy) update { it.copy(action = ChatAction()) }

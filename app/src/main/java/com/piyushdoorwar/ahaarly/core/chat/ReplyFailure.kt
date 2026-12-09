@@ -12,6 +12,12 @@ object ReplyFailure {
 
     fun needsKey(reason: String?) = reason == ClaudeErrorReason.AUTH || reason == MISSING_KEY
 
+    /** CL-12: request problems and app failures also show the diagnosable detail line. */
+    fun showsDetail(reason: String?) = reason in setOf(
+        ClaudeErrorReason.GRAMMAR_TOO_LARGE, ClaudeErrorReason.PROMPT_TOO_LONG, ClaudeErrorReason.INVALID_TOOL_SCHEMA,
+        ClaudeErrorReason.INVALID_REQUEST, ClaudeErrorReason.MODEL_NOT_FOUND, ClaudeErrorReason.OTHER,
+    )
+
     fun fromStop(reason: String?): String = when (reason) {
         "refusal" -> REFUSED
         "max_tokens", "model_context_window_exceeded" -> CUT_OFF

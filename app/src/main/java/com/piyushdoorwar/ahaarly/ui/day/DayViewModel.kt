@@ -46,6 +46,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -141,6 +142,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
     private val _action = MutableStateFlow(ChatAction())
     val action = _action.asStateFlow()
+    /** CL-12: diagnosable detail for failed turns, kept in memory only. */
+    private val _failureDetails = MutableStateFlow<Map<String, String>>(emptyMap())
+    val failureDetails = _failureDetails.asStateFlow()
     private var foreground = false
     private var visibleDay: LocalDate? = null
     private var readJob: Job? = null
@@ -410,8 +414,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (e: Exception) {
                 val failure = claudeFailure(e)
                 container.telemetry.recordClaudeError("day_chat", e, failure)
+                if (ReplyFailure.showsDetail(failure.reason)) _failureDetails.update { it + (requestId to claudeError(e)) }
                 failure.reason
             }
+            if (error == null) _failureDetails.update { it - requestId }
             if (error != null) dao.failReply(requestId, error)
             // Spec 14: titling runs on its own and never blocks or fails the chat.
             if (error == null) viewModelScope.launch {

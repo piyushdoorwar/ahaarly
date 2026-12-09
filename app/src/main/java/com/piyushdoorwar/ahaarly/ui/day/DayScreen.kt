@@ -123,6 +123,7 @@ fun DayScreen(
     onDismissDriveRestore: () -> Unit,
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
+    val failureDetails by vm.failureDetails.collectAsStateWithLifecycle()
     val composerFocus = remember(chat.id) { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val today by vm.today.collectAsStateWithLifecycle()
@@ -278,7 +279,8 @@ fun DayScreen(
                         }
                         if (message.awaiting_reply && action.turnId != message.id) {
                             FailedReply(message.reply_failure, !action.busy, openAiSetup,
-                                onRetry = { vm.retryReply(message.id) }, onDiscard = { vm.discardReply(message.id) })
+                                onRetry = { vm.retryReply(message.id) }, onDiscard = { vm.discardReply(message.id) },
+                                detail = failureDetails[message.id])
                         }
                         if (proposal.isNotEmpty() || proposedDrinks.isNotEmpty()) ProposalCard(
                             rows = proposal, enabled = !action.busy,
@@ -559,10 +561,15 @@ internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit) {
 }
 
 @Composable
-internal fun FailedReply(reason: String?, enabled: Boolean, openAiSetup: () -> Unit, onRetry: () -> Unit, onDiscard: () -> Unit) {
+internal fun FailedReply(
+    reason: String?, enabled: Boolean, openAiSetup: () -> Unit, onRetry: () -> Unit, onDiscard: () -> Unit,
+    detail: String? = null,
+) {
     Column(Modifier.fillMaxWidth()) {
         Text(ReplyFailure.message(reason), color = LocalAhaarlyColors.current.warning,
             style = MaterialTheme.typography.bodyMedium)
+        // CL-12: shown until the app restarts, never stored.
+        detail?.let { Text(it, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodySmall) }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(enabled = enabled, onClick = onRetry) { Text("Retry") }
             TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard") }

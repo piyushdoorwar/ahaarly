@@ -276,7 +276,8 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
                     }
                     if (turn.unanswered && session.action.turnId != turn.id) {
                         FailedReply(turn.replyFailure, !session.action.busy && !saving, openAiSetup,
-                            onRetry = { vm.retryReply(turn.id) }, onDiscard = { vm.discardReply(turn.id) })
+                            onRetry = { vm.retryReply(turn.id) }, onDiscard = { vm.discardReply(turn.id) },
+                            detail = turn.failureDetail)
                     }
                 }
             }
