@@ -1,7 +1,7 @@
 # 27 Shared food catalog
 
 Status: Draft. Direction agreed in discussion on 2026-12-09; open points are in
-[open-questions.md](open-questions.md) (SC-Q2 to SC-Q4). Nothing here is built until it is
+[open-questions.md](open-questions.md) (SC-Q3 and SC-Q4). Nothing here is built until it is
 Approved.
 
 Ahaarly builds its own catalog of packaged products from what users scan in India. A
@@ -96,9 +96,10 @@ businesses only.
   - app version
   It never holds the photo, how much I ate, when or which meal, or my notes. A failed send is retried in the background and dropped after
   seven days. *(test)*
-- SC-08 Settings has a **Share new products with Ahaarly** switch. Proposed default: on,
-  shown once with a short explanation the first time a product would be shared, and
-  described in the privacy policy (SC-Q2). With it off, nothing is sent.
+- SC-08 Settings has a **Share new products with Ahaarly** switch, on by default (SC-Q2).
+  The first time a product would be shared, the app shows a one-time note saying what is
+  shared (product data only, SC-07), that it is reviewed before others see it, and where
+  to turn it off. The privacy policy describes it. With it off, nothing is sent. *(test)*
 - SC-09 The server validates each draft before storing it: the GTIN check digit (PB-01),
   nutrient keys and ranges per 100 units matching the app's `NutrientCatalog` limits,
   energy roughly consistent with protein, carbohydrate and fat, text length limits, and an

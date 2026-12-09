@@ -4,6 +4,10 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 No third-party product sources; back photo first; seeding mode (spec 27)
 
+- **Product sharing is on by default (SC-08, SC-Q2).** Why: only product data is sent,
+  the submitter's ID is removed at review (SC-10), and the catalog only grows if sharing
+  is the norm. A one-time note and the privacy policy say what is shared and how to stop.
+
 - **No third-party product database or lookup API for now.** Why: FSSAI publishes no
   product data (FoSCoS lists food businesses only); GS1 India DataKart has no public API
   or reuse terms we could find; using another register's barcode-to-name mapping repeats
