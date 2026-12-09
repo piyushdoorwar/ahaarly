@@ -121,13 +121,22 @@ newer versions and can update itself.
   chat banner dismissed. Check that **Update** still works from the banner, and verify
   recovery after a cancelled install and the first-use permission flow.
 
-- UP-10 `latest.json` may carry `min_supported` (a version). The API answers requests
-  from an app older than its supported range with `426 Upgrade Required` and a short
-  reason; the app sends its version in a `User-Agent`-style `X-Ahaarly-Version` header.
-  An installed version below `min_supported`, or a `426`, shows **Update required** in
-  place of the affected feature (sign-in, barcode lookup, profile sync) with the UP-04
-  Update action. Chat with Claude, the food log, Health Connect, and backups keep working,
-  since they do not depend on the Ahaarly server. *(test)*
+- UP-10 The API's optional `Android:MinSupportedVersion` setting provides both
+  `latest.json`'s `min_supported` and the minimum for sign-in, account refresh, profile
+  sync, and catalog requests. Set it only after a compatible APK is available. Without
+  a minimum, existing clients continue as before. When configured, Android sends its
+  release version in `X-Ahaarly-Version`; older release versions and clients without
+  a header receive `426 Upgrade Required` with `error: "update_required"` and
+  `min_supported`. Local `-dev` builds send their build version and can use the API
+  for development. Sign-out, health checks, manifests, and downloads stay accessible.
+  An installed release below the manifest minimum, or an API `426`, shows
+  **Update required** with the UP-04 install flow in place of sign-in or online barcode
+  lookup, and beside the locally editable profile while sync is paused. The update
+  action checks the manifest on demand when there is no suitable cached APK, even if
+  automatic checks are off. Only offer an APK that meets a known minimum.
+  Cached sessions stay signed in and queued profile edits stay on the device until they
+  can sync. Local barcode matches, chat with Claude, the food log, Health Connect, and
+  backups keep working for signed-in users. *(test)*
 
 ## Play Store later
 
