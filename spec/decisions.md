@@ -15,6 +15,14 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   and its equivalent needs judgement. Scaling is arithmetic, so SK-59 checks it and
   allows a reasoned label override (MF-15).
 
+## 2026-12-09 The Food log is fixed to its chat's day (FL-02, FL-12)
+
+- **No date picker in the Food log.** Why: the log opened from a chat is a view of that
+  chat's day. Moving to another date there showed a day the chat was not about. Each
+  day already has its own chat for that. HC-20 day buttons now open that day's chat.
+  Alternative: keep the picker but reset it on Back (rejected: still two ways to move
+  between days).
+
 ## 2026-12-09 Fix a missing serving equivalent from chat (SK-25)
 
 - Offer the editor from a review or from Claude's follow-up if the conversion failure

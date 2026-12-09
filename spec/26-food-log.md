@@ -1,6 +1,6 @@
 # 26 Food log
 
-Status: Built
+Status: Approved (FL-02, FL-05, FL-12 to build)
 
 The Food log is the dated list of what I logged, with Health Connect state, for one food
 day. It is not a second way through the day: the chat already runs per food day. So the
@@ -16,17 +16,20 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
   circles) on the right, beside the My Foods icon (PR-01). It has a 48dp target, the
   content description and tooltip "Food log", and opens the Food log.
 - FL-02 The log opens on the open chat's food day: the default chat's own day, or, in a
-  chat I started manually, the current food day. The date picker in the log still moves
-  to any other day (DC-01, DC-02). Back returns to the same chat, scroll position and
-  draft.
+  chat I started manually, the current food day. The log belongs to that day and has no
+  date picker, previous/next arrows or other way to change the date. The header shows
+  the day as a fixed label under the title ("Today", "Yesterday" or `Sat, 5 Dec`).
+  To see another day, I open that day's chat. Back returns to the same chat, scroll
+  position and draft. *(test: no date control is shown)*
 - FL-03 The chat menu no longer has a **Food log** item. The menu reads **New chat**,
   **Search chats**, **Dashboard**, then the conversations.
-- FL-04 Other ways in stay: the dashboard's **Open food log** (DH-03), `open_screen`
-  `food_log` from chat (SK-21), and the HC-20 day buttons.
+- FL-04 Other ways in stay: the dashboard's **Open food log** (DH-03) and `open_screen`
+  `food_log` from chat (SK-21). Each opens the log fixed to the day it names, with the
+  same fixed label and no date control (FL-02).
 
 ## Layout
 
-- FL-05 From the top: the header with Back and the title, the date picker, any HC-20
+- FL-05 From the top: the header with Back, the title and the fixed day label, any HC-20
   banner, the day's totals (kcal and P/C/F, DC-04), **Log manually** and **Log saved
   food** (CF-10), then the entries grouped by meal, then **Removal pending**, **In
   Health Connect only** (HC-19) and **Also in Health Connect** (HC-14).
@@ -44,10 +47,14 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
 - FL-09 Row actions do not sit in one fixed row of text buttons, which clips on a small
   phone. Tapping a row opens it (CF-02 editor via **Edit**); a three-dot button on the row,
   and long-press, open a menu with **Edit**, **Remove**, **Save to My Foods** (not for a
-  `my_food` entry), **Open in chat** (FL-11), and **Retry sync** only when the entry is
+  `my_food` entry; starts the spec 13 MF-12 AI save), **Open in chat** (FL-11), and **Retry sync** only when the entry is
   `sync_failed`. Retry is never offered while a write is running.
 - FL-10 Progress and errors from an action show where I can see them: a status line under
-  the date picker or a snackbar, not as the last list item below a long log.
+  the header or a snackbar, not as the last list item below a long log.
+
+- FL-12 The HC-20 banner keeps its app-wide count and **Retry all**. Its other affected
+  days no longer switch the log's date. Each day button opens that day's default chat;
+  Back returns here. The day on screen is not listed as a button.
 
 ## From the log to the chat
 
@@ -59,7 +66,8 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
 
 - Open a past day's default chat, tap the Food log icon: the log shows that day. Back
   returns to the same chat with the draft intact. In a manually started chat the icon
-  opens today's food day.
+  opens today's food day. The log has no date picker or arrows, only the fixed day
+  label. An HC-20 day button opens that day's chat, not a different log date.
 - The chat menu has no Food log item; the dashboard and `open_screen` still open the log.
 - On a small handset at the largest font size, a day with a pending removal, an Ahaarly
   record only in Health Connect, and another app's record shows every heading and line

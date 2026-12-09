@@ -78,7 +78,7 @@ Status: Approved
 - HC-20 Entries that are not in Health Connect (`confirmed`, `sync_failed`, `pending_delete`)
   on any day are counted app-wide. While the count is above zero, the Food log shows "N
   entries are not in Health Connect" with **Retry all**, which runs HC-08 for each affected
-  day, and lists each affected day as a button that opens it. *(test)*
+  day, and lists each affected day as a button that opens that day's chat (FL-12). *(test)*
 - HC-16 After every write, the app reads the written records back and checks the core
   values match; a mismatch marks the entry `sync_failed` with the reason. *(test: compare)*
 - HC-17 Reads only happen in the foreground (Health Connect rule) and only for the day on
