@@ -51,7 +51,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 22 | [22-assistant-skills.md](22-assistant-skills.md) | Chat skills: tool contracts, validators, self-correction, scenario tests | Built |
 | 24 | [24-hosted-ai-credits.md](24-hosted-ai-credits.md) | Hosted AI through the Ahaarly API, Play Billing credits, cost levers | Draft |
 | 25 | [25-meal-planner.md](25-meal-planner.md) | Food preferences, daily meal plans, week digest, plan nudge | Draft |
-| 26 | [26-food-log.md](26-food-log.md) | Food log from the chat header, layout fixes, row actions | Approved (FL-02, FL-05, FL-12 to build) |
+| 26 | [26-food-log.md](26-food-log.md) | Food log from the chat header, layout fixes, row actions | Approved (FL-09 My Foods AI handoff to build) |
 | -- | [open-questions.md](open-questions.md) | Questions waiting on an answer | -- |
 | -- | [decisions.md](decisions.md) | Decision log | -- |
 

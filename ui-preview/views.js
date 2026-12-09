@@ -32,7 +32,7 @@ const Ahaarly = (() => {
   const open = (page, data, replace = false) => ["open", page, data, replace];
   const S = (key, label, sx) => toggle(label, !!sx[key], ["toggle", key]);
   const total = rows => metrics(["Energy", number(sum(rows, "kcal")) + " kcal"], ["Protein", number(sum(rows, "p")) + " g"], ["Carbs", number(sum(rows, "c")) + " g"], ["Fat", number(sum(rows, "f")) + " g"]);
-  const dateNav = s => node("dateNav", { date: s.date, label: s.date === today ? "Today" : s.date === addDate(today, -1) ? "Yesterday" : dateLabel(s.date), detail: dateLabel(s.date), next: s.date < today });
+  const foodDayLabel = date => date === today ? "Today" : date === addDate(today, -1) ? "Yesterday" : dateLabel(date);
   const dashboardMetrics = [
     { label: "Calories", unit: "kcal", key: "kcal", target: "calories", source: "otherNutrition", color: "accent" },
     { label: "Protein", unit: "g", key: "p", target: "protein", source: "otherNutrition", color: "series1" },
@@ -402,7 +402,7 @@ const Ahaarly = (() => {
           chatStatus(busy, ui.error)
         ], {
           chat: true, preBody, subtitle: current.date === today ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
-          leading: icon("menu", "Chat menu", open("menu")), actions: [
+          leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Chat menu", open("menu"))), actions: [
             icon("plate", "Food log", ["openLog", current.date || today], true), icon("list", "My Foods", go("foods"))
           ],
           footer: [compose(ui, false, busy)]
@@ -412,11 +412,11 @@ const Ahaarly = (() => {
         // HC-20: entries on any day not in Health Connect, with each affected day and one retry for all.
         const pending = s.pendingRemovals || [];
         const unsynced = s.foodLog.filter(f => !f.synced).concat(pending);
-        const days = [...new Set(unsynced.map(f => f.date))].sort();
+        const days = [...new Set(unsynced.map(f => f.date))].filter(date => date !== s.date).sort();
         const healthOnly = byDate(s.healthOnly || [], s.date);
         return screen("Food log", [
         unsynced.length && col(t(unsynced.length + (unsynced.length === 1 ? " entry is" : " entries are") + " not in Health Connect", "title", "warning"),
-          row("", days.map(d => button(dateLabel(d), d === s.date ? null : ["selectDate", d], "text"))),
+          days.length && row("", days.map(d => button(dateLabel(d), ui.busy ? null : ["openAffectedChat", d], "text"))),
           button("Retry all", ui.busy ? null : ["retryFood", unsynced.map(f => f.id)], "text")),
         total(foodLog), row("", button("Log manually", ["logManually"]), button("Log saved food", open("pickFood"), "text")),
         foodLog.length ? meals.map(meal => {
@@ -444,7 +444,8 @@ const Ahaarly = (() => {
             row("", button("Add back to my log", ["addBackHealthRecord", food.id], "text"),
               button("Remove from Health Connect", open("removeHealthRecord", { id: food.id }), "text"))))),
         sx.otherNutrition && s.date === today && section("Also in Health Connect", t("165 kcal from other apps", "bodyMedium", "muted"), t("Banana · Health Connect · 11:05 · 165 kcal"))
-      ], { ...opts, preBody: [node("structured", { className: "fixed-date" }, [dateNav(s), ui.foodWrites?.length > 0 && node("status", { text: "Updating Health Connect…", busy: true })])] });
+      ], { ...opts, subtitle: foodDayLabel(s.date), preBody: [ui.foodWrites?.length > 0 &&
+        node("structured", { className: "fixed-date" }, [node("status", { text: "Updating Health Connect…", busy: true })])] });
       }
       case "dashboard":
       case "nutrition":
@@ -651,9 +652,6 @@ const Ahaarly = (() => {
         ui.busy?.operation === "title" && node("status", { text: "Suggesting a title…", busy: true }),
         draft.problem && t(draft.problem, "bodyMedium", "warning"), actionFooter("Save", ["rename", data.id])
       ]);
-      case "date": return modal("Open day", [field("Date", "date", draft.date || s.date, "date"),
-        node("calendar", { selected: draft.date || s.date, month: draft.month || draft.date || s.date }),
-        actionFooter("Open day", ["applyDay"])]);
       case "attachments": return modal("Add attachment", [link("Take photo", "", open("pickPhoto", { target: "composer", mode: "camera" }, true), "", "camera"),
         link("Choose photos", "", open("pickPhoto", { target: "composer" }, true), "", "photos"),
         !data.editor && link("Scan barcode", "", open("scanner", { origin: "day" }, true), "", "barcode")], "sheet");

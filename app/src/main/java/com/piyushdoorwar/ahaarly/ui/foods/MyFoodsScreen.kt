@@ -321,11 +321,14 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
 }
 
 @Composable
-internal fun SectionHeader(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
+internal fun SectionHeader(title: String, onBack: () -> Unit, subtitle: String? = null, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically) {
         HeaderIcon(R.drawable.ic_back, "Back", onBack)
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = LocalAhaarlyColors.current.muted)
+        }
         actions()
     }
 }

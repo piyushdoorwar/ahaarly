@@ -133,6 +133,7 @@ fun DayScreen(
     showDriveRestore: Boolean,
     onDriveRestore: () -> Unit,
     onDismissDriveRestore: () -> Unit,
+    onBackToFoodLog: (() -> Unit)? = null,
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
     val failureDetails by vm.failureDetails.collectAsStateWithLifecycle()
@@ -241,7 +242,8 @@ fun DayScreen(
         }
     }) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            ChatHeader(subtitle, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods, onFoodLog = openFoodLog)
+            ChatHeader(subtitle, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods, onFoodLog = openFoodLog,
+                onBackToFoodLog = onBackToFoodLog)
             if (!healthAvailable) Text("Health Connect is unavailable. Food logs stay on this device.",
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
@@ -471,12 +473,15 @@ private fun ChatMessage.choiceBlocks(): JsonArray? = runCatching { Json.decodeFr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit, onFoodLog: () -> Unit) {
+private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit, onFoodLog: () -> Unit,
+    onBackToFoodLog: (() -> Unit)?,
+) {
     val colors = LocalAhaarlyColors.current
     Row(
         Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onBackToFoodLog != null) HeaderIcon(R.drawable.ic_back, "Back to Food log", onClick = onBackToFoodLog)
         HeaderIcon(R.drawable.ic_menu, "Chat menu", onClick = onMenu)
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Ahaarly", style = MaterialTheme.typography.titleLarge)

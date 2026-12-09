@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,15 +64,15 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun FoodLogScreen(
-    vm: DayViewModel, requestNutritionPermission: () -> Unit, initialDate: String?, hydrationSync: Boolean,
+    vm: DayViewModel, requestNutritionPermission: () -> Unit, day: LocalDate, hydrationSync: Boolean,
+    onOpenAffectedDay: (LocalDate) -> Unit,
     onOpenChat: (LogOrigin) -> Unit, onBack: () -> Unit,
 ) {
     val today by vm.today.collectAsStateWithLifecycle()
-    var date by rememberSaveable { mutableStateOf(initialDate ?: today.toString()) }
-    val day = LocalDate.parse(date)
     val rows by remember(day) { vm.log(day) }.collectAsStateWithLifecycle(emptyList())
     val linkedDrinks by remember(day) { vm.linkedDrinks(day) }.collectAsStateWithLifecycle(emptyList())
     val origins by remember(day) { vm.logOrigins(day) }.collectAsStateWithLifecycle(emptyList())
@@ -101,8 +100,7 @@ fun FoodLogScreen(
         onPauseOrDispose { vm.hideDay(day) }
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        SectionHeader("Food log", onBack)
-        FoodDatePicker(day, today, !action.busy) { date = it.toString() }
+        SectionHeader("Food log", onBack, subtitle = foodLogDayLabel(day, today))
         (action.error ?: action.status)?.let { status ->
             Text(status, Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 16.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
@@ -113,13 +111,13 @@ fun FoodLogScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // HC-20: entries on any day that are not in Health Connect, with one retry for all of them.
             if (unsynced.isNotEmpty()) item {
-                val days = unsynced.map { LocalDate.parse(it.date) }.distinct()
+                val days = otherAffectedDays(unsynced.map(FoodEntry::date), day)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("${unsynced.size} ${if (unsynced.size == 1) "entry is" else "entries are"} not in Health Connect",
                         color = colors.warning, style = MaterialTheme.typography.titleSmall)
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    if (days.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState())) {
                         days.forEach { affected ->
-                            TextButton(enabled = !action.busy && affected != day, onClick = { date = affected.toString() }) {
+                            TextButton(enabled = !action.busy, onClick = { onOpenAffectedDay(affected) }) {
                                 Text(affected.format(DateTimeFormatter.ofPattern("EEE, d MMM")))
                             }
                         }
@@ -239,6 +237,15 @@ fun FoodLogScreen(
     }
     foodDraft?.let { initial -> MyFoodEditor(initial, onDismiss = vm::clearFoodDraft, onSave = { vm.clearFoodDraft(); vm.saveFood(it) }) }
 }
+
+internal fun foodLogDayLabel(day: LocalDate, today: LocalDate): String = when (day) {
+    today -> "Today"
+    today.minusDays(1) -> "Yesterday"
+    else -> day.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH))
+}
+
+internal fun otherAffectedDays(dates: List<String>, current: LocalDate): List<LocalDate> =
+    dates.asSequence().distinct().map(LocalDate::parse).filter { it != current }.toList()
 
 @Composable
 private fun LogGroupHeading(title: String, detail: String? = null, inline: Boolean = false) {

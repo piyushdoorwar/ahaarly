@@ -1,6 +1,6 @@
 # 26 Food log
 
-Status: Approved (FL-02, FL-05, FL-12 to build)
+Status: Approved (FL-02, FL-05 and FL-12 Built; FL-09 My Foods AI handoff to build)
 
 The Food log is the dated list of what I logged, with Health Connect state, for one food
 day. It is not a second way through the day: the chat already runs per food day. So the

@@ -370,35 +370,6 @@ function block(d) {
         d.checkServing && el("p", "t bodyMedium muted", "Check the nutrient amounts for the new serving size.")
       ]);
     }
-    case "dateNav": return add(el("div", "row between nowrap"), [
-      act("icon-button", "Previous day", ["shiftDay", -1], [labelIcon("previous")]),
-      add(el("div", "date-label"), [act("button text", d.label, ["open", "date"], [el("strong", "title", d.label), el("span", "label muted", d.detail !== d.label ? " · " + d.detail : "")])]),
-      act("icon-button", "Next day", d.next ? ["shiftDay", 1] : null, [labelIcon("next")])
-    ]);
-    case "calendar": {
-      const date = new Date(d.month + "T12:00:00Z");
-      const first = d.month.slice(0, 7) + "-01";
-      const start = new Date(first + "T12:00:00Z").getUTCDay();
-      const length = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
-      const previous = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
-      const next = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
-      const heading = date.toLocaleDateString("en", { month: "long", year: "numeric", timeZone: "UTC" });
-      return add(el("div", "col"), [
-        add(el("div", "row between nowrap"), [
-          act("icon-button", "Previous month", ["form", "month", previous], [labelIcon("previous")]),
-          el("strong", "", heading),
-          act("icon-button", "Next month", next <= V.today ? ["form", "month", next] : null, [labelIcon("next")])
-        ]),
-        add(el("div", "calendar"), [
-        ["S", "M", "T", "W", "T", "F", "S"].map(day => el("span", "label center muted", day)),
-        Array.from({ length: start }, () => el("span")),
-        Array.from({ length }, (_, i) => {
-          const day = V.addDate(first, i);
-          return act("chip" + (day === d.selected ? " selected" : ""), String(i + 1), day <= V.today ? ["form", "date", day] : null);
-        })
-        ])
-      ]);
-    }
     case "review": return reviewTable(d);
     case "composer": return composer(d);
     case "viewfinder": {
@@ -588,7 +559,8 @@ function close(all = false) {
 }
 function go(page, data = {}) {
   rememberChatDraft();
-  ui.history.push({ page: ui.page, data: ui.data, fields: ui.fields, returnScroll: app.querySelector(".body")?.scrollTop });
+  ui.history.push({ page: ui.page, data: ui.data, fields: ui.fields, date: state.date, chatId: state.dayChat,
+    returnScroll: app.querySelector(".body")?.scrollTop });
   close(true);
   ui.page = page;
   ui.data = data || {};
@@ -600,9 +572,17 @@ function go(page, data = {}) {
 function back(force = false) {
   if (ui.page === "foodChat" && ui.busy?.scope === ui.foodMessages) return;
   if (ui.page === "foodChat" && (ui.foodMessages.length || ui.draft || ui.composer || ui.photos.length) && !force) { open("discardDraft"); return; }
+  if (ui.page === "day" && ui.data.foodLogBack && ui.busy) return;
+  rememberChatDraft();
   close(true);
-  Object.assign(ui, ui.history.pop() || { page: state.signed ? "day" : "signIn", data: {}, fields: {} });
-  if (ui.page === "day") state.date = day().date || V.today;
+  const { date, chatId, ...previous } = ui.history.pop() || { page: state.signed ? "day" : "signIn", data: {}, fields: {} };
+  Object.assign(ui, previous);
+  if (chatId != null) state.dayChat = chatId;
+  if (ui.page === "foodLog") state.date = date;
+  if (ui.page === "day") {
+    state.date = day().date || V.today;
+    Object.assign(ui, ui.chatDrafts[state.dayChat] || { composer: "", photos: [] });
+  }
   ui.error = "";
 }
 function day() { return state.chats.find(c => c.id === state.dayChat) || state.chats[0]; }
@@ -615,23 +595,17 @@ function newChat(date = "") {
 function rememberChatDraft() {
   if (ui.page === "day") ui.chatDrafts[state.dayChat] = { composer: ui.composer, photos: ui.photos };
 }
-function selectChat(chat, messageIndex) {
+function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.foodLogBack) {
   if (!chat) return;
   rememberChatDraft();
   state.dayChat = chat.id;
   state.date = chat.date || V.today;
   ui.page = "day";
-  ui.history = [];
+  if (!keepBack) { ui.history = []; ui.data = {}; }
   Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [] });
   ui.error = "";
   ui.jumpToMessage = messageIndex;
   close(true);
-}
-function selectDate(date) {
-  if (!validDate(date)) { notify("Choose a valid date up to today."); return; }
-  state.date = date;
-  if (ui.page === "day") selectChat(state.chats.find(c => c.date === date) || newChat(date));
-  else close(true);
 }
 function addUsage(feature, photos = false) {
   // MR-03: photo turns use the deep tier, everything else the fast tier.
@@ -1034,10 +1008,12 @@ function dispatch(action) {
     case "newChat": selectChat(newChat()); break;
     case "openDay": selectChat(state.chats.find(c => c.date === a) || newChat(a)); break;
     case "selectChat": selectChat(state.chats.find(c => c.id === a), b); break;
-    case "shiftDay": selectDate(V.addDate(state.date, a)); break;
-    case "selectDate": selectDate(a); break;
-    case "applyDay": selectDate(draft.date || state.date); break;
     case "openLog": go("foodLog", { date: a }); break;
+    case "openAffectedChat": {
+      go("day", { foodLogBack: true });
+      selectChat(state.chats.find(c => c.date === a) || newChat(a), undefined, true);
+      break;
+    }
     case "suggestTitle": {
       if (!state.settings.key) { draft.problem = "Add an API key to connect Claude."; break; }
       const target = state.chats.find(c => c.id === data.id);

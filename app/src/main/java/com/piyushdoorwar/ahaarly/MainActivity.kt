@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -61,6 +62,7 @@ import com.piyushdoorwar.ahaarly.ui.update.UpdateRequiredNotice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     private val auth: AuthViewModel by viewModels()
@@ -158,12 +160,23 @@ class MainActivity : ComponentActivity() {
                         } else DefaultNavTransitions.predictivePopExitTransition(this, edge)
                     },
                 ) {
-                    composable("day") {
+                    composable("day") { entry ->
                         LaunchedEffect(Unit) {
                             (application as AhaarlyApp).container.telemetry.setActiveScreen("day_chat")
                         }
                         val key by settings.key.collectAsStateWithLifecycle()
                         val offerDriveRestore by backup.offerDriveRestore.collectAsStateWithLifecycle()
+                        val returnChat by entry.savedStateHandle.getStateFlow<String?>("return_to_log_chat", null)
+                            .collectAsStateWithLifecycle()
+                        val backToLog: (() -> Unit)? = returnChat?.let { original ->
+                            {
+                                if (!day.action.value.busy) {
+                                    day.openChat(original)
+                                    nav.popBackStack()
+                                }
+                            }
+                        }
+                        BackHandler(enabled = backToLog != null) { backToLog?.invoke() }
                         DayScreen(
                             day, updates,
                             openSettings = { nav.navigate("settings") },
@@ -187,12 +200,19 @@ class MainActivity : ComponentActivity() {
                                 nav.navigate("backup")
                             },
                             onDismissDriveRestore = backup::dismissDriveRestoreOffer,
+                            onBackToFoodLog = backToLog,
                         )
                     }
                     composable("food_log/{date}") { entry ->
-                        val date = entry.arguments?.getString("date")
+                        val date = LocalDate.parse(requireNotNull(entry.arguments?.getString("date")))
                         FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true },
-                            initialDate = date, hydrationSync = preferences?.hydrationSync == true,
+                            day = date, hydrationSync = preferences?.hydrationSync == true,
+                            onOpenAffectedDay = { affected ->
+                                val original = day.selected.value.id
+                                day.openChat("day:$affected")
+                                nav.navigate("day")
+                                nav.currentBackStackEntry?.savedStateHandle?.set("return_to_log_chat", original)
+                            },
                             onOpenChat = { origin ->
                                 day.openChat(origin.chat_id, origin.id)
                                 nav.popBackStack("day", inclusive = false)
