@@ -6,6 +6,10 @@ import com.piyushdoorwar.ahaarly.data.db.DRINK_LOCAL
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PENDING
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PROPOSED
 import com.piyushdoorwar.ahaarly.data.db.DRINK_SYNCED
+import com.piyushdoorwar.ahaarly.data.db.EDIT_APPLIED
+import com.piyushdoorwar.ahaarly.data.db.editOriginal
+import com.piyushdoorwar.ahaarly.data.db.foodItem
+import com.piyushdoorwar.ahaarly.data.db.isLogged
 import java.time.ZoneOffset
 
 import android.content.Context
@@ -227,11 +231,20 @@ internal class BackupRepository(
                 }
             }
         }
-        data.entries.forEach {
-            LocalDate.parse(it.date)
-            if (Json.decodeFromString<Map<String, Double>>(it.nutrients).values.any { value -> !value.isFinite() }) {
+        data.entries.forEach { row ->
+            LocalDate.parse(row.date)
+            if (Json.decodeFromString<Map<String, Double>>(row.nutrients).values.any { value -> !value.isFinite() }) {
                 throw InvalidBackup("The backup contains an invalid food entry.")
             }
+            val original = row.editOriginal()
+            if (original != null) {
+                LocalDate.parse(original.date)
+                if (original.id == row.id || original.edit_snapshot != null || !original.isLogged() ||
+                    row.status !in setOf("proposed", EDIT_APPLIED) || row.proposal_message_id == null ||
+                    original.foodItem().allValues().values.any { !it.isFinite() }) {
+                    throw InvalidBackup("The backup contains an invalid food edit.")
+                }
+            } else if (row.status == EDIT_APPLIED) throw InvalidBackup("The backup contains an invalid food edit.")
         }
         val foods = data.foods.map { Json.decodeFromString<MyFood>(it.data) }
         val barcodes = foods.mapNotNull(MyFood::barcode)

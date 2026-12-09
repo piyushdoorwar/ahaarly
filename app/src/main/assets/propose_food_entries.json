@@ -10,6 +10,10 @@
       "drinks"
     ],
     "properties": {
+      "replaces_open_proposal": {
+        "type": "boolean",
+        "description": "Use true when this is the full replacement for the most recent unsaved proposal. Omit for other calls."
+      },
       "items": {
         "type": "array",
         "items": {
@@ -35,6 +39,10 @@
             "product_size"
           ],
           "properties": {
+            "replaces_entry_id": {
+              "type": "string",
+              "description": "Exact logged entry ID for a correction. Send all the corrected entry's values. Omit when adding a new entry."
+            },
             "name": {
               "type": "string"
             },
@@ -127,7 +135,7 @@
                 "string",
                 "null"
               ],
-              "description": "HH:mm if the user said when, else null"
+              "description": "HH:mm if the user said when. Null keeps the logged time when editing an entry."
             },
             "note": {
               "type": [
@@ -141,7 +149,7 @@
                 "string",
                 "null"
               ],
-              "description": "The food day as YYYY-MM-DD, or null to use the food day in the current turn."
+              "description": "The food day as YYYY-MM-DD. Null keeps the logged day for an edit or uses the current turn for an addition."
             },
             "brand": {
               "type": [

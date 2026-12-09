@@ -18,6 +18,7 @@ import com.piyushdoorwar.ahaarly.core.chat.RequestedAction
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFoodMatcher
+import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.proposal.DrinkProposal
 import com.piyushdoorwar.ahaarly.core.proposal.EstimatedFood
@@ -31,6 +32,7 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.LocalDate
 import java.time.ZonedDateTime
+import java.time.ZoneOffset
 import java.util.Base64
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -64,12 +66,13 @@ class DayChatRepository(
         val paths = photos.retain(day, staged)
         try {
             db.withTransaction {
-                val previous = dao.messages(chat).lastOrNull { !it.awaiting_reply }
+                val history = dao.messages(chat).filterNot(ChatMessage::awaiting_reply)
+                val previous = history.lastOrNull()
                 val at = now.toInstant().toEpochMilli()
                 dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
                 dao.touchConversation(chat, at)
                 val results = resultsFor(previous, choice)
-                val blocks = JsonArray(results + RequestPlan.userText(day, now, text))
+                val blocks = JsonArray(results + resolvedProposalContext(history, previous?.id) + RequestPlan.userText(day, now, text))
                 dao.insert(
                     ChatMessage(
                         id = id,
@@ -204,6 +207,7 @@ class DayChatRepository(
             check(dao.deleteUnanswered(chat, turnId) == 1)
             dao.insert(waiting.copy(awaiting_reply = false, reply_failure = null))
             hidden.forEach { dao.insert(it) }
+            outcome.superseded?.let { dao.resolveProposal(it, PROPOSAL_SUPERSEDED) }
             dao.insert(
                 ChatMessage(
                     id = assistantId,
@@ -235,8 +239,9 @@ class DayChatRepository(
         val blocks = reply.blocks.map { it.jsonObject }
         val assistantId = UUID.randomUUID().toString()
         val errors = mutableListOf<String>()
+        val proposalInputs = blocks.filter { it.isProposal() }.map { requireNotNull(it["input"]).toString() }
         val items = try {
-            blocks.filter { it.isProposal() }.flatMap { ProposalParser.parse(requireNotNull(it["input"]).toString()) }
+            proposalInputs.flatMap(ProposalParser::parse)
         } catch (e: IllegalArgumentException) {
             errors += "${RequestPlan.PROPOSAL_TOOL}: ${e.message ?: "input could not be read"}"
             emptyList()
@@ -260,11 +265,17 @@ class DayChatRepository(
         if (action?.type == "unresolved") {
             errors += "${RequestPlan.APP_ACTION_TOOL}: no matching item for this request; ask the user which item, date or meal"
         }
-        val resolved = items.mapIndexed { index, item -> item.toEntry(index, assistantId, day, sentAt, library) }
+        val replacing = errors.isEmpty() && proposalInputs.any(ProposalParser::replacesOpenProposal)
+        val superseded = if (replacing) latestOpenProposal(history) else null
+        val usedTargets = mutableSetOf<String>()
+        val resolved = items.mapIndexed { index, item ->
+            if (item.replacesEntryId == null) item.toEntry(index, assistantId, day, sentAt, library)
+            else resolveEdit(item, index, assistantId, day, sentAt, library, history, usedTargets)
+        }
         resolved.mapNotNullTo(errors) { it.second }
         val linkedFoods = mutableSetOf<String>()
         val drinks = try {
-            blocks.filter { it.isProposal() }.flatMap { ProposalParser.drinks(requireNotNull(it["input"]).toString()) }
+            proposalInputs.flatMap(ProposalParser::drinks)
                 .mapIndexedNotNull { index, drink ->
                     val (entry, error) = resolveDrink(drink, index, assistantId, day, sentAt, settings.dashboard.bottleMl,
                         resolved.map { it.first })
@@ -278,7 +289,76 @@ class DayChatRepository(
             errors += "drinks: ${e.message ?: "input could not be read"}"
             emptyList()
         }
-        return TurnOutcome(assistantId, resolved.mapNotNull { it.first }, drinks, action, errors)
+        if (replacing) replacementProblem(superseded, items.size, drinks.size)?.let(errors::add)
+        return TurnOutcome(assistantId, resolved.mapNotNull { it.first }, drinks, action, errors, superseded)
+    }
+
+    private suspend fun latestOpenProposal(history: List<ChatMessage>): String? = history.asReversed().firstOrNull { message ->
+        if (message.role != "assistant" || message.proposal_resolution != null || RequestPlan.PROPOSAL_TOOL !in message.api_content) false
+        else {
+            val proposed = dao.proposalEntries(message.id).filter { it.status == "proposed" }
+            proposed.all { editTargetCurrent(it) } &&
+                (proposed.isNotEmpty() || db.drinkDao().proposal(message.id).any { it.status == DRINK_PROPOSED })
+        }
+    }?.id
+
+    private suspend fun editTargetCurrent(proposed: FoodEntry): Boolean = proposed.editOriginal()?.let {
+        it.matchesEditTarget(dao.entry(it.id))
+    } ?: true
+
+    internal suspend fun markChangedProposals(ids: Set<String>) = db.withTransaction {
+        for (id in ids) if (dao.proposalEntries(id).any { it.status == "proposed" && !editTargetCurrent(it) }) {
+            dao.resolveProposal(id, PROPOSAL_TARGET_CHANGED)
+        }
+    }
+
+    private suspend fun resolveEdit(
+        item: EstimatedFood, index: Int, messageId: String, today: LocalDate, sentAt: ZonedDateTime,
+        library: List<FoodReference>, history: List<ChatMessage>, used: MutableSet<String>,
+    ): Pair<FoodEntry?, String?> {
+        val id = requireNotNull(item.replacesEntryId)
+        val field = "items[$index].replaces_entry_id"
+        if (!used.add(id)) return null to "$field: the same entry appears twice; send one corrected item per ID"
+        val original = dao.entry(id)?.takeIf(FoodEntry::isLogged)
+        val date = original?.date ?: item.foodDate?.toString() ?: today.toString()
+        val candidates = dao.entries(date).filter(FoodEntry::isLogged)
+        fun choices(rows: List<FoodEntry>): String = rows.take(12).joinToString { "${it.id}: ${it.summary()} · ${it.meal_type} · ${it.date}" }
+        if (original == null) return null to "$field: no logged entry with that ID; ask which entry with ask_choice. Candidates: ${choices(candidates)}"
+        val similar = candidates.filter { folded(it.name) == folded(original.name) }
+        val user = history.last()
+        val latestResult = history.asReversed().firstOrNull { it.role == "assistant" && it.proposal_resolution == null &&
+            RequestPlan.PROPOSAL_TOOL in it.api_content &&
+            dao.proposalEntries(it.id).any { row -> row.isLogged() || row.status == EDIT_APPLIED } }
+        val recentIds = latestResult?.let { dao.proposalEntries(it.id).map { row -> row.editOriginal()?.id ?: row.id } }.orEmpty()
+        val time = Instant.ofEpochMilli(original.eaten_at).atOffset(ZoneOffset.ofTotalSeconds(original.eaten_at_offset)).toLocalTime()
+        val userText = user.text.orEmpty()
+        val uniquelyRecent = id in recentIds && similar.count { it.id in recentIds } == 1
+        val choseTarget = Json.decodeFromString<JsonArray>(user.api_content).any { block ->
+            block.jsonObject.field("content")?.let(ChoiceQuestion::selected)?.contains(id) == true
+        }
+        val correction = if (choseTarget) history.dropLast(1).lastOrNull(ChatMessage::isSentByMe)?.text.orEmpty()
+            else userText
+        if (similar.size > 1 && !choseTarget && id !in userText && !uniquelyRecent &&
+            !(original.meal_type in userText.lowercase() && similar.count { it.meal_type == original.meal_type } == 1) &&
+            time.withSecond(0).withNano(0).toString() !in userText) {
+            return null to "$field: ambiguous; ask which entry with ask_choice. Candidates: ${choices(similar)}"
+        }
+        val correctedDate = item.foodDate ?: LocalDate.parse(original.date)
+        val keepTime = item.time == null && correctedDate.toString() == original.date
+        val (row, error) = item.copy(foodDate = correctedDate, time = if (keepTime) null else item.time ?: time)
+            .toEntry(index, messageId, today, sentAt, library)
+        if (row == null) return null to error
+        val adjusted = row.copy(
+            eaten_at = if (keepTime) original.eaten_at else row.eaten_at,
+            eaten_at_offset = if (keepTime) original.eaten_at_offset else row.eaten_at_offset,
+            brand = row.brand ?: original.brand, product_size = row.product_size ?: original.product_size,
+            note = row.note ?: original.note,
+            source = if (item.myFoodId == null) original.source else row.source,
+            my_food_id = row.my_food_id ?: original.my_food_id,
+            edit_snapshot = Json.encodeToString(original),
+        )
+        val violations = validateLoggedEdit(original, adjusted, index, correction)
+        return if (violations.isEmpty()) adjusted to null else null to violations.joinToString("\n")
     }
 
     /** SK-13: every rejection names the drink and what Claude should do next. */
@@ -302,6 +382,7 @@ class DayChatRepository(
         if ((drink.food_item_index != null || drink.existing_food_id != null) && food == null) {
             return null to "$at: the linked food entry was not found; check food_item_index or existing_food_id"
         }
+        if (food?.edit_snapshot != null) return null to "$at: the edited entry keeps its linked drink; do not add a second one"
         if (food != null && db.drinkDao().linked(food.id) != null) {
             return null to "$at: ${food.name} already has a linked drink; do not propose it again"
         }
@@ -341,28 +422,26 @@ class DayChatRepository(
     /** CL-08: the next sent user turn freezes the preceding proposal's result. */
     private suspend fun resultsFor(previous: ChatMessage?, choice: List<String>? = null): List<JsonObject> =
         previous?.takeIf { it.role == "assistant" }?.let {
-            toolResults(it, dao.proposalEntries(it.id), db.drinkDao().proposal(it.id), dao.actionsForMessage(it.id), choice)
+                val entries = dao.proposalEntries(it.id)
+                val resolution = proposalResolution(it, entries)
+                toolResults(it, entries, db.drinkDao().proposal(it.id), dao.actionsForMessage(it.id), choice, resolution)
         }.orEmpty()
 
     private fun toolResults(
         previous: ChatMessage, entries: List<FoodEntry>, drinks: List<DrinkEntry>, actions: List<ChatActionRow>,
-        choice: List<String>?,
+        choice: List<String>?, resolution: String?,
     ): List<JsonObject> =
         Json.decodeFromString<JsonArray>(previous.api_content).map { it.jsonObject }
             .filter { it.isProposal() || it.isTool(RequestPlan.APP_ACTION_TOOL) || it.isTool(ChoiceQuestion.TOOL) }.map { tool ->
             // SK-44: a choice card is answered by the selection, or as typed when I wrote a reply instead.
             if (tool.isTool(ChoiceQuestion.TOOL)) return@map ChoiceQuestion.toolResult(requireNotNull(tool.field("id")), choice)
             val isAction = tool.isTool(RequestPlan.APP_ACTION_TOOL)
-            val outcome = when {
-                isAction -> actions.firstOrNull { it.id == previous.id }?.state ?: "unavailable"
-                entries.isEmpty() && drinks.none { it.status != DRINK_DELETING } -> "discarded"
-                entries.any { it.status == "proposed" } || drinks.any { it.status == DRINK_PROPOSED } -> "pending"
-                else -> "confirmed"
-            }
+            val outcome = if (isAction) actions.firstOrNull { it.id == previous.id }?.state ?: "unavailable"
+                else proposalStatus(entries, drinks, resolution)
             val result = buildJsonObject {
                 put("status", outcome)
                 // SK-08: tell a user's discard apart from a call the app rejected.
-                if (outcome == "discarded") put("reason", "user_discarded")
+                if (outcome == "discarded") put("reason", if (isAction) "user_discarded" else resolution ?: "user_discarded")
                 val confirmed = entries.takeIf { !isAction && outcome == "confirmed" }.orEmpty()
                 if (!isAction && outcome == "confirmed") put("drinks", JsonArray(drinks.filter(DrinkEntry::isLoggedDrink).map {
                     buildJsonObject {
@@ -374,11 +453,17 @@ class DayChatRepository(
                 put("items", JsonArray(confirmed.map { entry ->
                     val food = entry.foodItem()
                     buildJsonObject {
+                        put("entry_id", entry.editOriginal()?.id ?: entry.id)
+                        if (entry.status == EDIT_APPLIED) put("edited", true)
                         put("name", food.name)
                         put("quantity", food.quantity)
                         put("unit", food.unit)
                         put("meal_type", food.mealType.key)
                         put("eaten_at", food.eatenAt.atOffset(food.eatenAtOffset).toString())
+                        put("food_date", entry.date)
+                        entry.brand?.let { put("brand", it) }
+                        entry.product_size?.let { put("product_size", it) }
+                        entry.note?.let { put("note", it) }
                         food.allValues().forEach { (key, value) -> put(key, value) }
                     }
                 }))
@@ -389,6 +474,37 @@ class DayChatRepository(
                 put("content", result.toString())
             }
         }
+
+    private suspend fun proposalResolution(message: ChatMessage, entries: List<FoodEntry>): String? =
+        message.proposal_resolution ?: PROPOSAL_TARGET_CHANGED.takeIf {
+            entries.any { it.status == "proposed" && !editTargetCurrent(it) }
+        }
+
+    /** CL-08: report a later terminal state for a proposal whose pending result was already sent. */
+    private suspend fun resolvedProposalContext(history: List<ChatMessage>, immediate: String?): List<JsonObject> {
+        val userBlocks = history.filter { it.role == "user" }.flatMap { Json.decodeFromString<JsonArray>(it.api_content) }
+            .map { it.jsonObject }
+        val pending = userBlocks.filter { it.field("type") == "tool_result" &&
+            it.field("content")?.let { value ->
+                runCatching { Json.parseToJsonElement(value).jsonObject.field("status") }.getOrNull() == "pending"
+            } == true }.mapNotNull { it.field("tool_use_id") }.toSet()
+        if (pending.isEmpty()) return emptyList()
+        val reported = userBlocks.mapNotNull { it.field("text")?.takeIf { text -> text.startsWith(PROPOSAL_CONTEXT) } }.toSet()
+        return history.filter { it.role == "assistant" && it.id != immediate && RequestPlan.PROPOSAL_TOOL in it.api_content }
+            .flatMap { message ->
+                val calls = Json.decodeFromString<JsonArray>(message.api_content).map { it.jsonObject }
+                    .filter { it.isProposal() && it.field("id") in pending }
+                if (calls.isEmpty()) return@flatMap emptyList()
+                val reason = proposalResolution(message, dao.proposalEntries(message.id)) ?: return@flatMap emptyList()
+                calls.map { call ->
+                    PROPOSAL_CONTEXT + buildJsonObject {
+                        put("tool_use_id", requireNotNull(call.field("id")))
+                        put("status", "discarded")
+                        put("reason", reason)
+                    }
+                }.filterNot { it in reported }.map(RequestPlan::text)
+            }
+    }
 
     /** CL-09a: if a photo is gone, earlier messages replay as text. The active turn is intact. */
     private fun replay(history: List<ChatMessage>, retention: Int): List<JsonObjectMessage> {
@@ -455,6 +571,7 @@ class DayChatRepository(
                 "Ask for the amount in that unit, or log a fresh estimate without my_food_id if the user prefers"
         }
         val eatenAt = EntryTime.resolve(day, time, meal, now.toInstant(), now.zone)
+        if (time != null && eatenAt.isAfter(now)) return null to "$at.eaten_at_local: after the message was sent; ask the user when"
         return FoodEntry(
             id = UUID.randomUUID().toString(), date = day.toString(),
             eaten_at = eatenAt.toInstant().toEpochMilli(), eaten_at_offset = eatenAt.offset.totalSeconds,
@@ -479,6 +596,7 @@ fun ChatMessage.imagePaths(): List<String> = image_paths?.let { Json.decodeFromS
 private fun JsonObject.field(key: String): String? = get(key)?.jsonPrimitive?.contentOrNull
 internal fun JsonObject.isTool(name: String): Boolean = field("type") == "tool_use" && field("name") == name
 private fun JsonObject.isProposal(): Boolean = isTool(RequestPlan.PROPOSAL_TOOL)
+private const val PROPOSAL_CONTEXT = "App proposal status: "
 
 /** SK-02: what one reply would save, and every reason it cannot. */
 private data class TurnOutcome(
@@ -487,6 +605,7 @@ private data class TurnOutcome(
     val drinks: List<DrinkEntry>,
     val action: ChatActionRow?,
     val errors: List<String>,
+    val superseded: String?,
 )
 
 /** Keep the original answer to any tool still awaiting its result (in particular a tapped choice). */

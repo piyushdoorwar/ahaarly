@@ -10,6 +10,7 @@ import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.StoredFood
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -68,6 +69,19 @@ class BackupCodecTest {
             BackupCodec.read(json.byteInputStream(), temporary.newFolder())
         }
         assertEquals("This backup needs a newer version of Ahaarly.", error.message)
+    }
+
+    @Test fun `SK-58 backup preserves the edit snapshot and resolved card`() {
+        val sample = snapshot()
+        val original = FoodEntry("original", "2026-12-07", 1, 0, "lunch", "Invented wrap", null,
+            1.0, "piece", 190.0, 10.0, 25.0, 6.0, null, "{}", "high", null,
+            proposal_message_id = "message", status = "synced", created_at = 1, updated_at = 1)
+        val edit = original.copy(id = "pending-edit", status = "proposed", quantity = 2.0,
+            edit_snapshot = Json.encodeToString(original))
+        val backup = sample.copy(entries = listOf(original, edit), messages = sample.messages.map {
+            it.copy(role = "assistant", proposal_resolution = "superseded")
+        })
+        assertEquals(backup, BackupCodec.read(encode(backup).inputStream(), temporary.newFolder()))
     }
 
     @Test fun `DH-15 restores old backups with no drink records or target history`() {

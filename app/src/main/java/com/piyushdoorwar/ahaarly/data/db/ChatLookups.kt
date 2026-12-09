@@ -7,8 +7,10 @@ import com.piyushdoorwar.ahaarly.core.model.MyFoodMatcher
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 
@@ -51,8 +53,9 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
             val rows = dao.entries(day.toString()).filter(FoodEntry::isLogged)
             if (rows.isEmpty()) "$day: nothing logged"
             else rows.joinToString("\n", prefix = "$day:\n") { row ->
-                "- ${row.meal_type}: ${row.name} ${displayAmount(row.quantity, row.unit)} ${row.unit} | ${displayAmount(row.kcal, "kcal")} kcal " +
-                    "P${displayAmount(row.protein_g, "g")} C${displayAmount(row.carbs_g, "g")} F${displayAmount(row.fat_g, "g")} [entry ${row.id}]"
+                "- ${row.meal_type}: ${row.foodItem().recordName} ${displayAmount(row.quantity, row.unit)} ${row.unit} | " +
+                    "${row.foodItem().allValues().entries.joinToString { (key, value) -> "$key=$value" }} | " +
+                    "${Instant.ofEpochMilli(row.eaten_at).atOffset(ZoneOffset.ofTotalSeconds(row.eaten_at_offset)).toLocalTime()} [entry ${row.id}]"
             } + "\n  total ${displayAmount(rows.sumOf { it.kcal }, "kcal")} kcal P${displayAmount(rows.sumOf { it.protein_g }, "g")} " +
                 "C${displayAmount(rows.sumOf { it.carbs_g }, "g")} F${displayAmount(rows.sumOf { it.fat_g }, "g")}"
         }.joinToString("\n")

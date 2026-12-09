@@ -1,6 +1,6 @@
 # 07 Confirmation card
 
-Status: Approved
+Status: Approved (CF-10 and CF-13 Built)
 
 - CF-01 A proposal renders as a table card in the thread, one row per item. Columns: item
   (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small

@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Approved (SK-50..SK-58 to build; the rest Built)
+Status: Built
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the

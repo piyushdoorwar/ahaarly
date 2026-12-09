@@ -62,7 +62,7 @@ internal data class BackupSnapshot(
 internal class InvalidBackup(message: String) : IllegalArgumentException(message)
 
 internal object BackupMigrations {
-    const val CURRENT = 2
+    const val CURRENT = 3
 
     fun validate(version: Int) {
         if (version > CURRENT) throw InvalidBackup("This backup needs a newer version of Ahaarly.")

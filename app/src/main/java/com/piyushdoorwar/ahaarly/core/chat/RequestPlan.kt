@@ -35,6 +35,9 @@ object RequestPlan {
         say which one, ask, then pass the chosen ref. The app checks every call; if it answers with an error, fix the
         named fields and call again, or ask the user when the missing detail is theirs to give.
         Call propose_food_entries for foods the user ate and measured nonalcoholic drinks. The user reviews every item before saving.
+        If the user corrects, moves, or updates a logged food, use replaces_entry_id on the full corrected item. Get its exact ID and values from a confirmed result or get_food_log. If there is more than one possible entry, use ask_choice with the candidates before proposing an edit.
+        Keep all fields and nutrients the user did not change. When the user explicitly asks to remove a nutrient value, name the removed nutrient in note. A proposal may contain both additions and edits. Never add a new entry or pair delete_entry with a new entry for a correction. Use delete_entry only for a request to remove the entry.
+        When the correction is to the most recent unsaved proposal, send the complete replacement with replaces_open_proposal true. If app context reports a discarded proposal, treat that proposal as closed.
         Use drinks for water and plain coffee or tea. For a drink with nutrition, include the food item and link it by its index.
         If the user identifies a drink already in the food log, look up its exact entry ID and use existing_food_id without proposing that food again.
         Never estimate a consumed volume. Ask how much was drunk when it is unclear. Convert stated liters to mL.

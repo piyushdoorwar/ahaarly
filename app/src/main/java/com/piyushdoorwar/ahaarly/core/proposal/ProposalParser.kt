@@ -29,6 +29,7 @@ data class EstimatedFood(
     val brand: String?,
     val size: String?,
     val myFoodId: String?,
+    val replacesEntryId: String? = null,
 )
 
 object ProposalParser {
@@ -45,26 +46,30 @@ object ProposalParser {
         require(it.my_food_id != null || listOf(it.kcal, it.protein_g, it.carbs_g, it.fat_g).none { n -> n == null }) {
             "$at: kcal, protein_g, carbs_g and fat_g are required unless my_food_id is set"
         }
+        fun nutrientAmount(value: Double, scale: Int) = if (it.replaces_entry_id == null) rounded(value, scale) else checked(value)
         val seen = hashSetOf<String>()
         val extras = buildMap {
             for (amount in it.extra_nutrients) {
                 val nutrient = NutrientCatalog[amount.nutrient] ?: continue
                 if (nutrient.core || !seen.add(nutrient.key)) continue
-                put(nutrient.key, rounded(amount.amount, if (nutrient.key == "energy_from_fat") 0 else 1))
+                put(nutrient.key, nutrientAmount(amount.amount, if (nutrient.key == "energy_from_fat") 0 else 1))
             }
         }
         EstimatedFood(
             it.name.trim(), checked(it.quantity), it.unit.trim(), MealType.fromKey(it.meal_type),
-            it.kcal?.let { n -> rounded(n, 0) }, it.protein_g?.let { n -> rounded(n, 1) }, it.carbs_g?.let { n -> rounded(n, 1) },
-            it.fat_g?.let { n -> rounded(n, 1) }, it.fiber_g?.let { n -> rounded(n, 1) }, extras, it.confidence,
+            it.kcal?.let { n -> nutrientAmount(n, 0) }, it.protein_g?.let { n -> nutrientAmount(n, 1) }, it.carbs_g?.let { n -> nutrientAmount(n, 1) },
+            it.fat_g?.let { n -> nutrientAmount(n, 1) }, it.fiber_g?.let { n -> nutrientAmount(n, 1) }, extras, it.confidence,
             time(it.eaten_at_local), it.note?.trim()?.takeIf(String::isNotBlank),
             it.food_date?.let {
                 try { LocalDate.parse(it) } catch (e: DateTimeParseException) { throw IllegalArgumentException("$at.food_date: use YYYY-MM-DD", e) }
             }, it.brand?.trim()?.takeIf(String::isNotBlank), it.product_size?.trim()?.takeIf(String::isNotBlank), it.my_food_id,
+            it.replaces_entry_id,
         )
     }
 
     fun drinks(input: String): List<DrinkProposal> = json.decodeFromString<Payload>(input).drinks
+
+    fun replacesOpenProposal(input: String): Boolean = json.decodeFromString<Payload>(input).replaces_open_proposal
 
     private fun checked(value: Double): Double {
         require(value.isFinite() && value >= 0) { "numbers must be finite and not negative" }
@@ -83,7 +88,9 @@ object ProposalParser {
         }
     }
 
-    @Serializable private data class Payload(val items: List<Item>, val drinks: List<DrinkProposal> = emptyList())
+    @Serializable private data class Payload(
+        val items: List<Item>, val drinks: List<DrinkProposal> = emptyList(), val replaces_open_proposal: Boolean = false,
+    )
     @Serializable private data class Extra(val nutrient: String, val amount: Double)
     @Serializable private data class Item(
         val name: String,
@@ -103,5 +110,6 @@ object ProposalParser {
         val brand: String? = null,
         val product_size: String? = null,
         val my_food_id: String? = null,
+        val replaces_entry_id: String? = null,
     )
 }

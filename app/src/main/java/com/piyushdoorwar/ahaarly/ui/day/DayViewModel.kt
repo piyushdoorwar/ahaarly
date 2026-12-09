@@ -169,6 +169,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun linkedDrinks(day: LocalDate) = container.database.drinkDao().observeLinkedOn(day.toString())
     fun linkedDrink(entryId: String) = container.database.drinkDao().observeLinked(entryId)
 
+    fun editTargets(ids: List<String>) = dao.observeEditTargets(ids)
+    fun editDrinks(ids: List<String>) = container.database.drinkDao().observeLinkedForEdits(ids)
+    suspend fun markChangedProposals(ids: Set<String>) = container.chat.markChangedProposals(ids)
+
     fun log(day: LocalDate) = dao.observeEntries(day.toString())
     fun logOrigins(day: LocalDate) = dao.observeLogOrigins(day.toString())
     fun search(query: String) = dao.searchMessages(query)
@@ -455,10 +459,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun removeDrink(row: DrinkEntry) = runAction { container.drinks.removeProposalDrink(row) }
     fun retryDrink(id: String) = runAction { container.drinks.retry(id) }
 
-    fun approve(entries: List<FoodEntry>, drinkRows: List<DrinkEntry>) {
+    fun approve(entries: List<FoodEntry>, drinkRows: List<DrinkEntry>, linked: List<DrinkEntry>) {
         val chat = _selected.value.id
         runAction(status = "Updating Health Connect…") {
-            container.sync.approve(entries, drinkRows, ZoneId.systemDefault(), ::canRead)
+            if (!container.sync.approve(entries, drinkRows, ZoneId.systemDefault(), ::canRead, linked)) return@runAction
             if (entries.isNotEmpty()) {
                 container.telemetry.recordFeature(
                     "proposal_confirmed", "day_chat", detail = "food", secondary = entries.size.toDouble(),
@@ -469,7 +473,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     "proposal_confirmed", "day_chat", detail = "drink", secondary = drinkRows.size.toDouble(),
                 )
             }
-            if (entries.isNotEmpty()) chatActions.suggest(chat, entries, foodRepository.snapshot())
+            val additions = entries.filter { it.edit_snapshot == null }
+            if (additions.isNotEmpty()) chatActions.suggest(chat, additions, foodRepository.snapshot())
         }
     }
 

@@ -49,6 +49,9 @@ interface DrinkDao {
     @Query("SELECT * FROM drink_entry WHERE date = :day AND foodEntryId IS NOT NULL")
     fun observeLinkedOn(day: String): Flow<List<DrinkEntry>>
 
+    @Query("SELECT * FROM drink_entry WHERE foodEntryId IN (:ids) AND status NOT IN ('proposed', 'pending_delete')")
+    fun observeLinkedForEdits(ids: List<String>): Flow<List<DrinkEntry>>
+
     @Query("SELECT * FROM drink_entry WHERE foodEntryId = :id")
     suspend fun linked(id: String): DrinkEntry?
 

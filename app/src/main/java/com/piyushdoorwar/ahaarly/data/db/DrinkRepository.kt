@@ -96,7 +96,9 @@ class DrinkRepository(
     }
 
     /** DH-13: commit both parts of a drink in one local transaction before any sync. */
-    suspend fun <T> approveWithFood(entries: List<DrinkEntry>, commitFood: suspend () -> T): T = mutex.withLock {
+    internal suspend fun <T> approveWithFood(
+        entries: List<DrinkEntry>, edits: List<ReviewedFoodEdit>, commitFood: suspend () -> T,
+    ): T = mutex.withLock {
         val enabled = settings.values.first().hydrationSync
         val (result, approved) = database.withTransaction {
             val foodResult = commitFood()
@@ -108,7 +110,13 @@ class DrinkRepository(
                 }
                 row.copy(status = if (enabled) DRINK_PENDING else DRINK_LOCAL).also { dao.update(it) }
             }
-            foodResult to drinks
+            val revised = edits.mapNotNull { edit ->
+                val linked = dao.linked(edit.original.id)?.takeIf(DrinkEntry::isLoggedDrink)
+                if (linked?.editValues() != edit.drink?.editValues()) throw StaleFoodEdit()
+                val changed = linked?.withFoodEdit(edit.original, edit.proposed)?.takeUnless { it == linked }
+                changed?.let { editedDrink(requireNotNull(linked), it, enabled).also { row -> dao.update(row) } }
+            }
+            foodResult to (drinks + revised)
         }
         if (enabled) approved.forEach { sync(it) }
         result

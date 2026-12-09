@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -51,6 +52,9 @@ import com.piyushdoorwar.ahaarly.core.model.NutritionRules
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
+import com.piyushdoorwar.ahaarly.data.db.PROPOSAL_SUPERSEDED
+import com.piyushdoorwar.ahaarly.data.db.PROPOSAL_TARGET_CHANGED
+import com.piyushdoorwar.ahaarly.data.db.editOriginal
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.foodItem
 import com.piyushdoorwar.ahaarly.data.db.summary
@@ -95,6 +99,7 @@ fun ProposalCard(
     rows: List<FoodEntry>, enabled: Boolean, onEdit: (FoodEntry) -> Unit,
     onReview: () -> Unit, onDiscard: () -> Unit,
     drinks: List<DrinkEntry> = emptyList(), onEditDrink: (DrinkEntry) -> Unit = {},
+    resolution: String? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     Surface(
@@ -102,13 +107,23 @@ fun ProposalCard(
         border = BorderStroke(1.dp, colors.border), shape = MaterialTheme.shapes.large,
     ) {
         Column {
+            val originals = remember(rows) { rows.associate { it.id to it.editOriginal() } }
+            val editCount = originals.values.count { it != null }
+            val additions = rows.size - editCount + drinks.size
             val title = when {
+                editCount > 0 && additions > 0 -> "Editing $editCount ${if (editCount == 1) "entry" else "entries"}, adding $additions"
+                editCount == 1 -> "Editing 1 logged entry"
+                editCount > 1 -> "Editing $editCount logged entries"
                 rows.isEmpty() -> "Drinks to review"
                 drinks.isEmpty() -> "Nutrition estimate"
                 else -> "Food and drinks to review"
             }
-            Text(title, Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
-                style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth().then(if (editCount > 0) Modifier.background(colors.primaryTint) else Modifier)
+                .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (editCount > 0) Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(18.dp), tint = colors.accent)
+                Text(title, style = MaterialTheme.typography.titleMedium)
+            }
             HorizontalDivider(color = colors.border)
             rows.forEach { row ->
                 val item = row.foodItem()
@@ -121,6 +136,7 @@ fun ProposalCard(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
+                            if (originals[row.id] != null) Text("Edit", color = colors.accent, style = MaterialTheme.typography.labelSmall)
                             Text(row.name, style = MaterialTheme.typography.titleSmall)
                             Text("${d(row.quantity, row.unit)} ${row.unit} · ${item.mealType.label}",
                                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
@@ -133,6 +149,10 @@ fun ProposalCard(
                         color = colors.muted, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
                     if (item.nutrients.isNotEmpty()) Text("+${item.nutrients.size} more nutrients",
                         color = colors.accent, style = MaterialTheme.typography.labelMedium)
+                    originals[row.id]?.let { original ->
+                        val before = foodEditChanges(original, row).joinToString(", ") { it.first }
+                        if (before.isNotEmpty()) Text("Was: $before", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                    }
                     if (row.confidence == "low") {
                         Surface(shape = MaterialTheme.shapes.extraSmall, border = BorderStroke(1.dp, colors.warning), color = colors.surface) {
                             Text("Check this", Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -160,9 +180,15 @@ fun ProposalCard(
                 Text("${d(rows.sumOf { it.kcal }, "kcal")} kcal",
                     style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
             }
-            Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                PrimaryButton(enabled = enabled, onClick = onReview) { Text("Review and save") }
-                TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard") }
+            if (resolution == PROPOSAL_SUPERSEDED) {
+                Text("Replaced by the proposal below", Modifier.padding(14.dp), color = colors.muted)
+            } else {
+                if (resolution == PROPOSAL_TARGET_CHANGED) Text("This entry changed since Claude proposed this",
+                    Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = colors.warning)
+                FlowRow(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PrimaryButton(enabled = enabled, onClick = onReview) { Text(if (editCount > 0) "Review changes" else "Review and save") }
+                    TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard") }
+                }
             }
         }
     }
@@ -175,6 +201,8 @@ fun ReviewSheet(
     previous: FoodEntry? = null,
     drinks: List<DrinkEntry> = emptyList(), hydrationSync: Boolean = false,
     onEditDrink: ((DrinkEntry) -> Unit)? = null,
+    editOriginals: Map<String, FoodEntry> = emptyMap(), revisedDrinks: List<DrinkEntry> = emptyList(),
+    targetChanged: Boolean = false,
 ) {
     val colors = LocalAhaarlyColors.current
     val records = remember(rows) { rows.map { NutritionRecordMapper.review(it.foodItem()) } }
@@ -186,17 +214,28 @@ fun ReviewSheet(
         sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val title = when {
+                editOriginals.isNotEmpty() -> "Review changes"
                 drinks.isEmpty() -> "Save to Health Connect"
                 records.isEmpty() && !hydrationSync -> "Review drinks"
                 else -> "Review and save"
             }
             Text(title, style = MaterialTheme.typography.titleLarge)
+            if (targetChanged) Text("This entry changed since Claude proposed this", color = colors.warning)
             previous?.let {
                 Text("Previously logged · ${it.summary()} · ${it.date}", color = colors.muted)
             }
             if (records.isNotEmpty()) Text("Tap an item to edit it. Scroll across to see all nutrients.", color = colors.muted,
                 style = MaterialTheme.typography.bodyMedium)
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 540.dp)) {
+                if (editOriginals.isNotEmpty()) items(rows, key = { it.id }) { row ->
+                    val before = editOriginals[row.id]
+                    Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(if (before == null) "Add ${row.name}" else "Edit ${row.name}", style = MaterialTheme.typography.titleSmall)
+                        if (before != null) foodEditChanges(before, row).forEach { (from, to) ->
+                            Text("$from → $to", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
                 if (records.isNotEmpty()) item {
                     val nutrients = totals.keys.filter { totals[it] != null }
                     val scroll = rememberScrollState()
@@ -233,14 +272,14 @@ fun ReviewSheet(
                         }
                     }
                 }
-                if (drinks.isNotEmpty()) item {
+                if (drinks.isNotEmpty() || revisedDrinks.isNotEmpty()) item {
                     Text(if (hydrationSync) "Drinks · Sync to Health Connect" else "Drinks · Save to Ahaarly",
                         style = MaterialTheme.typography.titleSmall)
-                    drinks.forEach { row ->
+                    (drinks + revisedDrinks).forEach { row ->
                         val time = Instant.ofEpochMilli(row.consumedAt)
                             .atOffset(ZoneOffset.ofTotalSeconds(row.offsetSeconds)).format(clockFormat)
                         val summary = "${row.label} · ${d(row.volumeMl, "mL")} mL · ${row.date} at $time"
-                        if (onEditDrink == null) Text(summary, Modifier.padding(vertical = 6.dp))
+                        if (onEditDrink == null || row in revisedDrinks) Text(summary, Modifier.padding(vertical = 6.dp))
                         else TextButton(onClick = { onEditDrink(row) }) { Text(summary) }
                         if (!validDrinkMl(row.volumeMl)) Text("Drink volume is outside the supported range", color = colors.danger)
                     }
@@ -254,10 +293,44 @@ fun ReviewSheet(
                 }
             }
             Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(onClick = onApprove, enabled = enabled && issues.all { it.isEmpty() } && drinks.all { validDrinkMl(it.volumeMl) }) { Text("Save") }
+                PrimaryButton(onClick = onApprove, enabled = enabled && issues.all { it.isEmpty() } &&
+                    (drinks + revisedDrinks).all { validDrinkMl(it.volumeMl) }) { Text("Save") }
                 TextButton(onClick = onDismiss) { Text("Back") }
             }
         }
+    }
+}
+
+private fun foodEditChanges(before: FoodEntry, after: FoodEntry): List<Pair<String, String>> = buildList {
+    fun change(from: String, to: String) { if (from != to) add(from to to) }
+    change(before.foodItem().recordName, after.foodItem().recordName)
+    change("${d(before.quantity, before.unit)} ${before.unit}", "${d(after.quantity, after.unit)} ${after.unit}")
+    change(MealType.fromKey(before.meal_type).label, MealType.fromKey(after.meal_type).label)
+    val dateFormat = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM")
+    change(LocalDate.parse(before.date).format(dateFormat), LocalDate.parse(after.date).format(dateFormat))
+    fun time(row: FoodEntry) = Instant.ofEpochMilli(row.eaten_at)
+        .atOffset(ZoneOffset.ofTotalSeconds(row.eaten_at_offset)).format(clockFormat)
+    change(time(before), time(after))
+    val old = before.foodItem().allValues()
+    val new = after.foodItem().allValues()
+    for (nutrient in NutrientCatalog.all) {
+        if (old[nutrient.key] == new[nutrient.key]) continue
+        val unit = nutrient.unit.symbol
+        fun label(value: Double?): String = value?.let { "${d(it, unit)} $unit" } ?: "${nutrient.label} unreported"
+        if (nutrient.key == "kcal") change(label(old[nutrient.key]), label(new[nutrient.key]))
+        else change("${nutrient.label}: ${label(old[nutrient.key])}", label(new[nutrient.key]))
+    }
+}
+
+@Composable
+internal fun UpdatedProposal(rows: List<FoodEntry>) {
+    val colors = LocalAhaarlyColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Updated ${rows.size} ${if (rows.size == 1) "entry" else "entries"}", style = MaterialTheme.typography.labelLarge)
+        rows.forEach { row -> row.editOriginal()?.let { original ->
+            Text("${row.name}: ${d(original.kcal, "kcal")} → ${d(row.kcal, "kcal")} kcal",
+                color = colors.muted, style = MaterialTheme.typography.bodySmall)
+        } }
     }
 }
 

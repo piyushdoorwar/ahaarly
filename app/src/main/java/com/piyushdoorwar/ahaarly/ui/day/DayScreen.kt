@@ -67,6 +67,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
+import com.piyushdoorwar.ahaarly.data.db.EDIT_APPLIED
+import com.piyushdoorwar.ahaarly.data.db.PROPOSAL_TARGET_CHANGED
+import com.piyushdoorwar.ahaarly.data.db.editOriginal
+import com.piyushdoorwar.ahaarly.data.db.matchesEditTarget
+import com.piyushdoorwar.ahaarly.data.db.withFoodEdit
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.choiceState
@@ -170,6 +175,21 @@ fun DayScreen(
             } || content.actions.any { it.message_id == message.id }
     }
     val byMessage = remember(entries) { entries.groupBy(FoodEntry::proposal_message_id) }
+    val originals = remember(entries) { entries.filter { it.status == "proposed" }.mapNotNull { row ->
+        row.editOriginal()?.let { row.id to it }
+    }.toMap() }
+    val targetIds = remember(originals) { originals.values.map(FoodEntry::id).distinct() }
+    val targets = key(targetIds) { remember(targetIds) { vm.editTargets(targetIds) }.collectAsStateWithLifecycle(initialValue = null).value }
+    val linked = key(targetIds) { remember(targetIds) { vm.editDrinks(targetIds) }.collectAsStateWithLifecycle(initialValue = null).value }
+    val changedProposals = remember(targets, originals, entries) {
+        val byId = targets?.associateBy(FoodEntry::id)
+        if (byId == null) emptySet() else entries.mapNotNull { row ->
+            val original = originals[row.id]
+            row.proposal_message_id?.takeIf { original != null && !original.matchesEditTarget(byId[original.id]) }
+        }.toSet()
+    }
+    LaunchedEffect(changedProposals) { if (changedProposals.isNotEmpty()) vm.markChangedProposals(changedProposals) }
+    fun resolution(message: ChatMessage): String? = message.proposal_resolution ?: PROPOSAL_TARGET_CHANGED.takeIf { message.id in changedProposals }
     val logged = remember(dayLog) { dayLog.filter(FoodEntry::isLogged) }
     val dateLabel = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
     val subtitle = when (val day = chat.daily) {
@@ -183,6 +203,14 @@ fun DayScreen(
     var editingDrink by remember(chat.id) { mutableStateOf<DrinkEntry?>(null) }
     val reviewDrinks = reviewing?.let { drinksByMessage[it] }.orEmpty().filter { it.status == DRINK_PROPOSED }
     val reviewRows = reviewing?.let { byMessage[it] }.orEmpty().filter { it.status == "proposed" }
+    val reviewOriginals = reviewRows.mapNotNull { row -> originals[row.id]?.let { row.id to it } }.toMap()
+    val reviewLinked = linked.orEmpty().filter { drink -> reviewOriginals.values.any { it.id == drink.foodEntryId } }
+    val changedDrinks = reviewRows.mapNotNull { row ->
+        val original = reviewOriginals[row.id] ?: return@mapNotNull null
+        val drink = reviewLinked.firstOrNull { it.foodEntryId == original.id } ?: return@mapNotNull null
+        drink.withFoodEdit(original, row).takeUnless { it == drink }
+    }
+    val reviewResolved = thread.firstOrNull { it.id == reviewing }?.let(::resolution) != null
 
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
         ModalDrawerSheet(drawerState = drawer) {
@@ -258,6 +286,7 @@ fun DayScreen(
                 itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
                     val proposal = byMessage[message.id].orEmpty().filter { it.status == "proposed" }
                     val saved = byMessage[message.id].orEmpty().filter(FoodEntry::isLogged)
+                    val edits = byMessage[message.id].orEmpty().filter { it.status == EDIT_APPLIED }
                     val proposedDrinks = drinksByMessage[message.id].orEmpty().filter { it.status == DRINK_PROPOSED }
                     val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
                     val messageActions = content.actions.filter { it.message_id == message.id }
@@ -277,7 +306,7 @@ fun DayScreen(
                                 onSend = vm::answerChoice)
                         } else if (message.text != null || message.image_paths != null) {
                             MessageBubble(message, retentionDays, vm.photos::file)
-                        } else if (proposal.isNotEmpty() || saved.isNotEmpty()) {
+                        } else if ((proposal.isNotEmpty() && proposal.none { it.edit_snapshot != null }) || saved.isNotEmpty()) {
                             val summary = (proposal + saved).joinToString("\n") { row ->
                                 "${row.name} · ${displayAmount(row.quantity, row.unit)} ${row.unit} · ${displayAmount(row.kcal, "kcal")} kcal" +
                                     " · ${displayAmount(row.protein_g, "g")} g protein · ${displayAmount(row.carbs_g, "g")} g carbs · " +
@@ -293,12 +322,15 @@ fun DayScreen(
                                 detail = failureDetails[message.id])
                         }
                         if (proposal.isNotEmpty() || proposedDrinks.isNotEmpty()) ProposalCard(
-                            rows = proposal, enabled = !action.busy,
+                            rows = proposal, enabled = !action.busy && resolution(message) == null &&
+                                (proposal.none { it.edit_snapshot != null } || targets != null && linked != null),
                             onEdit = { editing = it.id },
                             onReview = { reviewing = message.id },
                             onDiscard = { vm.discard(message.id) },
                             drinks = proposedDrinks, onEditDrink = { editingDrink = it },
+                            resolution = resolution(message),
                         )
+                        if (edits.isNotEmpty()) UpdatedProposal(edits)
                         if (saved.isNotEmpty()) SavedProposal(
                             saved, enabled = !action.busy, retry = { vm.retrySync(saved) },
                             requestNutritionPermission = requestNutritionPermission,
@@ -382,10 +414,12 @@ fun DayScreen(
         onEdit = { editing = it.id },
         onApprove = {
             reviewing = null
-            vm.approve(reviewRows, reviewDrinks)
+            vm.approve(reviewRows, reviewDrinks, reviewLinked)
         },
-        enabled = !action.busy && editing == null && editingDrink == null,
+        enabled = !action.busy && !reviewResolved && editing == null && editingDrink == null &&
+            (reviewOriginals.isEmpty() || targets != null && linked != null),
         drinks = reviewDrinks, hydrationSync = hydrationSync, onEditDrink = { editingDrink = it },
+        editOriginals = reviewOriginals, revisedDrinks = changedDrinks, targetChanged = reviewResolved,
     )
     editingDrink?.let { row ->
         DrinkProposalEditor(row, onDismiss = { editingDrink = null }, onSave = {
