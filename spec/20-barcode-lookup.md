@@ -9,6 +9,10 @@ without making or modifying any Claude API call ([spec 06](06-claude.md)). Nothi
 reaches Health Connect without the existing review table ([spec 07](07-confirmation.md),
 CF-11).
 
+> Once [spec 27](27-shared-food-catalog.md) is approved, its lookup order (SC-04) replaces
+> the server request in BC-04 and the miss actions in BC-06: My Foods, then Ahaarly's
+> catalog, then Open Food Facts from the phone, then a label photo or web search.
+
 ## Entry points and capture
 
 - BC-01 **My Foods** ([spec 13](13-my-foods.md)) adds a **Barcode** icon button beside

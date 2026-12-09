@@ -2,6 +2,27 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 Own shared food catalog; Open Food Facts only on the phone (spec 27, Draft)
+
+- **No import from Open Food Facts; Ahaarly builds its own barcode catalog.** Why: Indian
+  packaged foods are thinly covered, the full export is too large for the VM, and every
+  Indian pack prints its nutrition panel and ingredients, so a label photo is a better
+  source. Alternatives: a filtered import (CS-O1), fan-out lookups (CS-O2).
+- **The shared catalog holds only label-photo and cited web data (SC-01).** Why: sending
+  Open Food Facts names and brands from every scan would rebuild their barcode mapping
+  and bring our catalog under ODbL share-alike; AI guesses for a specific product are too
+  unreliable to give everyone. Alternative considered: Open Food Facts identity plus AI
+  filling the gaps, rejected for both reasons.
+- **Open Food Facts is called from the phone and nothing from it reaches the server
+  (SC-02).** Why: the rate limit applies per phone instead of to our one server, and we
+  store none of their data. Cost: Open Food Facts sees the user's IP and barcode, so it is
+  disclosed and can be switched off (SC-03).
+- **Barcodes stay.** Why: matching a product by name is unreliable, and scanning is how
+  someone finds out what is in a product, which is where label insight (SC-L1) is going.
+- **`/admin` checks an email allowlist behind Cloudflare Access (SC-11).** Why: the
+  backend verified the Access token but not whose it was, and `/admin` gains write
+  actions.
+
 ## 2026-12-09 `replaces_entry_id` is required and nullable (SK-50)
 
 - **Claude must state `replaces_entry_id` (an ID or `null`) on every item.** Why: with the
