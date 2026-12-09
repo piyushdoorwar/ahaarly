@@ -38,7 +38,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 09 | [09-backup.md](09-backup.md) | Export and import | Built (tests to name: BK-20..BK-22) |
 | 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log, estimated cost | Approved (Built except UL-06..UL-08) |
 | 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved (Built except RL-14 Play app signing) |
-| 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Approved (UP-10 Built; UP-09 flavors pending) |
+| 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Approved (Built except UP-09 flavors) |
 | 13 | [13-my-foods.md](13-my-foods.md) | Saved foods, nutrition capture, portions, and chat reuse | Built |
 | 14 | [14-chat-interaction.md](14-chat-interaction.md) | Conversations, streaming, dictation, Markdown, and in-app actions | Approved (FR-01..FR-06 Built) |
 | 15 | [15-lookup-tools-and-health-context.md](15-lookup-tools-and-health-context.md) | Lookup tools, body and activity data, goals | Approved (Built except PL-Q7 permission trim) |
