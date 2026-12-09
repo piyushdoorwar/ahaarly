@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
+
+- **Spec 00 describes a public app for users in India, distributed from the site and on
+  Google Play.** Why: the app already has accounts, a backend and a shared catalog built
+  for many users, and the Play questions (PL-Q2..PL-Q16) can only be settled once Play is
+  a goal. Milestones M8 (readiness) to M11 (production) follow M7. Alternative: keep Play
+  under Later, which left the launch checklist without an owner.
+- **The site APK stays.** Why: existing installs update from it, and it does not depend on
+  Play review.
+
 ## 2026-12-09 No third-party product sources; back photo first; seeding mode (spec 27)
 
 - **Product sharing is on by default (SC-08, SC-Q2).** Why: only product data is sent,

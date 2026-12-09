@@ -34,7 +34,7 @@ Each item becomes a spec edit before any code.
 
 ## Pending: Google Play launch (raised 2026-12-08)
 
-Found in the pre-launch review. Parked while app bugs and the design update come first.
+Found in the pre-launch review. In scope since 2026-12-09 (PL-Q1, milestones M8 to M11 in spec 00).
 Each item becomes a spec edit (most likely a new spec 23 Play launch) before any code.
 Play requires new personal developer accounts to run a closed test with at least 12
 testers opted in for 14 consecutive days before production access, so the closed test
@@ -42,7 +42,6 @@ start date drives the launch date.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| PL-Q1 | Spec 00 is written for one user ("my phone", "my key"). How should it describe a public app, and does Play publishing move from Later into scope? | Rewrite 00 for public users; move Play into scope with its own milestones | 00 |
 | PL-Q2 | How does a new user without an Anthropic API key get started? What does the app explain about getting a key and its cost, and what works before a key is saved? | Guided first-run step with a link to the Anthropic console, a plain cost note, and a usable app (log view, My Foods, dashboard) without a key | 04, 05, new 23 |
 | PL-Q3 | How do Play reviewers get past Google sign-in and see the AI working? | Provide reviewer instructions and a reviewer account in Play Console; decide whether a demo mode is needed | 19, new 23 |
 | PL-Q4 | Play also asks for a web link to request account deletion, not only the in-app flow (GA-L1..GA-L3). What does the web page do? | A site page that explains the steps and accepts a request for a signed-in Google account | 12, 19 |
@@ -52,12 +51,11 @@ start date drives the launch date.
 | PL-Q8 | Google OAuth consent screen: move to production with branding verification, and confirm how Google classifies the `drive.appdata` scope. | Verify branding before the closed test; check the scope classification in the Cloud console | 09, 19 |
 | PL-Q9 | Play build and release pipeline: the separate flavor without the updater (UP-09), uploading the AAB to Play from CI, and keeping version codes monotonic across site and Play builds. | `site` and `play` flavors; CI uploads the `play` AAB to the internal or closed track | 11, 12 |
 | PL-Q10 | Store listing and Play Console forms: Data safety (from RL-16), content rating, short and long description, feature graphic, screenshots. | Screenshots from the local preview or invented data only (RL-11) | 11, 12 |
-| PL-Q11 | Backend under public load: per-user rate limits on authenticated endpoints, Open Food Facts limits, and Lightsail capacity. | Add per-user limits and an OFF request budget; check capacity before production | 18, 19, 21 |
+| PL-Q11 | Backend under public load: per-user rate limits on authenticated endpoints and Lightsail capacity. | Add per-user limits; check capacity before production | 18, 19, 21 |
 | PL-Q12 | Device coverage and test depth: only tested on one Xiaomi phone, no UI or instrumented tests. | Use the closed test for device spread; add smoke UI tests for sign-in, chat, confirm and backup | 01, new 23 |
 | PL-Q13 | Drive backups have no app-level encryption ("revisit before a Play release", decisions 2026-12-06). Keep as is? | Keep unencrypted (private `appDataFolder`), state it clearly in the privacy text | 09, 11 RL-16 |
 | PL-Q14 | Already specified but not built for Play: account deletion (GA-L1..GA-L3) and the Play flavor (UP-09). Also deferred: edge alerts and logs (PB-L1, PB-L2). When do they land? | Deletion and flavor before the closed test; PB-L1/L2 after launch | 12, 18, 19 |
 | PL-Q16 | UL-04 shows no money amounts. Public users pay Anthropic with their own key and will want to know what Ahaarly costs them. Show an estimate? | Show an estimated cost per period from a price table shipped with the app, labelled as an estimate with a link to the Anthropic console | 10 |
-| PL-Q17 | Answered 2026-12-09 by spec 27 (SC-07, SC-08): product fields only go to Ahaarly's review queue; nothing goes to Open Food Facts. Default of the switch is SC-Q2. | -- | 27 |
 | SC-Q3 | Should home-cooked dishes (AI estimates per 100 g) go into the shared catalog too, or only barcoded products? | Barcoded products only at first; revisit once the review load is known | 27 |
 | SC-Q4 | Which published standard sets the label insight thresholds, and do flags come before a score? | Plain flags first; pick the standard when SC-L1 becomes its own spec | 27 SC-L1..SC-L4 |
 | PL-Q15 | Spec hygiene: the index marks every area Approved even where the code is done, and spec 08 is mostly superseded by 15. | Mark finished areas Built; retire or fold spec 08; strike superseded lines in 05 (DC-05) and 07 (CF-07, CF-08), already marked | README, 08 |
@@ -66,6 +64,8 @@ start date drives the launch date.
 
 | ID | Answer | Landed in |
 |---|---|---|
+| PL-Q1 | Spec 00 is rewritten for public users, and Play publishing is in scope with milestones M8 to M11. | [00 Product](00-product.md) |
+| PL-Q17 | Product fields only go to Ahaarly's review queue; nothing goes to Open Food Facts. | [27 Shared food catalog](27-shared-food-catalog.md) SC-07, SC-08 |
 | SC-Q2 | **Share new products with Ahaarly** is on by default, with a one-time note and the privacy policy. | [27 Shared food catalog](27-shared-food-catalog.md) SC-08 |
 | SC-Q1 | A product draft keeps the submitting account's ID until review, for the daily limit and blocking abuse only; review removes it. | [27 Shared food catalog](27-shared-food-catalog.md) SC-10 |
 
