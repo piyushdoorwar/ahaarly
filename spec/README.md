@@ -35,7 +35,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (Built except MR-03 label routing, spec 28, and CL-16..CL-18) |
 | 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync, edit mode | Approved (Built except CF-14) |
 | 08 | [08-memory.md](08-memory.md) | Folded into 13, 14 and 15 | Superseded |
-| 09 | [09-backup.md](09-backup.md) | Export and import | Built (except BK-22, see status) |
+| 09 | [09-backup.md](09-backup.md) | Export and import | Approved (Built except BK-22 fallback) |
 | 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log, estimated cost | Approved (Built except UL-06..UL-08) |
 | 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved (Built except RL-14 Play app signing) |
 | 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Approved (Built except UP-09 flavors) |
