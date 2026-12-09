@@ -1,6 +1,6 @@
 # 10 Usage log
 
-Status: Approved
+Status: Approved (Built except UL-06..UL-08)
 
 - UL-01 Every completed API response writes one `usage_log` row from its `usage` and
   `model` (spec 02), with purpose `chat`, `my_food`, or `title`. That includes each request
