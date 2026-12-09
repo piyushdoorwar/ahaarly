@@ -249,9 +249,10 @@ any other write.
   required, nullable string `replaces_entry_id`, like the item's other fields. `null`
   means a new entry; an ID means the item is the full corrected version of that logged
   entry. Required so Claude decides it for every item: when it was the only optional item
-  field, Haiku left it out of corrections (SK-32). The top level gains an optional
-  boolean `replaces_open_proposal` (absent means false). The SK-24 test still passes.
-  *(test: schema)*
+  field, Haiku left it out of corrections (SK-32). The top level gains a required
+  boolean `replaces_open_proposal`, `false` unless the call replaces the most recent
+  unsaved card; for the same reason, Haiku omitted it when it was optional. The SK-24
+  test still passes. *(test: schema)*
 - SK-51 Entry IDs reach Claude. The CL-08 tool result for a confirmed proposal adds
   `entry_id` to each item, and `get_food_log` already returns IDs. Earlier stored tool
   results stay as they are (CL-09); for those, Claude finds the ID with `get_food_log`.

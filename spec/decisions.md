@@ -9,6 +9,8 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   The field was the only optional one on a strict item, where every other field is
   required and nullable, so Claude skipped it. Alternative: the app-side duplicate check,
   kept as a fallback because it has to guess.
+- **`replaces_open_proposal` is required too.** The next live run edited correctly, then
+  answered "make it half" on an unsaved card without the flag, so it left two live cards.
 
 ## 2026-12-09 Confirmed results carry a correction hint (CL-08, SK-51)
 
