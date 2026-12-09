@@ -15,7 +15,8 @@ phone. No proxy.
   4. `system` block 3: relevant my foods (changes per call, after the breakpoint).
   5. `messages`: the day's thread, replayed verbatim, then the new user turn.
      Top-level automatic caching is also on, so repeat turns within a day read the thread
-     from cache.
+     from cache. (In practice most turns arrive after the cache expires and write it
+     again; see [open-questions](open-questions.md) TC-Q3.)
 - CL-02 Nothing volatile (current time, request ids) goes before the breakpoint. The current
   date and time go in the new user turn as a short line: `Date: 2026-12-06 (Sat), now 13:05`.
 - CL-03 User turns carry text and images (`image` blocks, base64 JPEG). Images from earlier
@@ -188,7 +189,8 @@ phone. No proxy.
   AI cost metrics can later measure the split.
 - MR-09 Revisit with data: if usage and outcomes show text messages that fast handles
   poorly (low confidence, many corrections, frequent escalation), add a rule or a cheap
-  fast-model classifier then.
+  fast-model classifier then. Token cost per message is open in
+  [open-questions](open-questions.md) TC-Q1..TC-Q5 (usage shows mostly cache writes).
 
 ## Summary calls (spec 08)
 

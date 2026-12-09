@@ -11,6 +11,27 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | MP-Q3 | Should logging warn when a proposed food lists one of my allergens? | Later, using the same allergen IDs as the plan | 22 SK-A, 25 |
 | MP-Q4 | "No beef", "no pork" and Jain rules (no root vegetables) cannot be checked from `animal_products`. Add finer fields, or leave them to the guide? | Leave to the guide for v1; check names against a short word list in `PreferenceCatalog` | 25 MP-21 |
 
+## Pending: token cost per chat message (raised 2026-12-09)
+
+A one-line question ("what is the time?") used about 17,000 tokens. Settings > Usage
+for 7 days (116 calls) showed cache write 1,152,416 (66%), cache read 526,084 (30%),
+input 9,236 (1%), output 49,572 (3%). A chat call averages about 20,000 tokens
+(1,633,298 over 80 calls). A cache write costs more than plain input (about 1.25x) and a
+read much less (about 0.1x), so caching saves only about 11% over no caching. The cause is
+likely the cache lifetime (about 5 minutes) against meals logged hours apart, plus model
+switches (MR-07). Most cold messages rewrite the whole prefix: tools, system prompt,
+profile, My Foods and up to 12 exchanges (CL-01, 14 Request context). Users pay with their
+own key, so this matters. Check current pricing and cache options before designing.
+Each item becomes a spec edit before any code.
+
+| ID | Question | Proposed default | Affects |
+|---|---|---|---|
+| TC-Q1 | How large is each part of a chat request (tools, static system prompt, profile, My Foods, replayed history), and which parts are fixed overhead on every call? | Measure with token counting on invented data; record the split per block before changing anything | 06 CL-01, 21 |
+| TC-Q2 | Should the default history be smaller, with older context fetched on demand? "Same drink as yesterday" can use `get_food_log`, and "what is the time?" needs none. | Send fewer recent exchanges plus a short summary of older ones; Claude uses `get_food_log` and possibly a new chat-history search tool for older references | 14 Request context, 15 LT-01, 08 |
+| TC-Q3 | Where should cache breakpoints go, and is caching worth paying for on a cold message? Is the longer cache lifetime worth its higher write price? | Cache only the stable prefix; avoid writing the volatile tail when no quick follow-up is likely; keep the default lifetime unless data says otherwise | 06 CL-01, MR-07 |
+| TC-Q4 | Can the fixed prefix shrink (tool schemas, system prompt, skills) without hurting answers? | Trim after TC-Q1 measures it; keep tool definitions byte-stable between calls | 06, 15, 22 |
+| TC-Q5 | Should a fast-model classifier decide model and context per message, as many LLM chat apps do? | Not first: it adds a call and latency, and must see context to judge it. Revisit after TC-Q2..TC-Q4 under MR-09 | 06 MR-01, MR-09 |
+
 ## Pending: Google Play launch (raised 2026-12-08)
 
 Found in the pre-launch review. Parked while app bugs and the design update come first.
