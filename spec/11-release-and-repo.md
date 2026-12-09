@@ -62,6 +62,9 @@ Status: Built
   the site build only `REQUEST_INSTALL_PACKAGES` for self-update (UP-05, UP-09). No storage
   permissions (Photo Picker and SAF are used), no query-all-packages. Dashboard steps,
   external nutrition and hydration reads and hydration writes follow DH-07 and DH-16.
+  Health Connect permissions are exactly eight (PL-Q7): write and read nutrition, write
+  and read hydration, read steps, read active calories burned, read weight, read height.
+  Body fat, exercise and health data history are not declared. *(test: manifest check)*
 - RL-16 The in-app privacy page (HC-02) describes the data shared: text and photos I send
   go to Anthropic's API with my own key. Dictation uses Android speech recognition. The
   camera is used while its capture or scanner sheet is open. Scanner frames stay on

@@ -4,6 +4,10 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Eight Health Connect permissions for launch (PL-Q7).** Dropped body fat, exercise
+  sessions and older history from both builds. Why: each permission needs a Play
+  justification tied to a visible feature; these three only added context for Claude,
+  and history reads draw the most scrutiny. They can return with a feature of their own.
 - **Report action on AI replies (RP-01..RP-06, PL-Q6).** Why: Play's AI-generated content
   policy requires in-app reporting and acting on reports. Only the reported reply, a
   reason and a comment are sent, after a preview, because it is the one case where chat

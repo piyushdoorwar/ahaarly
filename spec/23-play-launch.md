@@ -18,6 +18,7 @@ and are listed here.
 | PL-Q4 Web link for account deletion | [19 Google sign-in](19-google-auth.md) GA-L4, GA-L5; the URL goes in Play Console's data deletion field |
 | PL-Q5 Terms, health disclaimer, minimum age 18 | [12 Site](12-site-and-updates.md) SU-02 terms page; [07 Confirmation](07-confirmation.md) CF-14; [19 Google sign-in](19-google-auth.md) GA-05; [04 Settings](04-settings.md) ST-16; Play content settings and target audience 18+ |
 | PL-Q6 In-app reporting of AI replies | [14 Reporting AI replies](14-chat-interaction.md#reporting-ai-replies-pl-q6) RP-01..RP-06 |
+| PL-Q7 Health Connect permissions | Eight kept: [11 Release](11-release-and-repo.md) RL-15; [15 Health context](15-lookup-tools-and-health-context.md) HX-01, HX-02, HX-04, HX-07 |
 
 ## Review access (PL-Q3)
 

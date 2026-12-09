@@ -1,6 +1,6 @@
 # 15 Lookup tools and health context
 
-Status: Built
+Status: Approved (Built except the PL-Q7 permission trim in HX-01, HX-02, HX-04 and HX-07)
 
 Claude gets data when it asks for it, instead of in every request. The same mechanism
 lets it read my body and activity data from Health Connect, so it can answer questions
@@ -57,19 +57,24 @@ Dashboard access to step totals is covered separately in
 [17 Dashboard and hydration](17-dashboard-and-hydration.md). These requirements govern chat.
 
 - HX-01 Sharing body and activity data is off by default. Settings > Health Connect gets
-  a **Body and activity** section with a switch per kind: weight, height, body fat,
-  steps, active calories burned, and exercise sessions. Turning one on requests that
+  a **Body and activity** section with a switch per kind: weight, height, steps, and
+  active calories burned. Body fat and exercise sessions were removed for the Play launch
+  (PL-Q7); the app no longer declares or requests their permissions. Turning one on requests that
   Health Connect read permission. Turning it off stops lookups for that kind. The
   permission itself is revoked in Health Connect, which **Manage in Health Connect**
   opens (HC-18).
 - HX-02 The app reads only when Claude calls `get_health_data`, only for kinds that are
-  on and granted, and only in the foreground. It sends per-day summaries: latest weight,
-  height and body fat, steps per day, active calories per day, and exercise minutes and
-  types per day.
+  on and granted, and only in the foreground. It sends per-day summaries: latest weight
+  and height, steps per day, and active calories per day. The `get_health_data` kind enum
+  lists only these four.
 - HX-03 Health data enters Claude's context only as a lookup result in the turn that
   asked for it. Ahaarly keeps no separate copy; the result stays in that chat's history
   like any other message content, and so is included in backups of that chat.
-- HX-07 **Body and activity** ends with an **Older history** switch, off by default.
+- ~~HX-07~~ Removed for the Play launch (PL-Q7): no **Older history** switch, and
+  `READ_HEALTH_DATA_HISTORY` is no longer declared or requested. Reads stay within the
+  default window; a `get_health_data` result whose range starts more than 30 days ago
+  notes that older data may be missing. The old text follows for reference.
+  **Body and activity** ended with an **Older history** switch, off by default.
   Turning it on requests `android.permission.health.READ_HEALTH_DATA_HISTORY`, so reads
   can reach records from before the default limit (about 30 days before access was first
   granted). It covers the shared kinds and the selected-day nutrition reads (HC-13). The
@@ -81,8 +86,14 @@ Dashboard access to step totals is covered separately in
   permission is still granted after the switch is turned off, Ahaarly limits these
   lookups and selected-day nutrition reads to the last 30 days. Turning the switch
   off leaves permission revocation to Health Connect.
-- HX-04 The privacy text lists each kind, the history permission, and why each is read. A Play release would need
-  the Health Connect declaration for each read permission.
+- HX-04 The privacy text lists each kind and why each is read. The Play Health Connect
+  declaration justifies each permission: nutrition write and read (logging and checking
+  its own writes, day totals), hydration write and read (drink logging, fluid totals),
+  steps and active calories (dashboard and the day's energy context), weight and height
+  (targets and context the user asks about). Before submitting, re-read Health Connect's
+  data policy on sending data to a third party (here Anthropic, only in a lookup the
+  user's question triggered) and record the result in `decisions.md`; if it is not
+  allowed, body and activity data stays on the phone and `get_health_data` is removed.
 
 ## About me and goals
 
