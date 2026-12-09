@@ -107,7 +107,11 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   is full", "Access was removed; connect again"). There are no notifications. When Drive
   is connected and no backup has succeeded for 3 days, without any error (for example the
   daily job was held back by the system, R-04), the section shows "No backup since <date>"
-  with **Back up now**.
+  with **Back up now**. Measure 72 hours from the last successful upload or check that
+  verified an unchanged backup is current, or from connection if neither has succeeded.
+  After an intentional deletion of all backups, start that interval again. Existing
+  connections with no recorded dates start it when next seen on the Backup screen.
+  An explicit backup error takes precedence over the overdue warning. *(test)*
 - BK-15 **Restore from Drive** lists the backups in the hidden folder (date, size) and, after I
   pick one, shows the counts and asks to replace local data, exactly as BK-05 to BK-07.
   On a fresh install with no local data, the empty chat offers **Restore from Google
