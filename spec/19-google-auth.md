@@ -107,7 +107,7 @@ Status: Deferred for the sideload release. Required before publishing on Google 
   per account so a retry cannot create a duplicate. Return a receipt with the
   request reference and show it before returning to the sign-in screen. A failed
   submission shows how to retry. A subsequent sign-in for a pending request explains
-  that access is suspended during review. *(test)*
+  that access is suspended during review and shows the reference (GA-L6). *(test)*
 - GA-L3 An operator reviews pending requests, deletes the Ahaarly account and
   its server-stored profile and session data, and sends a confirmation to the
   verified account email. The request records when review and deletion happened.
@@ -130,3 +130,29 @@ Status: Deferred for the sideload release. Required before publishing on Google 
   "There is no Ahaarly account for this Google account" and nothing is created. The
   endpoint is rate-limited per IP (`429`) and never logs tokens or bodies. The site's
   privacy page and the in-app privacy page link to this page. *(test)*
+
+### Signing in after a deletion request
+
+- GA-L6 **Pending request.** Signing in, in the app or on the web page, while a request is
+  pending returns `403` with reason `deletion_pending` and the reference. The app shows
+  **Your account deletion is under review** with the reference and the date requested,
+  and offers **Cancel request** and **Sign out**. **Cancel request** asks for
+  confirmation, withdraws the request, lifts the suspension, and signs in as usual.
+  Nothing has been deleted yet, so the account returns unchanged. *(test)*
+- GA-L7 **Deleted account.** When GA-L3 deletes an account, the server keeps a deletion
+  record: the request reference, the dates, and a SHA-256 hash of the Google `sub`, and
+  nothing else. The record expires after 90 days. If the same Google account signs in
+  while the record exists, the server does not create an account straight away: it
+  returns `409` with reason `account_deleted` and the deletion date. The app shows **We
+  no longer have an Ahaarly account for you**: the account was deleted on that date, at
+  the user's request, and any data on this phone or in their Drive is still theirs.
+  It offers **Start a new account** and **Sign out**. **Start a new account** repeats the
+  sign-in with `startNew: true`, which creates a fresh account (`isNewUser: true`,
+  empty profile) and removes the deletion record. After the record expires, the same
+  sign-in simply creates a new account, as for anyone. *(test)*
+- GA-L8 **Local data after a new account.** GA-08 binds this installation's local data to
+  an Ahaarly user ID, which changes when an account is deleted and created again. So the
+  app also stores a SHA-256 hash of the claiming Google `sub` with that binding. When a
+  new Ahaarly account signs in with the same Google `sub` hash (after GA-L7), the app
+  asks whether to keep this phone's data with the new account, then rebinds it. A
+  different Google account is still refused, as GA-08 says. *(test)*

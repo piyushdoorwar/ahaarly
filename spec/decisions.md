@@ -4,6 +4,12 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Signing in after deletion is handled explicitly (GA-L6..GA-L8).** A pending request
+  can be cancelled at sign-in. A deleted account gets "We no longer have an Ahaarly
+  account for you" and a choice to start a new one, instead of silently becoming a new
+  account. Why: a silent new account is confusing and, under GA-08, would lock the user
+  out of their own phone data. The server keeps only a hashed Google `sub` for 90 days to
+  recognise the case; the phone keeps the same hash to rebind its data.
 - **Account deletion on the web uses Google sign-in (GA-L4, GA-L5, PL-Q4).** Why: it
   proves the requester owns the account with the check the backend already has, and feeds
   the same review queue as the app. The endpoint takes the ID token once and creates no
