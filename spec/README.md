@@ -33,7 +33,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Approved (Built except ST-16..ST-20) |
 | 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Built |
 | 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (Built except MR-03 label routing, spec 28) |
-| 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync, edit mode | Approved (CF-10 and CF-13 Built) |
+| 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync, edit mode | Approved (Built except CF-14) |
 | 08 | [08-memory.md](08-memory.md) | My foods, day summaries, profile summary (partly superseded by 15) | Approved |
 | 09 | [09-backup.md](09-backup.md) | Export and import | Approved (BK-14, BK-23 Built) |
 | 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log, estimated cost | Approved (UL-01 Built) |
