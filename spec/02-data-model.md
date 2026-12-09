@@ -27,6 +27,7 @@ Refinements over the brief are marked **(new)**.
 | note | TEXT? | **(new)** Claude's assumption ("assumed 1 tsp ghee") |
 | source | TEXT | **(new)** `claude` `my_food` `manual` |
 | proposal_message_id | TEXT? | **(new)** Assistant message that proposed it |
+| edit_snapshot | TEXT? | Schema 7. Original logged entry and its version, stored on the separate chat proposal row (SK-50..SK-57). |
 | my_food_id | TEXT? | **(new)** FK my_food, if matched |
 | status | TEXT | See state machine |
 | hc_record_id | TEXT? | Health Connect record UID returned on insert |
@@ -52,6 +53,9 @@ Invariants *(test)*:
 - D-02 An entry's `id` never changes, so repeated writes upsert the same HC record.
 - D-03 Editing a `synced` entry sets `status=confirmed` and increments `hc_version`.
 - D-04 `proposed` entries never leave the device except inside a backup.
+- A reviewed chat edit updates the original logged row in place. Its proposal row becomes
+  `edited` and supplies the before and after values for the chat card and CL-08. It is excluded
+  from the food log, nutrition totals, and Health Connect writes.
 
 ## message
 
@@ -65,6 +69,7 @@ Invariants *(test)*:
 | api_content | TEXT? | **(new)** Exact assistant content blocks. User turns store their sent text, tool results, and ordered image paths, which reconstruct the same image blocks while photos are retained (CL-03, CL-09). |
 | awaiting_reply | INTEGER | True for unresolved user turns, including failed and interrupted attempts (FR-01..FR-05). |
 | reply_failure | TEXT? | Fixed reason code for an unresolved turn, added in schema 6. Null on an unresolved turn with no active attempt means interrupted. |
+| proposal_resolution | TEXT? | Schema 7. `superseded` or `target_changed` closes the proposal locally without changing the stored assistant content. |
 | created_at | INTEGER | |
 
 ## my_food
