@@ -245,11 +245,13 @@ confirmed tool result did not carry entry IDs, so the only tools it had were a n
 proposal and `delete_entry`. An edit is a change to one existing entry, reviewed like
 any other write.
 
-- SK-50 Contract change to `propose_food_entries`: each `items[]` object gains an
-  optional string `replaces_entry_id`. Absent means a new entry; present means the item
-  is the full corrected version of that logged entry. The top level gains an optional
-  boolean `replaces_open_proposal` (absent means false). Both are optional under SK-01
-  because their absence has one meaning. The SK-24 test still passes. *(test: schema)*
+- SK-50 Contract change to `propose_food_entries`: each `items[]` object gains a
+  required, nullable string `replaces_entry_id`, like the item's other fields. `null`
+  means a new entry; an ID means the item is the full corrected version of that logged
+  entry. Required so Claude decides it for every item: when it was the only optional item
+  field, Haiku left it out of corrections (SK-32). The top level gains an optional
+  boolean `replaces_open_proposal` (absent means false). The SK-24 test still passes.
+  *(test: schema)*
 - SK-51 Entry IDs reach Claude. The CL-08 tool result for a confirmed proposal adds
   `entry_id` to each item, and `get_food_log` already returns IDs. Earlier stored tool
   results stay as they are (CL-09); for those, Claude finds the ID with `get_food_log`.

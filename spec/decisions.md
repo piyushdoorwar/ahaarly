@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 `replaces_entry_id` is required and nullable (SK-50)
+
+- **Claude must state `replaces_entry_id` (an ID or `null`) on every item.** Why: with the
+  correction hint in place, the live check still got a new entry for "actually it was 3".
+  The field was the only optional one on a strict item, where every other field is
+  required and nullable, so Claude skipped it. Alternative: the app-side duplicate check,
+  kept as a fallback because it has to guess.
+
 ## 2026-12-09 Confirmed results carry a correction hint (CL-08, SK-51)
 
 - **A confirmed tool result adds `edit_hint` telling Claude to correct a saved item with
