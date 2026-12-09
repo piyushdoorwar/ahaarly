@@ -26,6 +26,7 @@ data class ChatMessage(
     val awaiting_reply: Boolean = false,
     val created_at: Long,
     @ColumnInfo(defaultValue = "''") val chat_id: String = "",
+    val reply_failure: String? = null,
 )
 
 @Entity(tableName = "conversation")
@@ -205,7 +206,11 @@ interface DayDao {
     @Query("DELETE FROM food_entry WHERE id = :id AND status = 'pending_delete'") suspend fun finishDelete(id: String)
 
     @Insert suspend fun insert(message: ChatMessage)
-    @Update suspend fun update(message: ChatMessage)
+    @Query("UPDATE message SET reply_failure = :reason WHERE id = :id AND awaiting_reply = 1")
+    suspend fun failReply(id: String, reason: String)
+
+    @Query("DELETE FROM message WHERE id = :id AND chat_id = :chat AND awaiting_reply = 1")
+    suspend fun deleteUnanswered(chat: String, id: String): Int
     @Insert suspend fun insertEntries(entries: List<FoodEntry>)
     @Insert suspend fun insertUsage(row: UsageRow)
     @Update suspend fun updateEntries(entries: List<FoodEntry>)
@@ -224,7 +229,7 @@ interface DayDao {
 }
 
 @Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
-    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 5)
+    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 6)
 abstract class AhaarlyDatabase : RoomDatabase() {
     abstract fun dayDao(): DayDao
     abstract fun drinkDao(): DrinkDao

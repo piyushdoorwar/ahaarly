@@ -10,6 +10,27 @@ import org.junit.Test
 
 class FoodSessionStoreTest {
     @Test
+    fun `FR-05 a failed message and its reason survive resuming My Foods`() {
+        val dir = Files.createTempDirectory("failed-food-session").toFile()
+        try {
+            val failed = SavedFoodTurn(1, true, "Invented label", "[]", listOf("label.jpg"),
+                id = "failed", unanswered = true, replyFailure = "auth")
+            val newer = SavedFoodTurn(2, true, "Invented oats", "[]", id = "newer")
+            val answer = SavedFoodTurn(3, false, "Oats draft", "[]", id = "reply")
+            val saved = SavedFoodSession("session", turns = listOf(failed, newer, answer))
+
+            FoodSessionStore(dir).save(saved)
+            assertEquals(saved, FoodSessionStore(dir).load())
+
+            val interrupted = failed.copy(id = null, unanswered = false, replyFailure = null)
+            FoodSessionStore(dir).save(saved.copy(turns = listOf(interrupted, answer.copy(hidden = true))))
+            assertEquals(listOf(interrupted.copy(unanswered = true)), FoodSessionStore(dir).load()?.turns)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `MF-Q11 an unfinished session is kept until it is cleared`() {
         val dir = Files.createTempDirectory("session").toFile()
         val store = FoodSessionStore(dir)

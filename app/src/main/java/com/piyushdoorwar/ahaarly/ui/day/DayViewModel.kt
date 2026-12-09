@@ -10,6 +10,7 @@ import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.claudeError
 import com.piyushdoorwar.ahaarly.claude.claudeFailure
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
+import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
@@ -82,6 +83,7 @@ data class ChatAction(
     val needsKey: Boolean = false,
     val replyText: String = "",
     val status: String? = null,
+    val turnId: String? = null,
 )
 
 interface DraftActions {
@@ -92,7 +94,7 @@ interface DraftActions {
     fun deleteCameraTarget(uri: Uri)
     fun showError(message: String)
     fun attach(draftId: String, uris: List<Uri>, camera: Boolean = false)
-    fun send(retry: Boolean = false)
+    fun send()
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -351,27 +353,39 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    override fun send(retry: Boolean) = send(retry, choice = null)
+    override fun send() = send(turnId = null, choice = null)
+
+    fun retryReply(id: String) = send(turnId = id, choice = null)
+
+    fun discardReply(id: String) {
+        val chatId = _selected.value.id
+        runAction { container.chat.discardUnanswered(chatId, id) }
+    }
 
     /** SK-44: a choice card answer is sent as a normal message with the chosen labels. */
     fun answerChoice(labels: List<String>, values: List<String>) {
         if (labels.isEmpty() || values.isEmpty()) return
-        send(retry = false, choice = ChoiceAnswer(labels.joinToString(", "), values))
+        send(turnId = null, choice = ChoiceAnswer(labels.joinToString(", "), values))
     }
 
-    private fun send(retry: Boolean, choice: ChoiceAnswer?) {
+    private fun send(turnId: String?, choice: ChoiceAnswer?) {
         val chat = _selected.value
         val draft = choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
-        if (!retry && draft.text.isBlank() && draft.photos.isEmpty()) return
+        if (turnId == null && draft.text.isBlank() && draft.photos.isEmpty()) return
         runAction(sending = true) {
+            if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply } != true) {
+                return@runAction
+            }
             val key = container.keys.useSaved()
             if (key == null) {
-                _action.value = ChatAction(error = "Add an Anthropic API key to chat.", needsKey = true)
+                if (turnId != null) dao.failReply(turnId, ReplyFailure.MISSING_KEY)
+                else _action.value = ChatAction(error = "Add an Anthropic API key to chat.", needsKey = true)
                 return@runAction
             }
             val now = ZonedDateTime.now()
-            if (!retry) {
-                container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values)
+            val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values)
+            _action.value = _action.value.copy(turnId = requestId)
+            if (turnId == null) {
                 val inputMode = when {
                     draft.photos.isNotEmpty() && draft.dictated -> "photo_and_dictation"
                     draft.photos.isNotEmpty() -> "with_photo"
@@ -384,7 +398,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val settings = container.settings.values.first()
             val error = try {
                 val text = StringBuilder()
-                container.chat.complete(chat.id, key, settings, now, onText = { chunk ->
+                container.chat.complete(chat.id, requestId, key, settings, now, onText = { chunk ->
                     _action.value = _action.value.copy(replyText = text.append(chunk).toString(), status = null)
                 }, onStatus = { status ->
                     // LT-02: name the lookup while it runs; the next reply streams fresh.
@@ -394,10 +408,11 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                container.telemetry.recordClaudeError("day_chat", e, claudeFailure(e))
-                claudeError(e)
+                val failure = claudeFailure(e)
+                container.telemetry.recordClaudeError("day_chat", e, failure)
+                failure.reason
             }
-            _action.value = ChatAction(error = error, needsKey = error == "Key rejected, check Settings")
+            if (error != null) dao.failReply(requestId, error)
             // Spec 14: titling runs on its own and never blocks or fails the chat.
             if (error == null) viewModelScope.launch {
                 try {

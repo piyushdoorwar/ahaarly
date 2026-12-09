@@ -8,6 +8,7 @@ import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
+import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.chat.RouteReason
 import com.piyushdoorwar.ahaarly.core.chat.SkillLimits
 import com.piyushdoorwar.ahaarly.core.chat.Route
@@ -58,23 +59,21 @@ class DayChatRepository(
 
     suspend fun startTurn(
         chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime, choice: List<String>? = null,
-    ) {
+    ): String {
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
+        val id = UUID.randomUUID().toString()
         val paths = photos.retain(day, staged)
         try {
             db.withTransaction {
-                val previous = dao.messages(chat).lastOrNull()
+                val previous = dao.messages(chat).lastOrNull { !it.awaiting_reply }
                 val at = now.toInstant().toEpochMilli()
                 dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
                 dao.touchConversation(chat, at)
-                check(previous?.awaiting_reply != true)
-                val results = previous?.takeIf { it.role == "assistant" }?.let {
-                    toolResults(it, dao.proposalEntries(it.id), db.drinkDao().proposal(it.id), dao.actionsForMessage(it.id), choice)
-                }.orEmpty()
+                val results = resultsFor(previous, choice)
                 val blocks = JsonArray(results + RequestPlan.userText(day, now, text))
                 dao.insert(
                     ChatMessage(
-                        id = UUID.randomUUID().toString(),
+                        id = id,
                         date = day.toString(),
                         role = "user",
                         text = text.takeIf(String::isNotBlank),
@@ -91,18 +90,32 @@ class DayChatRepository(
             throw e
         }
         staged.forEach(File::delete)
+        return id
+    }
+
+    suspend fun discardUnanswered(chat: String, id: String) = withContext(Dispatchers.IO) {
+        photos.keepRetainedPhotos {
+            val message = dao.message(id)
+            if (message != null && dao.deleteUnanswered(chat, id) == 1) {
+                message.imagePaths().forEach { photos.file(it).delete() }
+            }
+        }
     }
 
     suspend fun complete(
         chat: String,
+        turnId: String,
         key: String,
         settings: Settings,
         now: ZonedDateTime,
         onText: (String) -> Unit,
         onStatus: (String) -> Unit = {},
     ): String? {
-        val history = dao.messages(chat)
-        val waiting = history.lastOrNull()?.takeIf { it.awaiting_reply } ?: return null
+        val messages = dao.messages(chat)
+        val unresolved = messages.first { it.id == turnId && it.awaiting_reply }
+        val completed = messages.filterNot(ChatMessage::awaiting_reply)
+        val waiting = unresolved.withToolResults(resultsFor(completed.lastOrNull()))
+        val history = completed + waiting
         val day = LocalDate.parse(waiting.date)
         val sentAt = Instant.ofEpochMilli(waiting.created_at).atZone(now.zone)
         // Hidden lookup results (LT-03) are not exchanges; count only the messages I sent.
@@ -150,7 +163,7 @@ class DayChatRepository(
             if (lookup != null) {
                 if (used > Lookups.MAX_PER_MESSAGE) {
                     usages.forEach { dao.insertUsage(it) }
-                    return "Claude kept looking things up. Try again."
+                    return ReplyFailure.LOOKUP_LIMIT
                 }
                 val name = requireNotNull(lookup.field("name"))
                 val result = if (used == Lookups.MAX_PER_MESSAGE) Lookups.limitReached else {
@@ -166,8 +179,8 @@ class DayChatRepository(
                 continue
             }
             if (reply.stopReason !in setOf("end_turn", "tool_use")) {
-                outcome = TurnOutcome.EMPTY
-                break
+                usages.forEach { dao.insertUsage(it) }
+                return ReplyFailure.fromStop(reply.stopReason)
             }
             outcome = evaluate(reply, history, day, sentAt, library, settings)
             val call = calls.firstOrNull() ?: break
@@ -175,7 +188,7 @@ class DayChatRepository(
             failures++
             if (stopSent) {
                 usages.forEach { dao.insertUsage(it) }
-                return "Claude couldn't complete that request"
+                return ReplyFailure.CORRECTION_LIMIT
             }
             if (failures > SkillLimits.MAX_CORRECTIONS && route.tier == ModelTier.FAST) {
                 route = ModelRouting.chat(settings.models, newPhotos = false, escalation = true)
@@ -184,24 +197,6 @@ class DayChatRepository(
             stopSent = failures > allowed
             onStatus("Checking the details…")
             answer(reply.blocks, call, SkillLimits.errorResult(outcome.errors, stop = stopSent), error = true, text = null)
-        }
-        when (reply.stopReason) {
-            "refusal" -> {
-                db.withTransaction {
-                    usages.forEach { dao.insertUsage(it) }
-                    dao.update(waiting.copy(awaiting_reply = false))
-                }
-                return "Claude couldn't help with that message"
-            }
-            "max_tokens", "model_context_window_exceeded" -> {
-                usages.forEach { dao.insertUsage(it) }
-                return "Reply was cut off"
-            }
-            "end_turn", "tool_use" -> Unit
-            else -> {
-                usages.forEach { dao.insertUsage(it) }
-                return "Claude did not finish the reply"
-            }
         }
         val assistantId = outcome.assistantId
         val entries = outcome.entries
@@ -212,7 +207,9 @@ class DayChatRepository(
         val visibleText = replyText.joinToString("\n\n").ifBlank { null }
         db.withTransaction {
             usages.forEach { dao.insertUsage(it) }
-            dao.update(waiting.copy(awaiting_reply = false))
+            // FR-05: save the retried exchange after any newer completed replies.
+            check(dao.deleteUnanswered(chat, turnId) == 1)
+            dao.insert(waiting.copy(awaiting_reply = false, reply_failure = null))
             hidden.forEach { dao.insert(it) }
             dao.insert(
                 ChatMessage(
@@ -330,7 +327,7 @@ class DayChatRepository(
 
     /** Spec 14: Claude titles a chat after its first and third completed replies. */
     suspend fun autoTitleIfDue(chat: String, key: String, settings: Settings) {
-        val sent = dao.messages(chat).count(ChatMessage::isSentByMe)
+        val sent = dao.messages(chat).count { it.isSentByMe() && !it.awaiting_reply }
         if (sent != 1 && sent != 3) return
         if (dao.conversation(chat)?.renamed != false) return
         suggestTitle(chat, key, settings)?.let { dao.autoTitle(chat, it) }
@@ -338,7 +335,8 @@ class DayChatRepository(
 
     /** Spec 14: a title from the visible text of the chat; null when Claude gives nothing usable. */
     suspend fun suggestTitle(chat: String, key: String, settings: Settings): String? {
-        val messages = dao.messages(chat).mapNotNull { message -> message.text?.let { (message.role == "user") to it } }
+        val messages = dao.messages(chat).filterNot(ChatMessage::awaiting_reply)
+            .mapNotNull { message -> message.text?.let { (message.role == "user") to it } }
         if (messages.isEmpty()) return null
         val route = ModelRouting.title(settings.models)
         val reply = claude.title(key, route, ChatTitle.transcript(messages))
@@ -352,6 +350,11 @@ class DayChatRepository(
     }
 
     /** CL-08: the next sent user turn freezes the preceding proposal's result. */
+    private suspend fun resultsFor(previous: ChatMessage?, choice: List<String>? = null): List<JsonObject> =
+        previous?.takeIf { it.role == "assistant" }?.let {
+            toolResults(it, dao.proposalEntries(it.id), db.drinkDao().proposal(it.id), dao.actionsForMessage(it.id), choice)
+        }.orEmpty()
+
     private fun toolResults(
         previous: ChatMessage, entries: List<FoodEntry>, drinks: List<DrinkEntry>, actions: List<ChatActionRow>,
         choice: List<String>?,
@@ -513,8 +516,13 @@ private data class TurnOutcome(
     val drinks: List<DrinkEntry>,
     val action: ChatActionRow?,
     val errors: List<String>,
-) {
-    companion object {
-        val EMPTY = TurnOutcome(UUID.randomUUID().toString(), emptyList(), emptyList(), null, emptyList())
-    }
+)
+
+/** Keep the original answer to any tool still awaiting its result (in particular a tapped choice). */
+internal fun ChatMessage.withToolResults(results: List<JsonObject>): ChatMessage {
+    val blocks = Json.decodeFromString<JsonArray>(api_content).map { it.jsonObject }
+    val (original, input) = blocks.partition { it.field("type") == "tool_result" }
+    val byId = original.associateBy { it.field("tool_use_id") }
+    val prefix = results.map { byId[it.field("tool_use_id")] ?: it }
+    return copy(api_content = JsonArray(prefix + input).toString())
 }

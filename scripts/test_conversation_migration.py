@@ -21,6 +21,20 @@ def create(db, version):
 
 
 class ConversationMigrationTest(unittest.TestCase):
+    def test_fr_05_an_unanswered_turn_survives_the_schema_6_migration(self):
+        with sqlite3.connect(":memory:") as database, sqlite3.connect(":memory:") as expected:
+            create(database, 5)
+            create(expected, 6)
+            message = ("invented-turn", "2026-01-01", "user", "Invented oats",
+                       '["2026-01-01/label.jpg"]', "[]", 1, 123, "day:2026-01-01")
+            database.execute("INSERT INTO message VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", message)
+            database.executescript((ROOT / "app/src/main/assets/migration_5_6.sql").read_text())
+            self.assertEqual(database.execute("SELECT * FROM message").fetchone(), message + (None,))
+            database.execute("UPDATE message SET reply_failure = 'auth' WHERE id = ?", (message[0],))
+            self.assertEqual(database.execute("SELECT * FROM message").fetchone(), message + ("auth",))
+            self.assertEqual(database.execute("PRAGMA table_info('message')").fetchall(),
+                             expected.execute("PRAGMA table_info('message')").fetchall())
+
     def test_schema_3_preserves_data_and_starts_without_a_pending_restore(self):
         with sqlite3.connect(":memory:") as database, sqlite3.connect(":memory:") as expected:
             create(database, 2)

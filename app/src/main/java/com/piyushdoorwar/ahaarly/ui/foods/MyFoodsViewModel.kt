@@ -14,8 +14,9 @@ import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
-import com.piyushdoorwar.ahaarly.claude.claudeError
 import com.piyushdoorwar.ahaarly.claude.claudeFailure
+import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
+import com.piyushdoorwar.ahaarly.core.telemetry.ClaudeErrorReason
 import com.piyushdoorwar.ahaarly.core.chat.ChatPayload
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
@@ -53,6 +54,9 @@ data class FoodTurn(
     val photos: List<File> = emptyList(),
     /** SK-07: a rejected draft and its error result; replayed to Claude, not shown. */
     val hidden: Boolean = false,
+    val id: String = UUID.randomUUID().toString(),
+    val unanswered: Boolean = false,
+    val replyFailure: String? = null,
 )
 
 data class FoodSession(
@@ -63,7 +67,6 @@ data class FoodSession(
     val food: MyFood = MyFood(),
     val hasProposal: Boolean = false,
     val labelPhotoRequested: Boolean = false,
-    val awaiting: Boolean = false,
     val action: ChatAction = ChatAction(),
 )
 
@@ -98,7 +101,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             draft = ChatDraft(saved.draftText, saved.draftPhotos.map(photos::draftPhoto).filter(File::isFile)),
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
-                    turn.photos.map(photos::draftPhoto).filter(File::isFile), turn.hidden)
+                    turn.photos.map(photos::draftPhoto).filter(File::isFile), turn.hidden,
+                    turn.id ?: UUID.randomUUID().toString(), turn.unanswered, turn.replyFailure)
             },
         )
         _pending.value = null
@@ -115,7 +119,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val saved = SavedFoodSession(
             id = session.id, foodId = session.foodId, draftText = session.draft.text,
             draftPhotos = session.draft.photos.map(File::getName),
-            turns = session.turns.map { SavedFoodTurn(it.sentAt, it.user, it.text, it.blocks.toString(), it.photos.map(File::getName), it.hidden) },
+            turns = session.turns.map {
+                SavedFoodTurn(it.sentAt, it.user, it.text, it.blocks.toString(), it.photos.map(File::getName), it.hidden,
+                    it.id, it.unanswered, it.replyFailure)
+            },
             food = session.food, hasProposal = session.hasProposal,
         )
         viewModelScope.launch(sessionWrites) {
@@ -229,38 +236,60 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    override fun send(retry: Boolean) {
+    override fun send() = sendTurn(null)
+
+    fun retryReply(id: String) = sendTurn(id)
+
+    fun discardReply(id: String) {
+        val state = _session.value
+        if (state.action.busy) return
+        val turn = state.turns.firstOrNull { it.id == id && it.unanswered } ?: return
+        update { it.copy(turns = it.turns - turn) }
+        turn.photos.forEach(File::delete)
+    }
+
+    private fun failReply(id: String, reason: String) {
+        update { state -> state.copy(turns = state.turns.map { turn ->
+            if (turn.id == id) turn.copy(replyFailure = reason) else turn
+        }, action = ChatAction()) }
+    }
+
+    private fun sendTurn(id: String?) {
         val before = _session.value
-        if (retry != before.awaiting || (!retry && before.draft.text.isBlank() && before.draft.photos.isEmpty())) return
+        val retry = id?.let { before.turns.firstOrNull { turn -> turn.id == id && turn.unanswered } ?: return }
+        if (retry == null && before.draft.text.isBlank() && before.draft.photos.isEmpty()) return
         work(sending = true) {
             val key = container.keys.useSaved()
             if (key == null) {
-                update { it.copy(action = ChatAction(needsKey = true, error = "Add an Anthropic API key to chat.")) }
+                if (retry != null) failReply(retry.id, ReplyFailure.MISSING_KEY)
+                else update { it.copy(action = ChatAction(needsKey = true, error = "Add an Anthropic API key to chat.")) }
                 return@work
             }
-            if (!retry) {
-                val prefix = before.turns.lastOrNull()?.blocks.orEmpty().map { it.jsonObject }.filter { it.isTool(RequestPlan.MY_FOOD_TOOL) }
-                    .map { tool -> buildJsonObject {
-                        put("type", "tool_result")
-                        put("tool_use_id", requireNotNull(tool["id"]).jsonPrimitive.content)
-                        put("content", "The draft was displayed for review.")
-                    } }
-                val original = before.draft
-                val text = RequestPlan.textBlocks(
-                    "Current editable draft:\n${Json.encodeToString(before.food.copy(barcode = null))}", original.text.trim(),
-                )
-                val turn = FoodTurn(System.currentTimeMillis(), true, original.text.trim(),
-                    JsonArray(prefix + text), original.photos)
-                update { it.copy(turns = it.turns + turn, draft = ChatDraft(), awaiting = true) }
+            val completed = before.turns.filterNot(FoodTurn::unanswered)
+            val prefix = completed.lastOrNull()?.blocks.orEmpty().map { it.jsonObject }.filter { it.isTool(RequestPlan.MY_FOOD_TOOL) }
+                .map { tool -> buildJsonObject {
+                    put("type", "tool_result")
+                    put("tool_use_id", requireNotNull(tool["id"]).jsonPrimitive.content)
+                    put("content", "The draft was displayed for review.")
+                } }
+            val original = before.draft
+            val input = retry?.blocks?.filter { it.jsonObject["type"]?.jsonPrimitive?.contentOrNull != "tool_result" }
+                ?: RequestPlan.textBlocks("Current editable draft:\n${Json.encodeToString(before.food.copy(barcode = null))}", original.text.trim())
+            val requestBlocks = JsonArray(prefix + input)
+            val turn = retry?.copy(blocks = requestBlocks)
+                ?: FoodTurn(System.currentTimeMillis(), true, original.text.trim(), requestBlocks, original.photos, unanswered = true)
+            update { state ->
+                val action = state.action.copy(turnId = turn.id)
+                if (retry == null) state.copy(turns = state.turns + turn, draft = ChatDraft(), action = action)
+                else state.copy(action = action)
             }
             // MR-03: a turn that adds photos goes to the deep tier.
-            var route = ModelRouting.chat(container.settings.values.first().models,
-                newPhotos = _session.value.turns.lastOrNull { it.user && !it.hidden }?.photos?.isNotEmpty() == true)
+            var route = ModelRouting.chat(container.settings.values.first().models, newPhotos = turn.photos.isNotEmpty())
             // SK-04, SK-05, SK-07a: a rejected draft goes back to Claude with the reasons.
             var failures = 0
             var stopSent = false
+            val requested = (completed + turn).toMutableList()
             while (true) {
-                val requested = _session.value.turns
                 val first = requested.indices.reversed().asSequence().filter { requested[it].user && !requested[it].hidden }
                     .drop(12).firstOrNull() ?: 0
                 // Spec 13: photos from turns outside the window stay with the session's first request turn.
@@ -277,9 +306,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    container.telemetry.recordClaudeError("my_foods", e, claudeFailure(e))
-                    val error = claudeError(e)
-                    update { it.copy(action = ChatAction(error = error, needsKey = error == "Key rejected, check Settings")) }
+                    val failure = claudeFailure(e)
+                    container.telemetry.recordClaudeError("my_foods", e, failure)
+                    failReply(turn.id, failure.reason)
                     return@work
                 }
                 dao.insertUsage(UsageRow(created_at = System.currentTimeMillis(), purpose = "my_food", date = null,
@@ -287,7 +316,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     cache_creation_tokens = reply.cacheWrite, cache_read_tokens = reply.cacheRead,
                     stop_reason = reply.stopReason, request_id = reply.requestId, route = route.reason.key))
                 if (reply.stopReason !in setOf("end_turn", "tool_use")) {
-                    update { it.copy(action = ChatAction(error = "Claude couldn't complete that reply. Try again.")) }
+                    failReply(turn.id, ReplyFailure.fromStop(reply.stopReason))
                     return@work
                 }
                 val blocks = reply.blocks.map { it.jsonObject }
@@ -298,7 +327,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     if (problem !is IllegalArgumentException) throw problem
                     failures++
                     if (stopSent) {
-                        showError("Claude couldn't complete that request. Try again.")
+                        failReply(turn.id, ReplyFailure.CORRECTION_LIMIT)
                         return@work
                     }
                     if (failures > SkillLimits.MAX_CORRECTIONS && route.tier == ModelTier.FAST) {
@@ -313,11 +342,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         put("is_error", true)
                     }))
                     val now = System.currentTimeMillis()
-                    update { state -> state.copy(
-                        turns = state.turns + FoodTurn(now, false, "", reply.blocks, hidden = true) +
-                            FoodTurn(now, true, "", result, hidden = true),
-                        action = state.action.copy(replyText = "", status = "Checking the details…"),
-                    ) }
+                    requested += FoodTurn(now, false, "", reply.blocks, hidden = true)
+                    requested += FoodTurn(now, true, "", result, hidden = true)
+                    update { state -> state.copy(action = state.action.copy(replyText = "", status = "Checking the details…")) }
                     continue
                 }
                 val proposed = parsed?.getOrNull()
@@ -325,8 +352,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     .mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("\n\n")
                 update { state -> state.copy(
                     food = proposed?.copy(barcode = state.food.barcode) ?: state.food, hasProposal = state.hasProposal || proposed != null,
-                    turns = state.turns + FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
-                    awaiting = false, action = ChatAction(),
+                    turns = state.turns.filterNot { it.id == turn.id } +
+                        turn.copy(unanswered = false, replyFailure = null) + requested.drop(completed.size + 1) +
+                        FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
+                    action = ChatAction(),
                 ) }
                 break
             }
@@ -361,7 +390,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                if (_session.value.id == id) showError("Couldn't complete that request. Try again.")
+                if (_session.value.id == id) {
+                    val turnId = _session.value.action.turnId
+                    if (turnId == null) showError("Couldn't complete that request. Try again.")
+                    else failReply(turnId, ClaudeErrorReason.OTHER)
+                }
             } finally {
                 if (_session.value.id == id && _session.value.action.busy) update { it.copy(action = ChatAction()) }
             }

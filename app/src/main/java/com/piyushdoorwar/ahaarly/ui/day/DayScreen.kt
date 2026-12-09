@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
+import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PENDING
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PROPOSED
@@ -156,7 +157,6 @@ fun DayScreen(
         null -> conversations.find { it.id == chat.id }?.title ?: "New chat"
         else -> day.format(dateLabel)
     }
-    val awaiting = messages.lastOrNull()?.awaiting_reply == true
     val draft = drafts[chat.id] ?: ChatDraft()
     var reviewing by remember(chat.id) { mutableStateOf<String?>(null) }
     var editing by remember(chat.id) { mutableStateOf<String?>(null) }
@@ -187,7 +187,7 @@ fun DayScreen(
                 Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 9.dp),
             )
             val list = key(chat.id) { rememberLazyListState() }
-            val showStatus = action.sending || action.status != null || action.error != null || awaiting
+            val showStatus = action.sending || action.status != null || action.error != null
             val latestMessage = messages.lastOrNull()
             var seenMessageId by remember(chat.id) { mutableStateOf<String?>(null) }
             val wasAtBottom = !list.canScrollForward
@@ -255,6 +255,10 @@ fun DayScreen(
                         } else if (messageActions.isNotEmpty()) {
                             MessageMeta(message.created_at)
                         }
+                        if (message.awaiting_reply && action.turnId != message.id) {
+                            FailedReply(message.reply_failure, !action.busy, openAiSetup,
+                                onRetry = { vm.retryReply(message.id) }, onDiscard = { vm.discardReply(message.id) })
+                        }
                         if (proposal.isNotEmpty() || proposedDrinks.isNotEmpty()) ProposalCard(
                             rows = proposal, enabled = !action.busy,
                             onEdit = { editing = it.id },
@@ -291,18 +295,18 @@ fun DayScreen(
                             }
                         }
                         askedChoice(message)?.let { asked ->
-                            ChoiceCard(asked, choiceState(messages, index, asked.toolId), enabled = !action.busy && !awaiting) {
+                            ChoiceCard(asked, choiceState(messages, index, asked.toolId), enabled = !action.busy) {
                                     labels, values -> vm.answerChoice(labels, values)
                             }
                         }
                     }
                 }
                 if (showStatus) item {
-                    ChatStatus(action, awaiting, openAiSetup, onRetry = { vm.send(retry = true) })
+                    ChatStatus(action, openAiSetup)
                 }
             }
             ChatComposer(
-                draft = draft, enabled = !action.busy && !awaiting, vm = vm, draftId = chat.id,
+                draft = draft, enabled = !action.busy, vm = vm, draftId = chat.id,
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
@@ -516,7 +520,7 @@ internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: 
 }
 
 @Composable
-internal fun ChatStatus(action: ChatAction, awaiting: Boolean, openAiSetup: () -> Unit, onRetry: () -> Unit) {
+internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (action.sending && action.replyText.isNotEmpty()) {
@@ -528,12 +532,21 @@ internal fun ChatStatus(action: ChatAction, awaiting: Boolean, openAiSetup: () -
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             Text(action.status ?: "Working on your request…", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
         } else {
-            val error = action.error ?: if (awaiting) "This message is waiting for a reply." else null
-            error?.let { Text(it, color = colors.body, style = MaterialTheme.typography.bodyMedium) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (action.needsKey) TextButton(onClick = openAiSetup) { Text("Open AI setup") }
-                if (awaiting) TextButton(onClick = onRetry) { Text("Retry") }
-            }
+            action.error?.let { Text(it, color = colors.body, style = MaterialTheme.typography.bodyMedium) }
+            if (action.needsKey) TextButton(onClick = openAiSetup) { Text("Open AI setup") }
+        }
+    }
+}
+
+@Composable
+internal fun FailedReply(reason: String?, enabled: Boolean, openAiSetup: () -> Unit, onRetry: () -> Unit, onDiscard: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(ReplyFailure.message(reason), color = LocalAhaarlyColors.current.warning,
+            style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(enabled = enabled, onClick = onRetry) { Text("Retry") }
+            TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard") }
+            if (ReplyFailure.needsKey(reason)) TextButton(enabled = enabled, onClick = openAiSetup) { Text("Open Settings") }
         }
     }
 }

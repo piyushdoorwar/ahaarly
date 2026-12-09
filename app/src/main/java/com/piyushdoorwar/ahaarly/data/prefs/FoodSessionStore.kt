@@ -15,6 +15,9 @@ data class SavedFoodTurn(
     val blocks: String,
     val photos: List<String> = emptyList(),
     val hidden: Boolean = false,
+    val id: String? = null,
+    val unanswered: Boolean = false,
+    val replyFailure: String? = null,
 )
 
 /** Spec 13 (MF-Q11): an unfinished My Foods session, kept until Save or Discard. */
@@ -37,9 +40,18 @@ class FoodSessionStore(directory: File) {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun load(): SavedFoodSession? = try {
-        if (file.isFile) json.decodeFromString<SavedFoodSession>(file.readText()).takeIf { it.unfinished } else null
+        if (file.isFile) json.decodeFromString<SavedFoodSession>(file.readText()).restoreUnanswered()
+            .takeIf { it.unfinished } else null
     } catch (_: Exception) {
         null
+    }
+
+    private fun SavedFoodSession.restoreUnanswered(): SavedFoodSession {
+        // Older files could end with an unanswered user turn followed by hidden correction blocks.
+        val last = turns.indexOfLast { !it.hidden }
+        val turn = turns.getOrNull(last) ?: return this
+        if (!turn.user || turn.id != null) return this
+        return copy(turns = turns.take(last) + turn.copy(unanswered = true))
     }
 
     @Synchronized
