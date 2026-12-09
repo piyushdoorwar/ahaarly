@@ -1,6 +1,6 @@
 # 03 Health Connect
 
-Status: Approved
+Status: Built (except tests named for HC-06 and HC-20; HC-L1 is delivered by spec 17)
 
 ## Permissions
 
