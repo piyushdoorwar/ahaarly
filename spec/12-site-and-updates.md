@@ -126,10 +126,12 @@ newer versions and can update itself.
   version no higher than the APK shipped with that manifest. The API reads the active
   manifest to apply the same minimum to sign-in, account refresh, profile sync, and
   catalog requests. Without a minimum, existing clients continue as before. Android sends its
-  release version in `X-Ahaarly-Version`; older release versions and clients without
-  a header receive `426 Upgrade Required` with `error: "update_required"` and
-  `min_supported`. Local `-dev` builds send their build version and can use the API
-  for development. Sign-out, health checks, manifests, and downloads stay accessible.
+  release version in `X-Ahaarly-Version`. For older app builds that only send
+  `User-Agent: Ahaarly/<version>`, compare that version. A version below the minimum
+  or a request without a recognizable version receives `426 Upgrade Required` with
+  `error: "update_required"` and `min_supported`. The default local build
+  (`0.0.0-dev`) can use the API for development. Sign-out, health checks, manifests,
+  and downloads stay accessible.
   An installed release below the manifest minimum, or an API `426`, shows
   **Update required** with the UP-04 install flow in place of sign-in or online barcode
   lookup, and beside the locally editable profile while sync is paused. The update
