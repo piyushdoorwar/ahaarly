@@ -98,6 +98,11 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
 - BK-11 A Drive backup is the same file as a manual export (BK-02 to BK-04, BK-08), named
   `ahaarly-backup-<date>-<time>.json`, uploaded with a resumable upload and streamed from
   disk. It never contains the API key, the Tink keyset, or any Google token (BK-03).
+  It is not encrypted by the app (PL-Q13): it is private to Ahaarly in the user's own
+  `appDataFolder`, and Google encrypts it in transit and at rest. The privacy policy
+  (RL-16) and the Data safety form (PL-16) say exactly this. An optional backup
+  passphrase may come later if users ask; a lost passphrase would make a backup
+  unreadable, which is why it is not the default.
 - BK-12 With Drive connected, a WorkManager job backs up once a day when the device has an
   unmetered network and the battery is not low. It skips the upload when nothing has
   changed since the last successful backup. **Back up now** runs it immediately on any

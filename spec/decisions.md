@@ -4,6 +4,10 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Drive backups stay without app-level encryption (BK-11, PL-Q13).** Why: a key kept
+  only on the phone is lost exactly when a restore is needed, and a user passphrase that
+  is forgotten makes the backup unreadable with no recovery. The folder is private to
+  Ahaarly and Google encrypts it; this is disclosed plainly.
 - **Open beta in India with a server account cap and waitlist (M10c, PL-20..PL-23,
   GA-09..GA-11).** Why: limits sign-ups while the VM, the operator's review time and the
   starter-credit budget are unproven; the server cap works for both builds and does not
