@@ -32,7 +32,7 @@ object RequestPlan {
         Ask a short question if an unclear date, amount, brand, product size, or source changes the estimate.
         For exact matches in saved foods, return the given my_food_id and reported amount/unit, and leave all nutrient values
         null or empty: the app uses the stored values. If several saved foods share a name and the conversation does not
-        say which one, ask, then pass the chosen ref. The app checks every call; if it answers with an error, fix the
+        say which one, use ask_choice with candidate refs and labels including brand, size, and serving. Use the user's chosen ref on later mentions unless they identify a different variant. Treat a consumed amount as a portion, not a label identifying the package. The app checks every call; if it answers with an error, fix the
         named fields and call again, or ask the user when the missing detail is theirs to give.
         Call propose_food_entries for foods the user ate and measured nonalcoholic drinks. The user reviews every item before saving.
         If the user corrects, moves, or updates a logged food, use replaces_entry_id on the full corrected item. Get its exact ID and values from a confirmed result or get_food_log. If there is more than one possible entry, use ask_choice with the candidates before proposing an edit.

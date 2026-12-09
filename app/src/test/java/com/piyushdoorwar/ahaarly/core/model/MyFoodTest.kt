@@ -42,6 +42,62 @@ class MyFoodTest {
         assertEquals(ServingMeasure.VOLUME, food.missingEquivalentFor("mL"))
     }
 
+    @Test fun `SK-26 an ambiguous saved food returns refs and labels even if Claude guessed a ref`() {
+        val regular = FoodReference("regular-a", food.copy(size = "Regular"))
+        val big = FoodReference("large-001", food.copy(brand = "Example Two", size = "Large"))
+        val variants = listOf(regular, big)
+        val user = listOf(SavedFoodEvidence("I had invented custard"))
+        val problem = requireNotNull(savedFoodSelectionProblem("Invented custard", big.id, variants, user))
+        assertTrue(problem.startsWith("ambiguous; ask which saved food with ask_choice"))
+        assertTrue("regular- | Invented custard · Example · Regular | saved per 1 cup" in problem)
+        assertTrue("large-00 | Invented custard · Example Two · Large | saved per 1 cup" in problem)
+        assertTrue(savedFoodSelectionProblem("Invented custard", null, variants, user) != null)
+        assertNull(savedFoodSelectionProblem("Invented custard", null, variants,
+            user + SavedFoodEvidence("Just use a fresh estimate")))
+    }
+
+    @Test fun `SK-26 a selected variant holds and a later explicit size overrides it`() {
+        val regular = FoodReference("regular-a", food.copy(size = "Regular"))
+        val big = FoodReference("large-001", food.copy(size = "Large"))
+        val variants = listOf(regular, big)
+        val history = listOf(SavedFoodEvidence("I had invented custard"), SavedFoodEvidence("Large", listOf("large-00")))
+        val repeat = history + SavedFoodEvidence("I had another invented custard")
+        assertNull(savedFoodSelectionProblem("Invented custard", big.id, variants, repeat))
+        assertEquals("use large-00 for Invented custard · Example · Large; the user identified this saved food",
+            savedFoodSelectionProblem("Invented custard", regular.id, variants, repeat))
+        assertNull(savedFoodSelectionProblem("Invented custard", regular.id, variants,
+            history + SavedFoodEvidence("I had the regular invented custard this time")))
+        assertTrue(requireNotNull(savedFoodSelectionProblem("Invented custard", regular.id, variants,
+            history + SavedFoodEvidence("I had the other one"))).startsWith("ambiguous"))
+    }
+
+    @Test fun `SK-26 the amount consumed is not proof of a package size`() {
+        val small = FoodReference("small-001", food.copy(size = "250 mL"))
+        val large = FoodReference("large-001", food.copy(size = "500 mL"))
+        val variants = listOf(small, large)
+        assertTrue(requireNotNull(savedFoodSelectionProblem("Invented custard", small.id, variants,
+            listOf(SavedFoodEvidence("I had 250 mL invented custard")))).startsWith("ambiguous"))
+        assertNull(savedFoodSelectionProblem("Invented custard", small.id, variants,
+            listOf(SavedFoodEvidence("I had a 250ml pack of invented custard"))))
+        assertNull(savedFoodSelectionProblem("Invented custard", small.id, variants,
+            listOf(SavedFoodEvidence("I had invented custard"), SavedFoodEvidence("It was the 250 ml pack"))))
+    }
+
+    @Test fun `SK-26 remembers a relevant variant beyond the replay window`() {
+        val regular = FoodReference("regular-a", food.copy(size = "Regular"))
+        val big = FoodReference("large-001", food.copy(brand = "Example Two", size = "Large"))
+        val variants = listOf(regular, big)
+        val earlier = listOf(SavedFoodEvidence("Large", listOf("large-00")))
+        val recent = listOf(SavedFoodEvidence("I had another invented custard"))
+        assertEquals(listOf("large-00 | Invented custard · Example Two · Large | saved per 1 cup"),
+            rememberedSavedFoodContext(variants, earlier, recent))
+        assertTrue(rememberedSavedFoodContext(variants, earlier, listOf(SavedFoodEvidence("I drank tea"))).isEmpty())
+        assertTrue(rememberedSavedFoodContext(variants, earlier,
+            listOf(SavedFoodEvidence("I had the regular invented custard"))).isEmpty())
+        assertNull(savedFoodSelectionProblem("Invented custard", big.id, variants,
+            listOf(SavedFoodEvidence("I had Example Two invented custard"))))
+    }
+
     @Test fun `small libraries have a stable prefix while large libraries match aliases and brands`() {
         val matches = listOf(FoodReference("b", food), FoodReference("a", food.copy(brand = "Other")))
         assertEquals(listOf("a", "b"), MyFoodMatcher.matches(matches, "today").map { it.id })

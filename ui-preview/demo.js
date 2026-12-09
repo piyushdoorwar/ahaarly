@@ -96,6 +96,7 @@ const PreviewDemo = (() => {
       { id: 29, name: "Egg masala (dry)", amount: 100, unit: "g", kcal: 194.1, p: 10, c: 7, f: 14 },
       { id: 30, name: "High-protein cinnamon milk (flavoured skimmed)", size: "250 mL", amount: 250, unit: "mL", kcal: 163, p: 16, c: 18, f: 3 },
       { id: 31, name: "Iced latte", size: "Regular", amount: 360, unit: "mL", kcal: 115, p: 6, c: 10, f: 5 },
+      { id: 38, name: "Iced latte", size: "Large", amount: 480, unit: "mL", kcal: 155, p: 8, c: 14, f: 7 },
       { id: 32, name: "Mango lassi", size: "200 mL", amount: 1, unit: "cup", kcal: 180, p: 5, c: 31, f: 4 }
     ],
     drinks: [
@@ -238,19 +239,32 @@ const PreviewDemo = (() => {
         : "Try a bowl of dal with roti and plain curd. Adjust the portions to your appetite and goals." };
     }
     const weighed = input.match(/\b(\d+(?:\.\d+)?)\s*(kg|g|ml|l)\b/);
-    const reference = weighed && state.foods.find(food => input.includes(food.name.toLowerCase()));
+    const matchingName = state.foods.filter(food => input.includes(food.name.toLowerCase()));
+    let selectedFood;
+    if (matchingName.length > 1 && matchingName.every(food => food.name === matchingName[0].name)) {
+      const described = matchingName.filter(food => [food.brand, food.size].some(detail => detail && input.includes(detail.toLowerCase())));
+      const previous = chat.messages.findLast(message => matchingName.some(food => food.id === message.savedFoodId));
+      selectedFood = matchingName.find(food => food.id === targetId) || (described.length === 1 ? described[0]
+        : described.length === 0 && matchingName.find(food => food.id === previous?.savedFoodId));
+      if (!selectedFood) return { choice: { question: "Which saved " + matchingName[0].name.toLowerCase() + " did you have?", multi: false,
+        savedFoodRequest: text, options: matchingName.map(food => ({ label: [food.name, food.brand, food.size, portion(food)].filter(Boolean).join(" · "), value: String(food.id) })) } };
+      if (!weighed) return { savedFoodId: selectedFood.id,
+        proposal: { foods: [{ ...selectedFood, id: undefined, date, time, meal, source: "my_food" }], drinks: [] } };
+    }
+    const reference = weighed && (selectedFood || matchingName[0]);
     if (reference) {
       const unit = weighed[2];
       if (needsSavedEquivalent(reference, unit)) return {
         text: "I have " + reference.name + " saved per " + portion(reference) + ". How many " + reference.unit + " did you have?",
-        equivalentOffers: [{ id: reference.id, unit }]
+        equivalentOffers: [{ id: reference.id, unit }], savedFoodId: selectedFood?.id
       };
       const direct = savedMeasure(reference.unit)?.[0] === savedMeasure(unit)[0];
       const referenceUnits = direct ? reference.amount : reference.equivalent;
       const referenceUnit = direct ? reference.unit : reference.equivalentUnit;
       const ratio = Number(weighed[1]) * savedMeasure(unit)[1] / (referenceUnits * savedMeasure(referenceUnit)[1]);
       const food = scaleFood(reference, reference.amount * ratio, unit);
-      return { proposal: { foods: [{ ...food, id: undefined, amount: Number(weighed[1]), date, time, meal, source: "my_food" }], drinks: [] } };
+      return { savedFoodId: selectedFood?.id,
+        proposal: { foods: [{ ...food, id: undefined, amount: Number(weighed[1]), date, time, meal, source: "my_food" }], drinks: [] } };
     }
     const drinks = [];
     const mentionsDrink = /\b(water|drink|drank|coffee|tea|bottle)\b|mL\b/i.test(input);

@@ -18,7 +18,10 @@ import com.piyushdoorwar.ahaarly.core.chat.RequestedAction
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFoodMatcher
+import com.piyushdoorwar.ahaarly.core.model.SavedFoodEvidence
 import com.piyushdoorwar.ahaarly.core.model.folded
+import com.piyushdoorwar.ahaarly.core.model.rememberedSavedFoodContext
+import com.piyushdoorwar.ahaarly.core.model.savedFoodSelectionProblem
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.proposal.DrinkProposal
 import com.piyushdoorwar.ahaarly.core.proposal.EstimatedFood
@@ -116,15 +119,24 @@ class DayChatRepository(
         val messages = dao.messages(chat)
         val unresolved = messages.first { it.id == turnId && it.awaiting_reply }
         val completed = messages.filterNot(ChatMessage::awaiting_reply)
-        val waiting = unresolved.withToolResults(resultsFor(completed.lastOrNull()))
+        val current = unresolved.withToolResults(resultsFor(completed.lastOrNull()))
+        val transcript = completed + current
+        // Hidden lookup results (LT-03) are not exchanges; count only the messages I sent.
+        val first = transcript.indices.reversed().asSequence().filter { transcript[it].isSentByMe() }
+            .drop(12).firstOrNull() ?: 0
+        val library = foods.usable()
+        val savedChoices = if (first == 0) emptyList() else rememberedSavedFoodContext(library,
+            transcript.take(first).savedFoodEvidence(), transcript.drop(first).savedFoodEvidence())
+        val waiting = if (savedChoices.isEmpty()) current else {
+            val blocks = Json.decodeFromString<JsonArray>(current.api_content)
+            current.copy(api_content = JsonArray(blocks + RequestPlan.text(
+                "Saved food choices from earlier in this conversation:\n" + savedChoices.joinToString("\n"),
+            )).toString())
+        }
         val history = completed + waiting
         val day = LocalDate.parse(waiting.date)
         val sentAt = Instant.ofEpochMilli(waiting.created_at).atZone(now.zone)
-        // Hidden lookup results (LT-03) are not exchanges; count only the messages I sent.
-        val first = history.indices.reversed().asSequence().filter { history[it].isSentByMe() }
-            .drop(12).firstOrNull() ?: 0
         val plan = withContext(Dispatchers.IO) { replay(history.subList(first, history.size), settings.photoDays) }
-        val library = foods.usable()
         // LT-05, LT-06: a cached list while the library is small; past that, Claude searches.
         val savedContext = if (library.size <= MyFoodMatcher.LIMIT) {
             library.sortedBy(FoodReference::id).joinToString("\n", transform = MyFoodMatcher::contextLine)
@@ -270,7 +282,12 @@ class DayChatRepository(
         val replacing = errors.isEmpty() && proposalInputs.any(ProposalParser::replacesOpenProposal)
         val superseded = if (replacing) latestOpenProposal(history) else null
         val usedTargets = mutableSetOf<String>()
+        val savedFoodEvidence by lazy { history.savedFoodEvidence() }
         val resolved = items.mapIndexed { index, item ->
+            if (item.replacesEntryId == null || item.myFoodId != null) {
+                val problem = savedFoodSelectionProblem(item.name, item.myFoodId, library, savedFoodEvidence)
+                if (problem != null) return@mapIndexed null to "items[$index].my_food_id: $problem"
+            }
             if (item.replacesEntryId == null) item.toEntry(index, assistantId, day, sentAt, library, onMissingEquivalent)
             else resolveEdit(item, index, assistantId, day, sentAt, library, history, usedTargets, onMissingEquivalent)
         }
@@ -599,6 +616,15 @@ fun ChatMessage.isSentByMe(): Boolean = role == "user" && (text != null || image
 fun ChatMessage.imagePaths(): List<String> = image_paths?.let { Json.decodeFromString<List<String>>(it) }.orEmpty()
 
 private fun JsonObject.field(key: String): String? = get(key)?.jsonPrimitive?.contentOrNull
+
+private fun List<ChatMessage>.savedFoodEvidence(): List<SavedFoodEvidence> = filter(ChatMessage::isSentByMe).map { message ->
+    val selected = if ("selected" !in message.api_content) emptyList() else {
+        Json.decodeFromString<JsonArray>(message.api_content).flatMap { block ->
+            block.jsonObject.field("content")?.let(ChoiceQuestion::selected).orEmpty()
+        }
+    }
+    SavedFoodEvidence(message.text.orEmpty(), selected)
+}
 internal fun JsonObject.isTool(name: String): Boolean = field("type") == "tool_use" && field("name") == name
 private fun JsonObject.isProposal(): Boolean = isTool(RequestPlan.PROPOSAL_TOOL)
 private const val PROPOSAL_CONTEXT = "App proposal status: "

@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Approved (SK-25 Built, SK-26 ambiguous saved-food validation to build)
+Status: Built
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -119,7 +119,9 @@ section, validator, and tests.
   messages. When several saved foods share a name and the conversation does not identify
   one, the call is rejected with each candidate's ID, brand, size, and serving, and
   Claude asks which one. The user's answer lets Claude send the chosen ID. A choice made
-  once in a conversation holds for later mentions in it. *(test)*
+  once in a conversation holds for later mentions in it, including after the answer leaves
+  the chat history sent to Claude. An explicit choice of a different brand or size takes
+  precedence. A quantity the user ate is not enough to identify a package size. *(test)*
 
 ## SK-B Log drink
 

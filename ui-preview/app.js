@@ -684,7 +684,8 @@ function reply(chat, message) {
       message.failure = "network";
       return;
     }
-    const result = responseTo(message.correction || message.text, message.photos || (message.photo ? [message.photo] : []), chat, state, message.targetId);
+    const result = responseTo(message.savedFoodRequest || message.correction || message.text,
+      message.photos || (message.photo ? [message.photo] : []), chat, state, message.targetId);
     if (result.supersedes) {
       result.supersedes.proposal.resolution = "superseded";
       delete result.supersedes;
@@ -748,6 +749,7 @@ function send(answer) {
   ui.error = "";
   const message = { role: "user", text, photos, date: V.today, unanswered: true };
   if (answer?.choice.correction) Object.assign(message, { correction: answer.choice.correction, targetId: Number(answer.values[0]) });
+  if (answer?.choice.savedFoodRequest) Object.assign(message, { savedFoodRequest: answer.choice.savedFoodRequest, targetId: Number(answer.values[0]) });
   if (!answer) {
     ui.composer = "";
     ui.photos = [];
