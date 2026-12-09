@@ -96,6 +96,23 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   original account. Reinstalling or clearing app storage starts with a new local
   library. An explicitly selected manual backup can be restored as before. *(test)*
 
+## Account cap and waitlist
+
+- GA-09 The server admits at most `Accounts:Cap` active accounts (configuration on the VM,
+  starting at 500, raised by the operator as capacity allows). An account is active once
+  admitted; disabled or deleted accounts do not count. Existing accounts are never
+  affected by the cap. *(test)*
+- GA-10 A first sign-in while the cap is full creates the `users` row in a `waitlisted`
+  state with its place in line, and returns `403` with reason `waitlisted` and that
+  place. No session is created. The app shows **Ahaarly is full right now**: the place in
+  line, that the app checks again each time it is opened, and **Check again** and **Sign
+  out**. Local features that need no account stay closed until admitted (GA-05). *(test)*
+- GA-11 When the cap is raised, waitlisted accounts are admitted in order of sign-up, up
+  to the new cap. The next sign-in or **Check again** then signs in as usual, with
+  `isNewUser: true`. `/admin` shows the cap, active accounts and waitlist length, and the
+  operator can admit the next N by hand. There are no push notifications or emails for
+  this yet (spec 00 out of scope). *(test)*
+
 ## Account deletion request, before Google Play
 
 Status: Deferred for the sideload release. Required before publishing on Google Play.

@@ -13,7 +13,7 @@ and are listed here.
 
 | Question | Where it landed |
 |---|---|
-| PL-Q1 Public app, Play in scope | [00 Product](00-product.md): P-18, milestones M8 to M11, credits in M10b |
+| PL-Q1 Public app, Play in scope | [00 Product](00-product.md): P-18, milestones M8 to M11, credits in M10b, open beta M10c |
 | PL-Q2 First run without an API key | [04 Settings](04-settings.md) ST-16..ST-20; [14 Logging without AI](14-chat-interaction.md#logging-without-ai) QE-01..QE-07 |
 | PL-Q4 Web link for account deletion | [19 Google sign-in](19-google-auth.md) GA-L4, GA-L5; the URL goes in Play Console's data deletion field |
 | PL-Q5 Terms, health disclaimer, minimum age 18 | [12 Site](12-site-and-updates.md) SU-02 terms page; [07 Confirmation](07-confirmation.md) CF-14; [19 Google sign-in](19-google-auth.md) GA-05; [04 Settings](04-settings.md) ST-16; Play content settings and target audience 18+ |
@@ -34,8 +34,8 @@ and are listed here.
   review. They also mention quick entries ("250 ml water") that work without the key.
 - PL-04 After each review round the key is revoked and a new one created for the next
   submission. The date of each rotation is logged in `decisions.md`, never the key.
-- PL-05 The review key covers the internal and closed-test reviews. From the production
-  release (M11), which ships with credits (M10b), starter credits (HA-06) replace it and
+- PL-05 The review key covers the internal and closed-test reviews. From the open beta
+  (M10c), which ships with credits (M10b), starter credits (HA-06) replace it and
   PL-02..PL-04 retire. There is no demo mode with canned AI replies. Why: reviewers should see what users
   get, and a fake mode is extra code to maintain.
 
@@ -154,3 +154,19 @@ Re-read each Play Console form when filling it in; the questions change.
 - PL-19 **Health declarations:** the Health Connect permissions declaration (HX-04,
   PL-Q7) and Play's health apps declaration, stating that Ahaarly is a nutrition log, not
   a medical device, and gives no diagnosis or treatment.
+
+## Open beta (M10c)
+
+- PL-20 After the closed test, Ahaarly goes to Play's **open testing** track before
+  production: anyone in India can join from the store listing, Play marks it as early
+  access, and feedback reaches the developer privately instead of as public ratings.
+  Check when setting it up whether the closed-test requirement for new personal accounts
+  must be met first, and the smallest tester cap Play allows.
+- PL-21 Availability is India only, in both open testing and production, until another
+  market is chosen (spec 00).
+- PL-22 Open testing has a maximum number of testers, set at or above the server's
+  account cap (GA-09), so the server cap is what actually limits sign-ups and the waitlist
+  (GA-10) handles the rest. Raising either is a manual operator decision.
+- PL-23 Promotion to production (M11) happens when the load test (PB-11), alerts, review
+  time for catalog drafts and reports, and the starter-credit budget all show room for
+  more users. The account cap stays in place after production.

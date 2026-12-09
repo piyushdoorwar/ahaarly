@@ -1,7 +1,7 @@
 # 24 Hosted AI and credits
 
 Status: Draft. Scheduled as milestone M10b: built and tested during the Play closed test
-(M10) and live at the production launch (M11, [00 Product](00-product.md)). The design
+(M10) and on sale from the open beta (M10c, [00 Product](00-product.md)). The design
 below is agreed; prices and billing rules (HA-Q1..HA-Q5) are settled from closed-test
 usage data (OB-L2) before release.
 
@@ -33,8 +33,8 @@ Credits only feel worth buying if they last, so cost control comes before pricin
   Users pay with whatever methods Google Play offers them (in India, for example UPI,
   cards and Play balance); Ahaarly never handles payment details. Set up the Play Console
   payments (merchant) profile early in M10, since its verification can take days, and
-  test purchases with license testers on the internal and closed tracks. Production
-  (M11) launches with credits on sale.
+  test purchases with license testers on the internal and closed tracks. The open beta
+  (M10c) starts with credits on sale.
 - HA-04 **Credits are shown per action, not per token.** The app shows estimated costs such
   as "typed meal: 1 credit", "photo log: 3 credits", with the balance always visible in
   AI setup and before a photo is sent when the balance is low. The API still meters actual
@@ -45,7 +45,10 @@ Credits only feel worth buying if they last, so cost control comes before pricin
   measured cost to cover about a week of typical use. One grant per Google account and
   per device (a device check through the Play Integrity API; check its current terms when
   building). Starter credits let new users try the AI before paying, and let Play
-  reviewers test it without a key: once credits are live at production (M11), PL-02's review key is retired.
+  reviewers test it without a key: once credits are on sale in the open beta (M10c), PL-02's review key is retired.
+  A daily budget for starter grants (configuration, starting from measured cost) caps
+  what free credits can cost; when it is used up, new accounts get their starter credits
+  the next day and are told so.
 - HA-07 **Play build only at first.** Play Billing works only in the `play` flavor
   (UP-09). The `site` build keeps bring-your-own-key and quick entries; another payment
   provider for the site is a later decision.

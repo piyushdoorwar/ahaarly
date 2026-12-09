@@ -4,6 +4,11 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Open beta in India with a server account cap and waitlist (M10c, PL-20..PL-23,
+  GA-09..GA-11).** Why: limits sign-ups while the VM, the operator's review time and the
+  starter-credit budget are unproven; the server cap works for both builds and does not
+  depend on Play settings, and a waitlist keeps people who arrive while full. Credits go
+  on sale with the open beta, so the review key retires there.
 - **Per-account limits, a load test and alerts before production (PB-10..PB-12, PL-Q11).**
   Why: with credits, every AI request from a credit user crosses one Lightsail VM, and
   the proxy mostly holds open streams, so concurrency, not CPU, sets capacity. Limits

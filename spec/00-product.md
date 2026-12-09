@@ -12,7 +12,7 @@ reviews every figure, and Confirm writes `NutritionRecord`s (and optional
 `HydrationRecord`s). Nothing reaches Health Connect without that review (CF-11).
 
 Claude is called directly from the phone with the user's own Anthropic API key. From
-the Play production launch (M11), Play users can instead buy credits, and their requests go through a thin
+the open beta (M10c), Play users can instead buy credits, and their requests go through a thin
 Ahaarly proxy ([24](24-hosted-ai-credits.md)).
 
 Users sign in with a verified Google account ([spec 19](19-google-auth.md)). A small
@@ -49,7 +49,7 @@ same code; the Play build drops the in-app updater (UP-09).
 | P-16 | First-party backend, VM, DB, and Android usage/crash observability via Cloudflare and Grafana | 21 |
 | P-17 | Shared catalog of packaged products from label photos, seeding, and admin review | 27 |
 | P-18 | Publishing on Google Play: Play build, store listing and policy forms, account deletion, closed test, production | 11 RL-14..RL-17, 12 UP-09, 19 GA-L1..GA-L3, new 23 |
-| P-19 | Hosted AI credits through Google Play Billing, next to bring-your-own-key (milestone M10b, live at the production launch) | 24 |
+| P-19 | Hosted AI credits through Google Play Billing, next to bring-your-own-key (built in M10b, on sale from the open beta, M10c) | 24 |
 
 ## Out of scope
 
@@ -89,7 +89,8 @@ passing.
 | M9 | Play internal test | CI uploads the `play` AAB to the internal track; the store listing, Data safety, content rating and Health Connect declaration are submitted |
 | M10 | Play closed test | At least 12 testers opted in for 14 consecutive days (the Play rule for new personal developer accounts; check the current wording before starting); crashes and ANRs from the test are fixed |
 | M10b | Hosted AI credits, built during the closed test | Spec 24 Approved with prices from closed-test usage; the Play payments profile is set up; on the closed track, a license tester with no API key buys a credit pack, logs a meal through the proxy, and sees the balance drop; starter credits are granted once per account and device |
-| M11 | Play production, with credits | Production access granted and the first production release live with credits and starter credits (M10b); the review key is retired; the site keeps serving the APK build with bring-your-own-key |
+| M10c | Open beta in India | Open testing on Play, available in India only, with a tester cap; the server account cap and waitlist (GA-09..GA-11) live; credits and starter credits on sale (M10b) with the starter budget cap (HA-06); the load test (PB-11) and alerts (PB-12) done; the review key retired |
+| M11 | Play production | Moved to production once the open beta shows the VM, review time and budget can take more users; the account cap stays as a safety valve; the site keeps serving the APK build with bring-your-own-key |
 
 ## Risks
 
