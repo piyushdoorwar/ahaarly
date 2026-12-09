@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 Report proposal resolution after a pending result was sent (CL-08, SK-57, SK-58)
+
+- A correction may supersede a proposal after the correction request already sent its
+  `pending` tool result. Report the later `discarded` status and original tool-use ID as
+  app context on the next user turn. This preserves the original request and avoids a
+  second tool result for a call that has already received one.
+
 ## 2026-12-09 Dashboard never flashes Connect while it is still checking (DH-07a, DH-07b)
 
 - **"Not checked yet" is a separate state from "not connected", and the check starts at

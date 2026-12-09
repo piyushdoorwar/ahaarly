@@ -272,7 +272,8 @@ any other write.
   `discarded` with `"reason": "target_changed"`.
 - SK-58 With `replaces_open_proposal: true`, the most recent unsaved proposal card in the
   conversation turns read-only with **Replaced by the proposal below**, and its CL-08
-  result is `discarded` with `"reason": "superseded"`. With no unsaved card the flag is
+  result is `discarded` with `"reason": "superseded"`, reported as a status update when
+  its `pending` result has already been sent (CL-08). With no unsaved card the flag is
   rejected (`replaces_open_proposal: no open proposal`). *(test)*
 
 ## Strict-schema budget

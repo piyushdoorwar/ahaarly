@@ -127,7 +127,9 @@ phone. No proxy.
   Claude what I actually logged, including my edits. Each confirmed item carries its
   `entry_id` so later corrections can target it (SK-51). Only a confirmed result includes
   item values (D-04). Review, Save, and Discard work
-  locally. Once sent, the tool result stays fixed in the recorded user turn.
+  locally. Once sent, the tool result stays fixed in the recorded user turn. If a sent
+  `pending` result later becomes `discarded` under SK-57 or SK-58, append the terminal status
+  with its original tool-use ID as app context on the next user turn.
   A `discarded` result carries `"reason": "user_discarded"` (SK-08). A call the app
   rejects is answered in the same turn with an `is_error` result instead (SK-04, SK-05).
 - CL-09 Assistant content blocks (including thinking blocks) are stored verbatim in
