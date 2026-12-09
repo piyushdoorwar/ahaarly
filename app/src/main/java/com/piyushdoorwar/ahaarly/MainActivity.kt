@@ -57,6 +57,7 @@ import com.piyushdoorwar.ahaarly.ui.settings.UsageScreen
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyTheme
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
+import com.piyushdoorwar.ahaarly.ui.update.UpdateRequiredNotice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -95,6 +96,7 @@ class MainActivity : ComponentActivity() {
                     return@AhaarlyTheme
                 }
                 val authState by auth.state.collectAsStateWithLifecycle()
+                val updateRequired by updates.required.collectAsStateWithLifecycle()
                 when (val gate = authState) {
                     AuthGateState.Loading -> {
                         Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
@@ -106,6 +108,9 @@ class MainActivity : ComponentActivity() {
                             error = gate.error,
                             onContinueWithGoogle = { auth.signInWithGoogle(this@MainActivity) },
                             onOpenPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
+                            updateRequired = updateRequired?.let { requirement ->
+                                { UpdateRequiredNotice(updates, requirement, "Install a newer version to sign in to Ahaarly.") }
+                            },
                         )
                         return@AhaarlyTheme
                     }
@@ -208,7 +213,7 @@ class MainActivity : ComponentActivity() {
                         LaunchedEffect(Unit) {
                             (application as AhaarlyApp).container.telemetry.setActiveScreen("my_foods")
                         }
-                        MyFoodsScreen(foods, { nav.popBackStack() }, auth::rejectSession,
+                        MyFoodsScreen(foods, updates, { nav.popBackStack() }, auth::rejectSession,
                             openChat = { ref, seed, labelPhoto ->
                                 foods.start(ref, seed, labelPhoto)
                                 nav.navigate("food_editor_chat")
@@ -241,10 +246,15 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("usage") { UsageScreen(settings) { nav.popBackStack() } }
                     composable("profile") {
-                        ProfileScreen(settings, signedIn.account.email, onBack = { nav.popBackStack() }, onSaved = {
-                            auth.syncLocalProfile()
-                            nav.popBackStack()
-                        })
+                        ProfileScreen(settings, signedIn.account.email, onBack = { nav.popBackStack() },
+                            updateNotice = updateRequired?.let { requirement ->
+                                { UpdateRequiredNotice(updates, requirement, "Profile changes stay on this phone until you update and sync resumes.") }
+                            },
+                            onSaved = {
+                                auth.syncLocalProfile()
+                                nav.popBackStack()
+                            },
+                        )
                     }
                     composable("backup") {
                         val chatAction by day.action.collectAsStateWithLifecycle()

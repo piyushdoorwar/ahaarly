@@ -55,10 +55,11 @@ import com.piyushdoorwar.ahaarly.ui.day.PhotoThumbnail
 import com.piyushdoorwar.ahaarly.ui.day.PhotoViewer
 import com.piyushdoorwar.ahaarly.ui.day.readableMarkdown
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 
 @Composable
 fun MyFoodsScreen(
-    vm: MyFoodsViewModel, onBack: () -> Unit, onUnauthorized: (Int, String) -> Unit,
+    vm: MyFoodsViewModel, updates: UpdateViewModel, onBack: () -> Unit, onUnauthorized: (Int, String) -> Unit,
     openChat: (FoodReference?, MyFood?, Boolean) -> Unit,
     resumeChat: () -> Unit = {},
 ) {
@@ -140,6 +141,7 @@ fun MyFoodsScreen(
         }
     }
     if (barcodeOpen) BarcodeLookup(
+        updates = updates,
         onDismiss = { barcodeOpen = false; recheck = null },
         onMatch = { result ->
             barcodeOpen = false

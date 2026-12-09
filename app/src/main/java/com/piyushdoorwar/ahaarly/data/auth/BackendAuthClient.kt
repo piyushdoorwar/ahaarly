@@ -8,6 +8,8 @@ import com.piyushdoorwar.ahaarly.core.auth.RemoteUserSummary
 import com.piyushdoorwar.ahaarly.core.auth.UpdateProfilePayload
 import com.piyushdoorwar.ahaarly.core.barcode.BarcodeProduct
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
+import com.piyushdoorwar.ahaarly.core.update.AppVersion
+import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -15,10 +17,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** GA-05, GA-06: HTTPS client for Ahaarly auth and profile APIs. Never logs tokens or bodies. */
 class BackendAuthClient(
-    private val userAgent: String,
+    private val version: String?,
+    private val versionGate: BackendVersionGate,
     private val baseUrl: String = AuthConfig.BASE_URL,
 ) {
     class AuthHttpException(val statusCode: Int, val errorCode: String?) :
@@ -64,7 +70,7 @@ class BackendAuthClient(
     suspend fun logout(sessionToken: String) = withContext(Dispatchers.IO) {
         request(
             method = "POST",
-            path = "/api/v1/auth/logout",
+            path = LOGOUT_PATH,
             bearerToken = sessionToken,
             jsonBody = null,
         )
@@ -76,6 +82,9 @@ class BackendAuthClient(
         bearerToken: String?,
         jsonBody: String?,
     ): String {
+        if (path != LOGOUT_PATH && versionGate.currentRequirement() != null) {
+            throw AuthHttpException(UPDATE_REQUIRED, "update_required")
+        }
         val fullUrl = baseUrl.trimEnd('/') + path
         if (!AuthUrls.isAllowedApiUrl(fullUrl)) throw IOException("Blocked API host")
 
@@ -84,7 +93,8 @@ class BackendAuthClient(
             instanceFollowRedirects = false
             connectTimeout = 15_000
             readTimeout = 20_000
-            setRequestProperty("User-Agent", userAgent)
+            setRequestProperty("User-Agent", "Ahaarly/${version ?: "unknown"}")
+            if (version != null) setRequestProperty("X-Ahaarly-Version", version)
             setRequestProperty("Accept", "application/json")
             if (bearerToken != null) {
                 setRequestProperty("Authorization", "Bearer $bearerToken")
@@ -99,6 +109,14 @@ class BackendAuthClient(
                 conn.outputStream.use { it.write(jsonBody.encodeToByteArray()) }
             }
             val code = conn.responseCode
+            if (code == UPDATE_REQUIRED) {
+                val minimum = runCatching {
+                    val body = conn.errorStream?.use { it.readBoundedString() } ?: return@runCatching null
+                    AppVersion.parse(Json.parseToJsonElement(body).jsonObject["min_supported"]?.jsonPrimitive?.content)
+                }.getOrNull()
+                versionGate.rejected(minimum)
+                throw AuthHttpException(code, "update_required")
+            }
             if (code in 200..299) {
                 if (code == HttpURLConnection.HTTP_NO_CONTENT) return ""
                 return conn.inputStream.use { it.readBoundedString() }
@@ -122,7 +140,9 @@ class BackendAuthClient(
         return out.toByteArray().decodeToString()
     }
 
-    private companion object {
-        const val MAX_RESPONSE_BYTES = 64 * 1024
+    companion object {
+        const val UPDATE_REQUIRED = 426
+        private const val LOGOUT_PATH = "/api/v1/auth/logout"
+        private const val MAX_RESPONSE_BYTES = 64 * 1024
     }
 }

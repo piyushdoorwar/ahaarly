@@ -15,6 +15,7 @@ import com.piyushdoorwar.ahaarly.data.db.backupRestoreMigration
 import com.piyushdoorwar.ahaarly.data.db.DayChatRepository
 import com.piyushdoorwar.ahaarly.data.db.EntrySyncRepository
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
+import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
 import com.piyushdoorwar.ahaarly.data.secure.ApiKeyStore
@@ -38,9 +39,9 @@ class AppContainer(app: Application) {
     val photos = PhotoStore(app)
     val keys = ApiKeyStore(app)
     val sessions = SessionStore(app)
-    val authClient = BackendAuthClient(
-        userAgent = "Ahaarly/${runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "dev"}",
-    )
+    val versionName = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull()
+    val backendVersion = BackendVersionGate(versionName)
+    val authClient = BackendAuthClient(versionName, backendVersion)
     val settings = SettingsStore(app)
     val telemetry = AppTelemetry(app, settings)
     val claude = ClaudeService(app)

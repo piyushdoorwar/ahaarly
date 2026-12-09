@@ -55,7 +55,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ProfileScreen(vm: SettingsViewModel, email: String, onBack: () -> Unit, onSaved: () -> Unit = onBack) {
+fun ProfileScreen(
+    vm: SettingsViewModel, email: String, onBack: () -> Unit,
+    updateNotice: (@Composable () -> Unit)? = null, onSaved: () -> Unit = onBack,
+) {
     val preferences by vm.settings.collectAsStateWithLifecycle()
     val action by vm.profileAction.collectAsStateWithLifecycle()
     val settings = preferences ?: return
@@ -86,6 +89,7 @@ fun ProfileScreen(vm: SettingsViewModel, email: String, onBack: () -> Unit, onSa
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
 
     SettingsPage("Profile", onBack) {
+        if (updateNotice != null) item { updateNotice() }
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {

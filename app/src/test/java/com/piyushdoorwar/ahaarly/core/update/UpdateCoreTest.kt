@@ -10,6 +10,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpdateCoreTest {
+    @Test fun `UP-10 a manifest minimum blocks only releases below it`() {
+        val release = LatestRelease.parse(manifest().dropLast(1) + ""","min_supported":"0.0.2"}""")!!
+        val old = BackendVersionGate("0.0.1")
+        old.readManifest(release.minimumVersion)
+        assertEquals(UpdateRequirement(AppVersion(0, 0, 2)), old.currentRequirement())
+        assertFalse(old.currentRequirement()!!.accepts(AppVersion(0, 0, 1)))
+        assertTrue(old.currentRequirement()!!.accepts(release.appVersion))
+        for (version in listOf("0.0.2", "0.0.10", "0.0.0-dev")) {
+            val gate = BackendVersionGate(version)
+            gate.readManifest(release.minimumVersion)
+            assertNull(gate.currentRequirement())
+        }
+    }
+
+    @Test fun `UP-10 a live 426 overrides a stale manifest`() {
+        val gate = BackendVersionGate("0.0.1")
+        gate.rejected(AppVersion(0, 2, 10))
+        gate.readManifest(AppVersion(0, 0, 1))
+        assertFalse(gate.currentRequirement()!!.accepts(AppVersion(0, 2, 9)))
+        assertTrue(gate.currentRequirement()!!.accepts(AppVersion(0, 2, 10)))
+
+        val unknown = BackendVersionGate("0.0.1")
+        unknown.rejected(null)
+        assertEquals(UpdateRequirement(null), unknown.currentRequirement())
+    }
+
     private val sha = "a".repeat(64)
     private fun manifest(
         version: String = "0.0.2",

@@ -314,6 +314,7 @@ fun DayScreen(
         }
     }
     if (barcodeOpen) BarcodeLookup(
+        updates = updates,
         onDismiss = { barcodeOpen = false },
         onMatch = { barcodeOpen = false; barcodeMatch = it },
         onCamera = { _ -> barcodeOpen = false; labelPhoto = true },

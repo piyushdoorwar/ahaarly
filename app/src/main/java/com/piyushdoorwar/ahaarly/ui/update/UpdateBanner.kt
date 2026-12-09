@@ -15,8 +15,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.core.update.UpdateRequirement
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 /** UP-03: quiet banner, bordered card, no shadow (DESIGN.md). */
@@ -24,9 +28,10 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 fun UpdateBanner(
     state: UpdateUiState,
     onUpdate: () -> Unit,
-    onLater: () -> Unit,
+    onLater: (() -> Unit)?,
     onOpenPermission: () -> Unit,
     modifier: Modifier = Modifier,
+    requiredFor: String? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     AnimatedVisibility(visible = state !is UpdateUiState.Hidden, modifier = modifier) {
@@ -45,7 +50,9 @@ fun UpdateBanner(
                     is UpdateUiState.Failed -> state.release.version
                     UpdateUiState.Hidden -> ""
                 }
-                Text("Ahaarly $version is available", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                val title = if (requiredFor == null) "Ahaarly $version is available" else "Update required"
+                Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                requiredFor?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.muted) }
                 when (state) {
                     is UpdateUiState.NeedsPermission -> Text(
                         "To update itself, Ahaarly needs permission to install apps. Allow it, then come back.",
@@ -77,9 +84,34 @@ fun UpdateBanner(
                             else ->
                                 Button(onClick = onUpdate, colors = primary, shape = MaterialTheme.shapes.medium) { Text("Update") }
                         }
-                        TextButton(onClick = onLater) { Text("Later", color = colors.accent) }
+                        if (onLater != null) TextButton(onClick = onLater) { Text("Later", color = colors.accent) }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** UP-10: required updates use the same installer regardless of where they are discovered. */
+@Composable
+fun UpdateRequiredNotice(updates: UpdateViewModel, requirement: UpdateRequirement, detail: String) {
+    val context = LocalContext.current
+    val state by updates.state.collectAsStateWithLifecycle()
+    val about by updates.about.collectAsStateWithLifecycle()
+    if (state.release?.let { requirement.accepts(it.appVersion) } == true) {
+        UpdateBanner(state, updates::update, onLater = null,
+            onOpenPermission = { context.startActivity(updates.permissionSettingsIntent()) }, requiredFor = detail)
+    } else {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Update required", style = MaterialTheme.typography.titleMedium)
+            Text(detail, style = MaterialTheme.typography.bodyMedium)
+            if (about.checking) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else {
+                if (about.status.startsWith("Couldn't check") || about.status.startsWith("Update required")) {
+                    Text(about.status, style = MaterialTheme.typography.bodyMedium)
+                }
+                TextButton(onClick = updates::checkManually) { Text("Check for updates") }
             }
         }
     }

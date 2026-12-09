@@ -34,6 +34,7 @@ fun SignInScreen(
     error: String?,
     onContinueWithGoogle: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    updateRequired: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     Box(
@@ -50,58 +51,62 @@ fun SignInScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             AppMark(size = 64.dp, filled = true)
-            Text(
-                text = "Sign in to Ahaarly",
-                style = MaterialTheme.typography.headlineSmall,
-                color = colors.ink,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = "Continue with a verified Google account to use Ahaarly. Your food log, daily chats, and photos stay on this phone.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.muted,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(4.dp))
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = colors.surface,
-                border = BorderStroke(1.dp, colors.border),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+            if (updateRequired != null) {
+                updateRequired()
+            } else {
+                Text(
+                    text = "Sign in to Ahaarly",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = colors.ink,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "Continue with a verified Google account to use Ahaarly. Your food log, daily chats, and photos stay on this phone.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.muted,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(4.dp))
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.border),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    PrimaryButton(
-                        onClick = onContinueWithGoogle,
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        PrimaryButton(
+                            onClick = onContinueWithGoogle,
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            if (busy) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = colors.muted,
-                                )
-                                Text("Signing in...")
-                            } else {
-                                Text("Continue with Google")
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                if (busy) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = colors.muted,
+                                    )
+                                    Text("Signing in...")
+                                } else {
+                                    Text("Continue with Google")
+                                }
                             }
                         }
-                    }
-                    if (error != null) {
-                        Text(
-                            text = error,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.warning,
-                            textAlign = TextAlign.Center,
-                        )
+                        if (error != null) {
+                            Text(
+                                text = error,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.warning,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
             }

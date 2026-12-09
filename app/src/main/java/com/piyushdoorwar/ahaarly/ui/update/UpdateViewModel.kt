@@ -43,16 +43,20 @@ data class UpdateAbout(
 
 /** UP-01..UP-07: daily check, banner state, download, verify, install. */
 class UpdateViewModel(app: Application) : AndroidViewModel(app) {
-    private val telemetry = (app as AhaarlyApp).container.telemetry
-    private val installed: String? = runCatching {
-        app.packageManager.getPackageInfo(app.packageName, 0).versionName
-    }.getOrNull()
+    private val container = (app as AhaarlyApp).container
+    private val telemetry = container.telemetry
+    private val installed = container.versionName
+    private val backendVersion = container.backendVersion
+    val required = backendVersion.required.stateIn(viewModelScope, SharingStarted.Eagerly, backendVersion.currentRequirement())
     private val client = UpdateClient(userAgent = "Ahaarly/${installed ?: "unknown"}")
     private val store = UpdateStore(app)
     private val installer = ApkInstaller(app)
 
     private val _state = MutableStateFlow<UpdateUiState>(UpdateUiState.Hidden)
-    val state: StateFlow<UpdateUiState> = _state.asStateFlow()
+    val state: StateFlow<UpdateUiState> = combine(_state, required) { update, requirement ->
+        if (update.release?.let { requirement?.accepts(it.appVersion) == false } == true) UpdateUiState.Hidden
+        else update
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, UpdateUiState.Hidden)
     private val dismissed = MutableStateFlow<AppVersion?>(null)
     val banner = combine(state, dismissed) { update, version ->
         if (version != null && update.release?.appVersion == version) UpdateUiState.Hidden else update
@@ -103,9 +107,13 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 val current = installed?.let(AppVersion::parse)
-                val isNewer = release != null && UpdatePolicy.isInstallable(installed, release.appVersion)
+                backendVersion.readManifest(release?.minimumVersion)
+                val requirement = backendVersion.currentRequirement()
+                val isNewer = release != null && UpdatePolicy.isInstallable(installed, release.appVersion) &&
+                    requirement?.accepts(release.appVersion) != false
                 val status = when {
                     failure && manual -> "Couldn't check for updates. Try again."
+                    requirement != null && !isNewer -> "Update required. A compatible download is unavailable."
                     release == null -> "No update checked yet"
                     current == null -> "Latest published version is ${release.version}"
                     isNewer -> "Ahaarly ${release.version} is available"
@@ -156,6 +164,10 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
             is UpdateUiState.Failed -> update.release.takeIf { update.canRetry } ?: return
             else -> return
         }
+        if (backendVersion.currentRequirement()?.accepts(r.appVersion) == false) {
+            checkManually()
+            return
+        }
         if (!installer.canInstall()) {
             _state.value = UpdateUiState.NeedsPermission(r)
             return
@@ -165,6 +177,11 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
             val apk = File(ApkInstaller.updatesDir(getApplication()), "ahaarly-${r.version}.apk")
             try {
                 client.downloadApk(r, apk) { p -> _state.value = UpdateUiState.Downloading(r, p.coerceIn(0f, 1f)) }
+                if (backendVersion.currentRequirement()?.accepts(r.appVersion) == false) {
+                    apk.delete()
+                    _state.value = UpdateUiState.Hidden
+                    return@launch
+                }
                 InstallEvents.consume()
                 _state.value = UpdateUiState.Installing(r)
                 installer.install(apk)
