@@ -18,6 +18,8 @@ import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
 import com.piyushdoorwar.ahaarly.data.telemetry.AppTelemetry
 import java.io.IOException
 import java.nio.file.Files
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
@@ -44,7 +46,17 @@ internal data class DriveStatus(
     val lastTime: String? = null,
     val lastSize: Long = 0,
     val error: String? = null,
-)
+    val lastVerifiedAt: String? = null,
+    val backupExpectedSince: String? = null,
+) {
+    /** BK-14: a matching existing backup is verified without uploading a duplicate. */
+    fun overdueSince(now: Instant): Instant? {
+        if (owner == null || error != null) return null
+        val anchor = listOfNotNull(lastVerifiedAt, lastTime, backupExpectedSince)
+            .mapNotNull { runCatching { Instant.parse(it) }.getOrNull() }.maxOrNull() ?: return null
+        return anchor.takeIf { Duration.between(it, now) >= Duration.ofDays(3) }
+    }
+}
 
 internal class DriveBackup(
     private val context: Context,
@@ -67,14 +79,26 @@ internal class DriveBackup(
         requireAccount(account)
         DriveFiles(accessToken).backups()
         val previous = status.first()
-        save(if (previous.owner == account.id) previous.copy(email = account.email, error = null)
-            else DriveStatus(owner = account.id, email = account.email))
+        val now = Instant.now().toString()
+        save(if (previous.owner == account.id) previous.copy(email = account.email, error = null,
+            backupExpectedSince = previous.backupExpectedSince ?: previous.lastTime ?: now)
+            else DriveStatus(owner = account.id, email = account.email, backupExpectedSince = now))
         val request = PeriodicWorkRequestBuilder<DriveBackupWorker>(1, TimeUnit.DAYS)
             .setInitialDelay(1, TimeUnit.DAYS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED)
                 .setRequiresBatteryNotLow(true).build())
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+
+    suspend fun recordConnectedBackupSeen(account: SignedInAccount) = locked {
+        val current = status.first()
+        if (current.owner == account.id && current.error != REVOKE_FAILED &&
+            current.backupExpectedSince == null && current.lastTime == null && current.lastVerifiedAt == null
+        ) {
+            requireAccount(account)
+            save(current.copy(backupExpectedSince = Instant.now().toString()))
+        }
     }
 
     suspend fun disconnect(account: SignedInAccount) = locked {
@@ -108,7 +132,7 @@ internal class DriveBackup(
                 val same = existing.firstOrNull()?.takeIf { it.fingerprint == fingerprint }
                 val latest = same ?: drive.upload(timeName(), local, fingerprint)
                 save(current.copy(lastTime = latest.created.toString(), lastSize = latest.bytes.takeIf { it > 0 } ?: local.length(),
-                    error = null))
+                    error = null, lastVerifiedAt = Instant.now().toString()))
                 val remaining = if (same == null) drive.backups() else existing
                 remaining.drop(5).forEach {
                     requireAccount(account)
@@ -156,7 +180,8 @@ internal class DriveBackup(
             requireAccount(account)
             drive.delete(it.id)
         }
-        save(status.first().copy(lastTime = null, lastSize = 0, error = null))
+        save(status.first().copy(lastTime = null, lastSize = 0, error = null, lastVerifiedAt = null,
+            backupExpectedSince = Instant.now().toString()))
     }
 
     private suspend fun files(account: SignedInAccount): DriveFiles {

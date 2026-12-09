@@ -123,6 +123,18 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = BackupUiState(message = if (uploaded) "Backed up to Google Drive." else "Your Drive backup is up to date.")
     }
 
+    internal fun recordConnectedBackupSeen(account: SignedInAccount) {
+        viewModelScope.launch {
+            try {
+                drive.recordConnectedBackupSeen(account)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: java.io.IOException) {
+                // A future visit can retry recording the baseline.
+            }
+        }
+    }
+
     internal fun listDriveBackups(account: SignedInAccount) = runBackup("Couldn't list Drive backups.") {
         _files.value = drive.list(account)
         _state.value = BackupUiState()

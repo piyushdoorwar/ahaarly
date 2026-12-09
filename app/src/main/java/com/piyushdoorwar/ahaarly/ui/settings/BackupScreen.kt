@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -44,6 +45,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.data.drive.REVOKE_FAILED
@@ -67,6 +69,12 @@ fun BackupScreen(
     val driveFiles by vm.files.collectAsStateWithLifecycle()
     val connected = drive?.owner == account.id && drive?.error != REVOKE_FAILED
     val disconnectPending = drive?.owner == account.id && drive?.error == REVOKE_FAILED
+    var now by remember { mutableStateOf(Instant.now()) }
+    LifecycleResumeEffect(account.id, connected) {
+        now = Instant.now()
+        if (connected && vm.driveAvailable) vm.recordConnectedBackupSeen(account)
+        onPauseOrDispose { }
+    }
     var deleteDrive by rememberSaveable { mutableStateOf(false) }
     var disconnect by rememberSaveable { mutableStateOf(false) }
     var driveOptions by rememberSaveable { mutableStateOf(false) }
@@ -115,6 +123,10 @@ fun BackupScreen(
                             "Last backup ${formatDriveTime(Instant.parse(time))} · ${Formatter.formatFileSize(context, drive?.lastSize ?: 0)}"
                         } ?: "No backups yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                         drive?.error?.let { Text(it, color = colors.warning) }
+                        drive?.overdueSince(now)?.let { since ->
+                            val date = since.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                            Text("No backup since $date", color = colors.warning, style = MaterialTheme.typography.bodyMedium)
+                        }
                         if (drive?.error == "Access was removed; connect again.") {
                             TextButton(onClick = { vm.connectDrive(account) }, enabled = !state.busy) { Text("Connect again") }
                         }
