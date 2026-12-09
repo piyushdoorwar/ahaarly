@@ -29,13 +29,13 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 00 | [00-product.md](00-product.md) | Goal, scope, milestones, glossary | Approved |
 | 01 | [01-architecture.md](01-architecture.md) | Stack, versions, packages, file layout | Approved |
 | 02 | [02-data-model.md](02-data-model.md) | Room schema and invariants | Built (except a test named for ND-01) |
-| 03 | [03-health-connect.md](03-health-connect.md) | Permissions, write, update, delete | Built (tests to name: HC-06, HC-20) |
+| 03 | [03-health-connect.md](03-health-connect.md) | Permissions, write, update, delete | Built (test to name: HC-20) |
 | 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Approved (Built except ST-16..ST-20) |
 | 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Built |
 | 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (Built except MR-03 label routing, spec 28, and CL-16..CL-18) |
 | 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync, edit mode | Approved (Built except CF-14) |
 | 08 | [08-memory.md](08-memory.md) | Folded into 13, 14 and 15 | Superseded |
-| 09 | [09-backup.md](09-backup.md) | Export and import | Built (tests to name: BK-20..BK-22) |
+| 09 | [09-backup.md](09-backup.md) | Export and import | Built (except BK-22, see status) |
 | 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log, estimated cost | Approved (Built except UL-06..UL-08) |
 | 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved (Built except RL-14 Play app signing) |
 | 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Approved (Built except UP-09 flavors) |
@@ -46,7 +46,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 17 | [17-dashboard-and-hydration.md](17-dashboard-and-hydration.md) | Today and seven-day progress, targets, and drink logging | Built |
 | 18 | [18-packaged-food-backend.md](18-packaged-food-backend.md) | Barcode lookup, PostgreSQL, and same-domain AWS deployment | Approved |
 | 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved (GA-01..GA-06 and GA-08 Built; GA-07, GA-09..GA-11 and GA-L1..GA-L8 Approved) |
-| 20 | [20-barcode-lookup.md](20-barcode-lookup.md) | Android barcode capture, catalog lookup, and review | Built (test to name: BC-03; spec 27 changes BC-04..BC-06) |
+| 20 | [20-barcode-lookup.md](20-barcode-lookup.md) | Android barcode capture, catalog lookup, and review | Built (spec 27 changes BC-04..BC-06) |
 | 21 | [21-observability.md](21-observability.md) | Cloudflare telemetry Worker, .NET/VM/DB metrics, Android usage and crashes, Grafana dashboards | Built |
 | 22 | [22-assistant-skills.md](22-assistant-skills.md) | Chat skills: tool contracts, validators, self-correction, scenario tests | Approved (Built except SK-60..SK-64) |
 | 23 | [23-play-launch.md](23-play-launch.md) | Google Play build, review access, policy forms, listing, closed test | Draft |

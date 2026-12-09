@@ -1,6 +1,6 @@
 # 20 Android barcode lookup and packaged food UX
 
-Status: Built (except a test named for BC-03; BC-04..BC-06 change under spec 27)
+Status: Built (BC-04..BC-06 change under spec 27)
 
 Packaged foods can be found by scanning or typing a barcode in **My Foods** or in the
 food-logging chat. Barcode lookup uses the signed-in Ahaarly session ([spec 19](19-google-auth.md))

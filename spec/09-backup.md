@@ -1,6 +1,6 @@
 # 09 Backup
 
-Status: Built (except tests named for BK-20, BK-21 and BK-22)
+Status: Built (except BK-22: restore refuses an unknown photo retention value; awaiting a decision)
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
   permission). Default name `ahaarly-backup-2026-12-06.json`.
