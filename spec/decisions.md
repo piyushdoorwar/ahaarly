@@ -4,6 +4,11 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Report action on AI replies (RP-01..RP-06, PL-Q6).** Why: Play's AI-generated content
+  policy requires in-app reporting and acting on reports. Only the reported reply, a
+  reason and a comment are sent, after a preview, because it is the one case where chat
+  text leaves the phone. Reports share the admin allowlist, audit log and ID-removal rule
+  with catalog drafts.
 - **Minimum age 18, terms page, and an estimate note on AI values (PL-Q5).** Why: 18+
   keeps Ahaarly out of Play's Families policy and avoids verified parental consent for
   children under India's DPDP Act; the note sits where the estimate is read, not only in

@@ -149,6 +149,7 @@ Claude call in either chat.
   be copied as a readable text summary. Messages show no action buttons: a long press
   on a message opens a bottom sheet with **Copy** and **Share** (the Android share sheet
   with the same readable text). A single tap does nothing.
+- Claude's replies and proposal cards also have **Report** in that sheet (RP-01).
 - A message with photos and no text sends only the photos (and any app context) to
   Claude; the app never sends an empty text block.
 - Both chats show each message's timestamp, including for photo messages, using the
@@ -199,6 +200,34 @@ tappable choice card instead of a typed question (SK-40 to SK-46).
 Dismiss a confirmation modal to return to the conversation. Show the resulting state
 after an approved action succeeds or fails. The ordinary message actions and reviews
 are available alongside the chat shortcuts.
+
+## Reporting AI replies (PL-Q6)
+
+Google Play requires apps with AI-generated content to let users report offensive content
+from inside the app, and the developer to act on reports.
+
+- RP-01 Every Claude reply and proposal card has **Report** in its long-press sheet. Quick
+  entries (QE-05) and Ahaarly's own help replies (QE-04) do not, since no AI wrote them.
+- RP-02 **Report** opens a sheet with one reason (Offensive or harmful, Unsafe health
+  advice, Wrong or misleading, Other), an optional comment of up to 500 characters, and a
+  preview of exactly what will be sent. Nothing is sent until **Send report**. *(test)*
+- RP-03 The report holds: the reported reply's text (and a proposal card's readable
+  summary), the reason, the comment, the model that wrote it (MR-08), and the app version.
+  It never holds my other messages, photos, food logs, or the API key. It goes to
+  `POST /api/v1/reports` with my session (GA-03), rate-limited per account (`429`).
+  Offline, the sheet says so and keeps the report to send when online. *(test)*
+- RP-04 After sending, the reported reply is collapsed for me behind "You reported this
+  reply", with **Show** to expand it. The stored turn is unchanged (append-only) and still
+  replayed to Claude as before. *(test)*
+- RP-05 Reports appear in a **Reports** queue in `/admin`, behind the same allowlist and
+  write rules as the catalog review (SC-11, SC-12). Actions: mark reviewed, with a note;
+  every action goes to the audit log. The reporter's account ID is kept until review,
+  used only for the rate limit and blocking abuse, never shown, and removed at review, as
+  for catalog drafts (SC-10). Reports are deleted 180 days after review. Patterns from
+  reports feed prompt and skill fixes (spec 22). *(test)*
+- RP-06 The privacy policy (RL-16) says that a report sends the reported reply and the
+  reason to Ahaarly, only when I tap **Send report**. Before submitting to Play, re-read
+  the current AI-generated content policy and record the check in `decisions.md`.
 
 ## Logging without AI
 
