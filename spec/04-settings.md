@@ -79,7 +79,8 @@ without it; only the features that call Claude ask for a key.
   volume, Health Connect sync, backup, and Settings. Chat reads simple entries with
   fixed rules ([14 Logging without AI](14-chat-interaction.md#logging-without-ai), QE-01..
   QE-07) and replies with examples when it cannot. Anything else that needs Claude
-  (attaching a photo, reading a label, web search) opens a short sheet instead: "Add your
+  (a meal photo, a label the rules cannot read (LR-09), web search) opens a short sheet
+  instead: "Add your
   API key to log with AI", with **Set up AI** and **Not now**. Staged photos and drafts
   stay in place (DC-17) and send once a key is saved. *(test)*
 - ST-18 The cost note shows a range per typical day of logging and per photo, taken from

@@ -251,10 +251,11 @@ instant, free answer for plain entries (HA-10).
   explains: without an AI key, Ahaarly understands simple entries like "250 ml water",
   "lunch 600 kcal" or "2 roti" from My Foods; photos, descriptions and questions need AI.
   It links to **Set up AI** and is recorded in `seenNotices` (GA-02).
-- QE-07 **Out of reach without AI:** photos and label reading, free descriptions ("rajma
+- QE-07 **Out of reach without AI:** meal photos, label photos the rules cannot read
+  ([28 Label reading](28-label-reading.md), LR-09), free descriptions ("rajma
   chawal at a wedding"), corrections, questions, day summaries and the profile summary.
-  The photo and camera actions show that they need AI instead of failing after the photo
-  is taken.
+  The camera action says that meal photos need AI and that labels may be read without
+  it, instead of failing after the photo is taken.
 
 ## Release checks
 

@@ -71,7 +71,8 @@ businesses only.
   flow (spec 13) reads from it the name, brand, pack size, nutrients per 100 g or 100 ml,
   serving size when printed, ingredients, and the 14-digit FSSAI licence number. Only
   when no clear product name is found does the app ask for one photo of the front, or let
-  me type the name. I check the values in the food editor before saving. The app also
+  me type the name. I check the values in the food editor before saving. The label is
+  read on the phone first, with Claude as the fallback ([28 Label reading](28-label-reading.md)). The app also
   looks for a barcode in the label photo on the device (ML Kit, BC-02 formats) and
   records the result for the draft (SC-18).
   **Web search** is the fallback when I cannot photograph the label: Claude searches only
@@ -92,7 +93,8 @@ businesses only.
   - FSSAI licence number, when printed (for checking the manufacturer on FoSCoS by hand
     during review)
   - `source` (`label_photo` or `web_search`) and, for web, the source URL
-  - for `label_photo`, whether the scanned barcode was also seen in the photo (SC-18)
+  - for `label_photo`, whether the scanned barcode was also seen in the photo (SC-18), and
+    how the label was read (`ocr_rules`, `claude_text` or `claude_image`, LR-10)
   - app version
   It never holds the photo, how much I ate, when or which meal, or my notes. A failed send is retried in the background and dropped after
   seven days. *(test)*

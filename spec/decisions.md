@@ -4,6 +4,12 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
+- **Label photos are read on the phone first (spec 28).** OCR plus rules; when the rules
+  are not sure, Claude gets the OCR text instead of the photo and asks for the photo
+  (`request_label_photo`) only if the text is not enough. Why: a label is printed text, so
+  on-device OCR is free and private, and text costs far less than an image. Claude stays
+  the fallback so a doubtful label is never decided by rules alone. Meal photos are
+  unchanged. Thresholds are tuned on the first 50 seeding products (LR-10).
 - **Chat reads simple entries with fixed rules, with or without a key (QE-01..QE-07).**
   Why: "250 ml water", "lunch 600 kcal" and "2 roti" from My Foods need no AI, so users
   without a key can still log by chat, and users with a key get an instant, free answer

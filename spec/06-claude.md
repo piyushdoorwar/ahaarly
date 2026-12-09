@@ -179,7 +179,9 @@ phone. No proxy.
     the food chat or the My Foods chat, or on escalation (MR-05);
   - **fast** for everything else: typed meals and drinks, saved-food logging, edits,
     app actions, lookups, answers to a choice card, and corrections to a draft.
-  Follow-up turns after a photo go back to fast; the photo stays in the replayed history
+  Label photos are read on the phone first and may reach Claude as OCR text on fast
+  ([28 Label reading](28-label-reading.md), LR-06..LR-08); only a requested label photo
+  goes on deep. Follow-up turns after a photo go back to fast; the photo stays in the replayed history
   (CL-03), so fast can still see it.
 - MR-04 Every request inside one user message (lookups LT-02, corrections SK-04) uses the
   model chosen for that message, except an escalation.
