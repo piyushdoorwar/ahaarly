@@ -292,7 +292,10 @@ fun SavedProposal(rows: List<FoodEntry>, enabled: Boolean, retry: () -> Unit, re
 }
 
 @Composable
-fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Unit, onRemove: (() -> Unit)? = null) {
+fun FoodEditor(
+    row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Unit,
+    onRemove: (() -> Unit)? = null, creating: Boolean = false,
+) {
     val item = remember(row) { row.foodItem() }
     val initialTime = remember(item) { item.eatenAt.atOffset(item.eatenAtOffset).format(clockFormat) }
     var name by remember(row) { mutableStateOf(row.name) }
@@ -301,15 +304,19 @@ fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Uni
     var meal by remember(row) { mutableStateOf(item.mealType) }
     var time by remember(row) { mutableStateOf(initialTime) }
     var date by remember(row) { mutableStateOf(row.date) }
-    var scale by remember(row) { mutableStateOf(true) }
+    var scale by remember(row) { mutableStateOf(!creating) }
     var mealsOpen by remember(row) { mutableStateOf(false) }
     var showExtras by remember(row) { mutableStateOf(false) }
     val values = remember(row) {
-        mutableStateMapOf<String, String>().apply { item.allValues().forEach { (key, value) -> put(key, com.piyushdoorwar.ahaarly.core.format.Numbers.editable(value, com.piyushdoorwar.ahaarly.core.model.NutrientCatalog[key]?.unit?.symbol)) } }
+        mutableStateMapOf<String, String>().apply {
+            if (!creating) item.allValues().forEach { (key, value) ->
+                put(key, com.piyushdoorwar.ahaarly.core.format.Numbers.editable(value, NutrientCatalog[key]?.unit?.symbol))
+            }
+        }
     }
     val ordered = remember(row) { NutrientCatalog.extras.sortedBy { it.key !in item.nutrients } }
     val zone = ZoneId.systemDefault()
-    val currentQuantity = quantity.nonNegative()
+    val currentQuantity = quantity.nonNegative()?.takeIf { it > 0 }
     val currentTime = try { LocalTime.parse(time, clockFormat) } catch (_: DateTimeParseException) { null }
     val currentDate = runCatching { LocalDate.parse(date) }.getOrNull()?.takeIf {
         it <= com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(Instant.now(), zone)
@@ -320,7 +327,7 @@ fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Uni
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Edit item", style = MaterialTheme.typography.titleLarge)
+                Text(if (creating) "Log food manually" else "Edit item", style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 525.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
@@ -330,7 +337,7 @@ fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Uni
                             isError = currentQuantity == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                         OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Unit") }, singleLine = true)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!creating) Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Scale nutrients with quantity", Modifier.weight(1f))
                         Switch(checked = scale, onCheckedChange = { scale = it })
                     }
@@ -374,7 +381,7 @@ fun FoodEditor(row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Uni
                             carbsG = result.getValue("carbs_g"), fatG = result.getValue("fat_g"), fiberG = result["fiber_g"],
                             nutrients = result.filterKeys { NutrientCatalog[it]?.core == false },
                         )))
-                    }) { Text("Apply") }
+                    }) { Text(if (creating) "Review and save" else "Apply") }
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                 }
             }

@@ -580,20 +580,30 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun manualFood(ref: FoodReference, day: LocalDate, amount: Double, unit: String) =
         manualEntry(ref.food, ref.id, day, amount, unit, MealType.UNKNOWN, null)
 
+    fun newManualEntry(day: LocalDate): FoodEntry = unreviewedEntry(day, 1.0, "serving", MealType.UNKNOWN, null)
+
     fun manualEntry(
         food: MyFood, savedId: String?, day: LocalDate, amount: Double, unit: String, meal: MealType, time: LocalTime?,
     ): FoodEntry? {
         if (food.issues().isNotEmpty()) return null
         val values = food.scale(amount, unit) ?: return null
+        return unreviewedEntry(day, amount, unit, meal, time).copy(
+            name = requireNotNull(food.name), brand = food.brand, product_size = food.size,
+            kcal = values.getValue("kcal"), protein_g = values.getValue("protein_g"),
+            carbs_g = values.getValue("carbs_g"), fat_g = values.getValue("fat_g"),
+            fiber_g = values["fiber_g"], nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }),
+            source = if (savedId != null) "my_food" else "barcode", my_food_id = savedId,
+        )
+    }
+
+    private fun unreviewedEntry(day: LocalDate, amount: Double, unit: String, meal: MealType, time: LocalTime?): FoodEntry {
         val now = ZonedDateTime.now()
         val eaten = com.piyushdoorwar.ahaarly.core.time.EntryTime.resolve(day, time, meal, now.toInstant(), now.zone)
         return FoodEntry(id = UUID.randomUUID().toString(), date = day.toString(), eaten_at = eaten.toInstant().toEpochMilli(),
-            eaten_at_offset = eaten.offset.totalSeconds, meal_type = meal.key, name = requireNotNull(food.name),
-            brand = food.brand, quantity = amount, unit = unit, kcal = values.getValue("kcal"),
-            protein_g = values.getValue("protein_g"), carbs_g = values.getValue("carbs_g"), fat_g = values.getValue("fat_g"),
-            fiber_g = values["fiber_g"], nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }),
-            confidence = "high", note = null, source = if (savedId != null) "my_food" else "barcode", proposal_message_id = null, my_food_id = savedId,
-            created_at = now.toInstant().toEpochMilli(), updated_at = now.toInstant().toEpochMilli(), product_size = food.size)
+            eaten_at_offset = eaten.offset.totalSeconds, meal_type = meal.key, name = "", brand = null,
+            quantity = amount, unit = unit, kcal = 0.0, protein_g = 0.0, carbs_g = 0.0, fat_g = 0.0, fiber_g = null, nutrients = "{}",
+            confidence = "high", note = null, source = "manual", proposal_message_id = null,
+            created_at = now.toInstant().toEpochMilli(), updated_at = now.toInstant().toEpochMilli())
     }
 
     private fun runAction(sending: Boolean = false, status: String? = null, block: suspend () -> Unit) {

@@ -69,6 +69,7 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, init
     val foodDraft by vm.foodDraft.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val logged = rows.filter(FoodEntry::isLogged)
+    var adding by remember(day) { mutableStateOf<FoodEntry?>(null) }
     var editing by remember(day) { mutableStateOf<FoodEntry?>(null) }
     var review by remember(day) { mutableStateOf<Pair<FoodEntry?, FoodEntry>?>(null) }
     var deleting by remember(day) { mutableStateOf<FoodEntry?>(null) }
@@ -103,7 +104,11 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, init
             }
             item {
                 DayTotals(logged)
-                PrimaryButton({ chooseFood = true }, Modifier.padding(top = 8.dp), enabled = !action.busy) { Text("Log saved food") }
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    PrimaryButton({ adding = vm.newManualEntry(day) }, enabled = !action.busy) { Text("Log manually") }
+                    TextButton(onClick = { chooseFood = true }, enabled = !action.busy) { Text("Log saved food") }
+                }
             }
             if (logged.isEmpty()) item { Text("No foods logged for this day.", color = colors.muted) }
             MealType.entries.forEach { meal ->
@@ -195,6 +200,12 @@ fun FoodLogScreen(vm: DayViewModel, requestNutritionPermission: () -> Unit, init
                 if (row != null) review = null to row
                 serving = null
             }) { Text("Review") } }, dismissButton = { TextButton(onClick = { serving = null }) { Text("Cancel") } })
+    }
+    adding?.let { draft ->
+        FoodEditor(draft, onDismiss = { adding = null }, onSave = { entry ->
+            adding = null
+            review = null to entry
+        }, creating = true)
     }
     editing?.let { original ->
         FoodEditor(original, onDismiss = { editing = null }, onSave = { edited ->
