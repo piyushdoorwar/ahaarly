@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved (Built except RP-01..RP-06 and QE-01..QE-07)
+Status: Approved (Built except RP-01..RP-06, QE-01..QE-07, SR-01..SR-03, FU-01..FU-05 and EC-01..EC-02)
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -20,6 +20,16 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   tied to its day. The totals strip under the header shows the logged totals for the
   open default chat's day and is hidden in a manually started chat, so **New chat**
   opens clean. The **Food log** (header plate icon, FL-01) has totals for any day.
+- EC-01 **Starters.** A daily chat with no messages shows up to three tappable starters
+  under the empty-conversation prompt, built on the phone from my own data with no Claude
+  call, using the QE-04 example builder: a My Food I often log at this time of day with
+  its usual amount ("2 roti"), a glass of water at my glass size, and "What did I eat
+  yesterday?" when yesterday has entries. A new user without data gets fixed examples
+  ("250 ml water", "2 roti and dal for lunch", "Lunch 600 kcal"). *(test)*
+- EC-02 Tapping a starter puts its text in the composer and focuses it; it never sends,
+  so I can change the amount first. Starters hide once the chat has a message or the
+  composer has text. Without a key, only starters the rules can read (QE-01) are shown.
+  *(test)*
 - A conversation can continue across dates, with
   a date divider above the first message of each new food day. A day change while I
   am in a conversation keeps that conversation and its draft open.
@@ -104,6 +114,20 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
 - If a stream is interrupted, show an inline error with Retry on the same turn. Retry
   uses the original message and attachments. Only completed replies enter history
   for subsequent requests. A retry can produce one completed reply for the turn.
+
+## Stopping a reply
+
+- SR-01 While a reply is running (streaming, lookups, corrections), the composer's
+  **Send** becomes **Stop** (the `stop` symbol, same place and size, labelled "Stop reply"
+  for TalkBack). It is not offered once I confirm a review: a Health Connect write runs to
+  the end. *(test)*
+- SR-02 Stop cancels the request at once. Text already shown stays, muted, under a
+  **Stopped** label; no proposal, choice card or app action from that turn is shown or run,
+  since those need a completed turn (Streaming replies). Lookups already done are
+  read-only, so nothing needs undoing. *(test)*
+- SR-03 A stopped turn is handled like an interrupted one (FR-04 to FR-06): my message
+  keeps Retry and Discard, the stopped text is never sent to Claude, and the composer is
+  free at once. Usage rows for calls that completed before Stop stay (UL-01). *(test)*
 
 ## Failed replies
 
@@ -200,6 +224,33 @@ tappable choice card instead of a typed question (SK-40 to SK-46).
 Dismiss a confirmation modal to return to the conversation. Show the resulting state
 after an approved action succeeds or fails. The ordinary message actions and reviews
 are available alongside the chat shortcuts.
+
+## Follow-up buttons on cards
+
+Claude chooses what to ask (SK-J); the app chooses the buttons under its own cards. The
+labels and what they do are fixed app strings, never written by Claude.
+
+- FU-01 A card shows at most three follow-up buttons in the Chip style (DESIGN.md), under
+  its content. They are disabled while a reply runs or a review is open, and are not in
+  the long-press sheet, which keeps Copy, Share and Report.
+- FU-02 The buttons per card:
+
+  | Card | Buttons |
+  |---|---|
+  | Saved proposal (collapsed, "Logged 3 items") | **Change...**, **Log again**, **Save to My Foods** (one item not from My Foods only) |
+  | Day log card (SK-H) | **Change...** on a row, **Log again** on a row |
+  | My Food card (SK-K) | **Log a portion**, **Edit** |
+
+- FU-03 **Change...** never sends. It puts "Change the <item name>: " in the composer and
+  focuses it, keeping any draft after it, so I finish what to change; Claude then edits
+  the entry by SK-L. With several items it reads "Change ". *(test)*
+- FU-04 **Log again** makes a new proposal card from the saved values with no Claude
+  call, dated now on the open chat's food day, marked **Copied from Tue 8 Dec**. It goes
+  through the usual review (CF-11) and its CL-08 result is sent with my next message like
+  any other card. *(test)*
+- FU-05 **Log a portion** puts "1 <portion> <name>" in the composer for me to adjust and
+  send; with that text, a key is not needed (QE-01). **Edit** opens the My Food editor
+  (spec 13). **Save to My Foods** is the existing suggestion (spec 13, MF-12).
 
 ## Reporting AI replies (PL-Q6)
 

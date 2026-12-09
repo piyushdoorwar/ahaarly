@@ -83,7 +83,8 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - **Composer**: a single rounded panel with a border and one row of controls: a plus on
   the left, a multiline field without an inner outline, then the mic and a filled up-arrow
   Send on the right. Photo previews sit above the row. Send appears only when there is
-  something to send and uses a muted fill while disabled. The panel sits above the
+  something to send and uses a muted fill while disabled. While a reply runs, Send becomes
+  a Stop button in the same place (SR-01). The panel sits above the
   keyboard and system navigation bar.
 - **Message actions**: long press opens a bottom sheet (Copy, Share) with icon rows; no
   inline action buttons under messages.
@@ -120,7 +121,8 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   initials in semibold. Use 84dp with 27sp initials in Profile and 40dp with 16sp
   initials in the drawer. Center the person icon when there are no initials or photo.
 - **Empty conversation**: a centered bowl mark, meal prompt, and an API key shortcut when
-  setup is needed.
+  setup is needed, then up to three starters in the Chip style (EC-01).
+- **Follow-up buttons**: Chip style, at most three, under the card they belong to (FU-01).
 - **Settings**: AI setup and Health Connect each have a row that opens a dedicated page.
   Health Connect groups nutrition permissions, Dashboard reads, drink sync, and Claude access.
   Backup, Usage, Privacy Policy, photo retention, and release information stay on the main screen.

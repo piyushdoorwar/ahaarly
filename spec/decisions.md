@@ -31,6 +31,17 @@ approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code
   CL-10 listed only four reasons; Ahaarly sends no server-side tools, so continuing the
   loop (what a server-tool assistant does) is not needed, but the reason must not fall
   through to "complete".
+- **Stop a running reply (SR-01..SR-03).** Why: a long or wrong reply could only be
+  waited out, since the composer is held until the turn ends. A stopped turn reuses the
+  interrupted-turn rules, so nothing half-done is replayed or saved.
+- **App-built follow-up buttons on cards (FU-01..FU-05).** Why: common next steps
+  (change it, log it again) took typing. Buttons that fill the composer rather than send
+  keep me in control of the wording; **Log again** needs no Claude call at all.
+  Alternative: Claude-written suggestions (rejected: costs tokens and its labels could
+  promise actions the app does not have).
+- **Starters in an empty daily chat (EC-01, EC-02).** Why: a blank chat gives no hint of
+  what works, above all without a key. The QE-04 builder already makes examples from my
+  own data; showing them up front costs nothing.
 
 ## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
 
