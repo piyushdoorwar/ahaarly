@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Built
+Status: Approved (Built except moving the dashboard to the shared number formatter, ND-01)
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress

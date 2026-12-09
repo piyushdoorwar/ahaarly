@@ -1,6 +1,6 @@
 # 02 Data model
 
-Status: Built (except a test named for ND-01)
+Status: Approved (Built except ND-01 and ND-02 on the dashboard, which still has its own formatter, and the ND-02 grouping rule)
 
 Room database `ahaarly.db`, app-private. Times are stored as epoch millis (UTC) plus the zone
 offset in seconds where the local time matters. Dates are ISO `yyyy-MM-dd` strings. IDs
@@ -153,12 +153,16 @@ Stored values keep full precision; these rules apply wherever a number is shown 
 as text (chat totals strip, reviews, Food log, My Foods, dashboard, copied summaries).
 
 - ND-01 One shared formatter in `core/` turns a value and its unit into display text. No
-  screen formats a nutrient or volume itself. *(test)*
+  screen formats a nutrient or volume itself; the dashboard uses it too. Counts that are
+  not nutrients or volumes (token counts in Usage) may use a plain integer formatter.
+  *(test: no screen under `ui/` formats a nutrient or volume itself)*
 - ND-02 Rounding: kcal to a whole number; grams to 1 decimal place; mg and mcg to 1
   decimal place; mL to a whole number; any other unit (servings, cups, pieces, portions)
   to at most 2 decimal places. A trailing `.0` is dropped (`65.4 g`, `27 g`,
-  `1123 kcal`). Values below the shown precision but above zero show as `<0.1` in their
-  unit. *(test: 65.39999999999999 g shows as 65.4 g)*
+  `1,123 kcal`). Whole parts of 1,000 or more use the phone locale's grouping separator
+  (`1,450 mL`, `2,000 kcal`). Values below the shown precision but above zero show as
+  `<0.1` in their unit. *(test: 65.39999999999999 g shows as 65.4 g; 1450.4 mL shows as
+  1,450 mL)*
 - ND-03 Totals are summed at full precision and rounded once for display, never summed
   from rounded parts. *(test)*
 - ND-04 Editable fields show the stored value with the same rules and accept up to 1
