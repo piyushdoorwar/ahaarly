@@ -253,6 +253,10 @@ any other write.
 - SK-51 Entry IDs reach Claude. The CL-08 tool result for a confirmed proposal adds
   `entry_id` to each item, and `get_food_log` already returns IDs. Earlier stored tool
   results stay as they are (CL-09); for those, Claude finds the ID with `get_food_log`.
+  A confirmed result with items also carries `"edit_hint": "To correct a saved item, send
+  it again with replaces_entry_id set to its entry_id."` *(Observed: with the rule only in
+  the system prompt, Haiku answered "actually it was 3" with a new entry, which would log
+  the food twice.)*
 - SK-52 Validator for an item with `replaces_entry_id`: the ID is a logged entry
   (`confirmed`, `sync_failed` or `synced`), not `proposed` or `pending_delete`; each ID
   appears at most once per call; the item keeps every value of the entry the user did not

@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 Confirmed results carry a correction hint (CL-08, SK-51)
+
+- **A confirmed tool result adds `edit_hint` telling Claude to correct a saved item with
+  `replaces_entry_id`.** Why: the live check (SK-32) showed Haiku proposing a corrected
+  amount as a new entry even with the rule and the schema description in place. The hint
+  sits beside the entry IDs at the point Claude decides. Alternative: an app check that
+  rejects a new item repeating an entry from the meal just saved (rejected for now: it has
+  to guess, and could block a real second helping).
+
 ## 2026-12-09 Save from chat goes through the My Foods AI session (MF-12..MF-15, SK-59)
 
 - **Save to My Foods from chat seeds the temporary My Foods AI session with the logged item.

@@ -125,7 +125,8 @@ phone. No proxy.
   app prepends a `tool_result` for each open `tool_use` to the next message I send:
   `{"status":"confirmed"|"discarded"|"pending", "items":[final values]}`. This tells
   Claude what I actually logged, including my edits. Each confirmed item carries its
-  `entry_id` so later corrections can target it (SK-51). Only a confirmed result includes
+  `entry_id` so later corrections can target it (SK-51), and the result adds an
+  `edit_hint` saying how to correct a saved item. Only a confirmed result includes
   item values (D-04). Review, Save, and Discard work
   locally. Once sent, the tool result stays fixed in the recorded user turn. If a sent
   `pending` result later becomes `discarded` under SK-57 or SK-58, append the terminal status
