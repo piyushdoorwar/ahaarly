@@ -35,8 +35,8 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Built |
 | 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync | Approved |
 | 08 | [08-memory.md](08-memory.md) | My foods, day summaries, profile summary (partly superseded by 15) | Approved |
-| 09 | [09-backup.md](09-backup.md) | Export and import | Approved |
-| 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log | Approved |
+| 09 | [09-backup.md](09-backup.md) | Export and import | Approved (BK-23 Built) |
+| 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log | Approved (UL-01 Built) |
 | 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Built |
 | 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Approved (UP-10 Built) |
 | 13 | [13-my-foods.md](13-my-foods.md) | Saved foods, nutrition capture, portions, and chat reuse | Approved (MF-11 Built) |
@@ -46,7 +46,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 17 | [17-dashboard-and-hydration.md](17-dashboard-and-hydration.md) | Today and seven-day progress, targets, and drink logging | Approved |
 | 18 | [18-packaged-food-backend.md](18-packaged-food-backend.md) | Barcode lookup, PostgreSQL, and same-domain AWS deployment | Approved |
 | 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved |
-| 20 | [20-barcode-lookup.md](20-barcode-lookup.md) | Android barcode capture, catalog lookup, and review | Approved |
+| 20 | [20-barcode-lookup.md](20-barcode-lookup.md) | Android barcode capture, catalog lookup, and review | Approved (BC-06 Built) |
 | 21 | [21-observability.md](21-observability.md) | Cloudflare telemetry Worker, .NET/VM/DB metrics, Android usage and crashes, Grafana dashboards | Built |
 | 22 | [22-assistant-skills.md](22-assistant-skills.md) | Chat skills: tool contracts, validators, self-correction, scenario tests | Built |
 | 24 | [24-hosted-ai-credits.md](24-hosted-ai-credits.md) | Hosted AI through the Ahaarly API, Play Billing credits, cost levers | Draft |

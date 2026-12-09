@@ -62,8 +62,8 @@ Status: Approved (manual JSON export/import `BK-01`..`BK-08` is Built; Google Dr
   effort fields of older backups are ignored (ST-06). *(test)*
 - BK-23 Before replacing local data from a file or Drive, show how many logged food and
   drink entries on the device are missing from the backup and will be removed locally.
-  Compare entry identifiers so an older meal logged after the backup is counted and
-  entries common to both copies are counted once. Exclude proposals and pending
+  Compare entry identifiers so an older meal logged after the backup is still counted.
+  Count only entries that the backup would remove from the log. Exclude proposals and pending
   deletions. Say that records already in Health Connect stay there. Nutrition records
   that lose their local entry can appear under **In Health Connect only** (HC-19). *(test)*
 

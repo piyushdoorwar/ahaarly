@@ -31,6 +31,8 @@ before implementing them in Compose. Walk through the flow with sample data, inc
 loading and error states it needs. Update the relevant specification with the approved behavior
 before implementing it in the app. The specification governs behavior and DESIGN.md governs
 shared visual conventions. Verify native behavior, accessibility, and real integrations on Android.
+Include corresponding preview updates whenever a change affects an Android screen or interaction
+so both versions are available for review together.
 
 The checked-in preview is the maintained design reference and runs locally from the private repo.
 Keep it out of the APK, backend image, public site, and release artifacts. The preview uses
