@@ -4,7 +4,7 @@ Status: Approved (backend API, PostgreSQL schema, container stack, transition up
 
 ## Product lookup
 
-> Superseded once [spec 27](27-shared-food-catalog.md) is approved: Ahaarly stops using
+> Superseded by [spec 27](27-shared-food-catalog.md) (Approved): Ahaarly stops using
 > Open Food Facts, and the server serves only its own reviewed catalog.
 > PB-01..PB-04 stay as written until that code ships.
 

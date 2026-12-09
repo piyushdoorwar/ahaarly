@@ -13,7 +13,7 @@ lookup API, on the server or on the phone. The barcode is the key, so the app nu
 to scan it whenever I log a packaged food (SC-19). To cover common products early, the
 operator and invited seeders photograph them in a fast seeding mode (SC-17).
 
-When this spec is approved it replaces the "Catalog sourcing (draft)" section of
+This spec replaces the "Catalog sourcing (draft)" section of
 [18 Packaged food backend](18-packaged-food-backend.md) and governs where it overlaps
 PB-01..PB-04, [19 Google sign-in](19-google-auth.md) GA-04, and
 [20 Barcode lookup](20-barcode-lookup.md) BC-04..BC-06. The list of what it replaces is
@@ -192,7 +192,7 @@ what is in it without reading the label.
 - SC-L4 This needs the ingredients text, another reason contributions are read from the
   label.
 
-## What this replaces once approved
+## What this replaces
 
 Kept in place until the code catches up, each marked with a pointer here:
 

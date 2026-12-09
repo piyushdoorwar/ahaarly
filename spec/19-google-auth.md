@@ -53,7 +53,7 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   APK downloads, and `GET /api/health` remain unauthenticated. `/admin` (protected
   by Cloudflare Access) includes aggregate counts (`totalUsers`,
   `activeUsersLast30Days`, `activeSessions`) without returning personal emails or
-  tokens. *(test)* Once [spec 27](27-shared-food-catalog.md) is approved, `/admin` also
+  tokens. *(test)* Under [spec 27](27-shared-food-catalog.md) (Approved), `/admin` also
   checks an operator email allowlist (SC-11) and gains a review queue (SC-12).
 
 ## Android mandatory sign-in and session persistence
