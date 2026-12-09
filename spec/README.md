@@ -33,9 +33,9 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Approved |
 | 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Approved |
 | 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Built |
-| 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync | Approved |
+| 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync | Approved (CF-10 Built) |
 | 08 | [08-memory.md](08-memory.md) | My foods, day summaries, profile summary (partly superseded by 15) | Approved |
-| 09 | [09-backup.md](09-backup.md) | Export and import | Approved (BK-23 Built) |
+| 09 | [09-backup.md](09-backup.md) | Export and import | Approved (BK-14, BK-23 Built) |
 | 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log | Approved (UL-01 Built) |
 | 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Built |
 | 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Approved (UP-10 Built) |
@@ -48,7 +48,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved |
 | 20 | [20-barcode-lookup.md](20-barcode-lookup.md) | Android barcode capture, catalog lookup, and review | Approved (BC-06 Built) |
 | 21 | [21-observability.md](21-observability.md) | Cloudflare telemetry Worker, .NET/VM/DB metrics, Android usage and crashes, Grafana dashboards | Built |
-| 22 | [22-assistant-skills.md](22-assistant-skills.md) | Chat skills: tool contracts, validators, self-correction, scenario tests | Built |
+| 22 | [22-assistant-skills.md](22-assistant-skills.md) | Chat skills: tool contracts, validators, self-correction, scenario tests | Built (SK-40..SK-46 in both chats) |
 | 24 | [24-hosted-ai-credits.md](24-hosted-ai-credits.md) | Hosted AI through the Ahaarly API, Play Billing credits, cost levers | Draft |
 | 25 | [25-meal-planner.md](25-meal-planner.md) | Food preferences, daily meal plans, week digest, plan nudge | Draft |
 | -- | [open-questions.md](open-questions.md) | Questions waiting on an answer | -- |
