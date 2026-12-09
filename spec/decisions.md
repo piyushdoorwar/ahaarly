@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 Retry unresolved chat turns (FR-01..FR-05)
+
+- **Store a fixed failure reason with each unanswered message.** A retry keeps the
+  original input and timestamp. Once it succeeds, the exchange goes after any newer
+  completed exchanges so their stored tool calls and results can be replayed intact.
+
 ## 2026-12-08 A failed Claude reply must never block the chat (FR-01..FR-05, to build)
 
 - **Record the requirement now and build it later.** Why: testing OB-06a on v0.5.5 with a

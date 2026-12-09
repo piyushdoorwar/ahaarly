@@ -63,7 +63,8 @@ Invariants *(test)*:
 | text | TEXT? | Visible text |
 | image_paths | TEXT? | **(new)** JSON array of app-private relative paths (a turn can hold several photos) |
 | api_content | TEXT? | **(new)** Exact assistant content blocks. User turns store their sent text, tool results, and ordered image paths, which reconstruct the same image blocks while photos are retained (CL-03, CL-09). |
-| awaiting_reply | INTEGER | True for a user turn awaiting a result, so Retry uses the same turn after an app restart. |
+| awaiting_reply | INTEGER | True for unresolved user turns, including failed and interrupted attempts (FR-01..FR-05). |
+| reply_failure | TEXT? | Fixed reason code for an unresolved turn, added in schema 6. Null on an unresolved turn with no active attempt means interrupted. |
 | created_at | INTEGER | |
 
 ## my_food

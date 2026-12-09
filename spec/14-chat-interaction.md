@@ -105,11 +105,11 @@ unless a requirement names one of them. They govern chat behavior when they over
   uses the original message and attachments. Only completed replies enter history
   for subsequent requests. A retry can produce one completed reply for the turn.
 
-## Failed replies (to build)
+## Failed replies
 
 Observed on v0.5.5 (2026-12-08): after "Key rejected, check Settings", I fixed the key, but
 the day's chat stayed blocked. These requirements cover that case and every other failed
-Claude call. Not built yet.
+Claude call in either chat.
 
 - FR-01 A failed reply never blocks the chat. Whatever the failure (key rejected, rate
   limit, overloaded, server error, no connection, interrupted stream, request rejected),
@@ -128,6 +128,13 @@ Claude call. Not built yet.
   Retry and discard.
 - FR-05 A failed message and its error survive leaving the chat and restarting the app,
   so I can still retry or discard it later. *(test)*
+- While a request is running, only that attempt holds the composer. After an app restart,
+  an unanswered turn with no recorded error is shown as interrupted. Unanswered turns
+  are omitted from Claude's history until successfully retried. Retry keeps the original
+  message ID, send time, food-day context and retained photos. If later exchanges already
+  completed, a successful retry brings the original message and its reply to the end of
+  the conversation, using the latest completed context. Each failed attempt remains
+  attached to its original message until a retry succeeds or the user discards it.
 
 ## Markdown, copy, and timestamps
 
