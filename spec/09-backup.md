@@ -60,9 +60,12 @@ Status: Approved (manual JSON export/import `BK-01`..`BK-08` is Built; Google Dr
 - BK-22 A setting value from a backup that this version does not offer (for example an
   effort level) falls back to its default instead of refusing the restore. The model and
   effort fields of older backups are ignored (ST-06). *(test)*
-- BK-23 Before replacing local data, the confirmation says how many local entries are newer
-  than the backup and that their records stay in Health Connect. After the restore those
-  records appear as HC-19 describes.
+- BK-23 Before replacing local data from a file or Drive, show how many logged food and
+  drink entries on the device are missing from the backup and will be removed locally.
+  Compare entry identifiers so an older meal logged after the backup is counted and
+  entries common to both copies are counted once. Exclude proposals and pending
+  deletions. Say that records already in Health Connect stay there. Nutrition records
+  that lose their local entry can appear under **In Health Connect only** (HC-19). *(test)*
 
 ## Manual backup acceptance
 

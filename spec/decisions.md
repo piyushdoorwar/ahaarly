@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-09 Restore impact, usage, and barcode recovery (BK-23, UL-01, BC-06)
+
+- **Compare IDs to show the impact of restoring.** A food's logging date can predate
+  when it was added to the log. IDs also work for older files and backups from another
+  phone with a different clock.
+- **Save usage as each response completes.** A lookup or correction can succeed and
+  use tokens even if the next request fails.
+- **Keep manual barcode entry available after a temporary catalog failure.** The
+  validated code and any existing saved values can go straight to the editor.
+
 ## 2026-12-09 Retry unresolved chat turns (FR-01..FR-05)
 
 - **Store a fixed failure reason with each unanswered message.** A retry keeps the
