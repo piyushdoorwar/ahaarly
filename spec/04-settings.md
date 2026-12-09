@@ -67,8 +67,9 @@ Status: Approved
 Most new users have no Anthropic API key. The app explains how to get one and stays useful
 without it; only the features that call Claude ask for a key.
 
-- ST-16 After the first sign-in (GA-05), a one-time **Set up AI** screen explains in plain
-  words that Ahaarly uses the user's own Anthropic API key, that Anthropic bills the user
+- ST-16 After the first sign-in (GA-05), a one-time **Set up AI** screen says that
+  Ahaarly's nutrition figures are estimates, not medical advice (PL-Q5), and explains in
+  plain words that Ahaarly uses the user's own Anthropic API key, that Anthropic bills the user
   directly, and what a typical day of logging costs (ST-18). It offers **Get a key**
   (opens the Anthropic Console's API keys page in the browser; check the current URL when
   building), a key field with **Save key** (as ST-01..ST-05a), and **Skip for now**. Seen
@@ -116,5 +117,5 @@ without it; only the features that call Claude ask for a key.
   collection, deletes queued telemetry on the device, and resets the anonymous install ID
   (`OB-05`).
 
-Settings links to Backup (spec 09), Usage (spec 10), Health Connect (spec 03), and Privacy
-Policy. About shows the version and links to the source code and licence.
+Settings links to Backup (spec 09), Usage (spec 10), Health Connect (spec 03), Privacy
+Policy, and Terms of Service (PL-Q5). About shows the version and links to the source code and licence.

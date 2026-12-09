@@ -25,6 +25,12 @@ newer versions and can update itself.
     download. Public pages and release notes leave out links to the private repository.
     Keep public navigation on the website, with install help on the home page.
   - Privacy policy (`/privacy/`, the RL-16 text).
+  - Terms of service (`/terms/`, PL-Q5): who may use Ahaarly (18 or older), that nutrition
+    figures are estimates and not medical, dietary or treatment advice, that users bring
+    and pay for their own Anthropic key, acceptable use of the shared catalog (SC-07),
+    account deletion (GA-L1..GA-L5), and the law that governs the terms. Linked from the
+    footer of every page, the sign-in screen (GA-05) and Settings. A lawyer reviews the
+    text before the Play production release (M11).
   - 404 (self-contained, works at any base path).
   - `robots.txt`, `sitemap.xml`, `llms.txt` (plain-text summary for language models),
     Open Graph and Twitter meta with a 1200x630 social card (`assets/social-card.svg`,

@@ -61,7 +61,9 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
 - GA-05 Gate `MainActivity` behind a signed-in Ahaarly session. When signed out,
   show a dedicated **Sign in to Ahaarly** screen using `ui/theme` tokens, with the
   app mark, a concise note that a verified Google account is required, a primary
-  **Continue with Google** button, and a **Privacy Policy** link. Use Jetpack
+  **Continue with Google** button, a line under it: "By continuing you confirm you are
+  18 or older and agree to the Terms of Service" (PL-Q5), and **Terms of Service** and
+  **Privacy Policy** links. Use Jetpack
   Credential Manager (`androidx.credentials` + `googleid`) with `serverClientId`
   set to the Web OAuth Client ID, exchange the Google ID token at
   `https://ahaarly.piyushdoorwar.com/api/v1/auth/google` (strict HTTPS host check),

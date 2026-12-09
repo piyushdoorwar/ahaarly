@@ -23,6 +23,10 @@ Status: Approved (CF-10 and CF-13 Built)
   **Save** moves the items to `confirmed` and writes them (HC-07); **Back** returns to the
   card with nothing written. *(test: the sheet's rows are built from the same mapper that
   builds the NutritionRecords)*
+- CF-14 **Estimate note.** Every proposal card from Claude, and the review sheet (CF-11)
+  when it holds AI values, shows one quiet line in the secondary text style: "Estimates,
+  not medical advice." It is not shown for rows typed by hand, saved foods, catalog
+  products or quick entries (QE-05). *(test)* (PL-Q5)
 - CF-12 Edits and deletes of synced entries go through the same sheet, showing before ->
   after for edits and the records to remove for deletes.
 - CF-13 A proposal from Claude that edits logged entries uses the same card in edit mode

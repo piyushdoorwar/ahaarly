@@ -42,7 +42,6 @@ start date drives the launch date.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| PL-Q5 | Terms of service, a health disclaimer ("estimates, not medical advice") and a minimum age: what do they say and where do they appear? | Terms page on the site, disclaimer in onboarding and the privacy page, 18+ | 12, 11 RL-16, 19 |
 | PL-Q6 | Does Play's AI-generated content policy require in-app reporting of offensive AI responses? Check the current wording, then decide the flow. | If required, a Report action in the message long-press menu (MessageActions) | 14, new 23 |
 | PL-Q7 | Which Health Connect permissions stay? Each one needs a justification in Play's Health Connect declaration. | Keep nutrition and hydration read/write and steps; review weight, height, body fat, active calories, exercise and older history | 03, 15, 17, 11 RL-15 |
 | PL-Q8 | Google OAuth consent screen: move to production with branding verification, and confirm how Google classifies the `drive.appdata` scope. | Verify branding before the closed test; check the scope classification in the Cloud console | 09, 19 |
@@ -65,6 +64,7 @@ start date drives the launch date.
 | PL-Q2 | A one-time **Set up AI** step with a link to get a key and a measured cost note; the app works without a key except for features that call Claude, which ask for one when used. | [04 Settings](04-settings.md) ST-16..ST-19 |
 | PL-Q3 | Reviewers sign in with any Google account and get a spend-limited key from a review-only Anthropic workspace, given only in the Play Console App access notes and rotated after each review. No demo mode. | [23 Play launch](23-play-launch.md) PL-01..PL-05 |
 | PL-Q4 | A site page with Google sign-in that creates the same pending deletion request as the app, without creating a session. | [19 Google sign-in](19-google-auth.md) GA-L4, GA-L5 |
+| PL-Q5 | A terms page on the site, "Estimates, not medical advice" in onboarding and under AI estimates, and a minimum age of 18. | [23 Play launch](23-play-launch.md) |
 | PL-Q17 | Product fields only go to Ahaarly's review queue; nothing goes to Open Food Facts. | [27 Shared food catalog](27-shared-food-catalog.md) SC-07, SC-08 |
 | SC-Q2 | **Share new products with Ahaarly** is on by default, with a one-time note and the privacy policy. | [27 Shared food catalog](27-shared-food-catalog.md) SC-08 |
 | SC-Q1 | A product draft keeps the submitting account's ID until review, for the daily limit and blocking abuse only; review removes it. | [27 Shared food catalog](27-shared-food-catalog.md) SC-10 |
