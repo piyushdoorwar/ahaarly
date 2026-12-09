@@ -43,7 +43,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 14 | [14-chat-interaction.md](14-chat-interaction.md) | Conversations, streaming, dictation, Markdown, and in-app actions | Approved (FR-01..FR-06 Built) |
 | 15 | [15-lookup-tools-and-health-context.md](15-lookup-tools-and-health-context.md) | Lookup tools, body and activity data, goals | Built |
 | 16 | [16-profile-and-navigation.md](16-profile-and-navigation.md) | Profile in the chat menu footer, Settings entry, header | Approved |
-| 17 | [17-dashboard-and-hydration.md](17-dashboard-and-hydration.md) | Today and seven-day progress, targets, and drink logging | Approved |
+| 17 | [17-dashboard-and-hydration.md](17-dashboard-and-hydration.md) | Today and seven-day progress, targets, and drink logging | Approved (DH-07a and DH-07b Built) |
 | 18 | [18-packaged-food-backend.md](18-packaged-food-backend.md) | Barcode lookup, PostgreSQL, and same-domain AWS deployment | Approved |
 | 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved |
 | 20 | [20-barcode-lookup.md](20-barcode-lookup.md) | Android barcode capture, catalog lookup, and review | Approved (BC-06 Built) |

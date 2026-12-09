@@ -275,6 +275,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        lifecycleScope.launch { dashboard.checkConnection() }
         auth.onResume()
         updates.onResume()
         settings.refreshPermissions()

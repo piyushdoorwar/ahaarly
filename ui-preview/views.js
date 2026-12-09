@@ -207,13 +207,14 @@ const Ahaarly = (() => {
 
   function dashboard(s, ui, opts) {
     const sx = s.settings;
+    const checking = ui.healthChecking;
     const week = ui.period === "Last 7 days";
     const date = week ? ui.weekDate : today;
-    const nutrition = chosen => byDate(s.foodLog, chosen).concat(sx.otherNutrition && chosen === today
+    const nutrition = chosen => byDate(s.foodLog, chosen).concat(!checking && sx.otherNutrition && chosen === today
       ? [{ name: "Banana", kcal: 165, p: 2, c: 42, f: 1, fiber: 4 }] : []);
-    const fluids = chosen => byDate(s.drinks, chosen).concat(sx.otherDrinks && chosen === today ? [{ amount: 250 }] : []);
+    const fluids = chosen => byDate(s.drinks, chosen).concat(!checking && sx.otherDrinks && chosen === today ? [{ amount: 250 }] : []);
     const actual = (m, date) => {
-      if (m.key === "steps") return sx.steps ? [4230, 4878, 5326, 4135, 5540, 6400, 5930][recentDays.indexOf(date)] : undefined;
+      if (m.key === "steps") return !checking && sx.steps ? [4230, 4878, 5326, 4135, 5540, 6400, 5930][recentDays.indexOf(date)] : undefined;
       const values = (m.key === "amount" ? fluids(date) : nutrition(date)).filter(item => item[m.key] != null);
       return values.length ? sum(values, m.key) : undefined;
     };
@@ -223,8 +224,12 @@ const Ahaarly = (() => {
     const sourceInfo = {
       otherNutrition: ["nutrition", "Nutrition from other apps"], otherDrinks: ["drinks", "Drinks from other apps"], steps: ["steps", "Steps"]
     };
-    const source = (key, showConnected = false) => sx[key] ? showConnected && note(sourceInfo[key][1])
-      : button("Connect " + sourceInfo[key][0], open("permission", { key }), "secondary");
+    const source = (key, showConnected = false) => {
+      const [kind, label] = sourceInfo[key];
+      const status = checking ? null : sx[key] ? showConnected && note(label)
+        : button("Connect " + kind, open("permission", { key }), "secondary");
+      return showConnected ? status : node("dashboardSource", { kind, sample: "Couldn't read " + kind + " from Health Connect" }, [status]);
+    };
     const targetDifference = (m, value, target) => {
       if (value < target) return number(target - value) + " " + m.unit + " remaining";
       if (m.key !== "kcal") return "Target reached";
@@ -235,10 +240,12 @@ const Ahaarly = (() => {
       const target = targetOf(m);
       return node("structured", { className: "col dashboard-metric" }, [
         t(m.label, "label"),
-        value == null ? t(empty || "No data", "title") : node("dashboardAmount", { value: number(value), unit: m.unit }),
-        target ? [note("Target " + number(target) + " " + m.unit), value != null && [
-          meter([Math.min(100, value / target * 100), m.color]), note(targetDifference(m, value, target))
-        ]] : button("Set " + m.label.toLowerCase() + " target", go("profile"), "text")
+        value == null ? node("structured", { className: "dashboard-amount placeholder" }, [t(checking ? "—" : empty || "No data", "title")])
+          : node("dashboardAmount", { value: number(value), unit: m.unit }),
+        target ? [note("Target " + number(target) + " " + m.unit),
+          meter([value == null ? 0 : Math.min(100, value / target * 100), m.color]),
+          note(value == null ? "\u00a0" : targetDifference(m, value, target))
+        ] : button("Set " + m.label.toLowerCase() + " target", go("profile"), "text")
       ]);
     };
     const [calories, protein, hydration, steps] = dashboardMetrics;
@@ -254,12 +261,12 @@ const Ahaarly = (() => {
           nutrients.filter(([key]) => rows.some(food => food[key] != null))
             .map(([key, label, unit]) => col(node("rule"), row("between", t(label), t(number(sum(rows, key)) + " " + unit))))),
         dashcard("Sources", "", null, localCount > 0 && t("Ahaarly · " + localCount + (localCount === 1 ? " entry" : " entries")),
-          sx.otherNutrition && date === today && col(t("Banana", "title"), note("Health Connect · 11:05")), source("otherNutrition", true))
+          !checking && sx.otherNutrition && date === today && col(t("Banana", "title"), note("Health Connect · 11:05")), source("otherNutrition", true))
       ], opts);
     }
     if (ui.page === "drinks") {
       const local = byDate(s.drinks, date);
-      const external = sx.otherDrinks && date === today;
+      const external = !checking && sx.otherDrinks && date === today;
       return screen("Drinks", [
         dashcard(dateLabel(date), "water-drop", null, !local.length && !external && note("No drinks logged"),
           button("Add drink", open("editDrink", { date }))),
@@ -281,17 +288,18 @@ const Ahaarly = (() => {
       const detail = m.key === "amount" ? "drinks" : "nutrition";
       const showValues = Boolean(ui.dailyValues?.[m.key]);
       const target = targetOf(m);
-      const actions = [m.source === "otherNutrition" && button("Open food log", ["openLog", date], "secondary"),
-        m.key !== "p" && source(m.source)].filter(Boolean);
       return dashcard(m.label, "", label && icon("visibility", label, go(detail)),
-        completed.length ? [node("dashboardAmount", { value: number(completed.reduce((sum, point) => sum + point, 0) / completed.length), unit: m.unit }),
-          note("Daily average · " + completed.length + " of 6 completed days")] : note("No data on completed days"),
-        completed.length > 0 && target > 0 && m.key !== "kcal"
-          && note("Target reached on " + completed.filter(point => point >= target).length + " of " + completed.length + " days with data and a target"),
+        node("dashboardAmount", { value: completed.length ? number(completed.reduce((sum, point) => sum + point, 0) / completed.length) : "—",
+          unit: completed.length ? m.unit : "" }),
+        note(completed.length ? "Daily average · " + completed.length + " of 6 completed days" : "No data on completed days"),
+        m.key !== "kcal" && node("structured", { className: completed.length && target > 0 ? "" : "dashboard-output-spacer" }, [
+          note("Target reached on " + completed.filter(point => point >= target).length + " of " + completed.length + " days with data and a target")
+        ]),
         bars(points.map((point, index) => [recentDays[index], recentDays[index].slice(-2), point, point == null ? "No data" : number(point) + " " + m.unit]), date, "weekDate"),
         t(dateLabel(date), "title"), t(value == null ? "No data" : number(value) + " " + m.unit),
         note(target ? "Target " + number(target) + " " + m.unit : "No target recorded"),
-        actions.length > 0 && row("", actions),
+        m.source === "otherNutrition" && button("Open food log", ["openLog", date], "secondary"),
+        m.key !== "p" && source(m.source),
         node("rule"), button(showValues ? "Hide daily values" : "Daily values", ["dailyValues", m.key], "text"),
         showValues && recentDays.map((day, index) => link(dateLabel(day), points[index] == null ? "No data" : number(points[index]) + " " + m.unit, ["weekDate", day]))
       );
@@ -301,15 +309,15 @@ const Ahaarly = (() => {
       week ? dashboardMetrics.map(weeklyCard) : [
         dashcard("Nutrition", "plate", icon("visibility", "View nutrition", go("nutrition")),
           node("structured", { className: "dashboard-metrics" }, [stat(calories), stat(protein)]),
-          rows.length > 0 && node("structured", { className: "dashboard-macros" }, [
-            metrics(...[["c", "Carbs"], ["f", "Fat"], ["fiber", "Fibre"]].filter(([key]) => rows.some(f => f[key] != null))
-              .map(([key, label]) => [label, number(sum(rows, key)) + " g"]))
+          node("structured", { className: "dashboard-macros" }, [
+            metrics(...[["c", "Carbs"], ["f", "Fat"], ["fiber", "Fibre"]]
+              .map(([key, label]) => [label, rows.some(f => f[key] != null) ? number(sum(rows, key)) + " g" : "\u00a0"]))
           ]), source("otherNutrition")),
         dashcard("Hydration", "water-drop", row("nowrap dashboard-card-tools",
           icon("visibility", "View drinks", go("drinks"), true),
           icon("add", "Add drink", open("editDrink", { date: today }), true)),
           stat(hydration, "No drinks logged"), actual(hydration, today) != null
-            && note(number(sum(byDate(s.drinks, today).filter(d => d.name.toLowerCase() === "water"), "amount")) + " mL plain water logged in Ahaarly"),
+            ? note(number(sum(byDate(s.drinks, today).filter(d => d.name.toLowerCase() === "water"), "amount")) + " mL plain water logged in Ahaarly") : note("\u00a0"),
           source("otherDrinks")),
         dashcard("Activity", "footsteps", null, stat(steps, sx.steps ? "No step data" : "No data"), source("steps"))
       ]

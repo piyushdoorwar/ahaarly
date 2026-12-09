@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved
+Status: Approved (DH-07a and DH-07b Built)
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress

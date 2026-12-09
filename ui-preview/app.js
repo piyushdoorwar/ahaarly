@@ -35,6 +35,16 @@ let serviceTimer;
 let toastTimer;
 let lastFocus;
 let suppressChatClick = false;
+let healthTimer;
+
+function checkDashboardHealth() {
+  clearTimeout(healthTimer);
+  ui.healthChecking = ui.mode === "health-checking";
+  if (ui.healthChecking) healthTimer = setTimeout(() => {
+    ui.healthChecking = false;
+    draw();
+  }, 1400);
+}
 
 function el(tag, classes = "", text) {
   const node = document.createElement(tag);
@@ -178,6 +188,13 @@ function block(d) {
     }
     case "inlineIcon": return labelIcon(d.name);
     case "dashboardAmount": return add(el("div", "dashboard-amount"), [d.value, el("small", "", d.unit)]);
+    case "dashboardSource": {
+      const spacer = add(el("div", "dashboard-source-spacer"), [
+        el("p", "t label", d.sample), el("span", "button secondary", "Reconnect " + d.kind)
+      ]);
+      spacer.setAttribute("aria-hidden", "true");
+      return add(el("div", "dashboard-source"), [spacer, add(el("div", "col"), children())]);
+    }
     case "structured": return add(el("div", d.className), children());
     case "dashcard": return add(el("section", "card dashboard-card"), [
       add(el("div", "card-title"), [
@@ -552,7 +569,7 @@ function go(page, data = {}) {
   ui.fields = {};
   if (page === "foods") ui.query = "";
   if (page === "foodLog") state.date = ui.data.date || V.today;
-  if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; }
+  if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; checkDashboardHealth(); }
 }
 function back(force = false) {
   if (ui.page === "foodChat" && ui.busy?.scope === ui.foodMessages) return;
@@ -1359,7 +1376,12 @@ theme.addEventListener("change", () => {
   document.documentElement.dataset.theme = theme.value;
   try { localStorage.setItem(storageKey + "-theme", JSON.stringify(theme.value)); } catch { /* Theme works for this visit. */ }
 });
-connections.addEventListener("change", () => { ui.mode = connections.value; ui.backupChecked = false; draw(); });
+connections.addEventListener("change", () => {
+  ui.mode = connections.value;
+  ui.backupChecked = false;
+  if (ui.page === "dashboard") checkDashboardHealth();
+  draw();
+});
 resetButton.addEventListener("click", () => dispatch(["open", "resetDemo"]));
 
 draw();

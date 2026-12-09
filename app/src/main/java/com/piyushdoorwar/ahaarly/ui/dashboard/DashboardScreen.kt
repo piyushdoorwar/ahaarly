@@ -32,6 +32,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
+import com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus
 import com.piyushdoorwar.ahaarly.core.dashboard.dashboardDates
 import com.piyushdoorwar.ahaarly.core.dashboard.sumNutrients
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
@@ -68,7 +69,8 @@ internal fun DashboardScreen(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val health by vm.health.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
-    val sourceChoices = settings?.dashboardSources.orEmpty()
+    val sourceChoices = settings?.dashboardSources
+    val connection by vm.connection.collectAsStateWithLifecycle()
     var zone by remember { mutableStateOf(ZoneId.systemDefault()) }
     var today by remember { mutableStateOf(DayBoundary.dayOf(Instant.now(), zone)) }
     val dates = remember(today) { dashboardDates(today) }
@@ -83,13 +85,14 @@ internal fun DashboardScreen(
     val selectedDay = selected?.let(LocalDate::parse)?.takeIf { it in dates } ?: today
     val nutritionList = key(selectedDay) { rememberLazyListState() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, sourceChoices, revision) {
+    LaunchedEffect(revision) { vm.checkConnection() }
+    LaunchedEffect(lifecycle, sourceChoices, connection, revision) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 val now = Instant.now()
                 zone = ZoneId.systemDefault()
                 today = DayBoundary.dayOf(now, zone)
-                vm.refresh(sourceChoices, today, zone, now)
+                vm.refresh(sourceChoices, connection, today, zone, now)
                 delay(60_000 - System.currentTimeMillis() % 60_000)
             }
         }
@@ -198,41 +201,41 @@ internal fun DashboardScreen(
                                     DashboardIconAction(R.drawable.ic_visibility, viewLabel) { detail = metric.source }
                                 }
                             }) {
-                            if (metric.source == DashboardSource.NUTRITION
-                                || health.statuses[metric.source] != SourceStatus.READY) DashboardActions {
-                                if (metric.source == DashboardSource.NUTRITION) {
-                                    DashboardOutlineAction(R.drawable.ic_list, "Open food log") { openFoodLog(selectedDay) }
-                                }
-                                if (metric != DashboardMetric.PROTEIN) {
-                                    SourceMessage(metric.source, health.statuses[metric.source],
-                                        { connect(metric.source) }, { revision++ })
-                                }
+                            if (metric.source == DashboardSource.NUTRITION) {
+                                DashboardOutlineAction(R.drawable.ic_list, "Open food log") { openFoodLog(selectedDay) }
+                            }
+                            if (metric != DashboardMetric.PROTEIN) {
+                                SourceMessage(metric.source, health.statuses[metric.source],
+                                    { connect(metric.source) }, { revision++ }, reserveSpace = true)
                             }
                         }
                     }
                 }
             } else {
                 item(key = "nutrition") {
+                    val status = health.statuses[DashboardSource.NUTRITION] ?: SourceStatus.UNCHECKED
                     NutritionCard(days.getValue(today), metrics.getValue(DashboardMetric.CALORIES).last(),
-                        metrics.getValue(DashboardMetric.PROTEIN).last(), openProfile,
+                        metrics.getValue(DashboardMetric.PROTEIN).last(), status, openProfile,
                         onDetails = { detail = DashboardSource.NUTRITION }) {
-                        SourceMessage(DashboardSource.NUTRITION, health.statuses[DashboardSource.NUTRITION],
-                            { connect(DashboardSource.NUTRITION) }, { revision++ })
+                        SourceMessage(DashboardSource.NUTRITION, status,
+                            { connect(DashboardSource.NUTRITION) }, { revision++ }, reserveSpace = true)
                     }
                 }
                 item(key = "hydration") {
                     val point = metrics.getValue(DashboardMetric.FLUIDS).last()
                     val water = localDrinks.filter { it.isLoggedDrink() && it.plainWater }.sumOf { it.volumeMl }
-                    HydrationCard(point, water, openProfile, onDetails = { detail = DashboardSource.HYDRATION },
+                    val status = health.statuses[DashboardSource.HYDRATION] ?: SourceStatus.UNCHECKED
+                    HydrationCard(point, water, status, openProfile, onDetails = { detail = DashboardSource.HYDRATION },
                         addDrink = { DrinkQuickAdd(vm, today, today, zone, settings, iconOnly = true) }, error = action.error) {
-                        SourceMessage(DashboardSource.HYDRATION, health.statuses[DashboardSource.HYDRATION],
-                            { connect(DashboardSource.HYDRATION) }, { revision++ })
+                        SourceMessage(DashboardSource.HYDRATION, status,
+                            { connect(DashboardSource.HYDRATION) }, { revision++ }, reserveSpace = true)
                     }
                 }
                 item(key = "activity") {
-                    val status = health.statuses[DashboardSource.STEPS]
+                    val status = health.statuses[DashboardSource.STEPS] ?: SourceStatus.UNCHECKED
                     ActivityCard(metrics.getValue(DashboardMetric.STEPS).last(), status, openProfile) {
-                        SourceMessage(DashboardSource.STEPS, status, { connect(DashboardSource.STEPS) }, { revision++ })
+                        SourceMessage(DashboardSource.STEPS, status, { connect(DashboardSource.STEPS) }, { revision++ },
+                            reserveSpace = true)
                     }
                 }
             }

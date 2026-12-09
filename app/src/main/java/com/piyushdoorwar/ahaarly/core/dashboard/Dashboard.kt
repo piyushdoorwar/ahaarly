@@ -9,6 +9,23 @@ enum class DashboardSource(val label: String) {
     STEPS("Steps from Health Connect"),
 }
 
+internal enum class SourceStatus(val connectionAction: String? = null) {
+    UNCHECKED, DISABLED("Connect"), UNAVAILABLE, REVOKED("Reconnect"), LOADING, READY, FAILED,
+}
+
+internal data class DashboardConnection(val available: Boolean, val granted: Set<DashboardSource>?)
+
+internal fun dashboardSourceStatus(
+    source: DashboardSource, enabled: Set<DashboardSource>?, connection: DashboardConnection?,
+): SourceStatus = when {
+    enabled == null || connection == null -> SourceStatus.UNCHECKED
+    !connection.available -> SourceStatus.UNAVAILABLE
+    source !in enabled -> SourceStatus.DISABLED
+    connection.granted == null -> SourceStatus.FAILED
+    source !in connection.granted -> SourceStatus.REVOKED
+    else -> SourceStatus.LOADING
+}
+
 @Serializable
 data class DailyTargets(
     val calories: Int? = null,

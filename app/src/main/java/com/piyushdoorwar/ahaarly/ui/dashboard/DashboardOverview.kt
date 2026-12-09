@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -57,6 +58,7 @@ import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
 import com.piyushdoorwar.ahaarly.core.dashboard.ReportedNutrient
+import com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
@@ -131,7 +133,7 @@ internal fun DashboardCard(
 @Composable
 internal fun NutritionCard(
     nutrients: Map<String, ReportedNutrient>, calories: MetricDay, protein: MetricDay,
-    openProfile: () -> Unit, onDetails: () -> Unit, source: @Composable () -> Unit,
+    state: SourceStatus, openProfile: () -> Unit, onDetails: () -> Unit, source: @Composable () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     val number = dashboardNumberFormat()
@@ -142,50 +144,48 @@ internal fun NutritionCard(
             val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             if (maxWidth >= 250.dp * fontScale) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    TodayMetric(DashboardMetric.CALORIES, calories, openProfile, Modifier.weight(1f))
-                    TodayMetric(DashboardMetric.PROTEIN, protein, openProfile, Modifier.weight(1f))
+                    TodayMetric(DashboardMetric.CALORIES, calories, state, openProfile, Modifier.weight(1f))
+                    TodayMetric(DashboardMetric.PROTEIN, protein, state, openProfile, Modifier.weight(1f))
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TodayMetric(DashboardMetric.CALORIES, calories, openProfile)
-                    TodayMetric(DashboardMetric.PROTEIN, protein, openProfile)
+                    TodayMetric(DashboardMetric.CALORIES, calories, state, openProfile)
+                    TodayMetric(DashboardMetric.PROTEIN, protein, state, openProfile)
                 }
             }
         }
-        val macros = listOf("carbs_g", "fat_g", "fiber_g").mapNotNull { key ->
-            nutrients[key]?.let { requireNotNull(NutrientCatalog[key]) to it }
+        val macros = listOf("carbs_g", "fat_g", "fiber_g").map { key ->
+            requireNotNull(NutrientCatalog[key]) to nutrients[key]
         }
-        if (macros.isNotEmpty()) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-                val columns = (maxWidth / (86.dp * fontScale)).toInt().coerceIn(1, 3)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    maxItemsInEachRow = columns,
-                ) {
-                    macros.forEach { (nutrient, value) ->
-                        Column(
-                            Modifier.weight(1f).background(colors.surfaceRaised, MaterialTheme.shapes.medium)
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            DashboardNote(if (nutrient.key == "carbs_g") "Carbs" else nutrient.label)
-                            Text(number.amount(value.amount, nutrient.unit.symbol), style = MaterialTheme.typography.titleSmall)
-                            if (value.isPartial) DashboardNote("Logged")
-                        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val columns = (maxWidth / (86.dp * fontScale)).toInt().coerceIn(1, 3)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                maxItemsInEachRow = columns,
+            ) {
+                macros.forEach { (nutrient, value) ->
+                    Column(
+                        Modifier.weight(1f).background(colors.surfaceRaised, MaterialTheme.shapes.medium)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        DashboardNote(if (nutrient.key == "carbs_g") "Carbs" else nutrient.label)
+                        Text(value?.let { number.amount(it.amount, nutrient.unit.symbol) } ?: " ",
+                            style = MaterialTheme.typography.titleSmall)
+                        DashboardNote(if (value?.isPartial == true) "Logged" else " ")
                     }
                 }
             }
         }
-        if (nutrients.isNotEmpty() && "fiber_g" !in nutrients) DashboardNote("No fibre values logged")
         source()
     }
 }
 
 @Composable
 internal fun HydrationCard(
-    point: MetricDay, water: Double, openProfile: () -> Unit, onDetails: () -> Unit,
+    point: MetricDay, water: Double, state: SourceStatus, openProfile: () -> Unit, onDetails: () -> Unit,
     addDrink: @Composable () -> Unit, error: String?, source: @Composable () -> Unit,
 ) {
     DashboardCard("Hydration", R.drawable.ic_water_drop, DashboardMetric.FLUIDS.chartColor(), headerActions = {
@@ -194,8 +194,10 @@ internal fun HydrationCard(
             addDrink()
         }
     }) {
-        TodayMetric(DashboardMetric.FLUIDS, point, openProfile, emptyLabel = "No drinks logged")
-        if (point.actual != null) DashboardNote("${dashboardNumberFormat().amount(water, "mL")} plain water logged in Ahaarly")
+        TodayMetric(DashboardMetric.FLUIDS, point, state, openProfile, emptyLabel = "No drinks logged")
+        val waterLabel = "${dashboardNumberFormat().amount(water, "mL")} plain water logged in Ahaarly"
+        if (point.actual == null) DashboardNote(waterLabel, Modifier.alpha(0f).clearAndSetSemantics {})
+        else DashboardNote(waterLabel)
         source()
         if (error != null) Text(error, color = LocalAhaarlyColors.current.warning)
     }
@@ -203,11 +205,11 @@ internal fun HydrationCard(
 
 @Composable
 internal fun ActivityCard(
-    point: MetricDay, state: SourceStatus?, openProfile: () -> Unit, source: @Composable () -> Unit,
+    point: MetricDay, state: SourceStatus, openProfile: () -> Unit, source: @Composable () -> Unit,
 ) {
     DashboardCard("Activity", R.drawable.ic_footsteps) {
         TodayMetric(
-            DashboardMetric.STEPS, point, openProfile,
+            DashboardMetric.STEPS, point, state, openProfile,
             emptyLabel = if (state == SourceStatus.READY) "No step data" else "No data",
         )
         source()
@@ -258,7 +260,7 @@ internal fun DashboardOutlineAction(@DrawableRes icon: Int, label: String, enabl
 
 @Composable
 private fun TodayMetric(
-    metric: DashboardMetric, point: MetricDay, openProfile: () -> Unit,
+    metric: DashboardMetric, point: MetricDay, state: SourceStatus, openProfile: () -> Unit,
     modifier: Modifier = Modifier, emptyLabel: String = "No data",
 ) {
     val colors = LocalAhaarlyColors.current
@@ -267,33 +269,38 @@ private fun TodayMetric(
     val target = point.target
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         DashboardNote(metric.label)
-        if (actual != null) {
-            Text(
-                buildAnnotatedString {
-                    append(number.quantity(actual))
-                    if (metric != DashboardMetric.STEPS) {
-                        append(" ")
-                        withStyle(MaterialTheme.typography.bodyMedium.toSpanStyle().merge(SpanStyle(color = colors.muted))) {
-                            append(metric.unit)
+        Box {
+            Text(" ", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.clearAndSetSemantics {})
+            if (actual != null) {
+                Text(
+                    buildAnnotatedString {
+                        append(number.quantity(actual))
+                        if (metric != DashboardMetric.STEPS) {
+                            append(" ")
+                            withStyle(MaterialTheme.typography.bodyMedium.toSpanStyle().merge(SpanStyle(color = colors.muted))) {
+                                append(metric.unit)
+                            }
                         }
-                    }
-                },
-                style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink,
-            )
-        } else {
-            Text(emptyLabel, style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                    },
+                    style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink,
+                )
+            } else {
+                val waiting = state == SourceStatus.UNCHECKED || state == SourceStatus.LOADING
+                Text(if (waiting) "—" else emptyLabel, Modifier.align(Alignment.CenterStart),
+                    style = MaterialTheme.typography.titleMedium, color = if (waiting) colors.muted else colors.ink)
+            }
         }
         if (target != null) {
             DashboardNote("Target ${number.amount(target, metric.unit)}")
-            if (actual != null) {
-                LinearProgressIndicator(
+            Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(6.dp)) {
+                if (actual != null) LinearProgressIndicator(
                     progress = { (actual / target).toFloat().coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).height(6.dp),
+                    modifier = Modifier.fillMaxWidth().height(6.dp),
                     color = metric.chartColor(), trackColor = colors.surfaceRaised,
                     gapSize = 0.dp, drawStopIndicator = {},
                 )
-                DashboardNote(metric.difference(actual, target, number))
             }
+            DashboardNote(if (actual == null) " " else metric.difference(actual, target, number))
         } else {
             TextButton(onClick = openProfile, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
                 Icon(painterResource(R.drawable.ic_add), null, Modifier.size(16.dp))
@@ -366,28 +373,34 @@ internal fun DashboardMetric.difference(actual: Double, target: Int, number: Num
 @Composable
 internal fun SourceMessage(
     source: DashboardSource, state: SourceStatus?, connect: () -> Unit, retry: () -> Unit,
-    showConnected: Boolean = false,
+    showConnected: Boolean = false, reserveSpace: Boolean = false,
 ) {
     val kind = when (source) {
         DashboardSource.NUTRITION -> "nutrition"
         DashboardSource.HYDRATION -> "drinks"
         DashboardSource.STEPS -> "steps"
     }
-    when (state) {
-        null, SourceStatus.DISABLED -> DashboardOutlineAction(R.drawable.ic_link, "Connect $kind", onClick = connect)
-        SourceStatus.REVOKED -> DashboardActions {
-            DashboardNote("Health Connect access removed")
-            DashboardOutlineAction(R.drawable.ic_link, "Reconnect $kind", onClick = connect)
+    val readError = "Couldn't read $kind from Health Connect"
+    Box {
+        if (reserveSpace) Column(Modifier.alpha(0f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            DashboardNote(readError)
+            Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 40.dp, vertical = 8.dp),
+                contentAlignment = Alignment.CenterStart) {
+                Text("Reconnect $kind", style = MaterialTheme.typography.labelLarge)
+            }
         }
-        SourceStatus.UNAVAILABLE -> DashboardNote("Health Connect unavailable")
-        SourceStatus.LOADING -> DashboardNote("Reading $kind from Health Connect…")
-        SourceStatus.FAILED -> DashboardActions {
-            Text(
-                "Couldn't read $kind from Health Connect",
-                color = LocalAhaarlyColors.current.warning, style = MaterialTheme.typography.bodySmall,
-            )
-            DashboardOutlineAction(R.drawable.ic_refresh, "Retry", onClick = retry)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            when (state) {
+                SourceStatus.REVOKED -> DashboardNote("Health Connect access removed")
+                SourceStatus.UNAVAILABLE -> DashboardNote("Health Connect unavailable")
+                SourceStatus.FAILED -> DashboardNote(readError)
+                SourceStatus.READY -> if (showConnected) DashboardNote(source.label)
+                else -> Unit
+            }
+            state?.connectionAction?.let {
+                DashboardOutlineAction(R.drawable.ic_link, "$it $kind", onClick = connect)
+            }
+            if (state == SourceStatus.FAILED) DashboardOutlineAction(R.drawable.ic_refresh, "Retry", onClick = retry)
         }
-        SourceStatus.READY -> if (showConnected) DashboardNote(source.label)
     }
 }

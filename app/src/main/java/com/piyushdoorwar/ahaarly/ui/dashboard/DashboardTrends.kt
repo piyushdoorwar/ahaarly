@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
@@ -60,17 +61,15 @@ internal fun WeeklyCard(
 
     DashboardCard(metric.label, headerActions = headerActions) {
         val average = insight.average
-        if (average != null) {
-            Text(
-                number.amount(average, metric.unit), color = colors.ink,
-                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-            )
-            DashboardNote("Daily average · ${insight.dataDays} of ${points.count { it.date < today }} completed days")
-        } else {
-            DashboardNote("No data on completed days")
-        }
-        if (insight.targetDays > 0 && metric != DashboardMetric.CALORIES) {
-            DashboardNote("Target reached on ${insight.reachedDays} of ${insight.targetDays} days with data and a target")
+        Text(
+            average?.let { number.amount(it, metric.unit) } ?: "—", color = if (average == null) colors.muted else colors.ink,
+            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+        )
+        DashboardNote(if (average == null) "No data on completed days"
+            else "Daily average · ${insight.dataDays} of ${points.count { it.date < today }} completed days")
+        if (metric != DashboardMetric.CALORIES) {
+            val summary = "Target reached on ${insight.reachedDays} of ${insight.targetDays} days with data and a target"
+            DashboardNote(summary, if (insight.targetDays == 0) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier)
         }
 
         WeekChart(metric, points, date, today, number, select)
@@ -136,7 +135,7 @@ private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalD
             style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
         )
         DashboardNote(point.targetLabel(metric, number))
-        if (actual != null && target != null) DashboardNote(metric.difference(actual, target, number))
+        if (target != null) DashboardNote(if (actual == null) " " else metric.difference(actual, target, number))
     }
 }
 
