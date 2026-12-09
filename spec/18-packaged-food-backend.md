@@ -145,7 +145,8 @@ and the Open Food Facts rate limits at the expected number of users.
 
 ## Edge observability, after cutover
 
-Status: Deferred until after the AWS and Cloudflare cutover.
+Status: PB-L1 lands before the open beta (M10c); PB-L2 waits until after production (M11),
+unless the beta shows it is needed (PL-Q14).
 
 - PB-L1 Enable Cloudflare Tunnel Health Alerts (free Zero Trust notification) so
   tunnel disconnects or degraded status send an operator alert, and use Cloudflare

@@ -89,7 +89,7 @@ passing.
 | M9 | Play internal test | CI uploads the `play` AAB to the internal track; the store listing, Data safety, content rating and Health Connect declaration are submitted |
 | M10 | Play closed test | At least 12 testers opted in for 14 consecutive days (the Play rule for new personal developer accounts; check the current wording before starting); crashes and ANRs from the test are fixed |
 | M10b | Hosted AI credits, built during the closed test | Spec 24 Approved with prices from closed-test usage; the Play payments profile is set up; on the closed track, a license tester with no API key buys a credit pack, logs a meal through the proxy, and sees the balance drop; starter credits are granted once per account and device |
-| M10c | Open beta in India | Open testing on Play, available in India only, with a tester cap; the server account cap and waitlist (GA-09..GA-11) live; credits and starter credits on sale (M10b) with the starter budget cap (HA-06); the load test (PB-11) and alerts (PB-12) done; the review key retired |
+| M10c | Open beta in India | Open testing on Play, available in India only, with a tester cap; the server account cap and waitlist (GA-09..GA-11) live; credits and starter credits on sale (M10b) with the starter budget cap (HA-06); the load test (PB-11), alerts (PB-12) and Cloudflare Tunnel health alerts (PB-L1) done; the review key retired |
 | M11 | Play production | Moved to production once the open beta shows the VM, review time and budget can take more users; the account cap stays as a safety valve; the site keeps serving the APK build with bring-your-own-key |
 
 ## Risks

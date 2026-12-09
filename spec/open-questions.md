@@ -42,7 +42,6 @@ start date drives the launch date.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| PL-Q14 | Already specified but not built for Play: account deletion (GA-L1..GA-L3) and the Play flavor (UP-09). Also deferred: edge alerts and logs (PB-L1, PB-L2). When do they land? | Deletion and flavor before the closed test; PB-L1/L2 after launch | 12, 18, 19 |
 | PL-Q16 | UL-04 shows no money amounts. Public users pay Anthropic with their own key and will want to know what Ahaarly costs them. Show an estimate? | Show an estimated cost per period from a price table shipped with the app, labelled as an estimate with a link to the Anthropic console | 10 |
 | SC-Q3 | Should home-cooked dishes (AI estimates per 100 g) go into the shared catalog too, or only barcoded products? | Barcoded products only at first; revisit once the review load is known | 27 |
 | SC-Q4 | Which published standard sets the label insight thresholds, and do flags come before a score? | Plain flags first; pick the standard when SC-L1 becomes its own spec | 27 SC-L1..SC-L4 |
@@ -65,6 +64,7 @@ start date drives the launch date.
 | PL-Q11 | Per-account rate limits on every signed-in endpoint plus the daily AI cap, a load test on the production VM before M11, and Grafana alerts for memory, proxy errors and latency. | [18 Backend](18-packaged-food-backend.md) PB-10..PB-12 |
 | PL-Q12 | Pre-launch report on every test upload, a spread of tester devices common in India, CI UI smoke tests on an emulator, and the manual release checks before each promotion. | [23 Play launch](23-play-launch.md) PL-24..PL-27 |
 | PL-Q13 | Keep Drive backups without app-level encryption; state clearly that they are private in the user's `appDataFolder` and encrypted by Google; an optional passphrase may come later. | [09 Backup](09-backup.md) BK-11 |
+| PL-Q14 | Account deletion and the Play build in M8; Cloudflare Tunnel health alerts (PB-L1) before the open beta; edge request logs (PB-L2) after production. | [00 Product](00-product.md), [18 Backend](18-packaged-food-backend.md) |
 | PL-Q17 | Product fields only go to Ahaarly's review queue; nothing goes to Open Food Facts. | [27 Shared food catalog](27-shared-food-catalog.md) SC-07, SC-08 |
 | SC-Q2 | **Share new products with Ahaarly** is on by default, with a one-time note and the privacy policy. | [27 Shared food catalog](27-shared-food-catalog.md) SC-08 |
 | SC-Q1 | A product draft keeps the submitting account's ID until review, for the daily limit and blocking abuse only; review removes it. | [27 Shared food catalog](27-shared-food-catalog.md) SC-10 |
