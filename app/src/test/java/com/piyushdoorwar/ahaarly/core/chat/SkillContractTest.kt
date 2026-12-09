@@ -68,20 +68,23 @@ class SkillContractTest {
     }
 
     @Test
-    fun `SK-50 the edit fields are optional and preserve logged precision`() {
+    fun `SK-50 replaces_entry_id is required and nullable and edits preserve logged precision`() {
         val input = schema(RequestPlan.PROPOSAL_TOOL).getValue("input_schema").jsonObject
         val properties = input.getValue("properties").jsonObject
         val item = properties.getValue("items").jsonObject.getValue("items").jsonObject
         assertEquals("boolean", properties.getValue("replaces_open_proposal").jsonObject.getValue("type").jsonPrimitive.content)
-        assertEquals("string", item.getValue("properties").jsonObject.getValue("replaces_entry_id").jsonObject.getValue("type").jsonPrimitive.content)
+        assertEquals(listOf("string", "null"), item.getValue("properties").jsonObject.getValue("replaces_entry_id").jsonObject
+            .getValue("type").jsonArray.map { it.jsonPrimitive.content })
         assertTrue(input.getValue("required").jsonArray.none { it.jsonPrimitive.content == "replaces_open_proposal" })
-        assertTrue(item.getValue("required").jsonArray.none { it.jsonPrimitive.content == "replaces_entry_id" })
+        assertTrue(item.getValue("required").jsonArray.any { it.jsonPrimitive.content == "replaces_entry_id" })
         val patch = """{"replaces_open_proposal":true,"items":[{"name":"Invented roti","quantity":2,"unit":"roti",
             "meal_type":"lunch","kcal":123.456,"protein_g":1,"carbs_g":1,"fat_g":1,"confidence":"high",
             "extra_nutrients":[],"replaces_entry_id":"logged-roti"}]}"""
         assertTrue(ProposalParser.replacesOpenProposal(patch))
         assertEquals("logged-roti", ProposalParser.parse(patch).single().replacesEntryId)
         assertEquals(123.456, requireNotNull(ProposalParser.parse(patch).single().kcal), 1e-9)
+        val addition = patch.replace("\"logged-roti\"", "null").replace("\"replaces_open_proposal\":true,", "")
+        assertEquals(null, ProposalParser.parse(addition).single().replacesEntryId)
     }
 
     @Test

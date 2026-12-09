@@ -36,12 +36,16 @@
             "note",
             "food_date",
             "brand",
-            "product_size"
+            "product_size",
+            "replaces_entry_id"
           ],
           "properties": {
             "replaces_entry_id": {
-              "type": "string",
-              "description": "Set to the entry_id of a logged entry (from a confirmed tool result or get_food_log) when this item corrects it, then send all its corrected values. Omit only for food not yet logged."
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The entry_id of a logged entry (from a confirmed tool result or get_food_log) when this item corrects it; send all its corrected values. Null only for food not yet logged."
             },
             "name": {
               "type": "string"
