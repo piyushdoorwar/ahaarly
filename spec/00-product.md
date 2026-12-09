@@ -12,7 +12,7 @@ reviews every figure, and Confirm writes `NutritionRecord`s (and optional
 `HydrationRecord`s). Nothing reaches Health Connect without that review (CF-11).
 
 Claude is called directly from the phone with the user's own Anthropic API key. From
-milestone M12, Play users can instead buy credits, and their requests go through a thin
+the Play production launch (M11), Play users can instead buy credits, and their requests go through a thin
 Ahaarly proxy ([24](24-hosted-ai-credits.md)).
 
 Users sign in with a verified Google account ([spec 19](19-google-auth.md)). A small
@@ -49,7 +49,7 @@ same code; the Play build drops the in-app updater (UP-09).
 | P-16 | First-party backend, VM, DB, and Android usage/crash observability via Cloudflare and Grafana | 21 |
 | P-17 | Shared catalog of packaged products from label photos, seeding, and admin review | 27 |
 | P-18 | Publishing on Google Play: Play build, store listing and policy forms, account deletion, closed test, production | 11 RL-14..RL-17, 12 UP-09, 19 GA-L1..GA-L3, new 23 |
-| P-19 | Hosted AI credits through Google Play Billing, next to bring-your-own-key (milestone M12) | 24 |
+| P-19 | Hosted AI credits through Google Play Billing, next to bring-your-own-key (milestone M10b, live at the production launch) | 24 |
 
 ## Out of scope
 
@@ -88,8 +88,8 @@ passing.
 | M8 | Play readiness | Spec 23 is Approved with the PL questions answered; the `play` build without the updater (UP-09), account deletion (GA-L1..GA-L3), first run without an API key, terms and health disclaimer are built; the AAB passes Play's pre-launch report |
 | M9 | Play internal test | CI uploads the `play` AAB to the internal track; the store listing, Data safety, content rating and Health Connect declaration are submitted |
 | M10 | Play closed test | At least 12 testers opted in for 14 consecutive days (the Play rule for new personal developer accounts; check the current wording before starting); crashes and ANRs from the test are fixed |
-| M11 | Play production | Production access granted and the first production release live; the site keeps serving the APK build |
-| M12 | Hosted AI credits | Spec 24 Approved with prices from closed-test data; a Play user with no API key buys a credit pack, logs a meal through the proxy, and sees the balance drop; starter credits granted once per account and device; the review key is retired |
+| M10b | Hosted AI credits, built during the closed test | Spec 24 Approved with prices from closed-test usage; the Play payments profile is set up; on the closed track, a license tester with no API key buys a credit pack, logs a meal through the proxy, and sees the balance drop; starter credits are granted once per account and device |
+| M11 | Play production, with credits | Production access granted and the first production release live with credits and starter credits (M10b); the review key is retired; the site keeps serving the APK build with bring-your-own-key |
 
 ## Risks
 

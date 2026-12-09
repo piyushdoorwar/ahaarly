@@ -13,7 +13,7 @@ and are listed here.
 
 | Question | Where it landed |
 |---|---|
-| PL-Q1 Public app, Play in scope | [00 Product](00-product.md): P-18, milestones M8 to M11 |
+| PL-Q1 Public app, Play in scope | [00 Product](00-product.md): P-18, milestones M8 to M11, credits in M10b |
 | PL-Q2 First run without an API key | [04 Settings](04-settings.md) ST-16..ST-20; [14 Logging without AI](14-chat-interaction.md#logging-without-ai) QE-01..QE-07 |
 | PL-Q4 Web link for account deletion | [19 Google sign-in](19-google-auth.md) GA-L4, GA-L5; the URL goes in Play Console's data deletion field |
 | PL-Q5 Terms, health disclaimer, minimum age 18 | [12 Site](12-site-and-updates.md) SU-02 terms page; [07 Confirmation](07-confirmation.md) CF-14; [19 Google sign-in](19-google-auth.md) GA-05; [04 Settings](04-settings.md) ST-16; Play content settings and target audience 18+ |
@@ -33,7 +33,8 @@ and are listed here.
   review. They also mention quick entries ("250 ml water") that work without the key.
 - PL-04 After each review round the key is revoked and a new one created for the next
   submission. The date of each rotation is logged in `decisions.md`, never the key.
-- PL-05 Once credits ship (M12), starter credits (HA-06) replace the review key and
+- PL-05 The review key covers the internal and closed-test reviews. From the production
+  release (M11), which ships with credits (M10b), starter credits (HA-06) replace it and
   PL-02..PL-04 retire. There is no demo mode with canned AI replies. Why: reviewers should see what users
   get, and a fake mode is extra code to maintain.
 

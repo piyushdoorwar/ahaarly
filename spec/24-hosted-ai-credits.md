@@ -1,8 +1,9 @@
 # 24 Hosted AI and credits
 
-Status: Draft. Scheduled as milestone M12, right after the Play production release (M11,
-[00 Product](00-product.md)). The design below is agreed; prices and billing rules
-(HA-Q1..HA-Q5) are settled from closed-test usage data (OB-L2) before M12 starts.
+Status: Draft. Scheduled as milestone M10b: built and tested during the Play closed test
+(M10) and live at the production launch (M11, [00 Product](00-product.md)). The design
+below is agreed; prices and billing rules (HA-Q1..HA-Q5) are settled from closed-test
+usage data (OB-L2) before release.
 
 Today every Claude call goes from the phone with the user's own API key ([06](06-claude.md)).
 Later, users can buy credits in the app and use Ahaarly without an Anthropic account.
@@ -30,10 +31,10 @@ Credits only feel worth buying if they last, so cost control comes before pricin
   verifies each purchase token with Google before adding credits, and grants each
   purchase once.
   Users pay with whatever methods Google Play offers them (in India, for example UPI,
-  cards and Play balance); Ahaarly never handles payment details. Before M12, set up the
-  Play Console payments (merchant) profile and test purchases with license testers on
-  the internal track. Billing arrives as an ordinary app update after the production
-  launch; the launch itself (M11) sells nothing.
+  cards and Play balance); Ahaarly never handles payment details. Set up the Play Console
+  payments (merchant) profile early in M10, since its verification can take days, and
+  test purchases with license testers on the internal and closed tracks. Production
+  (M11) launches with credits on sale.
 - HA-04 **Credits are shown per action, not per token.** The app shows estimated costs such
   as "typed meal: 1 credit", "photo log: 3 credits", with the balance always visible in
   AI setup and before a photo is sent when the balance is low. The API still meters actual
@@ -44,7 +45,7 @@ Credits only feel worth buying if they last, so cost control comes before pricin
   measured cost to cover about a week of typical use. One grant per Google account and
   per device (a device check through the Play Integrity API; check its current terms when
   building). Starter credits let new users try the AI before paying, and let Play
-  reviewers test it without a key: once M12 ships, PL-02's review key is retired.
+  reviewers test it without a key: once credits are live at production (M11), PL-02's review key is retired.
 - HA-07 **Play build only at first.** Play Billing works only in the `play` flavor
   (UP-09). The `site` build keeps bring-your-own-key and quick entries; another payment
   provider for the site is a later decision.
