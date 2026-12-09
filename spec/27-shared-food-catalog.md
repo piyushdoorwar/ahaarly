@@ -21,7 +21,8 @@ at the end.
 
 ## Scope
 
-In: packaged products sold in India with a barcode, capturing them from a photo of the
+In: packaged products sold in India with a barcode, catalog management in `/admin` and
+through an operator MCP server, capturing them from a photo of the
 back of the pack, nudges to scan the barcode, contributing products read from a label
 photo or a cited web page, a check that the label photo matches the scanned barcode,
 seeding, a review queue in `/admin`, and an email allowlist for `/admin`.
@@ -177,6 +178,60 @@ going further.
   `web_search` source with the page URL, its values are typed or read by AI from the
   page, and no image from the page is stored. A later label photo from a user can
   replace it in review.
+
+## Catalog management in `/admin`
+
+- SC-21 **Product list.** `/admin/catalog` lists approved products, 50 per page, newest
+  change first, with barcode, name, brand, pack quantity, kcal per 100, source, version
+  and last change. A search box matches an exact or partial barcode, or name and brand
+  (case and accent ignored, partial words). Paging keeps the search. Retired products are
+  hidden unless **Show retired** is ticked. Same allowlist and write rules as SC-11 and
+  SC-12. *(test)*
+- SC-22 **Add and edit.** A form with every SC-07 field: barcode (GTIN check and canonical
+  form, PB-01), name, brand, pack quantity, per-100 basis, nutrients by `NutrientCatalog`
+  key with their units, serving size, ingredients, FSSAI licence number, `source`
+  (`label_photo` or `web_search`) and, for web, the URL. It passes the same validation as
+  drafts (SC-09) and shows each error beside its field. Adding a barcode that already
+  exists opens that product instead. Saving an edit creates a new version (SC-13) and asks
+  for a short reason. Every save goes to the audit log. *(test)*
+- SC-23 **Retire, not delete.** **Retire** (with confirmation and a reason) hides a product
+  from lookups (SC-14 then returns `404`) but keeps its versions and audit history, and
+  **Restore** brings it back. Permanent deletion is only for a product added by mistake
+  that was never served, and needs a second confirmation. *(test)*
+
+## Catalog MCP server
+
+The operator can also manage the catalog from an AI chat app of their choice (reading a
+label photo there, within that app's own allowance) through an MCP server, so adding
+products in bulk costs no Ahaarly AI tokens.
+
+- SC-24 A remote MCP server at `https://ahaarly.piyushdoorwar.com/admin/mcp`, behind the same
+  Cloudflare Access application and email allowlist as `/admin` (SC-11). Chat apps
+  connect with OAuth through Cloudflare Access, so the operator signs in with Google as
+  for `/admin`; the backend validates the Access token and the `email` claim on every
+  request exactly as SC-11. For clients that cannot do OAuth, an Access service token may
+  be issued, tied to the operator in the audit log and revocable in Cloudflare. Check
+  Cloudflare's current support for securing remote MCP servers with Access when building;
+  never expose the endpoint without it. *(test: requests without a valid Access token or
+  with an email outside the allowlist get `403`)*
+- SC-25 Tools, with hand-written JSON schemas:
+  - `search_products(query, page)`: as SC-21, 50 per page, with a next page marker.
+  - `get_product(barcode)`: the current version, or not found.
+  - `add_product(...)`: the SC-22 fields, `source` required.
+  - `update_product(barcode, changes, reason)`: only the fields to change.
+  - `retire_product(barcode, reason)`.
+  Errors come back as the SC-09 field reasons, written for the AI to correct and retry.
+  The tools take product fields only; no photo is uploaded to Ahaarly.
+- SC-26 **MCP writes land as operator drafts.** `add_product` and `update_product` create
+  drafts marked `via_mcp` in the review queue (SC-12), shown with a diff against the
+  current version, and the operator approves them one by one or in bulk (SC-17). Why: an
+  AI reading a label can misread a digit, and one look before going live is cheaper than
+  serving a wrong value to every user. `retire_product` also waits for approval. Reads
+  are immediate. Every call is in the audit log with `via_mcp`. *(test)*
+- SC-27 The source rules still apply (SC-01): a product added through MCP is
+  `label_photo` when read from a pack the operator photographed, or `web_search` with the
+  page URL. Data from Open Food Facts or any other product database is never added, by
+  any route.
 
 ## Label insight, later
 

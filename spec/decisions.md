@@ -48,6 +48,17 @@ approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code
   makes the figure come from one place. `show_food` reuses `request_app_action`'s
   `query`, so no strict-schema budget is spent.
 
+## 2026-12-09 Catalog management in `/admin` and an operator MCP server (SC-21..SC-27)
+
+- **`/admin` gets a product list, search, add, edit and retire.** Why: the operator needs
+  to fix and add products quickly, not only approve drafts. Retire instead of delete keeps
+  version history and lets a mistake be undone.
+- **An MCP server behind the same Cloudflare Access and allowlist as `/admin`.** Why: the
+  operator can read label photos in any AI chat app within that app's own allowance and
+  add products without spending Ahaarly's AI budget. One access rule for both routes.
+- **MCP writes become operator drafts, approved in bulk.** Why: an AI can misread a label
+  digit; a quick bulk approval is cheaper than a wrong value served to every user.
+
 ## 2026-12-09 Code to change to match the spec (found while naming tests)
 
 - **The dashboard moves to the shared number formatter (ND-01, ND-02).** It formatted
