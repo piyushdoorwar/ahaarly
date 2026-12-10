@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import com.piyushdoorwar.ahaarly.data.prefs.SavedFoodTurn
 import com.piyushdoorwar.ahaarly.data.prefs.SavedFoodSession
 import com.piyushdoorwar.ahaarly.data.prefs.FoodSessionStore
@@ -78,7 +79,7 @@ data class FoodTurn(
     val photos: List<File> = emptyList(),
     /** SK-07: a rejected draft and its error result; replayed to Claude, not shown. */
     val hidden: Boolean = false,
-    val id: String = UUID.randomUUID().toString(),
+    val id: String = RecordIds.new(),
     val unanswered: Boolean = false,
     val replyFailure: String? = null,
     /** CL-12: diagnosable detail, in memory only (not in [SavedFoodTurn]). */
@@ -86,7 +87,7 @@ data class FoodTurn(
 )
 
 data class FoodSession(
-    val id: String = UUID.randomUUID().toString(),
+    val id: String = RecordIds.new(),
     val foodId: String? = null,
     val draft: ChatDraft = ChatDraft(),
     val turns: List<FoodTurn> = emptyList(),
@@ -161,7 +162,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
                     turn.photos.map(photos::draftPhoto).filter(File::isFile), turn.hidden,
-                    turn.id ?: UUID.randomUUID().toString(), turn.unanswered, turn.replyFailure)
+                    turn.id ?: RecordIds.new(), turn.unanswered, turn.replyFailure)
             },
         )
         _pending.value = null

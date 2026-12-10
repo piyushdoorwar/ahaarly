@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.data.db
 
+import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.claude.ClaudeReply
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
@@ -65,7 +66,7 @@ class DayChatRepository(
         chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime, choice: List<String>? = null,
     ): String {
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
-        val id = UUID.randomUUID().toString()
+        val id = RecordIds.new()
         val paths = photos.retain(day, staged)
         try {
             db.withTransaction {
@@ -163,9 +164,9 @@ class DayChatRepository(
             }))
             extra += JsonObjectMessage(buildJsonObject { put("role", "assistant"); put("content", blocks) }.toString())
             extra += JsonObjectMessage(buildJsonObject { put("role", "user"); put("content", results) }.toString())
-            hidden += ChatMessage(id = UUID.randomUUID().toString(), date = day.toString(), role = "assistant", text = text,
+            hidden += ChatMessage(id = RecordIds.new(), date = day.toString(), role = "assistant", text = text,
                 api_content = blocks.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
-            hidden += ChatMessage(id = UUID.randomUUID().toString(), date = day.toString(), role = "user", text = null,
+            hidden += ChatMessage(id = RecordIds.new(), date = day.toString(), role = "user", text = null,
                 api_content = results.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
         }
         while (true) {
@@ -251,7 +252,7 @@ class DayChatRepository(
         library: List<FoodReference>, settings: Settings, onMissingEquivalent: (ServingEquivalentOffer) -> Unit,
     ): TurnOutcome {
         val blocks = reply.blocks.map { it.jsonObject }
-        val assistantId = UUID.randomUUID().toString()
+        val assistantId = RecordIds.new()
         val errors = mutableListOf<String>()
         val proposalInputs = blocks.filter { it.isProposal() }.map { requireNotNull(it["input"]).toString() }
         val items = try {
@@ -415,7 +416,7 @@ class DayChatRepository(
         val time = if (food != null) food.foodItem().let { it.eatenAt.atOffset(it.eatenAtOffset) }
             else EntryTime.resolve(date, statedTime, MealType.UNKNOWN, sentAt.toInstant(), sentAt.zone).toOffsetDateTime()
         if (time.toInstant().isAfter(sentAt.toInstant())) return null to "$at: the drink time is after the message was sent; ask the user when"
-        return DrinkEntry(UUID.randomUUID().toString(), date.toString(), time.toInstant().toEpochMilli(),
+        return DrinkEntry(RecordIds.new(), date.toString(), time.toInstant().toEpochMilli(),
             time.offset.totalSeconds, name, drink.plain_water, volume, food?.id, message, DRINK_PROPOSED) to null
     }
 
@@ -597,7 +598,7 @@ class DayChatRepository(
         val eatenAt = EntryTime.resolve(day, time, meal, now.toInstant(), now.zone)
         if (time != null && eatenAt.isAfter(now)) return null to "$at.eaten_at_local: after the message was sent; ask the user when"
         return FoodEntry(
-            id = UUID.randomUUID().toString(), date = day.toString(),
+            id = RecordIds.new(), date = day.toString(),
             eaten_at = eatenAt.toInstant().toEpochMilli(), eaten_at_offset = eatenAt.offset.totalSeconds,
             meal_type = meal.key, name = saved?.name ?: name, brand = saved?.brand ?: brand, quantity = quantity, unit = unit,
             kcal = values?.get("kcal") ?: requireNotNull(kcal), protein_g = values?.get("protein_g") ?: requireNotNull(protein),

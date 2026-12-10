@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.data.db
 
+import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
@@ -23,7 +24,7 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
         require(food.issues().isEmpty())
         val existing = food.barcode?.let { findByBarcode(it) }
         require(existing == null || existing.id == id) { "This barcode is already in My Foods." }
-        dao.saveFood(StoredFood(id ?: UUID.randomUUID().toString(), Json.encodeToString(food), System.currentTimeMillis()))
+        dao.saveFood(StoredFood(id ?: RecordIds.new(), Json.encodeToString(food), System.currentTimeMillis()))
     }
 
     suspend fun delete(id: String) = dao.deleteFood(id)

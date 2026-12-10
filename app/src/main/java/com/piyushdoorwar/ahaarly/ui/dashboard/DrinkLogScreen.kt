@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
+import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -187,7 +188,7 @@ private fun DrinkEditor(
     original: DrinkEntry?, close: () -> Unit,
 ) {
     val action by vm.action.collectAsStateWithLifecycle()
-    val id = rememberSaveable(original?.id) { original?.id ?: UUID.randomUUID().toString() }
+    val id = rememberSaveable(original?.id) { original?.id ?: RecordIds.new() }
     var type by remember(original) { mutableStateOf(when {
         original == null || original.plainWater -> DrinkType.WATER
         else -> DrinkType.OTHER

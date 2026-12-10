@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -189,7 +190,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun newChat() {
         if (_action.value.busy) return
-        _selected.value = ChatSelection(UUID.randomUUID().toString())
+        _selected.value = ChatSelection(RecordIds.new())
         _action.value = ChatAction()
     }
 
@@ -608,7 +609,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private fun unreviewedEntry(day: LocalDate, amount: Double, unit: String, meal: MealType, time: LocalTime?): FoodEntry {
         val now = ZonedDateTime.now()
         val eaten = com.piyushdoorwar.ahaarly.core.time.EntryTime.resolve(day, time, meal, now.toInstant(), now.zone)
-        return FoodEntry(id = UUID.randomUUID().toString(), date = day.toString(), eaten_at = eaten.toInstant().toEpochMilli(),
+        return FoodEntry(id = RecordIds.new(), date = day.toString(), eaten_at = eaten.toInstant().toEpochMilli(),
             eaten_at_offset = eaten.offset.totalSeconds, meal_type = meal.key, name = "", brand = null,
             quantity = amount, unit = unit, kcal = 0.0, protein_g = 0.0, carbs_g = 0.0, fat_g = 0.0, fiber_g = null, nutrients = "{}",
             confidence = "high", note = null, source = "manual", proposal_message_id = null,
