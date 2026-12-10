@@ -74,6 +74,14 @@ newer versions and can update itself.
   Android build is published and the API passes readiness checks (RL-05a, PB-09).
 - SU-07 The public hostname routes through Cloudflare Tunnel to the Ahaarly server
   (PB-08, PB-09).
+- SU-08 Serve versioned signed APKs as attachments with their exact length, an ETag,
+  byte-range support and `Cache-Control: public, max-age=31536000, immutable, no-transform`.
+  Do not cache failed download responses. Cloudflare has an explicit cache rule limited
+  to GET/HEAD on `ahaarly.piyushdoorwar.com/downloads/ahaarly-*.apk`, respecting origin
+  edge and browser TTL; manifests, API and admin paths are excluded. Verify full-file
+  SHA-256, HTTP 206 byte ranges and warm-cache throughput with
+  `scripts/check_apk_download.sh`. Cache hits are not guaranteed across all edge locations.
+  *(test)*
 
 ## In-app update check
 
