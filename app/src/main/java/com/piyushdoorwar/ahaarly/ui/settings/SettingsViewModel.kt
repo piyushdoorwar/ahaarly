@@ -28,6 +28,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val settings = container.settings.values.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val usage = container.database.dayDao().observeUsage()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val loggedMealGroups = container.database.dayDao().observeLoggedMealGroups()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _key = MutableStateFlow(KeyState())
     val key = _key.asStateFlow()
@@ -140,10 +142,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** HX-01: sharing a kind needs its Health Connect read permission. */
     fun setShared(kind: HealthKind, on: Boolean) {
         viewModelScope.launch { container.settings.setShared(kind, on) }
-    }
-
-    fun setOlderHistory(on: Boolean) {
-        viewModelScope.launch { container.settings.setOlderHistory(on) }
     }
 
     fun setGlassSize(ml: Double) {

@@ -350,7 +350,10 @@ from inside the app, and the developer to act on reports.
   and the app version.
   It never holds my other messages, photos, food logs, or the API key. It goes to
   `POST /api/v1/reports` with my session (GA-03), rate-limited per account (`429`).
-  Offline, the sheet says so and keeps the report to send when online. *(test)*
+  Offline, the sheet says so and keeps the report to send when online. The user retries
+  explicitly; the sheet never sends in the background. Use a random report ID (not a
+  chat or message ID) to make retries idempotent. Older replies without model/version
+  metadata show unknown; never substitute the current model or prompt version. *(test)*
 - RP-04 After sending, the reported reply is collapsed for me behind "You reported this
   reply", with **Show** to expand it. The stored turn is unchanged (append-only) and still
   replayed to Claude as before. *(test)*

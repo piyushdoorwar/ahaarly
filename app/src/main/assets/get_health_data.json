@@ -1,6 +1,6 @@
 {
   "name": "get_health_data",
-  "description": "Read per-day summaries of body and activity data the user has chosen to share from Health Connect, at most 30 days ending no later than today. Kinds that are not shared come back as not shared. Use it only when the answer depends on weight, activity, or exercise.",
+  "description": "Read per-day summaries of body and activity data the user has chosen to share from Health Connect, at most 30 days ending no later than today. Kinds that are not shared come back as not shared. Use it only when the answer depends on weight, height, steps, or active calories burned.",
   "strict": false,
   "input_schema": {
     "type": "object",
@@ -9,7 +9,7 @@
     "properties": {
       "kinds": {
         "type": "array",
-        "items": {"type": "string", "enum": ["weight", "height", "body_fat", "steps", "active_calories", "exercise"]}
+        "items": {"type": "string", "enum": ["weight", "height", "steps", "active_calories"]}
       },
       "from": {"type": "string", "format": "date"},
       "to": {"type": "string", "format": "date"}

@@ -25,7 +25,7 @@ cp "$deployment/compose.yaml" "$deployment/database.sh" "$temporary/"
 printf 'synthetic apk fixture\n' > "$temporary/public/downloads/ahaarly-1.2.3.apk"
 
 # Generate an ephemeral RS256 JWKS and signed Google ID token in temporary storage (never committed).
-AHAARLY_TEST_ID_TOKEN=$(python3 - "$temporary" <<'PY'
+test_tokens=$(python3 - "$temporary" <<'PY'
 import base64, hashlib, json, subprocess, sys, time
 from pathlib import Path
 
@@ -88,16 +88,24 @@ claims = b64u(json.dumps({
     "nbf": now - 10,
     "exp": now + 3600,
 }).encode())
-signing_input = f"{header}.{claims}".encode()
-sig = subprocess.check_output(
-    ["openssl", "dgst", "-sha256", "-sign", str(key_path)],
-    input=signing_input,
-)
+def sign(claims):
+    signing_input = f"{header}.{claims}".encode()
+    sig = subprocess.check_output(
+        ["openssl", "dgst", "-sha256", "-sign", str(key_path)],
+        input=signing_input,
+    )
+    print(f"{header}.{claims}.{b64u(sig)}")
+
+sign(claims)
+deletion_claims = json.loads(base64.urlsafe_b64decode(claims + "=" * (-len(claims) % 4)))
+deletion_claims.update(sub="smoke-google-deletion-sub", email="deletion.smoke@example.com")
+sign(b64u(json.dumps(deletion_claims, separators=(",", ":")).encode()))
 key_path.unlink()
-print(f"{header}.{claims}.{b64u(sig)}")
 PY
 )
-export AHAARLY_TEST_ID_TOKEN
+mapfile -t test_tokens_array <<< "$test_tokens"
+export AHAARLY_TEST_ID_TOKEN="${test_tokens_array[0]}"
+export AHAARLY_TEST_DELETION_ID_TOKEN="${test_tokens_array[1]}"
 
 cat > "$temporary/fixture.yaml" <<YAML
 services:

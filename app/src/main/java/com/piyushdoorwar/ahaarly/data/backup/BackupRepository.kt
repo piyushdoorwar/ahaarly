@@ -194,8 +194,7 @@ internal class BackupRepository(
         val chats = data.conversations.map { it.id }.toSet()
         val messages = data.messages.map { it.id }.toSet()
         val chatPhotoPaths = data.messages.flatMap { it.imagePaths() }.toSet()
-        if (data.settings.photoDays !in setOf(0, 7, 30, 90) ||
-            data.messages.any { it.chat_id !in chats } || data.actions.any { it.message_id !in messages } ||
+        if (data.messages.any { it.chat_id !in chats } || data.actions.any { it.message_id !in messages } ||
             chatPhotoPaths.any { !isChatImagePath(it) }
         ) throw InvalidBackup("The backup contains inconsistent data.")
         if (chats.size != data.conversations.size || messages.size != data.messages.size ||

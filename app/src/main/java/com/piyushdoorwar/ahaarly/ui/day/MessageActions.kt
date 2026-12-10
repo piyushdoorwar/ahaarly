@@ -49,11 +49,12 @@ internal fun MessageWithActions(
     at: Long, text: String?, modifier: Modifier = Modifier,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     showTime: Boolean = true,
+    onReport: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var sheet by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
-    val press = if (text.isNullOrBlank()) Modifier else Modifier.combinedClickable(
+    val press = if (text.isNullOrBlank() && onReport == null) Modifier else Modifier.combinedClickable(
         interactionSource = remember { MutableInteractionSource() }, indication = null,
         onLongClickLabel = "Message options",
         onLongClick = {
@@ -66,7 +67,7 @@ internal fun MessageWithActions(
         content()
         if (showTime) MessageMeta(at)
     }
-    if (sheet && !text.isNullOrBlank()) MessageActionSheet(text) { sheet = false }
+    if (sheet) MessageActionSheet(text.orEmpty(), onReport) { sheet = false }
 }
 
 @Composable
@@ -81,7 +82,7 @@ internal fun MessageMeta(at: Long) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MessageActionSheet(text: String, onDismiss: () -> Unit) {
+private fun MessageActionSheet(text: String, onReport: (() -> Unit)?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalAhaarlyColors.current
     ModalBottomSheet(
@@ -94,15 +95,19 @@ private fun MessageActionSheet(text: String, onDismiss: () -> Unit) {
                 color = colors.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            SheetAction(AppIcons.copy, "Copy") {
+            if (text.isNotBlank()) SheetAction(AppIcons.copy, "Copy") {
                 context.getSystemService(ClipboardManager::class.java)
                     .setPrimaryClip(ClipData.newPlainText("Ahaarly message", text))
                 onDismiss()
             }
-            SheetAction(AppIcons.share, "Share") {
+            if (text.isNotBlank()) SheetAction(AppIcons.share, "Share") {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                 context.startActivity(Intent.createChooser(send, null))
                 onDismiss()
+            }
+            if (onReport != null) SheetAction(AppIcons.info, "Report") {
+                onDismiss()
+                onReport()
             }
         }
     }
