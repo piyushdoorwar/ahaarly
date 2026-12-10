@@ -9,11 +9,6 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | WS-Q2 | Show only the current release's notes on the home page, or also a short list of the last few versions? | Current release only (WS-01) | 29 WS-01 |
 | WS-Q3 | Build the terms page (SU-02, PL-Q5) with the site refresh, or separately once the lawyer's text exists? | Separately; the refresh leaves a footer slot for it | 29 WS-04, 23 |
 | UL-Q1 | Barcode web search (SC-06) is billed per search as well as per token, but the Usage estimate (UL-06) prices tokens only. Record the search count per call and price it, or label web search rows as excluding search fees? | Label the rows until the search count is stored | 10 UL-06, 27 SC-06 |
-| PK-Q1 | Is saving packaged foods to My Foods on confirm its own Settings switch, or always on with Undo? | Its own switch, on by default (PK-19) | 31 PK-08, PK-19 |
-| PK-Q2 | When the label in a photo differs from the saved food with the same barcode, which values are logged? | Log the label values, keep the saved food, offer **Update saved food** | 31 PK-09 |
-| PK-Q3 | With several packs and barcodes in one message, how are barcodes matched to items? | Link automatically only for one pack and one code; otherwise each item gets **Scan barcode** | 31 PK-04 |
-| PK-Q4 | Does the first automatic share wait for the one-time note? | Yes; later shares are silent | 31 PK-18 |
-| PK-Q5 | Should review treat drafts from automatic chat capture differently from My Foods or seeding? | Record `capture` on each draft and show it in the review queue; same validation for all | 27 SC-12, 31 PK-17 |
 | MP-Q1 | Is the calorie floor right: the higher of 1,200 kcal and target minus 500? Should it depend on sex or age (HX-05)? | Keep the flat rule for v1 | 25 MP-31 |
 | MP-Q2 | Should tomorrow's active plan also show somewhere before tomorrow starts (dashboard or chat)? | No; it shows on the dashboard once it is today | 25 MP-38 |
 | MP-Q3 | Should logging warn when a proposed food lists one of my allergens? | Later, using the same allergen IDs as the plan | 22 SK-A, 25 |
@@ -60,6 +55,11 @@ start date drives the launch date.
 
 | ID | Answer | Landed in |
 |---|---|---|
+| PK-Q1 | Its own Settings switch, **Save packaged foods to My Foods**, on by default. | [31 Packaged food capture](31-packaged-food-capture.md) PK-08, PK-19 |
+| PK-Q2 | Log the label values, keep the saved food, and offer **Update saved food**. | [31 Packaged food capture](31-packaged-food-capture.md) PK-09 |
+| PK-Q3 | Link a barcode automatically only for one pack and one code; otherwise each item gets **Scan barcode**. | [31 Packaged food capture](31-packaged-food-capture.md) PK-04 |
+| PK-Q4 | Yes, the first automatic share waits for the one-time note; later shares are silent. | [31 Packaged food capture](31-packaged-food-capture.md) PK-18 |
+| PK-Q5 | Each draft records `capture` (`chat`, `my_foods` or `seeding`) and the review queue shows it; validation is the same for all. | [31 Packaged food capture](31-packaged-food-capture.md) 27 SC-12, PK-17 |
 | WS-Q1 | The public site stays static with view transitions and prefetch. The signed-in pages (`/admin` now, `/app` later) become one React and TypeScript app when admin first needs real interaction. | [29 Site refresh](29-site-refresh.md) WS-02, WS-06 |
 
 ## Answered (2026-12-09)

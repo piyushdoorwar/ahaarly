@@ -1,7 +1,7 @@
 # 31 Packaged food capture
 
-Status: Approved 2026-12-10. Not built. Proposed defaults for PK-Q1..PK-Q5 are in
-[open questions](open-questions.md).
+Status: Approved 2026-12-10. Not built. PK-Q1..PK-Q5 answered 2026-12-10 with the
+proposed defaults ([open questions](open-questions.md)).
 
 Observed 2026-12-10: in the food chat I send photos of a pack (the nutrition table, the
 front with the name, and the barcode). Claude logs it, but saving it to My Foods starts a
@@ -48,7 +48,7 @@ and [28 Label reading](28-label-reading.md).
   recognition (ML Kit, the BC-02 formats) beside the LR-01 text recognition, before
   anything is sent. Nothing leaves the phone for this step. Exactly one distinct valid
   code across the turn's photos becomes that turn's barcode (`photo_barcode`). Several
-  distinct codes are not linked automatically (PK-Q3). Digits printed under the bars and
+  distinct codes are not linked automatically . Digits printed under the bars and
   read by OCR never replace a decoded barcode. *(test)*
 - PK-05 **Known product first.** Before the turn goes to Claude, the app looks up the
   turn's barcode as SC-04 steps 1 and 2: My Foods, then the Ahaarly catalog. On a hit,
@@ -86,7 +86,7 @@ and [28 Label reading](28-label-reading.md).
   and the entry links to the saved one. When the label's per-100 values match the saved
   food within rounding, nothing else happens. When they differ, the saved food stays as
   it is, the entry keeps the label values (what I ate), and the receipt offers **Update
-  saved food**, which opens the spec 13 comparison (PK-Q2). A saved food matched by
+  saved food**, which opens the spec 13 comparison. A saved food matched by
   identity that has no barcode gets the turn's barcode attached when its values match,
   and otherwise through the same **Update saved food**. *(test)*
 - PK-10 **Incomplete: ask only for the gaps.** A capture that is not complete to save never
@@ -139,15 +139,14 @@ and [28 Label reading](28-label-reading.md).
   on by default), a product saved by PK-08, PK-10 or PK-13 whose capture is complete to
   share is sent as an SC-07 draft after it is saved, without a question per item, when
   the catalog still has no approved row for its barcode. The draft records
-  `capture`: `chat`, `my_foods` or `seeding` (PK-Q5). It holds product data only (SC-07):
+  `capture`: `chat`, `my_foods` or `seeding`. It holds product data only (SC-07):
   never a photo, the amount, the time, the meal or my notes. Web search results (SC-06)
   are still shared only after their explicit review. A barcode from a photo that differs
   from the scanned one blocks sharing as SC-18 says. *(test)*
 - PK-18 **First share.** Before the first automatic send, the app shows the one-time SC-08
-  note with **OK** and **Turn off**; that first draft waits for the answer (PK-Q4). Later
+  note with **OK** and **Turn off**; that first draft waits for the answer. Later
   sends are silent, and the receipt line says "Shared with Ahaarly". *(test)*
-- PK-19 **Settings.** Settings has **Save packaged foods to My Foods**, on by default
-  (PK-Q1), which controls PK-08 and PK-09 (with it off, the receipt offers PK-10's **Save
+- PK-19 **Settings.** Settings has **Save packaged foods to My Foods**, on by default, which controls PK-08 and PK-09 (with it off, the receipt offers PK-10's **Save
   to My Foods** instead). The SC-08 switch keeps its name with the subtitle "When you
   photograph or scan a packaged food Ahaarly does not know yet, its barcode, name,
   brand, pack size and label nutrition are sent for review. Never your photos or what
