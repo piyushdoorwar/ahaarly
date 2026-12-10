@@ -199,6 +199,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     suspend fun markChangedProposals(ids: Set<String>) = container.chat.markChangedProposals(ids)
 
     fun log(day: LocalDate) = dao.observeEntries(day.toString())
+    fun starterHistory(day: LocalDate) = dao.observeStarterHistory(day.minusDays(29).toString(), day.toString())
+
+    internal fun fillStarter(chatId: String, text: String): Boolean {
+        if (_action.value.busy || _selected.value.id != chatId || _selected.value.daily == null) return false
+        val draft = _drafts.value[chatId] ?: ChatDraft()
+        if (draft.text.isNotBlank() || draft.photos.isNotEmpty()) return false
+        type(text)
+        return true
+    }
     fun logOrigins(day: LocalDate) = dao.observeLogOrigins(day.toString())
     fun search(query: String) = dao.searchMessages(query)
     fun openChat(id: String, jump: String? = null) {

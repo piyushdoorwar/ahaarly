@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Local personalized starters (EC-01..02)
+
+- Use the same deterministic example builder for quick-entry help and daily empty chat.
+  Rank saved food IDs by local time band in a bounded 30-food-day history; choose
+  the most frequently logged amount/unit, tie-break by recency, and round-trip
+  candidates through the quick parser. Ignore deleted/ambiguous foods and drafts.
+  Water uses the configured glass volume; yesterday follows the 04:00 food day.
+- No API calls, no network or new data storage. Recompute locally as the clock,
+  log, saved foods or settings change. A tap only fills an empty composer.
+
 ## 2026-12-10 Card follow-ups (FU-01..05)
 
 - Local Log again re-reads logged entries by ID, includes linked hydration,
@@ -24,7 +34,6 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - Prompt and tool schema change requires a new CL-18 version/fingerprint when integrated
   with the pending prompt versioning PR. FU-02 saved-food buttons share the existing
   editor and composer; remaining follow-up actions belong to the next PR.
-
 
 ## 2026-12-10 Stop reply (SR-01..03)
 
@@ -511,7 +520,6 @@ approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code
 ## 2026-12-09 Own shared food catalog; Open Food Facts only on the phone (spec 27, Draft)
 
 Partly superseded by the entry above: Open Food Facts is no longer used on the phone.
-
 
 - **No import from Open Food Facts; Ahaarly builds its own barcode catalog.** Why: Indian
   packaged foods are thinly covered, the full export is too large for the VM, and every
@@ -1013,7 +1021,6 @@ app remains the place to verify Android permissions, components, and service int
 - Anthropic Java SDK 3.17.0 has a typed `fallbacks` option on the beta Messages API.
   Chat uses its `default` mode with the `server-side-fallback-2026-07-01` header (CL-11).
   The model recorded in Usage is the model returned by the API.
-
 
 ## 2026-12-06 Read nutrition in v1 (HC-13..HC-17)
 

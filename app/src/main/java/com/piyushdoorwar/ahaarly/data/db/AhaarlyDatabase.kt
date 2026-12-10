@@ -200,6 +200,11 @@ interface DayDao {
     @Query("SELECT * FROM food_entry WHERE date = :day ORDER BY eaten_at, rowid")
     fun observeEntries(day: String): Flow<List<FoodEntry>>
 
+    @Query("""SELECT date AS foodDay, eaten_at AS eatenAt, eaten_at_offset AS offsetSeconds,
+        my_food_id AS savedFoodId, quantity AS amount, unit FROM food_entry
+        WHERE date BETWEEN :first AND :last AND status IN ('confirmed', 'synced', 'sync_failed')""")
+    fun observeStarterHistory(first: String, last: String): Flow<List<com.piyushdoorwar.ahaarly.core.chat.StarterHistory>>
+
     @Query("""SELECT DISTINCT m.id, m.chat_id FROM message m JOIN food_entry f ON f.proposal_message_id = m.id
         JOIN conversation c ON c.id = m.chat_id WHERE f.date = :day""")
     fun observeLogOrigins(day: String): Flow<List<LogOrigin>>

@@ -141,12 +141,10 @@ internal object QuickEntry {
         if (values.any { (key, value) -> NutrientCatalog[key]?.let { value.isFinite() && value in 0.0..it.max } != true }) return null
         return QuickItem.Food(requireNotNull(ref.food.name), amount, unit, meal, values, ref)
     }
-    fun examples(library: List<FoodReference>, glassMl: Double, bottleMl: Double?): List<String> {
-        val candidate = library.asSequence().mapNotNull { ref ->
-            ref.food.name?.let { "1 $it" }
-        }.firstOrNull { read(it, library, glassMl, bottleMl).complete }
-        return listOf("${glassMl.toInt()} ml water", "Lunch 600 kcal", candidate ?: "1 glass water")
-    }
+    fun examples(library: List<FoodReference>, glassMl: Double, bottleMl: Double?,
+        history: List<StarterHistory> = emptyList(), now: java.time.ZonedDateTime = java.time.ZonedDateTime.now(),
+        hasKey: Boolean = false): List<String> =
+        ChatStarters.build(library, glassMl, bottleMl, history, now, hasKey)
     fun help(read: QuickRead, examples: List<String>): String = buildString {
         append("Without an AI key, Ahaarly understands simple entries only. Nothing was logged.")
         if (read.items.isNotEmpty()) append("\nI understood: " + read.items.joinToString { it.name } + ".")
