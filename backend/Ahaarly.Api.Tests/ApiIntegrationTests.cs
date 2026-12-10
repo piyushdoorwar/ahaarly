@@ -295,6 +295,7 @@ public sealed class ApiIntegrationTests
                 """[{"version":"0.2.4","tag":"v0.2.4"}]""");
             await File.WriteAllBytesAsync(Path.Combine(releaseDir, "downloads", "ahaarly-0.2.4.apk"),
                 "signed-apk-fixture"u8.ToArray());
+            await File.WriteAllTextAsync(Path.Combine(releaseDir, "downloads", "private-notes.txt"), "not a release artifact");
 
             await using var harness = await TestOrigin.CreateAsync(extraConfig: new Dictionary<string, string?>
             {
@@ -370,8 +371,9 @@ public sealed class ApiIntegrationTests
                 Assert.True(invalid.Headers.CacheControl?.NoStore);
             }
 
-            using (var missing = await client.GetAsync("/downloads/ahaarly-99.99.99.apk"))
+            foreach (var path in new[] { "/downloads/ahaarly-99.99.99.apk", "/downloads/private-notes.txt" })
             {
+                using var missing = await client.GetAsync(path);
                 Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
                 Assert.True(missing.Headers.CacheControl?.NoStore);
             }

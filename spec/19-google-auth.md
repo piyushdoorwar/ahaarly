@@ -131,7 +131,9 @@ Status: Deferred for the sideload release. Required before publishing on Google 
 - GA-L3 An operator reviews pending requests, deletes the Ahaarly account and
   its server-stored profile and session data, and sends a confirmation to the
   verified account email. The request records when review and deletion happened.
-  Set the retention and cleanup rules for request records before implementation.
+  A cancelled request is removed. A pending request is retained until reviewed or cancelled.
+  After deletion, retain only the reference, request/review/deletion dates and SHA-256
+  Google subject hash for 90 days (GA-L7); purge expired records daily and on sign-in.
   Automated review and deletion can follow later. Deleting an account also removes its
   ID from any pending catalog drafts (SC-10).
 - GA-L4 **Web deletion page (PL-Q4).** `https://ahaarly.piyushdoorwar.com/delete-account`

@@ -38,6 +38,7 @@ builder.Services.AddHttpClient(TelemetryReporter.HttpClientName, client =>
 }).RemoveAllLoggers();
 builder.Services.AddSingleton<GoogleTokenVerifier>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHostedService<DeletionRetention>();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition =
         System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull);
@@ -110,6 +111,7 @@ app.MapGet("/api/health", async (CatalogDb database, HttpContext context, Cancel
         : Results.Json(new { status = "unavailable" }, statusCode: 503);
 });
 app.MapUserAuth();
+app.MapAccountDeletion();
 app.MapProductLookup();
 
 // SU-08: never let a missing or failed versioned download become a cached response.
@@ -157,8 +159,12 @@ if (!string.IsNullOrWhiteSpace(published) && Directory.Exists(published))
     }
 }
 
-app.UseDefaultFiles();
-app.UseStaticFiles();
+// Only release storage may serve the download namespace.
+app.UseWhen(context => !context.Request.Path.StartsWithSegments("/downloads"), website =>
+{
+    website.UseDefaultFiles();
+    website.UseStaticFiles();
+});
 app.UseRouting();
 app.UseRateLimiter();
 if (releaseManifests is { } activeManifests)
