@@ -213,59 +213,6 @@ internal fun SettingsScreen(
     }
 }
 
-@Composable
-private fun AppUpdates(updates: UpdateViewModel, openIntent: (Intent) -> Unit) {
-    val about by updates.about.collectAsStateWithLifecycle()
-    val update by updates.state.collectAsStateWithLifecycle()
-    val colors = LocalAhaarlyColors.current
-    val state = update
-    // UP-03a: one Version row with the status beneath and a refresh icon for the manual check.
-    val status = when (state) {
-        UpdateUiState.Hidden -> if (about.checking) "Checking for updates…" else about.status
-        is UpdateUiState.Available -> "Ahaarly ${state.release.version} is available"
-        is UpdateUiState.NeedsPermission -> "Allow Ahaarly to install its update, then return here."
-        is UpdateUiState.Downloading -> "Downloading Ahaarly ${state.release.version}…"
-        is UpdateUiState.Installing -> "Confirm the update in the Android prompt."
-        is UpdateUiState.Failed -> state.message
-    }
-    val canCheck = state is UpdateUiState.Hidden || state is UpdateUiState.Available ||
-        (state is UpdateUiState.Failed && !state.canRetry)
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Version ${about.version}", style = MaterialTheme.typography.labelLarge)
-                Text(status, style = MaterialTheme.typography.bodyMedium,
-                    color = if (state is UpdateUiState.Failed) colors.warning else colors.muted)
-            }
-            if (about.checking) {
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    ActivityProgress(Modifier.size(22.dp))
-                }
-            } else {
-                HeaderIcon(AppIcons.refresh, "Check for updates", Modifier, tint = colors.muted,
-                    enabled = canCheck, onClick = updates::checkManually)
-            }
-        }
-        when (state) {
-            is UpdateUiState.Available -> PrimaryButton(updates::update, Modifier.fillMaxWidth()) { Text("Download and install") }
-            is UpdateUiState.NeedsPermission -> PrimaryButton({ openIntent(updates.permissionSettingsIntent()) },
-                Modifier.fillMaxWidth()) { Text("Allow installs") }
-            is UpdateUiState.Downloading -> LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-            is UpdateUiState.Failed -> if (state.canRetry) {
-                PrimaryButton(updates::update, Modifier.fillMaxWidth()) { Text("Try again") }
-            }
-            else -> Unit
-        }
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text("Check for updates automatically", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            Switch(checked = about.automatic, onCheckedChange = updates::setAutomatic)
-        }
-    }
-}
 
 @Composable
 fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
