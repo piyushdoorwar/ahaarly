@@ -7,6 +7,9 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -20,7 +23,8 @@ internal fun copyForReview(foods: List<FoodEntry>, drinks: List<DrinkEntry>, mes
     day: LocalDate, now: ZonedDateTime, newId: () -> String = RecordIds::new): CopiedProposal {
     val clock = now.toLocalTime()
     val calendarDay = if (clock < DayBoundary.CUTOFF) day.plusDays(1) else day
-    val consumed = calendarDay.atTime(clock).atZone(now.zone)
+    val consumed = if (day == DayBoundary.dayOf(now.toInstant(), now.zone)) now
+        else ZonedDateTime.ofLocal(calendarDay.atTime(clock), now.zone, now.offset)
     val at = consumed.toInstant().toEpochMilli()
     val created = now.toInstant().toEpochMilli()
     val ids = foods.associate { it.id to newId() }
@@ -53,6 +57,7 @@ internal fun copyProposalBlocks(id: String, label: String, proposal: CopiedPropo
         put("id", "toolu_copy_" + id.replace("-", ""))
         put("name", RequestPlan.PROPOSAL_TOOL)
         put("input", buildJsonObject {
+            put("replaces_open_proposal", false)
             put("items", JsonArray(proposal.foods.map { row ->
                 buildJsonObject {
                     put("name", row.name); put("quantity", row.quantity); put("unit", row.unit)
@@ -77,4 +82,9 @@ internal fun copyProposalBlocks(id: String, label: String, proposal: CopiedPropo
         })
     }))
 
-internal fun ChatMessage.isCopiedReply(): Boolean = role == "assistant" && api_content.contains("\"toolu_copy_")
+internal fun ChatMessage.isCopiedReply(): Boolean = role == "assistant" && runCatching {
+    Json.decodeFromString<JsonArray>(api_content).any { block ->
+        block.jsonObject["type"]?.jsonPrimitive?.content == "tool_use" &&
+            block.jsonObject["id"]?.jsonPrimitive?.content?.startsWith("toolu_copy_") == true
+    }
+}.getOrDefault(false)
