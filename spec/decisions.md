@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Optional AI onboarding (ST-16..ST-19)
+
+- Gate the first signed-in screen on a per-account ai_setup_v1 notice; use the existing
+  encrypted key entry and model refresh. Skip is valid without a key. Existing users
+  with a key see the disclosure once and Continue. Show the pricing-link fallback
+  from UL-08 until representative samples exist. API keys URL checked against
+  https://platform.claude.com/docs/en/get-api-key on 2026-12-10.
+- Resume an explicitly staged send only after a newly saved key verifies; no automatic
+  send on skip, back, failed verification or ordinary Settings visits. In My Foods, offer
+  manual entry independently of the AI chat. Preserve draft contents on setup navigation.
+
 ## 2026-12-10 Deterministic quick entries (QE-01..07, ST-20)
 
 - Match the whole text against explicit local grammar and the unique saved-food
