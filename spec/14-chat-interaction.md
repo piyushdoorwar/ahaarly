@@ -68,9 +68,16 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   bottom edge, for one and two digits at the default and largest font sizes. The number is
   measured without font padding so the text box does not push it up or down.
   *(Observed: the number touches the calendar's top bar.)*
-- Search uses conversation titles and saved message text on the device. Show the
-  chat title and an excerpt for a message match. Opening a message result takes me
-  to that message, and I can continue chatting from the same conversation.
+- MN-02 **Search in the chat menu.** **Search chats** is a single text field in the
+  menu, with a search icon and a clear action when it contains text. The chat list
+  filters as I type and shows all conversations again when I clear the field.
+  Match chat titles, the dates shown on chat rows, and saved message text on the
+  device. A full date can use a month name or abbreviation, ISO year-month-day
+  (`2026-12-10`), or numeric day/month/year (`10/12/2026`). A daily chat matches
+  its food day, and a manually started chat matches its creation date. A matching
+  title or date opens the chat. A matching message shows its chat title and an
+  excerpt and opens the chat at that message. *(test: a full date selects exactly
+  its day and includes both daily and manually started chats shown on that date)*
 - Give each chat a short title based on what it is about after enough context is
   available. Use **New chat** while there is too little context. As a conversation
   develops, the app may refine the automatic title. **Rename** lets me set the title

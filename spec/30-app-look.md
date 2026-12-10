@@ -75,11 +75,13 @@ before it is built in Compose.
 
 - LK-05 **The chat menu reads like the site's sidebar.** Its contents (spec 14) and footer
   (PR-02 to PR-04) stay; their look changes:
-  - **Top.** The Ahaarly mark in a 36dp tile and "Ahaarly" in `titleMedium` `ink`. Tapping
-    it opens today's default chat and closes the menu.
+  - **Top.** The Ahaarly mark in a 36dp tile and "Ahaarly" in `titleMedium` `ink` form
+    a plain heading without an enclosing border or action.
   - **New chat** is a full-width primary button under the top block.
-  - **Search chats** and **Dashboard** are navigation rows: 48dp high, 12dp radius, the
-    icon and `bodyLarge` label in `ink`. Pressed, a row takes a `primaryTint` fill with
+  - **Search chats** is the inline search field (MN-02), directly between **New chat**
+    and **Dashboard**. The icon and placeholder are inside the field.
+  - **Dashboard** is a navigation row: 48dp high, 12dp radius, the icon and
+    `bodyLarge` label in `ink`. Pressed, the row takes a `primaryTint` fill with
     `accent` text and icon.
   - **Chats.** A small `labelMedium` `muted` section label "Chats" above the conversation
     list. The open chat's row is filled `primary` with `onPrimary` medium text and its
@@ -158,8 +160,9 @@ before it is built in Compose.
   the band, with the title and description beside Back and any actions. Check at larger font
   sizes that the text can wrap and the actions still have 48dp targets. Scrolling hides the
   band and pins a plain top bar. The chat screen and detail pages have no band.
-- Open the chat menu: the open chat's row is filled green; pressing another row tints it;
-  tapping the Ahaarly mark opens today's chat.
+- Open the chat menu and check the plain logo and name, the green fill on the open
+  chat's row, and the press tint on another row. Type a full date or message text into
+  **Search chats** and check that the existing list shows the matching results.
 - Open an empty daily chat: starters are cards, and the estimates line shows under the
   composer until the first message is sent.
 - Get a proposal that needed two lookups: the finished-steps line sums them up and expands
