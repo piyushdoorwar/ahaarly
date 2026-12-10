@@ -88,6 +88,15 @@ businesses only.
   key the search is billed to my key. A web result can be contributed only when it cites
   the page it came from (the brand's site or a retailer listing). Check how the current
   Anthropic SDK exposes web search before building this; do not rely on memory.
+  Use a separate single-request search with `web_search_20250305` (max 3 uses),
+  verified in anthropic-java 3.17.0. Send only the scanned GTIN and product research
+  instructions, not the chat, photos or personal history. Require a successful
+  search result, a cited HTTPS product page and barcode evidence from that page;
+  no match, unsupported model, paused/error response or missing required nutrient
+  leaves the manual and photo paths available. Display the citation and ask the
+  user to verify it. Do not contribute changed identity/nutrition values as web
+  provenance. Only queue after an explicit Save and share and a confirmed catalog
+  miss (retry checks for an approved row before contribution).
 
 ## Contribution
 
