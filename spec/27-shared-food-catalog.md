@@ -55,7 +55,10 @@ businesses only.
   `web_search` (with its URL), `ai_estimate`, `manual`, or `unknown`. Only `label_photo`
   and `web_search` foods can be contributed (SC-07). Foods saved before this ships,
   including any from the current server lookup (PB-01), are `unknown` and are never
-  contributed. Backup and restore keep the value (spec 09). *(test)*
+  contributed. Backup and restore keep the value (spec 09). Confirming a label draft
+  retains its capture source. A manual change to a saved product's identity or nutrition
+  records manual provenance. Alias and equivalent-weight edits keep the original
+  provenance. Approved catalog copies retain the cited source. *(test)*
 
 ## Scan flow
 
@@ -184,6 +187,9 @@ going further.
   in My Foods. It loops: scan the barcode, photograph the back (and the front if asked,
   SC-06), check the values, next. It skips the portion sheet and logging, and does not
   save to My Foods. Barcodes already approved in the catalog are reported and skipped.
+  The signed-in capabilities endpoint reports seeder access. Seed submission uses
+  the draft endpoint and returns to the scanner after acceptance. Failed submissions
+  keep the editor open for retry.
   Drafts from these accounts are exempt from the daily limit (SC-09). The operator's own
   drafts can be approved in bulk; invited seeders' drafts go through normal review. All
   drafts still pass validation, and every approval is written to the audit log.

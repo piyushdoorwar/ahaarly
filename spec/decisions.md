@@ -48,6 +48,14 @@ approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code
   makes the figure come from one place. `show_food` reuses `request_app_action`'s
   `query`, so no strict-schema budget is spent.
 
+## 2026-12-10 Saved-food provenance and the seeding loop (SC-16, SC-17)
+
+- Store provenance inside the existing My Foods document, which is already backed up.
+  Older documents decode as unknown. Editing the underlying product or nutrient facts
+  manually changes provenance. An equivalent weight or alias edit preserves it.
+- Seeder access comes from the signed-in catalog capability. Seed products go straight
+  from label review to draft intake and return to the scanner after acceptance.
+
 ## 2026-12-10 Approve drafts from the site or MCP (SC-12, SC-25, SC-26)
 
 - Android and MCP product submissions enter the review queue. The operator can correct
