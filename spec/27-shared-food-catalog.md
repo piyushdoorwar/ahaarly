@@ -239,11 +239,19 @@ products in bulk costs no Ahaarly AI tokens.
   - `list_drafts(barcode?, page?)` and `get_draft(draft_id)`: pending product data,
     the action and base version, and the draft ID. Submitting accounts are omitted.
   - `update_draft(draft_id, changes, reason)` and `delete_draft(draft_id, reason)`:
-    manage the operator's own MCP drafts. `add_product` creates a new draft.
-    Approvals and direct publication are admin actions.
+    revise any pending draft for review and withdraw the operator's own MCP drafts.
+    `add_product` creates a new draft.
+  - `approve_draft(draft_id, reason?)`: publish the exact pending revision the operator
+    reviewed. For a correction, call `update_draft` first, then review and approve its
+    returned ID. Android and MCP submissions only create drafts. Direct publication is
+    available in the admin browser.
   Errors come back as the SC-09 field reasons, written for the AI to correct and retry.
   The tools take product fields only; no photo is uploaded to Ahaarly.
-- SC-26 **MCP writes land as operator drafts.** `add_product` and `update_product` create
+- SC-26 **Draft submission and approval are separate.** Android submits at
+  `POST /api/v1/catalog/drafts`. The site approves at
+  `POST /admin/review/{barcode}/approve/{draftId}`. MCP clients call the distinct
+  `approve_draft` tool through `/admin/mcp`. The site and MCP use the same atomic
+  approval and audit rules. **MCP product writes land as operator drafts.** `add_product` and `update_product` create
   drafts marked `via_mcp` in the review queue (SC-12), shown with a diff against the
   current version, and the operator approves them one by one or in bulk (SC-17). Why: an
   AI reading a label can misread a digit, and one look before going live is cheaper than

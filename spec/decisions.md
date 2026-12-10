@@ -48,6 +48,12 @@ approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code
   makes the figure come from one place. `show_food` reuses `request_app_action`'s
   `query`, so no strict-schema budget is spent.
 
+## 2026-12-10 Approve drafts from the site or MCP (SC-12, SC-25, SC-26)
+
+- Android and MCP product submissions enter the review queue. The operator can correct
+  and approve any pending revision through the site or MCP. Both use the same
+  publication transaction. The approval action names the exact revision being reviewed.
+
 ## 2026-12-10 Separate draft editing from approval (SC-07, SC-12, SC-25)
 
 - Keep pending proposals and approved versions in separate tables with the same product
