@@ -333,6 +333,10 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
 
     private async Task<IDbContextTransaction> LockAsync(string[] barcodes, CancellationToken cancellation)
     {
+        // Admin routes pass the barcode from the URL; reject anything that is not a stored GTIN key
+        // before it reaches the advisory lock, so a typo is a conflict page and not a 5xx.
+        if (barcodes.Any(barcode => barcode.Length is < 8 or > 14 || !barcode.All(char.IsAsciiDigit)))
+            throw new CatalogConflict("Enter a valid barcode.");
         var transaction = await database.Database.BeginTransactionAsync(cancellation);
         try
         {

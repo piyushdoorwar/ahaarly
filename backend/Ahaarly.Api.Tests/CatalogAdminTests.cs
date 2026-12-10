@@ -125,6 +125,11 @@ public sealed class CatalogAdminTests
         Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, ReviewUrl + "/edit/" + originalId, edit)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, ReviewUrl + "/approve/" + originalId, new())).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, "/admin/review/not-a-barcode/approve/" + originalId, new())).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, "/admin/review/not-a-barcode", new()
+        {
+            ["reject"] = "yes", ["reason"] = "Typo in the address",
+        })).StatusCode);
 
         var revised = Assert.Single((await Tool(admin, "list_drafts", new { })).GetProperty("drafts").EnumerateArray());
         var revisedId = revised.GetProperty("id").GetString()!;
