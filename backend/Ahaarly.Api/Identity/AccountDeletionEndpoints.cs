@@ -117,7 +117,8 @@ internal static class AccountDeletionEndpoints
 
     private static bool IsAccountWriteConflict(Exception error)
     {
-        var postgres = (error is DbUpdateException ? error.InnerException : error) as PostgresException;
+        // The provider can wrap PostgreSQL failures in EF update and execution exceptions.
+        var postgres = error.GetBaseException() as PostgresException;
         return postgres?.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected ||
             postgres is { SqlState: PostgresErrorCodes.UniqueViolation,
                 ConstraintName: "IX_users_GoogleSub" or "IX_account_deletions_UserId" or "IX_account_deletions_SubjectHash" };

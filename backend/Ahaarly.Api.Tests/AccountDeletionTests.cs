@@ -6,11 +6,33 @@ using Ahaarly.Api.Catalog;
 using Ahaarly.Api.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace Ahaarly.Api.Tests;
 
 public sealed class AccountDeletionTests
 {
+    [Fact]
+    public async Task GA_L2_database_retry_discards_state_from_a_failed_transaction()
+    {
+        await using var harness = await TestOrigin.CreateAsync();
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var attempts = 0;
+        var result = await AccountDeletionEndpoints.RunSerializable(db, () =>
+        {
+            if (++attempts == 1)
+            {
+                db.Deletions.Add(new AccountDeletion { SubjectHash = "from-rolled-back-attempt" });
+                throw new InvalidOperationException("Execution failed", new DbUpdateException("Update failed",
+                    new PostgresException("Serialization failure", "ERROR", "ERROR", PostgresErrorCodes.SerializationFailure)));
+            }
+            Assert.Empty(db.ChangeTracker.Entries());
+            return Task.FromResult(attempts);
+        }, CancellationToken.None);
+        Assert.Equal(2, result);
+    }
+
     [Fact]
     public async Task GA_L2_GA_L5_GA_L6_request_suspends_revokes_is_idempotent_and_cancellation_restores_account()
     {
