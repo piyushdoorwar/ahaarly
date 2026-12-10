@@ -67,11 +67,6 @@ internal fun HealthConnectScreen(
         pendingKind = null
         vm.refreshPermissions()
     }
-    val historyLauncher = rememberLauncherForActivityResult(gateway.permissionContract()) { granted ->
-        vm.setOlderHistory(gateway.historyPermission in granted)
-        vm.refreshPermissions()
-    }
-
     SettingsPage("Health Connect", onBack) {
         if (!available) {
             item { Text("Health Connect is unavailable on this device.", color = colors.muted) }
@@ -141,10 +136,10 @@ internal fun HealthConnectScreen(
             }
         }
         item {
-            SettingsSection("Claude access") {
+            SettingsSection("Body and activity") {
                 // HX-01: each kind is off until I turn it on; Claude reads it only when it asks.
                 Text(
-                    "Let Claude read these when a question needs them, such as planning meals around your activity.",
+                    "When you turn on a kind, Ahaarly may send daily summaries of it to Anthropic (Claude) when your chat question needs that data. Each kind is optional.",
                     color = colors.muted, style = MaterialTheme.typography.bodyMedium,
                 )
                 HealthKind.entries.forEach { kind ->
@@ -165,20 +160,7 @@ internal fun HealthConnectScreen(
                     "Turning a kind off stops Claude reading it. To remove the permission itself, use Health Connect.",
                     color = colors.muted, style = MaterialTheme.typography.bodySmall,
                 )
-                if (gateway.supportsOlderHistory()) {
-                    val granted = gateway.historyPermission in permissions
-                    val on = settings?.olderHistory == true && granted
-                    val hasReadPermission = mayRead || HealthKind.entries.any { gateway.permission(it) in permissions }
-                    HealthSwitch("Older history", on, enabled = settings != null && (on || hasReadPermission)) { wanted ->
-                        if (wanted && !granted) historyLauncher.launch(setOf(gateway.historyPermission))
-                        else vm.setOlderHistory(wanted)
-                    }
-                    Text(
-                        if (hasReadPermission || on) "Read earlier nutrition records and shared body and activity data."
-                        else "Allow nutrition or a body and activity read first.",
-                        color = colors.muted, style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+
             }
         }
     }
