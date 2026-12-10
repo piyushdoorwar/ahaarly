@@ -15,6 +15,8 @@ import com.anthropic.models.beta.messages.BetaOutputConfig
 import com.anthropic.models.beta.messages.BetaTextBlockParam
 import com.anthropic.models.beta.messages.BetaToolChoiceAuto
 import com.anthropic.models.beta.messages.BetaToolUnion
+import com.piyushdoorwar.ahaarly.core.barcode.CitedProductSearch
+import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.anthropic.models.beta.messages.MessageCreateParams
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
@@ -94,13 +96,46 @@ class ClaudeService internal constructor(
         onComplete: suspend (ClaudeReply) -> Unit = {}, onText: (String) -> Unit,
     ) = tagged(route) { streamingReply(key, route, messages, onText, RequestPlan.foodEditorSystem(), editorTools, onComplete) }
 
+    /** SC-06: isolated one-shot server search. Never attach chat, profile, photos or log. */
+    internal suspend fun searchBarcode(key: String, route: Route, barcode: String,
+        onComplete: suspend (ClaudeReply) -> Unit = {}): MyFood? = tagged(route) {
+        withContext(Dispatchers.IO) {
+            val request = CitedProductSearch.request(barcode)
+            val params = MessageCreateParams.builder()
+                .model(route.model)
+                .maxTokens(4096)
+                .system(CitedProductSearch.instructions)
+                .addUserMessage(request)
+                .tools(listOf(mapper.readValue(CitedProductSearch.tool, BetaToolUnion::class.java)))
+                .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
+                .build()
+            val client = connect(key)
+            try {
+                val raw = client.beta().messages().withRawResponse().create(params)
+                val reply = raw.parse()
+                val usage = reply.usage()
+                val result = ClaudeReply(
+                    stopReason = reply.stopReason().map { it.asString() }.orElse(null),
+                    blocks = Json.parseToJsonElement(mapper.writeValueAsString(reply)).jsonObject.getValue("content").jsonArray,
+                    model = reply.model().asString(),
+                    inputTokens = usage.inputTokens(), outputTokens = usage.outputTokens(),
+                    cacheWrite = usage.cacheCreationInputTokens().orElse(0),
+                    cacheRead = usage.cacheReadInputTokens().orElse(0),
+                    requestId = raw.headers().values("request-id").firstOrNull(),
+                )
+                withContext(NonCancellable) { onComplete(result) }
+                CitedProductSearch.parse(barcode, result.stopReason, result.blocks)
+            } finally { client.close() }
+        }
+    }
+
     /** Spec 14, MR-06: a short chat title on the fast tier, low effort, no tools. */
     suspend fun title(
         key: String, route: Route, transcript: String, onComplete: suspend (ClaudeReply) -> Unit = {},
     ): ClaudeReply = tagged(route) { titleCall(key, route, transcript, onComplete) }
 
     /** OB-06a: failed calls carry the route's tier so telemetry can report it. */
-    private suspend fun tagged(route: Route, call: suspend () -> ClaudeReply): ClaudeReply = try {
+    private suspend fun <T> tagged(route: Route, call: suspend () -> T): T = try {
         call()
     } catch (e: CancellationException) {
         throw e

@@ -58,6 +58,7 @@ private fun tokens(value: Long) = count.format(value)
 private fun purposeLabel(purpose: String) = when (purpose) {
     "chat" -> "Chat"
     "my_food" -> "My Foods"
+    "barcode_web_search" -> "Barcode web search (tokens only)"
     "title" -> "Chat titles"
     else -> purpose.replace('_', ' ').replaceFirstChar(Char::uppercase)
 }

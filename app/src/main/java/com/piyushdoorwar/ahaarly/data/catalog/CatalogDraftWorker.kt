@@ -28,6 +28,17 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
         val session = app.sessions.useSaved() ?: return Result.retry()
 
         return try {
+            // SC-07: do not contribute a web result if the catalog now has an approved row.
+            val submission = runCatching { Json.decodeFromString<CatalogDraftSubmission>(draft) }.getOrNull()
+                ?: return Result.success()
+            if (submission.source == "web_search") {
+                try {
+                    app.authClient.lookupBarcode(submission.barcode, session)
+                    return Result.success()
+                } catch (e: BackendAuthClient.AuthHttpException) {
+                    if (e.statusCode != 404 || e.errorCode != "product_not_found") throw e
+                }
+            }
             app.authClient.submitCatalogDraft(draft, session)
             Result.success()
         } catch (e: BackendAuthClient.AuthHttpException) {

@@ -77,6 +77,8 @@ internal fun PackagedPortion(
                     Text(food.label.ifBlank { "Barcode ${food.barcode}" })
                 }
                 product.catalogNote()?.let { Text(it) }
+                if (food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
+                    WebSourceLink(food.sourceUrl)
                 if (food.serving.isNotEmpty()) Text("Nutrition per ${food.serving}")
                 Text(NutrientCatalog.required.mapNotNull { nutrient ->
                     food.nutrients[nutrient.key]?.let { "${nutrient.label} ${displayAmount(it, nutrient.unit.symbol)} ${nutrient.unit.symbol}" }

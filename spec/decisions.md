@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Cited barcode web fallback (SC-04, SC-06, SC-07)
+
+- Verified Anthropic Java v3.17.0 BetaToolUnion/BetaWebSearchTool20250305 and
+  official web-search API docs (https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool).
+  Isolate one call, max three searches, no chat/profile/food log context. Require
+  provider search-result URL, final citation and quoted exact GTIN evidence on that
+  page. Fail closed when source or values are incomplete. Why: prevent guessed
+  product variants from entering the shared catalog. User verifies page and values.
+- Reuse review/editor and existing background draft submission. Explicit sharing,
+  settings/account checks, and confirmed catalog miss before submission; no automatic
+  publication. Manual nutrition/identity changes invalidate web provenance. Token
+  usage recorded separately; search tool fees are additional and not in token totals.
+
 ## 2026-12-10 Barcode nudges (SC-19)
 
 - Store local dismissed product identity hashes in DataStore, independent of serving
