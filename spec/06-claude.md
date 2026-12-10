@@ -1,6 +1,6 @@
 # 06 Claude integration
 
-Status: Approved (Built except label-photo routing in MR-03, spec 28, and CL-16..CL-18)
+Status: Approved (Built except label-photo routing in MR-03 and spec 28)
 
 All calls go to the Messages API through the official Java SDK, with my key, from the
 phone. No proxy.
@@ -249,7 +249,8 @@ not fresh input. Each has a live scenario case (SK-32).
   and an AI reply report carries it (RP-03), so a bad reply can be traced to the prompt
   that produced it. Completed Claude messages also retain the actual response model and
   version, independent of the clearable usage log; older messages keep null metadata.
-  The title and My Foods static prompts are included in the same version fingerprint.
+  The title, My Foods and barcode web search (SC-06) static prompts, and the web search
+  tool definition, are included in the same version fingerprint.
   *(test)*
 
 ## Logging

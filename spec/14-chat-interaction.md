@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved (Built except RP-01..RP-06, QE-01..QE-07, SR-01..SR-03, FU-01..FU-05, EC-01..EC-02, MN-01, OC-01..OC-07 and TS-01..TS-02)
+Status: Approved (Built except MN-01, OC-01..OC-07 and TS-01..TS-02)
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -354,7 +354,8 @@ Google Play requires apps with AI-generated content to let users report offensiv
 from inside the app, and the developer to act on reports.
 
 - RP-01 Every Claude reply and proposal card has **Report** in its long-press sheet. Quick
-  entries (QE-05) and Ahaarly's own help replies (QE-04) do not, since no AI wrote them.
+  entries (QE-05), **Log again** copies (FU-04) and Ahaarly's own help replies (QE-04) do
+  not, since no AI wrote them.
 - RP-02 **Report** opens a sheet with one reason (Offensive or harmful, Unsafe health
   advice, Wrong or misleading, Other), an optional comment of up to 500 characters, and a
   preview of exactly what will be sent. Nothing is sent until **Send report**. *(test)*

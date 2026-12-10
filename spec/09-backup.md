@@ -1,6 +1,6 @@
 # 09 Backup
 
-Status: Approved (Built except BK-22: restore still refuses a photo retention value the app does not offer; the code changes to fall back to 30 days)
+Status: Built
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
   permission). Default name `ahaarly-backup-2026-12-06.json`.

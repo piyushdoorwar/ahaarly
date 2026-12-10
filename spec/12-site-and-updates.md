@@ -1,6 +1,6 @@
 # 12 Site and in-app updates
 
-Status: Approved (Built except UP-09 flavors)
+Status: Built
 
 Ahaarly is distributed from its own site, not an app store (for now). The site serves the
 latest signed APK from its own `/downloads/` path (PB-09), and the app checks the site for

@@ -1,6 +1,6 @@
 # 04 Settings
 
-Status: Approved (Built except ST-16..ST-20)
+Status: Built
 
 ## M2 acceptance checks
 

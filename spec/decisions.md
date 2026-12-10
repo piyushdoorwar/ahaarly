@@ -2,6 +2,23 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Release review of v0.10.0..main (PRs #2..#25)
+
+- Google sign-in runs inside the account admission lock (GA-09) rather than the
+  deletion lifecycle's serializable retry. Both rewrote the endpoint; the two
+  transaction helpers cannot nest. The admission lock is a share-row-exclusive lock
+  on `identity.users`, and every deletion path writes `users`, so sign-in, cancel,
+  start-new and operator deletion stay serialized. Deletion endpoints keep their
+  serializable retry. Alternative: a serializable sign-in with the table lock inside
+  it; rejected as two retry models for one row.
+- **Log again** copies are local, like quick entries, so they are not reportable
+  (RP-01). A copy carries no model or prompt version to report.
+- The barcode web search prompt and tool join the CL-18 fingerprint. The prompt text
+  is unchanged since it shipped in no release, so `2026-12-10.4` is re-pinned rather
+  than bumped.
+- AI reply reports use only their per-account limits (RP-03, PB-10), not the sign-in
+  per-IP bucket, and their `429` carries `Retry-After` like every other limit.
+
 ## 2026-12-10 Cited barcode web fallback (SC-04, SC-06, SC-07)
 
 - Verified Anthropic Java v3.17.0 BetaToolUnion/BetaWebSearchTool20250305 and

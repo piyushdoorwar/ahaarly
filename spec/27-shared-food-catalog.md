@@ -3,8 +3,8 @@
 Status: Approved 2026-12-09. Operator catalog management, MCP, server draft intake
 and the reviewed barcode lookup are built. My Foods can share a reviewed barcode
 label-photo draft, with on-device barcode matching and background retry. Cited web
-search, the structured label fields and on-device text reading in spec 28, and barcode
-nudges are still to build. My Foods provenance and the allowlisted seeding loop are
+search and barcode nudges are built. The structured label fields and on-device text
+reading in spec 28 are still to build. My Foods provenance and the allowlisted seeding loop are
 implemented with the existing label-photo reader. "Label insight, later" stays an idea
 for a separate spec. See [open questions](open-questions.md) (SC-Q3 and SC-Q4).
 
@@ -70,8 +70,9 @@ businesses only.
      opens the existing preview and portion sheets (BC-05) without any AI call.
   3. Nothing found: "Not in Ahaarly yet." Offer **Photograph the label** (SC-06),
      **Search the web** (SC-06) and **Enter manually**.
-  Offline, or when the catalog returns `429` or `503`, the app says the Ahaarly catalog
-  could not be reached and offers the same three actions plus **Try again**. *(test)*
+  Offline, or when the catalog returns `503`, the app says the Ahaarly catalog could not
+  be reached; on `429` it says when to try again (PB-10). Both offer the same three
+  actions plus **Try again**. *(test)*
 - ~~SC-05~~ Removed 2026-12-09: there is no Open Food Facts match to prompt from.
 - SC-06 **Label photo, back of the pack first.** After a miss the app asks for one photo
   of the back of the pack, where Indian labels print the nutrition table, ingredients,

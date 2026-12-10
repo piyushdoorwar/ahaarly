@@ -1,6 +1,6 @@
 # 15 Lookup tools and health context
 
-Status: Approved (Built except the PL-Q7 permission trim in HX-01, HX-02, HX-04 and HX-07)
+Status: Built
 
 Claude gets data when it asks for it, instead of in every request. The same mechanism
 lets it read my body and activity data from Health Connect, so it can answer questions

@@ -1,6 +1,6 @@
 # 03 Health Connect
 
-Status: Built (except a unit test for HC-20, whose selection is a Room query; it moves to a tested `core/` rule with the SK-02 work; HC-L1 is delivered by spec 17)
+Status: Built (except a unit test for HC-20, whose selection is still a Room query and needs its own tested `core/` rule; HC-L1 is delivered by spec 17)
 
 ## Permissions
 
