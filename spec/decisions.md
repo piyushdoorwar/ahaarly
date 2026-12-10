@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Saved food information cards (SK-60..64)
+
+- Reuse request_app_action query and validate exact full/short ref or normalized name/alias;
+  reject ambiguous matches and ambiguous variant guesses using the existing SK-26 evidence.
+  Store a local snapshot in the action payload for historical display, not AI-supplied
+  nutrients. Follow-ups resolve the current saved food by ID. Why: accurate historical
+  cards, no schema migration, no food log or Health Connect write from showing a card.
+- Prompt and tool schema change requires a new CL-18 version/fingerprint when integrated
+  with the pending prompt versioning PR. FU-02 saved-food buttons share the existing
+  editor and composer; remaining follow-up actions belong to the next PR.
+
+
 ## 2026-12-10 Stop reply (SR-01..03)
 
 - Cancel only an active, durable unanswered turn; never cancel review confirmation

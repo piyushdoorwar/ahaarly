@@ -1,6 +1,6 @@
 {
   "name": "request_app_action",
-  "description": "Handle an explicit request to show a dated food log, copy a message or food summary, delete a logged entry after review, save a logged or proposed item to My Foods after review, or open an app screen (open_screen with screen). Ask when the target is ambiguous. Do not report that a write has happened.",
+  "description": "Handle an explicit request to show a dated food log or saved food's nutrition (show_food with query set to saved ref or exact name), copy a message or food summary, delete a logged entry after review, save a logged or proposed item to My Foods after review, or open an app screen (open_screen with screen). Ask when the target is ambiguous. Do not report that a write has happened.",
   "strict": true,
   "input_schema": {
     "type": "object",
@@ -13,6 +13,7 @@
         "type": "string",
         "enum": [
           "show_log",
+          "show_food",
           "copy_log",
           "copy_entry",
           "copy_message",
@@ -33,7 +34,7 @@
       },
       "query": {
         "type": "string",
-        "description": "Exact phrase from the target message, or a food name or brand for local matching. Omit for a reference to the last message."
+        "description": "For show_food, a saved-food ref, exact name or exact alias. Otherwise an exact phrase from the target message, or a food name or brand for local matching. Omit for a reference to the last message."
       },
       "screen": {
         "type": "string",

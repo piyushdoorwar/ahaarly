@@ -20,6 +20,7 @@ import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.chat.RequestedAction
+import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFoodMatcher
@@ -317,7 +318,7 @@ class DayChatRepository(
         val drinks = outcome.drinks
         val action = outcome.action
         val blocks = reply.blocks.map { it.jsonObject }
-        val replyText = if (action == null) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
+        val replyText = if (action == null || action.type in setOf("show_food", "show_log")) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
         val visibleText = replyText.joinToString("\n\n").ifBlank { null }
         currentCoroutineContext().ensureActive()
         onCommitting()
@@ -386,9 +387,10 @@ class DayChatRepository(
                 errors += e.message ?: "ask_choice: input could not be read"
             }
         }
-        val action = requested?.let { actions.resolve(it, history, assistantId, day) }
+        val action = requested?.let { actions.resolve(it, history, assistantId, day, library, history.savedFoodEvidence()) }
         if (action?.type == "unresolved") {
-            errors += "${RequestPlan.APP_ACTION_TOOL}: no matching item for this request; ask the user which item, date or meal"
+            val reason = if (requested?.type == "show_food") Json.decodeFromString<ActionDetails>(action.payload).text else null
+            errors += "${RequestPlan.APP_ACTION_TOOL}: " + (reason ?: "no matching item for this request; ask the user which item, date or meal")
         }
         val replacing = errors.isEmpty() && proposalInputs.any(ProposalParser::replacesOpenProposal)
         val superseded = if (replacing) latestOpenProposal(history) else null

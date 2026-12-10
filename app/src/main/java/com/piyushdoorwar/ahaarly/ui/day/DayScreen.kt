@@ -95,6 +95,7 @@ import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.data.db.summary
 import com.piyushdoorwar.ahaarly.core.chat.reportText
+import com.piyushdoorwar.ahaarly.core.chat.savedFoodCardText
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
@@ -235,6 +236,7 @@ fun DayScreen(
     var editing by remember(chat.id) { mutableStateOf<String?>(null) }
     var editingDrink by remember(chat.id) { mutableStateOf<DrinkEntry?>(null) }
     var editingEquivalent by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+    var editingCardFood by remember(chat.id) { mutableStateOf<com.piyushdoorwar.ahaarly.core.model.FoodReference?>(null) }
     val savedFoods by vm.foods.collectAsStateWithLifecycle(emptyList())
     val quickExamples = remember(savedFoods, glassMl, bottleMl) {
         QuickEntry.examples(savedFoods.filter { it.food.issues().isEmpty() }, glassMl, bottleMl)
@@ -365,6 +367,12 @@ fun DayScreen(
                         it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER) &&
                             !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
                     }
+                    val receiptDetails = remember(receipts) {
+                        receipts.associateWith { row ->
+                            runCatching { Json.decodeFromString<com.piyushdoorwar.ahaarly.core.chat.ActionDetails>(row.payload) }.getOrNull()
+                        }
+                    }
+                    val savedCardSummary = receiptDetails.values.firstNotNullOfOrNull { it?.savedFood?.let(::savedFoodCardText) }
                     val outcomes = loggedOutcomes(saved, edits, savedDrinks, receiptDrinks)
                     val asked = choices[message.id]
                     val reported = messageActions.any { it.type == REPORT_MARKER }
@@ -374,7 +382,7 @@ fun DayScreen(
                         asked?.question?.readableText(),
                         (proposal + saved + edits).map { it.summary() } +
                             receipts.filter { it.id == message.id }.mapNotNull { row ->
-                                runCatching { kotlinx.serialization.json.Json.decodeFromString<com.piyushdoorwar.ahaarly.core.chat.ActionDetails>(row.payload).title }.getOrNull()
+                                receiptDetails[row]?.let { it.savedFood?.let(::savedFoodCardText) ?: it.title }
                             },
                         (proposedDrinks + savedDrinks).map { "${it.label}: ${it.volumeMl} mL" },
                     )
@@ -434,12 +442,23 @@ fun DayScreen(
                             }
                         }
                         val summary = (saved + edits).takeIf { message.text == null && it.isNotEmpty() }
-                            ?.joinToString("\n") { it.summary() }
+                            ?.joinToString("\n") { it.summary() } ?: savedCardSummary
                         val renderedReceipts: @Composable () -> Unit = {
                             TurnOutcomes(outcomes, receiptFoods, receipts.size, action.busy, vm::retryTurnSync,
                                 requestNutritionPermission) { receiptIndex ->
                                 val row = receipts[receiptIndex]
-                                key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry) { details ->
+                                key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry,
+                                     cardFood = receiptDetails[row]?.takeIf { row.type == "show_food" }
+                                         ?.targets?.singleOrNull()?.let { target ->
+                                             savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
+                                         },
+                                     followUpsEnabled = !action.busy && reviewing == null && editing == null &&
+                                         editingDrink == null && editingEquivalent == null && editingCardFood == null,
+                                     onLogPortion = { text ->
+                                         vm.type(text + if (draft.text.isBlank()) "" else "\n" + draft.text)
+                                         composerFocus.requestFocus(); keyboard?.show()
+                                     },
+                                     onEditFood = { editingCardFood = it }) { details ->
                                         // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
                                         when (details.screen) {
                                             "dashboard", "drinks" -> openDashboard()
@@ -530,6 +549,10 @@ fun DayScreen(
         readWithoutAi = thread.firstOrNull { it.id == reviewing }?.isQuickReply() == true,
         equivalentActions = if (equivalentOffers.any { it.first.message_id == reviewing }) ({ equivalentButtons(reviewing) }) else null,
     )
+    editingCardFood?.let { ref ->
+        MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food,
+            onDismiss = { editingCardFood = null }, onSave = { vm.saveCardFood(ref, it) { editingCardFood = null } })
+    }
     selectedEquivalent?.let { (_, ref, offer) ->
         MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food, requestedEquivalent = offer.measure,
             onDismiss = { editingEquivalent = null }, onSave = { food ->

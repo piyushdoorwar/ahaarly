@@ -621,6 +621,11 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         return text.takeIf { resolveAction(row.id, "confirmed") }
     }
 
+    internal fun saveCardFood(ref: FoodReference, food: MyFood, onSaved: () -> Unit) = runAction {
+        if (foodRepository.editFromCard(ref, food)) onSaved()
+        else showError("The saved food changed. Open its card again before editing.")
+    }
+
     internal fun saveEquivalent(ref: FoodReference, food: MyFood, measure: ServingMeasure, onSaved: () -> Unit) = runAction {
         if (foodRepository.saveEquivalent(ref, food, measure)) onSaved()
         else showError("The saved food changed. Open it again to add the equivalent.")

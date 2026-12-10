@@ -212,6 +212,9 @@ the app from its own data, not retyped by Claude, so a reply cannot misquote the
   IC-04, IC-07), name, brand and product size, the reference portion, kcal and
   protein / carbs / fat / fibre, then any extra nutrients it has (none shown empty), and
   the follow-up buttons of FU-02. Like SK-H, it needs no confirmation and never writes.
+  Preserve the stored values at the time the card is created in its local action
+  payload; follow-up actions use the current saved food by ID and are unavailable
+  when it is deleted. No food or hydration log is written by showing a card.
   *(test)*
 - SK-63 Guide: when the answer is a saved food's values, use `show_food`; when it is a
   day's logged entries or totals, use `show_log` (SK-H). Then write only what matters

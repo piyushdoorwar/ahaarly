@@ -43,9 +43,18 @@ import kotlinx.serialization.json.Json
 @Composable
 internal fun ChatActionCard(
     row: ChatActionRow, vm: DayViewModel, latest: Boolean, busy: Boolean,
-    onOpenFoodEditor: (String, String?) -> Unit, onOpenScreen: (ActionDetails) -> Unit = {},
+    onOpenFoodEditor: (String, String?) -> Unit,
+    cardFood: com.piyushdoorwar.ahaarly.core.model.FoodReference? = null,
+    followUpsEnabled: Boolean = !busy,
+    onLogPortion: (String) -> Unit = {},
+    onEditFood: (com.piyushdoorwar.ahaarly.core.model.FoodReference) -> Unit = {},
+    onOpenScreen: (ActionDetails) -> Unit = {},
 ) {
     val details = remember(row.payload) { Json.decodeFromString<ActionDetails>(row.payload) }
+    if (row.type == "show_food") {
+        SavedFoodInfoCard(details.savedFood, cardFood, followUpsEnabled, onLogPortion, onEditFood)
+        return
+    }
     val colors = LocalAhaarlyColors.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)

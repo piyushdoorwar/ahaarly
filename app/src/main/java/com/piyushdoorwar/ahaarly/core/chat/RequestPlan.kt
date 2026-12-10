@@ -54,6 +54,7 @@ object RequestPlan {
         use request_app_action with type open_screen and screen.
         When the answer is one of a few known options (which saved food, which entry, a pack size, which day), ask with
         ask_choice instead of a typed question, using refs or entry IDs as option values, and end your turn.
+        When answering a question about saved-food nutrition, use request_app_action type show_food with query set to the saved food's ref (preferred), exact name or alias. If the target is ambiguous, ask_choice using the candidate refs. Never guess a variant. For a day's logged entries or totals, use show_log. Let the app display the stored numbers: write only one or two sentences of useful qualitative commentary, without repeating the card's numeric values or making a Markdown table. For totals across multiple days, use get_food_log and calculate from returned values only.
         Never say you wrote or saved an item unless you received a confirmed tool result.
         Read-only lookups: search_my_foods finds saved foods that are not listed below; get_food_log reads logged days;
         get_health_data reads body and activity data the user shared. Use a lookup only when the answer needs it,

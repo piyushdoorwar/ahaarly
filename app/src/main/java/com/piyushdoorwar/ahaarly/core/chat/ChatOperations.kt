@@ -32,6 +32,7 @@ data class ActionDetails(
     val explicitCopy: Boolean = false,
     /** SK-21: the screen an `open_screen` action opens. */
     val screen: String? = null,
+    val savedFood: MyFood? = null,
 )
 
 object ChatPayload {
