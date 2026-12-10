@@ -4,6 +4,7 @@ import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
+import com.piyushdoorwar.ahaarly.core.model.isHttpsFoodSource
 import kotlinx.serialization.Serializable
 
 internal enum class LabelBarcodeMatch(val value: String) {
@@ -28,11 +29,22 @@ internal data class CatalogDraftSubmission(
     val basis: String,
     val nutrients: Map<String, Double>,
     val source: String,
-    val barcodeMatch: String,
-    val labelReader: String,
+    val barcodeMatch: String? = null,
+    val labelReader: String? = null,
     val appVersion: String,
+    val sourceUrl: String? = null,
 ) {
     companion object {
+        fun fromWeb(food: MyFood, version: String): CatalogDraftSubmission? {
+            val code = food.barcode ?: return null
+            if (food.source != MyFoodSource.WEB_SEARCH || !isHttpsFoodSource(food.sourceUrl) ||
+                food.issues().isNotEmpty() || food.portion != 100.0 || food.unit !in setOf("g", "ml")) return null
+            // The same nutrient/range/energy checks as label submissions.
+            val checked = fromLabel(food.copy(source = MyFoodSource.LABEL_PHOTO, sourceUrl = null),
+                code, LabelBarcodeMatch.NOT_SEEN, version) ?: return null
+            return checked.copy(source = "web_search", sourceUrl = food.sourceUrl, barcodeMatch = null, labelReader = null)
+        }
+
         fun fromLabel(food: MyFood, barcode: String, match: LabelBarcodeMatch, version: String): CatalogDraftSubmission? {
             if (food.source != MyFoodSource.LABEL_PHOTO || food.barcode != barcode ||
                 canonicalBarcode(barcode) != barcode || match == LabelBarcodeMatch.MISMATCH)
