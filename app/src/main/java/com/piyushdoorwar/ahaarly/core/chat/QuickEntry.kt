@@ -121,7 +121,7 @@ internal object QuickEntry {
         val amount = v.number(match.groupValues[1]) ?: return null
         val rest = match.groupValues[2].trim().removePrefix(v.article)
         fun matches(name: String) = library.filter { ref ->
-            (listOfNotNull(ref.food.name) + ref.food.aliases).any { folded(it) == folded(name) }
+            (listOfNotNull(ref.food.name, ref.food.label) + ref.food.aliases).any { folded(it) == folded(name) }
         }.distinctBy(FoodReference::id)
         val direct = matches(rest)
         val unit: String

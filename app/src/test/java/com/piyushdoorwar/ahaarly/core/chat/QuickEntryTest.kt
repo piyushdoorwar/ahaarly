@@ -62,6 +62,20 @@ class QuickEntryTest {
         assertFalse(reply.copy(text = QUICK_REPLY, api_content = """[{"id":"toolu_local_reply"}]""").isReportableAiReply())
         assertFalse(reply.copy(role = "user").isReportableAiReply())
     }
+    @Test fun `saved food card portion retains the chosen product variant`() {
+        val first = roti.copy(id = "first", food = roti.food.copy(name = "Oats", brand = "Brand A", size = "500 g", portion = 100.0, unit = "g"))
+        val second = first.copy(id = "second", food = first.food.copy(brand = "Brand B", nutrients = first.food.nutrients + ("kcal" to 200.0)))
+        val library = listOf(first, second)
+        assertFalse(read("100 g Oats", library).complete)
+        val result = read(second.food.claudeServing + " " + second.food.label, library)
+        assertTrue(result.complete)
+        val item = result.items.single() as QuickItem.Food
+        assertEquals(second, item.saved)
+        assertEquals(200.0, item.values.getValue("kcal"), 0.0)
+        assertFalse(read(second.food.claudeServing + " " + second.food.label,
+            library + second.copy(id = "duplicate")).complete)
+    }
+
     @Test fun ambiguousOrUnsupportedNeverCreatesCompleteRead() {
         assertFalse(read("2 roti", listOf(roti, roti.copy(id = "second"))).complete)
         assertFalse(read("roti").complete)

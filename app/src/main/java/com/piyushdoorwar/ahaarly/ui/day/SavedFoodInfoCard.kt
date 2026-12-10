@@ -53,7 +53,7 @@ internal fun SavedFoodInfoCard(snapshot: MyFood?, current: FoodReference?, enabl
                     style = MaterialTheme.typography.bodySmall, color = colors.muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AssistChip(enabled = enabled, onClick = {
-                        onLogPortion(current.food.claudeServing + " " + current.food.name.orEmpty())
+                        onLogPortion(current.food.claudeServing + " " + current.food.label)
                     }, label = { Text("Log a portion") })
                     AssistChip(enabled = enabled, onClick = { onEdit(current) }, label = { Text("Edit") })
                 }
