@@ -1,6 +1,11 @@
 **
 !site/
 !site/**
+!app/
+!app/src/
+!app/src/main/
+!app/src/main/resources/
+!app/src/main/resources/ahaarly-nutrients.json
 !backend/
 !backend/global.json
 !backend/dotnet-tools.json

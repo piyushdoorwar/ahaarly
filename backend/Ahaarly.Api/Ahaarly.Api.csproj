@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Ahaarly.Api.Tests" />
+    <EmbeddedResource Include="../../app/src/main/resources/ahaarly-nutrients.json" LogicalName="ahaarly-nutrients.json" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />

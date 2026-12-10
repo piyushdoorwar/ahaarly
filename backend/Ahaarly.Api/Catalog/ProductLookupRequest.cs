@@ -15,16 +15,4 @@ internal sealed record ProductLookupRequest(string Barcode)
         return (10 - sum % 10) % 10 == Barcode[^1] - '0' ? Barcode.PadLeft(14, '0') : null;
     }
 
-    internal static string UpstreamBarcode(string canonical)
-    {
-        var significant = canonical.TrimStart('0');
-        var width = significant.Length switch
-        {
-            <= 8 => 8,
-            <= 12 => 12,
-            <= 13 => 13,
-            _ => 14,
-        };
-        return significant.PadLeft(width, '0');
-    }
 }

@@ -5,17 +5,52 @@ namespace Ahaarly.Api.Catalog;
 
 internal sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(options)
 {
-    internal DbSet<ProductEntry> Products => Set<ProductEntry>();
+    internal DbSet<CatalogProduct> Products => Set<CatalogProduct>();
+    internal DbSet<CatalogRevision> Revisions => Set<CatalogRevision>();
+    internal DbSet<CatalogDraft> Drafts => Set<CatalogDraft>();
+    internal DbSet<CatalogAudit> Audit => Set<CatalogAudit>();
     internal DbSet<UserAccount> Users => Set<UserAccount>();
     internal DbSet<UserSession> Sessions => Set<UserSession>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
-        var products = model.Entity<ProductEntry>();
-        products.ToTable("products");
-        products.HasKey(product => product.Barcode);
-        products.Property(product => product.Barcode).HasMaxLength(14);
-        products.Property(product => product.Document).HasColumnType("jsonb");
+        var products = model.Entity<CatalogProduct>();
+        products.ToTable("catalog_products");
+        products.HasKey(row => row.Barcode);
+        products.Property(row => row.Barcode).HasMaxLength(14);
+        products.Property(row => row.Document).HasColumnType("jsonb");
+        products.Property(row => row.Version).IsConcurrencyToken();
+        products.Property(row => row.Served).IsConcurrencyToken();
+        products.HasIndex(row => new { row.UpdatedAt, row.Barcode });
+
+        var revisions = model.Entity<CatalogRevision>();
+        revisions.ToTable("catalog_revisions");
+        revisions.HasKey(row => new { row.Barcode, row.Version });
+        revisions.Property(row => row.Document).HasColumnType("jsonb");
+        revisions.HasOne<CatalogProduct>().WithMany().HasForeignKey(row => row.Barcode)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var drafts = model.Entity<CatalogDraft>();
+        drafts.ToTable("catalog_drafts");
+        drafts.HasKey(row => row.Id);
+        drafts.Property(row => row.Document).HasColumnType("jsonb");
+        drafts.HasIndex(row => new { row.Barcode, row.ReviewedAt });
+        drafts.HasIndex(row => new { row.ReviewedAt, row.CreatedAt });
+        drafts.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.SubmitterId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        var audit = model.Entity<CatalogAudit>();
+        audit.ToTable("catalog_audit");
+        audit.HasKey(row => row.Id);
+        audit.HasIndex(row => new { row.Barcode, row.At });
+        audit.Property(row => row.Before).HasColumnType("jsonb");
+        audit.Property(row => row.After).HasColumnType("jsonb");
+
+        var quota = model.Entity<CatalogDraftQuota>();
+        quota.ToTable("catalog_draft_quota");
+        quota.HasKey(row => new { row.UserId, row.Day });
+        quota.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         var users = model.Entity<UserAccount>();
         users.ToTable("users");
@@ -51,12 +86,60 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext
     }
 }
 
-internal sealed class ProductEntry
+internal sealed class CatalogProduct
 {
-    public string Barcode { get; init; } = "";
-    public string? Document { get; set; }
-    public DateTimeOffset? CheckedAt { get; set; }
-    public DateTimeOffset NextCheckAt { get; set; }
+    public required string Barcode { get; init; }
+    public required string Document { get; set; }
+    public required string SearchName { get; set; }
+    public required string SearchBrand { get; set; }
+    public int Version { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public bool Retired { get; set; }
+    public bool Served { get; set; }
+}
+
+internal sealed class CatalogRevision
+{
+    public required string Barcode { get; init; }
+    public int Version { get; init; }
+    public required string Document { get; init; }
+    public DateTimeOffset UpdatedAt { get; init; }
+    public bool Retired { get; init; }
+}
+
+internal sealed class CatalogDraft
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required string Barcode { get; init; }
+    public required string Document { get; init; }
+    public required string Action { get; init; }
+    public int BaseVersion { get; init; }
+    public Guid? SubmitterId { get; set; }
+    public string? Operator { get; init; }
+    public string? Reason { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset? ReviewedAt { get; set; }
+    public string? Decision { get; set; }
+}
+
+internal sealed class CatalogDraftQuota
+{
+    public Guid UserId { get; init; }
+    public DateOnly Day { get; init; }
+    public int Count { get; set; }
+}
+
+internal sealed class CatalogAudit
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string? Barcode { get; init; }
+    public required string Actor { get; init; }
+    public required string Action { get; init; }
+    public required string Channel { get; init; }
+    public string? Reason { get; init; }
+    public string? Before { get; init; }
+    public string? After { get; init; }
+    public DateTimeOffset At { get; init; }
 }
 
 internal sealed class UserAccount

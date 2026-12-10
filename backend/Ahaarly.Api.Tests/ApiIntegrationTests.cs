@@ -80,79 +80,61 @@ public sealed class ApiIntegrationTests
     }
 
     [Fact]
-    public async Task PB_01_PB_02_and_GA_04_http_contract_requires_auth_and_covers_200_400_404_503_and_429()
+    public async Task SC_14_http_contract_requires_auth_and_covers_hits_misses_and_throttling()
     {
         using var googleKeys = new TestGoogleIssuer();
-        await using var harness = await TestOrigin.CreateAsync(request =>
+        await using var harness = await TestOrigin.CreateAsync(googleIssuer: googleKeys);
+        using (var scope = harness.Factory.Services.CreateScope())
         {
-            Assert.Contains("Ahaarly/1.0", request.Headers.UserAgent.ToString(), StringComparison.Ordinal);
-            var path = request.RequestUri!.AbsolutePath;
-            if (path.EndsWith("/4006381333931", StringComparison.Ordinal))
-                return new HttpResponseMessage(HttpStatusCode.NotFound);
-            if (path.EndsWith("/036000291452", StringComparison.Ordinal))
-                return new HttpResponseMessage(HttpStatusCode.BadGateway);
-
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("""
-                    {
-                      "product": {
-                        "product_name": "Masala Chana",
-                        "brands": "Invented Foods",
-                        "nutrition_data_per": "100g",
-                        "nutriments": { "energy-kcal_100g": 380, "proteins_100g": 21.5 }
-                      }
-                    }
-                    """, Encoding.UTF8, "application/json"),
-            };
-        }, googleIssuer: googleKeys);
+            await scope.ServiceProvider.GetRequiredService<ProductCatalog>()
+                .PublishAsync(new("add", CatalogFixtures.Product, 0), "operator@example.com", default);
+        }
         using var client = harness.Factory.CreateClient();
 
         // GA-04 / PB-01: anonymous product lookup is rejected with 401.
-        var anon = await client.GetAsync("/api/v1/products/1234567890128");
+        var anon = await client.GetAsync("/api/v1/catalog/products/1234567890128");
         Assert.Equal(HttpStatusCode.Unauthorized, anon.StatusCode);
 
         var sessionToken = await harness.SignInAsync(client, googleKeys);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", sessionToken);
 
-        var bad = await client.GetAsync("/api/v1/products/1234567890123");
+        var bad = await client.GetAsync("/api/v1/catalog/products/1234567890123");
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
         Assert.Equal("no-store", bad.Headers.CacheControl?.ToString());
 
-        var miss = await client.GetAsync("/api/v1/products/4006381333931");
+        var miss = await client.GetAsync("/api/v1/catalog/products/4006381333931");
         Assert.Equal(HttpStatusCode.NotFound, miss.StatusCode);
 
-        var unavailable = await client.GetAsync("/api/v1/products/036000291452");
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+        var legacy = await client.GetAsync("/api/v1/products/1234567890128");
+        Assert.Equal(HttpStatusCode.NotFound, legacy.StatusCode);
 
-        var ok = await client.GetAsync("/api/v1/products/1234567890128");
+        var ok = await client.GetAsync("/api/v1/catalog/products/1234567890128");
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
         var json = await ok.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("01234567890128", json.GetProperty("barcode").GetString());
-        Assert.Equal("Open Food Facts", json.GetProperty("source").GetString());
-        Assert.False(json.GetProperty("stale").GetBoolean());
+        Assert.Equal("label_photo", json.GetProperty("source").GetString());
+        Assert.Equal(1, json.GetProperty("version").GetInt32());
         var product = json.GetProperty("product");
         Assert.Equal("Masala Chana", product.GetProperty("name").GetString());
-        Assert.False(product.TryGetProperty("quantity", out _), "PB-02 unknown values stay absent");
-        Assert.False(product.TryGetProperty("ingredients", out _), "PB-02 unknown values stay absent");
+        Assert.False(product.TryGetProperty("ingredients", out _), "SC-14 unknown values stay absent");
 
         // PB-01: rate-limited clients receive 429 after 60 requests/min per client IP.
         for (var i = 0; i < 60; i++)
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, "/api/v1/products/1234567890128");
+            using var req = new HttpRequestMessage(HttpMethod.Get, "/api/v1/catalog/products/1234567890128");
             req.Headers.Add("CF-Connecting-IP", "198.51.100.10");
             using var res = await client.SendAsync(req);
             Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         }
 
-        using (var throttledReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/products/1234567890128"))
+        using (var throttledReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/catalog/products/1234567890128"))
         {
             throttledReq.Headers.Add("CF-Connecting-IP", "::ffff:198.51.100.10");
             using var throttledRes = await client.SendAsync(throttledReq);
             Assert.Equal(HttpStatusCode.TooManyRequests, throttledRes.StatusCode);
         }
 
-        using (var otherIpReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/products/1234567890128"))
+        using (var otherIpReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/catalog/products/1234567890128"))
         {
             otherIpReq.Headers.Add("CF-Connecting-IP", "198.51.100.11");
             using var otherIpRes = await client.SendAsync(otherIpReq);
@@ -207,7 +189,7 @@ public sealed class ApiIntegrationTests
     }
 
     [Fact]
-    public async Task PB_04_admin_is_disabled_by_default_and_verifies_cloudflare_access_jwt_when_enabled()
+    public async Task SC_11_admin_requires_a_valid_signed_assertion_and_an_allowlisted_email()
     {
         await using (var unconfigured = await TestOrigin.CreateAsync())
         {
@@ -232,13 +214,14 @@ public sealed class ApiIntegrationTests
             {
                 ["CloudflareAccess:Issuer"] = issuer,
                 ["CloudflareAccess:Audience"] = audience,
+                ["Admin:AllowedEmails"] = "operator@example.com",
             },
             documentRetriever: new StaticJwksRetriever(issuer + "/cdn-cgi/access/certs", jwksJson),
             googleIssuer: googleKeys);
 
         using var client = secured.Factory.CreateClient();
         var userToken = await secured.SignInAsync(client, googleKeys, email: "private.person@example.com");
-        using (var lookupReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/products/4006381333931"))
+        using (var lookupReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/catalog/products/4006381333931"))
         {
             lookupReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", userToken);
             _ = await client.SendAsync(lookupReq);
@@ -267,7 +250,11 @@ public sealed class ApiIntegrationTests
             signingCredentials: new SigningCredentials(hsKey, SecurityAlgorithms.HmacSha256)));
         Assert.Equal(HttpStatusCode.Unauthorized, await SendAdminWithTokenAsync(client, hsToken));
 
-        using var authorizedReq = new HttpRequestMessage(HttpMethod.Get, "/admin");
+        Assert.Equal(HttpStatusCode.Forbidden,
+            await SendAdminWithTokenAsync(client, MintRs256Jwt(key, issuer, audience, DateTime.UtcNow.AddMinutes(5), "other@example.com")));
+        Assert.Equal(HttpStatusCode.Forbidden,
+            await SendAdminWithTokenAsync(client, MintRs256Jwt(key, issuer, audience, DateTime.UtcNow.AddMinutes(5), null)));
+        using var authorizedReq = new HttpRequestMessage(HttpMethod.Get, "/admin/stats");
         authorizedReq.Headers.Add("Cf-Access-Jwt-Assertion",
             MintRs256Jwt(key, issuer, audience, DateTime.UtcNow.AddMinutes(5)));
         using var authorizedRes = await client.SendAsync(authorizedReq);
@@ -277,8 +264,9 @@ public sealed class ApiIntegrationTests
         var rawAdmin = await authorizedRes.Content.ReadAsStringAsync();
         Assert.DoesNotContain("private.person@example.com", rawAdmin, StringComparison.OrdinalIgnoreCase);
         var metrics = JsonDocument.Parse(rawAdmin).RootElement;
-        Assert.Equal(1, metrics.GetProperty("recentSamples").GetInt32());
-        Assert.Equal(1, metrics.GetProperty("outcomes").GetProperty("Missing").GetInt64());
+        var lookups = metrics.GetProperty("lookups");
+        Assert.Equal(1, lookups.GetProperty("recentSamples").GetInt32());
+        Assert.Equal(1, lookups.GetProperty("outcomes").GetProperty("Missing").GetInt64());
         Assert.Equal(1, metrics.GetProperty("totalUsers").GetInt32());
         Assert.Equal(1, metrics.GetProperty("activeUsersLast30Days").GetInt32());
         Assert.Equal(1, metrics.GetProperty("activeSessions").GetInt32());
@@ -362,13 +350,14 @@ public sealed class ApiIntegrationTests
         return res.StatusCode;
     }
 
-    private static string MintRs256Jwt(RsaSecurityKey key, string issuer, string audience, DateTime expiresUtc)
+    private static string MintRs256Jwt(RsaSecurityKey key, string issuer, string audience, DateTime expiresUtc,
+        string? email = "operator@example.com")
     {
         var start = expiresUtc > DateTime.UtcNow ? DateTime.UtcNow.AddMinutes(-1) : expiresUtc.AddMinutes(-5);
         var jwt = new JwtSecurityToken(
             issuer: issuer,
             audience: audience,
-            claims: [new Claim("sub", "operator@example.com")],
+            claims: email is null ? [new Claim("sub", "op")] : [new Claim("sub", "op"), new Claim("email", email)],
             notBefore: start,
             expires: expiresUtc,
             signingCredentials: new SigningCredentials(key, SecurityAlgorithms.RsaSha256));
@@ -397,17 +386,13 @@ internal sealed class TestOrigin : IAsyncDisposable
     }
 
     internal static async Task<TestOrigin> CreateAsync(
-        Func<HttpRequestMessage, HttpResponseMessage>? upstreamResponder = null,
         IReadOnlyDictionary<string, string?>? extraConfig = null,
         IDocumentRetriever? documentRetriever = null,
         IGoogleJwksRetriever? googleIssuer = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null, bool browser = false)
     {
         var sqlite = new SqliteConnection("Data Source=:memory:");
         await sqlite.OpenAsync();
-
-        var handler = new RecordingHttpHandler(upstreamResponder
-            ?? (_ => new HttpResponseMessage(HttpStatusCode.NotFound)));
 
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -419,8 +404,6 @@ internal sealed class TestOrigin : IAsyncDisposable
                 services.RemoveAll<DbContextOptions<CatalogDb>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<CatalogDb>>();
                 services.AddDbContext<CatalogDb>(options => options.UseSqlite(sqlite));
-                services.AddHttpClient<OpenFoodFacts>()
-                    .ConfigurePrimaryHttpMessageHandler(() => handler);
                 if (documentRetriever is not null)
                     services.AddSingleton(documentRetriever);
                 if (googleIssuer is not null)
@@ -432,6 +415,9 @@ internal sealed class TestOrigin : IAsyncDisposable
                 }
             });
         });
+
+        if (browser)
+            factory.UseKestrel(server => server.Listen(IPAddress.Loopback, 0));
 
         using (var scope = factory.Services.CreateScope())
         {

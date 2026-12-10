@@ -38,8 +38,9 @@ internal sealed record HeartbeatMetricsPayload(
     long Http429,
     double HttpP95Ms,
     long CatalogHits,
-    long CatalogUpstreamFetches,
-    long CatalogUpstreamFailures);
+    long CatalogMisses,
+    long CatalogUnavailable,
+    long LocalFoodHits);
 
 internal sealed record BackendHeartbeatPayload(
     string Kind,
@@ -343,8 +344,9 @@ internal sealed class TelemetryReporter : BackgroundService
         double cpuPct;
         long gen2Delta;
         long catalogHits;
-        long catalogUpstreamFetches;
-        long catalogUpstreamFailures;
+        long catalogMisses;
+        long catalogUnavailable;
+        long localFoodHits;
 
         var now = time.GetUtcNow();
         var currentCpu = Environment.CpuUsage.TotalTime;
@@ -365,12 +367,10 @@ internal sealed class TelemetryReporter : BackgroundService
             long Delta(LookupOutcome outcome) =>
                 Math.Max(0, currentLookups[(int)outcome] - previousLookupCounts[(int)outcome]);
 
-            catalogHits = Delta(LookupOutcome.Cached);
-            var refreshed = Delta(LookupOutcome.Refreshed);
-            var stale = Delta(LookupOutcome.Stale);
-            var unavailable = Delta(LookupOutcome.Unavailable);
-            catalogUpstreamFailures = stale + unavailable;
-            catalogUpstreamFetches = refreshed + catalogUpstreamFailures;
+            catalogHits = Delta(LookupOutcome.Catalog);
+            catalogMisses = Delta(LookupOutcome.Missing);
+            catalogUnavailable = Delta(LookupOutcome.Unavailable);
+            localFoodHits = Delta(LookupOutcome.MyFoods);
             previousLookupCounts = currentLookups;
         }
 
@@ -403,8 +403,9 @@ internal sealed class TelemetryReporter : BackgroundService
             Http429: http429,
             HttpP95Ms: httpP95Ms,
             CatalogHits: catalogHits,
-            CatalogUpstreamFetches: catalogUpstreamFetches,
-            CatalogUpstreamFailures: catalogUpstreamFailures);
+            CatalogMisses: catalogMisses,
+            CatalogUnavailable: catalogUnavailable,
+            LocalFoodHits: localFoodHits);
 
         return new BackendHeartbeatPayload(
             Kind: "heartbeat",

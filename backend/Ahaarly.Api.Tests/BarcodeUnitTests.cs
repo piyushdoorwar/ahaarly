@@ -5,18 +5,17 @@ namespace Ahaarly.Api.Tests;
 public sealed class BarcodeUnitTests
 {
     [Theory]
-    [InlineData("96385074", "00000096385074", "96385074")]
-    [InlineData("04210009", "00000004210009", "04210009")]
-    [InlineData("036000291452", "00036000291452", "036000291452")]
-    [InlineData("4006381333931", "04006381333931", "4006381333931")]
-    [InlineData("1234567890128", "01234567890128", "1234567890128")]
-    [InlineData("10012345678902", "10012345678902", "10012345678902")]
+    [InlineData("96385074", "00000096385074")]
+    [InlineData("04210009", "00000004210009")]
+    [InlineData("036000291452", "00036000291452")]
+    [InlineData("4006381333931", "04006381333931")]
+    [InlineData("1234567890128", "01234567890128")]
+    [InlineData("10012345678902", "10012345678902")]
     public void PB_01_accepts_gtin_8_12_13_14_and_preserves_leading_zeroes(
-        string input, string expectedCanonical, string expectedUpstream)
+        string input, string expectedCanonical)
     {
         var canonical = new ProductLookupRequest(input).CanonicalBarcode();
         Assert.Equal(expectedCanonical, canonical);
-        Assert.Equal(expectedUpstream, ProductLookupRequest.UpstreamBarcode(canonical!));
     }
 
     [Theory]

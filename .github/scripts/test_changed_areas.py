@@ -23,6 +23,9 @@ class ChangedAreasTest(unittest.TestCase):
     def test_ci_workflow_runs_both(self):
         self.assertEqual(areas([".github/workflows/ci.yml"]), (True, True))
 
+    def test_shared_nutrient_catalog_runs_both(self):
+        self.assertEqual(areas(["app/src/main/resources/ahaarly-nutrients.json"]), (True, True))
+
     def test_unknown_path_runs_both(self):
         self.assertEqual(areas(["tools/new_thing.sh"]), (True, True))
 

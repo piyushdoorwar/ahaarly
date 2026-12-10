@@ -1,100 +1,300 @@
-using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Ahaarly.Api.Catalog;
 
-internal enum LookupOutcome { Cached, Refreshed, Missing, Stale, Unavailable }
+internal enum LookupOutcome { Catalog, Missing, Unavailable, MyFoods }
 
-internal sealed record CatalogResult(LookupOutcome Outcome, ProductLookupResponse? Product = null);
+internal sealed record CatalogPage(IReadOnlyList<ProductVersion> Products, int? NextPage);
+internal sealed record CatalogDraftGroup(string Barcode, int Count, DateTimeOffset Latest, DraftChoice[] OperatorDrafts);
+internal sealed record DraftChoice(Guid Id, string Label);
+internal sealed record CatalogChange(string Action, ProductData Product, int BaseVersion, string? Reason = null);
+internal sealed class CatalogConflict(string message) : Exception(message);
 
-internal sealed class LookupLocks : IDisposable
+internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
 {
-    private readonly SemaphoreSlim[] gates = Enumerable.Range(0, 128)
-        .Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+    internal const int PageSize = 50;
 
-    internal SemaphoreSlim For(string barcode) => gates[(uint)barcode.GetHashCode() % gates.Length];
-
-    public void Dispose()
+    internal async Task<ProductVersion?> LookupAsync(string barcode, CancellationToken cancellation)
     {
-        foreach (var gate in gates)
-            gate.Dispose();
+        while (true)
+        {
+            var row = await database.Products.AsNoTracking().SingleOrDefaultAsync(
+                row => row.Barcode == barcode && !row.Retired, cancellation);
+            if (row is null)
+                return null;
+            if (row.Served || await database.Products.Where(current => current.Barcode == barcode &&
+                    !current.Retired && current.Version == row.Version && !current.Served)
+                .ExecuteUpdateAsync(update => update.SetProperty(current => current.Served, true), cancellation) == 1)
+                return ProductVersion.Read(row);
+        }
     }
-}
 
-internal sealed class ProductCatalog(
-    CatalogDb database, OpenFoodFacts upstream, LookupLocks locks, TimeProvider time)
-{
-    private static readonly TimeSpan ProductAge = TimeSpan.FromDays(30);
-    private static readonly TimeSpan MissingAge = TimeSpan.FromHours(6);
-    private static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(30);
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    internal async Task<ProductVersion?> GetAsync(string barcode, CancellationToken cancellation) =>
+        await database.Products.AsNoTracking().SingleOrDefaultAsync(row => row.Barcode == barcode, cancellation)
+            is { } row ? ProductVersion.Read(row) : null;
 
-    internal async Task<CatalogResult> LookupAsync(string barcode, CancellationToken cancellation)
+    internal Task<CatalogRevision[]> HistoryAsync(string barcode, CancellationToken cancellation) =>
+        database.Revisions.AsNoTracking().Where(row => row.Barcode == barcode)
+            .OrderByDescending(row => row.Version).ToArrayAsync(cancellation);
+
+    internal async Task<CatalogPage> SearchAsync(string? query, int page, bool showRetired, CancellationToken cancellation)
     {
-        var gate = locks.For(barcode);
-        await gate.WaitAsync(cancellation);
+        var rows = database.Products.AsNoTracking().Where(row => showRetired || !row.Retired);
+        var words = ProductRules.SearchText(query ?? "")
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var word in words)
+        {
+            var barcode = new ProductLookupRequest(word).CanonicalBarcode() ?? word;
+            rows = rows.Where(row => row.Barcode.Contains(barcode) || row.Barcode.Contains(word) ||
+                row.SearchName.Contains(word) || row.SearchBrand.Contains(word));
+        }
+        var result = await rows.OrderByDescending(row => row.UpdatedAt).ThenBy(row => row.Barcode)
+            .Skip((page - 1) * PageSize).Take(PageSize + 1).ToArrayAsync(cancellation);
+        return new(result.Take(PageSize).Select(ProductVersion.Read).ToArray(),
+            result.Length > PageSize ? page + 1 : null);
+    }
+
+    internal async Task<CatalogDraftGroup[]> QueueAsync(string actor, int page, CancellationToken cancellation)
+    {
+        var pending = database.Drafts.AsNoTracking().Where(draft => draft.ReviewedAt == null);
+        var groups = await pending.GroupBy(draft => draft.Barcode)
+            .Select(group => new { Barcode = group.Key, Count = group.Count(), Latest = group.Max(draft => draft.CreatedAt) })
+            .OrderByDescending(group => group.Latest).ThenBy(group => group.Barcode)
+            .Skip((page - 1) * PageSize).Take(PageSize + 1).ToArrayAsync(cancellation);
+        var barcodes = groups.Take(PageSize).Select(group => group.Barcode).ToArray();
+        var operatorDrafts = await pending.Where(draft => draft.Operator == actor && barcodes.Contains(draft.Barcode))
+            .OrderByDescending(draft => draft.CreatedAt)
+            .Select(draft => new { draft.Id, draft.Barcode, draft.Action, draft.Document })
+            .ToArrayAsync(cancellation);
+        var choices = operatorDrafts.ToLookup(draft => draft.Barcode,
+            draft => new DraftChoice(draft.Id, $"{draft.Action} · {ProductRules.Read(draft.Document).Name}"));
+        return groups.Select(group => new CatalogDraftGroup(
+            group.Barcode, group.Count, group.Latest, choices[group.Barcode].ToArray())).ToArray();
+    }
+
+    internal Task<CatalogDraft[]> DraftsAsync(string barcode, CancellationToken cancellation) =>
+        database.Drafts.AsNoTracking().Where(row => row.Barcode == barcode && row.ReviewedAt == null)
+            .OrderByDescending(row => row.CreatedAt).ToArrayAsync(cancellation);
+
+    internal async Task PublishAsync(CatalogChange change, string actor, CancellationToken cancellation)
+    {
+        await using var transaction = await LockAsync([change.Product.Barcode!], cancellation);
+        await ApplyAsync(change, actor, "admin", cancellation);
+        await CommitAsync(transaction, cancellation);
+    }
+
+    internal async Task DeleteAsync(string barcode, int version, string reason, string actor,
+        CancellationToken cancellation)
+    {
+        await using var transaction = await LockAsync([barcode], cancellation);
+        var row = await database.Products.FindAsync([barcode], cancellation);
+        if (row is null || !row.Retired || row.Served || row.Version != version)
+            throw new CatalogConflict("Only a retired product that has never been served can be deleted.");
+        await CloseDraftsAsync(barcode, null, cancellation);
+        AddAudit(actor, "admin", "delete", barcode, reason, ProductVersion.Read(row), null);
+        database.Products.Remove(row);
+        await CommitAsync(transaction, cancellation);
+    }
+
+    internal async Task<CatalogDraft?> SubmitAsync(ProductData product, UserAccount user, bool seeder,
+        string? operatorEmail, int limit, CancellationToken cancellation)
+    {
+        await using var transaction = await LockAsync([product.Barcode!], cancellation);
+        var approved = await database.Products.FindAsync([product.Barcode!], cancellation);
+        if (approved is not null)
+            throw new CatalogConflict("This barcode already has a catalog entry.");
+        if (!seeder)
+        {
+            var day = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+            var used = await database.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO catalog_draft_quota ("UserId", "Day", "Count") VALUES ({user.Id}, {day}, 1)
+                ON CONFLICT ("UserId", "Day") DO UPDATE SET "Count" = catalog_draft_quota."Count" + 1
+                WHERE catalog_draft_quota."Count" < {limit}
+                """, cancellation);
+            if (used == 0)
+                return null;
+            await database.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE FROM catalog_draft_quota WHERE "UserId" = {user.Id} AND "Day" < {day}
+                """, cancellation);
+        }
+        var draft = NewDraft(new("add", product, 0), operatorEmail, user.Id);
+        await CommitAsync(transaction, cancellation);
+        return draft;
+    }
+
+    internal async Task<Guid> ProposeAsync(CatalogChange change, string actor, string tool, CancellationToken cancellation)
+    {
+        await using var transaction = await LockAsync([change.Product.Barcode!], cancellation);
+        var current = await database.Products.FindAsync([change.Product.Barcode!], cancellation);
+        CheckVersion(change, current);
+        var draft = NewDraft(change, actor, null);
+        AddAudit(actor, "via_mcp", tool, draft.Barcode, change.Reason,
+            current is null ? null : ProductVersion.Read(current), change.Product);
+        await CommitAsync(transaction, cancellation);
+        return draft.Id;
+    }
+
+    internal async Task ReviewAsync(string barcode, Guid? selected, ProductData? edited, string? reason,
+        string actor, CancellationToken cancellation)
+    {
+        await using var transaction = await LockAsync([barcode], cancellation);
+        if (selected is { } id)
+        {
+            var draft = await database.Drafts.SingleOrDefaultAsync(row => row.Id == id &&
+                row.Barcode == barcode && row.ReviewedAt == null, cancellation)
+                ?? throw new CatalogConflict("That draft has already been reviewed.");
+            await ApplyAsync(new(draft.Action, edited ?? ProductRules.Read(draft.Document),
+                draft.BaseVersion, reason ?? draft.Reason), actor, "admin", cancellation, draft.Id);
+        }
+        else
+        {
+            var drafts = await CloseDraftsAsync(barcode, null, cancellation);
+            if (drafts.Length == 0)
+                throw new CatalogConflict("That group has already been reviewed.");
+            AddAudit(actor, "admin", "reject_group", barcode, reason,
+                drafts.Select(row => ProductRules.Read(row.Document)).ToArray(), null);
+        }
+        await CommitAsync(transaction, cancellation);
+    }
+
+    internal async Task BulkApproveAsync(Guid[] ids, string actor, CancellationToken cancellation)
+    {
+        var barcodes = await database.Drafts.AsNoTracking().Where(row => ids.Contains(row.Id))
+            .Select(row => row.Barcode).Distinct().ToArrayAsync(cancellation);
+        if (barcodes.Length != ids.Length)
+            throw new CatalogConflict("Select one pending operator draft per barcode.");
+        await using var transaction = await LockAsync(barcodes, cancellation);
+        var drafts = await database.Drafts.Where(row => ids.Contains(row.Id) &&
+            row.ReviewedAt == null && row.Operator == actor).ToArrayAsync(cancellation);
+        if (drafts.Length != ids.Length)
+            throw new CatalogConflict("Bulk approval is limited to your pending operator drafts.");
+        foreach (var draft in drafts)
+            await ApplyAsync(new(draft.Action, ProductRules.Read(draft.Document), draft.BaseVersion, draft.Reason),
+                actor, "admin", cancellation, draft.Id);
+        await CommitAsync(transaction, cancellation);
+    }
+
+    internal Task LogToolAsync(string actor, string action, string? barcode, string outcome,
+        CancellationToken cancellation)
+    {
+        AddAudit(actor, "via_mcp", action, barcode, outcome, null, null);
+        return database.SaveChangesAsync(cancellation);
+    }
+
+    private CatalogDraft NewDraft(CatalogChange change, string? actor, Guid? submitter)
+    {
+        var draft = new CatalogDraft
+        {
+            Barcode = change.Product.Barcode!,
+            Document = ProductRules.Encode(change.Product),
+            Action = change.Action,
+            BaseVersion = change.BaseVersion,
+            Operator = actor,
+            SubmitterId = submitter,
+            Reason = change.Reason,
+            CreatedAt = time.GetUtcNow(),
+        };
+        database.Drafts.Add(draft);
+        return draft;
+    }
+
+    private async Task ApplyAsync(CatalogChange change, string actor, string channel,
+        CancellationToken cancellation, Guid? selected = null)
+    {
+        var barcode = change.Product.Barcode!;
+        var row = await database.Products.FindAsync([barcode], cancellation);
+        CheckVersion(change, row);
+        var before = row is null ? null : ProductVersion.Read(row);
+        if (row is null)
+        {
+            row = new CatalogProduct { Barcode = barcode, Document = "", SearchName = "", SearchBrand = "" };
+            database.Products.Add(row);
+        }
+        if (change.Action is "add" or "update")
+        {
+            row.Document = ProductRules.Encode(change.Product);
+            row.SearchName = ProductRules.SearchText(change.Product.Name!);
+            row.SearchBrand = ProductRules.SearchText(change.Product.Brand ?? "");
+        }
+        if (change.Action is "retire" or "restore")
+            row.Retired = change.Action == "retire";
+        row.Version++;
+        row.UpdatedAt = time.GetUtcNow();
+
+        database.Revisions.Add(new CatalogRevision
+        {
+            Barcode = barcode, Version = row.Version, Document = row.Document,
+            UpdatedAt = row.UpdatedAt, Retired = row.Retired,
+        });
+        if (selected.HasValue)
+            await CloseDraftsAsync(barcode, selected, cancellation);
+        AddAudit(actor, channel, change.Action, barcode, change.Reason, before, ProductVersion.Read(row));
+    }
+
+    private async Task<CatalogDraft[]> CloseDraftsAsync(string barcode, Guid? approved,
+        CancellationToken cancellation)
+    {
+        var drafts = await database.Drafts.Where(row => row.Barcode == barcode && row.ReviewedAt == null)
+            .ToArrayAsync(cancellation);
+        foreach (var draft in drafts)
+        {
+            draft.SubmitterId = null;
+            draft.ReviewedAt = time.GetUtcNow();
+            draft.Decision = draft.Id == approved ? "approved" : "closed";
+        }
+        return drafts;
+    }
+
+    private static void CheckVersion(CatalogChange change, CatalogProduct? row)
+    {
+        if ((row?.Version ?? 0) != change.BaseVersion)
+            throw new CatalogConflict("This product changed. Reload it before applying this change.");
+        if (change.Action == "add" && row is not null || change.Action != "add" && row is null ||
+            change.Action == "retire" && row?.Retired == true ||
+            change.Action == "restore" && row?.Retired == false)
+            throw new CatalogConflict("The requested action no longer applies to this product.");
+    }
+
+    private async Task<IDbContextTransaction> LockAsync(string[] barcodes, CancellationToken cancellation)
+    {
+        var transaction = await database.Database.BeginTransactionAsync(cancellation);
         try
         {
-            var now = time.GetUtcNow();
-            var product = await database.Products.FindAsync([barcode], cancellation);
-            var code = ProductLookupRequest.UpstreamBarcode(barcode);
-            if (product is not null && product.NextCheckAt > now)
-                return Read(product, code, now, LookupOutcome.Cached);
-
-            ProductFacts? facts;
-            try
-            {
-                facts = await upstream.FetchAsync(code, cancellation);
-            }
-            catch (Exception failure) when (failure is HttpRequestException or JsonException ||
-                failure is TaskCanceledException && !cancellation.IsCancellationRequested)
-            {
-                if (product is null || product.Document is null)
-                    return new(LookupOutcome.Unavailable);
-
-                product.NextCheckAt = time.GetUtcNow() + RetryDelay;
-                await database.SaveChangesAsync(cancellation);
-                return Read(product, code, now, LookupOutcome.Stale);
-            }
-
-            if (product is null)
-            {
-                product = new ProductEntry { Barcode = barcode };
-                database.Products.Add(product);
-            }
-            now = time.GetUtcNow();
-            if (facts is null)
-            {
-                product.Document = null;
-                product.CheckedAt = null;
-                product.NextCheckAt = now + MissingAge;
-            }
-            else
-            {
-                product.Document = JsonSerializer.Serialize(facts, Json);
-                // PostgreSQL timestamps round to microseconds. Return the stored precision on the first lookup too.
-                product.CheckedAt = new DateTimeOffset(now.Ticks - now.Ticks % 10, TimeSpan.Zero);
-                product.NextCheckAt = now + ProductAge;
-            }
-            await database.SaveChangesAsync(cancellation);
-            return Read(product, code, now, LookupOutcome.Refreshed);
+            if (database.Database.IsNpgsql())
+                foreach (var barcode in barcodes.Distinct().Order(StringComparer.Ordinal))
+                    await database.Database.ExecuteSqlInterpolatedAsync(
+                        $"SELECT pg_advisory_xact_lock({long.Parse(barcode)})", cancellation);
+            return transaction;
         }
-        finally
+        catch
         {
-            gate.Release();
+            await transaction.DisposeAsync();
+            throw;
         }
     }
 
-    private static CatalogResult Read(ProductEntry item, string code, DateTimeOffset now, LookupOutcome outcome)
+    private async Task CommitAsync(IDbContextTransaction transaction, CancellationToken cancellation)
     {
-        if (item.Document is null || item.CheckedAt is not { } checkedAt)
-            return new(LookupOutcome.Missing);
-
-        var stale = checkedAt + ProductAge <= now;
-        var product = JsonSerializer.Deserialize<ProductFacts>(item.Document, Json)
-            ?? throw new JsonException("The saved product was empty.");
-        return new(stale ? LookupOutcome.Stale : outcome,
-            new ProductLookupResponse(item.Barcode, product, "Open Food Facts",
-                $"https://world.openfoodfacts.org/product/{code}",
-                "https://opendatacommons.org/licenses/odbl/1-0/", checkedAt, stale));
+        try
+        {
+            await database.SaveChangesAsync(cancellation);
+            await transaction.CommitAsync(cancellation);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            database.ChangeTracker.Clear();
+            throw new CatalogConflict("This product changed. Reload it before applying this change.");
+        }
     }
+
+    private void AddAudit(string actor, string channel, string action, string? barcode, string? reason,
+        object? before, object? after) =>
+        database.Audit.Add(new CatalogAudit
+        {
+            Actor = actor, Channel = channel, Action = action, Barcode = barcode, Reason = reason,
+            Before = before is null ? null : ProductRules.Encode(before),
+            After = after is null ? null : ProductRules.Encode(after),
+            At = time.GetUtcNow(),
+        });
 }

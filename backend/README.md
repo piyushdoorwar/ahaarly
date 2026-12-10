@@ -18,15 +18,35 @@ docker build -f backend/Dockerfile -t ahaarly:local .
 bash backend/tests/smoke.sh ahaarly:local --playwright
 ```
 
-- `Ahaarly.Api.Tests` covers requirement-named xUnit unit and in-process HTTP
-  integration tests (`PB-01`..`PB-04`, `PB-08`, `PB-09`), including GTIN
-  canonicalization, Open Food Facts normalization and rate budget, 30-day cache /
-  30-minute failure backoff / 6-hour miss TTL, single-flight coalescing, client
-  rate limiting (`429`), and Cloudflare Access RS256 JWT validation.
-- `smoke.sh` starts an isolated PostgreSQL 17 instance with no host ports, applies
-  the checked-in EF Core migration bundle, runs the Playwright Chromium E2E and
-  live container API contract suite against the served site and manifests, checks
-  stale fallback, and verifies a `pg_dump` / `pg_restore` round-trip.
+- The xUnit suite covers barcode validation, signed-in lookups, Cloudflare Access
+  assertion validation, catalog forms, review, and MCP tools.
+- The smoke suite applies the catalog migration to an isolated PostgreSQL 17 database
+  with a legacy cache fixture. It then checks the running API and site in Chromium and
+  verifies a `pg_dump` / `pg_restore` round-trip.
+
+## Catalog admin and MCP
+
+Open `/admin/catalog` and select **Add product**. A manual save publishes the product
+immediately. The MCP tools at `/admin/mcp` queue writes under **Review queue**. Read
+tools use the current catalog version. A submitted correction stays pending until an
+operator approves it.
+
+Cover `/admin` and its descendants with the same Cloudflare Access application and
+limit access to the operator's Google email. In `runtime.env`, set
+`CLOUDFLARE_ACCESS_ISSUER`, `CLOUDFLARE_ACCESS_AUDIENCE` and
+`AHAARLY_ADMIN_ALLOWED_EMAILS` (comma-separated). Enable Managed OAuth on the existing
+Access application for compatible MCP clients. The origin validates the signed
+`Cf-Access-Jwt-Assertion` on each request.
+
+For a client that supports custom service headers, add a narrowly scoped Access Service
+Auth policy and configure `AHAARLY_MCP_SERVICE_CLIENT_ID` and
+`AHAARLY_MCP_SERVICE_OPERATOR_EMAIL`. The signed service identity can use only the MCP
+route and maps to the allowlisted email in the audit log.
+[Cloudflare Access Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/)
+
+`OwnedProductCatalog` drops the old `products` cache and creates the reviewed catalog
+empty. Any rollback to the previous API needs a database restore from the pre-migration
+backup. Older installed apps get a catalog miss and can still use My Foods.
 
 ## AWS bootstrap
 

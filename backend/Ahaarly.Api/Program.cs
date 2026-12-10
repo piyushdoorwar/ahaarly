@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Threading.RateLimiting;
 using Ahaarly.Api.Catalog;
+using Ahaarly.Api.Admin;
 using Ahaarly.Api.Identity;
 using Ahaarly.Api.Operations;
 using Microsoft.AspNetCore.Diagnostics;
@@ -25,7 +26,6 @@ builder.Services.AddDbContext<CatalogDb>((provider, options) =>
     options.UseNpgsql(connection);
 });
 builder.Services.AddScoped<ProductCatalog>();
-builder.Services.AddSingleton<LookupLocks>();
 builder.Services.AddSingleton<LookupSnapshot>();
 builder.Services.AddSingleton<HttpTelemetryBuffer>();
 builder.Services.AddSingleton<TelemetryReporter>();
@@ -35,21 +35,11 @@ builder.Services.AddHttpClient(TelemetryReporter.HttpClientName, client =>
     client.Timeout = TimeSpan.FromSeconds(5);
     client.DefaultRequestHeaders.UserAgent.ParseAdd("Ahaarly-Backend/1.0");
 }).RemoveAllLoggers();
-builder.Services.AddSingleton<UpstreamBudget>();
 builder.Services.AddSingleton<GoogleTokenVerifier>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition =
         System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull);
-builder.Services.AddHttpClient<OpenFoodFacts>((provider, client) =>
-{
-    var configuration = provider.GetRequiredService<IConfiguration>();
-    client.BaseAddress = new Uri(configuration["OpenFoodFacts:BaseAddress"]
-        ?? "https://world.openfoodfacts.org/");
-    client.Timeout = TimeSpan.FromSeconds(5);
-    client.MaxResponseContentBufferSize = 512_000;
-    client.DefaultRequestHeaders.UserAgent.ParseAdd("Ahaarly/1.0 (https://ahaarly.piyushdoorwar.com)");
-}).RemoveAllLoggers();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -101,23 +91,7 @@ app.UseExceptionHandler(error => error.Run(async context =>
     await context.Response.WriteAsJsonAsync(new { error = "service_unavailable" });
 }));
 if (adminEnabled)
-{
-    app.MapGet("/admin", async (
-        LookupSnapshot metrics, CatalogDb database, TimeProvider time,
-        HttpContext context, CancellationToken cancellation) =>
-    {
-        context.Response.Headers.CacheControl = "no-store";
-        var now = time.GetUtcNow();
-        var activeCutoff = now - TimeSpan.FromDays(30);
-        var totalUsers = await database.Users.CountAsync(cancellation);
-        var activeUsersLast30Days = await database.Users
-            .CountAsync(user => user.DisabledAt == null && user.LastSeenAt >= activeCutoff, cancellation);
-        var activeSessions = await database.Sessions
-            .CountAsync(session => session.RevokedAt == null && session.ExpiresAt > now &&
-                session.User.DisabledAt == null, cancellation);
-        return Results.Ok(metrics.Read(totalUsers, activeUsersLast30Days, activeSessions));
-    }).RequireAuthorization();
-}
+    app.MapAdmin();
 
 app.MapGet("/api/health", async (CatalogDb database, HttpContext context, CancellationToken cancellation) =>
 {
@@ -181,7 +155,6 @@ if (releaseManifests is { } activeManifests)
 if (adminEnabled)
 {
     app.UseAuthentication();
-    app.UseAuthorization();
 }
 
 var notFound = Path.Combine(app.Environment.WebRootPath, "404.html");
