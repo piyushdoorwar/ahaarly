@@ -120,3 +120,23 @@ internal fun validateTerminalCalls(calls: List<JsonObject>, allowed: Set<String>
     }
     return if (issues.isEmpty()) SkillValidation.Valid(Unit) else SkillValidation.Invalid(issues)
 }
+
+/** SK-20: never turn an ambiguous deletion into a multi-entry action. */
+internal fun validateDeleteTarget(matches: List<EntryTarget>, candidates: List<EntryTarget>): SkillValidation<EntryTarget> {
+    if (matches.size == 1) return SkillValidation.Valid(matches.single())
+    val choices = (matches.ifEmpty { candidates }).take(12).joinToString("; ") { "${it.id}: ${it.label}" }
+    return SkillValidation.Invalid(listOf(SkillIssue(if (matches.isEmpty()) "missing_target" else "ambiguous_target",
+        "delete_entry.entry_id", "ask which logged entry with ask_choice" +
+            if (choices.isEmpty()) "" else ". Candidates: $choices")))
+}
+
+/** SK-21: allowlisted routes only. */
+internal val skillScreenLabels = mapOf(
+    "dashboard" to "Dashboard", "food_log" to "Food log", "my_foods" to "My Foods",
+    "barcode_scanner" to "barcode scanner", "drinks" to "Drinks", "settings" to "Settings", "profile" to "Profile",
+)
+
+internal fun validateScreen(screen: String?): SkillValidation<String> =
+    skillScreenLabels[screen]?.let { SkillValidation.Valid(it) }
+        ?: SkillValidation.Invalid(listOf(SkillIssue("unknown_screen", "open_screen.screen",
+            "choose one of " + skillScreenLabels.keys.joinToString())))

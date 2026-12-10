@@ -42,7 +42,7 @@ object ChatPayload {
     /** SK-41: a My Foods turn can ask one choice or supply one draft. */
     internal fun editorReply(calls: List<JsonObject>): MyFood? {
         if (calls.isEmpty()) return null
-        require(calls.size == 1) { "Use one tool call. Ask a choice or send a draft in this reply." }
+        validateTerminalCalls(calls, setOf(RequestPlan.MY_FOOD_TOOL, ChoiceQuestion.TOOL)).requireValid()
         val call = calls.single()
         val name = (call["name"] as? JsonPrimitive)?.contentOrNull
         val input = requireNotNull(call["input"] as? JsonObject) { "$name: provide tool input" }

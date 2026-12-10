@@ -26,6 +26,7 @@ import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.chat.RequestedAction
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
+import com.piyushdoorwar.ahaarly.core.chat.requireValid
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFoodMatcher
@@ -312,8 +313,8 @@ class DayChatRepository(
         }
         while (true) {
             reply = claude.reply(key, route, plan + extra, onText, system, onComplete = dao.recordUsage("chat", route, day))
-            val calls = reply.blocks.map { it.jsonObject }.takeIf { reply.stopReason == "tool_use" }
-                ?.filter { it.field("type") == "tool_use" }.orEmpty()
+            val calls = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "tool_use" }
+            if (calls.isNotEmpty() && reply.stopReason != "tool_use") return ReplyFailure.CORRECTION_LIMIT
             val contract = validateTerminalCalls(calls, Lookups.names.toSet() +
                 setOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL))
             if (reply.stopReason == "tool_use" && calls.isEmpty()) return ReplyFailure.CORRECTION_LIMIT
@@ -436,8 +437,8 @@ class DayChatRepository(
         }
         val action = requested?.let { actions.resolve(it, history, assistantId, day, library, history.savedFoodEvidence()) }
         if (action?.type == "unresolved") {
-            val reason = if (requested?.type == "show_food") Json.decodeFromString<ActionDetails>(action.payload).text else null
-            errors += "${RequestPlan.APP_ACTION_TOOL}: " + (reason ?: "no matching item for this request; ask the user which item, date or meal")
+            errors += "${RequestPlan.APP_ACTION_TOOL}: " + (Json.decodeFromString<ActionDetails>(action.payload).text
+                ?: "no matching item for this request; ask the user which item, date or meal")
         }
         val replacing = errors.isEmpty() && proposalInputs.any(ProposalParser::replacesOpenProposal)
         val superseded = if (replacing) latestOpenProposal(history) else null
@@ -557,7 +558,7 @@ class DayChatRepository(
             issues += result.errors
             return null to result.errors.joinToString("\n") { it.readable() }
         }
-        val checked = (result as SkillValidation.Valid).payload
+        val checked = result.requireValid()
         val volume = checked.volume
         val food = checked.link?.let { linked -> foodItems.firstOrNull { it?.id == linked.id } ?: existing }
         val date = food?.date?.let(LocalDate::parse) ?: if (drink.food_date == null) day

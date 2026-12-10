@@ -7,6 +7,10 @@ import com.piyushdoorwar.ahaarly.core.chat.SavedFoodCardMatch
 import com.piyushdoorwar.ahaarly.core.chat.matchSavedFoodCard
 import com.piyushdoorwar.ahaarly.core.model.SavedFoodEvidence
 import com.piyushdoorwar.ahaarly.core.model.savedFoodSelectionProblem
+import com.piyushdoorwar.ahaarly.core.chat.SkillValidation
+import com.piyushdoorwar.ahaarly.core.chat.validateDeleteTarget
+import com.piyushdoorwar.ahaarly.core.chat.validateScreen
+import com.piyushdoorwar.ahaarly.core.chat.skillScreenLabels
 import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
@@ -42,6 +46,7 @@ class ChatActions(private val dao: DayDao) {
         // SK-28: the tool call is the request; a copy action means copy.
         val explicitCopy = request.type.startsWith("copy")
         val dateInvalid = date > foodDay || (request.date != null && date.toString() != request.date)
+        var rejection: String? = null
         val details = if (dateInvalid) null else when (request.type) {
             "show_log", "copy_log" -> {
                 val entries = dao.entries(date.toString()).filter(FoodEntry::isLogged)
@@ -65,17 +70,18 @@ class ChatActions(private val dao: DayDao) {
                 val body = message?.text ?: message?.let { dao.proposalEntries(it.id).joinToString("\n\n", transform = FoodEntry::copyText) }
                 body?.takeIf(String::isNotBlank)?.let { ActionDetails("Copy message", it, explicitCopy = explicitCopy) }
             }
-            "copy_entry", "delete_entry", "save_food" -> resolveEntry(request, history, date, explicitCopy)
+            "copy_entry", "delete_entry", "save_food" -> resolveEntry(request, history, date, explicitCopy) { rejection = it }
             // SK-21: a known screen opens without review; food log and drinks keep the requested day.
-            "open_screen" -> screenLabels[request.screen]?.let { label ->
-                ActionDetails("Opened $label", date = date.toString().takeIf { request.screen in setOf("food_log", "drinks") },
-                    screen = request.screen)
+            "open_screen" -> when (val result = validateScreen(request.screen)) {
+                is SkillValidation.Valid -> ActionDetails("Opened ${result.payload}",
+                    date = date.toString().takeIf { request.screen in setOf("food_log", "drinks") }, screen = request.screen)
+                is SkillValidation.Invalid -> { rejection = result.errors.joinToString("; ") { it.readable() }; null }
             }
             else -> null
         }
         return if (details == null) {
             ChatActionRow(messageId, messageId, "unresolved",
-                Json.encodeToString(ActionDetails("Which item did you mean?", "Specify the food, date or meal and try again.")), "unavailable")
+                Json.encodeToString(ActionDetails("Which item did you mean?", rejection ?: "Specify the food, date or meal and try again.")), "unavailable")
         } else {
             ChatActionRow(messageId, messageId, request.type, Json.encodeToString(details))
         }
@@ -83,6 +89,7 @@ class ChatActions(private val dao: DayDao) {
 
     private suspend fun resolveEntry(
         request: RequestedAction, history: List<ChatMessage>, date: LocalDate, explicitCopy: Boolean,
+        onRejected: (String) -> Unit,
     ): ActionDetails? {
         val fromChat = history.asReversed().filter { it.role == "assistant" }.take(4)
             .map { dao.proposalEntries(it.id) }
@@ -98,6 +105,14 @@ class ChatActions(private val dao: DayDao) {
                 val last = fromChat.firstOrNull { rows -> rows.any { row -> candidates.any { it.id == row.id } } }.orEmpty()
                 val latest = last.filter { row -> candidates.any { it.id == row.id } }
                 latest.ifEmpty { candidates }
+            }
+        }
+        if (request.type == "delete_entry") {
+            fun target(row: FoodEntry) = EntryTarget(row.id, "${row.summary()} · ${row.date} · ${row.meal_type}")
+            val result = validateDeleteTarget(chosen.map(::target), candidates.map(::target))
+            if (result is SkillValidation.Invalid) {
+                onRejected(result.errors.joinToString("; ") { it.readable() })
+                return null
             }
         }
         if (chosen.isEmpty()) return null
@@ -162,10 +177,7 @@ internal fun MyFood.eligibleForSuggestion(savedLabels: Set<String>, loggedNames:
 private val clock = DateTimeFormatter.ofPattern("HH:mm")
 
 /** SK-21: the screens Claude may open, with the names shown in chat. */
-val screenLabels = mapOf(
-    "dashboard" to "Dashboard", "food_log" to "Food log", "my_foods" to "My Foods",
-    "barcode_scanner" to "barcode scanner", "drinks" to "Drinks", "settings" to "Settings", "profile" to "Profile",
-)
+val screenLabels = skillScreenLabels
 
 fun FoodEntry.isLogged() = status in setOf("confirmed", "sync_failed", "synced")
 
