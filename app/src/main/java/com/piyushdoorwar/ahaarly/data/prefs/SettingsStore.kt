@@ -53,6 +53,7 @@ data class Settings(
     val catalogSharingNoticeSeen: Boolean = false,
     val quickNoticeSeen: Boolean = false,
     val aiSetupSeen: Boolean = false,
+    val dismissedBarcodeNudges: Set<String> = emptySet(),
 ) {
 }
 
@@ -79,6 +80,7 @@ class SettingsStore(private val context: Context) {
     private val diagnosticsAndUsage = booleanPreferencesKey("diagnostics_and_usage")
     private val shareCatalogProducts = booleanPreferencesKey("share_catalog_products")
     private val catalogSharingNoticeSeen = booleanPreferencesKey("catalog_sharing_notice_seen")
+    private val dismissedBarcodeNudges = stringSetPreferencesKey("dismissed_barcode_nudges")
     private val telemetryInstallId = stringPreferencesKey("telemetry_install_id")
     private val quickNoticeAccounts = stringSetPreferencesKey("quick_notice_accounts")
     private val aiSetupAccounts = stringSetPreferencesKey("ai_setup_accounts")
@@ -123,6 +125,7 @@ class SettingsStore(private val context: Context) {
                         com.piyushdoorwar.ahaarly.core.auth.AuthConfig.NOTICE_QUICK_ENTRY in account.seenNotices
                 }
             } ?: false,
+            dismissedBarcodeNudges = it[dismissedBarcodeNudges].orEmpty(),
         )
     }
 
@@ -283,6 +286,10 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setShareCatalogProducts(enabled: Boolean) = context.settingsStore.edit {
         it[shareCatalogProducts] = enabled
+    }
+
+    suspend fun dismissBarcodeNudge(key: String) = context.settingsStore.edit {
+        it[dismissedBarcodeNudges] = it[dismissedBarcodeNudges].orEmpty() + key
     }
 
     suspend fun markCatalogSharingNoticeSeen() = context.settingsStore.edit {

@@ -35,6 +35,16 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
         true
     }
 
+    /** SC-19: attach only to the same current record; never replace nutrition with catalog data. */
+    suspend fun attachBarcode(ref: FoodReference, code: String): Boolean = database.withTransaction {
+        val current = snapshot().firstOrNull { it.id == ref.id } ?: return@withTransaction false
+        if (current.food != ref.food) return@withTransaction false
+        val attached = com.piyushdoorwar.ahaarly.core.barcode.BarcodeNudges.attach(
+            current.food, code, findByBarcode(code) != null) ?: return@withTransaction false
+        save(attached, current.id)
+        true
+    }
+
     suspend fun saveEquivalent(ref: FoodReference, edited: MyFood, measure: ServingMeasure): Boolean = database.withTransaction {
         val current = snapshot().firstOrNull { it.id == ref.id } ?: return@withTransaction false
         if (current.food != ref.food) return@withTransaction false

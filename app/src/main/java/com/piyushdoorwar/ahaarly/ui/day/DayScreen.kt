@@ -103,6 +103,10 @@ import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeLookup
+import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeNudgeLine
+import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeAssociationSheet
+import com.piyushdoorwar.ahaarly.core.barcode.BarcodeNudges
+import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
 import com.piyushdoorwar.ahaarly.ui.barcode.PackagedPortion
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
@@ -152,6 +156,7 @@ fun DayScreen(
     onDriveRestore: () -> Unit,
     onDismissDriveRestore: () -> Unit,
     onBackToFoodLog: (() -> Unit)? = null,
+    openBarcodeFoodFromEntry: (FoodEntry, String) -> Unit = { _, _ -> },
     openFoodFromEntry: (String, String?) -> Unit,
     glassMl: Double = 250.0,
     bottleMl: Double? = null,
@@ -269,6 +274,8 @@ fun DayScreen(
     val changeFromCard: (List<String>, String?) -> Unit = { ids, name ->
         vm.changeFromCard(ids, name); composerFocus.requestFocus(); keyboard?.show()
     }
+    val barcodeDismissals by vm.barcodeNudgeDismissals.collectAsStateWithLifecycle(initialValue = null)
+    var barcodeNudgeEntry by remember(chat.id) { mutableStateOf<FoodEntry?>(null) }
     val equivalentOffers = remember(content.actions, savedFoods, content.chatId, chat.id) {
         if (content.chatId != chat.id) emptyList() else content.actions.mapNotNull { row ->
             val offer = row.servingEquivalentOffer() ?: return@mapNotNull null
@@ -457,6 +464,16 @@ fun DayScreen(
                                     resolution = resolution(message),
                                     onSaveFood = { openFoodFromEntry(it.id, null) },
                                     copiedLocally = message.isCopiedReply(),
+                                    barcodeNudge = { row, enabled ->
+                                        val food = row.asMyFood()
+                                        val dismissed = barcodeDismissals
+                                        if (dismissed != null && row.my_food_id == null && row.source != "my_food" &&
+                                            row.edit_snapshot == null && BarcodeNudges.eligible(food, true, dismissed, savedFoods.map { it.food })) {
+                                            BarcodeNudgeLine("Scan barcode", enabled && reviewing == null && editing == null && editingDrink == null,
+                                                onScan = { barcodeNudgeEntry = row },
+                                                onDismiss = { BarcodeNudges.key(food)?.let(vm::dismissBarcodeNudge) })
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -532,6 +549,14 @@ fun DayScreen(
                     style = MaterialTheme.typography.labelSmall)
             }
         }
+    }
+    barcodeNudgeEntry?.let { row ->
+        BarcodeAssociationSheet(row.asMyFood().label, onClose = { barcodeNudgeEntry = null },
+            onConfirm = { code, done ->
+                barcodeNudgeEntry = null
+                done(true)
+                openBarcodeFoodFromEntry(row, code)
+            })
     }
     if (barcodeOpen) BarcodeLookup(
         updates = updates,

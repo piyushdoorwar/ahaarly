@@ -48,6 +48,20 @@ class FoodSessionStoreTest {
     }
 
     @Test
+    fun `SC-19 barcode-only draft survives process recreation without AI turns`() {
+        val dir = Files.createTempDirectory("barcode-session").toFile()
+        try {
+            val code = "01234567890128"
+            val session = SavedFoodSession("barcode-draft", food = MyFood(name = "Invented oats", barcode = code),
+                hasProposal = true, catalogBarcode = code)
+            val store = FoodSessionStore(dir)
+            store.save(session)
+            assertEquals(session, store.load())
+            assertFalse(requireNotNull(store.load()).catalogLabelReady)
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test
     fun `MF-Q11 an empty session is not offered for resume`() {
         val dir = Files.createTempDirectory("session").toFile()
         FoodSessionStore(dir).save(SavedFoodSession(id = "empty"))

@@ -142,7 +142,14 @@ businesses only.
   - A My Foods item captured from a label photo without a barcode shows **Add barcode**
     on its detail page.
   - The nudge is a single, dismissable line. It never blocks logging or saving, and a
-    dismissed nudge is not shown again for that food. *(test)*
+    dismissed nudge is not shown again for that food. Use the normalized name, brand
+  and pack size as the local product identity; distinct variants remain independent.
+  Day Chat has no per-entry label provenance, so only branded packaged entries with
+  a pack size are eligible there; do not infer verified label data. Scan attaches a
+  code to a separate editable My Foods draft, never changes the logged amount or
+  nutrients. Existing saved-food details can attach a code without an AI call.
+  Share only through the existing SC-07 review and SC-18 barcode match checks;
+  require a fresh label if the original label evidence cannot be identified. *(test)*
 
 ## Admin and review
 

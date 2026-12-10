@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -135,6 +136,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val foodRepository = MyFoodRepository(container.database)
     private val chatActions = ChatActions(dao)
     val foods = foodRepository.foods
+    val barcodeNudgeDismissals = container.settings.values.map { it.dismissedBarcodeNudges }
+    internal fun dismissBarcodeNudge(key: String) {
+        viewModelScope.launch { try { container.settings.dismissBarcodeNudge(key) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { showError("Couldn't remember this choice. Try again.") } }
+    }
     private val _drafts = MutableStateFlow<Map<String, ChatDraft>>(emptyMap())
     val drafts = _drafts.asStateFlow()
     private val draftStore = DraftStore(app.filesDir)
