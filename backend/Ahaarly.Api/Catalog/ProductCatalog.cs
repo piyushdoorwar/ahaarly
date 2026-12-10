@@ -9,6 +9,14 @@ internal sealed record CatalogPage(IReadOnlyList<ProductVersion> Products, int? 
 internal sealed record CatalogDraftGroup(string Barcode, int Count, DateTimeOffset Latest, DraftChoice[] OperatorDrafts);
 internal sealed record DraftChoice(Guid Id, string Label);
 internal sealed record CatalogChange(string Action, ProductData Product, int BaseVersion, string? Reason = null);
+internal sealed record PendingDraft(Guid Id, ProductData Product, string Action, int BaseVersion,
+    string Channel, string? Reason, DateTimeOffset CreatedAt)
+{
+    internal static PendingDraft Read(CatalogDraft row) => new(row.Id, ProductRules.Read(row.Document),
+        row.Action, row.BaseVersion, row.Channel, row.Reason, row.CreatedAt);
+}
+internal sealed record DraftPage(PendingDraft[] Drafts, int? NextPage);
+
 internal sealed class CatalogConflict(string message) : Exception(message);
 
 internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
@@ -77,6 +85,66 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         database.Drafts.AsNoTracking().Where(row => row.Barcode == barcode && row.ReviewedAt == null)
             .OrderByDescending(row => row.CreatedAt).ToArrayAsync(cancellation);
 
+    internal async Task<DraftPage> ListDraftsAsync(string? barcode, int page, CancellationToken cancellation)
+    {
+        var query = database.Drafts.AsNoTracking().Where(row => row.ReviewedAt == null);
+        if (barcode is not null)
+            query = query.Where(row => row.Barcode == barcode);
+        var drafts = await query.OrderByDescending(row => row.CreatedAt).ThenBy(row => row.Id)
+            .Skip((page - 1) * PageSize).Take(PageSize + 1).ToArrayAsync(cancellation);
+        return new(drafts.Take(PageSize).Select(PendingDraft.Read).ToArray(), drafts.Length > PageSize ? page + 1 : null);
+    }
+
+    internal Task<CatalogDraft?> FindDraftAsync(Guid id, CancellationToken cancellation) =>
+        database.Drafts.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id && row.ReviewedAt == null, cancellation);
+
+    internal async Task AddDraftAsync(ProductData product, string actor, CancellationToken cancellation)
+    {
+        var barcode = product.Barcode!;
+        await using var transaction = await LockAsync([barcode], cancellation);
+        var current = await database.Products.FindAsync([barcode], cancellation);
+        NewDraft(new(current is null ? "add" : "update", product, current?.Version ?? 0), actor, "admin", null);
+        AddAudit(actor, "admin", "add_draft", barcode, null, null, product);
+        await CommitAsync(transaction, cancellation);
+    }
+
+    internal async Task<Guid> ReviseDraftAsync(string barcode, Guid id, ProductData product,
+        string reason, string actor, string channel, CancellationToken cancellation)
+    {
+        await using var transaction = await LockAsync([barcode], cancellation);
+        var draft = await EditableDraftAsync(barcode, id, actor, channel, cancellation);
+        if (draft.Action == "retire")
+            throw new CatalogConflict("Retirement drafts have no editable product fields.");
+        var replacement = NewDraft(new(draft.Action, product, draft.BaseVersion, reason),
+            draft.Operator, draft.Channel, draft.SubmitterId);
+        ResolveDraft(draft, "superseded");
+        AddAudit(actor, channel, "update_draft", barcode, reason, ProductRules.Read(draft.Document), product);
+        await CommitAsync(transaction, cancellation);
+        return replacement.Id;
+    }
+
+    internal async Task DeleteDraftAsync(string barcode, Guid id, string reason, string actor,
+        string channel, CancellationToken cancellation)
+    {
+        await using var transaction = await LockAsync([barcode], cancellation);
+        var draft = await EditableDraftAsync(barcode, id, actor, channel, cancellation);
+        ResolveDraft(draft, "deleted");
+        AddAudit(actor, channel, "delete_draft", barcode, reason, ProductRules.Read(draft.Document), null);
+        await CommitAsync(transaction, cancellation);
+    }
+
+    private async Task<CatalogDraft> EditableDraftAsync(string barcode, Guid id, string actor,
+        string channel, CancellationToken cancellation)
+    {
+        var draft = await database.Drafts.SingleOrDefaultAsync(row => row.Id == id &&
+            row.Barcode == barcode && row.ReviewedAt == null, cancellation);
+        if (draft is null)
+            throw new CatalogConflict("That draft changed or is no longer pending. Reload the review queue.");
+        if (channel == "via_mcp" && (draft.Channel != channel || draft.Operator != actor))
+            throw new CatalogConflict("Only your own MCP drafts can be changed through this tool.");
+        return draft;
+    }
+
     internal async Task PublishAsync(CatalogChange change, string actor, CancellationToken cancellation)
     {
         await using var transaction = await LockAsync([change.Product.Barcode!], cancellation);
@@ -104,6 +172,12 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         var approved = await database.Products.FindAsync([product.Barcode!], cancellation);
         if (approved is not null)
             throw new CatalogConflict("This barcode already has a catalog entry.");
+        var document = ProductRules.Encode(product);
+        var existing = await database.Drafts.AsNoTracking().FirstOrDefaultAsync(row =>
+            row.Barcode == product.Barcode && row.SubmitterId == user.Id && row.ReviewedAt == null &&
+            row.Document == document, cancellation);
+        if (existing is not null)
+            return existing;
         if (!seeder)
         {
             var day = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
@@ -118,7 +192,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
                 DELETE FROM catalog_draft_quota WHERE "UserId" = {user.Id} AND "Day" < {day}
                 """, cancellation);
         }
-        var draft = NewDraft(new("add", product, 0), operatorEmail, user.Id);
+        var draft = NewDraft(new("add", product, 0), operatorEmail, "android", user.Id);
         await CommitAsync(transaction, cancellation);
         return draft;
     }
@@ -128,7 +202,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         await using var transaction = await LockAsync([change.Product.Barcode!], cancellation);
         var current = await database.Products.FindAsync([change.Product.Barcode!], cancellation);
         CheckVersion(change, current);
-        var draft = NewDraft(change, actor, null);
+        var draft = NewDraft(change, actor, "via_mcp", null);
         AddAudit(actor, "via_mcp", tool, draft.Barcode, change.Reason,
             current is null ? null : ProductVersion.Read(current), change.Product);
         await CommitAsync(transaction, cancellation);
@@ -182,7 +256,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         return database.SaveChangesAsync(cancellation);
     }
 
-    private CatalogDraft NewDraft(CatalogChange change, string? actor, Guid? submitter)
+    private CatalogDraft NewDraft(CatalogChange change, string? actor, string channel, Guid? submitter)
     {
         var draft = new CatalogDraft
         {
@@ -191,6 +265,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
             Action = change.Action,
             BaseVersion = change.BaseVersion,
             Operator = actor,
+            Channel = channel,
             SubmitterId = submitter,
             Reason = change.Reason,
             CreatedAt = time.GetUtcNow(),
@@ -238,12 +313,15 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         var drafts = await database.Drafts.Where(row => row.Barcode == barcode && row.ReviewedAt == null)
             .ToArrayAsync(cancellation);
         foreach (var draft in drafts)
-        {
-            draft.SubmitterId = null;
-            draft.ReviewedAt = time.GetUtcNow();
-            draft.Decision = draft.Id == approved ? "approved" : "closed";
-        }
+            ResolveDraft(draft, draft.Id == approved ? "approved" : "closed");
         return drafts;
+    }
+
+    private void ResolveDraft(CatalogDraft draft, string decision)
+    {
+        draft.SubmitterId = null;
+        draft.ReviewedAt = time.GetUtcNow();
+        draft.Decision = decision;
     }
 
     private static void CheckVersion(CatalogChange change, CatalogProduct? row)

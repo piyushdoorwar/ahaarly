@@ -34,6 +34,7 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext
         drafts.ToTable("catalog_drafts");
         drafts.HasKey(row => row.Id);
         drafts.Property(row => row.Document).HasColumnType("jsonb");
+        drafts.Property(row => row.Channel).HasDefaultValue("android");
         drafts.HasIndex(row => new { row.Barcode, row.ReviewedAt });
         drafts.HasIndex(row => new { row.ReviewedAt, row.CreatedAt });
         drafts.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.SubmitterId)
@@ -112,6 +113,7 @@ internal sealed class CatalogDraft
     public Guid Id { get; init; } = Guid.NewGuid();
     public required string Barcode { get; init; }
     public required string Document { get; init; }
+    public string Channel { get; init; } = "android";
     public required string Action { get; init; }
     public int BaseVersion { get; init; }
     public Guid? SubmitterId { get; set; }

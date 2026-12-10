@@ -27,9 +27,14 @@ bash backend/tests/smoke.sh ahaarly:local --playwright
 ## Catalog admin and MCP
 
 Open `/admin/catalog` and select **Add product**. A manual save publishes the product
-immediately. The MCP tools at `/admin/mcp` queue writes under **Review queue**. Read
-tools use the current catalog version. A submitted correction stays pending until an
-operator approves it.
+immediately. Open **Review queue** to create a draft, save an edit, delete an individual
+draft, or approve a revision. Android label contributions enter this queue. An edit
+creates a new pending ID so an earlier review cannot approve a newer revision.
+
+The MCP tools at `/admin/mcp` search and read approved products and pending drafts.
+`add_product`, `update_product`, and `retire_product` stage changes for approval.
+`update_draft` and `delete_draft` apply to the operator's own pending MCP drafts.
+Publication and approval happen in the admin browser.
 
 Cover `/admin` and its descendants with the same Cloudflare Access application and
 limit access to the operator's Google email. In `runtime.env`, set

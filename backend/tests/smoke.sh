@@ -130,9 +130,18 @@ compose exec -T postgres psql -U catalog_migrator -d ahaarly -v ON_ERROR_STOP=1 
 INSERT INTO products ("Barcode", "Document", "CheckedAt", "NextCheckAt")
 VALUES ('00000096385074', '{"name":"Legacy cache fixture"}', now(), now() + interval '1 day');
 SQL
+compose run --rm migrate OwnedProductCatalog
+compose exec -T postgres psql -U catalog_migrator -d ahaarly -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO catalog_drafts ("Id", "Barcode", "Document", "Action", "BaseVersion", "Operator", "CreatedAt")
+VALUES ('f1c1bd5a-42d2-4c2f-8d95-6037abc00001', '00000096385074', '{"name":"MCP migration fixture"}',
+    'add', 0, 'operator@example.com', now());
+SQL
 compose run --rm migrate
 legacy_table=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly -tAc "SELECT to_regclass('public.products');")
 test -z "$legacy_table"
+channel=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly -tAc 'SELECT "Channel" FROM catalog_drafts;')
+[[ $channel == "via_mcp" ]]
+
 compose exec -T postgres psql -U catalog_migrator -d ahaarly -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO catalog_products ("Barcode", "Document", "SearchName", "SearchBrand", "Version", "UpdatedAt", "Retired", "Served")
 VALUES ('01234567890128',
@@ -208,7 +217,9 @@ assert call("/api/v1/products/1234567890128", bearer=session_bearer)[0] == 404, 
 draft = {"barcode": "4006381333931", "name": "Label fixture", "basis": "g", "source": "label_photo",
          "barcodeMatch": "not_seen", "labelReader": "ocr_rules", "appVersion": "1.2.3",
          "nutrients": {"kcal": 250, "protein_g": 10, "carbs_g": 30, "fat_g": 10}}
-assert call("/api/v1/catalog/drafts", method="POST", bearer=session_bearer, payload=draft)[0] == 202
+submitted = call("/api/v1/catalog/drafts", method="POST", bearer=session_bearer, payload=draft)
+assert submitted[0] == 202
+assert call("/api/v1/catalog/drafts", method="POST", bearer=session_bearer, payload=draft) == submitted
 assert call("/api/v1/catalog/products/4006381333931", bearer=session_bearer)[0] == 404, "SC-10 pending draft stays private"
 assert call("/api/not-found")[0] == 404
 path = "/api/v1/catalog/products/1234567890128"

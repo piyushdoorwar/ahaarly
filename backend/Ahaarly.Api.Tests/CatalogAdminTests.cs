@@ -104,6 +104,50 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task SC_12_SC_25_admin_and_MCP_edit_or_delete_pending_drafts_without_publishing()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/review/new", ProductForm())).StatusCode);
+        var listed = await Tool(admin, "list_drafts", new { barcode = "1234567890128" });
+        var original = Assert.Single(listed.GetProperty("drafts").EnumerateArray());
+        var originalId = original.GetProperty("id").GetString()!;
+        Assert.Equal("admin", original.GetProperty("channel").GetString());
+        Assert.False(original.TryGetProperty("submitterId", out _));
+
+        var edit = ProductForm();
+        edit["name"] = "Updated draft name";
+        edit["reason"] = "Read the label again";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, ReviewUrl + "/edit/" + originalId, edit)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, ReviewUrl, new() { ["approve"] = originalId })).StatusCode);
+
+        var revised = Assert.Single((await Tool(admin, "list_drafts", new { })).GetProperty("drafts").EnumerateArray());
+        var revisedId = revised.GetProperty("id").GetString()!;
+        Assert.NotEqual(originalId, revisedId);
+        Assert.Equal("Updated draft name", revised.GetProperty("product").GetProperty("name").GetString());
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, ReviewUrl + "/delete/" + revisedId, new()
+        {
+            ["confirm"] = "yes", ["reason"] = "Prepare an updated label",
+        })).StatusCode);
+
+        var mcp = await Tool(admin, "add_product", CatalogFixtures.Product);
+        var id = mcp.GetProperty("draftId").GetString()!;
+        var updated = await Tool(admin, "update_draft", new { draft_id = id, changes = new { name = "Reviewed name" }, reason = "Corrected spelling" });
+        var current = updated.GetProperty("draftId").GetString()!;
+        Assert.NotEqual(id, current);
+        var fetched = await Tool(admin, "get_draft", new { draft_id = current });
+        Assert.Equal("Reviewed name", fetched.GetProperty("product").GetProperty("name").GetString());
+        await Tool(admin, "delete_draft", new { draft_id = current, reason = "Use another photo" });
+        Assert.Empty((await Tool(admin, "list_drafts", new { })).GetProperty("drafts").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+    }
+
+    [Fact]
     public async Task SC_21_search_pages_keep_matching_results_and_return_fifty_at_a_time()
     {
         await using var harness = await TestOrigin.CreateAsync();
@@ -143,7 +187,7 @@ public sealed class CatalogAdminTests
         var initialized = await Rpc(service, "initialize", new { protocolVersion = "2025-11-25" });
         Assert.Equal("2025-11-25", initialized.GetProperty("protocolVersion").GetString());
         var tools = await Rpc(operatorClient, "tools/list", new { });
-        Assert.Equal(5, tools.GetProperty("tools").GetArrayLength());
+        Assert.Equal(9, tools.GetProperty("tools").GetArrayLength());
         Assert.Contains("sodium", tools.ToString());
         using var crossOrigin = new HttpRequestMessage(HttpMethod.Post, "/admin/mcp")
         {
@@ -230,6 +274,43 @@ public sealed class CatalogAdminTests
         var audit = await db.Audit.SingleAsync();
         Assert.DoesNotContain("user@example.com", audit.Before!);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SC_07_SC_10_android_retry_reuses_pending_draft_and_only_admin_approval_publishes()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+
+        var input = CatalogFixtures.Product with { AppVersion = "0.3.0", LabelReader = "claude_image" };
+        using var first = await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input);
+        using var repeated = await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input);
+        Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, repeated.StatusCode);
+        var id = (await first.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+        Assert.Equal(id, (await repeated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+
+        var pending = await Tool(admin, "get_draft", new { draft_id = id });
+        Assert.Equal("android", pending.GetProperty("channel").GetString());
+        Assert.False(pending.TryGetProperty("submitterId", out _));
+        var withdrawal = await Rpc(admin, "tools/call", new
+        {
+            name = "delete_draft",
+            arguments = new { draft_id = id, reason = "Test withdrawing a phone draft" },
+        });
+        Assert.True(withdrawal.GetProperty("isError").GetBoolean());
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, ReviewUrl, new() { ["approve"] = id })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await phone.GetAsync(ProductUrl)).StatusCode);
+
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var reviewed = await db.Drafts.SingleAsync();
+        Assert.Null(reviewed.SubmitterId);
+        Assert.Equal("approved", reviewed.Decision);
     }
 
     [Fact]

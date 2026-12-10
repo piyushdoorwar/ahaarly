@@ -79,14 +79,16 @@ internal static class AdminViews
 
     internal static IResult Form(Dictionary<string, string> fields, Dictionary<string, string>? errors = null,
         ProductVersion? active = null, CatalogRevision[]? history = null, bool canDelete = false,
-        CatalogDraft? draft = null, int? postedVersion = null)
+        CatalogDraft? draft = null, int? postedVersion = null, bool newDraft = false)
     {
         var barcode = active?.Product.Barcode ?? draft?.Barcode;
-        var title = draft is not null ? "Edit and approve draft" : active is null ? "Add product" : "Edit product";
+        var title = draft is not null ? "Edit draft" :
+            newDraft ? "Add draft" : active is null ? "Add product" : "Edit product";
         var action = draft is not null ? $"/admin/review/{barcode}/edit/{draft.Id}" :
-            active is null ? "/admin/catalog/new" : $"/admin/catalog/{barcode}";
-        var back = draft is not null ? $"/admin/review/{barcode}" : "/admin/catalog";
-        var save = draft is not null ? "Approve product" : active is null ? "Publish product" : "Save new version";
+            newDraft ? "/admin/review/new" : active is null ? "/admin/catalog/new" : $"/admin/catalog/{barcode}";
+        var back = draft is not null ? $"/admin/review/{barcode}" : newDraft ? "/admin/review" : "/admin/catalog";
+        var save = draft is not null || newDraft ? "Save draft" : active is null ? "Publish product" : "Save new version";
+        var approve = draft is not null ? """<button name="action" value="approve">Save and approve</button>""" : "";
         var requiredFields = ProductRules.Nutrients.Where(n => n.Required || n.Key == "fiber_g");
         var otherFields = ProductRules.Nutrients.Except(requiredFields);
         var nutError = errors?.ContainsKey("nutrients") == true;
@@ -124,7 +126,7 @@ internal static class AdminViews
             ("claude_text", "Claude (OCR text)"), ("claude_image", "Claude (photo)"));
         var messages = errors?.Count > 0 ? """<p class="alert" role="alert">Check the highlighted fields and try again.</p>""" : "";
         return Page(title, $"""
-            <a class="back" href="{back}">Back to {(draft is not null ? "review group" : "catalog")}</a>
+            <a class="back" href="{back}">Back to {(draft is not null ? "review group" : newDraft ? "review queue" : "catalog")}</a>
             <div class="heading"><div><h1>{title}</h1><p>{(active is null ? "Enter values as printed on the product label or cited page." :
                 $"Version {active.Version} · {(active.Retired ? "Retired" : "Active")} · {Date(active.UpdatedAt)}")}</p></div></div>
             {messages}{Error("form")}
@@ -156,7 +158,7 @@ internal static class AdminViews
                     </details>
                 </section>
                 {reason}
-                <div class="actions"><button class="primary">{save}</button><a href="{back}">Cancel</a></div>
+                <div class="actions"><button class="primary">{save}</button>{approve}<a href="{back}">Cancel</a></div>
             </form>
             {Status(active, history, canDelete)}
             """, errors?.Count > 0 ? 400 : 200);
@@ -223,7 +225,8 @@ internal static class AdminViews
             </form>
             """;
         return Page("Review queue", $"""
-            <div class="heading"><div><h1>Review queue</h1><p>Review product changes by barcode. Select one operator draft per barcode for bulk approval.</p></div></div>
+            <div class="heading"><div><h1>Review queue</h1><p>Review product changes by barcode. Select one operator draft per barcode for bulk approval.</p></div>
+                <a class="button primary" href="/admin/review/new">Add draft</a></div>
             {items}{Pagination(page, groups.Length > ProductCatalog.PageSize, "/admin/review")}
             """);
     }
@@ -236,8 +239,12 @@ internal static class AdminViews
             var edit = draft.Action == "retire" ? "" :
                 $"""<a href="/admin/review/{barcode}/edit/{draft.Id}">Edit before approving</a>""";
             var changed = draft.BaseVersion != (current?.Version ?? 0);
-            var origin = draft.Operator is null ? "Community submission" :
-                draft.SubmitterId.HasValue ? "Operator submission" : "MCP proposal";
+            var origin = draft.Channel switch
+            {
+                "via_mcp" => "MCP proposal",
+                "admin" => "Admin draft",
+                _ => "Android submission",
+            };
             return $"""
                 <article class="panel comparison"><h2>{H(product.Name)}</h2>
                     <p>{H(origin)} · {H(draft.Action)} · {Date(draft.CreatedAt)}</p>
@@ -246,8 +253,15 @@ internal static class AdminViews
                     {Facts(product, current?.Product)}
                     <form class="actions" method="post" action="/admin/review/{barcode}">
                         <button class="primary" name="approve" value="{draft.Id}" {(changed ? "disabled" : "")}>Approve</button>
-                        {(changed ? "" : edit)}
+                        {edit}
                     </form>
+                    <details><summary>Delete draft</summary>
+                        <form method="post" action="/admin/review/{barcode}/delete/{draft.Id}">
+                            <label>Reason<input name="reason" required maxlength="300"></label>
+                            <label class="check"><input name="confirm" type="checkbox" value="yes" required> Confirm deletion</label>
+                            <div class="actions"><button class="danger">Delete this draft</button></div>
+                        </form>
+                    </details>
                 </article>
                 """;
         });

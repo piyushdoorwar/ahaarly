@@ -22,6 +22,9 @@ internal static class AdminEndpoints
         admin.MapGet("/catalog/{barcode}/delete", ConfirmDelete);
         admin.MapPost("/catalog/{barcode}/delete", Delete);
         admin.MapGet("/review", Queue);
+        admin.MapGet("/review/new", () => AdminViews.Form(new Dictionary<string, string> { ["basis"] = "g" }, newDraft: true));
+        admin.MapPost("/review/new", AddDraft);
+        admin.MapPost("/review/{barcode}/delete/{id:guid}", DeleteDraft);
         admin.MapGet("/review/{barcode}", ReviewGroup);
         admin.MapGet("/review/{barcode}/edit/{id:guid}", EditDraft);
         admin.MapPost("/review/{barcode}/edit/{id:guid}", SaveDraft);
@@ -158,6 +161,33 @@ internal static class AdminEndpoints
             AdminViews.Review(barcode, drafts, await catalog.GetAsync(barcode, ct));
     }
 
+    private static async Task<IResult> AddDraft(HttpContext http, ProductCatalog catalog, CancellationToken ct)
+    {
+        var form = await AdminForm.Read(http, ct);
+        var product = form.Product();
+        if (form.Errors.Count != 0)
+            return AdminViews.Form(form.Fields, form.Errors, newDraft: true);
+        return await Change(async () =>
+        {
+            await catalog.AddDraftAsync(product, AdminAccess.Actor(http), ct);
+            return Results.Redirect("/admin/review/" + product.Barcode);
+        });
+    }
+
+    private static async Task<IResult> DeleteDraft(string barcode, Guid id, HttpContext http,
+        ProductCatalog catalog, CancellationToken ct)
+    {
+        var form = await AdminForm.Read(http, ct);
+        var reason = form.Reason();
+        if (form.Get("confirm") != "yes" || reason is null)
+            return AdminViews.Problem("Confirm deletion and enter a reason.", 400);
+        return await Change(async () =>
+        {
+            await catalog.DeleteDraftAsync(barcode, id, reason, AdminAccess.Actor(http), "admin", ct);
+            return Results.Redirect("/admin/review");
+        });
+    }
+
     private static async Task<IResult> EditDraft(string barcode, Guid id, ProductCatalog catalog, CancellationToken ct)
     {
         var draft = (await catalog.DraftsAsync(barcode, ct)).FirstOrDefault(row => row.Id == id);
@@ -178,8 +208,14 @@ internal static class AdminEndpoints
             return AdminViews.Form(form.Fields, form.Errors, draft: draft);
         return await Change(async () =>
         {
-            await catalog.ReviewAsync(barcode, id, product, reason, AdminAccess.Actor(http), ct);
-            return Results.Redirect("/admin/review");
+            var actor = AdminAccess.Actor(http);
+            if (form.Get("action") == "approve")
+            {
+                await catalog.ReviewAsync(barcode, id, product, reason, actor, ct);
+                return Results.Redirect("/admin/review");
+            }
+            await catalog.ReviseDraftAsync(barcode, id, product, reason!, actor, "admin", ct);
+            return Results.Redirect("/admin/review/" + barcode);
         });
     }
 

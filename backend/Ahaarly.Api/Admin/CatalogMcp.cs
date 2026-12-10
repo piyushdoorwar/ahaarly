@@ -34,6 +34,10 @@ internal static class CatalogMcp
         ["add_product"] = ProductFields.Select(pair => pair.Key).Prepend("barcode").ToArray(),
         ["update_product"] = ["barcode", "changes", "reason"],
         ["retire_product"] = ["barcode", "reason"],
+        ["list_drafts"] = ["barcode", "page"],
+        ["get_draft"] = ["draft_id"],
+        ["update_draft"] = ["draft_id", "changes", "reason"],
+        ["delete_draft"] = ["draft_id", "reason"],
     };
 
     internal static void MapMcp(this RouteGroupBuilder admin)
@@ -127,7 +131,7 @@ internal static class CatalogMcp
         var audit = true;
         try
         {
-            if (input.ValueKind == JsonValueKind.Undefined && name == "search_products")
+            if (input.ValueKind == JsonValueKind.Undefined && name is "search_products" or "list_drafts")
                 input = JsonSerializer.SerializeToElement(new { });
             if (input.ValueKind != JsonValueKind.Object)
             {
@@ -135,7 +139,7 @@ internal static class CatalogMcp
                 return Error();
             }
             CheckProperties(input, fields, errors);
-            if (name == "search_products")
+            if (name is "search_products" or "list_drafts")
             {
                 var query = Text(input, "query");
                 if (Property(input, "query").ValueKind != JsonValueKind.Undefined &&
@@ -146,7 +150,53 @@ internal static class CatalogMcp
                 if (number.ValueKind != JsonValueKind.Undefined &&
                     (number.ValueKind != JsonValueKind.Number || !number.TryGetInt32(out page) || page is < 1 or > 100_000))
                     errors["page"] = "Use a page number from 1 to 100000.";
+                if (name == "list_drafts")
+                {
+                    if (Property(input, "barcode").ValueKind != JsonValueKind.Undefined)
+                    {
+                        barcode = new ProductLookupRequest(Text(input, "barcode") ?? "").CanonicalBarcode();
+                        if (barcode is null)
+                            errors["barcode"] = "Enter a valid GTIN including its check digit.";
+                    }
+                    return errors.Count > 0 ? Error() : (await catalog.ListDraftsAsync(barcode, page, ct), false);
+                }
+
                 return errors.Count > 0 ? Error() : (await catalog.SearchAsync(query, page, false, ct), false);
+            }
+
+            if (name is "get_draft" or "update_draft" or "delete_draft")
+            {
+                if (!Guid.TryParse(Text(input, "draft_id"), out var id))
+                    errors["draft_id"] = "Supply the ID from list_drafts.";
+                var draftReason = name == "get_draft" ? null : ProductRules.Reason(Text(input, "reason"));
+                if (name != "get_draft" && draftReason is null)
+                    errors["reason"] = "Enter a reason of 1 to 300 characters.";
+                if (errors.Count != 0)
+                    return Error();
+
+                var pending = await catalog.FindDraftAsync(id, ct);
+                if (pending is null)
+                {
+                    outcome = "not_found";
+                    return (new { error = outcome, message = "No pending draft with that ID." }, true);
+                }
+
+                barcode = pending.Barcode;
+                if (name == "get_draft")
+                    return (PendingDraft.Read(pending), false);
+                if (name == "delete_draft")
+                {
+                    await catalog.DeleteDraftAsync(barcode, id, draftReason!, actor, "via_mcp", ct);
+                    outcome = "deleted";
+                    return (new { status = outcome, draftId = id, barcode }, false);
+                }
+
+                var revised = Merge(barcode, Property(input, "changes"), ProductRules.Read(pending.Document), errors);
+                if (errors.Count != 0)
+                    return Error();
+                var replacement = await catalog.ReviseDraftAsync(barcode, id, revised!, draftReason!, actor, "via_mcp", ct);
+                outcome = "queued_for_review";
+                return (new { status = outcome, draftId = replacement, barcode }, false);
             }
 
             barcode = new ProductLookupRequest(Text(input, "barcode")?.Trim() ?? "").CanonicalBarcode();
@@ -194,7 +244,7 @@ internal static class CatalogMcp
         }
         finally
         {
-            if (audit && outcome != "queued_for_review")
+            if (audit && outcome is not ("queued_for_review" or "deleted"))
                 await catalog.LogToolAsync(actor, name, barcode, errors.Count != 0 ? "invalid_fields" : outcome, ct);
         }
 
@@ -305,10 +355,27 @@ internal static class CatalogMcp
                 }, "barcode", "changes", "reason"),
             Tool("retire_product", "Queue a retirement. The product remains available until approved.",
                 new JsonObject { ["barcode"] = BarcodeSchema(), ["reason"] = ReasonSchema() }, "barcode", "reason"),
+            Tool("list_drafts", "List pending drafts, optionally for a barcode. Returns up to 50 per page.",
+                new JsonObject
+                {
+                    ["barcode"] = BarcodeSchema(),
+                    ["page"] = new JsonObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = 100_000 },
+                }),
+            Tool("get_draft", "Read a pending draft. Drafts are visible to catalog operators.",
+                new JsonObject { ["draft_id"] = DraftIdSchema() }, "draft_id"),
+            Tool("update_draft", "Revise your pending MCP draft and return its new ID. Omitted fields are preserved.",
+                new JsonObject
+                {
+                    ["draft_id"] = DraftIdSchema(), ["changes"] = Schema(changes.DeepClone().AsObject()),
+                    ["reason"] = ReasonSchema(),
+                }, "draft_id", "changes", "reason"),
+            Tool("delete_draft", "Withdraw your pending MCP draft from review.",
+                new JsonObject { ["draft_id"] = DraftIdSchema(), ["reason"] = ReasonSchema() }, "draft_id", "reason"),
         ];
     }
 
     private static JsonObject BarcodeSchema() => new() { ["type"] = "string", ["pattern"] = "^[0-9]{8,14}$" };
+    private static JsonObject DraftIdSchema() => new() { ["type"] = "string", ["format"] = "uuid" };
     private static JsonObject ReasonSchema() => new() { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 300 };
     private static JsonObject Schema(JsonObject properties, params string[] required) => new()
     {
