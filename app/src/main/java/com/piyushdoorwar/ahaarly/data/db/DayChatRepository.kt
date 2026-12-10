@@ -380,7 +380,7 @@ class DayChatRepository(
             eaten_at_offset = if (keepTime) original.eaten_at_offset else row.eaten_at_offset,
             brand = row.brand ?: original.brand, product_size = row.product_size ?: original.product_size,
             note = row.note ?: original.note,
-            source = if (item.myFoodId == null) original.source else row.source,
+            source = original.sourceAfterClaudeEdit(row),
             my_food_id = row.my_food_id ?: original.my_food_id,
             edit_snapshot = Json.encodeToString(original),
         )
