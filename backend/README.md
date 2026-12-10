@@ -33,8 +33,10 @@ creates a new pending ID so an earlier review cannot approve a newer revision.
 
 The MCP tools at `/admin/mcp` search and read approved products and pending drafts.
 `add_product`, `update_product`, and `retire_product` stage changes for approval.
-`update_draft` and `delete_draft` apply to the operator's own pending MCP drafts.
-Publication and approval happen in the admin browser.
+Use `update_draft` to correct a pending draft, then `approve_draft` with its new ID
+to publish the reviewed revision. `delete_draft` withdraws the operator's own MCP drafts.
+Submission uses `POST /api/v1/catalog/drafts`. Browser approval uses
+`POST /admin/review/{barcode}/approve/{draftId}`.
 
 Cover `/admin` and its descendants with the same Cloudflare Access application and
 limit access to the operator's Google email. In `runtime.env`, set

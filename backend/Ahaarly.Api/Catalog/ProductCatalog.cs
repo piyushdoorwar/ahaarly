@@ -112,7 +112,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         string reason, string actor, string channel, CancellationToken cancellation)
     {
         await using var transaction = await LockAsync([barcode], cancellation);
-        var draft = await EditableDraftAsync(barcode, id, actor, channel, cancellation);
+        var draft = await PendingDraftForWriteAsync(barcode, id, cancellation);
         if (draft.Action == "retire")
             throw new CatalogConflict("Retirement drafts have no editable product fields.");
         var replacement = NewDraft(new(draft.Action, product, draft.BaseVersion, reason),
@@ -127,23 +127,18 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         string channel, CancellationToken cancellation)
     {
         await using var transaction = await LockAsync([barcode], cancellation);
-        var draft = await EditableDraftAsync(barcode, id, actor, channel, cancellation);
+        var draft = await PendingDraftForWriteAsync(barcode, id, cancellation);
+        if (channel == "via_mcp" && (draft.Channel != channel || draft.Operator != actor))
+            throw new CatalogConflict("Only your own MCP drafts can be withdrawn through this tool.");
         ResolveDraft(draft, "deleted");
         AddAudit(actor, channel, "delete_draft", barcode, reason, ProductRules.Read(draft.Document), null);
         await CommitAsync(transaction, cancellation);
     }
 
-    private async Task<CatalogDraft> EditableDraftAsync(string barcode, Guid id, string actor,
-        string channel, CancellationToken cancellation)
-    {
-        var draft = await database.Drafts.SingleOrDefaultAsync(row => row.Id == id &&
-            row.Barcode == barcode && row.ReviewedAt == null, cancellation);
-        if (draft is null)
-            throw new CatalogConflict("That draft changed or is no longer pending. Reload the review queue.");
-        if (channel == "via_mcp" && (draft.Channel != channel || draft.Operator != actor))
-            throw new CatalogConflict("Only your own MCP drafts can be changed through this tool.");
-        return draft;
-    }
+    private async Task<CatalogDraft> PendingDraftForWriteAsync(string barcode, Guid id, CancellationToken cancellation) =>
+        await database.Drafts.SingleOrDefaultAsync(row => row.Id == id &&
+            row.Barcode == barcode && row.ReviewedAt == null, cancellation) ??
+        throw new CatalogConflict("That draft changed or is no longer pending. Reload the review queue.");
 
     internal async Task PublishAsync(CatalogChange change, string actor, CancellationToken cancellation)
     {
@@ -209,26 +204,25 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         return draft.Id;
     }
 
-    internal async Task ReviewAsync(string barcode, Guid? selected, ProductData? edited, string? reason,
-        string actor, CancellationToken cancellation)
+    internal async Task<ProductVersion> ApproveDraftAsync(string barcode, Guid id, ProductData? edited,
+        string? reason, string actor, string channel, CancellationToken cancellation)
     {
         await using var transaction = await LockAsync([barcode], cancellation);
-        if (selected is { } id)
-        {
-            var draft = await database.Drafts.SingleOrDefaultAsync(row => row.Id == id &&
-                row.Barcode == barcode && row.ReviewedAt == null, cancellation)
-                ?? throw new CatalogConflict("That draft has already been reviewed.");
-            await ApplyAsync(new(draft.Action, edited ?? ProductRules.Read(draft.Document),
-                draft.BaseVersion, reason ?? draft.Reason), actor, "admin", cancellation, draft.Id);
-        }
-        else
-        {
-            var drafts = await CloseDraftsAsync(barcode, null, cancellation);
-            if (drafts.Length == 0)
-                throw new CatalogConflict("That group has already been reviewed.");
-            AddAudit(actor, "admin", "reject_group", barcode, reason,
-                drafts.Select(row => ProductRules.Read(row.Document)).ToArray(), null);
-        }
+        var draft = await PendingDraftForWriteAsync(barcode, id, cancellation);
+        var published = await ApplyAsync(new(draft.Action, edited ?? ProductRules.Read(draft.Document),
+            draft.BaseVersion, reason ?? draft.Reason), actor, channel, cancellation, draft.Id);
+        await CommitAsync(transaction, cancellation);
+        return published;
+    }
+
+    internal async Task RejectDraftGroupAsync(string barcode, string reason, string actor, CancellationToken cancellation)
+    {
+        await using var transaction = await LockAsync([barcode], cancellation);
+        var drafts = await CloseDraftsAsync(barcode, null, cancellation);
+        if (drafts.Length == 0)
+            throw new CatalogConflict("That group has already been reviewed.");
+        AddAudit(actor, "admin", "reject_group", barcode, reason,
+            drafts.Select(row => ProductRules.Read(row.Document)).ToArray(), null);
         await CommitAsync(transaction, cancellation);
     }
 
@@ -274,7 +268,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         return draft;
     }
 
-    private async Task ApplyAsync(CatalogChange change, string actor, string channel,
+    private async Task<ProductVersion> ApplyAsync(CatalogChange change, string actor, string channel,
         CancellationToken cancellation, Guid? selected = null)
     {
         var barcode = change.Product.Barcode!;
@@ -304,7 +298,10 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         });
         if (selected.HasValue)
             await CloseDraftsAsync(barcode, selected, cancellation);
-        AddAudit(actor, channel, change.Action, barcode, change.Reason, before, ProductVersion.Read(row));
+        var published = ProductVersion.Read(row);
+        var action = selected.HasValue && channel == "via_mcp" ? "approve_draft" : change.Action;
+        AddAudit(actor, channel, action, barcode, change.Reason, before, published);
+        return published;
     }
 
     private async Task<CatalogDraft[]> CloseDraftsAsync(string barcode, Guid? approved,

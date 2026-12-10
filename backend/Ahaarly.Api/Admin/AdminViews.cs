@@ -88,7 +88,9 @@ internal static class AdminViews
             newDraft ? "/admin/review/new" : active is null ? "/admin/catalog/new" : $"/admin/catalog/{barcode}";
         var back = draft is not null ? $"/admin/review/{barcode}" : newDraft ? "/admin/review" : "/admin/catalog";
         var save = draft is not null || newDraft ? "Save draft" : active is null ? "Publish product" : "Save new version";
-        var approve = draft is not null ? """<button name="action" value="approve">Save and approve</button>""" : "";
+        var approve = draft is not null
+            ? $"""<button formaction="/admin/review/{barcode}/approve/{draft.Id}" name="edit" value="yes">Save and approve</button>"""
+            : "";
         var requiredFields = ProductRules.Nutrients.Where(n => n.Required || n.Key == "fiber_g");
         var otherFields = ProductRules.Nutrients.Except(requiredFields);
         var nutError = errors?.ContainsKey("nutrients") == true;
@@ -251,8 +253,8 @@ internal static class AdminViews
                     {(draft.Reason is null ? "" : $"<p>{H(draft.Reason)}</p>")}
                     {(changed ? """<p class="alert">The current version changed after this draft was submitted.</p>""" : "")}
                     {Facts(product, current?.Product)}
-                    <form class="actions" method="post" action="/admin/review/{barcode}">
-                        <button class="primary" name="approve" value="{draft.Id}" {(changed ? "disabled" : "")}>Approve</button>
+                    <form class="actions" method="post" action="/admin/review/{barcode}/approve/{draft.Id}">
+                        <button class="primary" {(changed ? "disabled" : "")}>Approve</button>
                         {edit}
                     </form>
                     <details><summary>Delete draft</summary>

@@ -124,7 +124,7 @@ public sealed class CatalogAdminTests
         edit["reason"] = "Read the label again";
         Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, ReviewUrl + "/edit/" + originalId, edit)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, ReviewUrl, new() { ["approve"] = originalId })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, ReviewUrl + "/approve/" + originalId, new())).StatusCode);
 
         var revised = Assert.Single((await Tool(admin, "list_drafts", new { })).GetProperty("drafts").EnumerateArray());
         var revisedId = revised.GetProperty("id").GetString()!;
@@ -187,7 +187,7 @@ public sealed class CatalogAdminTests
         var initialized = await Rpc(service, "initialize", new { protocolVersion = "2025-11-25" });
         Assert.Equal("2025-11-25", initialized.GetProperty("protocolVersion").GetString());
         var tools = await Rpc(operatorClient, "tools/list", new { });
-        Assert.Equal(9, tools.GetProperty("tools").GetArrayLength());
+        Assert.Equal(10, tools.GetProperty("tools").GetArrayLength());
         Assert.Contains("sodium", tools.ToString());
         using var crossOrigin = new HttpRequestMessage(HttpMethod.Post, "/admin/mcp")
         {
@@ -212,10 +212,8 @@ public sealed class CatalogAdminTests
             reason = "Updated label",
         });
         Assert.Contains("Previously 120", await operatorClient.GetStringAsync(ReviewUrl));
-        Assert.Equal(HttpStatusCode.Found, (await PostForm(operatorClient, ReviewUrl, new()
-        {
-            ["approve"] = update.GetProperty("draftId").GetString()!,
-        })).StatusCode);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(operatorClient,
+            ReviewUrl + "/approve/" + update.GetProperty("draftId").GetString(), new())).StatusCode);
         var current = await Tool(operatorClient, "get_product", new { barcode = CatalogFixtures.Barcode });
         Assert.Equal(2, current.GetProperty("version").GetInt32());
         Assert.Equal(150, current.GetProperty("product").GetProperty("nutrients").GetProperty("sodium").GetDecimal());
@@ -227,10 +225,8 @@ public sealed class CatalogAdminTests
         });
         var retire = await Tool(operatorClient, "retire_product", new { barcode = CatalogFixtures.Barcode, reason = "Discontinued" });
         Assert.Equal(HttpStatusCode.OK, (await phone.GetAsync(ProductUrl)).StatusCode);
-        Assert.Equal(HttpStatusCode.Found, (await PostForm(operatorClient, ReviewUrl, new()
-        {
-            ["approve"] = retire.GetProperty("draftId").GetString()!,
-        })).StatusCode);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(operatorClient,
+            ReviewUrl + "/approve/" + retire.GetProperty("draftId").GetString(), new())).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
         var search = await Tool(operatorClient, "search_products", new { query = "chana" });
         Assert.Empty(search.GetProperty("products").EnumerateArray());
@@ -303,14 +299,27 @@ public sealed class CatalogAdminTests
             arguments = new { draft_id = id, reason = "Test withdrawing a phone draft" },
         });
         Assert.True(withdrawal.GetProperty("isError").GetBoolean());
-        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, ReviewUrl, new() { ["approve"] = id })).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await phone.GetAsync(ProductUrl)).StatusCode);
+        var corrected = await Tool(admin, "update_draft", new
+        {
+            draft_id = id, changes = new { name = "Corrected label name" }, reason = "Verified against the pack",
+        });
+        var newId = corrected.GetProperty("draftId").GetString()!;
+        Assert.NotEqual(id, newId);
+        var oldApproval = await Rpc(admin, "tools/call", new { name = "approve_draft", arguments = new { draft_id = id } });
+        Assert.True(oldApproval.GetProperty("isError").GetBoolean());
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+        var approval = await Tool(admin, "approve_draft", new { draft_id = newId });
+        Assert.Equal("published", approval.GetProperty("status").GetString());
+        var live = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        Assert.Equal("Corrected label name", live.GetProperty("product").GetProperty("name").GetString());
 
         using var scope = harness.Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
-        var reviewed = await db.Drafts.SingleAsync();
+        var reviewed = await db.Drafts.SingleAsync(draft => draft.Id == Guid.Parse(newId));
         Assert.Null(reviewed.SubmitterId);
         Assert.Equal("approved", reviewed.Decision);
+        Assert.True(await db.Drafts.AllAsync(draft => draft.SubmitterId == null));
+        Assert.True(await db.Audit.AnyAsync(entry => entry.Action == "approve_draft" && entry.Channel == "via_mcp"));
     }
 
     [Fact]

@@ -28,7 +28,8 @@ internal static class AdminEndpoints
         admin.MapGet("/review/{barcode}", ReviewGroup);
         admin.MapGet("/review/{barcode}/edit/{id:guid}", EditDraft);
         admin.MapPost("/review/{barcode}/edit/{id:guid}", SaveDraft);
-        admin.MapPost("/review/{barcode}", Review);
+        admin.MapPost("/review/{barcode}/approve/{id:guid}", ApproveDraft);
+        admin.MapPost("/review/{barcode}", RejectGroup);
         admin.MapPost("/review/bulk", BulkApprove);
         admin.MapMcp();
     }
@@ -208,28 +209,44 @@ internal static class AdminEndpoints
             return AdminViews.Form(form.Fields, form.Errors, draft: draft);
         return await Change(async () =>
         {
-            var actor = AdminAccess.Actor(http);
-            if (form.Get("action") == "approve")
-            {
-                await catalog.ReviewAsync(barcode, id, product, reason, actor, ct);
-                return Results.Redirect("/admin/review");
-            }
-            await catalog.ReviseDraftAsync(barcode, id, product, reason!, actor, "admin", ct);
+            await catalog.ReviseDraftAsync(barcode, id, product, reason!, AdminAccess.Actor(http), "admin", ct);
             return Results.Redirect("/admin/review/" + barcode);
         });
     }
 
-    private static async Task<IResult> Review(string barcode, HttpContext http, ProductCatalog catalog,
+    private static async Task<IResult> ApproveDraft(string barcode, Guid id, HttpContext http,
+        ProductCatalog catalog, CancellationToken ct)
+    {
+        var form = await AdminForm.Read(http, ct);
+        ProductData? product = null;
+        string? reason = null;
+        if (form.Get("edit") == "yes")
+        {
+            var draft = await catalog.FindDraftAsync(id, ct);
+            if (draft is null || draft.Barcode != barcode || draft.Action == "retire")
+                return AdminViews.Problem("Editable draft not found.", 404);
+            product = form.Product(barcode);
+            reason = form.Reason();
+            if (form.Errors.Count != 0)
+                return AdminViews.Form(form.Fields, form.Errors, draft: draft);
+        }
+        return await Change(async () =>
+        {
+            await catalog.ApproveDraftAsync(barcode, id, product, reason, AdminAccess.Actor(http), "admin", ct);
+            return Results.Redirect("/admin/review");
+        });
+    }
+
+    private static async Task<IResult> RejectGroup(string barcode, HttpContext http, ProductCatalog catalog,
         CancellationToken ct)
     {
         var form = await AdminForm.Read(http, ct);
-        var approve = Guid.TryParse(form.Get("approve"), out var id);
-        var reason = approve ? null : form.Reason();
-        if (!approve && (form.Get("reject") != "yes" || reason is null))
-            return AdminViews.Problem("Select a draft to approve or enter a reason to reject the group.", 400);
+        var reason = form.Reason();
+        if (form.Get("reject") != "yes" || reason is null)
+            return AdminViews.Problem("Enter a reason to reject the group.", 400);
         return await Change(async () =>
         {
-            await catalog.ReviewAsync(barcode, approve ? id : null, null, reason, AdminAccess.Actor(http), ct);
+            await catalog.RejectDraftGroupAsync(barcode, reason, AdminAccess.Actor(http), ct);
             return Results.Redirect("/admin/review");
         });
     }

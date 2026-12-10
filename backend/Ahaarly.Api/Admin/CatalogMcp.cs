@@ -38,6 +38,7 @@ internal static class CatalogMcp
         ["get_draft"] = ["draft_id"],
         ["update_draft"] = ["draft_id", "changes", "reason"],
         ["delete_draft"] = ["draft_id", "reason"],
+        ["approve_draft"] = ["draft_id", "reason"],
     };
 
     internal static void MapMcp(this RouteGroupBuilder admin)
@@ -164,12 +165,13 @@ internal static class CatalogMcp
                 return errors.Count > 0 ? Error() : (await catalog.SearchAsync(query, page, false, ct), false);
             }
 
-            if (name is "get_draft" or "update_draft" or "delete_draft")
+            if (name is "get_draft" or "update_draft" or "delete_draft" or "approve_draft")
             {
                 if (!Guid.TryParse(Text(input, "draft_id"), out var id))
                     errors["draft_id"] = "Supply the ID from list_drafts.";
                 var draftReason = name == "get_draft" ? null : ProductRules.Reason(Text(input, "reason"));
-                if (name != "get_draft" && draftReason is null)
+                if (draftReason is null && (name is "update_draft" or "delete_draft" ||
+                    name == "approve_draft" && Property(input, "reason").ValueKind != JsonValueKind.Undefined))
                     errors["reason"] = "Enter a reason of 1 to 300 characters.";
                 if (errors.Count != 0)
                     return Error();
@@ -184,6 +186,12 @@ internal static class CatalogMcp
                 barcode = pending.Barcode;
                 if (name == "get_draft")
                     return (PendingDraft.Read(pending), false);
+                if (name == "approve_draft")
+                {
+                    var published = await catalog.ApproveDraftAsync(barcode, id, null, draftReason, actor, "via_mcp", ct);
+                    outcome = "published";
+                    return (new { status = outcome, draftId = id, published }, false);
+                }
                 if (name == "delete_draft")
                 {
                     await catalog.DeleteDraftAsync(barcode, id, draftReason!, actor, "via_mcp", ct);
@@ -244,7 +252,7 @@ internal static class CatalogMcp
         }
         finally
         {
-            if (audit && outcome is not ("queued_for_review" or "deleted"))
+            if (audit && outcome is not ("queued_for_review" or "deleted" or "published"))
                 await catalog.LogToolAsync(actor, name, barcode, errors.Count != 0 ? "invalid_fields" : outcome, ct);
         }
 
@@ -363,7 +371,7 @@ internal static class CatalogMcp
                 }),
             Tool("get_draft", "Read a pending draft. Drafts are visible to catalog operators.",
                 new JsonObject { ["draft_id"] = DraftIdSchema() }, "draft_id"),
-            Tool("update_draft", "Revise your pending MCP draft and return its new ID. Omitted fields are preserved.",
+            Tool("update_draft", "Revise a pending draft and return its new ID. Omitted fields are preserved.",
                 new JsonObject
                 {
                     ["draft_id"] = DraftIdSchema(), ["changes"] = Schema(changes.DeepClone().AsObject()),
@@ -371,6 +379,8 @@ internal static class CatalogMcp
                 }, "draft_id", "changes", "reason"),
             Tool("delete_draft", "Withdraw your pending MCP draft from review.",
                 new JsonObject { ["draft_id"] = DraftIdSchema(), ["reason"] = ReasonSchema() }, "draft_id", "reason"),
+            Tool("approve_draft", "Publish the exact pending draft revision reviewed by the operator. Call update_draft first if corrections are needed.",
+                new JsonObject { ["draft_id"] = DraftIdSchema(), ["reason"] = ReasonSchema() }, "draft_id"),
         ];
     }
 
