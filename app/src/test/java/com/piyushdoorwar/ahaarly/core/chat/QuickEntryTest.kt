@@ -55,12 +55,14 @@ class QuickEntryTest {
         assertFalse(read("250 ml water at 9").complete)
     }
 
-    @Test fun `RP-01 local help and proposals cannot be reported as AI replies`() {
+    @Test fun `RP-01 local help, quick proposals and Log again copies cannot be reported as AI replies`() {
         val reply = ChatMessage("reply", "2026-12-10", "assistant", "Example", api_content = "[{}]", created_at = 0)
         assertTrue(reply.isReportableAiReply())
         assertFalse(reply.copy(api_content = "[]").isReportableAiReply())
         assertFalse(reply.copy(text = QUICK_REPLY, api_content = """[{"id":"toolu_local_reply"}]""").isReportableAiReply())
         assertFalse(reply.copy(role = "user").isReportableAiReply())
+        assertFalse(reply.copy(text = "Copied from Tue 8 Dec",
+            api_content = """[{"type":"tool_use","id":"toolu_copy_reply","name":"propose_food_entries","input":{}}]""").isReportableAiReply())
     }
     @Test fun `saved food card portion retains the chosen product variant`() {
         val first = roti.copy(id = "first", food = roti.food.copy(name = "Oats", brand = "Brand A", size = "500 g", portion = 100.0, unit = "g"))

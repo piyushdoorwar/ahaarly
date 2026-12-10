@@ -807,4 +807,5 @@ internal fun ChatActionRow.stoppedText(): String? = if (type == STOPPED_REPLY)
 internal const val QUICK_REPLY = "Read without AI"
 internal fun ChatMessage.isQuickReply(): Boolean = role == "assistant" && text == QUICK_REPLY && api_content.contains("toolu_local_")
 internal fun ChatMessage.isLocalHelp(): Boolean = role == "assistant" && api_content == "[]"
-internal fun ChatMessage.isReportableAiReply(): Boolean = role == "assistant" && !isQuickReply() && !isLocalHelp()
+/** RP-01: quick entries, Log again copies (FU-04) and local help were not written by AI. */
+internal fun ChatMessage.isReportableAiReply(): Boolean = role == "assistant" && !isQuickReply() && !isLocalHelp() && !isCopiedReply()
