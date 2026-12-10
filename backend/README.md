@@ -41,6 +41,17 @@ and `Cache-Control: no-store`. The catalog's separate daily quota returns
 `daily_draft_limit`. The minute buckets are process-local, reset on restart;
 use shared enforcement before deploying multiple replicas.
 
+## Account capacity (GA-09–11)
+
+Set `Accounts__Cap` (default 500, range 0–100000) in the API environment and restart
+the origin to change capacity. Existing accounts remain admitted even if the cap is
+reduced. Disabled accounts do not consume capacity. New accounts at capacity are
+waitlisted without sessions. Sign-in and a one-minute reconciliation worker promote
+the oldest waiting accounts into available slots. The protected /admin overview
+shows the cap, admitted count and queue length; Admit next N also respects the cap.
+The migration adds a nullable waitlist timestamp and index, preserving existing users.
+Do not roll it back while waiting accounts exist. No email or push notification.
+
 ## Catalog admin and MCP
 
 Open `/admin/catalog` and select **Add product**. A manual save publishes the product
