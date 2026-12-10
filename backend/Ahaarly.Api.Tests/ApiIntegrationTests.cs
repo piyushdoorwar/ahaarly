@@ -295,6 +295,7 @@ public sealed class ApiIntegrationTests
                 """[{"version":"0.2.4","tag":"v0.2.4"}]""");
             await File.WriteAllBytesAsync(Path.Combine(releaseDir, "downloads", "ahaarly-0.2.4.apk"),
                 "signed-apk-fixture"u8.ToArray());
+            await File.WriteAllTextAsync(Path.Combine(releaseDir, "downloads", "private-notes.txt"), "not a release artifact");
 
             await using var harness = await TestOrigin.CreateAsync(extraConfig: new Dictionary<string, string?>
             {
@@ -334,6 +335,47 @@ public sealed class ApiIntegrationTests
                 Assert.Equal(HttpStatusCode.OK, apk.StatusCode);
                 Assert.Equal("application/vnd.android.package-archive", apk.Content.Headers.ContentType?.MediaType);
                 Assert.Contains("immutable", apk.Headers.CacheControl?.ToString() ?? "", StringComparison.Ordinal);
+                Assert.True(apk.Headers.CacheControl!.NoTransform);
+                Assert.Equal("attachment", apk.Content.Headers.ContentDisposition?.DispositionType);
+                Assert.Equal((long)"signed-apk-fixture"u8.Length, apk.Content.Headers.ContentLength);
+                Assert.Equal("signed-apk-fixture", await apk.Content.ReadAsStringAsync());
+                Assert.NotNull(apk.Headers.ETag);
+                Assert.Contains("bytes", apk.Headers.AcceptRanges);
+                using var conditional = new HttpRequestMessage(HttpMethod.Get, "/downloads/ahaarly-0.2.4.apk");
+                conditional.Headers.IfNoneMatch.Add(apk.Headers.ETag!);
+                using var unchanged = await client.SendAsync(conditional);
+                Assert.Equal(HttpStatusCode.NotModified, unchanged.StatusCode);
+            }
+
+            using (var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, "/downloads/ahaarly-0.2.4.apk")))
+            {
+                Assert.Equal(HttpStatusCode.OK, head.StatusCode);
+                Assert.Equal((long)"signed-apk-fixture"u8.Length, head.Content.Headers.ContentLength);
+                Assert.Empty(await head.Content.ReadAsByteArrayAsync());
+            }
+
+            using (var request = new HttpRequestMessage(HttpMethod.Get, "/downloads/ahaarly-0.2.4.apk"))
+            {
+                request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 5);
+                using var partial = await client.SendAsync(request);
+                Assert.Equal(HttpStatusCode.PartialContent, partial.StatusCode);
+                Assert.Equal("bytes 0-5/18", partial.Content.Headers.ContentRange?.ToString());
+                Assert.Equal("signed", await partial.Content.ReadAsStringAsync());
+            }
+
+            using (var request = new HttpRequestMessage(HttpMethod.Get, "/downloads/ahaarly-0.2.4.apk"))
+            {
+                request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(1000, null);
+                using var invalid = await client.SendAsync(request);
+                Assert.Equal(HttpStatusCode.RequestedRangeNotSatisfiable, invalid.StatusCode);
+                Assert.True(invalid.Headers.CacheControl?.NoStore);
+            }
+
+            foreach (var path in new[] { "/downloads/ahaarly-99.99.99.apk", "/downloads/private-notes.txt" })
+            {
+                using var missing = await client.GetAsync(path);
+                Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+                Assert.True(missing.Headers.CacheControl?.NoStore);
             }
         }
         finally
@@ -391,7 +433,13 @@ internal sealed class TestOrigin : IAsyncDisposable
         IGoogleJwksRetriever? googleIssuer = null,
         TimeProvider? timeProvider = null, bool browser = false)
     {
-        var sqlite = new SqliteConnection("Data Source=:memory:");
+        var sqlite = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = $"test-{Guid.NewGuid():N}",
+            Mode = SqliteOpenMode.Memory,
+            Cache = SqliteCacheMode.Shared,
+            Pooling = false,
+        }.ToString());
         await sqlite.OpenAsync();
 
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -403,7 +451,8 @@ internal sealed class TestOrigin : IAsyncDisposable
             {
                 services.RemoveAll<DbContextOptions<CatalogDb>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<CatalogDb>>();
-                services.AddDbContext<CatalogDb>(options => options.UseSqlite(sqlite));
+                // The keeper keeps the database alive. Each scope owns its connection.
+                services.AddDbContext<CatalogDb>(options => options.UseSqlite(sqlite.ConnectionString));
                 if (documentRetriever is not null)
                     services.AddSingleton(documentRetriever);
                 if (googleIssuer is not null)

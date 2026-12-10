@@ -82,10 +82,14 @@ jobs:
       AHAARLY_KEYSTORE_PASSWORD: ${{ secrets.AHAARLY_KEYSTORE_PASSWORD }}
       AHAARLY_KEY_ALIAS: ${{ secrets.AHAARLY_KEY_ALIAS }}
       AHAARLY_KEY_PASSWORD: ${{ secrets.AHAARLY_KEY_PASSWORD }}
+      AHAARLY_UPLOAD_KEYSTORE_BASE64: ${{ secrets.AHAARLY_UPLOAD_KEYSTORE_BASE64 }}
+      AHAARLY_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.AHAARLY_UPLOAD_KEYSTORE_PASSWORD }}
+      AHAARLY_UPLOAD_KEY_ALIAS: ${{ secrets.AHAARLY_UPLOAD_KEY_ALIAS }}
+      AHAARLY_UPLOAD_KEY_PASSWORD: ${{ secrets.AHAARLY_UPLOAD_KEY_PASSWORD }}
     steps:
       - name: Check signing secrets
         run: |
-          for s in AHAARLY_KEYSTORE_BASE64 AHAARLY_KEYSTORE_PASSWORD AHAARLY_KEY_ALIAS AHAARLY_KEY_PASSWORD; do
+          for s in AHAARLY_KEYSTORE_BASE64 AHAARLY_KEYSTORE_PASSWORD AHAARLY_KEY_ALIAS AHAARLY_KEY_PASSWORD AHAARLY_UPLOAD_KEYSTORE_BASE64 AHAARLY_UPLOAD_KEYSTORE_PASSWORD AHAARLY_UPLOAD_KEY_ALIAS AHAARLY_UPLOAD_KEY_PASSWORD; do
             if [ -z "${!s}" ]; then echo "::error::Missing secret $s (see README, Releases)"; exit 1; fi
           done
       - uses: actions/checkout@v7
@@ -97,6 +101,8 @@ jobs:
         run: python3 scripts/public_guard.py --history
       - name: SQLite upgrade test
         run: python3 scripts/test_conversation_migration.py
+      - name: Verify pricing was checked for this release
+        run: python3 scripts/check_pricing_review.py
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -110,15 +116,18 @@ jobs:
         run: |
           echo "$AHAARLY_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "AHAARLY_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "$AHAARLY_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "AHAARLY_UPLOAD_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
       - name: Test and build signed APK and AAB
-        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease bundleRelease
+        run: ./gradlew --no-daemon testSiteDebugUnitTest testPlayDebugUnitTest assembleSiteRelease bundlePlayRelease
       - name: Verify signature and collect files
         run: |
           apksigner=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1)
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/ahaarly-$AHAARLY_VERSION.apk"
-          cp app/build/outputs/bundle/release/app-release.aab "dist/ahaarly-$AHAARLY_VERSION.aab"
-          gzip -9 -c app/build/outputs/mapping/release/mapping.txt > "dist/ahaarly-$AHAARLY_VERSION-mapping.txt.gz"
+          cp app/build/outputs/apk/site/release/app-site-release.apk "dist/ahaarly-$AHAARLY_VERSION.apk"
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab "dist/ahaarly-$AHAARLY_VERSION.aab"
+          gzip -9 -c app/build/outputs/mapping/siteRelease/mapping.txt > "dist/ahaarly-$AHAARLY_VERSION-mapping.txt.gz"
+          gzip -9 -c app/build/outputs/mapping/playRelease/mapping.txt > "dist/ahaarly-$AHAARLY_VERSION-play-mapping.txt.gz"
           "$apksigner" verify --print-certs "dist/ahaarly-$AHAARLY_VERSION.apk" | grep -v -i "sha-1"
           jarsigner -verify "dist/ahaarly-$AHAARLY_VERSION.aab" > "$RUNNER_TEMP/aab-signature.log"
           grep -Fx "jar verified." "$RUNNER_TEMP/aab-signature.log"
@@ -131,7 +140,7 @@ jobs:
           retention-days: 14
       - name: Remove keystore
         if: always()
-        run: rm -f "$RUNNER_TEMP/release.jks"
+        run: rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/upload.jks"
 
   image:
     name: Build, test and push backend image
@@ -203,7 +212,7 @@ jobs:
             --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .draft")
           if [[ $state == false ]]; then
             gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir published \
-              --pattern SHA256SUMS --pattern "ahaarly-$VERSION.apk" --pattern "ahaarly-$VERSION.aab"
+              --pattern SHA256SUMS --pattern "ahaarly-$VERSION.apk" --pattern "ahaarly-$VERSION.aab" --pattern "ahaarly-$VERSION*mapping.txt.gz"
             (cd published && sha256sum --check --strict SHA256SUMS)
             exit 0
           fi

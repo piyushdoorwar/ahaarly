@@ -40,6 +40,8 @@ import com.piyushdoorwar.ahaarly.core.model.claudeAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.core.model.mentionsNutritionLabel
 import com.piyushdoorwar.ahaarly.core.model.permitsLabelValues
+import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
+import com.piyushdoorwar.ahaarly.data.auth.sendReplyReport
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
@@ -61,7 +63,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import com.piyushdoorwar.ahaarly.core.chat.UserStoppedReply
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -88,6 +89,9 @@ data class FoodTurn(
     /** CL-12: diagnosable detail, in memory only (not in [SavedFoodTurn]). */
     val failureDetail: String? = null,
     val stoppedText: String? = null,
+    val aiModel: String? = null,
+    val promptVersion: String? = null,
+    val reported: Boolean = false,
 )
 
 data class FoodSession(
@@ -150,6 +154,22 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
+    internal val reportAppVersion get() = container.versionName ?: "unknown"
+
+    internal suspend fun submitReport(turnId: String, payload: ReplyReportPayload): String? {
+        val before = _session.value
+        if (before.turns.none { it.id == turnId && !it.user && !it.hidden && !it.reported }) {
+            return "This reply is no longer available."
+        }
+        container.sendReplyReport(payload)?.let { return it }
+        update { state ->
+            if (state.id != before.id) state else state.copy(turns = state.turns.map {
+                if (it.id == turnId) it.copy(reported = true) else it
+            })
+        }
+        return null
+    }
+
     fun resume() {
         val saved = _pending.value ?: return
         job?.cancel()
@@ -166,7 +186,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
                     turn.photos.map(photos::draftPhoto).filter(File::isFile), turn.hidden,
-                    turn.id ?: RecordIds.new(), turn.unanswered, turn.replyFailure, stoppedText = turn.stoppedText)
+                    turn.id ?: RecordIds.new(), turn.unanswered, turn.replyFailure,
+                    stoppedText = turn.stoppedText, aiModel = turn.aiModel, promptVersion = turn.promptVersion, reported = turn.reported)
             },
         )
         _pending.value = null
@@ -185,7 +206,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             draftPhotos = session.draft.photos.map(File::getName),
             turns = session.turns.map {
                 SavedFoodTurn(it.sentAt, it.user, it.text, it.blocks.toString(), it.photos.map(File::getName), it.hidden,
-                    it.id, it.unanswered, it.replyFailure, it.stoppedText)
+                    it.id, it.unanswered, it.replyFailure, it.stoppedText, it.aiModel, it.promptVersion, it.reported)
             },
             food = session.food, hasProposal = session.hasProposal,
             loggedSeed = session.loggedSeed, rejectedScaledDraft = session.rejectedScaledDraft,
@@ -448,7 +469,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     override fun stopReply() {
         val current = _session.value.action
-        if (current.canStopReply) job?.cancel(UserStoppedReply(current.replyText))
+        if (!current.canStopReply) return
+        update { it.copy(action = current.stoppingReply()) }
+        job?.cancel()
+    }
+
+    fun dismissAiRequired() {
+        if (_session.value.action.needsKey && !_session.value.action.busy) update { it.copy(action = ChatAction()) }
     }
 
     override fun send() = sendTurn(null)
@@ -627,7 +654,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         rejectedScaledDraft = if (proposed == null) state.rejectedScaledDraft else null,
                         turns = state.turns.filterNot { it.id == turn.id } +
                             turn.copy(unanswered = false, replyFailure = null, failureDetail = null, stoppedText = null) +
-                            requested.drop(completed.size + 1) + FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
+                            requested.drop(completed.size + 1) + FoodTurn(System.currentTimeMillis(), false, text, reply.blocks,
+                                aiModel = reply.model, promptVersion = reply.promptVersion),
                         action = ChatAction(),
                     )
                 }
@@ -663,11 +691,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             try {
                 block()
             } catch (e: CancellationException) {
-                if (e is UserStoppedReply && _session.value.id == id) {
-                    val turnId = _session.value.action.turnId
+                val stopped = _session.value.action
+                if (stopped.stoppedPartial != null && _session.value.id == id) {
                     update { state -> state.copy(turns = state.turns.map { turn ->
-                        if (turn.id == turnId && turn.unanswered) turn.copy(replyFailure = ReplyFailure.STOPPED,
-                            failureDetail = null, stoppedText = e.partial) else turn
+                        if (turn.id == stopped.turnId && turn.unanswered) turn.copy(replyFailure = ReplyFailure.STOPPED,
+                            failureDetail = null, stoppedText = stopped.stoppedPartial) else turn
                     }, rejectedScaledDraft = previousRejectedDraft, action = ChatAction()) }
                 }
                 throw e

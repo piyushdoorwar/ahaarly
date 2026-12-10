@@ -28,6 +28,8 @@ data class ChatMessage(
     @ColumnInfo(defaultValue = "''") val chat_id: String = "",
     val reply_failure: String? = null,
     val proposal_resolution: String? = null,
+    val ai_model: String? = null,
+    val prompt_version: String? = null,
 )
 
 @Entity(tableName = "conversation")
@@ -106,6 +108,7 @@ data class UsageRow(
     val request_id: String?,
     /** MR-08: routing reason (`text`, `photo`, `escalation`, `title`); null on older rows. */
     val route: String? = null,
+    val prompt_version: String? = null,
 )
 
 @Entity(tableName = "backup_restore")
@@ -239,14 +242,18 @@ interface DayDao {
     @Query("SELECT * FROM usage_log ORDER BY created_at DESC, id DESC")
     fun observeUsage(): Flow<List<UsageRow>>
 
+    @Query("SELECT DISTINCT date, meal_type FROM food_entry WHERE status IN ('confirmed', 'synced', 'sync_failed') ORDER BY date")
+    fun observeLoggedMealGroups(): Flow<List<LoggedMealGroup>>
+
     @Query("DELETE FROM usage_log")
     suspend fun clearUsage()
 }
 
 data class LogOrigin(val id: String, val chat_id: String)
+data class LoggedMealGroup(val date: String, val meal_type: String)
 
 @Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
-    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 7)
+    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 8)
 abstract class AhaarlyDatabase : RoomDatabase() {
     abstract fun dayDao(): DayDao
     abstract fun drinkDao(): DrinkDao

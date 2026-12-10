@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
+import com.piyushdoorwar.ahaarly.data.auth.sendReplyReport
 import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.claudeError
@@ -19,6 +20,7 @@ import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
+import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
 import com.piyushdoorwar.ahaarly.data.db.ChatActions
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
@@ -46,7 +48,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import com.piyushdoorwar.ahaarly.core.chat.UserStoppedReply
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,8 +90,10 @@ data class ChatAction(
     val replyText: String = "",
     val status: String? = null,
     val turnId: String? = null,
+    val stoppedPartial: String? = null,
 ) {
-    val canStopReply: Boolean get() = busy && sending && turnId != null
+    val canStopReply: Boolean get() = busy && sending && turnId != null && stoppedPartial == null
+    internal fun stoppingReply(): ChatAction = copy(stoppedPartial = replyText, status = "Stopping reply…")
 }
 
 interface DraftActions {
@@ -110,6 +113,20 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val container = (app as AhaarlyApp).container
     private val dao = container.database.dayDao()
     val photos = container.photos
+    internal val reportAppVersion get() = container.versionName ?: "unknown"
+
+    /** RP-03/04: only explicit submit; mark locally after a successful server receipt. */
+    internal suspend fun submitReport(messageId: String, payload: com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload): String? {
+        return try {
+            val message = dao.message(messageId) ?: return "This reply is no longer available."
+            if (!message.isReportableAiReply() || message.chat_id != _selected.value.id) return "This reply is no longer available."
+            container.sendReplyReport(payload)?.let { return it }
+            dao.insertAction(com.piyushdoorwar.ahaarly.data.db.ChatActionRow(
+                "reported:$messageId", messageId, REPORT_MARKER, "{}", "confirmed"))
+            null
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { "Couldn't save this report's status. Try again." }
+    }
     private val _today = MutableStateFlow(actualToday())
     val today = _today.asStateFlow()
     private val _selected = MutableStateFlow(ChatSelection.today(_today.value))
@@ -274,8 +291,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             try {
                 val granted = health.grantedPermissions()
                 if (health.readPermission !in granted) return@launch
-                val settings = container.settings.values.first()
-                val limit = health.historyLimit(settings.olderHistory, granted, actualToday())
+                val limit = com.piyushdoorwar.ahaarly.core.lookup.Lookups.legacyHistoryLimit(granted, actualToday())
                 if (limit != null && date < limit) return@launch
                 val start = DayBoundary.startOf(date, zone).toInstant()
                 val end = DayBoundary.endExclusive(date, zone).toInstant()
@@ -372,8 +388,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     override fun stopReply() {
         val current = _action.value
-        if (current.canStopReply) actionJob?.cancel(UserStoppedReply(current.replyText))
+        if (!current.canStopReply) return
+        _action.value = current.stoppingReply()
+        actionJob?.cancel()
     }
+
+    fun dismissAiRequired() { if (_action.value.needsKey && !_action.value.busy) _action.value = ChatAction() }
 
     override fun send() = send(turnId = null, choice = null)
 
@@ -398,13 +418,26 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply } != true) {
                 return@runAction
             }
+            val settings = container.settings.values.first()
+            val now = ZonedDateTime.now()
+            val quick = if (turnId == null && choice == null && draft.photos.isEmpty())
+                container.chat.quickRead(draft.text.trim(), settings, chat.daily, now) else null
+            if (quick?.complete == true) {
+                container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now)
+                setDrafts(_drafts.value - chat.id)
+                return@runAction
+            }
             val key = container.keys.useSaved()
             if (key == null) {
+                if (quick != null) {
+                    container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now)
+                    setDrafts(_drafts.value - chat.id)
+                    return@runAction
+                }
                 if (turnId != null) dao.failReply(turnId, ReplyFailure.MISSING_KEY)
                 else _action.value = ChatAction(error = "Add an Anthropic API key to chat.", needsKey = true)
                 return@runAction
             }
-            val now = ZonedDateTime.now()
             val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values)
             _action.value = _action.value.copy(turnId = requestId)
             if (turnId == null) {
@@ -417,7 +450,6 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 container.telemetry.recordFeature("chat_message_sent", "day_chat", detail = inputMode)
                 if (choice == null) setDrafts(_drafts.value - chat.id)
             }
-            val settings = container.settings.values.first()
             val error = try {
                 val text = StringBuilder()
                 container.chat.complete(chat.id, requestId, key, settings, now, onText = { chunk ->
@@ -635,9 +667,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             try {
                 block()
             } catch (e: CancellationException) {
-                if (e is UserStoppedReply) {
-                    val id = _action.value.turnId
-                    if (id != null) withContext(NonCancellable) { container.chat.stopTurn(id, e.partial) }
+                val stopped = _action.value
+                if (stopped.turnId != null && stopped.stoppedPartial != null) {
+                    withContext(NonCancellable) {
+                        try {
+                            container.chat.stopTurn(stopped.turnId, stopped.stoppedPartial)
+                        } catch (failure: Exception) {
+                            _action.value = ChatAction(error = "Couldn't save the stopped reply. You can retry or discard the message.")
+                        }
+                    }
                 }
                 throw e
             } catch (_: Exception) {

@@ -35,6 +35,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
+import com.piyushdoorwar.ahaarly.core.chat.QuickEntry
+import com.piyushdoorwar.ahaarly.data.db.isQuickReply
+import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
+import com.piyushdoorwar.ahaarly.data.db.isLocalHelp
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -89,6 +94,7 @@ import com.piyushdoorwar.ahaarly.data.db.DRINK_PROPOSED
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.data.db.summary
+import com.piyushdoorwar.ahaarly.core.chat.reportText
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
@@ -144,6 +150,11 @@ fun DayScreen(
     onDismissDriveRestore: () -> Unit,
     onBackToFoodLog: (() -> Unit)? = null,
     openFoodFromEntry: (String, String?) -> Unit,
+    glassMl: Double = 250.0,
+    bottleMl: Double? = null,
+    showQuickNotice: Boolean = false,
+    onQuickNoticeSeen: () -> Unit = {},
+    onAiForDraft: () -> Unit = openAiSetup,
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
     val failureDetails by vm.failureDetails.collectAsStateWithLifecycle()
@@ -218,11 +229,26 @@ fun DayScreen(
         else -> day.format(dateLabel)
     }
     val draft = drafts[chat.id] ?: ChatDraft()
+    var reporting by remember(chat.id) { mutableStateOf<ReportTarget?>(null) }
+    reporting?.let { target -> ReplyReportSheet(target, vm.reportAppVersion, onDismiss = { reporting = null }, submit = { vm.submitReport(target.messageId, it) }) }
     var reviewing by remember(chat.id) { mutableStateOf<String?>(null) }
     var editing by remember(chat.id) { mutableStateOf<String?>(null) }
     var editingDrink by remember(chat.id) { mutableStateOf<DrinkEntry?>(null) }
     var editingEquivalent by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     val savedFoods by vm.foods.collectAsStateWithLifecycle(emptyList())
+    val quickExamples = remember(savedFoods, glassMl, bottleMl) {
+        QuickEntry.examples(savedFoods.filter { it.food.issues().isEmpty() }, glassMl, bottleMl)
+    }
+    if (showQuickNotice) AlertDialog(onDismissRequest = onQuickNoticeSeen,
+        title = { Text("Log without AI") },
+        text = { Text("Without an AI key, you can log simple entries like 250 ml water, lunch 600 kcal or 2 roti from My Foods. Photos, descriptions and questions need AI.") },
+        confirmButton = { TextButton(onClick = { onQuickNoticeSeen(); openAiSetup() }) { Text("Set up AI") } },
+        dismissButton = { TextButton(onClick = onQuickNoticeSeen) { Text("Got it") } })
+    if (needsApiKey && action.needsKey && draft.photos.isNotEmpty()) AlertDialog(
+        onDismissRequest = vm::dismissAiRequired, title = { Text("Add your API key to log with AI") },
+        text = { Text("Your text and photos will stay in the draft. Meal photos need AI; on-device label reading is not available yet.") },
+        confirmButton = { TextButton(onClick = { vm.dismissAiRequired(); onAiForDraft() }) { Text("Set up AI") } },
+        dismissButton = { TextButton(onClick = vm::dismissAiRequired) { Text("Not now") } })
     val equivalentOffers = remember(content.actions, savedFoods, content.chatId, chat.id) {
         if (content.chatId != chat.id) emptyList() else content.actions.mapNotNull { row ->
             val offer = row.servingEquivalentOffer() ?: return@mapNotNull null
@@ -319,8 +345,9 @@ fun DayScreen(
                         showDriveRestore = showDriveRestore && chat.daily == today,
                         onDriveRestore = onDriveRestore,
                         onDismissDriveRestore = onDismissDriveRestore,
-                        starters = if (chat.daily != null && draft.text.isBlank() && draft.photos.isEmpty() && !needsApiKey)
-                            listOf("250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal") else emptyList(),
+                        starters = if (chat.daily != null && draft.text.isBlank() && draft.photos.isEmpty())
+                            if (needsApiKey) quickExamples else listOf("250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal")
+                        else emptyList(),
                         onStarter = {
                             vm.type(it)
                             composerFocus.requestFocus()
@@ -335,10 +362,25 @@ fun DayScreen(
                     val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
                     val messageActions = content.actions.filter { it.message_id == message.id }
                     val receipts = messageActions.filter {
-                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY) &&
+                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER) &&
                             !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
                     }
                     val outcomes = loggedOutcomes(saved, edits, savedDrinks, receiptDrinks)
+                    val asked = choices[message.id]
+                    val reported = messageActions.any { it.type == REPORT_MARKER }
+                    var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
+                    val selectedReply = reportText(
+                        message.text?.let(::readableMarkdown),
+                        asked?.question?.readableText(),
+                        (proposal + saved + edits).map { it.summary() } +
+                            receipts.filter { it.id == message.id }.mapNotNull { row ->
+                                runCatching { kotlinx.serialization.json.Json.decodeFromString<com.piyushdoorwar.ahaarly.core.chat.ActionDetails>(row.payload).title }.getOrNull()
+                            },
+                        (proposedDrinks + savedDrinks).map { "${it.label}: ${it.volumeMl} mL" },
+                    )
+                    val reportAction: (() -> Unit)? = if (message.isReportableAiReply() && !reported && selectedReply.isNotBlank()) {
+                        { reporting = ReportTarget(message.id, selectedReply, message.ai_model, message.prompt_version) }
+                    } else null
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val date = DayBoundary.dayOf(Instant.ofEpochMilli(message.created_at), ZoneId.systemDefault())
                         val prior = messages.getOrNull(index - 1)?.let {
@@ -346,16 +388,28 @@ fun DayScreen(
                         }
                         if (date != prior) Text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
                             color = colors.muted, style = MaterialTheme.typography.labelMedium)
-                        val asked = choices[message.id]
+                        if (reported && !expanded) {
+                            Text("You reported this reply", color = colors.muted)
+                            TextButton(onClick = { expanded = true }) { Text("Show") }
+                            return@Column
+                        }
+                        if (reported) TextButton(onClick = { expanded = false }) { Text("Hide reported reply") }
                         if (message.role == "assistant") FinishedSteps(messageActions)
                         if (asked != null) {
                             val later = messages.asSequence().drop(index + 1).filter { it.role == "user" }
                                 .mapNotNull(ChatMessage::choiceBlocks)
                             ChoiceMessage(message.created_at, message.text, asked, choiceState(later, asked.toolId),
                                 enabled = !action.busy, onOther = { composerFocus.requestFocus(); keyboard?.show() },
-                                onSend = vm::answerChoice, showTime = false)
+                                onSend = vm::answerChoice, showTime = false, onReport = reportAction)
                         } else if (message.text != null || message.image_paths != null) {
-                            MessageBubble(message, retentionDays, vm.photos::file, showTime = false)
+                            if (!message.isQuickReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
+                            if (message.isLocalHelp()) {
+                                TextButton(onClick = openAiSetup) { Text("Set up AI") }
+                                val prior = messages.getOrNull(index - 1)?.takeIf { it.role == "user" && it.api_content == "[]" }
+                                if (prior?.text != null) TextButton(enabled = draft.text.isBlank() && draft.photos.isEmpty(), onClick = {
+                                    vm.type(prior.text.orEmpty()); composerFocus.requestFocus(); keyboard?.show()
+                                }) { Text("Edit and send again") }
+                            }
                         }
                         if (message.awaiting_reply && action.turnId != message.id) {
                             FailedReply(message.reply_failure, !action.busy, openAiSetup,
@@ -365,12 +419,13 @@ fun DayScreen(
                         }
                         val proposalSummary = proposal.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.summary() }
                         if (proposal.isNotEmpty() || proposedDrinks.isNotEmpty()) {
-                            MessageWithActions(message.created_at, proposalSummary, showTime = false) {
+                            MessageWithActions(message.created_at, proposalSummary, showTime = false, onReport = reportAction) {
                                 ProposalCard(
                                     rows = proposal, enabled = !action.busy && resolution(message) == null &&
                                         (proposal.none { it.edit_snapshot != null } || targets != null && linked != null),
                                     onEdit = { editing = it.id },
                                     onReview = { reviewing = message.id },
+                                    readWithoutAi = message.isQuickReply(),
                                     onDiscard = { vm.discard(message.id) },
                                     drinks = proposedDrinks, onEditDrink = { editingDrink = it },
                                     resolution = resolution(message),
@@ -398,8 +453,8 @@ fun DayScreen(
                                 }
                             }
                         }
-                        if (summary == null) renderedReceipts()
-                        else MessageWithActions(message.created_at, summary, showTime = false) { renderedReceipts() }
+                        if (summary == null && savedDrinks.isEmpty() && (receipts.isEmpty() || reportAction == null)) renderedReceipts()
+                        else MessageWithActions(message.created_at, summary, showTime = false, onReport = reportAction) { renderedReceipts() }
                         if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
                         Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
                             else Alignment.CenterStart) { MessageMeta(message.created_at) }
@@ -414,7 +469,7 @@ fun DayScreen(
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
-                focusRequester = composerFocus, canStopReply = action.canStopReply,
+                focusRequester = composerFocus, canStopReply = action.canStopReply, needsApiKey = needsApiKey,
             )
             if (messages.isEmpty()) Row(
                 Modifier.widthIn(max = ScreenContentWidth).padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
@@ -472,6 +527,7 @@ fun DayScreen(
             (reviewOriginals.isEmpty() || targets != null && linked != null),
         drinks = reviewDrinks, hydrationSync = hydrationSync, onEditDrink = { editingDrink = it },
         editOriginals = reviewOriginals, revisedDrinks = changedDrinks, targetChanged = reviewResolved,
+        readWithoutAi = thread.firstOrNull { it.id == reviewing }?.isQuickReply() == true,
         equivalentActions = if (equivalentOffers.any { it.first.message_id == reviewing }) ({ equivalentButtons(reviewing) }) else null,
     )
     selectedEquivalent?.let { (_, ref, offer) ->
@@ -606,7 +662,7 @@ private fun ConversationPrompt(
         ) {
             AppMark(size = 60.dp, filled = false)
             Text("What did you eat?", textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
-            Text("Tell me what you ate, or send a photo.", textAlign = TextAlign.Center, color = colors.muted,
+            Text(if (needsApiKey) "Log simple entries without AI, or set up AI for descriptions and photos." else "Tell me what you ate, or send a photo.", textAlign = TextAlign.Center, color = colors.muted,
                 style = MaterialTheme.typography.bodyMedium)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 starters.forEach { starter ->
@@ -627,7 +683,8 @@ private fun ConversationPrompt(
 }
 
 @Composable
-internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (String) -> File, showTime: Boolean = true) {
+internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (String) -> File, showTime: Boolean = true,
+    onReport: (() -> Unit)? = null) {
     val colors = LocalAhaarlyColors.current
     val photos = message.imagePaths().map(photoFile)
     val available = photos.filter(File::isFile)
@@ -655,7 +712,7 @@ internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: 
             }
         }
     } else {
-        MessageWithActions(message.created_at, message.text?.let(::readableMarkdown), showTime = showTime) {
+        MessageWithActions(message.created_at, message.text?.let(::readableMarkdown), showTime = showTime, onReport = onReport) {
             message.text?.let {
                 ChatMarkdown(it, Modifier.padding(end = 12.dp))
             }

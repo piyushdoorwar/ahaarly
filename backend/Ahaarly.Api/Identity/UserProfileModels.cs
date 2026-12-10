@@ -4,7 +4,7 @@ using Ahaarly.Api.Catalog;
 
 namespace Ahaarly.Api.Identity;
 
-internal sealed record GoogleSignInRequest(string? IdToken);
+internal sealed record GoogleSignInRequest(string? IdToken, bool CancelDeletion = false, bool StartNew = false, Guid? DeletionReference = null);
 
 internal sealed record UserProfilePayload(
     int? BirthYear = null,
@@ -48,7 +48,8 @@ internal sealed record UserSummaryResponse(
     UserProfilePayload? Profile,
     IReadOnlyList<string> SeenNotices,
     DateTimeOffset CreatedAt,
-    DateTimeOffset LastSeenAt);
+    DateTimeOffset LastSeenAt,
+    string GoogleSubjectHash);
 
 internal sealed record GoogleSignInResponse(
     string SessionToken,
@@ -113,5 +114,6 @@ internal static partial class UserSerialization
             DeserializeProfile(user.ProfileJson),
             DeserializeNotices(user.SeenNoticesJson),
             user.CreatedAt,
-            user.LastSeenAt);
+            user.LastSeenAt,
+            AccountDeletionEndpoints.HashSubject(user.GoogleSub));
 }

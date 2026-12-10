@@ -1,13 +1,17 @@
 package com.piyushdoorwar.ahaarly.data.auth
 
+import com.piyushdoorwar.ahaarly.AppContainer
 import com.piyushdoorwar.ahaarly.core.auth.AuthCodec
 import com.piyushdoorwar.ahaarly.core.auth.AuthConfig
 import com.piyushdoorwar.ahaarly.core.auth.AuthUrls
 import com.piyushdoorwar.ahaarly.core.auth.GoogleSignInResult
+import com.piyushdoorwar.ahaarly.core.auth.DeletionNotice
+import com.piyushdoorwar.ahaarly.core.auth.DeletionReceipt
 import com.piyushdoorwar.ahaarly.core.auth.RemoteUserSummary
 import com.piyushdoorwar.ahaarly.core.auth.UpdateProfilePayload
 import com.piyushdoorwar.ahaarly.core.barcode.BarcodeProduct
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
+import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
 import com.piyushdoorwar.ahaarly.core.update.AppVersion
 import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import java.io.ByteArrayOutputStream
@@ -15,11 +19,35 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+
+internal suspend fun AppContainer.sendReplyReport(payload: ReplyReportPayload): String? {
+    if (!payload.valid()) return "Choose a reason and remove any credentials from the report."
+    return try {
+        val key = keys.useSaved()
+        if (!key.isNullOrBlank() && (payload.reply.contains(key) || payload.comment.orEmpty().contains(key))) {
+            return "This report contains your API key and cannot be sent."
+        }
+        val session = sessions.useSaved() ?: return "Sign in again before sending this report."
+        authClient.submitReplyReport(session, payload)
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: BackendAuthClient.AuthHttpException) {
+        when (e.statusCode) {
+            429 -> "Too many reports. Wait a minute and try again."
+            401, 403 -> "Sign in again before sending this report."
+            else -> "Couldn't send the report. Your draft is still here; try again."
+        }
+    } catch (_: Exception) {
+        "Couldn't connect. Your report is still here; retry when online."
+    }
+}
 
 /** GA-05, GA-06: HTTPS client for Ahaarly auth and profile APIs. Never logs tokens or bodies. */
 class BackendAuthClient(
@@ -27,17 +55,22 @@ class BackendAuthClient(
     private val versionGate: BackendVersionGate,
     private val baseUrl: String = AuthConfig.BASE_URL,
 ) {
-    class AuthHttpException(val statusCode: Int, val errorCode: String?) :
+    class AuthHttpException(val statusCode: Int, val errorCode: String?, val deletion: DeletionNotice? = null) :
         IOException("HTTP $statusCode")
 
-    suspend fun exchangeGoogleIdToken(idToken: String): GoogleSignInResult = withContext(Dispatchers.IO) {
+    suspend fun exchangeGoogleIdToken(idToken: String, cancelDeletion: Boolean = false, startNew: Boolean = false,
+        reference: String? = null): GoogleSignInResult = withContext(Dispatchers.IO) {
         val response = request(
             method = "POST",
             path = "/api/v1/auth/google",
             bearerToken = null,
-            jsonBody = AuthCodec.encodeGoogleSignIn(idToken),
+            jsonBody = AuthCodec.encodeGoogleSignIn(idToken, cancelDeletion, startNew, reference),
         )
         AuthCodec.decodeGoogleSignIn(response)
+    }
+
+    suspend fun requestDeletion(sessionToken: String): DeletionReceipt = withContext(Dispatchers.IO) {
+        AuthCodec.decodeDeletionReceipt(request("POST", DELETION_PATH, sessionToken, null))
     }
 
     suspend fun fetchMe(sessionToken: String): RemoteUserSummary = withContext(Dispatchers.IO) {
@@ -81,6 +114,11 @@ class BackendAuthClient(
             request("POST", "/api/v1/catalog/drafts", sessionToken, draft, seeding)
         }
 
+    internal suspend fun submitReplyReport(sessionToken: String, payload: com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload) =
+        withContext(Dispatchers.IO) {
+            request("POST", "/api/v1/reports", sessionToken, Json.encodeToString(payload))
+        }
+
     suspend fun logout(sessionToken: String) = withContext(Dispatchers.IO) {
         request(
             method = "POST",
@@ -97,7 +135,7 @@ class BackendAuthClient(
         jsonBody: String?,
         seeding: Boolean = false,
     ): String {
-        if (path != LOGOUT_PATH && versionGate.currentRequirement() != null) {
+        if (path != LOGOUT_PATH && path != DELETION_PATH && versionGate.currentRequirement() != null) {
             throw AuthHttpException(UPDATE_REQUIRED, "update_required")
         }
         val fullUrl = baseUrl.trimEnd('/') + path
@@ -138,7 +176,7 @@ class BackendAuthClient(
                 return conn.inputStream.use { it.readBoundedString() }
             }
             val errorText = conn.errorStream?.use { it.readBoundedString() }
-            throw AuthHttpException(code, AuthCodec.decodeErrorCode(errorText))
+            throw AuthHttpException(code, AuthCodec.decodeErrorCode(errorText), AuthCodec.decodeDeletionNotice(errorText))
         } finally {
             conn.disconnect()
         }
@@ -162,6 +200,7 @@ class BackendAuthClient(
     companion object {
         const val UPDATE_REQUIRED = 426
         private const val LOGOUT_PATH = "/api/v1/auth/logout"
+        private const val DELETION_PATH = "/api/v1/me/deletion-request"
         private const val MAX_RESPONSE_BYTES = 64 * 1024
     }
 }

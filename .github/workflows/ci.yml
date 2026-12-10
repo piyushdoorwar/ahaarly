@@ -45,13 +45,17 @@ jobs:
       - uses: gradle/actions/wrapper-validation@v6
       - uses: gradle/actions/setup-gradle@v6
       - name: Build and run Android unit tests
-        run: ./gradlew --no-daemon --console=plain --max-workers=2 assembleDebug testDebugUnitTest
+        run: ./gradlew --no-daemon --console=plain --max-workers=2 assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest
+      - name: Check distribution manifests and identity
+        run: python3 scripts/test_distribution_manifests.py
       - name: Run Android lint
-        run: ./gradlew --no-daemon --console=plain --max-workers=1 lintDebug
+        run: ./gradlew --no-daemon --console=plain --max-workers=1 lintSiteDebug lintPlayDebug
       - uses: actions/upload-artifact@v7
         with:
           name: ahaarly-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/site/debug/app-site-debug.apk
+            app/build/outputs/apk/play/debug/app-play-debug.apk
           if-no-files-found: error
           retention-days: 14
   verify:
@@ -70,11 +74,18 @@ jobs:
         run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '24.22.0'
           cache: npm
-          cache-dependency-path: backend/tests/e2e/package-lock.json
+          cache-dependency-path: |
+            backend/tests/e2e/package-lock.json
+            telemetry/package-lock.json
       - name: Telemetry Worker unit tests
         run: npm --prefix telemetry test
+      - name: Package telemetry Worker without deploying
+        working-directory: telemetry
+        run: |
+          npm ci
+          npx --no-install cf deploy --dry-run
       - name: Install Playwright Chromium
         run: |
           npm --prefix backend/tests/e2e ci

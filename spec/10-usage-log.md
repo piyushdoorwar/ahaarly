@@ -27,7 +27,14 @@ Status: Approved (Built except UL-06..UL-08)
   written from memory, and records the date it was checked. A model missing from the
   table shows "cost not known" for its rows rather than a guess. The figure is labelled
   "Estimate. Anthropic's console shows what you are billed", with a link. No other
-  currency is shown. *(test)*
+  currency is shown. A meal is one distinct food-day/meal-type group of confirmed
+  food entries (including local/sync-failed entries); repeated snacks of the same type
+  on one day count as one group. The average divides all period spend by these groups,
+  including non-AI meals, not a per-request meal attribution. With unknown prices show
+  a known subtotal and no average. With zero meals show no average. Current list rates,
+  not historical invoices; five-minute cache writes, global standard Messages API.
+  Haiku 5.5's long-context tier uses the sum of uncached and cached input tokens.
+  *(test)*
 - UL-07 **Credit users see credits.** Calls made with credits (spec 24) show the credits
   each one used and the balance, never dollars (HA-04). A period with both kinds shows
   both, separately.

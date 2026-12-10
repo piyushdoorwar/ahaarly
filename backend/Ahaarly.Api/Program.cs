@@ -38,6 +38,9 @@ builder.Services.AddHttpClient(TelemetryReporter.HttpClientName, client =>
 }).RemoveAllLoggers();
 builder.Services.AddSingleton<GoogleTokenVerifier>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ReportRateLimit>();
+builder.Services.AddHostedService<ReportRetention>();
+builder.Services.AddHostedService<DeletionRetention>();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition =
         System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull);
@@ -110,7 +113,24 @@ app.MapGet("/api/health", async (CatalogDb database, HttpContext context, Cancel
         : Results.Json(new { status = "unavailable" }, statusCode: 503);
 });
 app.MapUserAuth();
+app.MapAiReports();
+app.MapAccountDeletion();
 app.MapProductLookup();
+
+// SU-08: never let a missing or failed versioned download become a cached response.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/downloads"))
+    {
+        context.Response.OnStarting(() =>
+        {
+            if (context.Response.StatusCode >= 400)
+                context.Response.Headers.CacheControl = "no-store";
+            return Task.CompletedTask;
+        });
+    }
+    await next(context);
+});
 
 var published = app.Configuration["ReleaseDirectory"];
 PhysicalFileProvider? releaseManifests = null;
@@ -125,6 +145,7 @@ if (!string.IsNullOrWhiteSpace(published) && Directory.Exists(published))
     if (Directory.Exists(downloads))
     {
         var contentTypes = new FileExtensionContentTypeProvider();
+        contentTypes.Mappings.Clear();
         contentTypes.Mappings[".apk"] = "application/vnd.android.package-archive";
         app.UseStaticFiles(new StaticFileOptions
         {
@@ -132,13 +153,21 @@ if (!string.IsNullOrWhiteSpace(published) && Directory.Exists(published))
             RequestPath = "/downloads",
             ContentTypeProvider = contentTypes,
             OnPrepareResponse = response =>
-                response.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable",
+            {
+                var headers = response.Context.Response.Headers;
+                headers.CacheControl = "public, max-age=31536000, immutable, no-transform";
+                headers.ContentDisposition = "attachment";
+            },
         });
     }
 }
 
-app.UseDefaultFiles();
-app.UseStaticFiles();
+// Only release storage may serve the download namespace.
+app.UseWhen(context => !context.Request.Path.StartsWithSegments("/downloads"), website =>
+{
+    website.UseDefaultFiles();
+    website.UseStaticFiles();
+});
 app.UseRouting();
 app.UseRateLimiter();
 if (releaseManifests is { } activeManifests)

@@ -13,7 +13,10 @@ class StopReplyTest {
         assertFalse(ChatAction().canStopReply)
         assertFalse(ChatAction(busy = true, sending = true).canStopReply)
         assertFalse(ChatAction(busy = true, turnId = "fixture").canStopReply)
-        assertTrue(ChatAction(busy = true, sending = true, turnId = "fixture").canStopReply)
+        val active = ChatAction(busy = true, sending = true, turnId = "fixture")
+        assertTrue(active.canStopReply)
+        assertFalse(active.stoppingReply().canStopReply)
+        assertEquals("", active.stoppingReply().stoppedPartial)
     }
 
     @Test fun `SR-02 partial text round trips as display metadata not a tool result`() {
@@ -22,7 +25,8 @@ class StopReplyTest {
         assertEquals(partial, row.stoppedText())
         assertNull(row.copy(type = "save_food").stoppedText())
         assertNull(row.copy(payload = "broken").stoppedText())
-        assertEquals(partial, UserStoppedReply(partial).partial)
+        val stopping = ChatAction(replyText = partial).stoppingReply()
+        assertEquals(partial, stopping.copy(replyText = "Late stream update").stoppedPartial)
         assertEquals("Stopped", ReplyFailure.message(ReplyFailure.STOPPED))
     }
 }
