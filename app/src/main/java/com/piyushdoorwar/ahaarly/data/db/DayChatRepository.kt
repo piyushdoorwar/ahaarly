@@ -40,6 +40,8 @@ import java.time.ZoneOffset
 import java.util.Base64
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import com.piyushdoorwar.ahaarly.core.chat.FinishedStep
@@ -103,10 +105,20 @@ class DayChatRepository(
     suspend fun discardUnanswered(chat: String, id: String) = withContext(Dispatchers.IO) {
         photos.keepRetainedPhotos {
             val message = dao.message(id)
-            if (message != null && dao.deleteUnanswered(chat, id) == 1) {
-                message.imagePaths().forEach { photos.file(it).delete() }
+            val removed = db.withTransaction {
+                if (message == null || dao.deleteUnanswered(chat, id) != 1) false
+                else { dao.clearStoppedReply(id); true }
             }
+            if (removed) message?.imagePaths()?.forEach { photos.file(it).delete() }
         }
+    }
+
+    /** SR-02: display only; never added to API content or a completed assistant turn. */
+    suspend fun stopTurn(id: String, partial: String) = db.withTransaction {
+        if (dao.message(id)?.awaiting_reply != true) return@withTransaction
+        dao.failReply(id, ReplyFailure.STOPPED)
+        dao.clearStoppedReply(id)
+        dao.insertAction(ChatActionRow("stopped:$id", id, STOPPED_REPLY, Json.encodeToString(partial), "shown"))
     }
 
     suspend fun complete(
@@ -117,6 +129,7 @@ class DayChatRepository(
         now: ZonedDateTime,
         onText: (String) -> Unit,
         onStatus: (String) -> Unit = {},
+        onCommitting: () -> Unit = {},
     ): String? {
         val messages = dao.messages(chat)
         val unresolved = messages.first { it.id == turnId && it.awaiting_reply }
@@ -220,9 +233,12 @@ class DayChatRepository(
         val blocks = reply.blocks.map { it.jsonObject }
         val replyText = if (action == null) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
         val visibleText = replyText.joinToString("\n\n").ifBlank { null }
+        currentCoroutineContext().ensureActive()
+        onCommitting()
         db.withTransaction {
             // FR-05: save the retried exchange after any newer completed replies.
             check(dao.deleteUnanswered(chat, turnId) == 1)
+            dao.clearStoppedReply(turnId)
             dao.insert(waiting.copy(awaiting_reply = false, reply_failure = null))
             hidden.forEach { dao.insert(it) }
             outcome.superseded?.let { dao.resolveProposal(it, PROPOSAL_SUPERSEDED) }
@@ -651,3 +667,7 @@ private data class TurnOutcome(
 /** Keep the original answer to any tool still awaiting its result (in particular a tapped choice). */
 internal fun ChatMessage.withToolResults(results: List<JsonObject>): ChatMessage =
     copy(api_content = RequestPlan.withToolResults(Json.decodeFromString(api_content), results).toString())
+
+internal const val STOPPED_REPLY = "stopped_reply"
+internal fun ChatActionRow.stoppedText(): String? = if (type == STOPPED_REPLY)
+    runCatching { Json.decodeFromString<String>(payload) }.getOrNull() else null

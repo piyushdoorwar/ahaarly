@@ -28,6 +28,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -161,15 +162,15 @@ class ClaudeService internal constructor(
                 .build()
             val client = connect(key)
             try {
-                client.beta().messages().withRawResponse().createStreaming(params).use { raw ->
+                runInterruptible { client.beta().messages().withRawResponse().createStreaming(params) }.use { raw ->
                     val accumulator = BetaMessageAccumulator.create()
                     var finished = false
                     var shownText = false
                     raw.parse().use { stream ->
                         val events = stream.stream().iterator()
-                        while (events.hasNext()) {
+                        while (runInterruptible { events.hasNext() }) {
                             coroutineContext.ensureActive()
-                            val event = events.next()
+                            val event = runInterruptible { events.next() }
                             accumulator.accumulate(event)
                             event.contentBlockStart().orElse(null)?.contentBlock()?.text()?.orElse(null)?.let {
                                 if (shownText) onText("\n\n")
