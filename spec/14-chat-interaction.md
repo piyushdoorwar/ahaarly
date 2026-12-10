@@ -25,7 +25,12 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   call, using the QE-04 example builder: a My Food I often log at this time of day with
   its usual amount ("2 roti"), a glass of water at my glass size, and "What did I eat
   yesterday?" when yesterday has entries. A new user without data gets fixed examples
-  ("250 ml water", "2 roti and dal for lunch", "Lunch 600 kcal"). *(test)*
+  ("250 ml water", "2 roti and dal for lunch", "Lunch 600 kcal"). Use the last
+  30 food days of confirmed local entries (including sync failures), match by saved
+  food ID, rank by frequency in the current local meal-time band and choose the most
+  frequent recorded amount/unit (latest breaks ties). Only suggest text that resolves
+  unambiguously to that saved food. Yesterday uses the current food day, not the
+  open chat's date. Water uses the configured glass volume. *(test)*
 - EC-02 Tapping a starter puts its text in the composer and focuses it; it never sends,
   so I can change the amount first. Starters hide once the chat has a message or the
   composer has text. Without a key, only starters the rules can read (QE-01) are shown.
