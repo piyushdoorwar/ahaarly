@@ -24,6 +24,23 @@ bash backend/tests/smoke.sh ahaarly:local --playwright
   with a legacy cache fixture. It then checks the running API and site in Chromium and
   verifies a `pg_dump` / `pg_restore` round-trip.
 
+## Authenticated API limits (PB-10)
+
+All authenticated phone endpoints share one fixed minute bucket per verified account,
+across sessions and IP addresses. The old lookup-only IP bucket is replaced. Sign-in
+retains its independent IP bucket. Environment settings (restart to apply):
+
+| Setting | Default | Purpose |
+|---|---:|---|
+| `RateLimits__AccountPerMinute` | 60 | All authenticated app requests |
+| `RateLimits__SignInPerMinute` | 20 | Google sign-in per IP |
+| `RateLimits__AiPerMinute` | 20 | Reserved for future hosted AI |
+
+Limits must be in 1–10000. Rejections return 429, `rate_limited`, `Retry-After` seconds
+and `Cache-Control: no-store`. The catalog's separate daily quota returns
+`daily_draft_limit`. The minute buckets are process-local, reset on restart;
+use shared enforcement before deploying multiple replicas.
+
 ## Catalog admin and MCP
 
 Open `/admin/catalog` and select **Add product**. A manual save publishes the product

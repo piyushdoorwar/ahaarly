@@ -41,25 +41,23 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ReportRateLimit>();
 builder.Services.AddHostedService<ReportRetention>();
 builder.Services.AddHostedService<DeletionRetention>();
+builder.Services.AddSingleton<AccountRateLimit>();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition =
         System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy("public-lookup", http =>
-        RateLimitPartition.GetFixedWindowLimiter(ClientPartitionKey(http),
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 60,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0,
-            }));
+    options.OnRejected = async (context, cancellation) =>
+    {
+        AccountRateLimit.SetRetryHeaders(context.HttpContext.Response, context.Lease);
+        await context.HttpContext.Response.WriteAsJsonAsync(new { error = "rate_limited" }, cancellation);
+    };
     options.AddPolicy("public-auth", http =>
         RateLimitPartition.GetFixedWindowLimiter("auth:" + ClientPartitionKey(http),
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 20,
+                PermitLimit = AccountRateLimit.ReadLimit(builder.Configuration, "SignInPerMinute", 20),
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
             }));

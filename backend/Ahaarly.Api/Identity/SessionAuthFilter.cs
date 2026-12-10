@@ -5,7 +5,7 @@ namespace Ahaarly.Api.Identity;
 
 internal sealed record AuthenticatedContext(UserAccount User, UserSession Session);
 
-internal sealed class SessionAuthFilter(CatalogDb database, TimeProvider time) : IEndpointFilter
+internal sealed class SessionAuthFilter(CatalogDb database, TimeProvider time, AccountRateLimit limits) : IEndpointFilter
 {
     internal static readonly TimeSpan SessionLifetime = TimeSpan.FromDays(90);
     private static readonly TimeSpan SlidingRefreshThreshold = TimeSpan.FromDays(60);
@@ -32,6 +32,11 @@ internal sealed class SessionAuthFilter(CatalogDb database, TimeProvider time) :
             http.Response.Headers.CacheControl = "no-store";
             return Results.Json(new { error = "account_disabled" }, statusCode: StatusCodes.Status403Forbidden);
         }
+
+        // PB-10: reject before activity writes or endpoint execution.
+        using var lease = limits.Acquire(session.UserId);
+        if (!lease.IsAcquired)
+            return AccountRateLimit.Rejected(http.Response, lease);
 
         var shouldExtend = session.ExpiresAt - now < SlidingRefreshThreshold;
         var shouldTouch = now - session.LastSeenAt >= ActivityTouchInterval;

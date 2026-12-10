@@ -115,7 +115,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 403 -> "This Google account is disabled for Ahaarly."
                 401 -> "Google account verification failed. Use a verified Google account and try again."
                 409 -> "The account status changed. Sign in again to check its current status."
-                429 -> "Too many sign-in attempts. Wait a minute and try again."
+                429 -> e.retryMessage()
                 BackendAuthClient.UPDATE_REQUIRED -> "Update required"
                 else -> "Ahaarly sign-in service is temporarily unavailable. Try again shortly."
             }

@@ -118,28 +118,7 @@ public sealed class ApiIntegrationTests
         Assert.Equal("Masala Chana", product.GetProperty("name").GetString());
         Assert.False(product.TryGetProperty("ingredients", out _), "SC-14 unknown values stay absent");
 
-        // PB-01: rate-limited clients receive 429 after 60 requests/min per client IP.
-        for (var i = 0; i < 60; i++)
-        {
-            using var req = new HttpRequestMessage(HttpMethod.Get, "/api/v1/catalog/products/1234567890128");
-            req.Headers.Add("CF-Connecting-IP", "198.51.100.10");
-            using var res = await client.SendAsync(req);
-            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        }
 
-        using (var throttledReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/catalog/products/1234567890128"))
-        {
-            throttledReq.Headers.Add("CF-Connecting-IP", "::ffff:198.51.100.10");
-            using var throttledRes = await client.SendAsync(throttledReq);
-            Assert.Equal(HttpStatusCode.TooManyRequests, throttledRes.StatusCode);
-        }
-
-        using (var otherIpReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/catalog/products/1234567890128"))
-        {
-            otherIpReq.Headers.Add("CF-Connecting-IP", "198.51.100.11");
-            using var otherIpRes = await client.SendAsync(otherIpReq);
-            Assert.Equal(HttpStatusCode.OK, otherIpRes.StatusCode);
-        }
     }
 
     [Fact]
