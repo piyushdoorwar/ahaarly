@@ -19,7 +19,10 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
   immediately and the Connect controls settle in place for disconnected sources.
 - Send `I drank a coke` to get a choice card, pick a size and select **Send**.
 - Send `Open the dashboard` or `Scan a barcode` to open that screen from chat.
-- In My Foods, use **Barcode** and **Scan barcode** to try the Ahaarly catalog match, label photo, or manual entry flow.
+- In My Foods, use **Barcode** and **Scan unknown barcode**. Choose **Photograph the
+  label**, capture the sample photo, and send it with the demo key. Review and save
+  the product to see the catalog sharing prompt. Choose **Save to My Foods only** to
+  keep the product local.
 - Switch **Connections** to **Offline** to try failed sign-in, chat, catalog, Drive, update, and sync flows. Switch back to **Working** to retry.
 - In **Offline** mode, scan the unknown barcode. **Enter manually** keeps its number in the editor. For a saved food, **Re-check catalog** keeps its existing values available for manual editing.
 - From **Settings > Backup > Export or import > Import backup**, choose **Use sample backup** to see which local entries would be removed. **Cancel** returns without restoring. If you restore with nutrition access enabled, the demo's saved nutrition records are visible under **In Health Connect only** in Food log.

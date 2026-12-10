@@ -71,6 +71,10 @@ class BackendAuthClient(
         request("POST", "/api/v1/catalog/local-match", sessionToken, null)
     }
 
+    internal suspend fun submitCatalogDraft(draft: String, sessionToken: String) = withContext(Dispatchers.IO) {
+        request("POST", "/api/v1/catalog/drafts", sessionToken, draft)
+    }
+
     suspend fun logout(sessionToken: String) = withContext(Dispatchers.IO) {
         request(
             method = "POST",

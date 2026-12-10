@@ -27,7 +27,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.ZoomSuggestionOptions
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
+import com.piyushdoorwar.ahaarly.data.catalog.catalogCode
 import com.piyushdoorwar.ahaarly.ui.components.CameraCaptureSheet
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
@@ -84,11 +84,7 @@ private fun BarcodeAnalysis(controller: LifecycleCameraController, onResult: (St
                             proxy.close()
                             if (!active || finished) return@addOnCompleteListener
                             if (task.isSuccessful) {
-                                task.result.firstNotNullOfOrNull { barcode ->
-                                    val raw = barcode.rawValue.orEmpty()
-                                    if (barcode.format == Barcode.FORMAT_ITF && raw.length != 14) null
-                                    else canonicalBarcode(raw)
-                                }?.let { code ->
+                                task.result.firstNotNullOfOrNull(::catalogCode)?.let { code ->
                                     finished = true
                                     latestResult(code)
                                 }

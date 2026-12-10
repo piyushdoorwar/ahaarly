@@ -145,6 +145,18 @@ internal fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Column(Modifier.weight(1f)) {
+                            Text("Share new products with Ahaarly", style = MaterialTheme.typography.labelLarge)
+                            Text("Send product details you confirm from a label for catalog review.",
+                                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                        }
+                        Switch(checked = value.shareCatalogProducts, onCheckedChange = vm::setShareCatalogProducts)
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
                             Text("Diagnostics and usage", style = MaterialTheme.typography.labelLarge)
                             Text(
                                 "Send anonymous feature usage counts and crash reports to Ahaarly. Never includes food logs, chats, photos, or API keys.",

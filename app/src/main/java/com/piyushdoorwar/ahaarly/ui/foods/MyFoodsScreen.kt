@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.choiceState
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
@@ -225,11 +226,24 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
     var review by remember(session.id) { mutableStateOf(false) }
     var discard by remember(session.id) { mutableStateOf(false) }
     var saving by remember(session.id) { mutableStateOf(false) }
+    var sharing by remember(session.id) { mutableStateOf<Pair<MyFood, CatalogDraftReview>?>(null) }
+    var reviewedFood by remember(session.id) { mutableStateOf<MyFood?>(null) }
+
+    fun saveFood(food: MyFood, draft: CatalogDraftSubmission? = null) {
+        sharing = null
+        vm.store(food, session.foodId, { vm.end(); onBack() }, {
+            saving = false
+            review = false
+            vm.showError("Couldn't save the food.")
+        }, sourceAction = session.loggedSeed?.actionId, catalogDraft = draft)
+    }
+
     var viewing by remember(session.id) { mutableStateOf<Pair<List<java.io.File>, Int>?>(null) }
     val list = rememberLazyListState()
     val hasStatus = session.action.sending || session.action.error != null
     val turns = session.turns.filter { !it.hidden || it.unanswered && session.action.turnId != it.id }
-    val count = turns.size + (if (session.hasProposal) 1 else 0) + (if (hasStatus) 1 else 0)
+    val showLabelGuidance = session.catalogBarcode != null && session.catalogLabelPhoto == null
+    val count = turns.size + listOf(session.hasProposal, hasStatus, showLabelGuidance).count { it }
     val follow = !list.canScrollForward
 
     fun close() {
@@ -285,6 +299,10 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
                     }
                 }
             }
+            if (showLabelGuidance) item {
+                Text("Photograph the back of the pack so the nutrition table and barcode are visible.",
+                    color = colors.muted)
+            }
             if (session.hasProposal) item {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(session.food.label.ifBlank { "New food" }, style = MaterialTheme.typography.titleLarge)
@@ -309,16 +327,53 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
             focusRequester = composerFocus)
     }
     viewing?.let { (files, start) -> PhotoViewer(files, start) { viewing = null } }
-    if (review) MyFoodEditor(session.food, onDismiss = { if (!saving) review = false }, onSave = { food ->
+    if (review && sharing == null) MyFoodEditor(reviewedFood ?: session.food, onDismiss = {
+        if (!saving) {
+            review = false
+            reviewedFood = null
+        }
+    }, onSave = { food ->
         if (!saving) {
             saving = true
-            vm.store(food, session.foodId, { vm.end(); onBack() }, {
-                saving = false
-                review = false
-                vm.showError("Couldn't save the food.")
-            }, sourceAction = session.loggedSeed?.actionId)
+            reviewedFood = food
+            vm.reviewCatalogSubmission(food) { draft ->
+                if (draft == null) saveFood(food) else sharing = food to draft
+            }
         }
     }, saved = saved, loggedSeed = session.loggedSeed)
+    sharing?.let { (food, result) ->
+        fun returnToReview() { sharing = null; saving = false }
+        AlertDialog(
+            onDismissRequest = ::returnToReview,
+            title = { Text(if (result is CatalogDraftReview.Ready) "Share this product for review?" else "Check the label before sharing") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    when (result) {
+                        is CatalogDraftReview.Ready -> {
+                            Text("Share if the product details and nutrition values match the photographed label.")
+                            if (result.firstShare) Text(
+                                "Ahaarly receives product details only. Your photo and food log stay out of the catalog. " +
+                                    "An operator reviews the draft before it appears in scans. You can turn this off in Settings.",
+                            )
+                        }
+                        is CatalogDraftReview.Blocked -> Text(result.message)
+                    }
+                }
+            },
+            confirmButton = {
+                if (result is CatalogDraftReview.Ready) TextButton(onClick = { saveFood(food, result.draft) }) {
+                    Text("Save and share")
+                } else if (result is CatalogDraftReview.Blocked && result.retake) TextButton(onClick = {
+                    returnToReview()
+                    review = false
+                    reviewedFood = null
+                    vm.retakeLabelPhoto()
+                }) { Text("Retake photo") }
+                else TextButton(onClick = ::returnToReview) { Text("Edit details") }
+            },
+            dismissButton = { TextButton(onClick = { saveFood(food) }) { Text("Save to My Foods only") } },
+        )
+    }
     if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text("Discard this draft?") },
         text = { Text("This clears the temporary conversation and its photos.") },
         confirmButton = { TextButton(onClick = { vm.end(); onBack() }) { Text("Discard", color = colors.danger) } },

@@ -14,6 +14,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
+import com.piyushdoorwar.ahaarly.core.barcode.LabelBarcodeMatch
+import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker
+import com.piyushdoorwar.ahaarly.data.catalog.labelPhotoBarcodes
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.claude.claudeError
 import com.piyushdoorwar.ahaarly.claude.claudeFailure
@@ -90,7 +94,14 @@ data class FoodSession(
     val action: ChatAction = ChatAction(),
     val loggedSeed: LoggedFoodSeed? = null,
     val rejectedScaledDraft: MyFood? = null,
+    val catalogBarcode: String? = null,
+    val catalogLabelPhoto: String? = null,
 )
+
+internal sealed interface CatalogDraftReview {
+    data class Ready(val draft: CatalogDraftSubmission, val firstShare: Boolean) : CatalogDraftReview
+    data class Blocked(val message: String, val retake: Boolean = true) : CatalogDraftReview
+}
 
 private const val SESSION_PHOTOS = 6
 
@@ -122,6 +133,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         _session.value = FoodSession(
             id = saved.id, foodId = saved.foodId, food = saved.food, hasProposal = saved.hasProposal,
             loggedSeed = saved.loggedSeed, rejectedScaledDraft = saved.rejectedScaledDraft,
+            catalogBarcode = saved.catalogBarcode, catalogLabelPhoto = saved.catalogLabelPhoto,
             draft = ChatDraft(saved.draftText, saved.draftPhotos.map(photos::draftPhoto).filter(File::isFile)),
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
@@ -149,6 +161,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             },
             food = session.food, hasProposal = session.hasProposal,
             loggedSeed = session.loggedSeed, rejectedScaledDraft = session.rejectedScaledDraft,
+            catalogBarcode = session.catalogBarcode, catalogLabelPhoto = session.catalogLabelPhoto,
         )
         viewModelScope.launch(sessionWrites) {
             try {
@@ -164,6 +177,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         _session.value = FoodSession(
             foodId = food?.id, food = seed ?: food?.food ?: MyFood(),
             hasProposal = food != null || seed != null, labelPhotoRequested = labelPhoto,
+            catalogBarcode = seed?.barcode?.takeIf { labelPhoto },
         )
     }
 
@@ -211,6 +225,42 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun clearLabelPhotoRequest() = update { it.copy(labelPhotoRequested = false) }
 
+    fun retakeLabelPhoto() = update { it.copy(labelPhotoRequested = true, catalogLabelPhoto = null) }
+
+    internal fun reviewCatalogSubmission(food: MyFood, onReady: (CatalogDraftReview?) -> Unit) {
+        val snapshot = _session.value
+        viewModelScope.launch {
+            val barcode = snapshot.catalogBarcode
+            val photo = snapshot.catalogLabelPhoto?.let(container.photos::draftPhoto)
+            val version = container.versionName
+            if (barcode == null || photo == null || version == null) {
+                onReady(null)
+                return@launch
+            }
+            val review = try {
+                val seen = labelPhotoBarcodes(getApplication(), photo)
+                val match = LabelBarcodeMatch.check(barcode, seen)
+                val settings = container.settings.values.first()
+                when {
+                    match == LabelBarcodeMatch.MISMATCH -> CatalogDraftReview.Blocked(
+                        "The label photo shows a different barcode. Retake the photo or scan the pack again before sharing.",
+                    )
+                    !settings.shareCatalogProducts || settings.account == null -> null
+                    else -> CatalogDraftSubmission.fromLabel(food, barcode, match, version)?.let {
+                        CatalogDraftReview.Ready(it, firstShare = !settings.catalogSharingNoticeSeen)
+                    } ?: CatalogDraftReview.Blocked(
+                        "Check the label values and enter a weight or volume to share this product.", retake = false,
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                CatalogDraftReview.Blocked("The barcode in the label photo couldn't be checked. Retake the photo to share it.")
+            }
+            if (_session.value.id == snapshot.id) onReady(review)
+        }
+    }
+
     fun end() {
         job?.cancel()
         val previous = _session.value
@@ -222,7 +272,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     // MF-Q11: leaving the screen or the app keeps the session; only Save or Discard ends it.
     override fun onCleared() { job?.cancel() }
 
-    fun store(food: MyFood, id: String?, onSaved: () -> Unit, onError: () -> Unit, sourceAction: String? = null) {
+    internal fun store(
+        food: MyFood, id: String?, onSaved: () -> Unit, onError: () -> Unit, sourceAction: String? = null,
+        catalogDraft: CatalogDraftSubmission? = null,
+    ) {
         val hadAiTurns = _session.value.turns.isNotEmpty()
         viewModelScope.launch {
             try {
@@ -240,12 +293,28 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     else -> "manual_edit"
                 }
                 container.telemetry.recordFeature("my_food_saved", "my_foods", detail = mode)
+                if (catalogDraft != null) queueCatalogDraft(catalogDraft)
                 onSaved()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 onError()
             }
+        }
+    }
+
+    private suspend fun queueCatalogDraft(draft: CatalogDraftSubmission) {
+        try {
+            val settings = container.settings.values.first()
+            val owner = settings.account?.id
+            if (settings.shareCatalogProducts && owner != null) {
+                CatalogDraftWorker.enqueue(getApplication(), owner, draft)
+                if (!settings.catalogSharingNoticeSeen) container.settings.markCatalogSharingNoticeSeen()
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(getApplication(), "Food saved. Sharing couldn't be queued.", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -364,6 +433,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val input = retry?.blocks ?: JsonArray(RequestPlan.textBlocks(
                 before.loggedSeed?.prompt(includeSource = false).orEmpty(),
                 if (before.hasProposal) "Current editable draft:\n${Json.encodeToString(before.food.copy(barcode = null))}" else "",
+                if (before.catalogBarcode != null) {
+                    "Use only values legible on the photographed product label. " +
+                        "Prefer nutrition per 100 g or 100 ml. Ask for missing label values instead of estimating them."
+                } else "",
                 original.text.trim(),
             ))
             val requestBlocks = RequestPlan.withToolResults(input, prefix)
@@ -458,6 +531,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val proposed = parsed.getOrThrow()
                 update { state -> state.copy(
                     food = proposed?.copy(barcode = state.food.barcode) ?: state.food, hasProposal = state.hasProposal || proposed != null,
+                    catalogLabelPhoto = if (proposed != null && state.catalogBarcode != null && turn.photos.isNotEmpty()) {
+                        turn.photos.singleOrNull()?.name
+                    } else state.catalogLabelPhoto,
                     rejectedScaledDraft = if (proposed == null) state.rejectedScaledDraft else null,
                     turns = state.turns.filterNot { it.id == turn.id } +
                         turn.copy(unanswered = false, replyFailure = null, failureDetail = null) + requested.drop(completed.size + 1) +

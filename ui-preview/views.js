@@ -376,6 +376,7 @@ const Ahaarly = (() => {
     ["On your phone", "Your chats, photos, food and drink entries, and saved foods are stored privately on your phone."],
     ["Google sign-in", "The app stores your verified Google sign-in details. This installation’s food log is tied to the first verified account."],
     ["Barcode lookups", "Ahaarly checks the catalog when it needs to identify a barcode."],
+    ["Catalog contributions", "You can share confirmed product details for review. The submission excludes your photo and food log."],
     ["Google Drive backup", "If connected, Drive stores your Ahaarly backups. Backup files exclude API keys, sign-in tokens and Health Connect records."],
     ["Sent to Anthropic", "The Android app uses your own key to send text, photos and relevant context to Claude for estimates."],
     ["Dictation", "Android turns speech into text. Ahaarly saves the text you send as a message."],
@@ -504,6 +505,8 @@ const Ahaarly = (() => {
         return screen(ui.data.id ? "Update food" : "Add food", [
           ui.foodMessages.length ? ui.foodMessages.map((m, i) => chatTurn(m, i, ui.foodMessages[i - 1]?.date, s, busy, true, ui.busy?.message))
             : t("Share a label, food photo, or nutrition details.", "bodyMedium", "muted"),
+          ui.data.catalogBarcode && !ui.data.catalogPhotoReady &&
+            t("Photograph the back of the pack so the nutrition table and barcode are visible.", "bodyMedium", "muted"),
           ui.draft && col(t(ui.draft.name || "New food", "large"), facts(ui.draft), foodChanges(s.foods, ui.draft),
             button("Review draft", busy ? null : open("foodEditor", { draft: true }), "primary", true)),
           chatStatus(busy, ui.error)
@@ -514,7 +517,9 @@ const Ahaarly = (() => {
         link("AI setup", "API key", go("ai")), link("Health Connect", "Permissions, sync, and sharing", go("health")),
         link("Backup", "Google Drive and backup file", go("backup")), link("Usage", "", go("usage")), link("Privacy Policy", "", go("privacy")),
         section("Photos", node("settingSelect", { label: "Keep photos", key: "retention", value: sx.retention, options: choices.retention[1] })),
-        section("Privacy", toggle("Diagnostics and usage", sx.diagnosticsEnabled ?? true, ["toggle", "diagnosticsEnabled"],
+        section("Privacy", toggle("Share new products with Ahaarly", sx.shareCatalogProducts ?? true, ["toggle", "shareCatalogProducts"],
+          "Send product details you confirm from a label for catalog review."),
+          toggle("Diagnostics and usage", sx.diagnosticsEnabled ?? true, ["toggle", "diagnosticsEnabled"],
           "Send anonymous feature usage counts and crash reports to Ahaarly. Never includes food logs, chats, photos, or API keys.")),
         section("About",
           node("version", {
@@ -844,6 +849,12 @@ const Ahaarly = (() => {
           button(draft.more ? "Show fewer fields" : "More nutrients", ["formToggle", "more"], "text"), actionFooter("Save", ["saveFood"])
         ], "sheet");
       }
+      case "shareCatalogProduct": return modal("Share this product for review?", [
+        t("Share if the product details and nutrition values match the photographed label.", "bodyMedium"),
+        !s.settings.catalogSharingNoticeSeen && t("Ahaarly receives product details only. Your photo and food log stay out of the catalog. An operator reviews the draft before it appears in scans. You can turn this off in Settings.", "bodyMedium"),
+        row("end", button("Save to My Foods only", ["saveCatalogProduct", false], "text"),
+          button("Save and share", ["saveCatalogProduct", true]))
+      ]);
       case "deleteSaved": return confirm("Delete saved food?", "Past food log entries keep their saved values.", "Delete", ["deleteSaved", data.id], "danger");
       case "finishExistingFood": return modal("You have an unfinished food draft", [
         button("Resume draft", ["resumeFoodChat"], "text"), cancel()

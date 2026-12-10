@@ -545,7 +545,8 @@ function persist() {
     if (ui.page === "foodChat") {
       const { foodMessages: messages, draft, composer, photos, sourceFood } = ui;
       state.foodSession = messages.length || draft || composer || photos.length
-        ? { id: ui.data.id, messages, draft, composer, photos, sourceFood, sourceAction: ui.data.sourceAction } : null;
+        ? { id: ui.data.id, messages, draft, composer, photos, sourceFood, sourceAction: ui.data.sourceAction,
+          catalogBarcode: ui.data.catalogBarcode, catalogPhotoReady: ui.data.catalogPhotoReady } : null;
     }
     localStorage.setItem(storageKey, JSON.stringify(state));
     ui.storageWarning = false;
@@ -703,7 +704,10 @@ function replyFood(message) {
       addUsage("My Foods", Boolean(message.photos.length));
       return;
     }
-    const previous = ui.draft || (message.photos.length || /oats/i.test(text) ? V.product : {});
+    const labelPhoto = ui.data.catalogBarcode && message.photos.length;
+    if (labelPhoto) ui.data.catalogPhotoReady = true;
+    const previous = labelPhoto ? { ...V.product, code: ui.data.catalogBarcode }
+      : ui.draft || (message.photos.length || /oats/i.test(text) ? V.product : {});
     const name = text.match(/^(?:add|save|create)\s+([^,.:]+)/i)?.[1];
     ui.draft = { ...previous, id: ui.data.id || previous.id, name: name || previous.name || text.split(/[,.]/)[0].slice(0, 72) };
     const portion = /(\d+(?:\.\d+)?)\s*(g|grams?|ml|serving|bowl|piece)\b/i;
@@ -1270,8 +1274,10 @@ function dispatch(action) {
       const saved = data.recheck && state.foods.find(food => food.id === data.savedId);
       const f = data.food || saved || { id: data.savedId, name: "", brand: "", amount: "", unit: "", code };
       if (a) {
-        if (data.origin !== "day") beginFoodDraft(f.id, f);
-        else close(true);
+        if (data.origin !== "day") {
+          beginFoodDraft(f.id, f);
+          ui.data.catalogBarcode = code;
+        } else close(true);
         open("pickPhoto", { target: "composer", mode: "camera" });
       } else {
         close(true);
@@ -1293,6 +1299,8 @@ function dispatch(action) {
       if (!saved) break;
       beginFoodDraft(saved.id, saved.draft);
       ui.data.sourceAction = saved.sourceAction;
+      ui.data.catalogBarcode = saved.catalogBarcode;
+      ui.data.catalogPhotoReady = saved.catalogPhotoReady;
       Object.assign(ui, { foodMessages: saved.messages, composer: saved.composer, photos: saved.photos, sourceFood: saved.sourceFood });
       break;
     }
@@ -1321,6 +1329,10 @@ function dispatch(action) {
       }
       if (data.fromLog) delete f.id;
       if (data.origin === "day") { close(true); open("packaged", { food: f, origin: "day", date: data.date }); break; }
+      if (data.draft && ui.data.catalogPhotoReady && state.settings.shareCatalogProducts !== false) {
+        open("shareCatalogProduct", { food: f }, true);
+        break;
+      }
       saveProduct(f);
       if (data.draft && ui.data.sourceAction) {
         const { actionIndex, suggestionIndex, itemId } = ui.data.sourceAction;
@@ -1336,6 +1348,14 @@ function dispatch(action) {
       close(true);
       if (data.draft && ui.page === "foodChat") leaveFoodDraft();
       notify("Saved to My Foods"); break;
+    }
+    case "saveCatalogProduct": {
+      saveProduct(data.food);
+      if (a) state.settings.catalogSharingNoticeSeen = true;
+      close(true);
+      leaveFoodDraft();
+      notify(a ? "Saved to My Foods. Product queued for review." : "Saved to My Foods");
+      break;
     }
     case "deleteSaved": state.foods = state.foods.filter(f => f.id !== a); back(true); notify("Saved food removed"); break;
     case "leaveFoodChat": if (!ui.busy) leaveFoodDraft(); break;
@@ -1360,7 +1380,7 @@ function dispatch(action) {
       break;
     case "removeKey": state.settings.key = false; close(); notify("Key removed"); break;
     case "toggle":
-      if (a === "diagnosticsEnabled") state.settings[a] = !(state.settings[a] ?? true);
+      if (a === "diagnosticsEnabled" || a === "shareCatalogProducts") state.settings[a] = !(state.settings[a] ?? true);
       else if (a !== "updates" && !state.settings[a]) open("permission", { key: a });
       else state.settings[a] = !state.settings[a];
       break;
