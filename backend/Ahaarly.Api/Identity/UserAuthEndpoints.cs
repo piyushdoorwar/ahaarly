@@ -35,8 +35,39 @@ internal static class UserAuthEndpoints
                     statusCode: StatusCodes.Status401Unauthorized);
 
             var now = TruncateToMicroseconds(time.GetUtcNow());
+            await using var transaction = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellation);
+            var subjectHash = AccountDeletionEndpoints.HashSubject(identity.Sub);
+            var deletion = await database.Deletions.SingleOrDefaultAsync(row => row.SubjectHash == subjectHash, cancellation);
+            if (deletion?.DeletedAt is { } deletedAt && deletedAt <= now.AddDays(-90))
+            {
+                database.Deletions.Remove(deletion);
+                deletion = null;
+            }
             var user = await database.Users
                 .FirstOrDefaultAsync(entry => entry.GoogleSub == identity.Sub, cancellation);
+
+            if (deletion is { DeletedAt: null })
+            {
+                if (user is null || deletion.UserId != user.Id)
+                    return Results.Conflict(new { error = "deletion_state_conflict" });
+                if (!request.CancelDeletion || request.DeletionReference != deletion.Id)
+                    return AccountDeletionEndpoints.Pending(deletion);
+                user.DisabledAt = null;
+                database.Deletions.Remove(deletion);
+            }
+            else if (deletion?.DeletedAt is { } completed)
+            {
+                if (!request.StartNew || request.DeletionReference != deletion.Id)
+                    return Results.Json(new { error = "account_deleted", reference = deletion.Id,
+                        deletedAt = completed }, statusCode: 409);
+                if (user is not null)
+                    return Results.Conflict(new { error = "deletion_state_conflict" });
+                database.Deletions.Remove(deletion);
+            }
+            else if (request.CancelDeletion || request.StartNew)
+            {
+                return Results.Conflict(new { error = "deletion_state_changed" });
+            }
 
             var isNewUser = false;
             if (user is null)
@@ -77,6 +108,7 @@ internal static class UserAuthEndpoints
                 ExpiresAt = expiresAt,
             });
             await database.SaveChangesAsync(cancellation);
+            await transaction.CommitAsync(cancellation);
 
             return Results.Ok(new GoogleSignInResponse(
                 rawToken,
