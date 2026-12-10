@@ -76,17 +76,21 @@ before it is built in Compose.
 - LK-05 **The chat menu reads like the site's sidebar.** Its contents (spec 14) and footer
   (PR-02 to PR-04) stay; their look changes:
   - **Top.** The Ahaarly mark in a 36dp tile and "Ahaarly" in `titleMedium` `ink` form
-    a plain heading without an enclosing border or action.
+    a plain heading without an enclosing border or action. Its label lines up with
+    the controls and chat names below it.
+  - **Controls.** Leave 8dp after the heading and 6dp between Dashboard, Search chats
+    and New chat. Align the three labels and the leading icons on shared columns.
   - **Dashboard** is a navigation row: 48dp high, 12dp radius, the icon and
     `bodyLarge` label in `ink`. Pressed, the row takes a `primaryTint` fill with
     `accent` text and icon.
   - **Search chats** is the inline search field (MN-02) below Dashboard, with its icon
     and placeholder inside the field.
-  - **New chat** is a full-width primary button below Search chats and above the
-    conversation list.
-  - **Chats.** A small `labelMedium` `muted` section label "Chats" above the conversation
-    list. The open chat's row is filled `primary` with `onPrimary` medium text and its
-    calendar or chat icon in `primaryTint`; other rows look like the navigation rows.
+  - **New chat** is a full-width outlined button below Search chats, with the icon and
+    label aligned to Dashboard. Use the secondary button styling in DESIGN.md.
+  - **Chats.** Leave 16dp before the small `labelMedium` `muted` section label "Chats".
+    Chat names keep the same start edge in every row. The open chat's `primary` fill
+    spans the full row, including the space reserved for its options button. Its text
+    uses `onPrimary` at medium weight and its calendar or chat icon uses `primaryTint`.
   - **Footer.** Unchanged (profile and gear). When hosted AI credits (spec 24) are built, a
     meter (LK-11) of this month's credits sits above it, with "N% of this month's credits
     used" in `labelMedium` `muted`. With my own key there is no meter.
@@ -148,7 +152,10 @@ before it is built in Compose.
   targets stay at least 48dp. Focus is always visible on cards and rows (a 2dp `accent`
   outline) for keyboard and switch access. Header icon buttons on the green band keep
   their `onBand` glyphs on hover, press, and focus. The interaction layer is a translucent
-  tint of `onBand` over the band itself, and the focus outline uses `onBand`.
+  tint of `onBand` over the band itself, and the focus outline uses `onBand`. Tooltips
+  appear fully outside the clipped band on hover or keyboard focus. Keep them within
+  the visible screen and dismiss them on Escape, when the trigger loses hover and
+  focus, or when a different screen or sheet opens.
 
 ## Not taken from the website
 
@@ -163,9 +170,11 @@ before it is built in Compose.
   the band, with the title and description beside Back and any actions. Check at larger font
   sizes that the text can wrap and the actions still have 48dp targets. Scrolling hides the
   band and pins a plain top bar. The chat screen and detail pages have no band.
-- Open the chat menu and check the plain logo and name, the green fill on the open
-  chat's row, and the press tint on another row. Type a full date or message text into
-  **Search chats** and check that the existing list shows the matching results.
+- Hover over the Food log plus and reach it with the keyboard. The whole "Add food"
+  tooltip is readable beyond the band in both themes.
+- Open the chat menu and check the label alignment from the brand through the controls
+  and chat rows. The open chat's green fill reaches the trailing edge. Type a full date
+  or message text into **Search chats** and check that the existing list shows the matches.
 - Open an empty daily chat: starters are cards, and the estimates line shows under the
   composer until the first message is sent.
 - Get a proposal that needed two lookups: the finished-steps line sums them up and expands
