@@ -25,6 +25,7 @@ import com.piyushdoorwar.ahaarly.data.backup.BackupPreferences
 import com.piyushdoorwar.ahaarly.data.backup.BackupProfile
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -67,6 +68,7 @@ class SettingsStore(private val context: Context) {
     private val dashboardSources = stringSetPreferencesKey("dashboard_sources")
     private val hydrationSync = booleanPreferencesKey("hydration_sync")
     private val localOwner = stringPreferencesKey("verified_local_owner")
+    private val localSubjectHash = stringPreferencesKey("verified_local_subject_hash")
     private val signedInAccount = stringPreferencesKey("signed_in_account")
     private val accountCheckedAt = longPreferencesKey("signed_in_checked_at")
     private val profileSyncVersion = stringPreferencesKey("pending_profile_sync")
@@ -181,9 +183,19 @@ class SettingsStore(private val context: Context) {
         it[shared] = if (on) current + kind.key else current - kind.key
     }
 
-    suspend fun claimLocalLibrary(verifiedId: String): Boolean = context.settingsStore.edit { prefs ->
-        if (AuthPolicy.canUseLocalLibrary(prefs[localOwner], verifiedId)) prefs[localOwner] = verifiedId
-    }[localOwner] == verifiedId
+    suspend fun claimLocalLibrary(verifiedId: String, subjectHash: String? = null, rebind: Boolean = false): Boolean =
+        context.settingsStore.edit { prefs ->
+            if (AuthPolicy.canUseLocalLibrary(prefs[localOwner], verifiedId) ||
+                rebind && AuthPolicy.canRebindLocalLibrary(prefs[localOwner], verifiedId, prefs[localSubjectHash], subjectHash)) {
+                prefs[localOwner] = verifiedId
+                if (subjectHash != null) prefs[localSubjectHash] = subjectHash
+            }
+        }[localOwner] == verifiedId
+
+    suspend fun canRebindLocalLibrary(verifiedId: String, subjectHash: String?): Boolean =
+        context.settingsStore.data.map { prefs ->
+            AuthPolicy.canRebindLocalLibrary(prefs[localOwner], verifiedId, prefs[localSubjectHash], subjectHash)
+        }.first()
 
     suspend fun saveAccount(account: SignedInAccount, checkedAtEpochMs: Long, syncedProfile: String? = null) =
         context.settingsStore.edit {

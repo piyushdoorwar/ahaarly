@@ -1,0 +1,58 @@
+"use strict";
+const status = document.getElementById("status");
+const confirmation = document.getElementById("confirmation");
+const submit = document.getElementById("submit");
+const cancel = document.getElementById("cancel");
+let credential = null;
+
+function initialize() {
+  if (!window.google?.accounts?.id) {
+    status.textContent = "Google sign-in is unavailable. Reload this page to retry.";
+    return;
+  }
+  google.accounts.id.initialize({
+    client_id: "362336860135-t916ki1gq06j0uqjff09rs9fj1gvlcp0.apps.googleusercontent.com",
+    callback: (response) => {
+      if (submit.disabled) return;
+      credential = response.credential;
+      confirmation.hidden = !credential;
+      status.textContent = credential ? "Google account verified. Confirm your request below." : "Google sign-in failed.";
+    },
+  });
+  google.accounts.id.renderButton(document.getElementById("google-button"), { theme: "outline", size: "large" });
+  status.textContent = "Sign in with Google to continue.";
+}
+cancel.addEventListener("click", () => {
+  credential = null;
+  confirmation.hidden = true;
+  status.textContent = "Request cancelled. Nothing was submitted.";
+});
+submit.addEventListener("click", async () => {
+  if (!credential || submit.disabled) return;
+  submit.disabled = true;
+  cancel.disabled = true;
+  const idToken = credential;
+  credential = null;
+  try {
+    const response = await fetch("/api/v1/account/deletion-request", {
+      method: "POST", credentials: "omit", cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken }),
+    });
+    const result = await response.json();
+    if (response.ok && result.reference) {
+      status.textContent = "Your account deletion is under review. Reference: " + result.reference;
+    } else if (response.status === 404) {
+      status.textContent = "There is no Ahaarly account for this Google account.";
+    } else {
+      status.textContent = "Couldn't submit the request. Sign in again to retry.";
+    }
+  } catch {
+    status.textContent = "Couldn't reach Ahaarly. Sign in again to retry.";
+  } finally {
+    confirmation.hidden = true;
+    submit.disabled = false;
+    cancel.disabled = false;
+  }
+});
+window.addEventListener("load", initialize, { once: true });

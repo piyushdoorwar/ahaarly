@@ -11,6 +11,14 @@ import org.junit.Test
 class AuthCoreTest {
 
     // GA-05
+    @Test fun `GA-L8 rebind requires the same verified Google subject and a different account ID`() {
+        val same = "a".repeat(64)
+        assertTrue(AuthPolicy.canRebindLocalLibrary("old", "new", same, same))
+        assertFalse(AuthPolicy.canRebindLocalLibrary("old", "new", same, "b".repeat(64)))
+        assertFalse(AuthPolicy.canRebindLocalLibrary("old", "new", null, same))
+        assertFalse(AuthPolicy.canRebindLocalLibrary("old", "old", same, same))
+    }
+
     @Test fun `GA-08 the local library belongs to the first verified account`() {
         assertTrue(AuthPolicy.canUseLocalLibrary(null, "first-account"))
         assertTrue(AuthPolicy.canUseLocalLibrary("first-account", "first-account"))

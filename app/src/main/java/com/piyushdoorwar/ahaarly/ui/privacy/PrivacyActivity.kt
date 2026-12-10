@@ -32,6 +32,8 @@ class PrivacyActivity : ComponentActivity() {
             AhaarlyTheme {
                 PrivacyScreen(onOpenSite = {
                     startActivity(Intent(Intent.ACTION_VIEW, PRIVACY_URL.toUri()))
+                }, onOpenDeletion = {
+                    startActivity(Intent(Intent.ACTION_VIEW, "https://ahaarly.piyushdoorwar.com/delete-account".toUri()))
                 })
             }
         }
@@ -43,7 +45,7 @@ class PrivacyActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PrivacyScreen(onOpenSite: () -> Unit) {
+private fun PrivacyScreen(onOpenSite: () -> Unit, onOpenDeletion: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     Column(
         Modifier
@@ -71,6 +73,7 @@ private fun PrivacyScreen(onOpenSite: () -> Unit) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
             Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.body)
         }
+        TextButton(onClick = onOpenDeletion) { Text("Request account deletion", color = colors.accent) }
         TextButton(onClick = onOpenSite) { Text("Full privacy policy", color = colors.accent) }
     }
 }

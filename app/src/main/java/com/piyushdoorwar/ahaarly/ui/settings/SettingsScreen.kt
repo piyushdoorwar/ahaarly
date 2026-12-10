@@ -81,6 +81,7 @@ import java.util.Locale
 internal fun SettingsScreen(
     vm: SettingsViewModel, updates: UpdateViewModel,
     account: SignedInAccount, signingOut: Boolean, onSignOut: () -> Unit,
+    onRequestDeletion: () -> Unit, deletionError: String?,
     onBack: () -> Unit,
     onAiSetup: () -> Unit, onHealthConnect: () -> Unit, onBackup: () -> Unit,
     onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
@@ -88,6 +89,7 @@ internal fun SettingsScreen(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+    var confirmDeletion by rememberSaveable { mutableStateOf(false) }
     val columns = if (LocalConfiguration.current.screenWidthDp >= 600) 2 else 1
     SettingsPage("Settings", onBack, band = "Manage your app and connections") {
         item {
@@ -127,6 +129,12 @@ internal fun SettingsScreen(
                     }
                 }
             }
+        }
+        item {
+            TextButton(onClick = { confirmDeletion = true }, enabled = !signingOut) {
+                Text("Request account deletion", color = colors.danger)
+            }
+            deletionError?.let { Text(it, color = colors.warning) }
         }
         item {
             FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = columns,
@@ -190,6 +198,13 @@ internal fun SettingsScreen(
             }
         }
     }
+    if (confirmDeletion) AlertDialog(onDismissRequest = { confirmDeletion = false },
+        title = { Text("Request account deletion?") },
+        text = { Text("Ahaarly will suspend access while an operator reviews your request. Your data on this phone and in your Google Drive remains under your control. You may cancel before deletion is completed.") },
+        confirmButton = { TextButton(onClick = { confirmDeletion = false; onRequestDeletion() }) {
+            Text("Request deletion", color = colors.danger)
+        } },
+        dismissButton = { TextButton(onClick = { confirmDeletion = false }) { Text("Cancel") } })
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },

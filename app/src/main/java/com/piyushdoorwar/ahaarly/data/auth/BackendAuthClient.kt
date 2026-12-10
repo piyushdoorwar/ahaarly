@@ -4,6 +4,8 @@ import com.piyushdoorwar.ahaarly.core.auth.AuthCodec
 import com.piyushdoorwar.ahaarly.core.auth.AuthConfig
 import com.piyushdoorwar.ahaarly.core.auth.AuthUrls
 import com.piyushdoorwar.ahaarly.core.auth.GoogleSignInResult
+import com.piyushdoorwar.ahaarly.core.auth.DeletionNotice
+import com.piyushdoorwar.ahaarly.core.auth.DeletionReceipt
 import com.piyushdoorwar.ahaarly.core.auth.RemoteUserSummary
 import com.piyushdoorwar.ahaarly.core.auth.UpdateProfilePayload
 import com.piyushdoorwar.ahaarly.core.barcode.BarcodeProduct
@@ -27,17 +29,22 @@ class BackendAuthClient(
     private val versionGate: BackendVersionGate,
     private val baseUrl: String = AuthConfig.BASE_URL,
 ) {
-    class AuthHttpException(val statusCode: Int, val errorCode: String?) :
+    class AuthHttpException(val statusCode: Int, val errorCode: String?, val deletion: DeletionNotice? = null) :
         IOException("HTTP $statusCode")
 
-    suspend fun exchangeGoogleIdToken(idToken: String): GoogleSignInResult = withContext(Dispatchers.IO) {
+    suspend fun exchangeGoogleIdToken(idToken: String, cancelDeletion: Boolean = false, startNew: Boolean = false,
+        reference: String? = null): GoogleSignInResult = withContext(Dispatchers.IO) {
         val response = request(
             method = "POST",
             path = "/api/v1/auth/google",
             bearerToken = null,
-            jsonBody = AuthCodec.encodeGoogleSignIn(idToken),
+            jsonBody = AuthCodec.encodeGoogleSignIn(idToken, cancelDeletion, startNew, reference),
         )
         AuthCodec.decodeGoogleSignIn(response)
+    }
+
+    suspend fun requestDeletion(sessionToken: String): DeletionReceipt = withContext(Dispatchers.IO) {
+        AuthCodec.decodeDeletionReceipt(request("POST", DELETION_PATH, sessionToken, null))
     }
 
     suspend fun fetchMe(sessionToken: String): RemoteUserSummary = withContext(Dispatchers.IO) {
@@ -97,7 +104,7 @@ class BackendAuthClient(
         jsonBody: String?,
         seeding: Boolean = false,
     ): String {
-        if (path != LOGOUT_PATH && versionGate.currentRequirement() != null) {
+        if (path != LOGOUT_PATH && path != DELETION_PATH && versionGate.currentRequirement() != null) {
             throw AuthHttpException(UPDATE_REQUIRED, "update_required")
         }
         val fullUrl = baseUrl.trimEnd('/') + path
@@ -138,7 +145,7 @@ class BackendAuthClient(
                 return conn.inputStream.use { it.readBoundedString() }
             }
             val errorText = conn.errorStream?.use { it.readBoundedString() }
-            throw AuthHttpException(code, AuthCodec.decodeErrorCode(errorText))
+            throw AuthHttpException(code, AuthCodec.decodeErrorCode(errorText), AuthCodec.decodeDeletionNotice(errorText))
         } finally {
             conn.disconnect()
         }
@@ -162,6 +169,7 @@ class BackendAuthClient(
     companion object {
         const val UPDATE_REQUIRED = 426
         private const val LOGOUT_PATH = "/api/v1/auth/logout"
+        private const val DELETION_PATH = "/api/v1/me/deletion-request"
         private const val MAX_RESPONSE_BYTES = 64 * 1024
     }
 }
