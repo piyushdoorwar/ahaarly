@@ -60,7 +60,7 @@ object ChatPayload {
     fun editorDraft(input: String): MyFood {
         val raw = json.decodeFromString<EditorDraft>(input)
         val errors = draftErrors(raw)
-        require(errors.isEmpty()) { errors.joinToString("; ") }
+        if (errors.isNotEmpty()) throw SkillRejected(errors)
         val core = raw.core().mapNotNull { (key, value) -> value?.let { key to it } }
         return MyFood(raw.name?.trim(), raw.brand?.trim()?.ifBlank { null }, raw.size?.trim()?.ifBlank { null }, raw.aliases,
             raw.portion, raw.unit?.trim(), raw.equivalent_amount, raw.equivalent_unit,
@@ -73,19 +73,29 @@ object ChatPayload {
     }
 
     /** SK-16: every missing essential, named by field. Zero is valid; null is not. */
-    private fun draftErrors(raw: EditorDraft): List<String> = buildList {
+    private fun draftErrors(raw: EditorDraft): List<SkillIssue> = buildList {
         val at = "draft_my_food"
-        if (raw.name.isNullOrBlank()) add("$at.name: missing")
-        if (raw.portion == null || !raw.portion.isFinite() || raw.portion <= 0) add("$at.portion: must be above 0")
-        if (raw.unit.isNullOrBlank()) add("$at.unit: missing")
-        raw.core().filter { (_, value) -> value == null }
-            .forEach { (key, _) -> add("$at.$key: missing; read it from the label or ask the user") }
-        listOf(raw.kcal, raw.protein_g, raw.carbs_g, raw.fat_g).filterNotNull().plus(raw.values.map { it.amount })
-            .firstOrNull { !it.isFinite() || it < 0 }?.let { add("$at: numbers must be finite and not negative") }
-        if (raw.values.map { it.nutrient }.distinct().size != raw.values.size) add("$at.values: each nutrient once")
+        fun issue(code: String, field: String, reason: String) =
+            add(SkillIssue(code, if (field.isEmpty()) at else "$at.$field", reason))
+        if (raw.name.isNullOrBlank()) issue("missing_name", "name", "missing")
+        if (raw.portion == null || !raw.portion.isFinite() || raw.portion <= 0)
+            issue("invalid_portion", "portion", "must be above 0")
+        if (raw.unit.isNullOrBlank()) issue("missing_unit", "unit", "missing")
+        raw.core().filter { (_, value) -> value == null }.forEach { (key, _) ->
+            issue("missing_nutrient", key, "missing; read it from the label or ask the user")
+        }
+        val values = raw.values.map { it.nutrient to it.amount } + raw.core().mapNotNull { (key, value) -> value?.let { key to it } }
+        values.distinct().forEach { (key, value) ->
+            val nutrient = com.piyushdoorwar.ahaarly.core.model.NutrientCatalog[key]
+            if (nutrient == null) issue("unknown_nutrient", "values.$key", "unknown nutrient")
+            else if (!value.isFinite() || value !in 0.0..nutrient.max)
+                issue("invalid_nutrient", "values.$key", "numbers must be finite, not negative and within the supported range")
+        }
+        if (raw.values.map { it.nutrient }.distinct().size != raw.values.size)
+            issue("duplicate_nutrient", "values", "each nutrient once")
         if (raw.packaged == true) {
-            if (raw.brand.isNullOrBlank()) add("$at.brand: required for a packaged product; read it from the pack or ask")
-            if (raw.size.isNullOrBlank()) add("$at.size: required for a packaged product; read it from the pack or ask")
+            if (raw.brand.isNullOrBlank()) issue("missing_brand", "brand", "required for a packaged product; read it from the pack or ask")
+            if (raw.size.isNullOrBlank()) issue("missing_size", "size", "required for a packaged product; read it from the pack or ask")
         }
     }
 

@@ -1,7 +1,5 @@
 package com.piyushdoorwar.ahaarly.data.db
 
-import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
-import com.piyushdoorwar.ahaarly.core.model.folded
 import kotlinx.serialization.json.Json
 
 internal const val PROPOSAL_SUPERSEDED = "superseded"
@@ -49,21 +47,12 @@ internal fun validateLoggedEdit(original: FoodEntry, proposed: FoodEntry, index:
     val at = "items[$index]"
     val oldValues = original.foodItem().allValues()
     val newValues = proposed.foodItem().allValues()
-    val user = folded(userText)
-    val reason = folded(proposed.note.orEmpty())
     return buildList {
-        for (key in oldValues.keys - newValues.keys) {
-            val labels = listOfNotNull(NutrientCatalog[key]?.label, key, if (key == "fiber_g") "fibre" else null)
-                .map(::folded)
-            fun mentionsNutrient(text: String) = labels.any { " $it " in " $text " }
-            val explicitlyRemoved = REMOVAL_WORD.containsMatchIn(user) && mentionsNutrient(user) && mentionsNutrient(reason)
-            if (!explicitlyRemoved) add("$at.values.$key: removed; keep the logged value unless the user asked to remove it. " +
-                "Logged value: ${oldValues.getValue(key)} ${NutrientCatalog[key]?.unit?.symbol.orEmpty()}")
-        }
+        addAll(com.piyushdoorwar.ahaarly.core.chat.removedValueIssues(oldValues, newValues, at, userText,
+            proposed.note.orEmpty(), saved = false).map { it.readable() })
         val withEdit = original.applyLoggedEdit(proposed).copy(confidence = original.confidence, note = original.note,
             nutrients = original.nutrients)
         if (withEdit == original && oldValues == newValues) add("$at: no change from the logged entry")
     }
 }
 
-private val REMOVAL_WORD = Regex("\\b(remove|omit|clear|drop|delete|without|erase|unset)\\b")
