@@ -247,6 +247,12 @@ class MainActivity : ComponentActivity() {
                             },
                             onDismissDriveRestore = backup::dismissDriveRestoreOffer,
                             onBackToFoodLog = backToLog,
+                            openBarcodeFoodFromEntry = { row, code ->
+                                if (pendingFood != null || foods.session.value.turns.isNotEmpty() || foods.session.value.hasProposal)
+                                    resumeFoodDraft = true
+                                else foods.startBarcodeFromEntry(row, code, { nav.navigate("food_editor_chat") },
+                                    { day.showError("Couldn't attach this barcode. The product may already be saved, or the entry changed.") })
+                            },
                             openFoodFromEntry = openEntryFood,
                         )
                     }

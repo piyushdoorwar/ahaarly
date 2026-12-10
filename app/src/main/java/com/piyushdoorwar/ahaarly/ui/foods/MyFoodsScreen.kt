@@ -55,6 +55,10 @@ import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeLookup
+import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeNudgeLine
+import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeAssociationSheet
+import com.piyushdoorwar.ahaarly.core.barcode.BarcodeNudges
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
 import com.piyushdoorwar.ahaarly.ui.barcode.catalogNote
 import com.piyushdoorwar.ahaarly.ui.day.ChatComposer
@@ -94,6 +98,8 @@ fun MyFoodsScreen(
     var deleting by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var barcodeOpen by remember { mutableStateOf(false) }
+    var attachBarcodeTo by remember { mutableStateOf<FoodReference?>(null) }
+    val barcodeDismissals by vm.barcodeNudgeDismissals.collectAsStateWithLifecycle(initialValue = null)
     var barcodeActions by rememberSaveable { mutableStateOf(false) }
     var recheck by remember { mutableStateOf<FoodReference?>(null) }
     var match by remember { mutableStateOf<BarcodeMatch?>(null) }
@@ -105,6 +111,12 @@ fun MyFoodsScreen(
     if (selected != null) FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
         onDelete = { deleting = true }, onUpdate = { if (needsApiKey) edit = true else { selectedId = null; openChat(selected, null, false) } },
         barcodeMatch = selected.id == matchedSavedId,
+        onAddBarcode = if (selected.food.barcode == null && selected.food.source == MyFoodSource.LABEL_PHOTO) {
+            { attachBarcodeTo = selected }
+        } else null,
+        showBarcodeNudge = barcodeDismissals?.let { BarcodeNudges.eligible(selected.food, false, it,
+            foods.filterNot { ref -> ref.id == selected.id }.map { ref -> ref.food }) } == true,
+        onDismissBarcodeNudge = { BarcodeNudges.key(selected.food)?.let(vm::dismissBarcodeNudge) },
         onRecheck = if (selected.food.barcode != null) {
             { recheck = selected; barcodeOpen = true }
         } else null,
@@ -182,6 +194,13 @@ fun MyFoodsScreen(
             barcodeActions = false
             openSeeding()
         }
+    }
+    attachBarcodeTo?.let { ref ->
+        BarcodeAssociationSheet(ref.food.label, onClose = { attachBarcodeTo = null },
+            onConfirm = { code, done -> vm.attachSavedBarcode(ref, code) { attached ->
+                if (attached) attachBarcodeTo = null
+                done(attached)
+            } })
     }
     if (barcodeOpen) BarcodeLookup(
         updates = updates,
@@ -273,6 +292,8 @@ fun FoodEditorChatScreen(
     var submittingSeed by remember(session.id) { mutableStateOf(false) }
     var reporting by remember(session.id) { mutableStateOf<ReportTarget?>(null) }
     var expandedReport by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
+    var attachDraftBarcode by remember(session.id) { mutableStateOf<MyFood?>(null) }
+    val barcodeDismissals by vm.barcodeNudgeDismissals.collectAsStateWithLifecycle(initialValue = null)
 
     fun saveFood(food: MyFood, draft: CatalogDraftSubmission? = null) {
         sharing = null
@@ -302,7 +323,8 @@ fun FoodEditorChatScreen(
     val follow = !list.canScrollForward
 
     fun close() {
-        if (session.turns.isEmpty() && session.draft.text.isBlank() && session.draft.photos.isEmpty()) {
+        if (session.turns.isEmpty() && session.draft.text.isBlank() && session.draft.photos.isEmpty() &&
+            !(session.catalogBarcode != null && session.hasProposal)) {
             vm.end()
             onBack()
         } else discard = true
@@ -372,6 +394,7 @@ fun FoodEditorChatScreen(
             if (showLabelGuidance) item {
                 Text("Photograph the back of the pack so the nutrition table and barcode are visible.",
                     color = colors.muted)
+                TextButton(enabled = !session.action.busy && !saving, onClick = vm::retakeLabelPhoto) { Text("Photograph label for sharing") }
             }
             if (session.hasProposal) item {
                 val turn = activeDraftTurn
@@ -385,6 +408,12 @@ fun FoodEditorChatScreen(
                         Text(session.food.label.ifBlank { "New food" }, style = MaterialTheme.typography.titleLarge)
                         NutritionFactsLabel(session.food)
                         FoodChangeSummary(saved, session.food)
+                        if (!session.seeding && barcodeDismissals?.let { BarcodeNudges.eligible(session.food, false, it,
+                            foods.filterNot { ref -> ref.id == session.foodId }.map { ref -> ref.food }) } == true) {
+                            BarcodeNudgeLine("Scan barcode", !session.action.busy && !saving && !review,
+                                onScan = { attachDraftBarcode = session.food },
+                                onDismiss = { BarcodeNudges.key(session.food)?.let(vm::dismissBarcodeNudge) })
+                        }
                         val issues = session.food.issues()
                         if (issues.isNotEmpty()) Text("Check: ${issues.joinToString(", ")}", color = colors.warning)
                         PrimaryButton({ review = true }, Modifier.fillMaxWidth(), enabled = !session.action.busy && !saving) {
@@ -405,6 +434,13 @@ fun FoodEditorChatScreen(
             Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 16.dp, vertical = 8.dp),
             requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest,
             focusRequester = composerFocus, canStopReply = session.action.canStopReply && !saving, needsApiKey = needsApiKey)
+    }
+    attachDraftBarcode?.let { expected ->
+        BarcodeAssociationSheet(expected.label, onClose = { attachDraftBarcode = null },
+            onConfirm = { code, done -> vm.attachDraftBarcode(expected, code) { attached ->
+                if (attached) attachDraftBarcode = null
+                done(attached)
+            } })
     }
     viewing?.let { (files, start) -> PhotoViewer(files, start) { viewing = null } }
     reporting?.let { target ->

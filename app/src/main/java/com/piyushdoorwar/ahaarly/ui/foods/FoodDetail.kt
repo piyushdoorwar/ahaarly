@@ -45,6 +45,7 @@ import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.macroSplit
 import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
+import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeNudgeLine
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
@@ -59,12 +60,15 @@ import kotlin.math.roundToInt
 internal fun FoodDetailPage(
     ref: FoodReference, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onUpdate: () -> Unit,
     barcodeMatch: Boolean = false, onRecheck: (() -> Unit)? = null,
+    onAddBarcode: (() -> Unit)? = null, showBarcodeNudge: Boolean = false,
+    onDismissBarcodeNudge: () -> Unit = {},
 ) {
     val colors = LocalAhaarlyColors.current
     val food = ref.food
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("", onBack) {
+            if (onAddBarcode != null) HeaderIcon(AppIcons.packagedFood, "Add barcode", onAddBarcode)
             HeaderIcon(AppIcons.edit, "Edit ${food.label}", onEdit)
             HeaderIcon(AppIcons.delete, "Delete ${food.label}", Modifier, tint = colors.danger, onClick = onDelete)
         }
@@ -74,6 +78,7 @@ internal fun FoodDetailPage(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             FoodIdentity(food, onRecheck)
+            if (showBarcodeNudge && onAddBarcode != null) BarcodeNudgeLine("Add barcode", true, onAddBarcode, onDismissBarcodeNudge)
             if (barcodeMatch) Text("This barcode is already in My Foods.", color = colors.muted)
             MacroSplit(food)
             NutritionFactsLabel(food)

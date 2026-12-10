@@ -141,6 +141,7 @@ fun ProposalCard(
     onSaveFood: ((FoodEntry) -> Unit)? = null,
     readWithoutAi: Boolean = false,
     copiedLocally: Boolean = false,
+    barcodeNudge: (@Composable (FoodEntry, Boolean) -> Unit)? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     Surface(
@@ -213,6 +214,7 @@ fun ProposalCard(
                     }
                     row.note?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                 }
+                if (resolution == null) barcodeNudge?.invoke(row, enabled)
                 if (onSaveFood != null && resolution == null && row.source != "my_food") {
                     TextButton(enabled = enabled, onClick = { onSaveFood(row) }, modifier = Modifier.padding(horizontal = 10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

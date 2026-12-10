@@ -159,12 +159,14 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     /** Day Chat barcode association is a separate review, not a log edit or automatic AI send. */
-    internal fun startBarcodeFromEntry(entryId: String, code: String, onReady: () -> Unit, onError: () -> Unit) {
+    internal fun startBarcodeFromEntry(expected: FoodEntry, code: String, onReady: () -> Unit, onError: () -> Unit) {
         if (preparingEntry) return onError()
         preparingEntry = true
         viewModelScope.launch {
             try {
-                val entry = dao.entry(entryId)?.takeIf { it.isLogged() || it.status == "proposed" } ?: return@launch onError()
+                val entry = dao.entry(expected.id)?.takeIf { it.isLogged() || it.status == "proposed" } ?: return@launch onError()
+                if (com.piyushdoorwar.ahaarly.core.barcode.BarcodeNudges.key(entry.asMyFood()) !=
+                    com.piyushdoorwar.ahaarly.core.barcode.BarcodeNudges.key(expected.asMyFood())) return@launch onError()
                 if (entry.status == "proposed" && (entry.proposal_message_id?.let { dao.message(it)?.proposal_resolution } != null ||
                     entry.editOriginal()?.let { !it.matchesEditTarget(dao.entry(it.id)) } == true)) return@launch onError()
                 if (com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode(code) != code || repository.findByBarcode(code) != null)
@@ -710,10 +712,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     state.copy(
                         food = reviewed ?: state.food,
                         hasProposal = state.hasProposal || proposed != null,
-                        catalogLabelPhoto = state.catalogLabelPhoto ?: turn.photos.singleOrNull()?.name
-                            ?.takeIf { reviewed?.source == MyFoodSource.LABEL_PHOTO && proposed != null && state.catalogBarcode == null },
-                        catalogLabelReady = state.catalogLabelReady || proposed != null && (state.catalogLabelPhoto != null ||
-                            reviewed?.source == MyFoodSource.LABEL_PHOTO && turn.photos.size == 1 && state.catalogBarcode == null),
+                        catalogLabelReady = state.catalogLabelReady || proposed != null && state.catalogLabelPhoto != null,
                         rejectedScaledDraft = if (proposed == null) state.rejectedScaledDraft else null,
                         turns = state.turns.filterNot { it.id == turn.id } +
                             turn.copy(unanswered = false, replyFailure = null, failureDetail = null, stoppedText = null) +
