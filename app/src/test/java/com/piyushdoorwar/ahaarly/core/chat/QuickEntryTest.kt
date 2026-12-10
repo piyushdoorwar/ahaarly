@@ -13,7 +13,7 @@ class QuickEntryTest {
         QuickEntry.read(text, foods, 250.0, bottle)
     @Test fun waterAndPresets() {
         for ((text, expected) in listOf("250 ml water" to 250.0, "1 L pani" to 1000.0,
-            "one glass paani" to 250.0, "my bottle" to 800.0, "half a bottle" to 400.0,
+            "one glass paani" to 250.0, "2 glasses of water" to 500.0, "my bottle" to 800.0, "half a bottle" to 400.0,
             "½ bottle" to 400.0, "1/2 bottle" to 400.0, "quarter bottle" to 200.0,
             "dedh glass water" to 375.0, "dhai glass water" to 625.0, "I drank 250 millilitres water" to 250.0)) {
             assertEquals(text, QuickRead(listOf(QuickItem.Water(expected)), true), read(text))

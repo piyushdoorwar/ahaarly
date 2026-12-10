@@ -78,7 +78,8 @@ internal object QuickEntry {
         if (part == v.myBottle) return bottleMl?.takeIf(::validDrinkMl)?.let { QuickItem.Water(it) }
         val match = v.amount.matchEntire(part) ?: return null
         val amount = v.number(match.groupValues[1]) ?: return null
-        val words = match.groupValues[2].trim().removePrefix(v.article).split(' ')
+        val rawWords = match.groupValues[2].trim().removePrefix(v.article).split(' ')
+        val words = if (rawWords.size == 3 && rawWords[1] == v.volumeConnector) listOf(rawWords[0], rawWords[2]) else rawWords
         if (words.size !in 1..2) return null
         val unit = v.unit(words[0])
         if (words.size == 2 && words[1] !in v.water) return null

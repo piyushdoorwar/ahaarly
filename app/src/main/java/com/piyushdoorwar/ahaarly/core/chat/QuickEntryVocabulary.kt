@@ -24,6 +24,7 @@ internal object QuickEntryVocabulary {
     val split = Regex("\\s*(?:,|\\n|\\band\\b)\\s*")
     val myBottle = "my bottle"
     val article = "a "
+    const val volumeConnector = "of"
     val mealSuffix = "for "
     val nonCountUnits = setOf("g", "kg", "mg", "ml", "l", "kcal")
     fun normalize(text: String) = text.lowercase(Locale.ROOT).trim().replace(Regex("[\\t ]+"), " ")
