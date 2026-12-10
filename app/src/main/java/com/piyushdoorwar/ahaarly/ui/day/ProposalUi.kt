@@ -140,6 +140,7 @@ fun ProposalCard(
     resolution: String? = null,
     onSaveFood: ((FoodEntry) -> Unit)? = null,
     readWithoutAi: Boolean = false,
+    copiedLocally: Boolean = false,
 ) {
     val colors = LocalAhaarlyColors.current
     Surface(
@@ -155,6 +156,7 @@ fun ProposalCard(
                 editCount == 1 -> "Editing 1 logged entry"
                 editCount > 1 -> "Editing $editCount logged entries"
                 rows.isEmpty() -> "Drinks to review"
+                copiedLocally -> "Copied entries to review"
                 drinks.isEmpty() -> if (readWithoutAi) "Food to review" else "Nutrition estimate"
                 else -> "Food and drinks to review"
             }

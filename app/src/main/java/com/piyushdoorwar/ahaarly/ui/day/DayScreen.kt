@@ -90,6 +90,8 @@ import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.choiceState
 import com.piyushdoorwar.ahaarly.data.db.isLogged
+import com.piyushdoorwar.ahaarly.data.db.isCopiedReply
+import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PROPOSED
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
@@ -251,6 +253,11 @@ fun DayScreen(
         text = { Text("Your text and photos will stay in the draft. Meal photos need AI; on-device label reading is not available yet.") },
         confirmButton = { TextButton(onClick = { vm.dismissAiRequired(); onAiForDraft() }) { Text("Set up AI") } },
         dismissButton = { TextButton(onClick = vm::dismissAiRequired) { Text("Not now") } })
+    val followUpsEnabled = !action.busy && reviewing == null && editing == null && editingDrink == null &&
+        editingEquivalent == null && editingCardFood == null && !barcodeOpen
+    val changeFromCard: (List<String>, String?) -> Unit = { ids, name ->
+        vm.changeFromCard(ids, name); composerFocus.requestFocus(); keyboard?.show()
+    }
     val equivalentOffers = remember(content.actions, savedFoods, content.chatId, chat.id) {
         if (content.chatId != chat.id) emptyList() else content.actions.mapNotNull { row ->
             val offer = row.servingEquivalentOffer() ?: return@mapNotNull null
@@ -438,6 +445,7 @@ fun DayScreen(
                                     drinks = proposedDrinks, onEditDrink = { editingDrink = it },
                                     resolution = resolution(message),
                                     onSaveFood = { openFoodFromEntry(it.id, null) },
+                                    copiedLocally = message.isCopiedReply(),
                                 )
                             }
                         }
@@ -452,8 +460,9 @@ fun DayScreen(
                                          ?.targets?.singleOrNull()?.let { target ->
                                              savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
                                          },
-                                     followUpsEnabled = !action.busy && reviewing == null && editing == null &&
-                                         editingDrink == null && editingEquivalent == null && editingCardFood == null,
+                                     followUpsEnabled = followUpsEnabled,
+                                     onChangeEntry = { target -> changeFromCard(listOf(target.id), target.item ?: target.label) },
+                                     onRepeatEntry = { id -> vm.logAgain(listOf(id)) },
                                      onLogPortion = { text ->
                                          vm.type(text + if (draft.text.isBlank()) "" else "\n" + draft.text)
                                          composerFocus.requestFocus(); keyboard?.show()
@@ -474,6 +483,19 @@ fun DayScreen(
                         }
                         if (summary == null && savedDrinks.isEmpty() && (receipts.isEmpty() || reportAction == null)) renderedReceipts()
                         else MessageWithActions(message.created_at, summary, showTime = false, onReport = reportAction) { renderedReceipts() }
+                        val currentRows = (saved + edits.mapNotNull { row ->
+                            row.editOriginal()?.id?.let(receiptFoods::get)?.takeIf(FoodEntry::isLogged)
+                        }).distinctBy(FoodEntry::id)
+                        val standaloneDrinks = savedDrinks.filter { it.foodEntryId == null }
+                        if (currentRows.isNotEmpty() || standaloneDrinks.isNotEmpty()) {
+                            val ids = currentRows.map(FoodEntry::id)
+                            val single = currentRows.singleOrNull()?.takeIf { standaloneDrinks.isEmpty() }
+                            val saveable = single?.takeIf { it.source != "my_food" && it.my_food_id == null && it.asMyFood().issues().isEmpty() }
+                            ReceiptFollowUps(enabled = followUpsEnabled,
+                                onChange = if (ids.isEmpty()) null else ({ changeFromCard(ids, single?.name) }),
+                                onLogAgain = { vm.logAgain(ids, standaloneDrinks.map(DrinkEntry::id)) },
+                                onSave = saveable?.let { row -> { openFoodFromEntry(row.id, null) } })
+                        }
                         if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
                         Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
                             else Alignment.CenterStart) { MessageMeta(message.created_at) }
