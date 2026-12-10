@@ -41,10 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.ui.components.PhotoSelectionSheet
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
@@ -187,7 +187,7 @@ internal fun ProfileAvatar(name: String, photo: File?, size: Dp) {
                     else MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
                 color = colors.accent,
             )
-            else -> Icon(painterResource(R.drawable.ic_person), contentDescription = null,
+            else -> Icon(painterResource(AppIcons.person), contentDescription = null,
                 modifier = Modifier.size(if (size >= 84.dp) 36.dp else 22.dp), tint = colors.accent)
         }
     }

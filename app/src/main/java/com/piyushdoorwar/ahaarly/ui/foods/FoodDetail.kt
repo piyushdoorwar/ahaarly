@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
@@ -45,11 +44,13 @@ import com.piyushdoorwar.ahaarly.core.model.Nutrient
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.macroSplit
+import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.components.SegmentedBar
 import com.piyushdoorwar.ahaarly.ui.components.SwatchRow
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import kotlin.math.roundToInt
 
@@ -64,8 +65,8 @@ internal fun FoodDetailPage(
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("", onBack) {
-            HeaderIcon(R.drawable.ic_edit, "Edit ${food.label}", onEdit)
-            HeaderIcon(R.drawable.ic_delete, "Delete ${food.label}", Modifier, tint = colors.danger, onClick = onDelete)
+            HeaderIcon(AppIcons.edit, "Edit ${food.label}", onEdit)
+            HeaderIcon(AppIcons.delete, "Delete ${food.label}", Modifier, tint = colors.danger, onClick = onDelete)
         }
         Column(
             Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -88,7 +89,10 @@ private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?) {
     val colors = LocalAhaarlyColors.current
     val details: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(food.name ?: "Saved food", style = MaterialTheme.typography.headlineSmall, color = colors.ink)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FoodInitialTile(food.name.orEmpty())
+                Text(food.name ?: "Saved food", style = MaterialTheme.typography.headlineSmall, color = colors.ink)
+            }
             val product = listOfNotNull(food.brand, food.size).joinToString(" · ")
             if (product.isNotBlank()) Text(product, style = MaterialTheme.typography.bodyLarge, color = colors.body)
             val capture = when (food.source) {
@@ -135,7 +139,7 @@ private fun LinkedBarcode(barcode: String, onRecheck: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(painterResource(R.drawable.ic_barcode), null, Modifier.size(16.dp), tint = colors.muted)
+                Icon(painterResource(AppIcons.packagedFood), null, Modifier.size(16.dp), tint = colors.muted)
                 Text("Barcode", color = colors.muted, style = MaterialTheme.typography.labelMedium)
             }
             Text(barcode, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
@@ -144,7 +148,7 @@ private fun LinkedBarcode(barcode: String, onRecheck: () -> Unit) {
             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
             tooltip = { PlainTooltip { Text(label) } },
             state = rememberTooltipState(),
-        ) { HeaderIcon(R.drawable.ic_refresh, label, Modifier, tint = colors.accent, onClick = onRecheck) }
+        ) { HeaderIcon(AppIcons.refresh, label, Modifier, tint = colors.accent, onClick = onRecheck) }
     }
 }
 

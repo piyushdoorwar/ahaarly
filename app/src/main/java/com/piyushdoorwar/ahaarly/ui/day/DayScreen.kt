@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,7 +63,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.ADD_SERVING_EQUIVALENT
@@ -92,8 +90,11 @@ import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeLookup
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
 import com.piyushdoorwar.ahaarly.ui.barcode.PackagedPortion
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateBanner
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
@@ -364,9 +365,11 @@ fun DayScreen(
                         savedDrinks.forEach { drink ->
                             Text("Logged ${drink.label} · ${displayAmount(drink.volumeMl, "mL")} mL",
                                 style = MaterialTheme.typography.labelLarge)
-                            if (drink.status == DRINK_SYNCED) Text("Synced to Health Connect", color = colors.muted)
+                            if (drink.status == DRINK_SYNCED) ActivityStatusLine("Synced to Health Connect", ActivityStatus.DONE)
                             if (drink.status == DRINK_PENDING) {
-                                Text(drink.syncError ?: "Waiting to sync", color = colors.warning)
+                                val error = drink.syncError
+                                ActivityStatusLine(error ?: "Waiting to sync",
+                                    if (error == null) ActivityStatus.WAITING else ActivityStatus.FAILED)
                                 if (hydrationSync) TextButton(enabled = !action.busy, onClick = { vm.retryDrink(drink.id) }) {
                                     Text("Retry sync")
                                 }
@@ -483,8 +486,8 @@ private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit
         Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onBackToFoodLog != null) HeaderIcon(R.drawable.ic_back, "Back to Food log", onClick = onBackToFoodLog)
-        HeaderIcon(R.drawable.ic_menu, "Chat menu", onClick = onMenu)
+        if (onBackToFoodLog != null) HeaderIcon(AppIcons.back, "Back to Food log", onClick = onBackToFoodLog)
+        HeaderIcon(AppIcons.menu, "Chat menu", onClick = onMenu)
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Ahaarly", style = MaterialTheme.typography.titleLarge)
             Text(subtitle, Modifier.widthIn(max = 220.dp), style = MaterialTheme.typography.labelSmall, color = colors.muted,
@@ -494,8 +497,8 @@ private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit
             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
             tooltip = { PlainTooltip { Text("Food log") } },
             state = rememberTooltipState(),
-        ) { HeaderIcon(R.drawable.ic_plate, "Food log", onClick = onFoodLog) }
-        HeaderIcon(R.drawable.ic_list, "My Foods", onClick = onFoods)
+        ) { HeaderIcon(AppIcons.foodLog, "Food log", onClick = onFoodLog) }
+        HeaderIcon(AppIcons.list, "My Foods", onClick = onFoods)
     }
     HorizontalDivider(color = colors.border)
 }
@@ -512,7 +515,7 @@ internal fun FoodDatePicker(day: LocalDate, today: LocalDate, enabled: Boolean, 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { onSelect(day.minusDays(1)) }, enabled = enabled) {
-                Icon(painterResource(R.drawable.ic_previous), "Previous day")
+                Icon(painterResource(AppIcons.previous), "Previous day")
             }
             TextButton(onClick = { picker = true }, enabled = enabled, modifier = Modifier.weight(1f)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -531,7 +534,7 @@ internal fun FoodDatePicker(day: LocalDate, today: LocalDate, enabled: Boolean, 
                 }
             }
             IconButton(onClick = { onSelect(day.plusDays(1)) }, enabled = enabled && day < today) {
-                Icon(painterResource(R.drawable.ic_next), "Next day")
+                Icon(painterResource(AppIcons.next), "Next day")
             }
         }
         HorizontalDivider(color = colors.border)
@@ -630,18 +633,14 @@ internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: 
 
 @Composable
 internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit) {
-    val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (action.sending && action.replyText.isNotEmpty()) {
             ChatMarkdown(action.replyText)
-        } else if (action.sending || action.status != null) Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Text(action.status ?: "Working on your request…", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+        } else if (action.sending || action.status != null) {
+            ActivityStatusLine(action.status ?: "Working on your request…", ActivityStatus.RUNNING,
+                style = MaterialTheme.typography.bodyMedium)
         } else {
-            action.error?.let { Text(it, color = colors.body, style = MaterialTheme.typography.bodyMedium) }
+            action.error?.let { ActivityStatusLine(it, ActivityStatus.FAILED, style = MaterialTheme.typography.bodyMedium) }
             if (action.needsKey) TextButton(onClick = openAiSetup) { Text("Open AI setup") }
         }
     }
@@ -653,7 +652,7 @@ internal fun FailedReply(
     detail: String? = null,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        Text(ReplyFailure.message(reason), color = LocalAhaarlyColors.current.warning,
+        ActivityStatusLine(ReplyFailure.message(reason), ActivityStatus.FAILED,
             style = MaterialTheme.typography.bodyMedium)
         // CL-12: shown until the app restarts, never stored.
         detail?.let { Text(it, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodySmall) }

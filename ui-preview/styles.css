@@ -77,18 +77,10 @@
 .composer textarea { field-sizing: content; max-height: 124px; }
 .day-totals { padding: 9px 20px; }
 .status { display: flex; gap: 8px; align-items: center; }
-.status.is-busy::before {
-  content: "";
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  border: 2px solid var(--border);
-  border-top-color: var(--accent);
-  flex: none;
-  animation: preview-spin .7s linear infinite;
-}
+.status .icon, .table .icon, .look .label .icon { width: 16px; height: 16px; }
+.status.is-busy .icon { animation: preview-spin .9s linear infinite; }
 @keyframes preview-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .status.is-busy::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .status.is-busy .icon { animation: none; } }
 .period-switch { display: flex; gap: 4px; padding: 4px; background: var(--surfaceRaised); border-radius: 12px; }
 .period-switch .chip { flex: 1; min-height: 48px; border: 0; border-radius: 12px; color: var(--muted); }
 .period-switch .chip.selected { background: var(--surface); color: var(--accent); }
@@ -233,6 +225,18 @@
   text-align: left;
 }
 .saved-food:hover { background: var(--surfaceRaised); }
+.food-initial {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background: var(--primaryTint);
+  color: var(--accent);
+  font-size: 17px;
+  font-weight: 600;
+}
 .saved-food-copy, .saved-food-amount { display: grid; min-width: 0; }
 .saved-food-copy { flex: 1; gap: 2px; overflow-wrap: anywhere; }
 .saved-food-amount { max-width: 112px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -325,13 +329,6 @@
 .chat-history-item:focus-within .chat-more { opacity: 1; }
 @media (hover: hover) {
   .chat-history-item:hover .chat-more { opacity: 1; }
-}
-.chat-more-icon {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 -5px currentColor, 0 5px currentColor;
 }
 .overlay.context { background: transparent; padding: 0; }
 .context .dialog {

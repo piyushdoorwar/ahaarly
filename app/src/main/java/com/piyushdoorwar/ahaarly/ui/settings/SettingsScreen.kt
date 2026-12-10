@@ -7,7 +7,6 @@ import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.material3.Surface
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
@@ -58,13 +57,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
+import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateUiState
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
@@ -103,7 +103,7 @@ internal fun SettingsScreen(
                         modifier = Modifier.size(40.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(painterResource(R.drawable.ic_person), null, Modifier.size(22.dp))
+                            Icon(painterResource(AppIcons.person), null, Modifier.size(22.dp))
                         }
                     }
                     Column(Modifier.weight(1f)) {
@@ -228,10 +228,10 @@ private fun AppUpdates(updates: UpdateViewModel, openIntent: (Intent) -> Unit) {
             }
             if (about.checking) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    ActivityProgress(Modifier.size(22.dp))
                 }
             } else {
-                HeaderIcon(R.drawable.ic_refresh, "Check for updates", Modifier, tint = colors.muted,
+                HeaderIcon(AppIcons.refresh, "Check for updates", Modifier, tint = colors.muted,
                     enabled = canCheck, onClick = updates::checkManually)
             }
         }
@@ -304,14 +304,14 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                                 Surface(shape = CircleShape, color = colors.primaryTint, contentColor = colors.accent,
                                     modifier = Modifier.size(40.dp)) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Icon(painterResource(R.drawable.ic_key), null, Modifier.size(22.dp))
+                                        Icon(painterResource(AppIcons.key), null, Modifier.size(22.dp))
                                     }
                                 }
                                 Column(Modifier.weight(1f)) {
                                     Text("Key saved", style = MaterialTheme.typography.labelLarge)
                                     Text("Ends in ...$suffix", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                                 }
-                                if (key.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                if (key.busy) ActivityProgress(Modifier.size(20.dp))
                             }
                             key.message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -336,9 +336,9 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 SettingsSection("Models", action = {
                     if (key.busy) {
                         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                            ActivityProgress(Modifier.size(22.dp))
                         }
-                    } else HeaderIcon(R.drawable.ic_refresh, "Refresh models", Modifier, tint = colors.muted, onClick = vm::testKey)
+                    } else HeaderIcon(AppIcons.refresh, "Refresh models", Modifier, tint = colors.muted, onClick = vm::testKey)
                 }) {
                     // ST-06, MR-02: shown for transparency; the app routes each message itself.
                     fun name(tier: ModelTier) = ModelRouting.model(value.models, tier).let { id ->
@@ -374,7 +374,7 @@ internal fun SettingsPage(title: String, onBack: () -> Unit, items: LazyListScop
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            HeaderIcon(R.drawable.ic_back, "Back", onBack)
+            HeaderIcon(AppIcons.back, "Back", onBack)
             Text(title, style = MaterialTheme.typography.titleLarge)
         }
         HorizontalDivider(color = colors.border)
@@ -425,7 +425,7 @@ internal fun SettingsRow(
             Text(title, style = MaterialTheme.typography.labelLarge, color = if (enabled) colors.ink else colors.muted)
             detail?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
         }
-        Icon(painterResource(R.drawable.ic_next), null,
+        Icon(painterResource(AppIcons.next), null,
             Modifier.size(20.dp).rotate(if (menu) 90f else 0f), tint = colors.muted)
     }
 }

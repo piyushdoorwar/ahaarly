@@ -38,7 +38,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.choiceState
@@ -46,6 +45,7 @@ import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
+import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
@@ -61,6 +61,7 @@ import com.piyushdoorwar.ahaarly.ui.day.MessageWithActions
 import com.piyushdoorwar.ahaarly.ui.day.PhotoThumbnail
 import com.piyushdoorwar.ahaarly.ui.day.PhotoViewer
 import com.piyushdoorwar.ahaarly.ui.day.readableMarkdown
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 
@@ -98,8 +99,8 @@ fun MyFoodsScreen(
     )
     else Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("My Foods", onBack) {
-            HeaderIcon(R.drawable.ic_barcode, "Barcode") { barcodeOpen = true }
-            HeaderIcon(R.drawable.ic_add, "Add food") { openChat(null, null, false) }
+            HeaderIcon(AppIcons.packagedFood, "Barcode") { barcodeOpen = true }
+            HeaderIcon(AppIcons.add, "Add food") { openChat(null, null, false) }
         }
         LazyColumn(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -195,6 +196,7 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
         shape = MaterialTheme.shapes.medium, color = colors.surface, border = BorderStroke(1.dp, colors.border)) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            FoodInitialTile(food.name.orEmpty())
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(food.name.orEmpty(), style = type.titleMedium)
                 if (product.isNotEmpty()) Text(product, style = type.labelMedium, color = colors.muted)
@@ -420,7 +422,7 @@ fun FoodEditorChatScreen(
 internal fun SectionHeader(title: String, onBack: () -> Unit, subtitle: String? = null, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        HeaderIcon(R.drawable.ic_back, "Back", onBack)
+        HeaderIcon(AppIcons.back, "Back", onBack)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = LocalAhaarlyColors.current.muted)

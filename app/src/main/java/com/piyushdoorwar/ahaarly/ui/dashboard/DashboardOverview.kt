@@ -54,7 +54,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
 import com.piyushdoorwar.ahaarly.core.dashboard.ReportedNutrient
@@ -63,6 +62,7 @@ import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.math.RoundingMode
 import java.text.NumberFormat
@@ -137,8 +137,8 @@ internal fun NutritionCard(
 ) {
     val colors = LocalAhaarlyColors.current
     val number = dashboardNumberFormat()
-    DashboardCard("Nutrition", R.drawable.ic_plate, headerActions = {
-        DashboardIconAction(R.drawable.ic_visibility, "View nutrition", onClick = onDetails)
+    DashboardCard("Nutrition", AppIcons.mealUnknown, headerActions = {
+        DashboardIconAction(AppIcons.visibility, "View nutrition", onClick = onDetails)
     }) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -188,9 +188,9 @@ internal fun HydrationCard(
     point: MetricDay, water: Double, state: SourceStatus, openProfile: () -> Unit, onDetails: () -> Unit,
     addDrink: @Composable () -> Unit, error: String?, source: @Composable () -> Unit,
 ) {
-    DashboardCard("Hydration", R.drawable.ic_water_drop, DashboardMetric.FLUIDS.chartColor(), headerActions = {
+    DashboardCard("Hydration", AppIcons.drink, DashboardMetric.FLUIDS.chartColor(), headerActions = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            DashboardIconAction(R.drawable.ic_visibility, "View drinks", onClick = onDetails)
+            DashboardIconAction(AppIcons.visibility, "View drinks", onClick = onDetails)
             addDrink()
         }
     }) {
@@ -207,7 +207,7 @@ internal fun HydrationCard(
 internal fun ActivityCard(
     point: MetricDay, state: SourceStatus, openProfile: () -> Unit, source: @Composable () -> Unit,
 ) {
-    DashboardCard("Activity", R.drawable.ic_footsteps) {
+    DashboardCard("Activity", AppIcons.footsteps) {
         TodayMetric(
             DashboardMetric.STEPS, point, state, openProfile,
             emptyLabel = if (state == SourceStatus.READY) "No step data" else "No data",
@@ -303,7 +303,7 @@ private fun TodayMetric(
             DashboardNote(if (actual == null) " " else metric.difference(actual, target, number))
         } else {
             TextButton(onClick = openProfile, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
-                Icon(painterResource(R.drawable.ic_add), null, Modifier.size(16.dp))
+                Icon(painterResource(AppIcons.add), null, Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Set target", Modifier.clearAndSetSemantics {
                     contentDescription = "Set ${metric.label.lowercase()} target"
@@ -398,9 +398,9 @@ internal fun SourceMessage(
                 else -> Unit
             }
             state?.connectionAction?.let {
-                DashboardOutlineAction(R.drawable.ic_link, "$it $kind", onClick = connect)
+                DashboardOutlineAction(AppIcons.link, "$it $kind", onClick = connect)
             }
-            if (state == SourceStatus.FAILED) DashboardOutlineAction(R.drawable.ic_refresh, "Retry", onClick = retry)
+            if (state == SourceStatus.FAILED) DashboardOutlineAction(AppIcons.refresh, "Retry", onClick = retry)
         }
     }
 }

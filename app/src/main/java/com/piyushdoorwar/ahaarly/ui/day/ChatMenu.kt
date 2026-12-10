@@ -8,7 +8,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -35,7 +34,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -52,10 +50,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.data.db.Conversation
+import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.settings.ProfileAvatar
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
 import java.time.Instant
@@ -87,9 +86,9 @@ internal fun ChatMenu(
         val shownChats = if (filtering) chats.filter { it.title.contains(query.trim(), ignoreCase = true) } else chats
         LazyColumn(Modifier.weight(1f)) {
             item {
-                MenuButton("New chat", R.drawable.ic_attach, !action.busy) { vm.newChat(); close() }
-                MenuButton("Search chats", R.drawable.ic_search, true) { searching = !searching; if (!searching) query = "" }
-                MenuButton("Dashboard", R.drawable.ic_dashboard, !action.busy) { close(); openDashboard() }
+                MenuButton("New chat", AppIcons.newChat, !action.busy) { vm.newChat(); close() }
+                MenuButton("Search chats", AppIcons.search, true) { searching = !searching; if (!searching) query = "" }
+                MenuButton("Dashboard", AppIcons.dashboard, !action.busy) { close(); openDashboard() }
                 if (searching) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     label = { Text("Search titles and messages") }, singleLine = true)
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.border)
@@ -130,7 +129,7 @@ internal fun ChatMenu(
                         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(if (day == null) R.drawable.ic_chat else R.drawable.ic_calendar),
+                            Icon(painterResource(if (day == null) AppIcons.chat else AppIcons.calendar),
                                 null, Modifier.size(if (day == null) 22.dp else 32.dp), tint = colors.accent)
                             if (day != null) Text(day.dayOfMonth.toString(), Modifier.padding(top = 4.dp),
                                 style = MaterialTheme.typography.labelSmall, color = colors.accent)
@@ -145,7 +144,7 @@ internal fun ChatMenu(
                     }
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         if (hovered || focused || options) IconButton(onClick = { options = true }, enabled = !action.busy) {
-                            Icon(painterResource(R.drawable.ic_menu), "Options for ${chat.title}", Modifier.size(20.dp).rotate(90f))
+                            Icon(painterResource(AppIcons.more), "Options for ${chat.title}", Modifier.size(20.dp))
                         }
                         DropdownMenu(expanded = options, onDismissRequest = { options = false }, containerColor = colors.surfaceRaised) {
                             DropdownMenuItem(text = { Text("Rename") }, onClick = { options = false; renaming = chat })
@@ -181,7 +180,7 @@ internal fun ChatMenu(
                 Text(profileName.ifBlank { "Add your name" }, style = MaterialTheme.typography.labelLarge,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            HeaderIcon(R.drawable.ic_settings, "Settings") { close(); openSettings() }
+            HeaderIcon(AppIcons.settings, "Settings") { close(); openSettings() }
         }
     }
     renaming?.let { chat ->
@@ -192,7 +191,7 @@ internal fun ChatMenu(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(name, { name = it }, label = { Text("Title") }, singleLine = true, trailingIcon = {
-                        if (suggesting) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        if (suggesting) ActivityProgress(Modifier.size(20.dp))
                         else IconButton(onClick = {
                             suggesting = true
                             problem = null
@@ -201,7 +200,7 @@ internal fun ChatMenu(
                                 title?.let { name = it }
                                 problem = error
                             }
-                        }) { Icon(painterResource(R.drawable.ic_sparkle), "Suggest a title", tint = colors.accent) }
+                        }) { Icon(painterResource(AppIcons.sparkle), "Suggest a title", tint = colors.accent) }
                     })
                     problem?.let { Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall) }
                 }

@@ -68,7 +68,6 @@ AHAARLY_ADMIN_PREVIEW_DIR=/tmp/ahaarly-admin-preview \
 
 ## Icons
 
-Edit the [Android vector drawable](../app/src/main/res/drawable/) to change shared
-icon artwork. The preview server embeds one SVG sprite from those files when
-the page loads. Refresh the preview to see artwork changes. Compose and the preview each
-apply their own sizing and tint.
+To change a symbol, edit [the icon manifest](../app/icons.json) and run
+`python3 scripts/fetch_icons.py` from the repository root. Refresh the preview to
+load the generated artwork. Compose and the preview each apply their own sizing and tint.

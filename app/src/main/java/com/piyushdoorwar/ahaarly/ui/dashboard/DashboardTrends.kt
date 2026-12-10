@@ -41,9 +41,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
 import com.piyushdoorwar.ahaarly.core.dashboard.weeklyInsight
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -87,7 +87,7 @@ internal fun WeeklyCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Daily values", Modifier.weight(1f), color = colors.accent, style = MaterialTheme.typography.labelLarge)
-            Icon(painterResource(R.drawable.ic_next), null,
+            Icon(painterResource(AppIcons.next), null,
                 Modifier.size(18.dp).rotate(if (showValues) 270f else 90f), tint = colors.accent)
         }
         if (showValues) {

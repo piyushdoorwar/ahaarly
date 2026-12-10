@@ -34,6 +34,8 @@ import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.summary
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -101,13 +103,13 @@ internal fun ChatActionCard(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(details.title, style = MaterialTheme.typography.titleSmall)
             details.text?.let { Text(it, color = colors.body) }
-            if (row.state == "confirmed") Text(when {
+            if (row.state == "confirmed") ActivityStatusLine(when {
                 copy -> "Copied"
                 row.type == "delete_entry" -> "Removed from the food log and Health Connect"
                 else -> "Saved to My Foods"
-            }, color = colors.accent)
+            }, ActivityStatus.DONE)
             if (row.state == "dismissed") Text("Dismissed", color = colors.muted)
-            issue?.let { Text(it, color = colors.warning) }
+            issue?.let { ActivityStatusLine(it, ActivityStatus.FAILED) }
             if (open && (copy || canReview)) TextButton(enabled = !busy, onClick = { scope.launch { openReview() } }) {
                 Text(when {
                     copy -> "Copy"

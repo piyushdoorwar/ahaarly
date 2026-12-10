@@ -39,7 +39,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +58,7 @@ fun PhotoViewer(files: List<File>, start: Int, onDismiss: () -> Unit) {
             }
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
-                    Icon(painterResource(R.drawable.ic_close), "Close photo", Modifier.size(26.dp), tint = colors.onScrim)
+                    Icon(painterResource(AppIcons.close), "Close photo", Modifier.size(26.dp), tint = colors.onScrim)
                 }
                 if (files.size > 1) Text(
                     "${pager.currentPage + 1} of ${files.size}", Modifier.align(Alignment.TopCenter).padding(top = 20.dp),

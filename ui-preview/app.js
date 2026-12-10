@@ -63,6 +63,13 @@ function labelIcon(name) {
   icon.append(use);
   return icon;
 }
+function foodTile(name) {
+  const [initial] = (name || "").trim();
+  if (!initial) return null;
+  const tile = el("span", "food-initial", initial.toUpperCase());
+  tile.setAttribute("aria-hidden", "true");
+  return tile;
+}
 function act(classes, label, action, children = [label]) {
   const button = el("button", classes);
   button.type = "button";
@@ -157,9 +164,7 @@ function chatHistoryItem(d) {
     event.preventDefault();
     chatOptions(button, d.id);
   });
-  const dots = el("span", "chat-more-icon");
-  dots.setAttribute("aria-hidden", "true");
-  const more = act("icon-button chat-more", "Options for " + d.label, () => chatOptions(more, d.id), [dots]);
+  const more = act("icon-button chat-more", "Options for " + d.label, () => chatOptions(more, d.id), [labelIcon("more")]);
   more.setAttribute("aria-haspopup", "dialog");
   const row = add(el("div", "chat-history-item"), [button, more]);
   row.dataset.chatId = d.id;
@@ -169,8 +174,12 @@ function block(d) {
   const children = () => d.children.map(block);
   switch (d.type) {
     case "status": {
-      const status = el("p", "t bodyMedium status " + (d.busy ? "is-busy muted" : "warning"), d.text);
-      status.setAttribute("role", "status");
+      const status = add(el("p", "t bodyMedium status " + (d.state === "failed" ? "warning" : "muted")),
+        [labelIcon("status-" + d.state), el("span", "", d.text)]);
+      if (d.state === "running") {
+        status.classList.add("is-busy");
+        status.setAttribute("role", "status");
+      }
       return status;
     }
     case "chatMessage": {
@@ -230,10 +239,13 @@ function block(d) {
     case "col": return add(el("div", "col"), children());
     case "row": return add(el("div", "row " + d.mode), children());
     case "card": return add(el("div", "card"), children());
-    case "section": return add(el("section", "section"), [d.title && el("h2", "t title", d.title), children()]);
+    case "section": return add(el("section", "section"), [
+      d.title && add(el("h2", "t title row nowrap"), [d.glyph && labelIcon(d.glyph), el("span", "", d.title)]), children()
+    ]);
     case "center": return add(el("div", "centered"), children());
     case "rule": return el("div", "divider rule");
-    case "button": return act("button " + d.variant + (d.block ? " block" : ""), d.label, d.action);
+    case "button": return act("button " + d.variant + (d.block ? " block" : ""), d.label, d.action,
+      [d.name && labelIcon(d.name), d.label]);
     case "google": return act("button primary block", d.busy ? "Signing in…" : "Continue with Google", d.busy ? null : d.action);
     case "chip": {
       const chip = act("chip" + (d.selected ? " selected" : ""), d.label, d.action);
@@ -306,8 +318,9 @@ function block(d) {
       }
       return d.action ? act("look", "Open photo", d.action, [image]) : image;
     }
-    case "foodHeading": return el("h1", "t food-title", d.label);
+    case "foodHeading": return add(el("h1", "t food-title row nowrap"), [foodTile(d.label), el("span", "", d.label)]);
     case "food": return act("saved-food", d.label, d.action, [
+      foodTile(d.label),
       add(el("span", "saved-food-copy"), [el("strong", "title", d.label), d.detail && el("small", "", d.detail)]),
       add(el("span", "saved-food-amount"), [d.value && el("strong", "", d.value), d.portion && el("small", "", d.portion)])
     ]);
@@ -322,8 +335,10 @@ function block(d) {
       el("span", "nutrient-name", d.label), el("span", "", d.value)
     ]);
     case "proposal": return act("look", "Edit " + d.food.name, d.action, [
-      add(el("div", "row between"), [el("strong", "bodyMedium", d.food.name), el("strong", "bodyMedium", V.number(d.food.kcal) + " kcal")]),
-      el("p", "t label muted", V.portion(d.food) + " · " + d.food.meal),
+      add(el("div", "row between"), [
+        add(el("span", "row nowrap"), [V.foodSourceIcon(d.food) && labelIcon(V.foodSourceIcon(d.food)), el("strong", "bodyMedium", d.food.name)]),
+        el("strong", "bodyMedium", V.number(d.food.kcal) + " kcal")]),
+      add(el("p", "t label muted row nowrap"), [labelIcon(V.mealIcon(d.food.meal)), el("span", "", V.portion(d.food) + " · " + d.food.meal)]),
       el("p", "t label muted", V.macros(d.food)),
       d.was && el("p", "t label muted", "Edit · Was: " + d.was),
       d.food.low && el("span", "label warning", "Check this")
@@ -384,7 +399,7 @@ function block(d) {
         photo.src = d.photo;
         photo.alt = "Sample meal in the camera viewfinder";
         frame.append(photo);
-      } else add(frame, [add(el("div", "barcode-guide"), [labelIcon("barcode")])]);
+      } else add(frame, [add(el("div", "barcode-guide"), [labelIcon("packaged-food")])]);
       return add(frame, [el("span", "viewfinder-label", d.photo ? "Sample camera" : "Sample scanner")]);
     }
     case "samplePhotoChoice": {
@@ -401,7 +416,10 @@ function reviewTable(d) {
   const columns = V.nutrients.filter(([key]) => d.foods.some(food => food[key] != null));
   const header = add(el("tr"), ["Item / time / meal", ...columns.map(([, name, unit]) => name + " (" + unit + ")")].map(label => el("th", "", label)));
   const rows = d.foods.map((f, index) => add(el("tr"), [
-    add(el("td"), [act("", "Edit " + f.name, ["open", "editItem", { index, proposal: d.source === "chat", review: d.source !== "chat", message: d.message }], [f.name]), el("div", "muted", f.date + " · " + f.time + " · " + f.meal)]),
+    add(el("td"), [act("row nowrap", "Edit " + f.name, ["open", "editItem", { index, proposal: d.source === "chat", review: d.source !== "chat", message: d.message }],
+      [V.foodSourceIcon(f) && labelIcon(V.foodSourceIcon(f)), f.name]),
+      el("div", "muted", f.date + " · " + f.time),
+      add(el("div", "muted row nowrap"), [labelIcon(V.mealIcon(f.meal)), el("span", "", f.meal)])]),
     columns.map(([key]) => {
       const after = f[key] == null ? "—" : V.number(f[key]);
       return el("td", "", f.before && f.before[key] !== f[key] ? (f.before[key] == null ? "—" : V.number(f.before[key])) + " → " + after : after);
@@ -430,7 +448,7 @@ function composer(d) {
     ]))),
     add(el("div", "composer"), [act("icon-button", d.editor ? "Attach photo" : "Add attachment",
       d.disabled || d.photos.length >= 4 ? null : ["open", "attachments", { editor: d.editor }], [labelIcon("add")]),
-      field, act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation"], [labelIcon("mic")]), send])
+      field, act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation"], [labelIcon("voice")]), send])
   ]);
 }
 function overlayLayer(overlay, id) {

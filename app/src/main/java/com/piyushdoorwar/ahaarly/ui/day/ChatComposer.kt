@@ -59,12 +59,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.ui.components.CameraCaptureSheet
 import com.piyushdoorwar.ahaarly.ui.components.CaptureSheet
 import com.piyushdoorwar.ahaarly.ui.components.PhotoSelectionSheet
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -128,7 +128,7 @@ fun ChatComposer(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            painterResource(R.drawable.ic_close), "Remove photo ${index + 1}",
+                                            painterResource(AppIcons.close), "Remove photo ${index + 1}",
                                             modifier = Modifier.size(15.dp),
                                         )
                                     }
@@ -149,7 +149,7 @@ fun ChatComposer(
                     enabled = enabled && (slots > 0 || onBarcode != null),
                     modifier = Modifier.size(48.dp),
                 ) {
-                    Icon(painterResource(R.drawable.ic_add), "Add attachment", Modifier.size(24.dp))
+                    Icon(painterResource(AppIcons.add), "Add attachment", Modifier.size(24.dp))
                 }
                 BasicTextField(
                     value = draft.text,
@@ -190,7 +190,7 @@ fun ChatComposer(
                         disabledContentColor = colors.muted,
                     ),
                 ) {
-                    Icon(painterResource(R.drawable.ic_send), null, Modifier.size(24.dp))
+                    Icon(painterResource(AppIcons.send), null, Modifier.size(24.dp))
                 }
             }
         }
@@ -198,13 +198,13 @@ fun ChatComposer(
     val closeAttachments: () -> Unit = { attachmentSheet = null }
     when (attachmentSheet) {
         AttachmentSheet.Actions -> CaptureSheet("Add attachment", closeAttachments) {
-            AttachmentAction("Take photo", R.drawable.ic_camera, enabled = slots > 0) {
+            AttachmentAction("Take photo", AppIcons.camera, enabled = slots > 0) {
                 attachmentSheet = AttachmentSheet.Camera
             }
-            AttachmentAction("Choose photos", R.drawable.ic_photos, enabled = slots > 0) {
+            AttachmentAction("Choose photos", AppIcons.photos, enabled = slots > 0) {
                 attachmentSheet = AttachmentSheet.Photos
             }
-            if (onBarcode != null) AttachmentAction("Scan barcode", R.drawable.ic_barcode) {
+            if (onBarcode != null) AttachmentAction("Scan barcode", AppIcons.packagedFood) {
                 closeAttachments()
                 onBarcode()
             }

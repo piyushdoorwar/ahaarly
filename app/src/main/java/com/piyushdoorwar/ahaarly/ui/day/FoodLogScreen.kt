@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,6 +23,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -33,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -40,7 +43,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
@@ -53,11 +55,17 @@ import com.piyushdoorwar.ahaarly.data.db.LogOrigin
 import com.piyushdoorwar.ahaarly.data.db.foodItem
 import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.summary
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
+import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
+import com.piyushdoorwar.ahaarly.ui.components.FoodSourceIcon
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
+import com.piyushdoorwar.ahaarly.ui.components.icon
 import com.piyushdoorwar.ahaarly.ui.foods.SectionHeader
 import com.piyushdoorwar.ahaarly.ui.foods.number
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.Instant
 import java.time.LocalDate
@@ -101,9 +109,9 @@ fun FoodLogScreen(
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("Food log", onBack, subtitle = foodLogDayLabel(day, today))
         (action.error ?: action.status)?.let { status ->
-            Text(status, Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 16.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-                color = if (action.error == null) colors.muted else colors.warning,
+            ActivityStatusLine(status, if (action.error == null) ActivityStatus.RUNNING else ActivityStatus.FAILED,
+                modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 16.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium)
         }
         LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), contentPadding = PaddingValues(16.dp),
@@ -137,7 +145,7 @@ fun FoodLogScreen(
             MealType.entries.forEach { meal ->
                 val entries = logged.filter { it.meal_type == meal.key }
                 if (entries.isNotEmpty()) item {
-                    LogGroupHeading(meal.label, "${displayAmount(entries.sumOf(FoodEntry::kcal), "kcal")} kcal", inline = true)
+                    LogGroupHeading(meal.label, "${displayAmount(entries.sumOf(FoodEntry::kcal), "kcal")} kcal", meal = meal)
                 }
                 items(entries, key = { it.id }) { entry ->
                     val linked = linkedDrinks.firstOrNull { it.foodEntryId == entry.id && it.status != DRINK_DELETING }
@@ -197,7 +205,12 @@ fun FoodLogScreen(
         var unit by remember(ref.id) { mutableStateOf(ref.food.unit.orEmpty()) }
         val quantity = amount.number()
         val valid = quantity != null && ref.food.scale(quantity, unit) != null
-        AlertDialog(onDismissRequest = { serving = null }, title = { Text(ref.food.label) },
+        AlertDialog(onDismissRequest = { serving = null }, title = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FoodInitialTile(ref.food.name.orEmpty())
+                Text(ref.food.label)
+            }
+        },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Saved per ${ref.food.serving}")
                 OutlinedTextField(amount, { amount = it }, label = { Text("Amount eaten") }, singleLine = true)
@@ -246,12 +259,15 @@ internal fun otherAffectedDays(dates: List<String>, current: LocalDate): List<Lo
     dates.asSequence().distinct().map(LocalDate::parse).filter { it != current }.toList()
 
 @Composable
-private fun LogGroupHeading(title: String, detail: String? = null, inline: Boolean = false) {
+private fun LogGroupHeading(title: String, detail: String? = null, meal: MealType? = null) {
     val colors = LocalAhaarlyColors.current
     val label: @Composable () -> Unit = {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (meal != null) Icon(painterResource(meal.icon()), null, Modifier.size(20.dp), tint = colors.muted)
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        }
     }
-    if (inline && detail != null) {
+    if (meal != null && detail != null) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             label()
             Text(detail, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
@@ -287,24 +303,28 @@ private fun LogEntryRow(
                 onClickLabel = "Edit", onClick = onEdit, onLongClickLabel = "Show entry options",
                 onLongClick = { menuOpen = true }).padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${entry.foodItem().recordName} · ${displayAmount(entry.quantity, entry.unit)} ${entry.unit}",
-                    style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FoodSourceIcon(entry)
+                    Text("${entry.foodItem().recordName} · ${displayAmount(entry.quantity, entry.unit)} ${entry.unit}",
+                        style = MaterialTheme.typography.titleSmall)
+                }
                 Text(description, color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 when (entry.status) {
-                    "confirmed" -> Text("Saving to Health Connect", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                    "confirmed" -> ActivityStatusLine("Saving to Health Connect", ActivityStatus.RUNNING)
                     "sync_failed" -> {
-                        Text("Not in Health Connect", color = colors.warning, style = MaterialTheme.typography.bodySmall)
+                        ActivityStatusLine("Not in Health Connect", ActivityStatus.FAILED)
                         entry.sync_error?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                     }
                 }
             }
             Box {
-                HeaderIcon(R.drawable.ic_more, "Options for ${entry.name}", Modifier, enabled = !busy, onClick = { menuOpen = true })
+                HeaderIcon(AppIcons.more, "Options for ${entry.name}", Modifier, enabled = !busy, onClick = { menuOpen = true })
                 DropdownMenu(expanded = menuOpen && !busy, onDismissRequest = { menuOpen = false }) {
                     fun select(action: () -> Unit): () -> Unit = { menuOpen = false; action() }
                     DropdownMenuItem(text = { Text("Edit") }, onClick = select(onEdit))
                     DropdownMenuItem(text = { Text("Remove") }, onClick = select(onRemove))
-                    if (entry.source != "my_food") DropdownMenuItem(text = { Text("Save to My Foods") }, onClick = select(onSaveFood))
+                    if (entry.source != "my_food") DropdownMenuItem(text = { Text("Save to My Foods") },
+                        leadingIcon = { Icon(painterResource(AppIcons.savedFood), null) }, onClick = select(onSaveFood))
                     if (onOpenChat != null) DropdownMenuItem(text = { Text("Open in chat") }, onClick = select(onOpenChat))
                     if (entry.status == "sync_failed") DropdownMenuItem(text = { Text("Retry sync") }, onClick = select(onRetry))
                     if (entry.sync_error == "Health Connect permission not granted") {

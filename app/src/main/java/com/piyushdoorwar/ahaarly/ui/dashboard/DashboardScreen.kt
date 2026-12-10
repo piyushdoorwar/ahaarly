@@ -29,7 +29,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
 import com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus
@@ -42,6 +41,7 @@ import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.foods.SectionHeader
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -163,7 +163,7 @@ internal fun DashboardScreen(
             if (detail == DashboardSource.NUTRITION) {
                 item(key = "nutrients") {
                     DashboardCard(selectedDay.format(dashboardDate)) {
-                        DashboardOutlineAction(R.drawable.ic_list, "Open food log") { openFoodLog(selectedDay) }
+                        DashboardOutlineAction(AppIcons.foodLog, "Open food log") { openFoodLog(selectedDay) }
                         val nutrients = days.getValue(selectedDay)
                         if (nutrients.isEmpty()) DashboardNote("No nutrition values logged")
                         NutrientCatalog.all.forEach { nutrient ->
@@ -198,11 +198,11 @@ internal fun DashboardScreen(
                         WeeklyCard(metric, metrics.getValue(metric), selectedDay, today, { selected = it.toString() },
                             headerActions = {
                                 if (viewLabel != null) {
-                                    DashboardIconAction(R.drawable.ic_visibility, viewLabel) { detail = metric.source }
+                                    DashboardIconAction(AppIcons.visibility, viewLabel) { detail = metric.source }
                                 }
                             }) {
                             if (metric.source == DashboardSource.NUTRITION) {
-                                DashboardOutlineAction(R.drawable.ic_list, "Open food log") { openFoodLog(selectedDay) }
+                                DashboardOutlineAction(AppIcons.foodLog, "Open food log") { openFoodLog(selectedDay) }
                             }
                             if (metric != DashboardMetric.PROTEIN) {
                                 SourceMessage(metric.source, health.statuses[metric.source],

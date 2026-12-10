@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -49,7 +48,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.data.drive.REVOKE_FAILED
+import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.LocalDate
 import java.time.ZoneId
@@ -112,12 +113,12 @@ fun BackupScreen(
                                 }.padding(vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), tint = colors.accent)
+                            Icon(painterResource(AppIcons.check), null, Modifier.size(20.dp), tint = colors.accent)
                             Column(Modifier.weight(1f)) {
                                 Text(account.email, style = MaterialTheme.typography.labelLarge, color = colors.ink)
                                 Text("Connected", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                             }
-                            Icon(painterResource(R.drawable.ic_next), null, Modifier.size(20.dp), tint = colors.muted)
+                            Icon(painterResource(AppIcons.next), null, Modifier.size(20.dp), tint = colors.muted)
                         }
                         Text(drive?.lastTime?.let { time ->
                             "Last backup ${formatDriveTime(Instant.parse(time))} · ${Formatter.formatFileSize(context, drive?.lastSize ?: 0)}"
@@ -158,7 +159,7 @@ fun BackupScreen(
                 SettingsRow("Export or import", onClick = { fileOptions = true }, enabled = !state.busy)
             }
         }
-        if (state.busy) item { CircularProgressIndicator(modifier = Modifier.padding(8.dp)) }
+        if (state.busy) item { ActivityProgress(Modifier.padding(8.dp)) }
         state.message?.let { message -> item { Text(message, color = if (state.failed) colors.warning else colors.muted) } }
     }
     if (driveOptions) BackupSheet(onDismiss = { driveOptions = false }) {
@@ -246,7 +247,7 @@ fun BackupScreen(
 fun BackupRecoveryScreen(failed: Boolean, retry: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        if (!failed) CircularProgressIndicator()
+        if (!failed) ActivityProgress()
         else {
             Text("Couldn't finish restoring the backup.")
             PrimaryButton(retry) { Text("Retry restore") }
