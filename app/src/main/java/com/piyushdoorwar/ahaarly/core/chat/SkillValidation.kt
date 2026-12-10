@@ -102,8 +102,10 @@ internal fun validateSavedUpdate(old: MyFood, draft: MyFood, userText: String,
         brand = draft.brand ?: old.brand.takeUnless { explicitlyCleared("brand") },
         size = draft.size ?: old.size.takeUnless { explicitlyCleared("size") },
         aliases = draft.aliases.ifEmpty { if (explicitlyCleared("aliases")) emptyList() else old.aliases },
-        equivalent_amount = draft.equivalent_amount ?: old.equivalent_amount.takeUnless { explicitlyCleared("equivalent") },
-        equivalent_unit = draft.equivalent_unit ?: old.equivalent_unit.takeUnless { explicitlyCleared("equivalent") },
+        equivalent_amount = if (draft.equivalent_amount != null || draft.equivalent_unit != null) draft.equivalent_amount
+            else old.equivalent_amount.takeUnless { explicitlyCleared("equivalent") },
+        equivalent_unit = if (draft.equivalent_amount != null || draft.equivalent_unit != null) draft.equivalent_unit
+            else old.equivalent_unit.takeUnless { explicitlyCleared("equivalent") },
     ))
 }
 
