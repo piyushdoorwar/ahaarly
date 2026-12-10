@@ -40,7 +40,8 @@ internal object ChatStarters {
                 val parsed = QuickEntry.read(text, library, glassMl, bottleMl)
                 val food = parsed.items.singleOrNull() as? QuickItem.Food ?: continue
                 if (parsed.complete && food.saved?.id == ref.id && food.amount == row.amount &&
-                    food.values == wanted) return text
+                    food.values == wanted &&
+                    ref.food.portionRatio(food.amount, food.unit) == ref.food.portionRatio(row.amount, row.unit)) return text
             }
         }
         return null
