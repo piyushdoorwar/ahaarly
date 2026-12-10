@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 AI prompt policy and provenance (CL-16..CL-18)
+
+- One shared food-scope and untrusted-data policy for food chat and My Foods;
+  the title prompt treats the transcript as data only. Preserve user-requested
+  edits and existing tool validators.
+- Persist actual model/version on completed assistant messages as well as usage
+  rows so reports (RP-03) do not infer provenance from a clearable usage log or
+  the current app version. Historical metadata remains unknown.
+- Pin effective static prompts, tool lists and expanded schemas in a JVM test.
+  Live behavior checks use invented data and the existing opt-in Claude suite.
+
 ## 2026-12-10 Explicit APK delivery cache and download checks (SU-08)
 
 - Preserve first-party signed versioned downloads; explicitly enable edge caching for

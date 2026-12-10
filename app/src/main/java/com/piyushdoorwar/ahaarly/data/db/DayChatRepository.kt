@@ -157,7 +157,8 @@ class DayChatRepository(
         var stopSent = false
         var reply: ClaudeReply
         var outcome: TurnOutcome
-        fun answer(blocks: JsonArray, call: JsonObject, content: String, error: Boolean, text: String?) {
+        fun answer(reply: ClaudeReply, call: JsonObject, content: String, error: Boolean, text: String?) {
+            val blocks = reply.blocks
             val results = JsonArray(listOf(buildJsonObject {
                 put("type", "tool_result")
                 put("tool_use_id", requireNotNull(call.field("id")))
@@ -167,7 +168,8 @@ class DayChatRepository(
             extra += JsonObjectMessage(buildJsonObject { put("role", "assistant"); put("content", blocks) }.toString())
             extra += JsonObjectMessage(buildJsonObject { put("role", "user"); put("content", results) }.toString())
             hidden += ChatMessage(id = RecordIds.new(), date = day.toString(), role = "assistant", text = text,
-                api_content = blocks.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
+                api_content = blocks.toString(), created_at = System.currentTimeMillis(), chat_id = chat,
+                ai_model = reply.model, prompt_version = reply.promptVersion)
             hidden += ChatMessage(id = RecordIds.new(), date = day.toString(), role = "user", text = null,
                 api_content = results.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
         }
@@ -192,7 +194,7 @@ class DayChatRepository(
                 used++
                 val said = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "text" }.mapNotNull { it.field("text") }
                     .joinToString("\n\n").ifBlank { null }
-                answer(reply.blocks, lookup, result, error = false, text = said)
+                answer(reply, lookup, result, error = false, text = said)
                 continue
             }
             if (reply.stopReason !in setOf("end_turn", "tool_use")) {
@@ -211,7 +213,7 @@ class DayChatRepository(
             val allowed = SkillLimits.MAX_CORRECTIONS + if (route.reason == RouteReason.ESCALATION) 1 else 0
             stopSent = failures > allowed
             onStatus("Checking the details…")
-            answer(reply.blocks, call, SkillLimits.errorResult(outcome.errors, stop = stopSent), error = true, text = null)
+            answer(reply, call, SkillLimits.errorResult(outcome.errors, stop = stopSent), error = true, text = null)
         }
         val assistantId = outcome.assistantId
         val entries = outcome.entries
@@ -235,6 +237,8 @@ class DayChatRepository(
                     api_content = reply.blocks.toString(),
                     created_at = System.currentTimeMillis(),
                     chat_id = chat,
+                    ai_model = reply.model,
+                    prompt_version = reply.promptVersion,
                 ),
             )
             if (entries.isNotEmpty()) dao.insertEntries(entries)

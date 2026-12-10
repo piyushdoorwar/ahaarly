@@ -12,7 +12,8 @@ fi
 if [[ -z "${JAVA_HOME:-}" && -d "$HOME/.local/share/jdk/jdk-21.0.13.1+2" ]]; then
   export JAVA_HOME="$HOME/.local/share/jdk/jdk-21.0.13.1+2"
 fi
+set +e
 AHAARLY_LIVE_CLAUDE_KEY="${!var}" ./gradlew --no-daemon testSiteDebugUnitTest \
   --tests 'com.piyushdoorwar.ahaarly.claude.LiveClaudeContractTest' --rerun -i \
-  | grep -E 'CL-05f|PASSED|FAILED|SKIPPED|rejected|BUILD|tests completed' || true
+  | grep -E 'CL-05f|PASSED|FAILED|SKIPPED|rejected|BUILD|tests completed'
 exit "${PIPESTATUS[0]}"
