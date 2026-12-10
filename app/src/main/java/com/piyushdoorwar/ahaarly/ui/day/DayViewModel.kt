@@ -363,6 +363,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
+    fun dismissAiRequired() { if (_action.value.needsKey && !_action.value.busy) _action.value = ChatAction() }
+
     override fun send() = send(turnId = null, choice = null)
 
     fun retryReply(id: String) = send(turnId = id, choice = null)
