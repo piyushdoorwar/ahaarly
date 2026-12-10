@@ -4,7 +4,7 @@ import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFoodMatcher
-import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.core.model.claudeAmount
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import java.time.Instant
@@ -38,7 +38,7 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
         if (found.isEmpty()) return "No saved food matches \"$query\"."
         return found.joinToString("\n") { ref ->
             val n = ref.food.nutrients
-            fun v(key: String) = n[key]?.let(::displayAmount) ?: "?"
+            fun v(key: String) = n[key]?.let(::claudeAmount) ?: "?"
             MyFoodMatcher.contextLine(ref) + " | ${v("kcal")} kcal P${v("protein_g")} C${v("carbs_g")} F${v("fat_g")}"
         }
     }
@@ -53,11 +53,11 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
             val rows = dao.entries(day.toString()).filter(FoodEntry::isLogged)
             if (rows.isEmpty()) "$day: nothing logged"
             else rows.joinToString("\n", prefix = "$day:\n") { row ->
-                "- ${row.meal_type}: ${row.foodItem().recordName} ${displayAmount(row.quantity, row.unit)} ${row.unit} | " +
+                "- ${row.meal_type}: ${row.foodItem().recordName} ${claudeAmount(row.quantity, row.unit)} ${row.unit} | " +
                     "${row.foodItem().allValues().entries.joinToString { (key, value) -> "$key=$value" }} | " +
                     "${Instant.ofEpochMilli(row.eaten_at).atOffset(ZoneOffset.ofTotalSeconds(row.eaten_at_offset)).toLocalTime()} [entry ${row.id}]"
-            } + "\n  total ${displayAmount(rows.sumOf { it.kcal }, "kcal")} kcal P${displayAmount(rows.sumOf { it.protein_g }, "g")} " +
-                "C${displayAmount(rows.sumOf { it.carbs_g }, "g")} F${displayAmount(rows.sumOf { it.fat_g }, "g")}"
+            } + "\n  total ${claudeAmount(rows.sumOf { it.kcal }, "kcal")} kcal P${claudeAmount(rows.sumOf { it.protein_g }, "g")} " +
+                "C${claudeAmount(rows.sumOf { it.carbs_g }, "g")} F${claudeAmount(rows.sumOf { it.fat_g }, "g")}"
         }.joinToString("\n")
     }
 

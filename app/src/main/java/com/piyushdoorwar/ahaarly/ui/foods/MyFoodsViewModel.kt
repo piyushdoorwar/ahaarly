@@ -36,7 +36,7 @@ import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
-import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.core.model.claudeAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.core.model.mentionsNutritionLabel
 import com.piyushdoorwar.ahaarly.core.model.permitsLabelValues
@@ -562,11 +562,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     }
                     if (differences.isNotEmpty() && !permitsLabelValues(draft, _session.value.rejectedScaledDraft, differences, text, hasLabelEvidence)) {
                         update { it.copy(rejectedScaledDraft = draft) }
-                        val equivalent = draft.equivalent_amount?.let { " (${displayAmount(it, draft.equivalent_unit)} ${draft.equivalent_unit})" }.orEmpty()
+                        val equivalent = draft.equivalent_amount?.let { " (${claudeAmount(it, draft.equivalent_unit)} ${draft.equivalent_unit})" }.orEmpty()
                         throw IllegalArgumentException(differences.entries.joinToString("; ") { (key, expected) ->
                             val unit = NutrientCatalog[key]?.unit?.symbol
-                            "$key: expected ${displayAmount(expected, unit)} for ${draft.serving}$equivalent from " +
-                                "${displayAmount(seed.eaten.nutrients.getValue(key), unit)} $unit per ${seed.eaten.serving}"
+                            "$key: expected ${claudeAmount(expected, unit)} for ${draft.claudeServing}$equivalent from " +
+                                "${claudeAmount(seed.eaten.nutrients.getValue(key), unit)} $unit per ${seed.eaten.claudeServing}"
                         } + "; If the label is clearer, repeat the draft and name the changed nutrients and the evidence in the reply.")
                     }
                 } }

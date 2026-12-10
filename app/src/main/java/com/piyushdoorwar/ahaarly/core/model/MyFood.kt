@@ -66,6 +66,7 @@ data class MyFood(
 
     val label: String get() = listOfNotNull(name, brand, size).joinToString(" · ")
     val serving: String get() = if (portion == null || unit == null) "" else "${displayAmount(portion, unit)} $unit"
+    val claudeServing: String get() = if (portion == null || unit == null) "" else "${claudeAmount(portion, unit)} $unit"
 
     /** SK-25: only a missing weight or volume has an equivalent the user can add. */
     fun missingEquivalentFor(reportedUnit: String): ServingMeasure? {
@@ -130,6 +131,10 @@ fun folded(value: String): String = Normalizer.normalize(value, Normalizer.Form.
 fun displayAmount(value: Double, unit: String? = null): String =
     com.piyushdoorwar.ahaarly.core.format.Numbers.text(value, unit)
 
+/** [displayAmount] for text Claude reads: the same rounding, independent of the phone's locale. */
+fun claudeAmount(value: Double, unit: String? = null): String =
+    com.piyushdoorwar.ahaarly.core.format.Numbers.forClaude(value, unit)
+
 private fun Double?.positive() = this != null && isFinite() && this > 0
 
 data class FoodReference(val id: String, val food: MyFood)
@@ -165,7 +170,7 @@ object MyFoodMatcher {
     fun contextLine(ref: FoodReference): String {
         val food = ref.food
         val equivalent = if (food.equivalent_amount != null) " = ${food.equivalent_amount} ${food.equivalent_unit}" else ""
-        return listOf(ref(ref.id), food.label, food.serving + equivalent, food.aliases.joinToString(", "))
+        return listOf(ref(ref.id), food.label, food.claudeServing + equivalent, food.aliases.joinToString(", "))
             .filter(String::isNotBlank).joinToString(" | ")
     }
 

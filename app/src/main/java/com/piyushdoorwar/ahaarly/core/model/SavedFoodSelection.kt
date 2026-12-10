@@ -20,7 +20,7 @@ internal fun savedFoodSelectionProblem(
             "use ${shortRef(choice, library)} for ${choice.food.label}; the user identified this saved food"
     }
     return "ambiguous; ask which saved food with ask_choice. Candidates: " + candidates.joinToString("; ") {
-        "${shortRef(it, library)} | ${it.food.label} | saved per ${it.food.serving}"
+        "${shortRef(it, library)} | ${it.food.label} | saved per ${it.food.claudeServing}"
     }
 }
 
@@ -36,7 +36,7 @@ internal fun rememberedSavedFoodContext(
             }) return@mapNotNull null
         if (identifiedVariant(candidates, library, recent) != null) return@mapNotNull null
         identifiedVariant(candidates, library, earlier + recent)?.let { choice ->
-            "${shortRef(choice, library)} | ${choice.food.label} | saved per ${choice.food.serving}"
+            "${shortRef(choice, library)} | ${choice.food.label} | saved per ${choice.food.claudeServing}"
         }
     }
 }

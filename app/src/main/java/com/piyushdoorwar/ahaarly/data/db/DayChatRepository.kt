@@ -598,7 +598,7 @@ class DayChatRepository(
         if (saved != null && values == null) {
             saved.missingEquivalentFor(unit)?.let { onMissingEquivalent(ServingEquivalentOffer(ref.id, it)) }
             val equivalent = saved.equivalent_amount?.let { " = $it ${saved.equivalent_unit.orEmpty()}" } ?: ", no weight or volume known"
-            return null to "$at.my_food_id: $quantity $unit cannot be converted; saved per ${saved.serving}$equivalent. " +
+            return null to "$at.my_food_id: $quantity $unit cannot be converted; saved per ${saved.claudeServing}$equivalent. " +
                 "Ask for the amount in that unit, or log a fresh estimate without my_food_id if the user prefers"
         }
         val eatenAt = EntryTime.resolve(day, time, meal, now.toInstant(), now.zone)

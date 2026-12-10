@@ -27,6 +27,18 @@ object Numbers {
         else number.format(rounded)
     }
 
+    /**
+     * The same rounding as [text] for text Claude reads (lookups, cached food lines, validator messages):
+     * no grouping and a `.` decimal point whatever the phone's locale, so `1250.5` never becomes `1.250,5`.
+     */
+    fun forClaude(value: Double, unit: String?): String {
+        if (!value.isFinite()) return "—"
+        val decimals = decimalsFor(unit)
+        val rounded = round(value, decimals)
+        return if (value > 0 && rounded.signum() == 0) "<" + BigDecimal.ONE.movePointLeft(decimals).toPlainString()
+        else plain(rounded)
+    }
+
     /** [text] followed by the unit, such as `65.4 g` or `1123 kcal`. */
     fun withUnit(value: Double, unit: String): String = "${text(value, unit)} $unit"
 

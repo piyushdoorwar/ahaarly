@@ -32,7 +32,7 @@ data class LoggedFoodSeed(val eaten: MyFood, val sourceText: List<String> = empt
     fun problems(draft: MyFood): List<String> = buildList {
         for (key in eaten.nutrients.keys - draft.nutrients.keys) add("values.$key: carry the logged value, scaled")
         if (expectedValues(draft) == null || draft.needsEquivalent) {
-            add("ask the user for the weight or volume of ${draft.serving}")
+            add("ask the user for the weight or volume of ${draft.claudeServing}")
         }
         if (!eaten.brand.isNullOrBlank() && draft.brand.isNullOrBlank()) add("brand: keep the logged brand or ask what was on the label")
         if (!eaten.size.isNullOrBlank() && draft.size.isNullOrBlank()) add("size: keep the logged size or ask what was on the label")
