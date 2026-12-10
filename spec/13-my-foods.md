@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Built
+Status: Approved (Built except the spec 31 changes: PK-08..PK-10 replace MF-11 and MF-12 for label-read packaged items, and PK-12..PK-15 change the barcode label session)
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -47,6 +47,9 @@ These requirements govern My Foods when they overlap the folded [08 Memory](08-m
 - **Add food** starts with a temporary AI chat scoped to one item. I can attach photos
   of the food, the front and back of its packaging, or a screenshot, and give context
   in text. I can refine the AI's proposal in chat or edit its fields before saving.
+  A packaged food, with or without a scanned barcode, uses the product capture of
+  [31 Packaged food capture](31-packaged-food-capture.md) (PK-12 to PK-15): known fields
+  are fixed, and the session asks one question at a time for what is still missing.
 - I can reopen a saved food for a direct edit or start an AI update with new text or
   photos. An AI update opens an editable draft based on the existing food. I review
   and save the draft to apply its changes.
@@ -111,7 +114,9 @@ These requirements govern My Foods when they overlap the folded [08 Memory](08-m
   already provided in the conversation. If two saved lattes match, ask which one.
 - Food log entries use the existing [Health Connect review](07-confirmation.md) before
   writing. Saving a library item makes it available for later logging.
-- MF-11 After confirming a chat proposal, offer **Save to My Foods** for a food with a
+- MF-11 Packaged items read from a label are saved on confirm instead (spec 31, PK-08 to
+  PK-10); this suggestion covers everything else. After confirming a chat proposal, offer
+  **Save to My Foods** for a food with a
   brand in the reviewed entry or at least three logged entries with the same normalised
   name, counting the current confirmation. Compare names using the same normalisation
   as My Foods search. Count locally confirmed entries even if Health Connect sync is
@@ -129,7 +134,8 @@ entry's fields into the editor saves the eaten amount as the portion. It can als
 portion without a unit or equivalent. So a save from chat goes through the same AI session
 as **Add food**.
 
-- MF-12 **Save to My Foods** from a chat proposal, the MF-11 suggestion, a Food log row
+- MF-12 For a label-read packaged item, **Save to My Foods** opens the editor with only
+  the gaps to fill (PK-10), not an AI session. Otherwise, **Save to My Foods** from a chat proposal, the MF-11 suggestion, a Food log row
   (FL-09) or a chat request (`save_food`, SK-19) opens the temporary My Foods AI session
   (Add and edit a food) seeded with the logged item. It does not open a modal prefilled
   with the entry's fields. The seed is app context, not a message I typed. It contains

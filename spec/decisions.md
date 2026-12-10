@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 One-pass packaged food capture (spec 31)
+
+- Photos of a pack in the food chat now carry what they show: the app reads the barcode
+  on the phone, checks My Foods and the catalog first, and Claude returns a `label`
+  block with the label's own values. On confirm a complete product is saved to My Foods
+  without a second AI session, and shared with the catalog without a question per item.
+  Why: the old flow read the same label twice, asked to scan a barcode already in the
+  photo, and never contributed chat products, so the catalog would not grow.
+- Sharing is automatic while the existing switch is on (on by default, SC-Q2), with one
+  note before the first send. Alternative considered: ask per item; rejected because
+  most users would decline or ignore it and the catalog depends on these drafts. The
+  safeguards stay: product data only, barcode seen on the pack, label values not edited
+  or estimated, server validation and review.
+- The app, not Claude, decides what is missing, and known fields are fixed facts.
+  Claude is asked only for gaps, and the user only for what neither the photos nor
+  Claude could read, one question at a time. Why: repeated and multi-part questions made
+  the My Foods label session unreliable.
+
 ## 2026-12-10 Release review of v0.10.0..main (PRs #2..#25)
 
 - Google sign-in runs inside the account admission lock (GA-09) rather than the

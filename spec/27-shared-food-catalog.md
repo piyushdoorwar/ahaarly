@@ -4,7 +4,9 @@ Status: Approved 2026-12-09. Operator catalog management, MCP, server draft inta
 and the reviewed barcode lookup are built. My Foods can share a reviewed barcode
 label-photo draft, with on-device barcode matching and background retry. Cited web
 search and barcode nudges are built. The structured label fields and on-device text
-reading in spec 28 are still to build. My Foods provenance and the allowlisted seeding loop are
+reading in spec 28 are still to build, and so is automatic capture and sharing from
+[31 Packaged food capture](31-packaged-food-capture.md) (PK-17 to PK-20), which changes
+SC-06, SC-07, SC-08 and SC-19. My Foods provenance and the allowlisted seeding loop are
 implemented with the existing label-photo reader. "Label insight, later" stays an idea
 for a separate spec. See [open questions](open-questions.md) (SC-Q3 and SC-Q4).
 
@@ -96,8 +98,9 @@ businesses only.
   no match, unsupported model, paused/error response or missing required nutrient
   leaves the manual and photo paths available. Display the citation and ask the
   user to verify it. Do not contribute changed identity/nutrition values as web
-  provenance. Only queue after an explicit Save and share and a confirmed catalog
-  miss (retry checks for an approved row before contribution).
+  provenance. Web results are queued only after an explicit Save and share and a
+  confirmed catalog miss (retry checks for an approved row before contribution); label
+  products are shared automatically (PK-17).
 
 ## Contribution
 
@@ -115,15 +118,17 @@ businesses only.
     how the label was read (`ocr_rules`, `claude_text` or `claude_image`, LR-10)
   - app version
   It never holds the photo, how much I ate, when or which meal, or my notes. A failed
-  send is retried in the background and dropped after seven days. In the My Foods
-  barcode label-photo flow, the review asks the user to confirm the product values
-  came from the photographed label. They can save locally without sharing. Repeating
-  an identical pending submission from the same account returns its existing draft.
+  send is retried in the background and dropped after seven days. A product read from
+  its label in the food chat or My Foods is sent automatically once its capture is
+  complete to share, with no question per item (spec 31, PK-17); the draft also
+  records `capture` (`chat`, `my_foods` or `seeding`). Repeating an identical pending
+  submission from the same account returns its existing draft.
   *(test)*
-- SC-08 Settings has a **Share new products with Ahaarly** switch, on by default (SC-Q2).
-  The first time a product would be shared, the app shows a one-time note saying what is
-  shared (product data only, SC-07), that it is reviewed before others see it, and where
-  to turn it off. The privacy policy describes it. With it off, nothing is sent. *(test)*
+- SC-08 Settings has a **Share new products with Ahaarly** switch, on by default (SC-Q2),
+  with the subtitle in PK-19. The first time a product would be shared, the app shows a
+  one-time note saying what is shared (product data only, SC-07), that it is reviewed
+  before others see it, and where to turn it off; the first automatic draft waits for
+  that answer (PK-18). The privacy policy describes it. With it off, nothing is sent. *(test)*
 - SC-09 The server validates each draft before storing it: the GTIN check digit (PB-01),
   nutrient keys and ranges per 100 units matching the app's `NutrientCatalog` limits,
   and energy within the greater of 25 kcal or 25% of the 4/4/9 kcal estimate. Energy,
@@ -146,7 +151,9 @@ businesses only.
 
 ## Barcode nudges
 
-- SC-19 The app asks for the barcode whenever a packaged food is logged without one:
+- SC-19 The app asks for the barcode whenever a packaged food is logged without one. It
+  never asks when the barcode was already found in a photo of the same turn or scanned
+  (PK-04, PK-12):
   - After a label photo in chat or My Foods, the review card offers **Scan barcode** so
     the product can be found next time and shared (SC-07).
   - A My Foods item captured from a label photo without a barcode shows **Add barcode**
@@ -154,8 +161,9 @@ businesses only.
   - The nudge is a single, dismissable line. It never blocks logging or saving, and a
     dismissed nudge is not shown again for that food. Use the normalized name, brand
   and pack size as the local product identity; distinct variants remain independent.
-  Day Chat has no per-entry label provenance, so only branded packaged entries with
-  a pack size are eligible there; do not infer verified label data. Scan attaches a
+  In Day Chat, an item with a valid `label` block (PK-06) is label-read; other
+  branded packaged entries with a pack size are eligible but never treated as
+  verified label data. Scan attaches a
   code to a separate editable My Foods draft, never changes the logged amount or
   nutrients. Existing saved-food details can attach a code without an AI call.
   Share only through the existing SC-07 review and SC-18 barcode match checks;

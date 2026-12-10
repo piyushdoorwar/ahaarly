@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved (Built except RL-14 Play app signing, PL-Q9)
+Status: Approved (Built except RL-14 Play app signing, PL-Q9, and the RL-16 wording for spec 31 PK-20)
 
 ## Identity
 
@@ -92,7 +92,10 @@ Status: Approved (Built except RL-14 Play app signing, PL-Q9)
   - **Barcode lookup (BC-04, PB-03):** a scanned or typed barcode is sent with the session
     to the Ahaarly server, which looks it up in its public product catalog and, when
     needed, asks Open Food Facts for that code only. The server keeps aggregate lookup
-    counts, not which user looked up which product.
+    counts, not which user looked up which product. Barcodes found in chat photos are
+    looked up the same way (PK-05). A packaged food read from its label is saved to My
+    Foods automatically, and a product new to the catalog is shared for review
+    automatically while **Share new products with Ahaarly** is on (PK-17 to PK-20).
   - **Google Drive backup (BK-09..BK-18):** optional and off by default. When connected,
     the app uses `drive.appdata` to store copies of the on-device data in its hidden
     Drive storage. The app adds no encryption to these copies. Users can delete them

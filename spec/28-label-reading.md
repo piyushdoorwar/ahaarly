@@ -20,7 +20,8 @@ are unchanged: they go to Claude as photos.
 - LR-01 Every photo staged for sending runs through on-device text recognition (ML Kit,
   Latin and Devanagari scripts) before anything is sent. Nothing leaves the phone for
   this step. Check the current ML Kit artifacts and versions when building; do not pin
-  from memory. *(test: on fixture text)*
+  from memory. The same pass runs on-device barcode recognition (spec 31, PK-04).
+  *(test: on fixture text)*
 - LR-02 A photo counts as a label when its text contains a nutrition table: an energy line
   (energy, kcal, kJ, calories, urja) and at least two of protein, carbohydrate, fat,
   sugar or sodium, with numbers. Other photos are meal photos and follow MR-03 unchanged.

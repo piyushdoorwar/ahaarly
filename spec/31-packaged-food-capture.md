@@ -1,0 +1,171 @@
+# 31 Packaged food capture
+
+Status: Approved 2026-12-10. Not built. Proposed defaults for PK-Q1..PK-Q5 are in
+[open questions](open-questions.md).
+
+Observed 2026-12-10: in the food chat I send photos of a pack (the nutrition table, the
+front with the name, and the barcode). Claude logs it, but saving it to My Foods starts a
+second AI session that reads the label again, and the barcode nudge (SC-19) then asks me
+to scan the barcode that was already in the photo. The product never reaches the shared
+catalog from the food chat, because a chat entry carries no proof it was read from a
+label. In My Foods, after **Barcode** and a catalog miss, the label session does not
+know what is already known, asks for several things at once, and sometimes asks again
+for something a photo already shows.
+
+This spec makes capture one pass: whatever the scan, photos, catalog or My Foods already
+show is used as is, the app asks me only for what is missing, and a complete packaged
+product is saved to My Foods and shared with the catalog without a per-item question.
+It governs where it overlaps [13 My Foods](13-my-foods.md) (MF-11, MF-12, Add food),
+[22 Assistant skills](22-assistant-skills.md) (SK-A, `propose_food_entries`),
+[27 Shared food catalog](27-shared-food-catalog.md) (SC-06, SC-07, SC-08, SC-17, SC-19)
+and [28 Label reading](28-label-reading.md).
+
+## Product capture
+
+- PK-01 **One record per pack.** For each packaged item the app keeps a product capture,
+  pure Kotlin in `core/`: canonical barcode, name, brand, pack size, per-100 basis (`g`
+  or `ml`), nutrients per 100 (`NutrientCatalog` keys), serving size, ingredients and
+  FSSAI licence number. Each field records where it came from: `scan`, `photo_barcode`,
+  `catalog`, `my_foods`, `ocr_rules`, `claude_text`, `claude_image`, `web_search` or
+  `user`. The food chat, the My Foods session and seeding (SC-17) all use it. *(test)*
+- PK-02 **Known fields are fixed.** A field from the scan, a barcode in a photo, the
+  catalog, a saved food, or typed by me is never asked for again, and Claude is not
+  asked to read it again. Claude gets these fields as fixed facts and is asked only for
+  the missing ones. If Claude returns a different value for a fixed field, the app keeps
+  the fixed value and shows the difference with the spec 13 comparison; it never
+  overwrites silently. *(test)*
+- PK-03 **Two levels of complete, computed by the app, not by Claude.**
+  - Complete to save: name, brand, pack size, a reference portion, and kcal, protein,
+    carbohydrate and fat (spec 13 packaged rules, SK-16). The barcode is optional.
+  - Complete to share: complete to save, plus a valid barcode (BC-02), the per-100
+    basis, and the four required nutrients per 100 read from the label (`ocr_rules`,
+    `claude_text` or `claude_image`), not estimated and not typed over (SC-01, SC-09).
+  *(test)*
+
+## Food chat
+
+- PK-04 **Barcode from photos.** Every photo staged in the food chat runs on-device barcode
+  recognition (ML Kit, the BC-02 formats) beside the LR-01 text recognition, before
+  anything is sent. Nothing leaves the phone for this step. Exactly one distinct valid
+  code across the turn's photos becomes that turn's barcode (`photo_barcode`). Several
+  distinct codes are not linked automatically (PK-Q3). Digits printed under the bars and
+  read by OCR never replace a decoded barcode. *(test)*
+- PK-05 **Known product first.** Before the turn goes to Claude, the app looks up the
+  turn's barcode as SC-04 steps 1 and 2: My Foods, then the Ahaarly catalog. On a hit,
+  Claude gets that product's saved or approved values as fixed product context, in the
+  same form as the saved-food block, and the label photos are not read or sent unless my
+  text asks about the label itself. On a miss, or when the catalog cannot be reached,
+  label reading continues as spec 28 says; the catalog check is repeated before any
+  sharing (PK-17). *(test)*
+- PK-06 **Label block in the proposal.** Each `propose_food_entries` item gains an
+  optional nullable `label` object, hand-written JSON in the spec 22 style: `name`,
+  `brand`, `pack_size`, `serving_size`, `basis` (`g` or `ml`), `per_100` (nutrient key to
+  amount), `ingredients` and `fssai`. Claude fills only what the label or pack shows and
+  leaves the rest null; it never estimates into this block. The validator rejects a
+  block whose per-100 values do not scale to the item's eaten values within rounding, or
+  that contradicts a fixed field (PK-02), with an SK-02 error for Claude. Only items with
+  a valid label block count as read from a label. This changes the tool schema, so
+  `PROMPT_VERSION` is bumped (CL-18). *(test)*
+- PK-07 **Say what will happen, do not ask.** Under a label-read item the proposal card
+  shows one quiet line for after **Confirm**: "Will be saved to My Foods", "Will be saved
+  to My Foods and shared with Ahaarly", "Already in My Foods", or "To save it, add: brand,
+  pack size" with **Add details**. A **Don't save** text action on the line skips saving
+  for this item only. No dialog and no question per item. *(test)*
+- PK-08 **Save on confirm.** When I confirm (CF-11) an item whose capture is complete to
+  save, the app saves it to My Foods in the same database transaction as the log entry
+  and links the entry to it. A discarded or unconfirmed proposal saves nothing. The saved
+  food takes name, brand, pack size and barcode from the capture, a reference portion as
+  MF-13 (the printed serving when there is one, otherwise `1 pack` with its weight or
+  volume, otherwise `100 g` or `100 ml`), nutrients scaled from the per-100 values, and
+  `label_photo` provenance with how it was read (SC-16, LR-10). No AI call is made. The
+  receipt shows "Saved to My Foods" with **View** and **Undo**. **Undo** deletes the saved
+  food when nothing else links to it and unlinks the entry; the logged entry and Health
+  Connect are never changed. *(test)*
+- PK-09 **Already in My Foods.** Match by barcode first, then by the local product identity
+  (normalized name, brand and pack size, as SC-19). On a match no second food is created
+  and the entry links to the saved one. When the label's per-100 values match the saved
+  food within rounding, nothing else happens. When they differ, the saved food stays as
+  it is, the entry keeps the label values (what I ate), and the receipt offers **Update
+  saved food**, which opens the spec 13 comparison (PK-Q2). A saved food matched by
+  identity that has no barcode gets the turn's barcode attached when its values match,
+  and otherwise through the same **Update saved food**. *(test)*
+- PK-10 **Incomplete: ask only for the gaps.** A capture that is not complete to save never
+  blocks logging. The receipt shows **Save to My Foods** with the missing fields named
+  ("Add brand and pack size to save"). It opens the food editor, not a new AI session,
+  prefilled from the capture, with the missing fields first and highlighted and the
+  known fields shown as read, each still editable. A missing barcode offers **Scan
+  barcode** (needed only for sharing). Unreadable nutrients offer **Photograph the
+  label**, which reads only those fields (PK-02). A missing name offers **Photograph the
+  front** or typing. For label-read packaged items this replaces MF-11 and MF-12; those
+  stay for dishes, loose foods and entries with no label block. *(test)*
+- PK-11 **Edits in review.** Changing the amount eaten, meal or time keeps the label
+  provenance. Changing the name, brand, pack size or a nutrient in the review saves the
+  food as `manual` (SC-16): it is still saved to My Foods but never shared. *(test)*
+
+## My Foods
+
+- PK-12 **Scan first, then only what is missing.** After **Barcode** and a catalog miss
+  (SC-04), **Photograph the label** opens a capture session seeded with the scanned code
+  as a fixed `scan` field and the fact that the catalog has no row for it. Claude never
+  asks for the barcode, and the app sets the `draft_my_food` barcode itself, ignoring any
+  value Claude returns. **Add food** without a barcode uses the same session with the
+  barcode as an optional gap. *(test)*
+- PK-13 **Capture order.**
+  1. The staged photos run barcode recognition (an SC-18 check against the scanned code)
+     and the spec 28 rules (LR-03, LR-04).
+  2. The app computes the gaps (PK-03).
+  3. With gaps and a key, Claude gets the known fields and the OCR text and is asked only
+     for the gaps (LR-06); the photo goes only on `request_label_photo` (LR-08).
+  4. Gaps still left are asked of me (PK-14).
+  As soon as the capture is complete to save, the editor opens with the values; there is
+  no further chat turn. *(test)*
+- PK-14 **One question at a time.** The session asks for one gap at a time, the most
+  blocking first: per-100 nutrients, then name, then brand, then pack size, then barcode.
+  Each question offers the quickest answer: a specific photo ("Photograph the nutrition
+  table", "Photograph the front"), `ask_choice` when the answers are few (per 100 g or per
+  100 ml, which of two columns, SK-41), or a typed field. A question never asks for
+  something a photo already sent shows, unless that photo was read and the field was not
+  found. The draft card shows a short checklist of the fields with a Material Symbols
+  check or gap icon each, so I can see what is done. *(test: gap order and no repeated
+  question)*
+- PK-15 Something I type in the session ("it's the 500 ml pack") fills its field as `user`
+  and is fixed from then on (PK-02).
+- PK-16 **Re-check catalog** (BC-03) and seeding (SC-17) use the same capture and gap
+  order; seeding still skips the portion sheet and does not save to My Foods.
+
+## Sharing
+
+- PK-17 **Automatic contribution.** With **Share new products with Ahaarly** on (SC-08,
+  on by default), a product saved by PK-08, PK-10 or PK-13 whose capture is complete to
+  share is sent as an SC-07 draft after it is saved, without a question per item, when
+  the catalog still has no approved row for its barcode. The draft records
+  `capture`: `chat`, `my_foods` or `seeding` (PK-Q5). It holds product data only (SC-07):
+  never a photo, the amount, the time, the meal or my notes. Web search results (SC-06)
+  are still shared only after their explicit review. A barcode from a photo that differs
+  from the scanned one blocks sharing as SC-18 says. *(test)*
+- PK-18 **First share.** Before the first automatic send, the app shows the one-time SC-08
+  note with **OK** and **Turn off**; that first draft waits for the answer (PK-Q4). Later
+  sends are silent, and the receipt line says "Shared with Ahaarly". *(test)*
+- PK-19 **Settings.** Settings has **Save packaged foods to My Foods**, on by default
+  (PK-Q1), which controls PK-08 and PK-09 (with it off, the receipt offers PK-10's **Save
+  to My Foods** instead). The SC-08 switch keeps its name with the subtitle "When you
+  photograph or scan a packaged food Ahaarly does not know yet, its barcode, name,
+  brand, pack size and label nutrition are sent for review. Never your photos or what
+  you ate." *(test)*
+- PK-20 **Privacy.** The site and in-app privacy pages (RL-16) say that barcodes found in
+  chat photos are looked up in the Ahaarly catalog, that a packaged food read from its
+  label is saved to My Foods automatically, that a new product's data is shared for
+  review automatically when sharing is on, and how to turn each off.
+
+## Release checks
+
+- In the food chat, send the nutrition table, front and barcode of a pack that is not in
+  the catalog. Confirm the log: the food is saved once with its barcode and shared once,
+  and no barcode nudge or second AI session appears.
+- Send the same pack again: the barcode finds the saved food, the label is not read
+  again, and no duplicate is created.
+- Send only the nutrition table: the receipt asks only for the missing fields, and
+  **Scan barcode** is offered only for sharing.
+- In My Foods, scan an unknown barcode and photograph only the back: the session asks for
+  the name and nothing else, and never asks for the barcode.
+- Edit a nutrient in the review: the food is saved as `manual` and is not shared.

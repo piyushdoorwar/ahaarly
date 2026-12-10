@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Built
+Status: Approved (Built except the `label` block on `propose_food_entries` items, spec 31 PK-06)
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -36,7 +36,7 @@ Asking to open the dashboard did nothing, because no action could express it.
 
 | Skill | Trigger (examples) | Contract |
 |---|---|---|
-| SK-A Log food | "I had 2 rotis and dal", a meal photo | `propose_food_entries.items` |
+| SK-A Log food | "I had 2 rotis and dal", a meal photo, photos of a pack | `propose_food_entries.items`, with the `label` block for a pack (spec 31, PK-06) |
 | SK-B Log drink | "300 ml coke zero", "finished my bottle" | `propose_food_entries.drinks` |
 | SK-C Save to My Foods | "save this to my foods", a label photo in the My Foods chat | `draft_my_food` (new) or `request_app_action` `save_food` |
 | SK-D Update a My Food | "the oats are 380 kcal per 100 g, fix it" | `draft_my_food` (update of an existing food) |
