@@ -46,6 +46,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -88,7 +90,11 @@ data class ChatAction(
     val replyText: String = "",
     val status: String? = null,
     val turnId: String? = null,
-)
+    val stoppedPartial: String? = null,
+) {
+    val canStopReply: Boolean get() = busy && sending && turnId != null && stoppedPartial == null
+    internal fun stoppingReply(): ChatAction = copy(stoppedPartial = replyText, status = "Stopping reply…")
+}
 
 interface DraftActions {
     fun type(text: String)
@@ -99,6 +105,7 @@ interface DraftActions {
     fun showError(message: String)
     fun attach(draftId: String, uris: List<Uri>, camera: Boolean = false)
     fun send()
+    fun stopReply()
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -159,6 +166,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
     private val _action = MutableStateFlow(ChatAction())
     val action = _action.asStateFlow()
+    private var actionJob: Job? = null
     /** CL-12: diagnosable detail for failed turns, kept in memory only. */
     private val _failureDetails = MutableStateFlow<Map<String, String>>(emptyMap())
     val failureDetails = _failureDetails.asStateFlow()
@@ -378,6 +386,13 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
+    override fun stopReply() {
+        val current = _action.value
+        if (!current.canStopReply) return
+        _action.value = current.stoppingReply()
+        actionJob?.cancel()
+    }
+
     fun dismissAiRequired() { if (_action.value.needsKey && !_action.value.busy) _action.value = ChatAction() }
 
     override fun send() = send(turnId = null, choice = null)
@@ -443,7 +458,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     // LT-02: name the lookup while it runs; the next reply streams fresh.
                     text.clear()
                     _action.value = _action.value.copy(replyText = "", status = status)
-                })
+                }, onCommitting = { _action.value = _action.value.copy(sending = false) })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -648,10 +663,20 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private fun runAction(sending: Boolean = false, status: String? = null, block: suspend () -> Unit) {
         if (_action.value.busy) return
         _action.value = ChatAction(busy = true, sending = sending, status = status)
-        viewModelScope.launch {
+        actionJob = viewModelScope.launch {
             try {
                 block()
             } catch (e: CancellationException) {
+                val stopped = _action.value
+                if (stopped.turnId != null && stopped.stoppedPartial != null) {
+                    withContext(NonCancellable) {
+                        try {
+                            container.chat.stopTurn(stopped.turnId, stopped.stoppedPartial)
+                        } catch (failure: Exception) {
+                            _action.value = ChatAction(error = "Couldn't save the stopped reply. You can retry or discard the message.")
+                        }
+                    }
+                }
                 throw e
             } catch (_: Exception) {
                 _action.value = ChatAction(error = "Couldn't complete that action. Try again.")

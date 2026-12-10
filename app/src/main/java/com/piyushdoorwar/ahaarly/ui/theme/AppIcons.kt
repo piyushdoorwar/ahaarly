@@ -49,6 +49,7 @@ internal object AppIcons {
     val statusFailed = R.drawable.ic_status_failed
     val statusRunning = R.drawable.ic_status_running
     val statusWaiting = R.drawable.ic_status_waiting
+    val stop = R.drawable.ic_stop
     val visibility = R.drawable.ic_visibility
     val voice = R.drawable.ic_voice
 }

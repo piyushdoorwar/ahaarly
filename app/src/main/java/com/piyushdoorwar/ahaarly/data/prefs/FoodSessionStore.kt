@@ -19,6 +19,7 @@ data class SavedFoodTurn(
     val id: String? = null,
     val unanswered: Boolean = false,
     val replyFailure: String? = null,
+    val stoppedText: String? = null,
     val aiModel: String? = null,
     val promptVersion: String? = null,
     val reported: Boolean = false,

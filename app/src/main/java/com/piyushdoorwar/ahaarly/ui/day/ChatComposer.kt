@@ -77,6 +77,7 @@ fun ChatComposer(
     draft: ChatDraft, enabled: Boolean, vm: DraftActions, draftId: String, modifier: Modifier = Modifier,
     onBarcode: (() -> Unit)? = null, requestLabelPhoto: Boolean = false, onLabelPhotoRequested: (() -> Unit)? = null,
     focusRequester: FocusRequester = remember(draftId) { FocusRequester() },
+    canStopReply: Boolean = false,
     needsApiKey: Boolean = false,
 ) {
     var attachmentSheet by remember(draftId) { mutableStateOf<AttachmentSheet?>(null) }
@@ -177,11 +178,11 @@ fun ChatComposer(
                         modifier = Modifier.size(48.dp),
                     )
                 }
-                if (hasContent) FilledIconButton(
-                    onClick = { vm.send() },
-                    enabled = canSend,
-                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Send" }.then(
-                        if (canSend) Modifier else Modifier.border(1.dp, colors.borderStrong, CircleShape),
+                if (hasContent || canStopReply) FilledIconButton(
+                    onClick = { if (canStopReply) vm.stopReply() else vm.send() },
+                    enabled = canStopReply || canSend,
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = if (canStopReply) "Stop reply" else "Send" }.then(
+                        if (canStopReply || canSend) Modifier else Modifier.border(1.dp, colors.borderStrong, CircleShape),
                     ),
                     shape = CircleShape,
                     colors = IconButtonDefaults.filledIconButtonColors(
@@ -191,7 +192,7 @@ fun ChatComposer(
                         disabledContentColor = colors.muted,
                     ),
                 ) {
-                    Icon(painterResource(AppIcons.send), null, Modifier.size(24.dp))
+                    Icon(painterResource(if (canStopReply) AppIcons.stop else AppIcons.send), null, Modifier.size(24.dp))
                 }
             }
         }
