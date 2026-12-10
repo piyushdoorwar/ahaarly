@@ -339,6 +339,19 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     override fun type(text: String) = updateDraft(_selected.value.id) { it.copy(text = text) }
 
+    internal fun changeFromCard(ids: List<String>, name: String?) {
+        if (_action.value.busy || ids.isEmpty()) return
+        updateDraft(_selected.value.id) { it.copy(text = com.piyushdoorwar.ahaarly.data.db.changeDraft(ids, name, it.text)) }
+    }
+
+    internal fun logAgain(foodIds: List<String>, drinkIds: List<String> = emptyList()) {
+        val chat = _selected.value
+        runAction {
+            if (!container.chat.logAgain(chat.id, chat.daily, foodIds, drinkIds, ZonedDateTime.now()))
+                showError("A logged item is no longer available. Choose it again.")
+        }
+    }
+
     override fun appendDictation(draftId: String, transcript: String) {
         updateDraft(draftId) { draft ->
             val separator = if (draft.text.isNotEmpty() && !draft.text.last().isWhitespace()) " " else ""

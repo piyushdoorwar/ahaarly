@@ -1,0 +1,80 @@
+package com.piyushdoorwar.ahaarly.data.db
+
+import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
+import com.piyushdoorwar.ahaarly.core.model.RecordIds
+import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import java.time.LocalDate
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+internal data class CopiedProposal(val foods: List<FoodEntry>, val drinks: List<DrinkEntry>)
+
+/** FU-04: only nutrition and serving values survive; every copy has a fresh identity. */
+internal fun copyForReview(foods: List<FoodEntry>, drinks: List<DrinkEntry>, message: String,
+    day: LocalDate, now: ZonedDateTime, newId: () -> String = RecordIds::new): CopiedProposal {
+    val clock = now.toLocalTime()
+    val calendarDay = if (clock < DayBoundary.CUTOFF) day.plusDays(1) else day
+    val consumed = calendarDay.atTime(clock).atZone(now.zone)
+    val at = consumed.toInstant().toEpochMilli()
+    val created = now.toInstant().toEpochMilli()
+    val ids = foods.associate { it.id to newId() }
+    return CopiedProposal(
+        foods.map { row -> row.copy(id = ids.getValue(row.id), date = day.toString(), eaten_at = at,
+            eaten_at_offset = consumed.offset.totalSeconds, proposal_message_id = message, status = "proposed",
+            hc_record_id = null, hc_version = 1, synced_at = null, sync_error = null,
+            created_at = created, updated_at = created, edit_snapshot = null) },
+        drinks.map { row -> row.copy(id = newId(), date = day.toString(), consumedAt = at,
+            offsetSeconds = consumed.offset.totalSeconds, foodEntryId = row.foodEntryId?.let(ids::getValue),
+            proposalMessageId = message, status = DRINK_PROPOSED, syncVersion = 1, mayBeSynced = false, syncError = null) },
+    )
+}
+
+internal fun copiedFromLabel(dates: List<String>): String {
+    val distinct = dates.distinct()
+    return if (distinct.size == 1) "Copied from " + LocalDate.parse(distinct.single())
+        .format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)) else "Copied from multiple food days"
+}
+
+internal fun changeDraft(ids: List<String>, name: String?, draft: String): String {
+    val prefix = if (ids.size == 1 && !name.isNullOrBlank()) "Change the $name: " else "Change "
+    return prefix + draft + "\n\nSelected entry reference(s): " + ids.distinct().joinToString(", ")
+}
+
+/** Local synthetic tool call participates in the existing CL-08 result/replay contract. */
+internal fun copyProposalBlocks(id: String, label: String, proposal: CopiedProposal): JsonArray =
+    JsonArray(listOf(RequestPlan.text(label), buildJsonObject {
+        put("type", "tool_use")
+        put("id", "toolu_copy_" + id.replace("-", ""))
+        put("name", RequestPlan.PROPOSAL_TOOL)
+        put("input", buildJsonObject {
+            put("items", JsonArray(proposal.foods.map { row ->
+                buildJsonObject {
+                    put("name", row.name); put("quantity", row.quantity); put("unit", row.unit)
+                    put("meal_type", row.meal_type); put("kcal", row.kcal); put("protein_g", row.protein_g)
+                    put("carbs_g", row.carbs_g); put("fat_g", row.fat_g)
+                    put("fiber_g", row.fiber_g?.let(::JsonPrimitive) ?: JsonNull)
+                    put("confidence", row.confidence); put("my_food_id", row.my_food_id?.let(::JsonPrimitive) ?: JsonNull)
+                    put("food_date", row.date); put("eaten_at_local", JsonNull); put("replaces_entry_id", JsonNull)
+                    put("brand", row.brand?.let(::JsonPrimitive) ?: JsonNull)
+                    put("product_size", row.product_size?.let(::JsonPrimitive) ?: JsonNull)
+                    put("note", row.note?.let(::JsonPrimitive) ?: JsonNull)
+                    put("extra_nutrients", JsonArray(row.foodItem().nutrients.map { (key, value) ->
+                        buildJsonObject { put("nutrient", key); put("amount", value) }
+                    }))
+                }
+            }))
+            put("drinks", JsonArray(proposal.drinks.map { row -> buildJsonObject {
+                put("name", row.label); put("plain_water", row.plainWater); put("volume_ml", row.volumeMl)
+                put("food_date", row.date)
+                row.foodEntryId?.let { foodId -> put("food_item_index", proposal.foods.indexOfFirst { it.id == foodId }) }
+            } }))
+        })
+    }))
+
+internal fun ChatMessage.isCopiedReply(): Boolean = role == "assistant" && api_content.contains("\"toolu_copy_")
