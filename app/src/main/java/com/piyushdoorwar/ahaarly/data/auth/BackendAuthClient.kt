@@ -71,9 +71,15 @@ class BackendAuthClient(
         request("POST", "/api/v1/catalog/local-match", sessionToken, null)
     }
 
-    internal suspend fun submitCatalogDraft(draft: String, sessionToken: String) = withContext(Dispatchers.IO) {
-        request("POST", "/api/v1/catalog/drafts", sessionToken, draft)
+    internal suspend fun canSeedCatalog(sessionToken: String): Boolean = withContext(Dispatchers.IO) {
+        val result = request("GET", "/api/v1/catalog/capabilities", sessionToken, null)
+        Json.decodeFromString<CatalogCapabilities>(result).canSeed
     }
+
+    internal suspend fun submitCatalogDraft(draft: String, sessionToken: String, seeding: Boolean = false) =
+        withContext(Dispatchers.IO) {
+            request("POST", "/api/v1/catalog/drafts", sessionToken, draft, seeding)
+        }
 
     suspend fun logout(sessionToken: String) = withContext(Dispatchers.IO) {
         request(
@@ -89,6 +95,7 @@ class BackendAuthClient(
         path: String,
         bearerToken: String?,
         jsonBody: String?,
+        seeding: Boolean = false,
     ): String {
         if (path != LOGOUT_PATH && versionGate.currentRequirement() != null) {
             throw AuthHttpException(UPDATE_REQUIRED, "update_required")
@@ -104,6 +111,7 @@ class BackendAuthClient(
             setRequestProperty("User-Agent", "Ahaarly/${version ?: "unknown"}")
             if (version != null) setRequestProperty("X-Ahaarly-Version", version)
             setRequestProperty("Accept", "application/json")
+            if (seeding) setRequestProperty("X-Ahaarly-Catalog-Seeding", "1")
             if (bearerToken != null) {
                 setRequestProperty("Authorization", "Bearer $bearerToken")
             }
@@ -147,6 +155,9 @@ class BackendAuthClient(
         }
         return out.toByteArray().decodeToString()
     }
+
+    @kotlinx.serialization.Serializable
+    private data class CatalogCapabilities(val canSeed: Boolean)
 
     companion object {
         const val UPDATE_REQUIRED = 426

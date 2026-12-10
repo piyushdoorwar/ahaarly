@@ -32,7 +32,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.DefaultNavTransitions
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import com.piyushdoorwar.ahaarly.ui.foods.CatalogSeedScreen
 import com.piyushdoorwar.ahaarly.ui.auth.AuthGateState
 import com.piyushdoorwar.ahaarly.ui.auth.AuthViewModel
 import com.piyushdoorwar.ahaarly.ui.auth.SignInScreen
@@ -256,10 +258,25 @@ class MainActivity : ComponentActivity() {
                                 foods.start(ref, seed, labelPhoto)
                                 nav.navigate("food_editor_chat")
                             },
-                            resumeChat = { nav.navigate("food_editor_chat") })
+                            resumeChat = { nav.navigate("food_editor_chat") },
+                            openSeeding = { nav.navigate("catalog_seed") })
+                    }
+                    composable("catalog_seed") {
+                        CatalogSeedScreen(updates, auth::rejectSession, onDone = { nav.popBackStack() }, onLabel = { code ->
+                            foods.start(seed = MyFood(barcode = code), labelPhoto = true, seeding = true)
+                            nav.navigate("food_editor_chat")
+                        })
                     }
                     composable("food_editor_chat") {
-                        FoodEditorChatScreen(foods, { nav.popBackStack() }, { nav.navigate("ai_setup") })
+                        FoodEditorChatScreen(foods, { nav.popBackStack() }, { nav.navigate("ai_setup") },
+                            onSeedSubmitted = { alreadyListed ->
+                                val message = if (alreadyListed) "Already in the catalog" else "Draft submitted for review"
+                                android.widget.Toast.makeText(this@MainActivity, message, android.widget.Toast.LENGTH_SHORT).show()
+                                if (nav.previousBackStackEntry?.destination?.route == "catalog_seed") nav.popBackStack()
+                                else nav.navigate("catalog_seed") {
+                                    popUpTo("food_editor_chat") { inclusive = true }
+                                }
+                            })
                     }
                     composable("settings") {
                         SettingsScreen(

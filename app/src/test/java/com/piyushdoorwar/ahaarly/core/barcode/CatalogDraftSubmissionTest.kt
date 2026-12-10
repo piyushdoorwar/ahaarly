@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.barcode
 
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -13,7 +14,7 @@ class CatalogDraftSubmissionTest {
     private val food = MyFood(
         name = "Test crackers", barcode = code, portion = 25.0, unit = "g",
         nutrients = mapOf("kcal" to 100.0, "protein_g" to 2.0, "carbs_g" to 14.0, "fat_g" to 4.0),
-        aliases = listOf("private alias"),
+        aliases = listOf("private alias"), source = MyFoodSource.LABEL_PHOTO,
     )
 
     @Test fun `SC-07 uploads only product fields with per-100 amounts`() {
@@ -24,6 +25,7 @@ class CatalogDraftSubmissionTest {
         val fields = Json.parseToJsonElement(Json.encodeToString(draft)).jsonObject
         assertTrue(setOf("aliases", "photo", "portion", "notes").none(fields::containsKey))
         assertNull(CatalogDraftSubmission.fromLabel(food.copy(unit = "piece"), code, LabelBarcodeMatch.MATCHED, "0.3.0"))
+        assertNull(CatalogDraftSubmission.fromLabel(food.copy(source = MyFoodSource.UNKNOWN), code, LabelBarcodeMatch.MATCHED, "0.3.0"))
     }
 
     @Test fun `SC-18 differing or ambiguous photo barcodes block sharing`() {

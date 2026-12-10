@@ -3,7 +3,18 @@ package com.piyushdoorwar.ahaarly.core.model
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import java.text.Normalizer
 import java.util.Locale
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.net.URI
+
+@Serializable
+enum class MyFoodSource {
+    @SerialName("unknown") UNKNOWN,
+    @SerialName("label_photo") LABEL_PHOTO,
+    @SerialName("web_search") WEB_SEARCH,
+    @SerialName("ai_estimate") AI_ESTIMATE,
+    @SerialName("manual") MANUAL,
+}
 
 @Serializable
 data class MyFood(
@@ -17,10 +28,13 @@ data class MyFood(
     val equivalent_unit: String? = null,
     val nutrients: Map<String, Double> = emptyMap(),
     val barcode: String? = null,
+    val source: MyFoodSource = MyFoodSource.UNKNOWN,
+    val sourceUrl: String? = null,
 ) {
     fun issues(): List<String> = buildList {
         if (name.isNullOrBlank()) add("Name")
         if (barcode != null && canonicalBarcode(barcode) != barcode) add("Barcode")
+        if (!hasValidProvenance()) add("Source URL")
         if (!portion.positive() || unit.isNullOrBlank()) add("Reference portion")
         if (equivalent_unit != null || equivalent_amount != null) {
             if (!equivalent_amount.positive() || measure(equivalent_unit).group !in setOf("mass", "volume")) {
@@ -33,6 +47,18 @@ data class MyFood(
             if (nutrient == null || !value.isFinite() || value !in 0.0..nutrient.max) add(nutrient?.label ?: key)
         }
     }
+
+    internal fun hasValidProvenance(): Boolean =
+        if (source == MyFoodSource.WEB_SEARCH) isHttpsFoodSource(sourceUrl) else sourceUrl == null
+
+    /** SC-16: ancillary edits retain provenance. Changing the product or nutrient values replaces it. */
+    internal fun afterManualEdit(original: MyFood): MyFood =
+        if (sameProductValues(original)) copy(source = original.source, sourceUrl = original.sourceUrl)
+        else copy(source = MyFoodSource.MANUAL, sourceUrl = null)
+
+    internal fun sameProductValues(other: MyFood): Boolean =
+        name == other.name && brand == other.brand && size == other.size &&
+            portion == other.portion && unit == other.unit && nutrients == other.nutrients
 
     /** SK-27: saved per serving or piece with no weight or volume, so g or mL amounts cannot convert. */
     val needsEquivalent: Boolean get() = !unit.isNullOrBlank() && measure(unit).group !in setOf("mass", "volume") &&
@@ -68,6 +94,12 @@ data class MyFood(
         }
         return ratio.takeIf { it.isFinite() && it > 0 }
     }
+}
+
+internal fun isHttpsFoodSource(value: String?): Boolean {
+    if (value == null || value.length > 2048) return false
+    val uri = runCatching { URI(value) }.getOrNull() ?: return false
+    return uri.scheme.equals("https", ignoreCase = true) && uri.host?.contains('.') == true && uri.userInfo == null
 }
 
 enum class ServingMeasure(internal val group: String, val label: String) {

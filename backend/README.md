@@ -45,6 +45,11 @@ limit access to the operator's Google email. In `runtime.env`, set
 Access application for compatible MCP clients. The origin validates the signed
 `Cf-Access-Jwt-Assertion` on each request.
 
+Android uses the signed-in catalog capability to show **Add products**. Operators
+in the admin allowlist can seed immediately. Set `AHAARLY_CATALOG_SEEDER_EMAILS` in
+`runtime.env` to invite other verified Google accounts (comma-separated). Seeding
+sends products to the review queue and leaves the contributor's My Foods library alone.
+
 For a client that supports custom service headers, add a narrowly scoped Access Service
 Auth policy and configure `AHAARLY_MCP_SERVICE_CLIENT_ID` and
 `AHAARLY_MCP_SERVICE_OPERATOR_EMAIL`. The signed service identity can use only the MCP

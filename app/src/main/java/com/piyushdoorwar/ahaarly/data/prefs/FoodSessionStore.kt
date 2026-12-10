@@ -35,6 +35,8 @@ data class SavedFoodSession(
     val rejectedScaledDraft: MyFood? = null,
     val catalogBarcode: String? = null,
     val catalogLabelPhoto: String? = null,
+    val catalogLabelReady: Boolean = catalogLabelPhoto != null,
+    val seeding: Boolean = false,
 ) {
     val photoNames: Set<String> get() = (draftPhotos + turns.flatMap { it.photos }).toSet()
     val unfinished: Boolean get() = turns.isNotEmpty() || draftText.isNotBlank() || draftPhotos.isNotEmpty() || loggedSeed != null

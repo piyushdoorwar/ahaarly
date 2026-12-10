@@ -472,6 +472,7 @@ const Ahaarly = (() => {
           .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
         return screen("My Foods", [
           node("field", { label: "Search saved foods", key: "query", value: ui.query || "", input: "search", outlined: true }),
+          button("Add products", s.foodSession ? null : open("scanner", { origin: "foods", seed: true }), "text"),
           s.foodSession && card(t("Unfinished food", "title"), t(s.foodSession.draft?.name || "A food you were adding with AI", "bodyMedium", "muted"),
             row("", button("Resume", ["resumeFoodChat"], "text"), button("Discard", ["discardFoodSession"], "danger"))),
           node("filter", { key: "query" }, [
@@ -487,6 +488,7 @@ const Ahaarly = (() => {
             node("structured", { className: "food-detail-intro" }, [
               node("foodHeading", { label: f.name }),
               detail && t(detail, "bodyLarge"),
+              f.source === "label_photo" && t("Read from a label photo", "bodyMedium", "muted"),
               f.aliases && t("Also called " + f.aliases, "bodyMedium", "muted")
             ]),
             f.code && node("structured", { className: "food-barcode" }, [
@@ -502,7 +504,7 @@ const Ahaarly = (() => {
       }
       case "foodChat": {
         const busy = ui.busy?.scope === ui.foodMessages;
-        return screen(ui.data.id ? "Update food" : "Add food", [
+        return screen(ui.data.seeding ? "Add catalog product" : ui.data.id ? "Update food" : "Add food", [
           ui.foodMessages.length ? ui.foodMessages.map((m, i) => chatTurn(m, i, ui.foodMessages[i - 1]?.date, s, busy, true, ui.busy?.message))
             : t("Share a label, food photo, or nutrition details.", "bodyMedium", "muted"),
           ui.data.catalogBarcode && !ui.data.catalogPhotoReady &&
@@ -849,11 +851,15 @@ const Ahaarly = (() => {
           button(draft.more ? "Show fewer fields" : "More nutrients", ["formToggle", "more"], "text"), actionFooter("Save", ["saveFood"])
         ], "sheet");
       }
-      case "shareCatalogProduct": return modal("Share this product for review?", [
+      case "shareCatalogProduct": return modal(data.seed ? "Submit this product for review?" : "Share this product for review?", [
         t("Share if the product details and nutrition values match the photographed label.", "bodyMedium"),
         !s.settings.catalogSharingNoticeSeen && t("Ahaarly receives product details only. Your photo and food log stay out of the catalog. An operator reviews the draft before it appears in scans. You can turn this off in Settings.", "bodyMedium"),
-        row("end", button("Save to My Foods only", ["saveCatalogProduct", false], "text"),
-          button("Save and share", ["saveCatalogProduct", true]))
+        row("end", data.seed ? cancel() : button("Save to My Foods only", ["saveCatalogProduct", false], "text"),
+          button(data.seed ? "Submit draft" : "Save and share", ["saveCatalogProduct", true]))
+      ]);
+      case "seedAlreadyListed": return modal("Already in the catalog", [
+        t(data.product, "bodyMedium"),
+        row("end", button("Done", ["close"], "text"), button("Scan next", open("scanner", { origin: "foods", seed: true }, true)))
       ]);
       case "deleteSaved": return confirm("Delete saved food?", "Past food log entries keep their saved values.", "Delete", ["deleteSaved", data.id], "danger");
       case "finishExistingFood": return modal("You have an unfinished food draft", [

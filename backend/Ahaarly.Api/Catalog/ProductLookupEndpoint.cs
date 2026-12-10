@@ -55,6 +55,12 @@ internal static class ProductLookupEndpoint
                 });
         }).AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-lookup");
 
+        app.MapGet("/api/v1/catalog/capabilities", (HttpContext http, IConfiguration configuration) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(new { canSeed = CanSeed(configuration, SessionAuthFilter.Require(http).User.Email) });
+        }).AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-lookup");
+
         app.MapPost("/api/v1/catalog/drafts", async (HttpContext http, ProductCatalog catalog,
             IConfiguration configuration, CancellationToken cancellation) =>
         {
@@ -92,7 +98,10 @@ internal static class ProductLookupEndpoint
 
             var user = SessionAuthFilter.Require(http).User;
             var admin = AdminAccess.IsAllowed(configuration, "Admin:AllowedEmails", user.Email);
-            var seeder = admin || AdminAccess.IsAllowed(configuration, "Catalog:SeederEmails", user.Email);
+            var seeder = CanSeed(configuration, user.Email);
+            var seedingHeader = http.Request.Headers["X-Ahaarly-Catalog-Seeding"];
+            if (seedingHeader.Count != 0 && (seedingHeader.Count != 1 || seedingHeader[0] != "1" || !seeder))
+                return Results.Json(new { error = "catalog_seeding_forbidden" }, statusCode: 403);
             var limit = Math.Clamp(configuration.GetValue("Catalog:DailyDraftLimit", 20), 1, 500);
             try
             {
@@ -115,4 +124,8 @@ internal static class ProductLookupEndpoint
             return Results.NoContent();
         }).AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-lookup");
     }
+    private static bool CanSeed(IConfiguration configuration, string email) =>
+        AdminAccess.IsAllowed(configuration, "Admin:AllowedEmails", email) ||
+        AdminAccess.IsAllowed(configuration, "Catalog:SeederEmails", email);
+
 }

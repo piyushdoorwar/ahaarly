@@ -69,9 +69,12 @@ fun MyFoodsScreen(
     vm: MyFoodsViewModel, updates: UpdateViewModel, onBack: () -> Unit, onUnauthorized: (Int, String) -> Unit,
     openChat: (FoodReference?, MyFood?, Boolean) -> Unit,
     resumeChat: () -> Unit = {},
+    openSeeding: () -> Unit = {},
 ) {
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
     val pending by vm.pending.collectAsStateWithLifecycle()
+    val canSeed by vm.canSeed.collectAsStateWithLifecycle()
+    LaunchedEffect(vm) { vm.refreshSeederAccess() }
     val colors = LocalAhaarlyColors.current
     var query by rememberSaveable { mutableStateOf("") }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -103,6 +106,7 @@ fun MyFoodsScreen(
             item {
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 4.dp),
                     label = { Text("Search saved foods") }, singleLine = true)
+                if (canSeed) TextButton(onClick = openSeeding, enabled = pending == null) { Text("Add products") }
                 error?.let { Text(it, color = colors.warning) }
             }
             // MF-Q11: an unfinished food session from an earlier visit.
@@ -212,7 +216,10 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
 }
 
 @Composable
-fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: () -> Unit) {
+fun FoodEditorChatScreen(
+    vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: () -> Unit,
+    onSeedSubmitted: (alreadyListed: Boolean) -> Unit = {},
+) {
     val session by vm.session.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
     LaunchedEffect(pending?.id) {
@@ -228,6 +235,7 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
     var saving by remember(session.id) { mutableStateOf(false) }
     var sharing by remember(session.id) { mutableStateOf<Pair<MyFood, CatalogDraftReview>?>(null) }
     var reviewedFood by remember(session.id) { mutableStateOf<MyFood?>(null) }
+    var submittingSeed by remember(session.id) { mutableStateOf(false) }
 
     fun saveFood(food: MyFood, draft: CatalogDraftSubmission? = null) {
         sharing = null
@@ -265,7 +273,11 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
         }
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        SectionHeader(if (session.foodId == null) "Add food" else "Update food", ::close)
+        SectionHeader(when {
+            session.seeding -> "Add catalog product"
+            session.foodId == null -> "Add food"
+            else -> "Update food"
+        }, ::close)
         LazyColumn(Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(turns, key = { _, turn -> turn.id }) { index, turn ->
@@ -340,12 +352,20 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
                 if (draft == null) saveFood(food) else sharing = food to draft
             }
         }
-    }, saved = saved, loggedSeed = session.loggedSeed)
+    }, saved = saved, loggedSeed = session.loggedSeed, reviewingCapture = true)
     sharing?.let { (food, result) ->
-        fun returnToReview() { sharing = null; saving = false }
+        fun returnToReview() {
+            if (submittingSeed) return
+            sharing = null
+            saving = false
+        }
         AlertDialog(
             onDismissRequest = ::returnToReview,
-            title = { Text(if (result is CatalogDraftReview.Ready) "Share this product for review?" else "Check the label before sharing") },
+            title = { Text(when {
+                result !is CatalogDraftReview.Ready -> "Check the label before sharing"
+                session.seeding -> "Submit this product for review?"
+                else -> "Share this product for review?"
+            }) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     when (result) {
@@ -355,14 +375,27 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
                                 "Ahaarly receives product details only. Your photo and food log stay out of the catalog. " +
                                     "An operator reviews the draft before it appears in scans. You can turn this off in Settings.",
                             )
+                            if (session.seeding) session.action.error?.let { Text(it, color = colors.warning) }
                         }
                         is CatalogDraftReview.Blocked -> Text(result.message)
                     }
                 }
             },
             confirmButton = {
-                if (result is CatalogDraftReview.Ready) TextButton(onClick = { saveFood(food, result.draft) }) {
-                    Text("Save and share")
+                if (result is CatalogDraftReview.Ready) TextButton(enabled = !submittingSeed, onClick = {
+                    if (session.seeding) {
+                        submittingSeed = true
+                        vm.submitSeed(result.draft, onComplete = { alreadyListed ->
+                            vm.end()
+                            onSeedSubmitted(alreadyListed)
+                        }, onFailure = { submittingSeed = false })
+                    } else saveFood(food, result.draft)
+                }) {
+                    Text(when {
+                        submittingSeed -> "Submitting…"
+                        session.seeding -> "Submit draft"
+                        else -> "Save and share"
+                    })
                 } else if (result is CatalogDraftReview.Blocked && result.retake) TextButton(onClick = {
                     returnToReview()
                     review = false
@@ -371,7 +404,10 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
                 }) { Text("Retake photo") }
                 else TextButton(onClick = ::returnToReview) { Text("Edit details") }
             },
-            dismissButton = { TextButton(onClick = { saveFood(food) }) { Text("Save to My Foods only") } },
+            dismissButton = {
+                if (session.seeding) TextButton(onClick = ::returnToReview, enabled = !submittingSeed) { Text("Back to review") }
+                else TextButton(onClick = { saveFood(food) }) { Text("Save to My Foods only") }
+            },
         )
     }
     if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text("Discard this draft?") },

@@ -16,6 +16,7 @@ import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
 import com.piyushdoorwar.ahaarly.core.barcode.LabelBarcodeMatch
+import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker
 import com.piyushdoorwar.ahaarly.data.catalog.labelPhotoBarcodes
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
@@ -31,6 +32,7 @@ import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.LoggedFoodSeed
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
@@ -96,6 +98,8 @@ data class FoodSession(
     val rejectedScaledDraft: MyFood? = null,
     val catalogBarcode: String? = null,
     val catalogLabelPhoto: String? = null,
+    val catalogLabelReady: Boolean = false,
+    val seeding: Boolean = false,
 )
 
 internal sealed interface CatalogDraftReview {
@@ -119,6 +123,21 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val _pending = MutableStateFlow<SavedFoodSession?>(null)
     /** MF-Q11: an unfinished session from an earlier visit, offered as Resume or Discard. */
     val pending = _pending.asStateFlow()
+    private val _canSeed = MutableStateFlow(false)
+    val canSeed = _canSeed.asStateFlow()
+
+    fun refreshSeederAccess() {
+        viewModelScope.launch {
+            _canSeed.value = try {
+                container.sessions.useSaved()?.let { container.authClient.canSeedCatalog(it) } == true
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
 
     init {
         viewModelScope.launch(sessionWrites) {
@@ -131,9 +150,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         job?.cancel()
         val photos = container.photos
         _session.value = FoodSession(
-            id = saved.id, foodId = saved.foodId, food = saved.food, hasProposal = saved.hasProposal,
+            id = saved.id, foodId = saved.foodId,
+            food = if (saved.catalogLabelReady && saved.food.source == MyFoodSource.UNKNOWN)
+                saved.food.copy(source = MyFoodSource.LABEL_PHOTO) else saved.food,
+            hasProposal = saved.hasProposal,
             loggedSeed = saved.loggedSeed, rejectedScaledDraft = saved.rejectedScaledDraft,
             catalogBarcode = saved.catalogBarcode, catalogLabelPhoto = saved.catalogLabelPhoto,
+            catalogLabelReady = saved.catalogLabelReady, seeding = saved.seeding,
             draft = ChatDraft(saved.draftText, saved.draftPhotos.map(photos::draftPhoto).filter(File::isFile)),
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
@@ -162,6 +185,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             food = session.food, hasProposal = session.hasProposal,
             loggedSeed = session.loggedSeed, rejectedScaledDraft = session.rejectedScaledDraft,
             catalogBarcode = session.catalogBarcode, catalogLabelPhoto = session.catalogLabelPhoto,
+            catalogLabelReady = session.catalogLabelReady, seeding = session.seeding,
         )
         viewModelScope.launch(sessionWrites) {
             try {
@@ -172,12 +196,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun start(food: FoodReference? = null, seed: MyFood? = null, labelPhoto: Boolean = false) {
+    fun start(food: FoodReference? = null, seed: MyFood? = null, labelPhoto: Boolean = false, seeding: Boolean = false) {
         end()
         _session.value = FoodSession(
             foodId = food?.id, food = seed ?: food?.food ?: MyFood(),
-            hasProposal = food != null || seed != null, labelPhotoRequested = labelPhoto,
-            catalogBarcode = seed?.barcode?.takeIf { labelPhoto },
+            hasProposal = food != null || seed?.name != null, labelPhotoRequested = labelPhoto,
+            catalogBarcode = seed?.barcode?.takeIf { labelPhoto }, seeding = seeding,
         )
     }
 
@@ -225,16 +249,19 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun clearLabelPhotoRequest() = update { it.copy(labelPhotoRequested = false) }
 
-    fun retakeLabelPhoto() = update { it.copy(labelPhotoRequested = true, catalogLabelPhoto = null) }
+    fun retakeLabelPhoto() = update {
+        it.copy(labelPhotoRequested = true, catalogLabelPhoto = null, catalogLabelReady = false)
+    }
 
     internal fun reviewCatalogSubmission(food: MyFood, onReady: (CatalogDraftReview?) -> Unit) {
         val snapshot = _session.value
         viewModelScope.launch {
             val barcode = snapshot.catalogBarcode
-            val photo = snapshot.catalogLabelPhoto?.let(container.photos::draftPhoto)
+            val photo = snapshot.catalogLabelPhoto?.takeIf { snapshot.catalogLabelReady }
+                ?.let(container.photos::draftPhoto)
             val version = container.versionName
             if (barcode == null || photo == null || version == null) {
-                onReady(null)
+                onReady(if (snapshot.seeding) CatalogDraftReview.Blocked("Photograph the back of the pack before submitting.") else null)
                 return@launch
             }
             val review = try {
@@ -245,7 +272,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     match == LabelBarcodeMatch.MISMATCH -> CatalogDraftReview.Blocked(
                         "The label photo shows a different barcode. Retake the photo or scan the pack again before sharing.",
                     )
-                    !settings.shareCatalogProducts || settings.account == null -> null
+                    !settings.shareCatalogProducts || settings.account == null -> {
+                        if (snapshot.seeding) CatalogDraftReview.Blocked(
+                            "Sign in and turn on Share new products with Ahaarly in Settings to submit.", retake = false,
+                        ) else null
+                    }
                     else -> CatalogDraftSubmission.fromLabel(food, barcode, match, version)?.let {
                         CatalogDraftReview.Ready(it, firstShare = !settings.catalogSharingNoticeSeen)
                     } ?: CatalogDraftReview.Blocked(
@@ -258,6 +289,37 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 CatalogDraftReview.Blocked("The barcode in the label photo couldn't be checked. Retake the photo to share it.")
             }
             if (_session.value.id == snapshot.id) onReady(review)
+        }
+    }
+
+    internal fun submitSeed(draft: CatalogDraftSubmission, onComplete: (Boolean) -> Unit, onFailure: () -> Unit) {
+        work {
+            try {
+                val settings = container.settings.values.first()
+                val token = container.sessions.useSaved()
+                if (!settings.shareCatalogProducts || token == null) {
+                    showError("Sign in and enable product sharing before submitting.")
+                    onFailure()
+                    return@work
+                }
+                container.authClient.submitCatalogDraft(Json.encodeToString(draft), token, seeding = true)
+                if (!settings.catalogSharingNoticeSeen) container.settings.markCatalogSharingNoticeSeen()
+                onComplete(false)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: BackendAuthClient.AuthHttpException) {
+                if (error.statusCode == 409 && error.errorCode == "catalog_product_exists") {
+                    onComplete(true)
+                } else {
+                    showError(if (error.errorCode == "catalog_seeding_forbidden") "This account no longer has seeding access."
+                        else if (error.statusCode == 400) "Check the product details and try submitting again."
+                        else "Couldn't submit the draft. Your review is still available to retry.")
+                    onFailure()
+                }
+            } catch (_: Exception) {
+                showError("Couldn't submit the draft. Your review is still available to retry.")
+                onFailure()
+            }
         }
     }
 
@@ -432,10 +494,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
             val input = retry?.blocks ?: JsonArray(RequestPlan.textBlocks(
                 before.loggedSeed?.prompt(includeSource = false).orEmpty(),
-                if (before.hasProposal) "Current editable draft:\n${Json.encodeToString(before.food.copy(barcode = null))}" else "",
+                if (before.hasProposal) "Current editable draft:\n${Json.encodeToString(before.food.copy(barcode = null, source = MyFoodSource.UNKNOWN, sourceUrl = null))}" else "",
                 if (before.catalogBarcode != null) {
                     "Use only values legible on the photographed product label. " +
-                        "Prefer nutrition per 100 g or 100 ml. Ask for missing label values instead of estimating them."
+                        "Prefer nutrition per 100 g or 100 ml. Ask for missing label values instead of estimating them. " +
+                        "Use the most recently retaken back-of-pack photo for the nutrition values. " +
+                        "If the back has no clear product name, ask for the name or a photo of the front."
                 } else "",
                 original.text.trim(),
             ))
@@ -444,8 +508,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 ?: FoodTurn(System.currentTimeMillis(), true, original.text.trim(), requestBlocks, original.photos, unanswered = true)
             update { state ->
                 val action = state.action.copy(turnId = turn.id)
-                if (retry == null) state.copy(turns = state.turns + turn, draft = if (picked == null) ChatDraft() else state.draft, action = action)
-                else state.copy(action = action)
+                val labelPhoto = state.catalogLabelPhoto ?: turn.photos.singleOrNull()?.name
+                    ?.takeIf { state.catalogBarcode != null }
+                if (retry == null) state.copy(turns = state.turns + turn,
+                    draft = if (picked == null) ChatDraft() else state.draft,
+                    action = action, catalogLabelPhoto = labelPhoto)
+                else state.copy(action = action, catalogLabelPhoto = labelPhoto)
             }
             // MR-03: a turn that adds photos goes to the deep tier.
             var route = ModelRouting.chat(container.settings.values.first().models, newPhotos = turn.photos.isNotEmpty())
@@ -529,17 +597,29 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     continue
                 }
                 val proposed = parsed.getOrThrow()
-                update { state -> state.copy(
-                    food = proposed?.copy(barcode = state.food.barcode) ?: state.food, hasProposal = state.hasProposal || proposed != null,
-                    catalogLabelPhoto = if (proposed != null && state.catalogBarcode != null && turn.photos.isNotEmpty()) {
-                        turn.photos.singleOrNull()?.name
-                    } else state.catalogLabelPhoto,
-                    rejectedScaledDraft = if (proposed == null) state.rejectedScaledDraft else null,
-                    turns = state.turns.filterNot { it.id == turn.id } +
-                        turn.copy(unanswered = false, replyFailure = null, failureDetail = null) + requested.drop(completed.size + 1) +
-                        FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
-                    action = ChatAction(),
-                ) }
+                update { state ->
+                    val reviewed = proposed?.let { candidate ->
+                        val source = when {
+                            state.catalogLabelPhoto != null -> MyFoodSource.LABEL_PHOTO
+                            candidate.sameProductValues(state.food) -> state.food.source
+                            candidate.source == MyFoodSource.LABEL_PHOTO && requested.none { it.photos.isNotEmpty() } ->
+                                MyFoodSource.AI_ESTIMATE
+                            else -> candidate.source
+                        }
+                        candidate.copy(barcode = state.food.barcode, source = source,
+                            sourceUrl = state.food.sourceUrl.takeIf { source == MyFoodSource.WEB_SEARCH })
+                    }
+                    state.copy(
+                        food = reviewed ?: state.food,
+                        hasProposal = state.hasProposal || proposed != null,
+                        catalogLabelReady = state.catalogLabelReady || proposed != null && state.catalogLabelPhoto != null,
+                        rejectedScaledDraft = if (proposed == null) state.rejectedScaledDraft else null,
+                        turns = state.turns.filterNot { it.id == turn.id } +
+                            turn.copy(unanswered = false, replyFailure = null, failureDetail = null) +
+                            requested.drop(completed.size + 1) + FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
+                        action = ChatAction(),
+                    )
+                }
                 break
             }
         }
@@ -590,7 +670,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val after = _session.value
         // MF-Q11: save only when the conversation, draft or food changed, not on every streamed chunk.
         if (after.turns != before.turns || after.draft != before.draft || after.food != before.food ||
-            after.hasProposal != before.hasProposal || after.id != before.id || after.rejectedScaledDraft != before.rejectedScaledDraft) persist(after)
+            after.hasProposal != before.hasProposal || after.id != before.id ||
+            after.rejectedScaledDraft != before.rejectedScaledDraft || after.catalogLabelPhoto != before.catalogLabelPhoto ||
+            after.catalogLabelReady != before.catalogLabelReady) persist(after)
     }
 }
 

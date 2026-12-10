@@ -19,6 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 
 class BackupCodecTest {
     @get:Rule val temporary = TemporaryFolder()
@@ -53,6 +54,15 @@ class BackupCodecTest {
         original.images.forEach { (path, file) ->
             assertArrayEquals(file.readBytes(), restored.images.getValue(path).readBytes())
         }
+    }
+
+    @Test fun `SC-16 backups retain captured source and URL`() {
+        val saved = MyFood(name = "Test pack", source = MyFoodSource.WEB_SEARCH,
+            sourceUrl = "https://brand.example/product", portion = 100.0, unit = "g")
+        val backup = snapshot().copy(foods = listOf(StoredFood("cited", Json.encodeToString(saved), 1)))
+        val restored = BackupCodec.read(encode(backup).inputStream(), temporary.newFolder())
+        val restoredFood = Json.decodeFromString<MyFood>(restored.foods.single().data)
+        assertEquals(saved, restoredFood)
     }
 
     @Test fun `BK-03 writes only backed up settings and profile fields`() {

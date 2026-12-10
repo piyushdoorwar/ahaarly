@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.chat
 
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -59,7 +60,12 @@ object ChatPayload {
         val core = raw.core().mapNotNull { (key, value) -> value?.let { key to it } }
         return MyFood(raw.name?.trim(), raw.brand?.trim()?.ifBlank { null }, raw.size?.trim()?.ifBlank { null }, raw.aliases,
             raw.portion, raw.unit?.trim(), raw.equivalent_amount, raw.equivalent_unit,
-            raw.values.associate { it.nutrient to it.amount } + core)
+            raw.values.associate { it.nutrient to it.amount } + core,
+            source = when (raw.capture_source) {
+                "label_photo" -> MyFoodSource.LABEL_PHOTO
+                "manual" -> MyFoodSource.MANUAL
+                else -> MyFoodSource.AI_ESTIMATE
+            })
     }
 
     /** SK-16: every missing essential, named by field. Zero is valid; null is not. */
@@ -81,6 +87,7 @@ object ChatPayload {
 
     @Serializable
     private data class EditorDraft(
+        val capture_source: String? = null,
         val name: String?, val brand: String?, val size: String?, val aliases: List<String>,
         val portion: Double?, val unit: String?, val equivalent_amount: Double?, val equivalent_unit: String?,
         val values: List<Value>,

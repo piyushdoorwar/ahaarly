@@ -251,7 +251,7 @@ internal class BackupRepository(
         // BK-20: a food missing required fields restores as Needs review; malformed numbers still refuse.
         val malformed = foods.any { food ->
             food.nutrients.any { (key, value) -> NutrientCatalog[key] == null || !value.isFinite() || value < 0 } ||
-                food.barcode?.let { canonicalBarcode(it) != it } == true
+                food.barcode?.let { canonicalBarcode(it) != it } == true || !food.hasValidProvenance()
         }
         if (barcodes.size != barcodes.toSet().size || malformed) {
             throw InvalidBackup("The backup contains an invalid saved food.")

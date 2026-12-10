@@ -546,7 +546,7 @@ function persist() {
       const { foodMessages: messages, draft, composer, photos, sourceFood } = ui;
       state.foodSession = messages.length || draft || composer || photos.length
         ? { id: ui.data.id, messages, draft, composer, photos, sourceFood, sourceAction: ui.data.sourceAction,
-          catalogBarcode: ui.data.catalogBarcode, catalogPhotoReady: ui.data.catalogPhotoReady } : null;
+          catalogBarcode: ui.data.catalogBarcode, catalogPhotoReady: ui.data.catalogPhotoReady, seeding: ui.data.seeding } : null;
     }
     localStorage.setItem(storageKey, JSON.stringify(state));
     ui.storageWarning = false;
@@ -706,7 +706,7 @@ function replyFood(message) {
     }
     const labelPhoto = ui.data.catalogBarcode && message.photos.length;
     if (labelPhoto) ui.data.catalogPhotoReady = true;
-    const previous = labelPhoto ? { ...V.product, code: ui.data.catalogBarcode }
+    const previous = labelPhoto ? { ...V.product, code: ui.data.catalogBarcode, source: "label_photo" }
       : ui.draft || (message.photos.length || /oats/i.test(text) ? V.product : {});
     const name = text.match(/^(?:add|save|create)\s+([^,.:]+)/i)?.[1];
     ui.draft = { ...previous, id: ui.data.id || previous.id, name: name || previous.name || text.split(/[,.]/)[0].slice(0, 72) };
@@ -968,7 +968,7 @@ function lookup(input, data) {
     return;
   }
   const saved = state.foods.find(f => canonicalBarcode(f.code) === code);
-  if (saved && !data.recheck) {
+  if (saved && !data.recheck && !data.seed) {
     if (data.origin === "foods") go("foodDetail", { id: saved.id, barcodeMatch: true });
     else open("packaged", { ...data, food: saved, saved: true }, true);
     return;
@@ -983,10 +983,19 @@ function lookup(input, data) {
     if (ui.modal !== lookupModal) return;
     if (!online) open("barcode", { ...data, code: input, problem: "The Ahaarly catalog could not be reached.", unavailable: true }, true);
     else if (code === canonicalBarcode(V.product.code)) {
+      if (data.seed) {
+        open("seedAlreadyListed", { product: V.product.name }, true);
+        return;
+      }
       const linkedCode = data.linked && saved?.id === data.savedId ? saved.code : code;
       const food = { ...V.product, code: linkedCode, id: data.savedId, catalog: true };
       if (data.origin === "foods") open("foodEditor", { barcode: true, catalog: true, food }, true);
       else open("packaged", { ...data, food }, true);
+    } else if (data.seed) {
+      beginFoodDraft(undefined, { code });
+      ui.data.catalogBarcode = code;
+      ui.data.seeding = true;
+      open("pickPhoto", { target: "composer", mode: "camera" });
     } else open("barcode", { ...data, code: input, missing: true }, true);
   });
 }
@@ -1301,6 +1310,7 @@ function dispatch(action) {
       ui.data.sourceAction = saved.sourceAction;
       ui.data.catalogBarcode = saved.catalogBarcode;
       ui.data.catalogPhotoReady = saved.catalogPhotoReady;
+      ui.data.seeding = saved.seeding;
       Object.assign(ui, { foodMessages: saved.messages, composer: saved.composer, photos: saved.photos, sourceFood: saved.sourceFood });
       break;
     }
@@ -1329,8 +1339,15 @@ function dispatch(action) {
       }
       if (data.fromLog) delete f.id;
       if (data.origin === "day") { close(true); open("packaged", { food: f, origin: "day", date: data.date }); break; }
+      if (data.draft && ui.data.seeding) {
+        if (!ui.data.catalogPhotoReady) { notify("Photograph the back of the pack before submitting."); break; }
+        if (state.settings.shareCatalogProducts === false) {
+          notify("Turn on Share new products with Ahaarly in Settings.");
+          break;
+        }
+      }
       if (data.draft && ui.data.catalogPhotoReady && state.settings.shareCatalogProducts !== false) {
-        open("shareCatalogProduct", { food: f }, true);
+        open("shareCatalogProduct", { food: f, seed: ui.data.seeding }, true);
         break;
       }
       saveProduct(f);
@@ -1350,11 +1367,14 @@ function dispatch(action) {
       notify("Saved to My Foods"); break;
     }
     case "saveCatalogProduct": {
-      saveProduct(data.food);
+      if (!data.seed) saveProduct(data.food);
       if (a) state.settings.catalogSharingNoticeSeen = true;
       close(true);
       leaveFoodDraft();
-      notify(a ? "Saved to My Foods. Product queued for review." : "Saved to My Foods");
+      if (data.seed) {
+        open("scanner", { origin: "foods", seed: true });
+        notify("Draft submitted for review");
+      } else notify(a ? "Saved to My Foods. Product queued for review." : "Saved to My Foods");
       break;
     }
     case "deleteSaved": state.foods = state.foods.filter(f => f.id !== a); back(true); notify("Saved food removed"); break;

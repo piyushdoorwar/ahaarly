@@ -290,6 +290,14 @@ public sealed class CatalogAdminTests
         Assert.Equal(id, (await repeated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString());
         Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
 
+        Assert.Equal(HttpStatusCode.Unauthorized, (await PostForm(phone, ReviewUrl + "/approve/" + id, new())).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await phone.PostAsJsonAsync("/admin/mcp", new
+        {
+            jsonrpc = "2.0", id = 1, method = "tools/call", @params = new
+            {
+                name = "approve_draft", arguments = new { draft_id = id },
+            },
+        })).StatusCode);
         var pending = await Tool(admin, "get_draft", new { draft_id = id });
         Assert.Equal("android", pending.GetProperty("channel").GetString());
         Assert.False(pending.TryGetProperty("submitterId", out _));
@@ -320,6 +328,44 @@ public sealed class CatalogAdminTests
         Assert.Equal("approved", reviewed.Decision);
         Assert.True(await db.Drafts.AllAsync(draft => draft.SubmitterId == null));
         Assert.True(await db.Audit.AnyAsync(entry => entry.Action == "approve_draft" && entry.Channel == "via_mcp"));
+    }
+
+    [Fact]
+    public async Task SC_17_signed_in_seeders_can_submit_multiple_drafts_and_products_stay_pending()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var ordinary = await PhoneAsync(harness, google);
+        using var invited = await PhoneAsync(harness, google, "invite", "seeder@example.com");
+        using var operatorPhone = await PhoneAsync(harness, google, "operator", Operator);
+        using var anonymous = harness.Factory.CreateClient();
+
+        const string capabilities = "/api/v1/catalog/capabilities";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(capabilities)).StatusCode);
+        Assert.False((await ordinary.GetFromJsonAsync<JsonElement>(capabilities)).GetProperty("canSeed").GetBoolean());
+        Assert.True((await invited.GetFromJsonAsync<JsonElement>(capabilities)).GetProperty("canSeed").GetBoolean());
+        Assert.True((await operatorPhone.GetFromJsonAsync<JsonElement>(capabilities)).GetProperty("canSeed").GetBoolean());
+
+        var product = CatalogFixtures.Product with { AppVersion = "0.3.0", LabelReader = "claude_image" };
+        Assert.Equal(HttpStatusCode.Forbidden, await SubmitSeed(ordinary, product));
+        Assert.Equal(HttpStatusCode.Accepted, await SubmitSeed(invited, product));
+        Assert.Equal(HttpStatusCode.Accepted, await SubmitSeed(invited,
+            product with { Barcode = "00000096385074", Name = "Second synthetic product" }));
+        Assert.Equal(HttpStatusCode.NotFound, (await invited.GetAsync(ProductUrl)).StatusCode);
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        Assert.Equal(2, await db.Drafts.CountAsync(draft => draft.ReviewedAt == null));
+        Assert.True(await db.Drafts.AllAsync(draft => draft.Operator == null));
+
+        static async Task<HttpStatusCode> SubmitSeed(HttpClient client, ProductData data)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/catalog/drafts")
+                { Content = JsonContent.Create(data) };
+            request.Headers.Add("X-Ahaarly-Catalog-Seeding", "1");
+            using var result = await client.SendAsync(request);
+            return result.StatusCode;
+        }
     }
 
     [Fact]
@@ -359,6 +405,7 @@ public sealed class CatalogAdminTests
             ["Admin:McpServiceTokens:0:ClientId"] = "fixture.access",
             ["Admin:McpServiceTokens:0:Email"] = Operator,
             ["Catalog:DailyDraftLimit"] = "1",
+            ["Catalog:SeederEmails"] = "seeder@example.com",
             ["Admin:Origin"] = Origin,
         }, documentRetriever: keys.Retriever, googleIssuer: google, browser: browser);
 
@@ -369,11 +416,12 @@ public sealed class CatalogAdminTests
         return client;
     }
 
-    private static async Task<HttpClient> PhoneAsync(TestOrigin harness, TestGoogleIssuer google)
+    private static async Task<HttpClient> PhoneAsync(TestOrigin harness, TestGoogleIssuer google,
+        string sub = "user-1", string email = "user@example.com")
     {
         var client = harness.Factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-            await harness.SignInAsync(client, google));
+            await harness.SignInAsync(client, google, sub, email));
         return client;
     }
 

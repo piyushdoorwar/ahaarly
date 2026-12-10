@@ -51,12 +51,14 @@ internal fun BarcodeLookup(
     onCamera: (String?) -> Unit,
     onUnauthorized: (Int, String) -> Unit,
     recheck: FoodReference? = null,
+    onSeedMiss: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as AhaarlyApp
     val updateRequired by updates.required.collectAsStateWithLifecycle()
     val latestMatch by rememberUpdatedState(onMatch)
     val latestUnauthorized by rememberUpdatedState(onUnauthorized)
+    val latestSeedMiss by rememberUpdatedState(onSeedMiss)
     var input by remember { mutableStateOf(recheck?.food?.barcode.orEmpty()) }
     var request by remember { mutableStateOf(recheck?.food?.barcode) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -74,7 +76,7 @@ internal fun BarcodeLookup(
         missing = false
         unavailable = false
         try {
-            if (recheck == null) {
+            if (recheck == null && latestSeedMiss == null) {
                 val saved = MyFoodRepository(app.container.database).findByBarcode(barcode)
                 if (saved != null) {
                     app.container.telemetry.recordFeature(
@@ -107,7 +109,8 @@ internal fun BarcodeLookup(
                         app.container.telemetry.recordFeature(
                             "barcode_lookup", "barcode", detail = if (viaScan) "scan_miss" else "manual_miss",
                         )
-                        missing = true
+                        if (latestSeedMiss == null) missing = true
+                        else latestSeedMiss?.invoke(barcode)
                     }
                     else -> {
                         app.container.telemetry.recordFeature("barcode_lookup", "barcode", detail = "lookup_error")
@@ -172,10 +175,10 @@ internal fun BarcodeLookup(
                     error?.let { Text(it) }
                     val updateBlocked = updateRequired != null
                     if (missing && !updateBlocked) Text("Not in Ahaarly yet.")
-                    if (recheck == null && (missing || unavailable || updateBlocked) && code != null) {
+                    if (onSeedMiss == null && recheck == null && (missing || unavailable || updateBlocked) && code != null) {
                         TextButton(onClick = { onCamera(code) }) { Text("Photograph the label") }
                     }
-                    if (code != null && (unavailable || missing || updateBlocked && recheck == null)) {
+                    if (onSeedMiss == null && code != null && (unavailable || missing || updateBlocked && recheck == null)) {
                         TextButton(onClick = {
                             val food = recheck?.food ?: MyFood(barcode = code)
                             latestMatch(BarcodeMatch(food, recheck?.id, editManually = true))

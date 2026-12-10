@@ -41,6 +41,7 @@ fun MyFoodEditor(
     saved: MyFood? = null,
     requestedEquivalent: ServingMeasure? = null,
     loggedSeed: LoggedFoodSeed? = null,
+    reviewingCapture: Boolean = false,
 ) {
     var name by remember(initial) { mutableStateOf(initial.name.orEmpty()) }
     var brand by remember(initial) { mutableStateOf(initial.brand.orEmpty()) }
@@ -54,13 +55,21 @@ fun MyFoodEditor(
     val values = remember(initial) { mutableStateMapOf<String, String>().apply {
         initial.nutrients.forEach { (key, value) -> put(key, Numbers.editable(value, NutrientCatalog[key]?.unit?.symbol)) }
     } }
-    val food = if (requestedEquivalent != null) initial.copy(equivalent_amount = equivalent.number(), equivalent_unit = equivalentUnit.optional())
-    else MyFood(name.optional(), brand.optional(), size.optional(), aliases.split(',').mapNotNull { it.optional() }.distinct(),
-        portion.number(), unit.optional(), equivalent.number(), equivalentUnit.optional(),
-        values.mapNotNull { (key, raw) ->
-            val unchanged = initial.nutrients[key]?.takeIf { loggedSeed != null && raw == Numbers.editable(it, NutrientCatalog[key]?.unit?.symbol) }
-            (unchanged ?: raw.number())?.let { key to it }
-        }.toMap(), initial.barcode)
+    val food = if (requestedEquivalent != null) {
+        initial.copy(equivalent_amount = equivalent.number(), equivalent_unit = equivalentUnit.optional())
+    } else {
+        val edited = initial.copy(
+            name = name.optional(), brand = brand.optional(), size = size.optional(),
+            aliases = aliases.split(',').mapNotNull { it.optional() }.distinct(),
+            portion = initial.portion.takeIf { portion == it?.let(::displayAmount).orEmpty() } ?: portion.number(),
+            unit = unit.optional(), equivalent_amount = equivalent.number(), equivalent_unit = equivalentUnit.optional(),
+            nutrients = values.mapNotNull { (key, raw) ->
+                val unchanged = initial.nutrients[key]?.takeIf { raw == Numbers.editable(it, NutrientCatalog[key]?.unit?.symbol) }
+                (unchanged ?: raw.number())?.let { key to it }
+            }.toMap(),
+        )
+        if (reviewingCapture) edited else edited.afterManualEdit(initial)
+    }
     val invalid = if (requestedEquivalent != null) emptyMap() else values.filter { (key, raw) ->
         raw.isNotBlank() && raw.number()?.let { value -> NutrientCatalog[key]?.let { value in 0.0..it.max } } != true
     }

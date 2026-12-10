@@ -23,6 +23,9 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
   label**, capture the sample photo, and send it with the demo key. Review and save
   the product to see the catalog sharing prompt. Choose **Save to My Foods only** to
   keep the product local.
+- The demo account is a catalog seeder. Select **Add products**, scan the sample
+  barcode to see the already-listed result, then choose **Scan next** and scan the
+  unknown barcode. Submit the reviewed sample label to return to the scanner.
 - Switch **Connections** to **Offline** to try failed sign-in, chat, catalog, Drive, update, and sync flows. Switch back to **Working** to retry.
 - In **Offline** mode, scan the unknown barcode. **Enter manually** keeps its number in the editor. For a saved food, **Re-check catalog** keeps its existing values available for manual editing.
 - From **Settings > Backup > Export or import > Import backup**, choose **Use sample backup** to see which local entries would be removed. **Cancel** returns without restoring. If you restore with nutrition access enabled, the demo's saved nutrition records are visible under **In Health Connect only** in Food log.

@@ -1,6 +1,8 @@
 package com.piyushdoorwar.ahaarly.core.barcode
 
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
+import com.piyushdoorwar.ahaarly.core.model.isHttpsFoodSource
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -22,6 +24,8 @@ internal data class BarcodeProduct(
     val barcode: String,
     val product: Facts,
     val version: Int,
+    val source: String? = null,
+    val sourceUrl: String? = null,
 ) {
     @Serializable
     data class Facts(
@@ -37,9 +41,15 @@ internal data class BarcodeProduct(
         val nutrients = if (unit == null) emptyMap() else product.nutrients.orEmpty().filter { (key, value) ->
             NutrientCatalog[key]?.let { value in 0.0..it.max } == true
         }
+        val provenance = when {
+            source == "label_photo" -> MyFoodSource.LABEL_PHOTO
+            source == "web_search" && isHttpsFoodSource(sourceUrl) -> MyFoodSource.WEB_SEARCH
+            else -> MyFoodSource.UNKNOWN
+        }
         return MyFood(
             name = product.name, brand = product.brand, size = product.quantity,
             portion = unit?.let { 100.0 }, unit = unit, nutrients = nutrients, barcode = barcode,
+            source = provenance, sourceUrl = sourceUrl.takeIf { provenance == MyFoodSource.WEB_SEARCH },
         )
     }
 

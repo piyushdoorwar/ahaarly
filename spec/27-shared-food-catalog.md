@@ -3,8 +3,9 @@
 Status: Approved 2026-12-09. Operator catalog management, MCP, server draft intake
 and the reviewed barcode lookup are built. My Foods can share a reviewed barcode
 label-photo draft, with on-device barcode matching and background retry. Cited web
-search, the structured label fields and on-device text reading in spec 28, durable My
-Foods provenance, barcode nudges, and seeding are still to build. "Label insight, later" stays an idea
+search, the structured label fields and on-device text reading in spec 28, and barcode
+nudges are still to build. My Foods provenance and the allowlisted seeding loop are
+implemented with the existing label-photo reader. "Label insight, later" stays an idea
 for a separate spec. See [open questions](open-questions.md) (SC-Q3 and SC-Q4).
 
 Ahaarly builds its own catalog of packaged products from what users scan in India. A

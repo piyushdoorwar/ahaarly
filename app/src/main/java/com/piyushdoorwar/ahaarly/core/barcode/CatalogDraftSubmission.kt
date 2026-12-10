@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.barcode
 
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import kotlinx.serialization.Serializable
@@ -33,7 +34,8 @@ internal data class CatalogDraftSubmission(
 ) {
     companion object {
         fun fromLabel(food: MyFood, barcode: String, match: LabelBarcodeMatch, version: String): CatalogDraftSubmission? {
-            if (food.barcode != barcode || canonicalBarcode(barcode) != barcode || match == LabelBarcodeMatch.MISMATCH)
+            if (food.source != MyFoodSource.LABEL_PHOTO || food.barcode != barcode ||
+                canonicalBarcode(barcode) != barcode || match == LabelBarcodeMatch.MISMATCH)
                 return null
             val basis = when {
                 food.supportsEquivalent(ServingMeasure.WEIGHT) -> "g"

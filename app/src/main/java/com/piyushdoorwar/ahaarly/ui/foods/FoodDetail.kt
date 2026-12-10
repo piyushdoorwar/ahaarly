@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.core.model.Nutrient
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
@@ -90,6 +91,14 @@ private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?) {
             Text(food.name ?: "Saved food", style = MaterialTheme.typography.headlineSmall, color = colors.ink)
             val product = listOfNotNull(food.brand, food.size).joinToString(" · ")
             if (product.isNotBlank()) Text(product, style = MaterialTheme.typography.bodyLarge, color = colors.body)
+            val capture = when (food.source) {
+                MyFoodSource.LABEL_PHOTO -> "Read from a label photo"
+                MyFoodSource.WEB_SEARCH -> "From a cited product page"
+                MyFoodSource.AI_ESTIMATE -> "Estimated with AI"
+                MyFoodSource.MANUAL -> "Entered manually"
+                MyFoodSource.UNKNOWN -> null
+            }
+            capture?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.muted) }
             food.issues().takeIf { it.isNotEmpty() }?.let {
                 Text("Needs review: add ${it.joinToString(", ")} before using this food.", color = colors.warning)
             }
