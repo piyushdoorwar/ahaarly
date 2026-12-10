@@ -2,6 +2,22 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 One outcome card per turn and a coloured totals strip (OC, TS)
+
+- **Every outcome of a turn goes in one card, one row each, with Health Connect status
+  once at the foot.** Why: logged food, drinks and the My Foods offer each had their own
+  look and spacing, and "Synced to Health Connect" repeated under every line. One receipt
+  shape is easier to scan and quieter. Alternatives: all outcomes as plain lines with no
+  card (rejected: they blend into Claude's text); one card per outcome (rejected: three
+  boxes for one message).
+- **The My Foods offer is a row in that card, not its own box.** Why: it is about the same
+  item; a second bordered box made it look like a different message.
+- **Totals strip: colour only on dots and a thin split bar.** Why: the series colours
+  already mean protein, carbs and fat on the dashboard, so the strip teaches the same key;
+  keeping text in `ink` keeps contrast. Alternatives: coloured figures (rejected: the
+  light-mode series colours fail text contrast); a green band like spec 30's (rejected:
+  the chat stays quiet, LK-02).
+
 ## 2026-12-10 Food log layout and chat menu alignment (FL-13..FL-16, PR-09, MN-01)
 
 - **One plus in the Food log header replaces the two logging buttons.** Why: the buttons

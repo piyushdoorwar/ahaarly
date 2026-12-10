@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved (Built except RP-01..RP-06, QE-01..QE-07, SR-01..SR-03, FU-01..FU-05, EC-01..EC-02 and MN-01)
+Status: Approved (Built except RP-01..RP-06, QE-01..QE-07, SR-01..SR-03, FU-01..FU-05, EC-01..EC-02, MN-01, OC-01..OC-07 and TS-01..TS-02)
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -185,6 +185,75 @@ Claude call in either chat.
   Claude; the app never sends an empty text block.
 - Both chats show each message's timestamp, including for photo messages, using the
   device's local time format. A retry preserves the original send time.
+
+## Outcomes in the chat
+
+Everything the app has done in a turn (logged food, logged a drink, edited or removed an
+entry, saved to My Foods, an app action) shows the same way, so the thread reads as
+messages and receipts instead of a mix of plain lines and boxes. *(Observed: "Logged 1
+item", a drink line and the Save to My Foods question each had their own spacing and only
+one had a border.)*
+
+- OC-01 **One outcome card per turn.** All outcomes of one assistant turn sit in one card
+  under Claude's text: `surface`, 1dp `border`, 16dp radius, 12dp vertical and 16dp
+  horizontal padding. Claude's text, if any, stays plain above it (DESIGN.md assistant
+  message). A turn with no outcome has no card. A saved proposal's collapsed state
+  (FU-02) is this card; what tapping it does is unchanged.
+- OC-02 **One row per outcome, one shape for every row.** A row has:
+  - a 20dp leading icon in `accent`: the meal's icon (IC-04) for logged food, `water_drop`
+    for a drink, `bookmark` for My Foods, `edit` for an edit, `delete` for a removal;
+  - a title in `titleSmall` `ink` saying what happened ("Logged to Snack", "Logged a
+    drink", "Saved to My Foods", "Updated Lunch", "Removed from Lunch"), with the kcal at
+    the trailing edge in `labelLarge` `ink` for food (tabular figures, ND-01);
+  - under it, in `bodyMedium` `body`, one line per item: name and amount ("Protein Chaach,
+    Fresh Pudina Masala Buttermilk · 250 mL"), up to two lines each, with the item's kcal
+    trailing in `muted` only when the row has more than one item.
+  Rows are 12dp apart with a 1dp `border` divider between them, inset to start after the
+  icon. Text starts at one edge in every row.
+- OC-03 **A drink linked to a logged food is not its own row.** It shows as one more line
+  under that food's item, in `labelMedium` `muted`: "250 mL counted as fluid" (DH). An
+  unlinked drink is its own row.
+- OC-04 **Health Connect status once per card.** The card ends with one status line in
+  `labelMedium` with its IC-05 glyph, after a 1dp `border` divider: "Saving to Health
+  Connect" (running), "In Health Connect" (done, `muted`), or "Not in Health Connect" with
+  the reason and a **Retry** text button (failed, `warning`). If only some rows failed,
+  those rows carry the failed line themselves and the foot speaks for the rest. Rows that
+  never go to Health Connect (My Foods) add nothing to the foot; a card with only such rows
+  has no foot. Rows never repeat "Synced to Health Connect" under each item.
+- OC-05 **An offer is a row with buttons, then becomes an outcome.** The Save to My Foods
+  offer (MF-11) is a row in the same card, with the `bookmark` icon, the title "Save to My
+  Foods?" and the item name under it, and **Save** and **Not now** as chips (FU-01) under
+  the row. It is never a separate bordered box. After Save it becomes the row "Saved to My
+  Foods" with the done glyph; after **Not now** the row is removed. The card's follow-up
+  buttons (FU-02) sit under the card, not inside it.
+- OC-06 **Spacing and time.** Within a turn, Claude's text, the card and its follow-up
+  buttons are 8dp apart. Turns are 24dp apart. Each turn's time sits under its last block
+  in `labelSmall` `muted`: left-aligned for Claude's turn, right-aligned under my
+  message, never above the turn. *(Observed: Claude's time sits above the reply while
+  mine sits below my message.)*
+- OC-07 The card's text is one TalkBack node per row ("Logged to Snack, Protein Chaach,
+  250 millilitres, 109 kilocalories"), followed by the status line. The icons are
+  decorative. *(test: one card holds every outcome of a turn, with one row per outcome and
+  a linked drink folded into its food)*
+
+## Totals strip
+
+- TS-01 **The strip under the header reads as one quiet panel.** It sits on `background`
+  with a 1dp `border` line under it and 12dp vertical, 20dp horizontal padding, in the
+  same centred 640dp column as the chat. From the left:
+  - **Energy**: the kcal figure in `titleMedium` `ink` with "kcal" in `labelMedium`
+    `muted` beside it. With a calorie target set (spec 17), "of 2,000" follows in `muted`.
+  - **Protein, Carbs, Fat**: three equal columns, each with an 8dp dot in its fixed series
+    colour (`series1` protein, `series2` carbs, `series3` fat, as DESIGN.md), the label in
+    `labelSmall` `muted`, and the value in `labelLarge` `ink` below.
+  - Under all four, a 4dp segmented bar with full radius showing the share of energy from
+    protein, carbs and fat (4, 4 and 9 kcal per gram) in the same three colours with 2dp
+    gaps. With nothing logged the bar is a plain `border` track.
+  Figures use ND-01 formatting and tabular numbers. The colours are only on the dots and
+  the bar, never on the text, so every figure still reads at full contrast; the bar is
+  decorative to TalkBack, which reads the four figures.
+- TS-02 The strip stays as tall as now or shorter: the bar replaces no line of text and
+  adds at most 8dp. It is hidden in a manually started chat, as now.
 
 ## Mic dictation
 

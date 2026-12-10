@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Built
+Status: Approved (Built except the DC-04 look in TS-01)
 
 ## Date
 
@@ -16,6 +16,7 @@ Status: Built
   The 04:00 cut-off is a constant, not a setting. *(test: 23:59, 00:00, 03:59, 04:00, and
   a DST change night)*
 - DC-04 Under the date, a quiet totals line: kcal and P/C/F for confirmed + synced entries.
+  Its look is [14](14-chat-interaction.md) TS-01.
 
 ## Thread
 
