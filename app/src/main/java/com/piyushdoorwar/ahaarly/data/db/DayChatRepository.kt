@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.data.db
 
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import com.piyushdoorwar.ahaarly.core.barcode.PhotoProductLookup
+import com.piyushdoorwar.ahaarly.core.barcode.PackagedSave
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.claude.ClaudeReply
@@ -423,6 +424,7 @@ class DayChatRepository(
             if (steps.isNotEmpty()) dao.insertAction(ChatActionRow("steps:$assistantId", assistantId, TURN_STEPS,
                 Json.encodeToString(steps), "shown"))
             equivalentOffers.forEach { dao.insertAction(it.action(assistantId)) }
+            outcome.packaged.forEach { dao.insertAction(it) }
             val title = entries.firstOrNull()?.name ?: drinks.firstOrNull()?.label ?: history.firstNotNullOfOrNull {
                 it.text?.trim()?.lineSequence()?.firstOrNull()?.take(56)?.takeIf(String::isNotBlank)
             }
@@ -473,6 +475,7 @@ class DayChatRepository(
         val superseded = if (replacing) latestOpenProposal(history) else null
         val usedTargets = mutableSetOf<String>()
         val savedFoodEvidence by lazy { history.savedFoodEvidence() }
+        val packaged = mutableListOf<ChatActionRow>()
         val resolved = items.mapIndexed { index, item ->
             if (item.replacesEntryId == null || item.myFoodId != null) {
                 val problem = savedFoodSelectionProblem(item.name, item.myFoodId, library, savedFoodEvidence)
@@ -497,6 +500,11 @@ class DayChatRepository(
                     issues += rejected
                     return@mapIndexed null to rejected.joinToString("; ") { it.readable() }
                 }
+                if (item.replacesEntryId == null) {
+                    // Never assign one turn's barcode to multiple items.
+                    val barcode = photoProduct?.barcode?.value?.takeIf { items.size == 1 }
+                    packaged += packagedSaveAction(entry.id, assistantId, PackagedSave.fromLabel(label, barcode))
+                }
             }
             resolvedEntry
         }
@@ -518,7 +526,7 @@ class DayChatRepository(
             emptyList()
         }
         if (replacing) replacementProblem(superseded, items.size, drinks.size)?.let(errors::add)
-        return TurnOutcome(assistantId, resolved.mapNotNull { it.first }, drinks, action, errors, superseded, issues)
+        return TurnOutcome(assistantId, resolved.mapNotNull { it.first }, drinks, action, errors, superseded, issues, packaged)
     }
 
     private suspend fun latestOpenProposal(history: List<ChatMessage>): String? = history.asReversed().firstOrNull { message ->
@@ -859,6 +867,7 @@ private data class TurnOutcome(
     val errors: List<String>,
     val superseded: String?,
     val issues: List<SkillIssue> = emptyList(),
+    val packaged: List<ChatActionRow> = emptyList(),
 )
 
 /** Keep the original answer to any tool still awaiting its result (in particular a tapped choice). */

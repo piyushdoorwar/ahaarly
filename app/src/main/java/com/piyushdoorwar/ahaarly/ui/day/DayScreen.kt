@@ -9,6 +9,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import com.piyushdoorwar.ahaarly.ui.components.InteractiveCard
 import com.piyushdoorwar.ahaarly.data.db.TURN_STEPS
+import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SAVE
+import com.piyushdoorwar.ahaarly.data.db.packagedSave
+import com.piyushdoorwar.ahaarly.data.db.packagedSaveId
+import com.piyushdoorwar.ahaarly.core.barcode.match
+import com.piyushdoorwar.ahaarly.core.barcode.PackagedMatchKind
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -247,6 +252,8 @@ fun DayScreen(
     var editingEquivalent by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     var editingCardFood by remember(chat.id) { mutableStateOf<com.piyushdoorwar.ahaarly.core.model.FoodReference?>(null) }
     val savedFoods by vm.foods.collectAsStateWithLifecycle(emptyList())
+    var packagedDetails by remember(chat.id) { mutableStateOf<Pair<String, MyFood>?>(null) }
+    var packagedComparison by remember(chat.id) { mutableStateOf<Pair<com.piyushdoorwar.ahaarly.core.model.FoodReference, MyFood>?>(null) }
     // EC-01: refresh local time while the screen is composed; Room invalidation covers edits.
     var starterNow by remember { mutableStateOf(java.time.ZonedDateTime.now()) }
     LaunchedEffect(Unit) {
@@ -272,7 +279,7 @@ fun DayScreen(
         confirmButton = { TextButton(onClick = { vm.dismissAiRequired(); onAiForDraft() }) { Text("Set up AI") } },
         dismissButton = { TextButton(onClick = vm::dismissAiRequired) { Text("Not now") } })
     val followUpsEnabled = !action.busy && reviewing == null && editing == null && editingDrink == null &&
-        editingEquivalent == null && editingCardFood == null && !barcodeOpen
+        editingEquivalent == null && editingCardFood == null && packagedDetails == null && packagedComparison == null && !barcodeOpen
     val changeFromCard: (List<String>, String?) -> Unit = { ids, name ->
         vm.changeFromCard(ids, name); composerFocus.requestFocus(); keyboard?.show()
     }
@@ -391,7 +398,7 @@ fun DayScreen(
                     val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
                     val messageActions = content.actions.filter { it.message_id == message.id }
                     val receipts = messageActions.filter {
-                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER) &&
+                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER, PACKAGED_SAVE) &&
                             !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
                     }
                     val receiptDetails = remember(receipts) {
@@ -466,6 +473,29 @@ fun DayScreen(
                                     resolution = resolution(message),
                                     onSaveFood = { openFoodFromEntry(it.id, null) },
                                     copiedLocally = message.isCopiedReply(),
+                                    packagedLine = { row, enabled ->
+                                        val marker = messageActions.firstOrNull { it.id == packagedSaveId(row.id) }
+                                        val capture = marker?.packagedSave()
+                                        if (marker != null && capture != null) {
+                                            val matched = if (capture.complete) capture.match(savedFoods) else null
+                                            val status = when {
+                                                marker.state == "skipped" -> "Will not save to My Foods"
+                                                !capture.complete -> "To save it, add: " + capture.missing.joinToString(", ") { it.replace("per_100.", "").replace('_', ' ') }
+                                                matched?.kind == PackagedMatchKind.AMBIGUOUS -> "Several saved foods match; review before saving"
+                                                matched?.existing != null -> "Already in My Foods"
+                                                else -> "Will be saved to My Foods"
+                                            }
+                                            Text(status, Modifier.padding(horizontal = 14.dp), color = colors.muted,
+                                                style = MaterialTheme.typography.bodySmall)
+                                            if (marker.state == "ready") {
+                                                if (!capture.complete) TextButton(enabled = enabled, onClick = {
+                                                    packagedDetails = row.id to capture.food
+                                                }) { Text("Add details") }
+                                                TextButton(enabled = enabled, onClick = { vm.skipPackagedSave(row.id) }) { Text("Don't save") }
+                                            }
+                                            true
+                                        } else false
+                                    },
                                     barcodeNudge = { row, enabled ->
                                         val food = row.asMyFood()
                                         val dismissed = barcodeDismissals
@@ -516,11 +546,31 @@ fun DayScreen(
                         val currentRows = (saved + edits.mapNotNull { row ->
                             row.editOriginal()?.id?.let(receiptFoods::get)?.takeIf(FoodEntry::isLogged)
                         }).distinctBy(FoodEntry::id)
+                        currentRows.forEach { row ->
+                            val marker = messageActions.firstOrNull { it.id == packagedSaveId(row.id) }
+                            val capture = marker?.packagedSave()
+                            val ref = savedFoods.firstOrNull { it.id == row.my_food_id }
+                            if (marker != null && capture != null) {
+                                when (marker.state) {
+                                    "created", "matched" -> {
+                                        Text(if (marker.state == "created") "Saved to My Foods" else "Already in My Foods",
+                                            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                                        if (ref != null) TextButton(enabled = followUpsEnabled, onClick = { editingCardFood = ref }) { Text("View") }
+                                        if (marker.state == "created") TextButton(enabled = followUpsEnabled,
+                                            onClick = { vm.undoPackagedSave(row.id) }) { Text("Undo") }
+                                    }
+                                    "different" -> if (ref != null) TextButton(enabled = followUpsEnabled, onClick = {
+                                        packagedComparison = ref to capture.food
+                                    }) { Text("Update saved food") }
+                                }
+                            }
+                        }
                         val standaloneDrinks = savedDrinks.filter { it.foodEntryId == null }
                         if (currentRows.isNotEmpty() || standaloneDrinks.isNotEmpty()) {
                             val ids = currentRows.map(FoodEntry::id)
                             val single = currentRows.singleOrNull()?.takeIf { standaloneDrinks.isEmpty() }
-                            val saveable = single?.takeIf { it.source != "my_food" && it.my_food_id == null && it.asMyFood().issues().isEmpty() }
+                            val saveable = single?.takeIf { it.source != "my_food" && it.my_food_id == null && it.asMyFood().issues().isEmpty() &&
+                                messageActions.none { action -> action.id == packagedSaveId(it.id) } }
                             ReceiptFollowUps(enabled = followUpsEnabled,
                                 onChange = if (ids.isEmpty()) null else ({ changeFromCard(ids, single?.name) }),
                                 onLogAgain = { vm.logAgain(ids, standaloneDrinks.map(DrinkEntry::id)) },
@@ -620,6 +670,14 @@ fun DayScreen(
         readWithoutAi = thread.firstOrNull { it.id == reviewing }?.isQuickReply() == true,
         equivalentActions = if (equivalentOffers.any { it.first.message_id == reviewing }) ({ equivalentButtons(reviewing) }) else null,
     )
+    packagedDetails?.let { (entryId, food) ->
+        MyFoodEditor(food, title = "Add product details", onDismiss = { packagedDetails = null },
+            onSave = { vm.addPackagedDetails(entryId, it) { packagedDetails = null } })
+    }
+    packagedComparison?.let { (ref, food) ->
+        MyFoodEditor(food, title = "Update saved food", saved = ref.food, onDismiss = { packagedComparison = null },
+            onSave = { vm.saveCardFood(ref, it) { packagedComparison = null } })
+    }
     editingCardFood?.let { ref ->
         MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food,
             onDismiss = { editingCardFood = null }, onSave = { vm.saveCardFood(ref, it) { editingCardFood = null } })

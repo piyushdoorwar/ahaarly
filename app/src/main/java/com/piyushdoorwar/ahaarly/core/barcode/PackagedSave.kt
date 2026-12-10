@@ -1,0 +1,59 @@
+package com.piyushdoorwar.ahaarly.core.barcode
+
+import com.piyushdoorwar.ahaarly.core.model.FoodReference
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
+import com.piyushdoorwar.ahaarly.core.proposal.ProposalLabel
+import kotlinx.serialization.Serializable
+import kotlin.math.abs
+
+/** PK-07..09: validated label data, independent of the amount eaten. */
+@Serializable
+internal data class PackagedSave(val food: MyFood, val missing: List<String>) {
+    val complete: Boolean get() = missing.isEmpty() && food.issues().isEmpty()
+
+    companion object {
+        fun fromLabel(label: ProposalLabel, barcode: String?): PackagedSave {
+            fun <T> fact(value: T?) = value?.let { Captured(it, CaptureSource.CLAUDE_IMAGE) }
+            val capture = ProductCapture(
+                barcode = barcode?.let { ProductCapture.decodedBarcode(it, CaptureSource.PHOTO_BARCODE) },
+                name = fact(label.name?.trim()), brand = fact(label.brand?.trim()), packSize = fact(label.pack_size?.trim()),
+                basis = fact(CaptureBasis.entries.firstOrNull { it.unit == label.basis }),
+                per100 = label.values().mapValues { Captured(it.value, CaptureSource.CLAUDE_IMAGE) },
+                servingSize = fact(label.serving_size?.let(::parsePackMeasure)),
+                ingredients = fact(label.ingredients?.trim()), fssai = fact(label.fssai?.trim()),
+            )
+            val ref = capture.reference()
+            val factor = (ref?.equivalent?.amount ?: ref?.amount ?: 100.0) / 100.0
+            val food = MyFood(name = capture.name?.value, brand = capture.brand?.value, size = capture.packSize?.value,
+                portion = ref?.amount, unit = ref?.unit, equivalent_amount = ref?.equivalent?.amount,
+                equivalent_unit = ref?.equivalent?.basis?.unit, nutrients = label.values().mapValues { it.value * factor },
+                barcode = capture.barcode?.value, source = MyFoodSource.LABEL_PHOTO)
+            return PackagedSave(food, capture.missingToSave())
+        }
+    }
+}
+
+internal enum class PackagedMatchKind { NEW, MATCH, DIFFERENT, AMBIGUOUS }
+internal data class PackagedMatch(val kind: PackagedMatchKind, val existing: FoodReference? = null, val attachBarcode: Boolean = false)
+
+/** PK-09: exact barcode wins; identity alone never merges two different known barcodes. */
+internal fun PackagedSave.match(library: List<FoodReference>): PackagedMatch {
+    val barcode = food.barcode
+    val byBarcode = library.filter { barcode != null && it.food.barcode == barcode }
+    val identity = BarcodeNudges.key(food)
+    val candidates = byBarcode.ifEmpty {
+        library.filter { (barcode == null || it.food.barcode == null) && identity != null && BarcodeNudges.key(it.food) == identity }
+    }
+    if (candidates.size > 1) return PackagedMatch(PackagedMatchKind.AMBIGUOUS)
+    val existing = candidates.singleOrNull() ?: return PackagedMatch(PackagedMatchKind.NEW)
+    val basis = listOf("g", "ml").firstOrNull { food.scale(100.0, it) != null }
+    val labelValues = basis?.let { food.scale(100.0, it) }
+    val savedValues = basis?.let { existing.food.scale(100.0, it) }
+    val agrees = labelValues != null && savedValues != null && labelValues.keys == savedValues.keys &&
+        labelValues.all { (key, value) -> abs(value - savedValues.getValue(key)) <= (if (key == "kcal" || key == "energy_from_fat") 0.5 else 0.05) + 1e-9 }
+    val sameIdentity = identity != null && identity == BarcodeNudges.key(existing.food)
+    return if (agrees && sameIdentity) PackagedMatch(PackagedMatchKind.MATCH, existing,
+        attachBarcode = barcode != null && existing.food.barcode == null)
+    else PackagedMatch(PackagedMatchKind.DIFFERENT, existing)
+}

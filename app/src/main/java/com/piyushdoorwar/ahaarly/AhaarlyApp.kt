@@ -60,7 +60,8 @@ class AppContainer(app: Application) {
     val drinks = DrinkRepository(database, health, settings)
     val chat = DayChatRepository(database, photos, claude, health, telemetry,
         lookupCatalogProduct = { code -> sessions.useSaved()?.let { authClient.lookupBarcode(code, it).asFood() } })
-    val sync = EntrySyncRepository(database.dayDao(), health, settings, drinks)
+    internal val packaged = com.piyushdoorwar.ahaarly.data.db.PackagedSaveRepository(database)
+    val sync = EntrySyncRepository(database.dayDao(), health, settings, drinks, packaged::approve)
 
     internal fun reportLocalCatalogMatch() {
         background.launch {

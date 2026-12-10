@@ -22,6 +22,7 @@ import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
+import com.piyushdoorwar.ahaarly.data.db.packagedSaveId
 import com.piyushdoorwar.ahaarly.data.db.ChatActions
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
@@ -514,7 +515,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val stored = dao.entry(row.id)
         if (stored?.status == "proposed") {
             val linked = container.database.drinkDao().linked(row.id)
-            container.drinks.editWithFood(stored, row, linked) { dao.updateEntries(listOf(row)) }
+            container.drinks.editWithFood(stored, row, linked) {
+                // Until PK-11 manual provenance is applied, never auto-save stale label values.
+                if (stored.name != row.name || stored.brand != row.brand || stored.product_size != row.product_size ||
+                    stored.foodItem().allValues() != row.foodItem().allValues()) container.packaged.skip(row.id)
+                dao.updateEntries(listOf(row))
+            }
         }
     }
 
@@ -527,6 +533,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             dao.discardProposal(messageId)
             container.database.drinkDao().discard(messageId)
         }
+    }
+
+    internal fun skipPackagedSave(entryId: String) = runAction { container.packaged.skip(entryId) }
+
+    internal fun undoPackagedSave(entryId: String) = runAction { container.packaged.undo(entryId) }
+
+    internal fun addPackagedDetails(entryId: String, food: MyFood, onSaved: () -> Unit) = runAction {
+        if (container.packaged.details(entryId, food)) onSaved()
+        else showError("Complete the brand, pack size and nutrition before saving, or reopen the current proposal.")
     }
 
     fun editDrink(original: DrinkEntry, edited: DrinkEntry) = runAction { container.drinks.updateProposalDrink(original, edited) }
@@ -546,7 +561,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     "proposal_confirmed", "day_chat", detail = "drink", secondary = drinkRows.size.toDouble(),
                 )
             }
-            val additions = entries.filter { it.edit_snapshot == null }
+            val additions = entries.filter { it.edit_snapshot == null && dao.action(packagedSaveId(it.id)) == null }
             if (additions.isNotEmpty()) chatActions.suggest(chat, additions, foodRepository.snapshot())
         }
     }

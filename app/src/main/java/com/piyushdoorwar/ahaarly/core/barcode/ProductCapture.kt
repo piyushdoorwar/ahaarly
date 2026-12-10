@@ -104,7 +104,7 @@ internal data class ProductCapture(
 }
 
 private val packMeasure = Regex("""^([0-9]+(?:\.[0-9]+)?)\s*(g|kg|ml|l)$""", RegexOption.IGNORE_CASE)
-private fun parsePackMeasure(text: String): CaptureMeasure? {
+internal fun parsePackMeasure(text: String): CaptureMeasure? {
     val (number, unit) = packMeasure.matchEntire(text.trim())?.destructured ?: return null
     val amount = number.toDoubleOrNull() ?: return null
     val measure = unit.lowercase(Locale.ROOT)

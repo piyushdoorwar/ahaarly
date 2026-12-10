@@ -186,6 +186,10 @@ interface DayDao {
     @Query("SELECT * FROM my_food ORDER BY id") suspend fun foods(): List<StoredFood>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveFood(row: StoredFood)
     @Query("DELETE FROM my_food WHERE id = :id") suspend fun deleteFood(id: String)
+    @Query("SELECT COUNT(*) FROM food_entry WHERE my_food_id = :foodId AND id != :entryId")
+    suspend fun otherFoodLinks(foodId: String, entryId: String): Int
+    @Query("UPDATE chat_action SET payload = :payload WHERE id = :id AND state = :state")
+    suspend fun updateActionPayload(id: String, state: String, payload: String): Int
 
     @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE m.chat_id = :chat ORDER BY m.rowid, a.id")
     fun observeActions(chat: String): Flow<List<ChatActionRow>>

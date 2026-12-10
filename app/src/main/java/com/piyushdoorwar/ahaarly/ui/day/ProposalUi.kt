@@ -142,6 +142,7 @@ fun ProposalCard(
     readWithoutAi: Boolean = false,
     copiedLocally: Boolean = false,
     barcodeNudge: (@Composable (FoodEntry, Boolean) -> Unit)? = null,
+    packagedLine: (@Composable (FoodEntry, Boolean) -> Boolean)? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     Surface(
@@ -214,8 +215,9 @@ fun ProposalCard(
                     }
                     row.note?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                 }
-                if (resolution == null) barcodeNudge?.invoke(row, enabled)
-                if (onSaveFood != null && resolution == null && row.source != "my_food") {
+                val hasPackagedLine = if (resolution == null) packagedLine?.invoke(row, enabled) == true else false
+                if (resolution == null && !hasPackagedLine) barcodeNudge?.invoke(row, enabled)
+                if (onSaveFood != null && resolution == null && !hasPackagedLine && row.source != "my_food") {
                     TextButton(enabled = enabled, onClick = { onSaveFood(row) }, modifier = Modifier.padding(horizontal = 10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(painterResource(AppIcons.savedFood), null, Modifier.size(18.dp))

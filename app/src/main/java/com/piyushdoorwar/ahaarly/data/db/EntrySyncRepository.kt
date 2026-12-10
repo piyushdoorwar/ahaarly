@@ -16,6 +16,7 @@ import kotlinx.coroutines.sync.withLock
 class EntrySyncRepository(
     private val dao: DayDao, private val gateway: HealthConnectGateway, private val settings: SettingsStore,
     private val drinks: DrinkRepository,
+    private val packagedApproval: suspend (FoodEntry) -> FoodEntry = { it },
 ) {
     private val mutex = Mutex()
 
@@ -41,7 +42,7 @@ class EntrySyncRepository(
                     check(dao.entry(row.id) == row && row.status == "proposed")
                     check(NutritionRules.violations(row.foodItem()).isEmpty())
                     val edit = edits[row.id]
-                    if (edit == null) row.copy(status = "confirmed", updated_at = now)
+                    if (edit == null) packagedApproval(row.copy(status = "confirmed", updated_at = now))
                     else {
                         val current = dao.entry(edit.original.id)
                         if (!edit.original.matchesEditTarget(current)) throw StaleFoodEdit()
