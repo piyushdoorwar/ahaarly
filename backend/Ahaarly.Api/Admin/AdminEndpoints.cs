@@ -12,6 +12,7 @@ internal static class AdminEndpoints
     {
         var admin = app.MapGroup("/admin").AddEndpointFilter((context, next) => AdminAccess.Filter(context, next));
         admin.MapGet("", Home);
+        admin.MapPost("/accounts/admit", Admit);
         admin.MapGet("/stats", async (CatalogDb db, LookupSnapshot snapshots, TimeProvider time, CancellationToken ct) =>
             Results.Ok(await Stats(db, snapshots, time, ct)));
         admin.MapGet("/catalog", List);
@@ -77,7 +78,18 @@ internal static class AdminEndpoints
     }
 
     private static async Task<IResult> Home(CatalogDb db, LookupSnapshot snapshots, TimeProvider time,
-        CancellationToken ct) => AdminViews.Home(await Stats(db, snapshots, time, ct));
+        AccountAdmission admission, CancellationToken ct) =>
+        AdminViews.Home(await Stats(db, snapshots, time, ct), await admission.ReadAsync(db, ct));
+
+    private static async Task<IResult> Admit(HttpContext http, CatalogDb db, AccountAdmission admission, CancellationToken ct)
+    {
+        var form = await AdminForm.Read(http, ct);
+        if (!int.TryParse(form.Get("count"), NumberStyles.None, CultureInfo.InvariantCulture, out var count) ||
+            count is < 1 or > 100_000 || form.Get("confirm") != "yes")
+            return AdminViews.Problem("Enter a positive number and confirm admission.", 400);
+        await admission.RunAsync(db, () => admission.AdmitAvailableAsync(db, count, ct), ct);
+        return Results.Redirect("/admin");
+    }
 
     private static async Task<AdminStats> Stats(CatalogDb db, LookupSnapshot snapshots, TimeProvider time,
         CancellationToken ct)
@@ -88,9 +100,9 @@ internal static class AdminEndpoints
             await db.Products.CountAsync(row => !row.Retired, ct),
             await db.Drafts.CountAsync(row => row.ReviewedAt == null, ct),
             await db.Users.CountAsync(ct),
-            await db.Users.CountAsync(row => row.DisabledAt == null && row.LastSeenAt >= activeCutoff, ct),
+            await db.Users.CountAsync(row => row.DisabledAt == null && row.WaitlistedAt == null && row.LastSeenAt >= activeCutoff, ct),
             await db.Sessions.CountAsync(row => row.RevokedAt == null && row.ExpiresAt > now &&
-                row.User.DisabledAt == null, ct),
+                row.User.DisabledAt == null && row.User.WaitlistedAt == null, ct),
             snapshots.Read());
     }
 

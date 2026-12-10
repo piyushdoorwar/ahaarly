@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using Ahaarly.Api.Catalog;
+using Ahaarly.Api.Identity;
 
 namespace Ahaarly.Api.Admin;
 
@@ -16,7 +17,7 @@ internal static class AdminViews
         ("labelReader", "Label reading method"), ("appVersion", "App version"),
     ];
 
-    internal static IResult Home(AdminStats stats)
+    internal static IResult Home(AdminStats stats, AccountCapacity capacity)
     {
         var counts = stats.Lookups.Outcomes;
         return Page("Overview", $"""
@@ -33,9 +34,18 @@ internal static class AdminViews
                 </dl>
             </section>
             <section class="panel"><h2>Accounts</h2>
-                <dl class="metrics">{Metric("Total users", stats.TotalUsers)}
+                <dl class="metrics">{Metric("Account cap", capacity.Cap)}
+                {Metric("Admitted active accounts", capacity.Active)}
+                {Metric("Waitlisted accounts", capacity.Waiting)}
+                {Metric("Total users", stats.TotalUsers)}
                 {Metric("Active in the last 30 days", stats.ActiveUsersLast30Days)}
                 {Metric("Active sessions", stats.ActiveSessions)}</dl>
+                <p>Change Accounts__Cap on the VM to make more slots available. Existing admitted accounts are not displaced.</p>
+                <form method="post" action="/admin/accounts/admit" class="filters">
+                    <label>Admit next N<input type="number" name="count" min="1" max="100000" value="1" required></label>
+                    <label class="check"><input type="checkbox" name="confirm" value="yes" required> Confirm admission within the cap</label>
+                    <button>Admit next</button>
+                </form>
             </section>
             """);
 

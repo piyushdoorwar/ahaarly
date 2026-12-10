@@ -4,7 +4,8 @@ using Ahaarly.Api.Catalog;
 
 namespace Ahaarly.Api.Identity;
 
-internal sealed record GoogleSignInRequest(string? IdToken, bool CancelDeletion = false, bool StartNew = false, Guid? DeletionReference = null);
+internal sealed record GoogleSignInRequest(string? IdToken, bool CancelDeletion = false, bool StartNew = false,
+    Guid? DeletionReference = null, Guid? ExpectedAccountId = null);
 
 internal sealed record UserProfilePayload(
     int? BirthYear = null,

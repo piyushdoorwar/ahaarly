@@ -12,6 +12,7 @@ import com.piyushdoorwar.ahaarly.core.auth.GoogleSignInResult
 import com.piyushdoorwar.ahaarly.core.auth.HydratedLocalProfile
 import com.piyushdoorwar.ahaarly.core.auth.RemoteUserSummary
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
+import com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.data.auth.GoogleCredentialHelper
@@ -29,7 +30,8 @@ import kotlinx.coroutines.sync.withLock
 sealed interface AuthGateState {
     data object Loading : AuthGateState
     data class SignedOut(val busy: Boolean = false, val error: String? = null,
-        val deletion: DeletionNotice? = null, val rebind: Boolean = false) : AuthGateState
+        val deletion: DeletionNotice? = null, val rebind: Boolean = false,
+        val waitlist: WaitlistReceipt? = null) : AuthGateState
     data class SignedIn(val account: SignedInAccount, val signingOut: Boolean = false,
         val deletionError: String? = null) : AuthGateState
 }
@@ -40,6 +42,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow<AuthGateState>(AuthGateState.Loading)
     val state = _state.asStateFlow()
     private var refreshing = false
+    private var lastWaitlistCheck = -60_000L
     private val sessionChanges = Mutex()
     private val profileSync = Mutex()
     private var pendingRebind: GoogleSignInResult? = null
@@ -65,7 +68,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 ignoreFailure { container.sessions.clear() }
                 ignoreFailure { container.settings.clearAccount() }
             }
-            _state.value = AuthGateState.SignedOut()
+            _state.value = AuthGateState.SignedOut(waitlist = prefs.waitlist)
             return
         }
         if (!container.settings.claimLocalLibrary(cachedAccount.id, cachedAccount.googleSubjectHash)) {
@@ -77,25 +80,48 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         pushPendingProfile()
     }
 
-    fun signInWithGoogle(activityContext: Context, deletion: DeletionNotice? = null) {
+    fun checkWaitlistOnOpen(activityContext: Context) {
+        val current = _state.value as? AuthGateState.SignedOut ?: return
+        if (current.waitlist == null || current.busy) return
+        // Credential Manager can resume the Activity after its own prompt. Avoid loops.
+        if (android.os.SystemClock.elapsedRealtime() - lastWaitlistCheck < 15_000L) return
+        signInWithGoogle(activityContext, authorizedOnly = true)
+    }
+
+    fun leaveWaitlist() {
+        val current = _state.value as? AuthGateState.SignedOut ?: return
+        if (current.busy || current.waitlist == null) return
+        _state.value = current.copy(busy = true)
+        viewModelScope.launch {
+            try {
+                container.settings.saveWaitlist(null)
+                _state.value = AuthGateState.SignedOut()
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _state.value = current.copy(error = "Couldn't clear the waiting screen. Try again.") }
+        }
+    }
+
+    fun signInWithGoogle(activityContext: Context, deletion: DeletionNotice? = null, authorizedOnly: Boolean = false) {
         if (container.backendVersion.currentRequirement() != null) return
         val current = _state.value as? AuthGateState.SignedOut ?: return
         if (current.busy || current.rebind) return
+        lastWaitlistCheck = android.os.SystemClock.elapsedRealtime()
         _state.value = current.copy(busy = true, error = null)
         viewModelScope.launch {
-            when (val google = GoogleCredentialHelper.requestIdToken(activityContext)) {
+            when (val google = GoogleCredentialHelper.requestIdToken(activityContext, authorizedOnly)) {
                 GoogleIdTokenOutcome.Cancelled -> _state.value = current.copy(busy = false)
                 is GoogleIdTokenOutcome.Failed -> _state.value = current.copy(busy = false, error = google.message)
-                is GoogleIdTokenOutcome.Success -> completeSignIn(google.idToken, deletion)
+                is GoogleIdTokenOutcome.Success -> completeSignIn(google.idToken, deletion, current.waitlist)
             }
         }
     }
 
-    private suspend fun completeSignIn(idToken: String, deletion: DeletionNotice?) {
+    private suspend fun completeSignIn(idToken: String, deletion: DeletionNotice?, waiting: WaitlistReceipt?) {
         try {
             val result = container.authClient.exchangeGoogleIdToken(idToken,
                 cancelDeletion = deletion?.error == "deletion_pending",
-                startNew = deletion?.error == "account_deleted", reference = deletion?.reference)
+                startNew = deletion?.error == "account_deleted", reference = deletion?.reference,
+                expectedAccountId = waiting?.accountId)
             val account = SignedInAccount.from(result.user)
             if (!container.settings.claimLocalLibrary(account.id, account.googleSubjectHash)) {
                 if (container.settings.canRebindLocalLibrary(account.id, account.googleSubjectHash)) {
@@ -111,17 +137,34 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: BackendAuthClient.AuthHttpException) {
-            val message = when (e.statusCode) {
+            val receipt = e.waitlist
+            if (e.statusCode == 403 && receipt != null && (waiting == null || waiting.accountId == receipt.accountId)) {
+                try {
+                    container.settings.saveWaitlist(receipt)
+                    _state.value = AuthGateState.SignedOut(waitlist = receipt)
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) {
+                    _state.value = AuthGateState.SignedOut(waitlist = receipt, error = "Couldn't save your place locally. Check again.")
+                }
+                return
+            }
+            val message = when {
+                e.errorCode == "waitlist_account_mismatch" -> "Choose the Google account already on the waitlist."
+                else -> when (e.statusCode) {
                 403 -> "This Google account is disabled for Ahaarly."
                 401 -> "Google account verification failed. Use a verified Google account and try again."
                 409 -> "The account status changed. Sign in again to check its current status."
                 429 -> e.retryMessage()
                 BackendAuthClient.UPDATE_REQUIRED -> "Update required"
                 else -> "Ahaarly sign-in service is temporarily unavailable. Try again shortly."
+                }
             }
-            _state.value = AuthGateState.SignedOut(error = if (e.deletion == null) message else null, deletion = e.deletion)
+            _state.value = AuthGateState.SignedOut(error = if (e.deletion == null) message else null, deletion = e.deletion,
+                waitlist = waiting)
         } catch (_: Exception) {
-            clearLocalSession("Couldn't reach Ahaarly to verify your sign-in. Check your internet connection and try again.")
+            if (waiting != null) _state.value = AuthGateState.SignedOut(
+                error = "Couldn't check your place. Check your connection and try again.", waitlist = waiting)
+            else clearLocalSession("Couldn't reach Ahaarly to verify your sign-in. Check your internet connection and try again.")
         }
     }
 

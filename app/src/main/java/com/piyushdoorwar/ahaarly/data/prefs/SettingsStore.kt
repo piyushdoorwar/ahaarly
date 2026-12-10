@@ -46,6 +46,7 @@ data class Settings(
     val hydrationSync: Boolean = false,
     val account: SignedInAccount? = null,
     val accountCheckedAt: Long? = null,
+    val waitlist: com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt? = null,
     val profileSyncVersion: String? = null,
     val diagnosticsEnabled: Boolean = true,
     val shareCatalogProducts: Boolean = true,
@@ -73,6 +74,7 @@ class SettingsStore(private val context: Context) {
     private val localSubjectHash = stringPreferencesKey("verified_local_subject_hash")
     private val signedInAccount = stringPreferencesKey("signed_in_account")
     private val accountCheckedAt = longPreferencesKey("signed_in_checked_at")
+    private val waitlistReceipt = stringPreferencesKey("waitlist_receipt")
     private val profileSyncVersion = stringPreferencesKey("pending_profile_sync")
     private val diagnosticsAndUsage = booleanPreferencesKey("diagnostics_and_usage")
     private val shareCatalogProducts = booleanPreferencesKey("share_catalog_products")
@@ -103,6 +105,9 @@ class SettingsStore(private val context: Context) {
                 runCatching { Json.decodeFromString<SignedInAccount>(saved) }.getOrNull()
             },
             accountCheckedAt = it[accountCheckedAt],
+            waitlist = it[waitlistReceipt]?.let { value -> runCatching {
+                Json.decodeFromString<com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt>(value).takeIf { receipt -> receipt.valid() }
+            }.getOrNull() },
             profileSyncVersion = it[profileSyncVersion],
             diagnosticsEnabled = it[diagnosticsAndUsage] ?: true,
             shareCatalogProducts = it[shareCatalogProducts] ?: true,
@@ -233,9 +238,15 @@ class SettingsStore(private val context: Context) {
     suspend fun saveAccount(account: SignedInAccount, checkedAtEpochMs: Long, syncedProfile: String? = null) =
         context.settingsStore.edit {
             it[signedInAccount] = Json.encodeToString(account)
+            it.remove(waitlistReceipt)
             it[accountCheckedAt] = checkedAtEpochMs
             if (syncedProfile != null && it[profileSyncVersion] == syncedProfile) it.remove(profileSyncVersion)
         }
+
+    suspend fun saveWaitlist(receipt: com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt?) = context.settingsStore.edit {
+        if (receipt == null) it.remove(waitlistReceipt)
+        else { require(receipt.valid()); it[waitlistReceipt] = Json.encodeToString(receipt) }
+    }
 
     suspend fun clearAccount() = context.settingsStore.edit {
         it.remove(signedInAccount)

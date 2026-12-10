@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Account capacity (GA-09..11)
+
+- Nullable waitlisted timestamp on users, existing rows grandfathered. First admitted
+  sign-in uses SignInCount=0 to retain isNewUser. Serialize admissions in PostgreSQL
+  with a transaction-scoped lock, including manual and periodic reconciliation.
+  Existing admitted users remain admitted even if cap falls. Manual admission is
+  limited to available capacity; configure Accounts:Cap on the VM first.
+- Store only the pending account ID and queue position locally; no Google token,
+  application session or access to local food data. Recheck with a fresh credential
+  and expected account ID. No notification or email.
+
 ## 2026-12-10 Shared account request limit (PB-10)
 
 - Use a singleton partitioned fixed-window limiter after session authentication and

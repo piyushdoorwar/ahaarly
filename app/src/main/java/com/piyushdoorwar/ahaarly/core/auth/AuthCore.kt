@@ -36,7 +36,7 @@ object AuthUrls {
 @Serializable
 data class GoogleSignInRequestPayload(
     val idToken: String, val cancelDeletion: Boolean = false, val startNew: Boolean = false,
-    val deletionReference: String? = null,
+    val deletionReference: String? = null, val expectedAccountId: String? = null,
 )
 
 @Serializable
@@ -110,7 +110,13 @@ data class SignedInAccount(
 }
 
 @Serializable
-internal data class ApiErrorPayload(val error: String? = null)
+internal data class ApiErrorPayload(val error: String? = null, val accountId: String? = null, val position: Int? = null)
+
+/** GA-10: a queue receipt is not an authentication credential. */
+@Serializable
+data class WaitlistReceipt(val accountId: String, val position: Int) {
+    fun valid(): Boolean = position > 0 && runCatching { java.util.UUID.fromString(accountId).toString() == accountId }.getOrDefault(false)
+}
 
 object AuthCodec {
     private val json = Json {
@@ -120,8 +126,8 @@ object AuthCodec {
     }
 
     fun encodeGoogleSignIn(idToken: String, cancelDeletion: Boolean = false, startNew: Boolean = false,
-        reference: String? = null): String =
-        json.encodeToString(GoogleSignInRequestPayload(idToken, cancelDeletion, startNew, reference))
+        reference: String? = null, expectedAccountId: String? = null): String =
+        json.encodeToString(GoogleSignInRequestPayload(idToken, cancelDeletion, startNew, reference, expectedAccountId))
 
     fun decodeDeletionReceipt(body: String): DeletionReceipt = json.decodeFromString(body)
     fun decodeDeletionNotice(body: String?): DeletionNotice? = body?.let {
@@ -129,6 +135,11 @@ object AuthCodec {
             ?.takeIf { notice -> notice.reference != null &&
                 notice.error in setOf("deletion_pending", "account_deleted") }
     }
+
+    fun decodeWaitlist(body: String?): WaitlistReceipt? = runCatching {
+        val error = json.decodeFromString<ApiErrorPayload>(requireNotNull(body))
+        if (error.error != "waitlisted") null else WaitlistReceipt(requireNotNull(error.accountId), requireNotNull(error.position)).takeIf { it.valid() }
+    }.getOrNull()
 
     fun decodeGoogleSignIn(body: String): GoogleSignInResult =
         json.decodeFromString(body)

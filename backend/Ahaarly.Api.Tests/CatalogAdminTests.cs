@@ -503,6 +503,43 @@ public sealed class CatalogAdminTests
         Assert.DoesNotContain(id.ToString(), await admin.GetStringAsync("/admin/reports"));
     }
 
+    [Fact]
+    public async Task GA_11_admin_admission_requires_access_and_origin_and_respects_capacity()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        var config = harness.Factory.Services.GetRequiredService<IConfiguration>();
+        config["Accounts:Cap"] = "0";
+        using var phone = harness.Factory.CreateClient();
+        using var waiting = await phone.PostAsJsonAsync("/api/v1/auth/google",
+            new { idToken = google.MintIdToken("waiting", "waiting@example.com") });
+        Assert.Equal(HttpStatusCode.Forbidden, waiting.StatusCode);
+        using var admin = Admin(harness, keys.Token());
+        using var outsider = Admin(harness, keys.Token("outsider@example.com"));
+        var html = await admin.GetStringAsync("/admin");
+        Assert.Contains("Account cap", html);
+        Assert.Contains("Waitlisted accounts", html);
+        var form = new Dictionary<string, string> { ["count"] = "1", ["confirm"] = "yes" };
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(outsider, "/admin/accounts/admit", form)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(admin, "/admin/accounts/admit", form, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/accounts/admit", form)).StatusCode);
+        using (var scope = harness.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            Assert.NotNull((await db.Users.SingleAsync()).WaitlistedAt);
+            Assert.Empty(await db.Sessions.ToListAsync());
+        }
+        config["Accounts:Cap"] = "1";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/accounts/admit", form)).StatusCode);
+        using (var scope = harness.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            Assert.Null((await db.Users.SingleAsync()).WaitlistedAt);
+            Assert.Empty(await db.Sessions.ToListAsync());
+        }
+    }
+
     private static Task<TestOrigin> OriginAsync(AccessIssuer keys, TestGoogleIssuer google, bool browser = false) => TestOrigin.CreateAsync(
         extraConfig: new Dictionary<string, string?>
         {

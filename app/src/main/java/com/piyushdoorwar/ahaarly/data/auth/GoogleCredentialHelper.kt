@@ -19,12 +19,12 @@ sealed interface GoogleIdTokenOutcome {
 
 /** GA-05: obtains a Google ID token via Android Credential Manager without storing Google tokens. */
 object GoogleCredentialHelper {
-    suspend fun requestIdToken(activityContext: Context): GoogleIdTokenOutcome {
+    suspend fun requestIdToken(activityContext: Context, authorizedOnly: Boolean = false): GoogleIdTokenOutcome {
         val manager = CredentialManager.create(activityContext)
         val googleIdOption = GetGoogleIdOption.Builder()
             .setServerClientId(AuthConfig.WEB_CLIENT_ID)
-            .setFilterByAuthorizedAccounts(false)
-            .setAutoSelectEnabled(false)
+            .setFilterByAuthorizedAccounts(authorizedOnly)
+            .setAutoSelectEnabled(authorizedOnly)
             .build()
         val firstRequest = GetCredentialRequest.Builder()
             .addCredentialOption(googleIdOption)
@@ -35,6 +35,7 @@ object GoogleCredentialHelper {
         } catch (_: GetCredentialCancellationException) {
             return GoogleIdTokenOutcome.Cancelled
         } catch (_: NoCredentialException) {
+            if (authorizedOnly) return GoogleIdTokenOutcome.Cancelled
             val buttonOption = GetSignInWithGoogleOption.Builder(AuthConfig.WEB_CLIENT_ID).build()
             val fallbackRequest = GetCredentialRequest.Builder()
                 .addCredentialOption(buttonOption)

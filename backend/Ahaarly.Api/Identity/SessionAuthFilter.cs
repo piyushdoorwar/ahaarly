@@ -27,6 +27,9 @@ internal sealed class SessionAuthFilter(CatalogDb database, TimeProvider time, A
         if (session is null || session.RevokedAt is not null || session.ExpiresAt <= now)
             return Unauthorized(http);
 
+        if (session.User.WaitlistedAt is not null)
+            return Unauthorized(http);
+
         if (session.User.DisabledAt is not null)
         {
             http.Response.Headers.CacheControl = "no-store";
