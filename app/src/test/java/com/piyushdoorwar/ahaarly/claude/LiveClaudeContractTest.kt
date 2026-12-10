@@ -152,4 +152,33 @@ class LiveClaudeContractTest {
             }
         }
     }
+
+    @Test fun `SK-64 saved food question uses a card without duplicating protein numbers`() {
+        val key = live()
+        val reply = accepted("SK-64 unique oats") {
+            service.reply(key, routes.getValue("fast"), listOf(user("How much protein is in my oats?")),
+                system = RequestPlan.system(myFoods = "11111111 | Oats | 100 g | porridge oats"))
+        }
+        val call = reply.blocks.map { it.jsonObject }.single {
+            it["type"]?.jsonPrimitive?.content == "tool_use"
+        }
+        assertEquals(RequestPlan.APP_ACTION_TOOL, call["name"]?.jsonPrimitive?.content)
+        assertEquals("show_food", call.getValue("input").jsonObject["type"]?.jsonPrimitive?.content)
+        val text = reply.blocks.map { it.jsonObject }.filter { it["type"]?.jsonPrimitive?.content == "text" }
+            .joinToString(" ") { it["text"]?.jsonPrimitive?.content.orEmpty() }
+        assertTrue("Protein should be shown by the card, not repeated in text",
+            !Regex("\\d+(?:[.,]\\d+)?\\s*(?:g|grams?)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text))
+    }
+
+    @Test fun `SK-64 two oats variants ask for a choice`() {
+        val key = live()
+        val reply = accepted("SK-64 ambiguous oats") {
+            service.reply(key, routes.getValue("fast"), listOf(user("How much protein is in my oats?")),
+                system = RequestPlan.system(myFoods = "11111111 | Oats · Brand A · 500 g | 100 g\n22222222 | Oats · Brand B · 1 kg | 100 g"))
+        }
+        val call = reply.blocks.map { it.jsonObject }.single {
+            it["type"]?.jsonPrimitive?.content == "tool_use"
+        }
+        assertEquals("ask_choice", call["name"]?.jsonPrimitive?.content)
+    }
 }

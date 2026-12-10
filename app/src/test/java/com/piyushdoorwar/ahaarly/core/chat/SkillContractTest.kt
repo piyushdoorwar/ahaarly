@@ -42,6 +42,15 @@ class SkillContractTest {
         .fold(0 to 0) { total, next -> total.first + next.first to total.second + next.second }
 
     @Test
+    fun `SK-60 show food reuses query without increasing strict parameter budget`() {
+        val input = schema(RequestPlan.APP_ACTION_TOOL).getValue("input_schema").jsonObject
+        assertEquals(setOf("type", "date", "entry_id", "message_id", "query", "screen"),
+            input.getValue("properties").jsonObject.keys)
+        assertTrue(input.getValue("properties").jsonObject.getValue("type").jsonObject
+            .getValue("enum").jsonArray.any { it.jsonPrimitive.content == "show_food" })
+    }
+
+    @Test
     fun `CL-05e only read-only lookup tools are non-strict`() {
         val strict = setOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL)
         val lookups = setOf("search_my_foods", "get_food_log", "get_health_data")
