@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Barcode nudges (SC-19)
+
+- Store local dismissed product identity hashes in DataStore, independent of serving
+  amount. Ahaarly's local library belongs to one verified account. No sync, telemetry
+  payload or schema migration. Different pack sizes remain separate. Existing linked
+  saved foods suppress the nudge. Manual Add barcode remains accessible in details.
+- Scan directly with the existing scanner and validated manual fallback. Confirm
+  association and reject duplicate codes; do not replace values with catalog lookup.
+  Day entry opens a separate local My Foods review without auto-sending to AI. Only
+  an actual label read with SC-07 consent and SC-18 match can queue a contribution.
+
 ## 2026-12-10 Skill validation (SK-02, SK-13, SK-18, SK-30..31)
 
 - Introduce typed core validation results with field path, stable issue code and
