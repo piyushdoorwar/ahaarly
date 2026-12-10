@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.first
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.data.db.recordUsage
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
+import com.piyushdoorwar.ahaarly.core.barcode.MissAction
+import com.piyushdoorwar.ahaarly.core.barcode.missActions
 
 internal data class BarcodeMatch(
     val food: MyFood,
@@ -210,15 +212,17 @@ internal fun BarcodeLookup(
                     error?.let { Text(it) }
                     val updateBlocked = updateRequired != null
                     if (missing && !updateBlocked) Text("Not in Ahaarly yet.")
-                    if (onSeedMiss == null && recheck == null && (missing || unavailable || updateBlocked) && code != null) {
-                        TextButton(onClick = { onCamera(code) }) { Text("Photograph the label") }
-                        if (!updateBlocked && (missing || unavailable)) TextButton(onClick = { confirmSearch = true }) { Text("Search the web") }
-                    }
-                    if (onSeedMiss == null && code != null && (unavailable || missing || updateBlocked && recheck == null)) {
-                        TextButton(onClick = {
-                            val food = recheck?.food ?: MyFood(barcode = code)
-                            latestMatch(BarcodeMatch(food, recheck?.id, editManually = true))
-                        }) { Text("Enter manually") }
+                    val offered = missActions(hasCode = code != null, missing = missing, unavailable = unavailable,
+                        updateBlocked = updateBlocked, seeding = onSeedMiss != null, recheck = recheck != null)
+                    if (code != null) offered.forEach { offer ->
+                        when (offer) {
+                            MissAction.PHOTOGRAPH_LABEL -> TextButton(onClick = { onCamera(code) }) { Text("Photograph the label") }
+                            MissAction.SEARCH_WEB -> TextButton(onClick = { confirmSearch = true }) { Text("Search the web") }
+                            MissAction.ENTER_MANUALLY -> TextButton(onClick = {
+                                val food = recheck?.food ?: MyFood(barcode = code)
+                                latestMatch(BarcodeMatch(food, recheck?.id, editManually = true))
+                            }) { Text("Enter manually") }
+                        }
                     }
                     if (!missing && recheck == null) {
                         TextButton(onClick = { error = null; unavailable = false; scanning = true }) { Text("Scan barcode") }
