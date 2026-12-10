@@ -58,13 +58,12 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
   Back returns here. The day on screen is not listed as a button.
 
 - FL-13 **One Add button in the header.** A plus icon button on the right of the
-  header, with a 48dp target and the content description and tooltip "Add food", opens a
-  small menu anchored to it with two items, each with its icon: **Log manually** (the
-  pencil) and **Log saved food** (`bookmark`, IC-04). They do what CF-10 says. Why: two
-  full-width buttons above the list took space on every visit for something used now and
-  then. A day with no entries shows one line in `muted`, "Nothing logged for this day.",
-  with **Log manually** and **Log saved food** as secondary buttons under it, so the first
-  entry does not depend on finding the plus.
+  header, with a 48dp target and the content description and tooltip "Add food", opens the
+  **Add food** bottom sheet using the same pattern as Backup. It has two choices with
+  icons: **Log manually** (the pencil) and **Log saved food** (`bookmark`, IC-04). Selecting
+  a choice dismisses the sheet and opens its flow (CF-10) for the day shown in the log.
+  A day with no entries shows "Nothing logged for this day." in `muted`. On all days the
+  two choices appear only in the sheet.
 - FL-14 **Totals as one summary card.** The day's totals sit in one card (`surface`, 1dp
   `border`, 16dp radius, 16dp padding): energy first, as the kcal figure in `titleLarge`
   with "kcal" in `muted` beside it; then protein, carbs and fat in three equal columns,
@@ -110,7 +109,7 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
 - An entry being written shows **Saving to Health Connect** and no Retry; after a forced
   failure it shows the reason and **Retry sync**.
 - **Open in chat** on a Claude-logged entry lands on its proposal message.
-- The header's plus opens a menu with **Log manually** and **Log saved food**; the list
-  has no such buttons unless the day is empty.
+- On empty and populated days, the header's plus opens a bottom sheet with **Log manually**
+  and **Log saved food**. The food list has neither action.
 - A day with three meals shows a divider between meal groups only. A saved-food entry and
   a typed entry start their names at the same edge, with kcal in one right-hand column.

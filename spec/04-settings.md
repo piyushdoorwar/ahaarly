@@ -58,9 +58,11 @@ Status: Approved (Built except ST-16..ST-20)
 - ST-05 "Remove key" deletes the ciphertext after I confirm in a dialog.
 - ST-05a With no key saved, AI setup shows the password field and a full-width **Save key**
   primary action. With a key saved, it shows a key card instead: "Key saved", "Ends in
-  ...xxxx", and the latest test result, with **Test key**, **Replace**, and **Remove**
-  (danger colour). The password field appears only after **Replace**, with **Save key**
-  and **Cancel**.
+  ...xxxx", and the latest test result. **Test key** is a text-labeled action. A pencil
+  and a trash icon sit together at the trailing edge of the card header, with 48dp
+  targets, tooltips, and accessible labels **Replace key** and **Remove key**. The
+  trash icon uses `danger` and opens the removal confirmation (ST-05). The password
+  field appears only after **Replace key**, with **Save key** and **Cancel**.
 
 ## First run without a key (PL-Q2)
 

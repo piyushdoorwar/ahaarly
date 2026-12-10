@@ -145,7 +145,9 @@ before it is built in Compose.
   (LK-04). No bouncing. All of it follows the system "remove animations" setting.
 - LK-13 Text meets 4.5:1 against its background in both modes, band text included. Touch
   targets stay at least 48dp. Focus is always visible on cards and rows (a 2dp `accent`
-  outline) for keyboard and switch access.
+  outline) for keyboard and switch access. Header icon buttons on the green band keep
+  their `onBand` glyphs on hover, press, and focus. The interaction layer is a translucent
+  tint of `onBand` over the band itself, and the focus outline uses `onBand`.
 
 ## Not taken from the website
 
