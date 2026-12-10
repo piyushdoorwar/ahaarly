@@ -338,6 +338,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     onComplete(true)
                 } else {
                     showError(if (error.errorCode == "catalog_seeding_forbidden") "This account no longer has seeding access."
+                        else if (error.statusCode == 429) error.retryMessage()
                         else if (error.statusCode == 400) "Check the product details and try submitting again."
                         else "Couldn't submit the draft. Your review is still available to retry.")
                     onFailure()

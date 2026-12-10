@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Shared account request limit (PB-10)
+
+- Use a singleton partitioned fixed-window limiter after session authentication and
+  before activity writes, keyed by verified user ID, not token or IP. All authenticated
+  app routes share 60/minute by default; sign-in retains 20/minute/IP. Replacing the
+  old IP lookup bucket avoids shared-network contention. Configurable on the single
+  origin, no new persistent data; revisit distributed enforcement before multiple
+  replicas. Return 429, rate_limited, no-store and Retry-After in seconds.
+- Keep the catalog's separate UTC daily draft quota. Android foreground sign-in,
+  barcode lookup and seeding show retry timing; background draft/profile work retains
+  pending data. Future hosted AI 20/minute and daily AI cap remain spec 24 work.
+
 ## 2026-12-10 Local personalized starters (EC-01..02)
 
 - Use the same deterministic example builder for quick-entry help and daily empty chat.

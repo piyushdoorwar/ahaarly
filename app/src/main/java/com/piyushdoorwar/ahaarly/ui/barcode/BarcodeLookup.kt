@@ -112,6 +112,10 @@ internal fun BarcodeLookup(
                         if (latestSeedMiss == null) missing = true
                         else latestSeedMiss?.invoke(barcode)
                     }
+                    e.statusCode == 429 -> {
+                        error = e.retryMessage()
+                        unavailable = true
+                    }
                     else -> {
                         app.container.telemetry.recordFeature("barcode_lookup", "barcode", detail = "lookup_error")
                         app.container.telemetry.recordError("backend_error", "barcode", e, httpStatus = e.statusCode)

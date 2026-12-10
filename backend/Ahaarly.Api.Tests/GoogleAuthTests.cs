@@ -78,7 +78,11 @@ public sealed class GoogleAuthTests
             Content = JsonContent.Create(new { idToken = "" }),
         };
         throttled.Headers.Add("CF-Connecting-IP", "203.0.113.77");
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.SendAsync(throttled)).StatusCode);
+        using var rejection = await client.SendAsync(throttled);
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejection.StatusCode);
+        Assert.Equal("rate_limited", (await rejection.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        Assert.InRange(rejection.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 1, 60);
+        Assert.Equal("no-store", rejection.Headers.CacheControl?.ToString());
     }
 
     [Fact]

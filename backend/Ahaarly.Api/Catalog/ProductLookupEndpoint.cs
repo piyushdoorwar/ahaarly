@@ -18,7 +18,7 @@ internal static class ProductLookupEndpoint
                     ? Results.BadRequest(new { error = "invalid_barcode" })
                     : Results.NotFound(new { error = "product_not_found" });
             })
-            .AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-lookup");
+            .AddEndpointFilter<SessionAuthFilter>();
 
         app.MapGet("/api/v1/catalog/products/{barcode}", async (
             string barcode, ProductCatalog catalog, LookupSnapshot metrics,
@@ -53,16 +53,16 @@ internal static class ProductLookupEndpoint
                     result.Version,
                     result.UpdatedAt,
                 });
-        }).AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-lookup");
+        }).AddEndpointFilter<SessionAuthFilter>();
 
         app.MapGet("/api/v1/catalog/capabilities", (HttpContext http, IConfiguration configuration) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(new { canSeed = CanSeed(configuration, SessionAuthFilter.Require(http).User.Email) });
-        }).AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-lookup");
+        }).AddEndpointFilter<SessionAuthFilter>();
 
         app.MapPost("/api/v1/catalog/drafts", async (HttpContext http, ProductCatalog catalog,
-            IConfiguration configuration, CancellationToken cancellation) =>
+            IConfiguration configuration, TimeProvider time, CancellationToken cancellation) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             if (!http.Request.HasJsonContentType())
@@ -107,22 +107,26 @@ internal static class ProductLookupEndpoint
             {
                 var draft = await catalog.SubmitAsync(product, user, seeder,
                     admin ? user.Email.ToLowerInvariant() : null, limit, cancellation);
-                return draft is null
-                    ? Results.Json(new { error = "daily_draft_limit" }, statusCode: 429)
-                    : Results.Json(new { draft.Id }, statusCode: 202);
+                if (draft is not null)
+                    return Results.Json(new { draft.Id }, statusCode: 202);
+                // SC-09: separate daily quota.
+                var now = time.GetUtcNow().UtcDateTime;
+                http.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling((now.Date.AddDays(1) - now).TotalSeconds))
+                    .ToString(System.Globalization.CultureInfo.InvariantCulture);
+                return Results.Json(new { error = "daily_draft_limit" }, statusCode: 429);
             }
             catch (CatalogConflict)
             {
                 return Results.Conflict(new { error = "catalog_product_exists" });
             }
-        }).AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-lookup");
+        }).AddEndpointFilter<SessionAuthFilter>();
 
         app.MapPost("/api/v1/catalog/local-match", (HttpContext http, LookupSnapshot metrics) =>
         {
             http.Response.Headers.CacheControl = "no-store";
             metrics.Record(LookupOutcome.MyFoods, TimeSpan.Zero);
             return Results.NoContent();
-        }).AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-lookup");
+        }).AddEndpointFilter<SessionAuthFilter>();
     }
     private static bool CanSeed(IConfiguration configuration, string email) =>
         AdminAccess.IsAllowed(configuration, "Admin:AllowedEmails", email) ||

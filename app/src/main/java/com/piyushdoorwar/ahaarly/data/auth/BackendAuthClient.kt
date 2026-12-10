@@ -55,8 +55,10 @@ class BackendAuthClient(
     private val versionGate: BackendVersionGate,
     private val baseUrl: String = AuthConfig.BASE_URL,
 ) {
-    class AuthHttpException(val statusCode: Int, val errorCode: String?, val deletion: DeletionNotice? = null) :
-        IOException("HTTP $statusCode")
+    class AuthHttpException(val statusCode: Int, val errorCode: String?, val deletion: DeletionNotice? = null,
+        val retryAfterSeconds: Long? = null) : IOException("HTTP $statusCode") {
+        fun retryMessage(): String = com.piyushdoorwar.ahaarly.core.auth.RateLimitMessage.text(retryAfterSeconds)
+    }
 
     suspend fun exchangeGoogleIdToken(idToken: String, cancelDeletion: Boolean = false, startNew: Boolean = false,
         reference: String? = null): GoogleSignInResult = withContext(Dispatchers.IO) {
@@ -176,7 +178,10 @@ class BackendAuthClient(
                 return conn.inputStream.use { it.readBoundedString() }
             }
             val errorText = conn.errorStream?.use { it.readBoundedString() }
-            throw AuthHttpException(code, AuthCodec.decodeErrorCode(errorText), AuthCodec.decodeDeletionNotice(errorText))
+            val retryAfter = if (code == 429) com.piyushdoorwar.ahaarly.core.auth.RateLimitMessage
+                .seconds(conn.getHeaderField("Retry-After")) else null
+            throw AuthHttpException(code, AuthCodec.decodeErrorCode(errorText),
+                AuthCodec.decodeDeletionNotice(errorText), retryAfter)
         } finally {
             conn.disconnect()
         }
