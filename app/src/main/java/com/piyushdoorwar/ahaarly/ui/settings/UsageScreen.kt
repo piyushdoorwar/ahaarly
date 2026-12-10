@@ -104,8 +104,13 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Estimated cost (USD)", style = MaterialTheme.typography.titleMedium)
-                Text(if (cost.unknownCalls == 0) UsagePricing.usd(cost.knownCost) else
-                    "Known subtotal: ${UsagePricing.usd(cost.knownCost)}", style = MaterialTheme.typography.headlineMedium)
+                val amount = when {
+                    cost.knownCalls == 0 && cost.unknownCalls == 0 -> "No recorded calls"
+                    cost.knownCalls == 0 -> "Cost not known"
+                    cost.unknownCalls > 0 -> "Known subtotal: ${UsagePricing.usd(cost.knownCost)}"
+                    else -> UsagePricing.usd(cost.knownCost)
+                }
+                Text(amount, style = MaterialTheme.typography.headlineMedium)
                 if (cost.unknownCalls > 0) Text("Cost not known for ${cost.unknownCalls} call(s). Total and average unavailable.", color = colors.muted)
                 Text("Average per logged meal: ${cost.averagePerMeal?.let(UsagePricing::usd) ?: "—"}")
                 Text("${cost.mealCount} meal groups in this period (food day and meal type; repeated snacks grouped). Includes all API calls and non-AI meals.",

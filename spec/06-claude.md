@@ -247,7 +247,10 @@ not fresh input. Each has a live scenario case (SK-32).
   so changing any of them fails until the version is bumped, and the bump shows in
   review. Each `usage_log` row records the version that made the call (spec 02, MR-08),
   and an AI reply report carries it (RP-03), so a bad reply can be traced to the prompt
-  that produced it. *(test)*
+  that produced it. Completed Claude messages also retain the actual response model and
+  version, independent of the clearable usage log; older messages keep null metadata.
+  The title and My Foods static prompts are included in the same version fingerprint.
+  *(test)*
 
 ## Logging
 

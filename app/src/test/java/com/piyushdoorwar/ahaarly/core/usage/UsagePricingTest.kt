@@ -40,6 +40,7 @@ class UsagePricingTest {
         assertEquals(2, cost.mealCount)
         amount("0.0009", cost.averagePerMeal)
         assertNull(UsagePricing.estimate(emptyList(), emptyList(), day, day).averagePerMeal)
+        assertNull(UsagePricing.estimate(emptyList(), meals, day, day).averagePerMeal)
         assertEquals("< $" + "0.0001", UsagePricing.usd(BigDecimal("0.00001")))
     }
 }

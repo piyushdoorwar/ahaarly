@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.core.auth.AuthConfig
 import com.piyushdoorwar.ahaarly.core.auth.AuthPolicy
+import com.piyushdoorwar.ahaarly.core.auth.DeletionNotice
+import com.piyushdoorwar.ahaarly.core.auth.GoogleSignInResult
 import com.piyushdoorwar.ahaarly.core.auth.HydratedLocalProfile
 import com.piyushdoorwar.ahaarly.core.auth.RemoteUserSummary
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
@@ -26,8 +28,10 @@ import kotlinx.coroutines.sync.withLock
 
 sealed interface AuthGateState {
     data object Loading : AuthGateState
-    data class SignedOut(val busy: Boolean = false, val error: String? = null) : AuthGateState
-    data class SignedIn(val account: SignedInAccount, val signingOut: Boolean = false) : AuthGateState
+    data class SignedOut(val busy: Boolean = false, val error: String? = null,
+        val deletion: DeletionNotice? = null, val rebind: Boolean = false) : AuthGateState
+    data class SignedIn(val account: SignedInAccount, val signingOut: Boolean = false,
+        val deletionError: String? = null) : AuthGateState
 }
 
 /** GA-05, GA-06: manages mandatory Google Sign-In, Tink session persistence, and background profile sync. */
@@ -38,6 +42,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private var refreshing = false
     private val sessionChanges = Mutex()
     private val profileSync = Mutex()
+    private var pendingRebind: GoogleSignInResult? = null
 
     init {
         viewModelScope.launch {
@@ -63,7 +68,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = AuthGateState.SignedOut()
             return
         }
-        if (!container.settings.claimLocalLibrary(cachedAccount.id)) {
+        if (!container.settings.claimLocalLibrary(cachedAccount.id, cachedAccount.googleSubjectHash)) {
             clearLocalSession(ORIGINAL_ACCOUNT_REQUIRED)
             return
         }
@@ -72,48 +77,116 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         pushPendingProfile()
     }
 
-    fun signInWithGoogle(activityContext: Context) {
+    fun signInWithGoogle(activityContext: Context, deletion: DeletionNotice? = null) {
         if (container.backendVersion.currentRequirement() != null) return
-        val current = _state.value
-        if (current is AuthGateState.SignedOut && current.busy) return
-        _state.value = AuthGateState.SignedOut(busy = true)
+        val current = _state.value as? AuthGateState.SignedOut ?: return
+        if (current.busy || current.rebind) return
+        _state.value = current.copy(busy = true, error = null)
         viewModelScope.launch {
             when (val google = GoogleCredentialHelper.requestIdToken(activityContext)) {
-                GoogleIdTokenOutcome.Cancelled -> _state.value = AuthGateState.SignedOut()
-                is GoogleIdTokenOutcome.Failed -> _state.value = AuthGateState.SignedOut(error = google.message)
-                is GoogleIdTokenOutcome.Success -> completeSignIn(google.idToken)
+                GoogleIdTokenOutcome.Cancelled -> _state.value = current.copy(busy = false)
+                is GoogleIdTokenOutcome.Failed -> _state.value = current.copy(busy = false, error = google.message)
+                is GoogleIdTokenOutcome.Success -> completeSignIn(google.idToken, deletion)
             }
         }
     }
 
-    private suspend fun completeSignIn(idToken: String) {
+    private suspend fun completeSignIn(idToken: String, deletion: DeletionNotice?) {
         try {
-            val result = container.authClient.exchangeGoogleIdToken(idToken)
+            val result = container.authClient.exchangeGoogleIdToken(idToken,
+                cancelDeletion = deletion?.error == "deletion_pending",
+                startNew = deletion?.error == "account_deleted", reference = deletion?.reference)
             val account = SignedInAccount.from(result.user)
-            if (!container.settings.claimLocalLibrary(account.id)) {
-                _state.value = AuthGateState.SignedOut(error = ORIGINAL_ACCOUNT_REQUIRED)
-                ignoreFailure { container.authClient.logout(result.sessionToken) }
+            if (!container.settings.claimLocalLibrary(account.id, account.googleSubjectHash)) {
+                if (container.settings.canRebindLocalLibrary(account.id, account.googleSubjectHash)) {
+                    pendingRebind = result
+                    _state.value = AuthGateState.SignedOut(rebind = true)
+                } else {
+                    _state.value = AuthGateState.SignedOut(error = ORIGINAL_ACCOUNT_REQUIRED)
+                    ignoreFailure { container.authClient.logout(result.sessionToken) }
+                }
                 return
             }
-            container.sessions.save(result.sessionToken)
-            val now = System.currentTimeMillis()
-            container.settings.saveAccount(account, now)
-            if (hydrateLocalSettings(result.user)) container.settings.queueProfileSync()
-            _state.value = AuthGateState.SignedIn(account)
-            syncLocalProfile()
+            finishSignIn(result)
         } catch (e: CancellationException) {
             throw e
         } catch (e: BackendAuthClient.AuthHttpException) {
             val message = when (e.statusCode) {
                 403 -> "This Google account is disabled for Ahaarly."
                 401 -> "Google account verification failed. Use a verified Google account and try again."
+                409 -> "The account status changed. Sign in again to check its current status."
                 429 -> "Too many sign-in attempts. Wait a minute and try again."
                 BackendAuthClient.UPDATE_REQUIRED -> "Update required"
                 else -> "Ahaarly sign-in service is temporarily unavailable. Try again shortly."
             }
-            _state.value = AuthGateState.SignedOut(error = message)
+            _state.value = AuthGateState.SignedOut(error = if (e.deletion == null) message else null, deletion = e.deletion)
         } catch (_: Exception) {
             clearLocalSession("Couldn't reach Ahaarly to verify your sign-in. Check your internet connection and try again.")
+        }
+    }
+
+    private suspend fun finishSignIn(result: GoogleSignInResult) {
+        val account = SignedInAccount.from(result.user)
+        container.sessions.save(result.sessionToken)
+        container.settings.saveAccount(account, System.currentTimeMillis())
+        if (hydrateLocalSettings(result.user)) container.settings.queueProfileSync()
+        _state.value = AuthGateState.SignedIn(account)
+        syncLocalProfile()
+    }
+
+    fun confirmRebind() {
+        val result = pendingRebind ?: return
+        val current = _state.value as? AuthGateState.SignedOut ?: return
+        if (current.busy) return
+        _state.value = current.copy(busy = true)
+        viewModelScope.launch {
+            try {
+                if (container.settings.claimLocalLibrary(result.user.id, result.user.googleSubjectHash, rebind = true)) {
+                    finishSignIn(result)
+                } else {
+                    ignoreFailure { container.authClient.logout(result.sessionToken) }
+                    _state.value = AuthGateState.SignedOut(error = ORIGINAL_ACCOUNT_REQUIRED)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { clearLocalSession("Couldn't reconnect this phone's data. Sign in again.") }
+            finally { pendingRebind = null }
+        }
+    }
+
+    fun dismissDeletionGate() {
+        val result = pendingRebind
+        pendingRebind = null
+        _state.value = AuthGateState.SignedOut()
+        if (result != null) viewModelScope.launch { ignoreFailure { container.authClient.logout(result.sessionToken) } }
+    }
+
+    fun requestDeletion() {
+        val current = _state.value as? AuthGateState.SignedIn ?: return
+        if (current.signingOut) return
+        _state.value = current.copy(signingOut = true, deletionError = null)
+        viewModelScope.launch {
+            sessionChanges.withLock {
+                try {
+                    val session = container.sessions.useSaved() ?: error("No session")
+                    // Preserve a verified subject binding before revoking the session.
+                    if (current.account.googleSubjectHash == null) {
+                        val remote = container.authClient.fetchMe(session)
+                        check(remote.id == current.account.id)
+                        check(container.settings.claimLocalLibrary(remote.id, remote.googleSubjectHash))
+                    }
+                    val receipt = container.authClient.requestDeletion(session)
+                    clearLocalSession(null)
+                    _state.value = AuthGateState.SignedOut(deletion = DeletionNotice(
+                        error = "deletion_pending", reference = receipt.reference, requestedAt = receipt.requestedAt))
+                } catch (e: CancellationException) { throw e }
+                catch (e: BackendAuthClient.AuthHttpException) {
+                    if (AuthPolicy.isAuthoritativeSignOutStatus(e.statusCode)) {
+                        clearLocalSession("Sign in again to check your account deletion request.")
+                    } else _state.value = current.copy(deletionError = "Couldn't submit the request. Try again, or use the deletion page.")
+                } catch (_: Exception) {
+                    _state.value = current.copy(deletionError = "Couldn't submit the request. Try again, or use the deletion page.")
+                }
+            }
         }
     }
 
@@ -139,6 +212,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 val current = matchingSession(token) ?: return@withLock
                 val updatedAccount = SignedInAccount.from(remote)
                 if (updatedAccount.id != current.account.id) return@withLock
+                container.settings.claimLocalLibrary(updatedAccount.id, updatedAccount.googleSubjectHash)
                 container.settings.saveAccount(updatedAccount, System.currentTimeMillis())
                 hydrateLocalSettings(remote)
                 _state.value = current.copy(account = updatedAccount)

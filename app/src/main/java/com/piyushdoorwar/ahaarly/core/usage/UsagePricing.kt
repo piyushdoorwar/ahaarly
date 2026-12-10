@@ -20,8 +20,8 @@ internal data class TokenPrices(
 }
 
 internal data class MealGroup(val day: LocalDate, val mealType: String)
-internal data class CostEstimate(val knownCost: BigDecimal, val unknownCalls: Int, val mealCount: Int) {
-    val averagePerMeal: BigDecimal? get() = if (unknownCalls == 0 && mealCount > 0)
+internal data class CostEstimate(val knownCost: BigDecimal, val knownCalls: Int, val unknownCalls: Int, val mealCount: Int) {
+    val averagePerMeal: BigDecimal? get() = if (knownCalls > 0 && unknownCalls == 0 && mealCount > 0)
         knownCost.divide(BigDecimal.valueOf(mealCount.toLong()), 12, RoundingMode.HALF_UP) else null
 }
 
@@ -59,8 +59,8 @@ internal object UsagePricing {
 
     fun estimate(calls: List<UsageCall>, meals: List<MealGroup>, first: LocalDate, last: LocalDate): CostEstimate {
         val costs = calls.map(::cost)
-        val known = costs.filterNotNull().fold(BigDecimal.ZERO, BigDecimal::add)
-        return CostEstimate(known, costs.count { it == null },
+        val known = costs.filterNotNull()
+        return CostEstimate(known.fold(BigDecimal.ZERO, BigDecimal::add), known.size, costs.size - known.size,
             meals.filter { it.day in first..last }.distinct().size)
     }
 

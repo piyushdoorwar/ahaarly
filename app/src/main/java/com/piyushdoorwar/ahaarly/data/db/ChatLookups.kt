@@ -70,9 +70,9 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
         val range = Lookups.range(from, to, today, Lookups.HEALTH_DAYS)
             ?: return "Give from and to as dates no later than $today."
         val kindKeys = Lookups.strings(input, "kinds")
-            ?: return "Choose one or more valid kinds: weight, height, body_fat, steps, active_calories, exercise."
+            ?: return "Choose one or more valid kinds: weight, height, steps, active_calories."
         if (kindKeys.isEmpty() || kindKeys.any { HealthKind.of(it) == null }) {
-            return "Choose one or more valid kinds: weight, height, body_fat, steps, active_calories, exercise."
+            return "Choose one or more valid kinds: weight, height, steps, active_calories."
         }
         val kinds = kindKeys.mapNotNull(HealthKind::of).distinct()
         val granted = try {
@@ -83,11 +83,10 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
             onFailure()
             emptySet()
         }
-        val limit = health.historyLimit(settings.olderHistory, granted, today)
+        val limit = Lookups.legacyHistoryLimit(granted, today)
         val readableStart = limit?.let(range.start::coerceAtLeast) ?: range.start
-        val olderDataNote = if ((!settings.olderHistory || health.historyPermission !in granted) &&
-            range.start < today.minusDays(30)
-        ) "Older data may be missing. Older history in Settings allows access when available.\n\n" else ""
+        val olderDataNote = if (range.start < today.minusDays(30))
+            "Older data may be missing.\n\n" else ""
         return olderDataNote + kinds.map { kind ->
             val label = kind.label.lowercase()
             when {

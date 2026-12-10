@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.ui.settings
 
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
+import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
@@ -81,6 +82,7 @@ import java.util.Locale
 internal fun SettingsScreen(
     vm: SettingsViewModel, updates: UpdateViewModel,
     account: SignedInAccount, signingOut: Boolean, onSignOut: () -> Unit,
+    onRequestDeletion: () -> Unit, deletionError: String?,
     onBack: () -> Unit,
     onAiSetup: () -> Unit, onHealthConnect: () -> Unit, onBackup: () -> Unit,
     onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
@@ -88,6 +90,7 @@ internal fun SettingsScreen(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+    var confirmDeletion by rememberSaveable { mutableStateOf(false) }
     val columns = if (LocalConfiguration.current.screenWidthDp >= 600) 2 else 1
     SettingsPage("Settings", onBack, band = "Manage your app and connections") {
         item {
@@ -129,6 +132,12 @@ internal fun SettingsScreen(
             }
         }
         item {
+            TextButton(onClick = { confirmDeletion = true }, enabled = !signingOut) {
+                Text("Request account deletion", color = colors.danger)
+            }
+            deletionError?.let { Text(it, color = colors.warning) }
+        }
+        item {
             FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = columns,
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val width = Modifier.fillMaxWidth(if (columns == 2) .48f else 1f)
@@ -142,7 +151,9 @@ internal fun SettingsScreen(
         settings?.let { value ->
             item {
                 SettingsControlCard("Photos") {
-                    val options = listOf(7 to "7 days", 30 to "30 days", 90 to "90 days", 0 to "Keep forever")
+                    val options = PhotoPolicy.retentionOptions.map { days ->
+                        days to if (days == PhotoPolicy.KEEP_FOREVER) "Keep forever" else "$days days"
+                    }
                     SelectField("Keep photos", value.photoDays, options, onSelect = vm::setPhotoDays)
                 }
             }
@@ -190,6 +201,13 @@ internal fun SettingsScreen(
             }
         }
     }
+    if (confirmDeletion) AlertDialog(onDismissRequest = { confirmDeletion = false },
+        title = { Text("Request account deletion?") },
+        text = { Text("Ahaarly will suspend access while an operator reviews your request. Your data on this phone and in your Google Drive remains under your control. You may cancel before deletion is completed.") },
+        confirmButton = { TextButton(onClick = { confirmDeletion = false; onRequestDeletion() }) {
+            Text("Request deletion", color = colors.danger)
+        } },
+        dismissButton = { TextButton(onClick = { confirmDeletion = false }) { Text("Cancel") } })
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
@@ -210,59 +228,6 @@ internal fun SettingsScreen(
     }
 }
 
-@Composable
-private fun AppUpdates(updates: UpdateViewModel, openIntent: (Intent) -> Unit) {
-    val about by updates.about.collectAsStateWithLifecycle()
-    val update by updates.state.collectAsStateWithLifecycle()
-    val colors = LocalAhaarlyColors.current
-    val state = update
-    // UP-03a: one Version row with the status beneath and a refresh icon for the manual check.
-    val status = when (state) {
-        UpdateUiState.Hidden -> if (about.checking) "Checking for updates…" else about.status
-        is UpdateUiState.Available -> "Ahaarly ${state.release.version} is available"
-        is UpdateUiState.NeedsPermission -> "Allow Ahaarly to install its update, then return here."
-        is UpdateUiState.Downloading -> "Downloading Ahaarly ${state.release.version}…"
-        is UpdateUiState.Installing -> "Confirm the update in the Android prompt."
-        is UpdateUiState.Failed -> state.message
-    }
-    val canCheck = state is UpdateUiState.Hidden || state is UpdateUiState.Available ||
-        (state is UpdateUiState.Failed && !state.canRetry)
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Version ${about.version}", style = MaterialTheme.typography.labelLarge)
-                Text(status, style = MaterialTheme.typography.bodyMedium,
-                    color = if (state is UpdateUiState.Failed) colors.warning else colors.muted)
-            }
-            if (about.checking) {
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    ActivityProgress(Modifier.size(22.dp))
-                }
-            } else {
-                HeaderIcon(AppIcons.refresh, "Check for updates", Modifier, tint = colors.muted,
-                    enabled = canCheck, onClick = updates::checkManually)
-            }
-        }
-        when (state) {
-            is UpdateUiState.Available -> PrimaryButton(updates::update, Modifier.fillMaxWidth()) { Text("Download and install") }
-            is UpdateUiState.NeedsPermission -> PrimaryButton({ openIntent(updates.permissionSettingsIntent()) },
-                Modifier.fillMaxWidth()) { Text("Allow installs") }
-            is UpdateUiState.Downloading -> LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-            is UpdateUiState.Failed -> if (state.canRetry) {
-                PrimaryButton(updates::update, Modifier.fillMaxWidth()) { Text("Try again") }
-            }
-            else -> Unit
-        }
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text("Check for updates automatically", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            Switch(checked = about.automatic, onCheckedChange = updates::setAutomatic)
-        }
-    }
-}
 
 @Composable
 fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {

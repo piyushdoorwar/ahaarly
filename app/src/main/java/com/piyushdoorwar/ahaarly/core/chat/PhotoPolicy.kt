@@ -6,6 +6,8 @@ import kotlin.math.roundToInt
 object PhotoPolicy {
     const val MAX_ATTACHMENTS = 4
     const val KEEP_FOREVER = 0
+    const val DEFAULT_RETENTION_DAYS = 30
+    val retentionOptions = listOf(7, DEFAULT_RETENTION_DAYS, 90, KEEP_FOREVER)
 
     /** DC-11: preserve aspect ratio and never upscale. */
     fun dimensions(width: Int, height: Int): Pair<Int, Int> {

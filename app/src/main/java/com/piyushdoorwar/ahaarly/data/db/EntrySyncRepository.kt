@@ -145,7 +145,7 @@ class EntrySyncRepository(
             } else {
                 val ids = gateway.write(items)
                 val today = DayBoundary.dayOf(Instant.ofEpochMilli(now), zone)
-                val limit = gateway.historyLimit(settings.values.first().olderHistory, grants, today)
+                val limit = com.piyushdoorwar.ahaarly.core.lookup.Lookups.legacyHistoryLimit(grants, today)
                 val days = if (gateway.readPermission in grants) entries.map { LocalDate.parse(it.date) }
                     .distinct().filter { (limit == null || it >= limit) && canRead(it) } else emptyList()
                 val records = days.flatMap { day ->

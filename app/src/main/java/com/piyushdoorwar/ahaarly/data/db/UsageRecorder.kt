@@ -18,5 +18,6 @@ internal fun DayDao.recordUsage(purpose: String, route: Route, day: LocalDate? =
         stop_reason = reply.stopReason,
         request_id = reply.requestId,
         route = route.reason.key,
+        prompt_version = reply.promptVersion,
     ))
 }

@@ -157,7 +157,8 @@ class DayChatRepository(
         var stopSent = false
         var reply: ClaudeReply
         var outcome: TurnOutcome
-        fun answer(blocks: JsonArray, call: JsonObject, content: String, error: Boolean, text: String?) {
+        fun answer(reply: ClaudeReply, call: JsonObject, content: String, error: Boolean, text: String?) {
+            val blocks = reply.blocks
             val results = JsonArray(listOf(buildJsonObject {
                 put("type", "tool_result")
                 put("tool_use_id", requireNotNull(call.field("id")))
@@ -167,7 +168,8 @@ class DayChatRepository(
             extra += JsonObjectMessage(buildJsonObject { put("role", "assistant"); put("content", blocks) }.toString())
             extra += JsonObjectMessage(buildJsonObject { put("role", "user"); put("content", results) }.toString())
             hidden += ChatMessage(id = RecordIds.new(), date = day.toString(), role = "assistant", text = text,
-                api_content = blocks.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
+                api_content = blocks.toString(), created_at = System.currentTimeMillis(), chat_id = chat,
+                ai_model = reply.model, prompt_version = reply.promptVersion)
             hidden += ChatMessage(id = RecordIds.new(), date = day.toString(), role = "user", text = null,
                 api_content = results.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
         }
@@ -192,7 +194,7 @@ class DayChatRepository(
                 used++
                 val said = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "text" }.mapNotNull { it.field("text") }
                     .joinToString("\n\n").ifBlank { null }
-                answer(reply.blocks, lookup, result, error = false, text = said)
+                answer(reply, lookup, result, error = false, text = said)
                 continue
             }
             if (reply.stopReason !in setOf("end_turn", "tool_use")) {
@@ -211,7 +213,7 @@ class DayChatRepository(
             val allowed = SkillLimits.MAX_CORRECTIONS + if (route.reason == RouteReason.ESCALATION) 1 else 0
             stopSent = failures > allowed
             onStatus("Checking the details…")
-            answer(reply.blocks, call, SkillLimits.errorResult(outcome.errors, stop = stopSent), error = true, text = null)
+            answer(reply, call, SkillLimits.errorResult(outcome.errors, stop = stopSent), error = true, text = null)
         }
         val assistantId = outcome.assistantId
         val entries = outcome.entries
@@ -235,6 +237,8 @@ class DayChatRepository(
                     api_content = reply.blocks.toString(),
                     created_at = System.currentTimeMillis(),
                     chat_id = chat,
+                    ai_model = reply.model,
+                    prompt_version = reply.promptVersion,
                 ),
             )
             if (entries.isNotEmpty()) dao.insertEntries(entries)
@@ -380,7 +384,7 @@ class DayChatRepository(
             eaten_at_offset = if (keepTime) original.eaten_at_offset else row.eaten_at_offset,
             brand = row.brand ?: original.brand, product_size = row.product_size ?: original.product_size,
             note = row.note ?: original.note,
-            source = if (item.myFoodId == null) original.source else row.source,
+            source = original.sourceAfterClaudeEdit(row),
             my_food_id = row.my_food_id ?: original.my_food_id,
             edit_snapshot = Json.encodeToString(original),
         )
@@ -538,9 +542,12 @@ class DayChatRepository(
     /** CL-09a: if a photo is gone, earlier messages replay as text. The active turn is intact. */
     private fun replay(history: List<ChatMessage>, retention: Int): List<JsonObjectMessage> {
         val hasMissing = history.any { turn -> turn.imagePaths().any { !photos.file(it).isFile } }
+        val replayBlocks = Lookups.redactHealthResultsForReplay(
+            history.map { Json.decodeFromString<JsonArray>(it.api_content) },
+        )
         return history.mapIndexedNotNull { index, turn ->
             val files = turn.imagePaths().map(photos::file)
-            val blocks = Json.decodeFromString<JsonArray>(turn.api_content)
+            val blocks = replayBlocks[index]
             val content = when {
                 hasMissing && index < history.lastIndex -> {
                     val description = buildList {
