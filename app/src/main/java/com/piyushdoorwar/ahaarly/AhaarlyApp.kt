@@ -23,6 +23,11 @@ import com.piyushdoorwar.ahaarly.data.secure.ApiKeyStore
 import com.piyushdoorwar.ahaarly.data.secure.SessionStore
 import com.piyushdoorwar.ahaarly.data.telemetry.AppTelemetry
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class AhaarlyApp : Application() {
     val container by lazy { AppContainer(this) }
@@ -34,6 +39,8 @@ class AhaarlyApp : Application() {
 }
 
 class AppContainer(app: Application) {
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     val database = Room.databaseBuilder(app, AhaarlyDatabase::class.java, "ahaarly.db")
         .addMigrations(conversationMigration(app), backupRestoreMigration(app), drinkMigration(app),
             usageRouteMigration(app), replyFailureMigration(app), foodEditMigration(app)).build()
@@ -52,4 +59,14 @@ class AppContainer(app: Application) {
     val drinks = DrinkRepository(database, health, settings)
     val chat = DayChatRepository(database, photos, claude, health, telemetry)
     val sync = EntrySyncRepository(database.dayDao(), health, settings, drinks)
+
+    internal fun reportLocalCatalogMatch() {
+        background.launch {
+            try {
+                sessions.useSaved()?.let { authClient.recordLocalCatalogMatch(it) }
+            } catch (_: IOException) {
+                // A count is best effort. Offline lookups still work using My Foods.
+            }
+        }
+    }
 }

@@ -37,13 +37,11 @@ internal data class BarcodeMatch(
     val food: MyFood,
     val savedId: String? = null,
     val fromCatalog: Boolean = false,
-    val stale: Boolean = false,
+    val catalogVersion: Int? = null,
     val editManually: Boolean = false,
 )
 
-internal fun BarcodeMatch.catalogNote(): String? = if (!fromCatalog) null else {
-    "Source: Open Food Facts (ODbL)." + if (stale) " Showing cached catalog figures." else ""
-}
+internal fun BarcodeMatch.catalogNote(): String? = catalogVersion?.let { "Ahaarly catalog · Version $it" }
 
 @Composable
 internal fun BarcodeLookup(
@@ -82,6 +80,7 @@ internal fun BarcodeLookup(
                     app.container.telemetry.recordFeature(
                         "barcode_lookup", "barcode", detail = if (viaScan) "scan_hit" else "manual_hit",
                     )
+                    app.container.reportLocalCatalogMatch()
                     latestMatch(BarcodeMatch(saved.food, saved.id))
                     return@LaunchedEffect
                 }
@@ -97,7 +96,7 @@ internal fun BarcodeLookup(
                 app.container.telemetry.recordFeature(
                     "barcode_lookup", "barcode", detail = if (viaScan) "scan_hit" else "manual_hit",
                 )
-                latestMatch(BarcodeMatch(result.asFood(), recheck?.id, fromCatalog = true, stale = result.stale))
+                latestMatch(BarcodeMatch(result.asFood(), recheck?.id, fromCatalog = true, catalogVersion = result.version))
             } catch (e: BackendAuthClient.AuthHttpException) {
                 when {
                     e.statusCode == BackendAuthClient.UPDATE_REQUIRED -> {
@@ -113,7 +112,7 @@ internal fun BarcodeLookup(
                     else -> {
                         app.container.telemetry.recordFeature("barcode_lookup", "barcode", detail = "lookup_error")
                         app.container.telemetry.recordError("backend_error", "barcode", e, httpStatus = e.statusCode)
-                        error = "Barcode lookup is temporarily unavailable."
+                        error = "The Ahaarly catalog could not be reached."
                         unavailable = true
                     }
                 }
@@ -123,7 +122,7 @@ internal fun BarcodeLookup(
         } catch (e: Exception) {
             app.container.telemetry.recordFeature("barcode_lookup", "barcode", detail = "lookup_error")
             app.container.telemetry.recordError("backend_error", "barcode", e)
-            error = "Barcode lookup is temporarily unavailable."
+            error = "The Ahaarly catalog could not be reached."
             unavailable = true
         } finally {
             request = null
@@ -172,11 +171,11 @@ internal fun BarcodeLookup(
                     }
                     error?.let { Text(it) }
                     val updateBlocked = updateRequired != null
-                    if (missing && !updateBlocked) Text("This barcode isn't in the catalog yet.")
-                    if (recheck == null && (missing || updateBlocked) && code != null) {
-                        TextButton(onClick = { onCamera(code) }) { Text("Photograph label with AI") }
+                    if (missing && !updateBlocked) Text("Not in Ahaarly yet.")
+                    if (recheck == null && (missing || unavailable || updateBlocked) && code != null) {
+                        TextButton(onClick = { onCamera(code) }) { Text("Photograph the label") }
                     }
-                    if (code != null && (unavailable || (missing || updateBlocked) && recheck == null)) {
+                    if (code != null && (unavailable || missing || updateBlocked && recheck == null)) {
                         TextButton(onClick = {
                             val food = recheck?.food ?: MyFood(barcode = code)
                             latestMatch(BarcodeMatch(food, recheck?.id, editManually = true))

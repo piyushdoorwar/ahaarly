@@ -1,8 +1,10 @@
 # 27 Shared food catalog
 
-Status: Approved 2026-12-09, ready to build. "Label insight, later" stays an idea for a
-separate spec. Open points, outside the first build, are in
-[open-questions.md](open-questions.md) (SC-Q3 and SC-Q4).
+Status: Approved 2026-12-09. Operator catalog management, MCP, server draft intake
+and the reviewed barcode lookup are built. The Android capture and contribution work
+still includes cited web search, label reading and matching, product provenance,
+sharing and retry, barcode nudges, and seeding. "Label insight, later" stays an idea
+for a separate spec. See [open questions](open-questions.md) (SC-Q3 and SC-Q4).
 
 Ahaarly builds its own catalog of packaged products from what users scan in India. A
 product enters the catalog once: the first user who scans an unknown barcode reads its

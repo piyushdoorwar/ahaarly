@@ -782,7 +782,7 @@ const Ahaarly = (() => {
         s.drinks.every(d => d.synced) && t("All eligible drinks are already synced."), actionFooter("Sync", s.drinks.some(d => !d.synced) ? ["syncDrinks"] : null)]);
       case "barcode": {
         if (ui.busy?.operation === "barcode") return modal("Looking up barcode…", [node("status", { text: "Checking the catalog", busy: true }), cancel()]);
-        const missing = "This barcode isn't in the catalog yet.";
+        const missing = "Not in Ahaarly yet.";
         const blocked = requiresUpdate(s, ui);
         const manual = button("Enter manually", ["barcodeFallback", false], "text");
         const update = blocked && requiredUpdate("Update Ahaarly to use the online barcode catalog.");
@@ -795,10 +795,11 @@ const Ahaarly = (() => {
         return modal("Type or scan a barcode", [
           update,
           field("Barcode number", "code", draft.code ?? data.code ?? "", "numeric"),
-          data.missing ? [t(missing, "bodyMedium", "warning"), button("Photograph label with AI", ["barcodeFallback", true], "text"),
+          data.missing ? [t(missing, "bodyMedium", "warning"), button("Photograph the label", ["barcodeFallback", true], "text"),
             manual] : button("Scan barcode", open("scanner", data, true), "text"),
           data.problem && t(data.problem, "bodyMedium", "warning"),
-          !data.missing && (data.unavailable || blocked && D.canonicalBarcode(draft.code ?? data.code)) && manual,
+          !data.missing && (data.unavailable || blocked && D.canonicalBarcode(draft.code ?? data.code)) &&
+            [button("Photograph the label", ["barcodeFallback", true], "text"), manual],
           row("end", cancel(), !data.missing && button(blocked ? "Look up saved food" : data.problem ? "Try again" : "Look up", ["lookup"]))
         ]);
       }
@@ -809,7 +810,7 @@ const Ahaarly = (() => {
       ], "capture-sheet");
       case "packaged": {
         const f = data.food || product;
-        const source = data.saved ? "This barcode is already in My Foods." : f.catalog ? "Source: Open Food Facts (ODbL)." : "";
+        const source = data.saved ? "This barcode is already in My Foods." : f.catalog ? "Ahaarly catalog · Version 1" : "";
         return modal("Log packaged food", [
           t(f.name, "title"), source && t(source, "label", "muted"), t("Nutrition per " + portion(f)), t(macros(f), "label", "muted"),
           editAmount("Amount eaten (" + f.unit + ")", draft.amount ?? packagedAmount(f)),
@@ -829,7 +830,7 @@ const Ahaarly = (() => {
         ], "sheet");
         return modal(data.id ? "Edit saved food" : data.barcode && data.origin === "day" ? "Packaged food details" : "Save to My Foods", [
           f.code && t("Barcode " + f.code, "label", "muted"),
-          data.catalog && t("Source: Open Food Facts (ODbL).", "label", "muted"),
+          data.catalog && t("Ahaarly catalog · Version 1", "label", "muted"),
           data.origin !== "day" && foodChanges(s.foods, data.fromLog ? { ...f, id: undefined } : f),
           data.draft && ui.sourceFood && (logPortionComparison(ui.sourceFood, f) || node("logPortionComparison")),
           data.origin !== "day" && button("Scan barcode", open("scanner", { origin: "foods", savedId: data.id || f.id, recheck: Boolean(data.id || f.id) }), "text"),

@@ -21,7 +21,7 @@ fun canonicalBarcode(input: String): String? {
 internal data class BarcodeProduct(
     val barcode: String,
     val product: Facts,
-    val stale: Boolean,
+    val version: Int,
 ) {
     @Serializable
     data class Facts(
@@ -33,18 +33,10 @@ internal data class BarcodeProduct(
     )
 
     fun asFood(): MyFood {
-        val unit = when (product.basis) {
-            "100 g" -> "g"
-            "100 mL" -> "ml"
-            else -> null
+        val unit = product.basis?.takeIf { it == "g" || it == "ml" }
+        val nutrients = if (unit == null) emptyMap() else product.nutrients.orEmpty().filter { (key, value) ->
+            NutrientCatalog[key]?.let { value in 0.0..it.max } == true
         }
-        val values = product.nutrients.orEmpty()
-        val nutrients = buildMap {
-            if (unit != null) {
-                names.forEach { (upstream, internal) -> values[upstream]?.let { put(internal, it) } }
-                (values["sodium"]?.times(1000) ?: values["salt"]?.times(400))?.let { put("sodium", it) }
-            }
-        }.filter { (key, value) -> NutrientCatalog[key]?.let { value in 0.0..it.max } == true }
         return MyFood(
             name = product.name, brand = product.brand, size = product.quantity,
             portion = unit?.let { 100.0 }, unit = unit, nutrients = nutrients, barcode = barcode,
@@ -53,14 +45,8 @@ internal data class BarcodeProduct(
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
-        private val names = mapOf(
-            "energy-kcal" to "kcal", "proteins" to "protein_g", "carbohydrates" to "carbs_g",
-            "fat" to "fat_g", "fiber" to "fiber_g", "sugars" to "sugar",
-            "saturated-fat" to "saturated_fat", "trans-fat" to "trans_fat",
-        )
-
         fun decode(body: String, expectedCode: String): BarcodeProduct =
-            json.decodeFromString<BarcodeProduct>(body).also { require(it.barcode == expectedCode) }
+            json.decodeFromString<BarcodeProduct>(body).also { require(it.barcode == expectedCode && it.version > 0) }
     }
 }
 

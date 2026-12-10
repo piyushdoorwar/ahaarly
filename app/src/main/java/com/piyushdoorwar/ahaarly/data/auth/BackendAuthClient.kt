@@ -64,8 +64,12 @@ class BackendAuthClient(
     internal suspend fun lookupBarcode(code: String, sessionToken: String): BarcodeProduct =
         withContext(Dispatchers.IO) {
             require(canonicalBarcode(code) == code)
-            BarcodeProduct.decode(request("GET", "/api/v1/products/$code", sessionToken, null), code)
+            BarcodeProduct.decode(request("GET", "/api/v1/catalog/products/$code", sessionToken, null), code)
         }
+
+    internal suspend fun recordLocalCatalogMatch(sessionToken: String) = withContext(Dispatchers.IO) {
+        request("POST", "/api/v1/catalog/local-match", sessionToken, null)
+    }
 
     suspend fun logout(sessionToken: String) = withContext(Dispatchers.IO) {
         request(

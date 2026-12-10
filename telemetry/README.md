@@ -7,7 +7,7 @@ Implements [spec 21](../spec/21-observability.md) (`OB-01`, `OB-02`, `OB-07`, `O
   Workers Analytics Engine (`ahaarly_backend` and `ahaarly_android`) and scrubbed stack
   traces to Workers Logs.
 - `grafana/ahaarly-backend.json`: Grafana Cloud dashboard for Lightsail VM, `.NET 10`
-  runtime, PostgreSQL, HTTP status/latency, and barcode catalog cache vs upstream metrics.
+  runtime, PostgreSQL, HTTP status/latency, and barcode lookup results across My Foods and the Ahaarly catalog.
 - `grafana/ahaarly-android.json`: Grafana Cloud dashboard for anonymous active installs,
   crashes, non-fatal errors, feature adoption, and Health Connect data-kind operations.
 

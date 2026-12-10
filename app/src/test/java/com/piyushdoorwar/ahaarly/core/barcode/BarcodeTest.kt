@@ -18,27 +18,27 @@ class BarcodeTest {
         }
     }
 
-    @Test fun `BC-04 maps per-100 values including sodium and leaves omitted nutrients blank`() {
+    @Test fun `SC-14 reads catalog nutrient keys in their app units and leaves unlisted nutrients blank`() {
         val code = "01234567890128"
         val product = BarcodeProduct.decode(
-            """{"barcode":"$code","product":{"name":"Test oat drink","quantity":"0.25 L","basis":"100 mL","nutrients":{"energy-kcal":80,"proteins":3,"carbohydrates":10,"fat":0,"sodium":0.12,"salt":1.5,"unknown":40}},"stale":true}""",
+            """{"barcode":"$code","product":{"name":"Test oat drink","quantity":"0.25 L","basis":"ml","nutrients":{"kcal":80,"protein_g":3,"carbs_g":10,"fat_g":0,"sodium":120,"unknown":40}},"version":2}""",
             code,
         )
         val food = product.asFood()
-        assertTrue(product.stale)
+        assertEquals(2, product.version)
         assertEquals(code, food.barcode)
         assertEquals("ml", food.unit)
         assertEquals(250.0, food.defaultBarcodeAmount(), 0.0)
         assertEquals(mapOf("kcal" to 80.0, "protein_g" to 3.0, "carbs_g" to 10.0, "fat_g" to 0.0, "sodium" to 120.0), food.nutrients)
         assertThrows(IllegalArgumentException::class.java) {
-            BarcodeProduct.decode("""{"barcode":"$code","product":{},"stale":false}""", "00000096385074")
+            BarcodeProduct.decode("""{"barcode":"$code","product":{},"version":1}""", "00000096385074")
         }
     }
 
     @Test fun `BC-05 scales every value using the reference amount and blocks incomplete food`() {
-        val facts = BarcodeProduct.Facts(name = "Test crackers", quantity = "3 × 40 g", basis = "100 g",
-            nutrients = mapOf("energy-kcal" to 200.0, "salt" to 0.5, "fiber" to 3.0))
-        val product = BarcodeProduct("00000096385074", facts, false)
+        val facts = BarcodeProduct.Facts(name = "Test crackers", quantity = "3 × 40 g", basis = "g",
+            nutrients = mapOf("kcal" to 200.0, "sodium" to 200.0, "fiber_g" to 3.0))
+        val product = BarcodeProduct("00000096385074", facts, 1)
         val food = product.asFood()
         assertEquals(100.0, food.defaultBarcodeAmount(), 0.0)
         assertEquals(3, food.issues().size)

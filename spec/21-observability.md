@@ -38,19 +38,20 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
   - `ahaarly_backend`:
     - `index1`: event kind (`heartbeat` or `server_error`).
     - `blob1`: environment (`production`), `blob2`: backend version/tag, `blob3`: route
-      template or subsystem (`system`, `/api/v1/products/{barcode}`, `/api/v1/auth/google`,
-      `/api/v1/me`, `postgres`, `openfoodfacts`), `blob4`: status or outcome group,
-      `blob5`: exception type or error code (empty on normal heartbeats).
-    - `double1`..`double19` (on `heartbeat`): `double1` process CPU %, `double2` VM memory
+      template or subsystem (`system`, `/api/v1/catalog/products/{barcode}`, `/api/v1/auth/google`,
+      `/api/v1/me`, `postgres`), `blob4`: status or outcome group,
+      `blob5`: exception type, error code, or `catalog_v2` for shared-catalog heartbeats.
+    - `double1`..`double20` (on `heartbeat`): `double1` process CPU %, `double2` VM memory
       used %, `double3` `.NET` working set MB, `double4` `.NET` managed GC heap MB,
       `double5` `.NET` Gen 2 GC delta, `double6` `.NET` thread count, `double7` `.NET`
       thread-pool pending work items, `double8` VM disk used %, `double9` PostgreSQL
       readiness (`1` or `0`), `double10` PostgreSQL ping latency ms, `double11` PostgreSQL
       active connections, `double12` PostgreSQL database size MB, `double13` interval HTTP
       request count, `double14` interval HTTP `5xx` count, `double15` interval HTTP `429`
-      count, `double16` interval HTTP p95 latency ms, `double17` interval catalog cache
-      hits, `double18` interval Open Food Facts upstream fetches, `double19` interval
-      upstream failures / stale fallbacks.
+      count and `double16` interval HTTP p95 latency ms. On `catalog_v2` heartbeats,
+      `double17` is Ahaarly catalog hits, `double18` misses, `double19` unavailable
+      lookups, and `double20` My Foods matches. Grafana uses this marker for the barcode
+      panel so earlier heartbeat rows retain their original meaning.
   - `ahaarly_android`:
     - `index1`: anonymous `installId` (UUIDv4, unlinked from Google/Ahaarly user accounts).
     - `blob1`: category (`lifecycle`, `feature`, `health_connect`, `error`, `crash`),
@@ -185,7 +186,7 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
   - `ahaarly-backend.json`: VM CPU, RAM, and disk usage; `.NET` working set, managed GC
     heap, Gen 2 GC rate, active threads, and thread-pool queue depth; PostgreSQL readiness,
     ping latency, active connections, and database size; API request volume, `429`/`5xx`
-    rates, p95 latency, and catalog cache hit ratio vs Open Food Facts fetches/errors.
+    rates, p95 latency, and barcode results by My Foods, Ahaarly catalog, miss, or unavailable.
   - `ahaarly-android.json`: distinct active installs over the last 24 hours and 30 days,
     the share of active installs without an uncaught crash in the dashboard time range
     (no rate when there are zero active installs), crash and non-fatal error breakdowns by app version,
@@ -236,7 +237,7 @@ Android telemetry, and an update to the privacy text (OB-09) before it ships.
   install's first open (`0`, `1`, `2-6`, `7-13`, `14-29`, `30+`), computed on the device.
   Grafana shows day-1, day-7, and day-30 return rates by install week.
 - OB-L5 **Barcode misses and sources.** The server counts lookups per barcode and outcome
-  (hit by source, miss, upstream error) in an aggregate table with no user reference, and
+  (My Foods, Ahaarly catalog, miss, unavailable) in aggregate counters with no user reference, and
   the heartbeat reports totals. An operator view lists the most-requested missing barcodes
   to guide catalog sourcing (spec 18, catalog sourcing).
 - OB-L6 **Alerts.** Grafana alert rules, delivered to the operator's email: crash-free

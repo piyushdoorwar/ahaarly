@@ -133,7 +133,7 @@ describe("Cloudflare telemetry Worker", () => {
     assert.equal(rateLimited.status, 429);
   });
 
-  it("OB-01 and OB-02 verify backend bearer credential and write fixed 19-double heartbeat columns", async () => {
+  it("OB-01 and OB-02 verify backend bearer credential and write fixed catalog heartbeat columns", async () => {
     const ctx = createTestEnv();
     const unauth = await worker.fetch(
       jsonRequest("/telemetry/v1/backend", { kind: "heartbeat" }),
@@ -178,8 +178,9 @@ describe("Cloudflare telemetry Worker", () => {
             http429: 2,
             httpP95Ms: 19.4,
             catalogHits: 12,
-            catalogUpstreamFetches: 2,
-            catalogUpstreamFailures: 0,
+            catalogMisses: 2,
+            catalogUnavailable: 0,
+            localFoodHits: 6,
           },
         },
         { Authorization: `Bearer ${ctx.env.TELEMETRY_BACKEND_SECRET}` },
@@ -191,8 +192,8 @@ describe("Cloudflare telemetry Worker", () => {
     assert.equal(ctx.backendPoints.length, 1);
     assert.deepEqual(ctx.backendPoints[0], {
       indexes: ["heartbeat"],
-      blobs: ["production", "0.3.3", "system", "ok", ""],
-      doubles: [4.5, 42.1, 96.4, 31.2, 1, 14, 0, 28.0, 1, 1.8, 3, 18.5, 24, 0, 2, 19.4, 12, 2, 0],
+      blobs: ["production", "0.3.3", "system", "ok", "catalog_v2"],
+      doubles: [4.5, 42.1, 96.4, 31.2, 1, 14, 0, 28.0, 1, 1.8, 3, 18.5, 24, 0, 2, 19.4, 12, 2, 0, 6],
     });
   });
 

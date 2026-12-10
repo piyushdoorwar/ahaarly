@@ -244,7 +244,7 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Barcode Catalog: Cache Hits vs Open Food Facts Upstream",
+      "title": "Barcode lookup results",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "fieldConfig": {
@@ -258,7 +258,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double17) AS cache_hits, SUM(_sample_interval * double18) AS upstream_fetches, SUM(_sample_interval * double19) AS upstream_failures_or_stale FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter GROUP BY t ORDER BY t"
+          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double17) AS catalog_hits, SUM(_sample_interval * double18) AS misses, SUM(_sample_interval * double19) AS unavailable, SUM(_sample_interval * double20) AS my_foods FROM ahaarly_backend WHERE index1 = 'heartbeat' AND blob5 = 'catalog_v2' AND $timeFilter GROUP BY t ORDER BY t"
         }
       ]
     },

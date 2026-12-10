@@ -977,7 +977,7 @@ function lookup(input, data) {
   const lookupModal = ui.modal;
   simulate("barcode", online => {
     if (ui.modal !== lookupModal) return;
-    if (!online) open("barcode", { ...data, code: input, problem: "Barcode lookup is temporarily unavailable.", unavailable: true }, true);
+    if (!online) open("barcode", { ...data, code: input, problem: "The Ahaarly catalog could not be reached.", unavailable: true }, true);
     else if (code === canonicalBarcode(V.product.code)) {
       const linkedCode = data.linked && saved?.id === data.savedId ? saved.code : code;
       const food = { ...V.product, code: linkedCode, id: data.savedId, catalog: true };
