@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- UP-05, UP-09: only the independently distributed APK installs updates. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <application>
+        <receiver android:name=".data.update.InstallResultReceiver" android:exported="false" />
+    </application>
+</manifest>

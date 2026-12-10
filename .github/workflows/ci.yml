@@ -45,13 +45,17 @@ jobs:
       - uses: gradle/actions/wrapper-validation@v6
       - uses: gradle/actions/setup-gradle@v6
       - name: Build and run Android unit tests
-        run: ./gradlew --no-daemon --console=plain --max-workers=2 assembleDebug testDebugUnitTest
+        run: ./gradlew --no-daemon --console=plain --max-workers=2 assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest
+      - name: Check distribution manifests and identity
+        run: python3 scripts/test_distribution_manifests.py
       - name: Run Android lint
-        run: ./gradlew --no-daemon --console=plain --max-workers=1 lintDebug
+        run: ./gradlew --no-daemon --console=plain --max-workers=1 lintSiteDebug lintPlayDebug
       - uses: actions/upload-artifact@v7
         with:
           name: ahaarly-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/site/debug/app-site-debug.apk
+            app/build/outputs/apk/play/debug/app-play-debug.apk
           if-no-files-found: error
           retention-days: 14
   verify:
