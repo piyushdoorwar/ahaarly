@@ -185,7 +185,15 @@ Status: Built 2026-12-10 (PB-13..PB-16, server and Android record IDs).
   cap of HA-14. Limits live in configuration, not code. Above a limit the API returns
   `429` with a `Retry-After` header and a reason (`rate_limited` or `daily_ai_cap`); the
   app shows a plain message saying when to try again, and keeps the draft (DC-17). The
-  starting values are tuned by PB-11. *(test)*
+  starting values are tuned by PB-11. The general fixed-window bucket is shared by
+  all valid app sessions for the same account, independent of IP and endpoint;
+  anonymous, invalid, revoked and disabled sessions do not consume it. It replaces
+  the old lookup-only IP bucket; sign-in keeps its separate per-IP limit. Reject
+  before endpoint execution and before activity writes. Return a positive delta
+  in seconds in Retry-After. Buckets are in memory on the single API instance and
+  reset on restart; revisit distributed enforcement if scaled horizontally.
+  The existing catalog daily quota is separate. AI proxy limits and its daily cap
+  take effect when spec 24 is implemented. *(test)*
 - PB-11 Before the production release (M11), load-test the API on the production VM
   size: the AI proxy with streamed responses from a stub that delays like Anthropic (many
   open streams, little CPU), catalog lookups, and sign-ins. Record the number of
