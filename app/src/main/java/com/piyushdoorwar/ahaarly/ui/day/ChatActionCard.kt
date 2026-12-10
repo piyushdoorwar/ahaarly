@@ -48,6 +48,8 @@ internal fun ChatActionCard(
     followUpsEnabled: Boolean = !busy,
     onLogPortion: (String) -> Unit = {},
     onEditFood: (com.piyushdoorwar.ahaarly.core.model.FoodReference) -> Unit = {},
+    onChangeEntry: (com.piyushdoorwar.ahaarly.core.chat.EntryTarget) -> Unit = {},
+    onRepeatEntry: (String) -> Unit = {},
     onOpenScreen: (ActionDetails) -> Unit = {},
 ) {
     val details = remember(row.payload) { Json.decodeFromString<ActionDetails>(row.payload) }
@@ -128,7 +130,13 @@ internal fun ChatActionCard(
         if (savesFood || row.type == "delete_entry") {
             details.targets.forEach { OutcomeItem(it.item ?: it.label) }
         }
-        details.text?.let { Text(it, color = colors.body) }
+        if (row.type == "show_log" && details.targets.isNotEmpty()) {
+            details.targets.forEach { target ->
+                OutcomeItem(target.label)
+                ReceiptFollowUps(followUpsEnabled, { onChangeEntry(target) }, { onRepeatEntry(target.id) })
+            }
+            details.logTotal?.let { Text(it, color = colors.body) }
+        } else details.text?.let { Text(it, color = colors.body) }
         if (row.state == "dismissed") Text("Dismissed", color = colors.muted)
     }
     issue?.let { ActivityStatusLine(it, ActivityStatus.FAILED, Modifier.padding(start = 32.dp)) }

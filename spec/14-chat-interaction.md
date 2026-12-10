@@ -333,7 +333,12 @@ labels and what they do are fixed app strings, never written by Claude.
 - FU-04 **Log again** makes a new proposal card from the saved values with no Claude
   call, dated now on the open chat's food day, marked **Copied from Tue 8 Dec**. It goes
   through the usual review (CF-11) and its CL-08 result is sent with my next message like
-  any other card. *(test)*
+  any other card. Copy the current logged rows by ID, including their linked fluid,
+  into fresh proposal IDs; never copy sync IDs or edit targets. If an original is no
+  longer logged, ask the user to choose again. For an older open food day use the
+  current local clock time on that food day, respecting the 04:00 boundary. Change
+  prefixes include the selected entry reference as visible draft context so older
+  cards do not accidentally target the latest unrelated entry. *(test)*
 - FU-05 **Log a portion** puts "1 <portion> <name>" in the composer for me to adjust and
   send; with that text, a key is not needed (QE-01). **Edit** opens the My Food editor
   (spec 13). **Save to My Foods** is the existing suggestion (spec 13, MF-12).

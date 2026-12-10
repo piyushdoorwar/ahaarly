@@ -150,6 +150,39 @@ class DayChatRepository(
         }
     }
 
+    /** FU-04: reread current records and create a complete local review turn atomically. */
+    internal suspend fun logAgain(chat: String, daily: LocalDate?, foodIds: List<String>, drinkIds: List<String>,
+        now: ZonedDateTime): Boolean = db.withTransaction {
+        if (foodIds.isEmpty() && drinkIds.isEmpty()) return@withTransaction false
+        val sourceFoods = foodIds.distinct().map { dao.entry(it)?.takeIf(FoodEntry::isLogged) ?: return@withTransaction false }
+        val standalone = drinkIds.distinct().map {
+            db.drinkDao().entry(it)?.takeIf { row -> row.isLoggedDrink() && row.foodEntryId == null } ?: return@withTransaction false
+        }
+        val linked = sourceFoods.mapNotNull { db.drinkDao().linked(it.id)?.takeIf(DrinkEntry::isLoggedDrink) }
+        val sourceDrinks = (standalone + linked).distinctBy(DrinkEntry::id)
+        val day = daily ?: DayBoundary.dayOf(now.toInstant(), now.zone)
+        if (day > DayBoundary.dayOf(now.toInstant(), now.zone)) return@withTransaction false
+        val at = now.toInstant().toEpochMilli()
+        val assistant = RecordIds.new()
+        val copied = copyForReview(sourceFoods, sourceDrinks, assistant, day, now)
+        val label = copiedFromLabel(sourceFoods.map { it.date } + sourceDrinks.map { it.date })
+        val history = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
+        val previous = history.lastOrNull()
+        val request = "Log again: " + (sourceFoods.map { it.name } + standalone.map { it.label }).joinToString(", ")
+        val userBlocks = JsonArray(resultsFor(previous) + resolvedProposalContext(history, previous?.id) +
+            RequestPlan.userText(day, now, request))
+        dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
+        dao.insert(ChatMessage(RecordIds.new(), day.toString(), "user", request,
+            api_content = userBlocks.toString(), created_at = at, chat_id = chat))
+        dao.insert(ChatMessage(assistant, day.toString(), "assistant", label,
+            api_content = copyProposalBlocks(assistant, label, copied).toString(), created_at = at + 1, chat_id = chat))
+        if (copied.foods.isNotEmpty()) dao.insertEntries(copied.foods)
+        if (copied.drinks.isNotEmpty()) db.drinkDao().restore(copied.drinks)
+        dao.titleConversation(chat, sourceFoods.firstOrNull()?.name ?: standalone.first().label)
+        dao.touchConversation(chat, at + 1)
+        true
+    }
+
     suspend fun startTurn(
         chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime, choice: List<String>? = null,
     ): String {

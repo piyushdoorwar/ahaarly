@@ -45,7 +45,11 @@ class ChatActions(private val dao: DayDao) {
         val details = if (dateInvalid) null else when (request.type) {
             "show_log", "copy_log" -> {
                 val entries = dao.entries(date.toString()).filter(FoodEntry::isLogged)
-                ActionDetails("Food log · $date", summarizeLog(entries), date.toString(), explicitCopy = explicitCopy)
+                ActionDetails("Food log · $date", summarizeLog(entries), date.toString(),
+                    targets = if (request.type == "show_log") entries.map {
+                        EntryTarget(it.id, it.summary(), item = it.foodItem().recordName)
+                    } else emptyList(), explicitCopy = explicitCopy,
+                    logTotal = if (request.type == "show_log" && entries.isNotEmpty()) summarizeLog(entries).substringAfterLast("\n\n") else null)
             }
             "copy_message" -> {
                 val earlier = history.dropLast(1)

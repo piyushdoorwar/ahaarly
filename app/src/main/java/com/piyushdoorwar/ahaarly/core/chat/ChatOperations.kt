@@ -33,6 +33,7 @@ data class ActionDetails(
     /** SK-21: the screen an `open_screen` action opens. */
     val screen: String? = null,
     val savedFood: MyFood? = null,
+    val logTotal: String? = null,
 )
 
 object ChatPayload {

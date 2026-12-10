@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Card follow-ups (FU-01..05)
+
+- Local Log again re-reads logged entries by ID, includes linked hydration,
+  allocates fresh identities and persists a complete local proposal turn atomically.
+  Preserve review, prior tool results and subsequent CL-08 replay; no AI or usage call.
+- Day log snapshots contain entry references and readable rows. Older cards without
+  references keep their original summary. Change prefills editable text and selected
+  IDs; it never sends. Save to My Foods uses the existing editor, not a direct write.
+- Keep historical receipt dates, use current local time on selected food day for copies,
+  and disable chips while busy or in review. Local copy marker excludes reporting when
+  merged with RP-01. Why: avoid accidental edits, duplicate sync IDs and phantom logs.
+
 ## 2026-12-10 Saved food information cards (SK-60..64)
 
 - Reuse request_app_action query and validate exact full/short ref or normalized name/alias;
