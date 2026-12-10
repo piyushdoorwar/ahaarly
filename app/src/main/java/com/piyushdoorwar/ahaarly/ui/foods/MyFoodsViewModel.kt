@@ -69,6 +69,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -126,6 +127,60 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val dao = container.database.dayDao()
     private val repository = MyFoodRepository(container.database)
     val foods = repository.foods
+    val barcodeNudgeDismissals = container.settings.values.map { it.dismissedBarcodeNudges }
+    internal fun dismissBarcodeNudge(key: String) {
+        viewModelScope.launch { try { container.settings.dismissBarcodeNudge(key) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { showError("Couldn't remember this choice. Try again.") } }
+    }
+
+    internal fun attachSavedBarcode(ref: FoodReference, code: String, done: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try { done(repository.attachBarcode(ref, code)) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { done(false) }
+        }
+    }
+
+    internal fun attachDraftBarcode(expected: MyFood, code: String, done: (Boolean) -> Unit) {
+        val snapshot = _session.value
+        if (snapshot.action.busy || snapshot.food != expected || !snapshot.hasProposal) return done(false)
+        viewModelScope.launch {
+            try {
+                val existing = repository.findByBarcode(code)
+                if (com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode(code) != code ||
+                    existing != null && existing.id != snapshot.foodId || _session.value.id != snapshot.id ||
+                    _session.value.food != expected || _session.value.action.busy) return@launch done(false)
+                update { state -> state.copy(food = state.food.copy(barcode = code), catalogBarcode = code) }
+                done(true)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { done(false) }
+        }
+    }
+
+    /** Day Chat barcode association is a separate review, not a log edit or automatic AI send. */
+    internal fun startBarcodeFromEntry(entryId: String, code: String, onReady: () -> Unit, onError: () -> Unit) {
+        if (preparingEntry) return onError()
+        preparingEntry = true
+        viewModelScope.launch {
+            try {
+                val entry = dao.entry(entryId)?.takeIf { it.isLogged() || it.status == "proposed" } ?: return@launch onError()
+                if (entry.status == "proposed" && (entry.proposal_message_id?.let { dao.message(it)?.proposal_resolution } != null ||
+                    entry.editOriginal()?.let { !it.matchesEditTarget(dao.entry(it.id)) } == true)) return@launch onError()
+                if (com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode(code) != code || repository.findByBarcode(code) != null)
+                    return@launch onError()
+                val previous = withContext(sessionWrites) { sessionStore.load() }
+                if (previous != null || _session.value.turns.isNotEmpty() || _session.value.hasProposal) return@launch onError()
+                val food = entry.asMyFood().copy(barcode = code, source = MyFoodSource.AI_ESTIMATE)
+                val session = FoodSession(food = food, hasProposal = true, catalogBarcode = code)
+                _session.value = session
+                persist(session)
+                onReady()
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { onError() }
+            finally { preparingEntry = false }
+        }
+    }
     private val _session = MutableStateFlow(FoodSession())
     val session = _session.asStateFlow()
     private var job: Job? = null
@@ -655,7 +710,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     state.copy(
                         food = reviewed ?: state.food,
                         hasProposal = state.hasProposal || proposed != null,
-                        catalogLabelReady = state.catalogLabelReady || proposed != null && state.catalogLabelPhoto != null,
+                        catalogLabelPhoto = state.catalogLabelPhoto ?: turn.photos.singleOrNull()?.name
+                            ?.takeIf { reviewed?.source == MyFoodSource.LABEL_PHOTO && proposed != null && state.catalogBarcode == null },
+                        catalogLabelReady = state.catalogLabelReady || proposed != null && (state.catalogLabelPhoto != null ||
+                            reviewed?.source == MyFoodSource.LABEL_PHOTO && turn.photos.size == 1 && state.catalogBarcode == null),
                         rejectedScaledDraft = if (proposed == null) state.rejectedScaledDraft else null,
                         turns = state.turns.filterNot { it.id == turn.id } +
                             turn.copy(unanswered = false, replyFailure = null, failureDetail = null, stoppedText = null) +
@@ -724,7 +782,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         if (after.turns != before.turns || after.draft != before.draft || after.food != before.food ||
             after.hasProposal != before.hasProposal || after.id != before.id ||
             after.rejectedScaledDraft != before.rejectedScaledDraft || after.catalogLabelPhoto != before.catalogLabelPhoto ||
-            after.catalogLabelReady != before.catalogLabelReady) persist(after)
+            after.catalogLabelReady != before.catalogLabelReady || after.catalogBarcode != before.catalogBarcode) persist(after)
     }
 }
 
