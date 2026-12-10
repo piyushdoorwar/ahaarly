@@ -77,12 +77,13 @@ before it is built in Compose.
   (PR-02 to PR-04) stay; their look changes:
   - **Top.** The Ahaarly mark in a 36dp tile and "Ahaarly" in `titleMedium` `ink` form
     a plain heading without an enclosing border or action.
-  - **New chat** is a full-width primary button under the top block.
-  - **Search chats** is the inline search field (MN-02), directly between **New chat**
-    and **Dashboard**. The icon and placeholder are inside the field.
   - **Dashboard** is a navigation row: 48dp high, 12dp radius, the icon and
     `bodyLarge` label in `ink`. Pressed, the row takes a `primaryTint` fill with
     `accent` text and icon.
+  - **Search chats** is the inline search field (MN-02) below Dashboard, with its icon
+    and placeholder inside the field.
+  - **New chat** is a full-width primary button below Search chats and above the
+    conversation list.
   - **Chats.** A small `labelMedium` `muted` section label "Chats" above the conversation
     list. The open chat's row is filled `primary` with `onPrimary` medium text and its
     calendar or chat icon in `primaryTint`; other rows look like the navigation rows.

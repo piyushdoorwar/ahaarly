@@ -21,8 +21,8 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
   the day as a fixed label under the title ("Today", "Yesterday" or `Sat, 5 Dec`).
   To see another day, I open that day's chat. Back returns to the same chat, scroll
   position and draft. *(test: no date control is shown)*
-- FL-03 The chat menu no longer has a **Food log** item. The menu reads **New chat**,
-  **Search chats**, **Dashboard**, then the conversations.
+- FL-03 The chat menu no longer has a **Food log** item. The menu reads **Dashboard**,
+  **Search chats**, **New chat**, then the conversations.
 - FL-04 Other ways in stay: the dashboard's **Open food log** (DH-03) and `open_screen`
   `food_log` from chat (SK-21). Each opens the log fixed to the day it names, with the
   same fixed label and no date control (FL-02).

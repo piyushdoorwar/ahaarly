@@ -8,7 +8,7 @@ against my own targets today and how those same measures changed over the past s
 
 ## Screens and navigation
 
-- DH-01 Add **Dashboard** as a top-level item below **Search chats** in the left chat
+- DH-01 Add **Dashboard** as the first action below the brand heading in the left chat
   menu (the Food log moved to the chat header, FL-03).
   Opening it closes the menu. Back returns to the same conversation and draft. The dashboard
   opens on **Today** and follows the current food day even when opened from an older chat.

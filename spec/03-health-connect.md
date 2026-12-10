@@ -20,9 +20,11 @@ Status: Built (except a unit test for HC-20, whose selection is a Room query; it
 - HC-04 On launch the app checks `HealthConnectClient.getSdkStatus`; if unavailable it shows
   a plain message and disables sync (logging still works).
 - HC-18 When Health Connect is available, Settings > Health Connect has a **Manage in
-  Health Connect** row. It opens Health Connect's data and access screen for Ahaarly
+  Health Connect** row. It opens Health Connect's full-page data and access screen for Ahaarly
   (`HealthConnectClient.getHealthConnectManageDataIntent`), where I can review data and
-  revoke permissions. The row is shown whether or not permissions are granted.
+  revoke permissions. Changes take effect immediately, and Back returns to Ahaarly's
+  Health Connect page. The row is shown whether or not permissions are granted.
+  The browser preview simulates this destination as a separate page with the same Back flow.
 
 ## Writing
 

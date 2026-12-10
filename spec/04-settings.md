@@ -107,7 +107,8 @@ without it; only the features that call Claude ask for a key.
 
 ## Photos
 
-- ST-10 Photo retention: 7 days, 30 days (default), 90 days, or Keep forever (DC-14).
+- ST-10 **Keep photos** uses the shared form dropdown (PR-10). The choices are 7 days,
+  30 days (default), 90 days, and Keep forever (DC-14). Selecting a value saves it immediately.
 - ST-20 **Glass size** for quick entries (QE-01): 200, 250 (default) or 300 mL, or a custom
   value within DH-10's limits.
 

@@ -52,7 +52,7 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
 ## Chat menu, history, and search
 
 - Center the Ahaarly wordmark in the chat header, with a three-dot menu on the left.
-  The menu opens **New chat**, **Search chats**, **Dashboard**, and the list of all
+  The menu shows **Dashboard**, **Search chats**, **New chat**, then the list of all
   conversations, starting with the most recently used. Selecting a chat opens it and
   lets me continue it. The **Food log** opens from the chat header on the open chat's
   day ([26 Food log](26-food-log.md), FL-01 to FL-03). The menu's footer holds my profile and the Settings icon

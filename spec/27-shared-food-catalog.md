@@ -186,8 +186,10 @@ its own barcode, so variants count separately. Measure the AI cost on the first 
 going further.
 
 - SC-17 **Seeding mode.** Accounts whose email is in `Admin:AllowedEmails` or
-  `Catalog:SeederEmails` (configured on the VM, never in the repo) see **Add products**
-  in My Foods. It loops: scan the barcode, photograph the back (and the front if asked,
+  `Catalog:SeederEmails` (configured on the VM, never in the repo) get **Look up barcode**
+  and **Add to catalog** under the My Foods **Barcode** icon. With an unfinished food draft,
+  **Add to catalog** is disabled. Other accounts open lookup directly from **Barcode**.
+  Seeding loops: scan the barcode, photograph the back (and the front if asked,
   SC-06), check the values, next. It skips the portion sheet and logging, and does not
   save to My Foods. Barcodes already approved in the catalog are reported and skipped.
   The signed-in capabilities endpoint reports seeder access. Seed submission uses

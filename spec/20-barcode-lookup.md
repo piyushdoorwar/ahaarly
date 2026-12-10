@@ -17,7 +17,9 @@ CF-11).
 
 - BC-01 **My Foods** ([spec 13](13-my-foods.md)) adds a **Barcode** icon button beside
   **Add food** in its top bar, and a **Scan barcode** action inside the manual food
-  editor. The food-logging composer ([spec 05](05-day-chat.md), DC-08) adds **Scan
+  editor. The header icon opens barcode lookup directly for ordinary accounts. Accounts
+  with catalog seeding access choose a mode under the same icon (SC-17).
+  The food-logging composer ([spec 05](05-day-chat.md), DC-08) adds **Scan
   barcode** to its existing `+` attachment menu alongside **Take photo** and **Choose
   photo**, keeping the single-row composer layout unchanged.
 - BC-02 Selecting a barcode action opens a partial-height scanner sheet over the current
