@@ -89,7 +89,9 @@ data class ChatAction(
     val replyText: String = "",
     val status: String? = null,
     val turnId: String? = null,
-)
+) {
+    val canStopReply: Boolean get() = busy && sending && turnId != null
+}
 
 interface DraftActions {
     fun type(text: String)

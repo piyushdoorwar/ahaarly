@@ -332,7 +332,7 @@ fun FoodEditorChatScreen(
                     if (turn.unanswered && session.action.turnId != turn.id) {
                         FailedReply(turn.replyFailure, !session.action.busy && !saving, openAiSetup,
                             onRetry = { vm.retryReply(turn.id) }, onDiscard = { vm.discardReply(turn.id) },
-                            detail = turn.failureDetail)
+                            detail = turn.failureDetail, stoppedText = turn.stoppedText)
                     }
                 }
             }
@@ -361,7 +361,7 @@ fun FoodEditorChatScreen(
         ChatComposer(session.draft, !session.action.busy && !saving, vm, session.id,
             Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 16.dp, vertical = 8.dp),
             requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest,
-            focusRequester = composerFocus)
+            focusRequester = composerFocus, canStopReply = session.action.canStopReply && !saving)
     }
     viewing?.let { (files, start) -> PhotoViewer(files, start) { viewing = null } }
     if (review && sharing == null) MyFoodEditor(reviewedFood ?: session.food, onDismiss = {

@@ -50,6 +50,8 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import com.piyushdoorwar.ahaarly.data.db.STOPPED_REPLY
+import com.piyushdoorwar.ahaarly.data.db.stoppedText
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -333,7 +335,7 @@ fun DayScreen(
                     val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
                     val messageActions = content.actions.filter { it.message_id == message.id }
                     val receipts = messageActions.filter {
-                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS) &&
+                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY) &&
                             !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
                     }
                     val outcomes = loggedOutcomes(saved, edits, savedDrinks, receiptDrinks)
@@ -358,7 +360,8 @@ fun DayScreen(
                         if (message.awaiting_reply && action.turnId != message.id) {
                             FailedReply(message.reply_failure, !action.busy, openAiSetup,
                                 onRetry = { vm.retryReply(message.id) }, onDiscard = { vm.discardReply(message.id) },
-                                detail = failureDetails[message.id])
+                                detail = failureDetails[message.id],
+                                stoppedText = messageActions.firstNotNullOfOrNull { it.stoppedText() })
                         }
                         val proposalSummary = proposal.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.summary() }
                         if (proposal.isNotEmpty() || proposedDrinks.isNotEmpty()) {
@@ -411,7 +414,7 @@ fun DayScreen(
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
-                focusRequester = composerFocus,
+                focusRequester = composerFocus, canStopReply = action.canStopReply,
             )
             if (messages.isEmpty()) Row(
                 Modifier.widthIn(max = ScreenContentWidth).padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
@@ -678,10 +681,13 @@ internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit) {
 @Composable
 internal fun FailedReply(
     reason: String?, enabled: Boolean, openAiSetup: () -> Unit, onRetry: () -> Unit, onDiscard: () -> Unit,
-    detail: String? = null,
+    detail: String? = null, stoppedText: String? = null,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        ActivityStatusLine(ReplyFailure.message(reason), ActivityStatus.FAILED,
+        if (reason == ReplyFailure.STOPPED) {
+            Text("Stopped", style = MaterialTheme.typography.labelMedium, color = LocalAhaarlyColors.current.muted)
+            stoppedText?.takeIf(String::isNotBlank)?.let { Text(it, color = LocalAhaarlyColors.current.muted) }
+        } else ActivityStatusLine(ReplyFailure.message(reason), ActivityStatus.FAILED,
             style = MaterialTheme.typography.bodyMedium)
         // CL-12: shown until the app restarts, never stored.
         detail?.let { Text(it, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodySmall) }

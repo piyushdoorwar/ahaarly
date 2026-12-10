@@ -19,6 +19,7 @@ data class SavedFoodTurn(
     val id: String? = null,
     val unanswered: Boolean = false,
     val replyFailure: String? = null,
+    val stoppedText: String? = null,
 )
 
 /** Spec 13 (MF-Q11): an unfinished My Foods session, kept until Save or Discard. */

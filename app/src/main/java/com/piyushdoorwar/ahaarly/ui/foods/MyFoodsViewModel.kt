@@ -59,6 +59,9 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import com.piyushdoorwar.ahaarly.core.chat.UserStoppedReply
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -84,6 +87,7 @@ data class FoodTurn(
     val replyFailure: String? = null,
     /** CL-12: diagnosable detail, in memory only (not in [SavedFoodTurn]). */
     val failureDetail: String? = null,
+    val stoppedText: String? = null,
 )
 
 data class FoodSession(
@@ -162,7 +166,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
                     turn.photos.map(photos::draftPhoto).filter(File::isFile), turn.hidden,
-                    turn.id ?: RecordIds.new(), turn.unanswered, turn.replyFailure)
+                    turn.id ?: RecordIds.new(), turn.unanswered, turn.replyFailure, stoppedText = turn.stoppedText)
             },
         )
         _pending.value = null
@@ -181,7 +185,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             draftPhotos = session.draft.photos.map(File::getName),
             turns = session.turns.map {
                 SavedFoodTurn(it.sentAt, it.user, it.text, it.blocks.toString(), it.photos.map(File::getName), it.hidden,
-                    it.id, it.unanswered, it.replyFailure)
+                    it.id, it.unanswered, it.replyFailure, it.stoppedText)
             },
             food = session.food, hasProposal = session.hasProposal,
             loggedSeed = session.loggedSeed, rejectedScaledDraft = session.rejectedScaledDraft,
@@ -442,6 +446,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
+    override fun stopReply() {
+        val current = _session.value.action
+        if (current.canStopReply) job?.cancel(UserStoppedReply(current.replyText))
+    }
+
     override fun send() = sendTurn(null)
 
     fun retryReply(id: String) = sendTurn(id)
@@ -598,6 +607,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     continue
                 }
                 val proposed = parsed.getOrThrow()
+                currentCoroutineContext().ensureActive()
                 update { state ->
                     val reviewed = proposed?.let { candidate ->
                         val source = when {
@@ -616,7 +626,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         catalogLabelReady = state.catalogLabelReady || proposed != null && state.catalogLabelPhoto != null,
                         rejectedScaledDraft = if (proposed == null) state.rejectedScaledDraft else null,
                         turns = state.turns.filterNot { it.id == turn.id } +
-                            turn.copy(unanswered = false, replyFailure = null, failureDetail = null) +
+                            turn.copy(unanswered = false, replyFailure = null, failureDetail = null, stoppedText = null) +
                             requested.drop(completed.size + 1) + FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
                         action = ChatAction(),
                     )
@@ -647,11 +657,19 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private fun work(sending: Boolean = false, block: suspend () -> Unit) {
         if (_session.value.action.busy) return
         val id = _session.value.id
+        val previousRejectedDraft = _session.value.rejectedScaledDraft
         update { it.copy(action = ChatAction(busy = true, sending = sending)) }
         job = viewModelScope.launch {
             try {
                 block()
             } catch (e: CancellationException) {
+                if (e is UserStoppedReply && _session.value.id == id) {
+                    val turnId = _session.value.action.turnId
+                    update { state -> state.copy(turns = state.turns.map { turn ->
+                        if (turn.id == turnId && turn.unanswered) turn.copy(replyFailure = ReplyFailure.STOPPED,
+                            failureDetail = null, stoppedText = e.partial) else turn
+                    }, rejectedScaledDraft = previousRejectedDraft, action = ChatAction()) }
+                }
                 throw e
             } catch (e: Exception) {
                 if (_session.value.id == id) {
