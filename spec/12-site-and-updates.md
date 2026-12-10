@@ -13,7 +13,9 @@ newer versions and can update itself.
   (PB-06, PB-08), in the house style of my other product
   sites: DM Sans, light by default with dark tokens under `prefers-color-scheme`, Ahaarly
   green accent (DESIGN.md colours).
-- SU-02 Pages, at the level of my other product sites (yamlet, dockyard):
+- SU-02 Pages, at the level of my other product sites (yamlet, dockyard). [29 Site
+  refresh](29-site-refresh.md) (Draft) proposes removing the Releases page and refreshing
+  this content (WS-01..WS-04):
   - Home: hero with the Download button (version, size, date from SU-03) and a phone
     mock-up of a day's chat drawn in HTML/CSS (invented foods, no screenshots); how it works
     in three steps; the review table before Health Connect, as a second mock-up; features

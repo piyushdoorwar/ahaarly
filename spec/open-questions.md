@@ -6,6 +6,9 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
+| WS-Q1 | Is "seamless" met by static pages with cross-document view transitions and prefetch, or do you want a client-side router (React or similar, with a build step)? | Static pages with view transitions (WS-02) | 29 WS-02, 12 SU-01 |
+| WS-Q2 | Show only the current release's notes on the home page, or also a short list of the last few versions? | Current release only (WS-01) | 29 WS-01 |
+| WS-Q3 | Build the terms page (SU-02, PL-Q5) with the site refresh, or separately once the lawyer's text exists? | Separately; the refresh leaves a footer slot for it | 29 WS-04, 23 |
 | MP-Q1 | Is the calorie floor right: the higher of 1,200 kcal and target minus 500? Should it depend on sex or age (HX-05)? | Keep the flat rule for v1 | 25 MP-31 |
 | MP-Q2 | Should tomorrow's active plan also show somewhere before tomorrow starts (dashboard or chat)? | No; it shows on the dashboard once it is today | 25 MP-38 |
 | MP-Q3 | Should logging warn when a proposed food lists one of my allergens? | Later, using the same allergen IDs as the plan | 22 SK-A, 25 |
