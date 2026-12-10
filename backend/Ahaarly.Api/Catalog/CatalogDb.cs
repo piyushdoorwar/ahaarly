@@ -32,6 +32,7 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
     internal DbSet<CatalogAudit> Audit => Set<CatalogAudit>();
     internal DbSet<UserAccount> Users => Set<UserAccount>();
     internal DbSet<UserSession> Sessions => Set<UserSession>();
+    internal DbSet<AiReplyReport> Reports => Set<AiReplyReport>();
 
     internal string Actor => actor?.Name ?? RowActor.System;
 
@@ -146,6 +147,16 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
             .HasForeignKey(session => session.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        var reports = model.Entity<AiReplyReport>();
+        reports.ToTable("ai_reply_reports", IdentitySchema);
+        reports.HasKey(row => row.Id);
+        reports.Property(row => row.Id).ValueGeneratedNever();
+        reports.HasIndex(row => new { row.ReviewedAt, row.CreatedAt });
+        reports.HasIndex(row => row.ReporterId);
+        reports.Property(row => row.ReviewedAt).IsConcurrencyToken();
+        reports.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.ReporterId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         foreach (var entity in model.Model.GetEntityTypes().Where(entity => typeof(TrackedRow).IsAssignableFrom(entity.ClrType)))
         {
             model.Entity(entity.ClrType).Property(nameof(TrackedRow.CreatedBy)).HasMaxLength(320);
@@ -215,6 +226,20 @@ internal sealed class CatalogAudit : TrackedRow
     public string? Reason { get; init; }
     public string? Before { get; init; }
     public string? After { get; init; }
+}
+
+internal sealed class AiReplyReport : TrackedRow
+{
+    public Guid Id { get; init; }
+    public Guid? ReporterId { get; set; }
+    public required string Reply { get; init; }
+    public required string Reason { get; init; }
+    public string? Comment { get; init; }
+    public string? Model { get; init; }
+    public string? PromptVersion { get; init; }
+    public required string AppVersion { get; init; }
+    public DateTimeOffset? ReviewedAt { get; set; }
+    public string? ReviewNote { get; set; }
 }
 
 internal sealed class UserAccount : TrackedRow

@@ -38,6 +38,8 @@ builder.Services.AddHttpClient(TelemetryReporter.HttpClientName, client =>
 }).RemoveAllLoggers();
 builder.Services.AddSingleton<GoogleTokenVerifier>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ReportRateLimit>();
+builder.Services.AddHostedService<ReportRetention>();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition =
         System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull);
@@ -110,6 +112,7 @@ app.MapGet("/api/health", async (CatalogDb database, HttpContext context, Cancel
         : Results.Json(new { status = "unavailable" }, statusCode: 503);
 });
 app.MapUserAuth();
+app.MapAiReports();
 app.MapProductLookup();
 
 var published = app.Configuration["ReleaseDirectory"];
