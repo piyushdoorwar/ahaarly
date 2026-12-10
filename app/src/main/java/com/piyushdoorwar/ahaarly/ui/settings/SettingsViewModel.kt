@@ -19,7 +19,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class KeyState(val ending: String? = null, val busy: Boolean = false, val message: String? = null)
+data class KeyState(val ending: String? = null, val busy: Boolean = false, val message: String? = null,
+    val verifiedSaveId: String? = null)
 data class ProfileAction(val busy: Boolean = false, val error: String? = null)
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
@@ -27,6 +28,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val gateway = container.health
     val settings = container.settings.values.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val usage = container.database.dayDao().observeUsage()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val loggedMealGroups = container.database.dayDao().observeLoggedMealGroups()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _key = MutableStateFlow(KeyState())
@@ -69,13 +72,18 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun saveKey(text: String) = runKeyAction {
-        val value = text.trim()
-        container.keys.save(value)
-        val saved = it.copy(ending = value.takeLast(4))
-        _key.value = saved.copy(busy = true)
-        // ST-07: retain the previous model list if refresh fails.
-        refreshModels(value, saved)
+    fun saveKey(text: String): String? {
+        if (_key.value.busy) return null
+        val saveId = java.util.UUID.randomUUID().toString()
+        runKeyAction {
+            val value = text.trim()
+            container.keys.save(value)
+            val saved = it.copy(ending = value.takeLast(4))
+            _key.value = saved.copy(busy = true)
+            // ST-07: retain the previous model list if refresh fails.
+            refreshModels(value, saved, saveId)
+        }
+        return saveId
     }
 
     fun testKey() = runKeyAction {
@@ -83,12 +91,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         refreshModels(saved, it)
     }
 
-    private suspend fun refreshModels(saved: String, state: KeyState): KeyState {
+    private suspend fun refreshModels(saved: String, state: KeyState, saveId: String? = null): KeyState {
         _key.value = state.copy(busy = true, message = "Loading models…")
         return try {
             val models = container.claude.models(saved)
             container.settings.cacheModels(models)
-            state.copy(message = "Key accepted.")
+            state.copy(message = "Key accepted.", verifiedSaveId = saveId)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -142,10 +150,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.settings.setShared(kind, on) }
     }
 
-    fun setOlderHistory(on: Boolean) {
-        viewModelScope.launch { container.settings.setOlderHistory(on) }
-    }
-
     fun setGlassSize(ml: Double) {
         viewModelScope.launch { container.settings.setGlassSize(ml) }
     }
@@ -184,7 +188,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun runKeyAction(run: suspend (KeyState) -> KeyState) {
-        val state = _key.value
+        val state = _key.value.copy(verifiedSaveId = null)
         if (state.busy) return
         _key.value = state.copy(busy = true, message = null)
         viewModelScope.launch {

@@ -64,6 +64,7 @@ import com.piyushdoorwar.ahaarly.data.db.PROPOSAL_SUPERSEDED
 import com.piyushdoorwar.ahaarly.data.db.PROPOSAL_TARGET_CHANGED
 import com.piyushdoorwar.ahaarly.data.db.editOriginal
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
+import com.piyushdoorwar.ahaarly.data.db.needsEstimateNotice
 import com.piyushdoorwar.ahaarly.data.db.foodItem
 import com.piyushdoorwar.ahaarly.data.db.summary
 import com.piyushdoorwar.ahaarly.data.db.withItem
@@ -239,6 +240,7 @@ fun ProposalCard(
                 Text("${d(rows.sumOf { it.kcal }, "kcal")} kcal",
                     style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
             }
+            if (!readWithoutAi && needsEstimateNotice(rows, drinks)) EstimateNotice(Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
             if (resolution == PROPOSAL_SUPERSEDED) {
                 Text("Replaced by the proposal below", Modifier.padding(14.dp), color = colors.muted)
             } else {
@@ -284,7 +286,7 @@ fun ReviewSheet(
             if (readWithoutAi) {
                 Text("Read without AI", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 rows.mapNotNull { it.note }.distinct().forEach { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
-            }
+            } else if (needsEstimateNotice(rows, drinks)) EstimateNotice()
             if (targetChanged) Text("This entry changed since Claude proposed this", color = colors.warning)
             previous?.let {
                 Text("Previously logged · ${it.summary()} · ${it.date}", color = colors.muted)
@@ -396,6 +398,12 @@ private fun foodEditChanges(before: FoodEntry, after: FoodEntry): List<Pair<Stri
         if (nutrient.key == "kcal") change(label(old[nutrient.key]), label(new[nutrient.key]))
         else change("${nutrient.label}: ${label(old[nutrient.key])}", label(new[nutrient.key]))
     }
+}
+
+@Composable
+private fun EstimateNotice(modifier: Modifier = Modifier) {
+    Text("Estimates, not medical advice.", modifier, color = LocalAhaarlyColors.current.muted,
+        style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

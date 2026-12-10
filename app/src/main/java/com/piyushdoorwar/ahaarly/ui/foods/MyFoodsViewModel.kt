@@ -40,6 +40,8 @@ import com.piyushdoorwar.ahaarly.core.model.claudeAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.core.model.mentionsNutritionLabel
 import com.piyushdoorwar.ahaarly.core.model.permitsLabelValues
+import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
+import com.piyushdoorwar.ahaarly.data.auth.sendReplyReport
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
@@ -84,6 +86,9 @@ data class FoodTurn(
     val replyFailure: String? = null,
     /** CL-12: diagnosable detail, in memory only (not in [SavedFoodTurn]). */
     val failureDetail: String? = null,
+    val aiModel: String? = null,
+    val promptVersion: String? = null,
+    val reported: Boolean = false,
 )
 
 data class FoodSession(
@@ -146,6 +151,22 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
+    internal val reportAppVersion get() = container.versionName ?: "unknown"
+
+    internal suspend fun submitReport(turnId: String, payload: ReplyReportPayload): String? {
+        val before = _session.value
+        if (before.turns.none { it.id == turnId && !it.user && !it.hidden && !it.reported }) {
+            return "This reply is no longer available."
+        }
+        container.sendReplyReport(payload)?.let { return it }
+        update { state ->
+            if (state.id != before.id) state else state.copy(turns = state.turns.map {
+                if (it.id == turnId) it.copy(reported = true) else it
+            })
+        }
+        return null
+    }
+
     fun resume() {
         val saved = _pending.value ?: return
         job?.cancel()
@@ -162,7 +183,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
                     turn.photos.map(photos::draftPhoto).filter(File::isFile), turn.hidden,
-                    turn.id ?: RecordIds.new(), turn.unanswered, turn.replyFailure)
+                    turn.id ?: RecordIds.new(), turn.unanswered, turn.replyFailure,
+                    aiModel = turn.aiModel, promptVersion = turn.promptVersion, reported = turn.reported)
             },
         )
         _pending.value = null
@@ -181,7 +203,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             draftPhotos = session.draft.photos.map(File::getName),
             turns = session.turns.map {
                 SavedFoodTurn(it.sentAt, it.user, it.text, it.blocks.toString(), it.photos.map(File::getName), it.hidden,
-                    it.id, it.unanswered, it.replyFailure)
+                    it.id, it.unanswered, it.replyFailure, it.aiModel, it.promptVersion, it.reported)
             },
             food = session.food, hasProposal = session.hasProposal,
             loggedSeed = session.loggedSeed, rejectedScaledDraft = session.rejectedScaledDraft,
@@ -621,7 +643,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         rejectedScaledDraft = if (proposed == null) state.rejectedScaledDraft else null,
                         turns = state.turns.filterNot { it.id == turn.id } +
                             turn.copy(unanswered = false, replyFailure = null, failureDetail = null) +
-                            requested.drop(completed.size + 1) + FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
+                            requested.drop(completed.size + 1) + FoodTurn(System.currentTimeMillis(), false, text, reply.blocks,
+                                aiModel = reply.model, promptVersion = reply.promptVersion),
                         action = ChatAction(),
                     )
                 }

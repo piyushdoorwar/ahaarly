@@ -3,6 +3,11 @@ package com.piyushdoorwar.ahaarly.core.chat
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.data.db.ChatMessage
+import com.piyushdoorwar.ahaarly.data.db.QUICK_REPLY
+import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
+import java.time.LocalTime
+import java.time.ZonedDateTime
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -35,6 +40,27 @@ class QuickEntryTest {
         assertEquals(200.0, food.values.getValue("kcal"), 0.0)
         assertFalse(read("dinner 600 kcal, 10 g protein, 20 g protein").complete)
         assertFalse(read("30 g protein").complete)
+    }
+    @Test fun `QE-01 preserves an explicit time and the selected food day`() {
+        val now = ZonedDateTime.parse("2026-12-10T12:00+05:30[Asia/Kolkata]")
+        val earlier = now.toLocalDate().minusDays(1)
+        val water = read("at 9 pm 250 ml water").items.single()
+        assertEquals(LocalTime.of(21, 0), water.time)
+        assertEquals(earlier, water.loggedAt(earlier, now).toLocalDate())
+        val roti = read("breakfast 2 roti at 3:15 am").items.single()
+        assertEquals(now.toLocalDate(), roti.loggedAt(earlier, now).toLocalDate())
+        assertEquals(LocalTime.of(3, 15), roti.loggedAt(earlier, now).toLocalTime())
+        assertEquals(LocalTime.of(8, 30), read("breakfast 2 roti").items.single().loggedAt(earlier, now).toLocalTime())
+        assertFalse(read("250 ml water at 25:30").complete)
+        assertFalse(read("250 ml water at 9").complete)
+    }
+
+    @Test fun `RP-01 local help and proposals cannot be reported as AI replies`() {
+        val reply = ChatMessage("reply", "2026-12-10", "assistant", "Example", api_content = "[{}]", created_at = 0)
+        assertTrue(reply.isReportableAiReply())
+        assertFalse(reply.copy(api_content = "[]").isReportableAiReply())
+        assertFalse(reply.copy(text = QUICK_REPLY, api_content = """[{"id":"toolu_local_reply"}]""").isReportableAiReply())
+        assertFalse(reply.copy(role = "user").isReportableAiReply())
     }
     @Test fun ambiguousOrUnsupportedNeverCreatesCompleteRead() {
         assertFalse(read("2 roti", listOf(roti, roti.copy(id = "second"))).complete)

@@ -5,12 +5,20 @@ import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.folded
+import com.piyushdoorwar.ahaarly.core.time.EntryTime
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZonedDateTime
 
 internal sealed interface QuickItem {
     val name: String
-    data class Water(val ml: Double) : QuickItem { override val name = "Water" }
+    val time: LocalTime?
+    data class Water(val ml: Double, override val time: LocalTime? = null) : QuickItem { override val name = "Water" }
     data class Food(override val name: String, val amount: Double, val unit: String, val meal: MealType,
-        val values: Map<String, Double>, val saved: FoodReference? = null) : QuickItem
+        val values: Map<String, Double>, val saved: FoodReference? = null, override val time: LocalTime? = null) : QuickItem
+
+    fun loggedAt(day: LocalDate, now: ZonedDateTime): ZonedDateTime =
+        EntryTime.resolve(day, time, (this as? Food)?.meal ?: MealType.UNKNOWN, now.toInstant(), now.zone)
 }
 internal data class QuickRead(val items: List<QuickItem>, val complete: Boolean)
 internal object QuickEntry {
@@ -44,6 +52,21 @@ internal object QuickEntry {
                 if (prefix != null) part = part.removePrefix("$prefix ")
                 if (suffix != null) part = part.removeSuffix(" ${v.mealSuffix}$suffix")
             }
+            val startTime = v.timePrefix.matchEntire(part)
+            val endTime = v.timeSuffix.matchEntire(part)
+            val time = when {
+                startTime != null -> v.clockTime(startTime.groupValues[1], startTime.groupValues[2], startTime.groupValues[3])
+                endTime != null -> v.clockTime(endTime.groupValues[2], endTime.groupValues[3], endTime.groupValues[4])
+                else -> null
+            }
+            if (startTime != null || endTime != null) {
+                flush()
+                if (time == null || startTime != null && endTime != null) {
+                    complete = false
+                    continue
+                }
+                part = startTime?.groupValues?.get(4) ?: requireNotNull(endTime).groupValues[1]
+            }
             val extra = nutrient.matchEntire(part)
             if (pending != null && extra != null) {
                 val (n, u, label) = extra.destructured
@@ -64,11 +87,11 @@ internal object QuickEntry {
                 val value = v.number(calories.groupValues[1]) ?: calories.groupValues[1].toDoubleOrNull()?.takeIf { it == 0.0 }
                 if (value != null && value in 0.0..NutrientCatalog["kcal"]!!.max) {
                     pending = QuickItem.Food(if (meal == MealType.UNKNOWN) "Stated calories" else meal.label,
-                        1.0, "meal", meal, mapOf("kcal" to value))
+                        1.0, "meal", meal, mapOf("kcal" to value), time = time)
                     continue
                 }
             }
-            val item = water(part, glassMl, bottleMl) ?: saved(part, meal, library)
+            val item = water(part, glassMl, bottleMl)?.copy(time = time) ?: saved(part, meal, library)?.copy(time = time)
             if (item != null) items.add(item) else complete = false
         }
         flush()

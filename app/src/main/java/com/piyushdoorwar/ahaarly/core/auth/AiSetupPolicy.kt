@@ -8,5 +8,6 @@ internal object AiSetupPolicy {
         account.id in localAccounts || AuthConfig.NOTICE_AI_SETUP in account.seenNotices
 
     /** Call only for an explicitly staged send after the current screen saved a key. */
-    fun resumeAfterSave(keyStored: Boolean, verified: Boolean): Boolean = keyStored && verified
+    fun resumeAfterSave(requestedSaveId: String?, verifiedSaveId: String?): Boolean =
+        requestedSaveId != null && requestedSaveId == verifiedSaveId
 }

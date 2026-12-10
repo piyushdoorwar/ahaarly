@@ -34,7 +34,19 @@ object AuthUrls {
 }
 
 @Serializable
-data class GoogleSignInRequestPayload(val idToken: String)
+data class GoogleSignInRequestPayload(
+    val idToken: String, val cancelDeletion: Boolean = false, val startNew: Boolean = false,
+    val deletionReference: String? = null,
+)
+
+@Serializable
+data class DeletionReceipt(val reference: String, val requestedAt: String)
+
+@Serializable
+data class DeletionNotice(
+    val error: String? = null, val reference: String? = null,
+    val requestedAt: String? = null, val deletedAt: String? = null,
+)
 
 @Serializable
 data class RemoteProfilePayload(
@@ -65,6 +77,7 @@ data class RemoteUserSummary(
     val seenNotices: List<String> = emptyList(),
     val createdAt: String? = null,
     val lastSeenAt: String? = null,
+    val googleSubjectHash: String? = null,
 )
 
 @Serializable
@@ -82,6 +95,7 @@ data class SignedInAccount(
     val displayName: String,
     val pictureUrl: String? = null,
     val seenNotices: Set<String> = emptySet(),
+    val googleSubjectHash: String? = null,
 ) {
     companion object {
         fun from(user: RemoteUserSummary) = SignedInAccount(
@@ -90,6 +104,7 @@ data class SignedInAccount(
             displayName = user.displayName,
             pictureUrl = user.pictureUrl,
             seenNotices = user.seenNotices.toSet(),
+            googleSubjectHash = user.googleSubjectHash,
         )
     }
 }
@@ -104,8 +119,16 @@ object AuthCodec {
         explicitNulls = false
     }
 
-    fun encodeGoogleSignIn(idToken: String): String =
-        json.encodeToString(GoogleSignInRequestPayload(idToken))
+    fun encodeGoogleSignIn(idToken: String, cancelDeletion: Boolean = false, startNew: Boolean = false,
+        reference: String? = null): String =
+        json.encodeToString(GoogleSignInRequestPayload(idToken, cancelDeletion, startNew, reference))
+
+    fun decodeDeletionReceipt(body: String): DeletionReceipt = json.decodeFromString(body)
+    fun decodeDeletionNotice(body: String?): DeletionNotice? = body?.let {
+        runCatching { json.decodeFromString<DeletionNotice>(it) }.getOrNull()
+            ?.takeIf { notice -> notice.reference != null &&
+                notice.error in setOf("deletion_pending", "account_deleted") }
+    }
 
     fun decodeGoogleSignIn(body: String): GoogleSignInResult =
         json.decodeFromString(body)
@@ -139,6 +162,11 @@ object AuthPolicy {
     /** GA-08: the first verified user claims the device library. */
     fun canUseLocalLibrary(ownerId: String?, verifiedId: String): Boolean =
         verifiedId.isNotBlank() && (ownerId == null || ownerId == verifiedId)
+
+    /** GA-L8: never rebind an old library using a different or unverified subject. */
+    fun canRebindLocalLibrary(ownerId: String?, verifiedId: String, ownerHash: String?, verifiedHash: String?): Boolean =
+        ownerId != null && ownerId != verifiedId && verifiedId.isNotBlank() &&
+            ownerHash != null && ownerHash.matches(Regex("[0-9a-f]{64}")) && ownerHash == verifiedHash
 
     /** GA-06: refresh /api/v1/me at most every 6 hours on resume, or if clock moved backward. */
     fun isRefreshDue(lastCheckedEpochMs: Long?, nowEpochMs: Long): Boolean =

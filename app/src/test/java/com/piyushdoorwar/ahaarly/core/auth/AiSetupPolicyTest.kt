@@ -15,9 +15,10 @@ class AiSetupPolicyTest {
     }
 
     @Test fun `ST-17 only a stored and verified key resumes a staged send`() {
-        assertFalse(AiSetupPolicy.resumeAfterSave(false, false))
-        assertFalse(AiSetupPolicy.resumeAfterSave(true, false))
-        assertFalse(AiSetupPolicy.resumeAfterSave(false, true))
-        assertTrue(AiSetupPolicy.resumeAfterSave(true, true))
+        assertFalse(AiSetupPolicy.resumeAfterSave(null, null))
+        assertFalse(AiSetupPolicy.resumeAfterSave("requested", null))
+        assertFalse(AiSetupPolicy.resumeAfterSave(null, "verified"))
+        assertFalse(AiSetupPolicy.resumeAfterSave("requested", "earlier-save"))
+        assertTrue(AiSetupPolicy.resumeAfterSave("requested", "requested"))
     }
 }

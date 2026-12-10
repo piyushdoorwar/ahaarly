@@ -71,6 +71,7 @@ Invariants *(test)*:
 | awaiting_reply | INTEGER | True for unresolved user turns, including failed and interrupted attempts (FR-01..FR-05). |
 | reply_failure | TEXT? | Fixed reason code for an unresolved turn, added in schema 6. Null on an unresolved turn with no active attempt means interrupted. |
 | proposal_resolution | TEXT? | Schema 7. `superseded` or `target_changed` closes the proposal locally without changing the stored assistant content. |
+| ai_model, prompt_version | TEXT? | Schema 8. Actual model and prompt version for completed Claude messages, including proposal cards; null for older or non-AI messages (CL-18, RP-03). |
 | created_at | INTEGER | |
 
 ## my_food

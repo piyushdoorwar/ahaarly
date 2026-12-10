@@ -36,10 +36,11 @@ internal fun ChoiceMessage(
     at: Long, text: String?, asked: AskedChoice, state: ChoiceState, enabled: Boolean, onOther: () -> Unit,
     onSend: (labels: List<String>, values: List<String>) -> Unit,
     showTime: Boolean = true,
+    onReport: (() -> Unit)? = null,
 ) {
     val copy = listOfNotNull(text?.takeIf(String::isNotBlank)?.let(::readableMarkdown), asked.question.readableText())
         .joinToString("\n\n")
-    MessageWithActions(at, copy, showTime = showTime) {
+    MessageWithActions(at, copy, showTime = showTime, onReport = onReport) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!text.isNullOrBlank()) ChatMarkdown(text)
             ChoiceCard(asked, state, enabled, onOther, onSend)

@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.chat
 
 import com.piyushdoorwar.ahaarly.core.model.MealType
+import java.time.LocalTime
 import java.util.Locale
 
 /** QE-02: accepted spellings live here, not in UI or persistence. */
@@ -22,6 +23,9 @@ internal object QuickEntryVocabulary {
     val numberPattern = "(?:[0-9]+/[0-9]+|[0-9]+(?:\\.[0-9]+)?|${numbers.keys.joinToString("|") { Regex.escape(it) }})"
     val amount = Regex("^($numberPattern)\\s*(.+)$")
     val split = Regex("\\s*(?:,|\\n|\\band\\b)\\s*")
+    private const val clock = "(\\d{1,2})(?::(\\d{2}))?\\s*([ap]m)?"
+    val timePrefix = Regex("^at $clock (.+)$")
+    val timeSuffix = Regex("^(.+) at $clock$")
     val myBottle = "my bottle"
     val article = "a "
     const val volumeConnector = "of"
@@ -29,6 +33,16 @@ internal object QuickEntryVocabulary {
     val nonCountUnits = setOf("g", "kg", "mg", "ml", "l", "kcal")
     fun normalize(text: String) = text.lowercase(Locale.ROOT).trim().replace(Regex("[\\t ]+"), " ")
     fun unit(word: String) = units[word] ?: word
+    fun clockTime(hour: String, minute: String, period: String): LocalTime? {
+        val hours = hour.toInt()
+        val minutes = minute.toIntOrNull() ?: 0
+        if (minutes !in 0..59) return null
+        return when {
+            period.isEmpty() && minute.isNotEmpty() && hours in 0..23 -> LocalTime.of(hours, minutes)
+            period.isNotEmpty() && hours in 1..12 -> LocalTime.of(hours % 12 + if (period == "pm") 12 else 0, minutes)
+            else -> null
+        }
+    }
     fun number(word: String): Double? {
         val value = numbers[word] ?: if ('/' in word) {
             val parts = word.split('/')
