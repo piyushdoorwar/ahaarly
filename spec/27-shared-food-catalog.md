@@ -1,9 +1,10 @@
 # 27 Shared food catalog
 
 Status: Approved 2026-12-09. Operator catalog management, MCP, server draft intake
-and the reviewed barcode lookup are built. The Android capture and contribution work
-still includes cited web search, label reading and matching, product provenance,
-sharing and retry, barcode nudges, and seeding. "Label insight, later" stays an idea
+and the reviewed barcode lookup are built. My Foods can share a reviewed barcode
+label-photo draft, with on-device barcode matching and background retry. Cited web
+search, the structured label fields and on-device text reading in spec 28, durable My
+Foods provenance, barcode nudges, and seeding are still to build. "Label insight, later" stays an idea
 for a separate spec. See [open questions](open-questions.md) (SC-Q3 and SC-Q4).
 
 Ahaarly builds its own catalog of packaged products from what users scan in India. A
@@ -99,8 +100,12 @@ businesses only.
   - for `label_photo`, whether the scanned barcode was also seen in the photo (SC-18), and
     how the label was read (`ocr_rules`, `claude_text` or `claude_image`, LR-10)
   - app version
-  It never holds the photo, how much I ate, when or which meal, or my notes. A failed send is retried in the background and dropped after
-  seven days. *(test)*
+  It never holds the photo, how much I ate, when or which meal, or my notes. A failed
+  send is retried in the background and dropped after seven days. In the My Foods
+  barcode label-photo flow, the review asks the user to confirm the product values
+  came from the photographed label. They can save locally without sharing. Repeating
+  an identical pending submission from the same account returns its existing draft.
+  *(test)*
 - SC-08 Settings has a **Share new products with Ahaarly** switch, on by default (SC-Q2).
   The first time a product would be shared, the app shows a one-time note saying what is
   shared (product data only, SC-07), that it is reviewed before others see it, and where
@@ -144,7 +149,13 @@ businesses only.
   missing list denies everyone. This applies to every `/admin` route. *(test)*
 - SC-12 `/admin` gains a review queue: drafts grouped by barcode, with every submitted
   version side by side, the source and its URL, and the barcode-match mark (SC-18). I can approve one version, edit it first,
-  or reject the group with a reason. Write actions are `POST` requests that need the
+  or reject the group with a reason. The operator can also create a draft from
+  **Review queue**, save edits without publishing, and delete a single draft with
+  confirmation and a reason. Editing replaces the pending draft with a new revision
+  ID. A stale approval or edit fails and leaves the latest revision pending. Deleting
+  a draft clears its submitting account ID and keeps its audit record. The draft and
+  approved tables use the same product fields. Drafts also record provenance, review
+  state, and the approved version they were based on. Write actions are `POST` requests that need the
   Access token and a same-origin `Origin` header, and every action is written to an audit
   log (who, when, which barcode, the action, and the values before and after). *(test)*
 - SC-13 An approved product has one current row per barcode with a version number.
@@ -215,12 +226,9 @@ products in bulk costs no Ahaarly AI tokens.
 
 - SC-24 A remote MCP server at `https://ahaarly.piyushdoorwar.com/admin/mcp`, behind the same
   Cloudflare Access application and email allowlist as `/admin` (SC-11). Chat apps
-  connect with OAuth through Cloudflare Access, so the operator signs in with Google as
-  for `/admin`; the backend validates the Access token and the `email` claim on every
-  request exactly as SC-11. For clients that cannot do OAuth, an Access service token may
-  be issued, tied to the operator in the audit log and revocable in Cloudflare. Check
-  Cloudflare's current support for securing remote MCP servers with Access when building;
-  never expose the endpoint without it. *(test: requests without a valid Access token or
+  connect through [Cloudflare Access Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/).
+  The origin validates the Access assertion on every request. An MCP service token may
+  be mapped by its signed client ID to an allowlisted operator. *(test: requests without a valid Access token or
   with an email outside the allowlist get `403`)*
 - SC-25 Tools, with hand-written JSON schemas:
   - `search_products(query, page)`: as SC-21, 50 per page, with a next page marker.
@@ -228,6 +236,11 @@ products in bulk costs no Ahaarly AI tokens.
   - `add_product(...)`: the SC-22 fields, `source` required.
   - `update_product(barcode, changes, reason)`: only the fields to change.
   - `retire_product(barcode, reason)`.
+  - `list_drafts(barcode?, page?)` and `get_draft(draft_id)`: pending product data,
+    the action and base version, and the draft ID. Submitting accounts are omitted.
+  - `update_draft(draft_id, changes, reason)` and `delete_draft(draft_id, reason)`:
+    manage the operator's own MCP drafts. `add_product` creates a new draft.
+    Approvals and direct publication are admin actions.
   Errors come back as the SC-09 field reasons, written for the AI to correct and retry.
   The tools take product fields only; no photo is uploaded to Ahaarly.
 - SC-26 **MCP writes land as operator drafts.** `add_product` and `update_product` create

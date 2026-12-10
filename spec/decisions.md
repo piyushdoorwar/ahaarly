@@ -48,6 +48,14 @@ approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code
   makes the figure come from one place. `show_food` reuses `request_app_action`'s
   `query`, so no strict-schema budget is spent.
 
+## 2026-12-10 Separate draft editing from approval (SC-07, SC-12, SC-25)
+
+- Keep pending proposals and approved versions in separate tables with the same product
+  fields. Editing a proposal creates a new pending ID so an earlier review cannot approve
+  values the reviewer has not seen. Admin can publish directly or save a draft.
+- The MCP tools can read pending drafts and revise or withdraw their own drafts.
+  Android's label photo flow submits product values for review after user confirmation.
+
 ## 2026-12-10 Shared catalog implementation details (SC-09, SC-14, SC-23..SC-26)
 
 - The catalog and Android use the same nutrient definitions. Validation allows label
