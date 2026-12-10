@@ -187,6 +187,14 @@ public sealed class CatalogAdminTests
         using var anonymous = harness.Factory.CreateClient();
         Assert.Equal(HttpStatusCode.Forbidden, (await anonymous.PostAsJsonAsync("/admin/mcp", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await foreign.PostAsJsonAsync("/admin/mcp", new { })).StatusCode);
+        // SC-24: a token with the operator's email but signed by another key, a phone session,
+        // and an unmapped service token are all refused.
+        using (var attacker = new AccessIssuer())
+        using (var forged = Admin(harness, attacker.Token()))
+            Assert.Equal(HttpStatusCode.Forbidden, (await forged.PostAsJsonAsync("/admin/mcp", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await phone.PostAsJsonAsync("/admin/mcp", new { })).StatusCode);
+        using (var unmapped = Admin(harness, keys.Token(null, "other.access")))
+            Assert.Equal(HttpStatusCode.Forbidden, (await unmapped.PostAsJsonAsync("/admin/mcp", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await service.GetAsync("/admin/catalog")).StatusCode);
 
         var initialized = await Rpc(service, "initialize", new { protocolVersion = "2025-11-25" });
