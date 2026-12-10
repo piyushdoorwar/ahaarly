@@ -138,7 +138,10 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
 - SR-02 Stop cancels the request at once. Text already shown stays, muted, under a
   **Stopped** label; no proposal, choice card or app action from that turn is shown or run,
   since those need a completed turn (Streaming replies). Lookups already done are
-  read-only, so nothing needs undoing. *(test)*
+  read-only, so nothing needs undoing.
+  Stopped text is local display-only, attached to the unanswered turn; remove it
+  on successful Retry or Discard. Stop is offered after the user turn is durable
+  and until the final proposal commit begins. *(test)*
 - SR-03 A stopped turn is handled like an interrupted one (FR-04 to FR-06): my message
   keeps Retry and Discard, the stopped text is never sent to Claude, and the composer is
   free at once. Usage rows for calls that completed before Stop stay (UL-01). *(test)*

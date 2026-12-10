@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Stop reply (SR-01..03)
+
+- Cancel only an active, durable unanswered turn; never cancel review confirmation
+  or sync. Make blocking stream reads interruptible and guard the final commit.
+  Preserve displayed partial text in a local-only chat action on the unanswered
+  user turn (or saved My Foods turn); never include it in API blocks or diagnostics.
+  Remove it on successful Retry/Discard. Completed API usage rows remain.
+  Why: avoid late proposals and preserve retry semantics without a Room migration.
+
 ## 2026-12-10 Dashboard connection icon and compact cards (DH-17..DH-19)
 
 - **Health Connect state is a header icon, not a line in the card.** Why: the body kept
