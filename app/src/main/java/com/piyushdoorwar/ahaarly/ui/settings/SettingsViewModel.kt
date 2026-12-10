@@ -74,7 +74,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         container.keys.save(value)
         val saved = it.copy(ending = value.takeLast(4))
         _key.value = saved.copy(busy = true)
-        container.settings.clearModels()
+        // ST-07: retain the previous model list if refresh fails.
         refreshModels(value, saved)
     }
 
@@ -148,6 +148,15 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setGlassSize(ml: Double) {
         viewModelScope.launch { container.settings.setGlassSize(ml) }
+    }
+
+    fun markAiSetupSeen(accountId: String, onSaved: () -> Unit, onError: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                if (container.settings.markAiSetupSeen(accountId)) onSaved() else onError()
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { onError() }
+        }
     }
 
     fun markQuickNoticeSeen(onSaved: () -> Unit) {

@@ -50,6 +50,7 @@ data class Settings(
     val shareCatalogProducts: Boolean = true,
     val catalogSharingNoticeSeen: Boolean = false,
     val quickNoticeSeen: Boolean = false,
+    val aiSetupSeen: Boolean = false,
 ) {
 }
 
@@ -76,6 +77,7 @@ class SettingsStore(private val context: Context) {
     private val catalogSharingNoticeSeen = booleanPreferencesKey("catalog_sharing_notice_seen")
     private val telemetryInstallId = stringPreferencesKey("telemetry_install_id")
     private val quickNoticeAccounts = stringSetPreferencesKey("quick_notice_accounts")
+    private val aiSetupAccounts = stringSetPreferencesKey("ai_setup_accounts")
 
     private fun readDashboard(value: String?) =
         value?.let { Json.decodeFromString<DashboardPreferences>(it) } ?: DashboardPreferences()
@@ -104,6 +106,11 @@ class SettingsStore(private val context: Context) {
             diagnosticsEnabled = it[diagnosticsAndUsage] ?: true,
             shareCatalogProducts = it[shareCatalogProducts] ?: true,
             catalogSharingNoticeSeen = it[catalogSharingNoticeSeen] ?: false,
+            aiSetupSeen = it[signedInAccount]?.let { encoded ->
+                runCatching { Json.decodeFromString<SignedInAccount>(encoded) }.getOrNull()?.let { account ->
+                    com.piyushdoorwar.ahaarly.core.auth.AiSetupPolicy.seen(account, it[aiSetupAccounts].orEmpty())
+                }
+            } ?: false,
             quickNoticeSeen = it[signedInAccount]?.let { encoded ->
                 runCatching { Json.decodeFromString<SignedInAccount>(encoded) }.getOrNull()?.let { account ->
                     account.id in it[quickNoticeAccounts].orEmpty() ||
@@ -155,6 +162,15 @@ class SettingsStore(private val context: Context) {
         require(com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl(value))
         it[dashboard] = Json.encodeToString(readDashboard(it[dashboard]).copy(glassMl = value))
     }
+
+    suspend fun markAiSetupSeen(accountId: String): Boolean = context.settingsStore.edit { prefs ->
+        val account = prefs[signedInAccount]?.let { Json.decodeFromString<SignedInAccount>(it) } ?: return@edit
+        if (account.id != accountId) return@edit
+        if (accountId !in prefs[aiSetupAccounts].orEmpty()) {
+            prefs[aiSetupAccounts] = prefs[aiSetupAccounts].orEmpty() + accountId
+            prefs[profileSyncVersion] = UUID.randomUUID().toString()
+        }
+    }[aiSetupAccounts].orEmpty().contains(accountId)
 
     suspend fun markQuickNoticeSeen() = context.settingsStore.edit { prefs ->
         val account = prefs[signedInAccount]?.let { Json.decodeFromString<SignedInAccount>(it) } ?: return@edit
