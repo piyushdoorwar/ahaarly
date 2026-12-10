@@ -40,9 +40,9 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved (Built except RL-14 Play app signing) |
 | 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Approved (Built except UP-09 flavors) |
 | 13 | [13-my-foods.md](13-my-foods.md) | Saved foods, nutrition capture, portions, and chat reuse | Built |
-| 14 | [14-chat-interaction.md](14-chat-interaction.md) | Conversations, streaming, dictation, Markdown, and in-app actions | Approved (Built except RP-01..RP-06, QE-01..QE-07, SR-01..SR-03, FU-01..FU-05 and EC-01..EC-02) |
+| 14 | [14-chat-interaction.md](14-chat-interaction.md) | Conversations, streaming, dictation, Markdown, and in-app actions | Approved (Built except RP-01..RP-06, QE-01..QE-07, SR-01..SR-03, FU-01..FU-05, EC-01..EC-02 and MN-01) |
 | 15 | [15-lookup-tools-and-health-context.md](15-lookup-tools-and-health-context.md) | Lookup tools, body and activity data, goals | Approved (Built except PL-Q7 permission trim) |
-| 16 | [16-profile-and-navigation.md](16-profile-and-navigation.md) | Profile in the chat menu footer, Settings entry, header | Built |
+| 16 | [16-profile-and-navigation.md](16-profile-and-navigation.md) | Profile in the chat menu footer, Settings entry, header | Approved (Built except PR-09) |
 | 17 | [17-dashboard-and-hydration.md](17-dashboard-and-hydration.md) | Today and seven-day progress, targets, and drink logging | Approved (Built except dashboard numbers, ND-01) |
 | 18 | [18-packaged-food-backend.md](18-packaged-food-backend.md) | Barcode lookup, PostgreSQL, and same-domain AWS deployment | Approved |
 | 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved (GA-01..GA-06 and GA-08 Built; GA-07, GA-09..GA-11 and GA-L1..GA-L8 Approved) |
@@ -52,7 +52,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 23 | [23-play-launch.md](23-play-launch.md) | Google Play build, review access, policy forms, listing, closed test | Draft |
 | 24 | [24-hosted-ai-credits.md](24-hosted-ai-credits.md) | Hosted AI through the Ahaarly API, Play Billing credits, cost levers | Draft |
 | 25 | [25-meal-planner.md](25-meal-planner.md) | Food preferences, daily meal plans, week digest, plan nudge | Draft |
-| 26 | [26-food-log.md](26-food-log.md) | Food log from the chat header, layout fixes, row actions | Built |
+| 26 | [26-food-log.md](26-food-log.md) | Food log from the chat header, layout fixes, row actions | Approved (Built except FL-13..FL-16) |
 | 27 | [27-shared-food-catalog.md](27-shared-food-catalog.md) | Own barcode catalog from label photos, operator seeding, admin review | Approved |
 | 28 | [28-label-reading.md](28-label-reading.md) | Label photos read by on-device OCR and rules, Claude on OCR text, photo as last fallback | Approved |
 | 29 | [29-site-refresh.md](29-site-refresh.md) | Site content refresh, one release on the home page, seamless navigation, one look with `/admin` | Draft |

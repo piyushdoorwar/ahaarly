@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Food log layout and chat menu alignment (FL-13..FL-16, PR-09, MN-01)
+
+- **One plus in the Food log header replaces the two logging buttons.** Why: the buttons
+  took a full row on every visit for an occasional action; a header plus with a two-item
+  menu is cleaner and still one tap away. An empty day keeps both as buttons so the first
+  entry is easy to find. Alternatives: a floating action button (rejected: it covers the
+  last rows and the three-dot buttons); keep the buttons (rejected: clutter).
+- **Dividers only between meals; entries in a meal are spaced, not ruled.** Why: a line
+  under every entry made the list look like one long table and hid where a meal ends.
+  Space groups a meal's entries; a divider marks the change of meal. Alternative: a card
+  per meal (rejected for now: spec 30's table cards may cover it, and cards on cards add
+  borders on a small screen).
+- **Entry rows in three lines with kcal in a right-hand column and the source mark on the
+  second line.** Why: names start on one edge, kcal reads down one column, and the amount
+  no longer wraps into the name.
+- **The chat menu has one 16dp inset, and the calendar's day number is centred in the
+  calendar body.** Why: observed on a phone, the footer and the day number did not match the
+  UI preview.
+
 ## 2026-12-10 The app takes the console look in its own greens (spec 30)
 
 - **The app borrows the Developer Tools website's structure (header band, filled current

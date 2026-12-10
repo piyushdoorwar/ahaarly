@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved (Built except RP-01..RP-06, QE-01..QE-07, SR-01..SR-03, FU-01..FU-05 and EC-01..EC-02)
+Status: Approved (Built except RP-01..RP-06, QE-01..QE-07, SR-01..SR-03, FU-01..FU-05, EC-01..EC-02 and MN-01)
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -61,6 +61,13 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   daily chat has a calendar icon showing its day of the month, such as `6`. A chat I
   started manually has a chat icon. Show each chat's creation date in the list so
   the month and year are available alongside the title. The icon number is the date.
+- MN-01 **The day number sits inside the calendar, clear of its top bar.** The number is
+  centred in the calendar glyph's body (the area under its top bar), not in the whole
+  glyph, so it sits a little lower than the glyph's centre. There is at least 2dp of clear
+  space between the top of the digits and the top bar, and between the digits and the
+  bottom edge, for one and two digits at the default and largest font sizes. The number is
+  measured without font padding so the text box does not push it up or down.
+  *(Observed: the number touches the calendar's top bar.)*
 - Search uses conversation titles and saved message text on the device. Show the
   chat title and an excerpt for a message match. Opening a message result takes me
   to that message, and I can continue chatting from the same conversation.

@@ -1,6 +1,6 @@
 # 26 Food log
 
-Status: Built
+Status: Approved (Built except FL-13..FL-16)
 
 The Food log is the dated list of what I logged, with Health Connect state, for one food
 day. It is not a second way through the day: the chat already runs per food day. So the
@@ -29,10 +29,11 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
 
 ## Layout
 
-- FL-05 From the top: the header with Back, the title and the fixed day label, any HC-20
-  banner, the day's totals (kcal and P/C/F, DC-04), **Log manually** and **Log saved
-  food** (CF-10), then the entries grouped by meal, then **Removal pending**, **In
-  Health Connect only** (HC-19) and **Also in Health Connect** (HC-14).
+- FL-05 From the top: the header with Back, the title and the fixed day label, and the
+  **Add** button on the right (FL-13); any HC-20 banner; the day's totals (FL-14); then
+  the entries grouped by meal (FL-15, FL-16); then **Removal pending**, **In Health
+  Connect only** (HC-19) and **Also in Health Connect** (HC-14). The list has no
+  **Log manually** or **Log saved food** buttons of its own.
 - FL-06 Each group renders as one block: a heading and its explanation or total sit one
   under the other, never on top of each other. This applies to the pending-removal rows
   (summary, error, **Allow Health Connect**, **Retry removal**), the **In Health Connect
@@ -56,6 +57,40 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
   days no longer switch the log's date. Each day button opens that day's default chat;
   Back returns here. The day on screen is not listed as a button.
 
+- FL-13 **One Add button in the header.** A plus icon button on the right of the
+  header, with a 48dp target and the content description and tooltip "Add food", opens a
+  small menu anchored to it with two items, each with its icon: **Log manually** (the
+  pencil) and **Log saved food** (`bookmark`, IC-04). They do what CF-10 says. Why: two
+  full-width buttons above the list took space on every visit for something used now and
+  then. A day with no entries shows one line in `muted`, "Nothing logged for this day.",
+  with **Log manually** and **Log saved food** as secondary buttons under it, so the first
+  entry does not depend on finding the plus.
+- FL-14 **Totals as one summary card.** The day's totals sit in one card (`surface`, 1dp
+  `border`, 16dp radius, 16dp padding): energy first, as the kcal figure in `titleLarge`
+  with "kcal" in `muted` beside it; then protein, carbs and fat in three equal columns,
+  each a `labelMedium` `muted` label over its value in `labelLarge` `ink`. All figures use
+  tabular numbers.
+- FL-15 **Meals are separated; entries in a meal are not.** A full-width 1dp `border`
+  divider with 16dp of space on each side sits between one meal group and the next, and
+  nowhere else: no lines between the entries of a meal. Entries in a meal are 12dp apart.
+  The meal heading is a row: the meal's icon (IC-04) at 20dp in `accent`, the meal name
+  in `titleMedium` `ink`, and the subtotal (FL-07) at the trailing edge in `labelLarge`
+  `muted`, in line with the entries' kcal column below. Entries within a meal are in time
+  order.
+- FL-16 **An entry row reads in three short lines, on one start edge.**
+  - Line 1: the name in `bodyLarge` `ink` (up to two lines, then ellipsized) and, at the
+    trailing edge in line with the first line, the kcal in `labelLarge` `ink`, then the
+    three-dot button (FL-09).
+  - Line 2, in `bodyMedium` `muted`: a 16dp source mark when there is one (`bookmark`
+    for a saved food, `barcode_scanner` for a packaged one, IC-04), then the amount and
+    the time ("2 tbsp · 09:41"), then any sync state (FL-08).
+  - Line 3, in `labelMedium` `muted`: "P 68 g  C 6 g  F 12 g".
+  All names start at the same left edge whether or not the entry has a source mark, and
+  all numbers use tabular figures. The whole row is the touch target for opening the
+  entry (FL-09). *(Observed: the saved-food mark before the name indents some names and
+  not others; the amount wraps into the name; the kcal and macros run together on one
+  line.)*
+
 ## From the log to the chat
 
 - FL-11 **Open in chat** opens the conversation that proposed the entry
@@ -75,3 +110,7 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
 - An entry being written shows **Saving to Health Connect** and no Retry; after a forced
   failure it shows the reason and **Retry sync**.
 - **Open in chat** on a Claude-logged entry lands on its proposal message.
+- The header's plus opens a menu with **Log manually** and **Log saved food**; the list
+  has no such buttons unless the day is empty.
+- A day with three meals shows a divider between meal groups only. A saved-food entry and
+  a typed entry start their names at the same edge, with kcal in one right-hand column.
