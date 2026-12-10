@@ -4,13 +4,40 @@ import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+
+internal data class AskedChoice(val toolId: String, val question: ChoiceQuestion)
+
+internal sealed interface ChoiceState {
+    data object Open : ChoiceState
+    data class Selected(val values: List<String>) : ChoiceState
+    data object Typed : ChoiceState
+}
+
+/** SK-45: any subsequent user message closes the card; its tool result can hold a selection. */
+internal fun choiceState(laterUserTurns: Sequence<JsonArray>, toolId: String): ChoiceState {
+    var answered = false
+    for (blocks in laterUserTurns) {
+        answered = true
+        val result = blocks.filterIsInstance<JsonObject>().firstOrNull {
+            it.string("type") == "tool_result" && it.string("tool_use_id") == toolId
+        } ?: continue
+        return result.string("content")?.let(ChoiceQuestion::selected)?.let { ChoiceState.Selected(it) } ?: ChoiceState.Typed
+    }
+    return if (answered) ChoiceState.Typed else ChoiceState.Open
+}
+
+private fun JsonObject.string(field: String): String? = (get(field) as? JsonPrimitive)?.contentOrNull
 
 /** SK-40..SK-46: a question Claude asks with tappable options. */
 @Serializable
 data class ChoiceQuestion(val question: String, val multi: Boolean, val options: List<ChoiceOption>) {
+    fun readableText(): String = (listOf(question) + options.map { "- ${it.label}" }).joinToString("\n")
+
     companion object {
         const val TOOL = "ask_choice"
         private val json = Json { ignoreUnknownKeys = true }
@@ -41,6 +68,19 @@ data class ChoiceQuestion(val question: String, val multi: Boolean, val options:
             put("selected", JsonArray(selected.orEmpty().map(::JsonPrimitive)))
             if (selected == null) put("answered_in_text", true)
         }.toString()
+
+        internal fun fromBlocks(blocks: JsonArray): AskedChoice? {
+            val call = blocks.filterIsInstance<JsonObject>().firstOrNull {
+                it.string("type") == "tool_use" && it.string("name") == TOOL
+            } ?: return null
+            return runCatching { AskedChoice(requireNotNull(call.string("id")), parse(call.getValue("input").toString())) }.getOrNull()
+        }
+
+        internal fun toolResult(toolId: String, values: List<String>?): JsonObject = buildJsonObject {
+            put("type", "tool_result")
+            put("tool_use_id", toolId)
+            put("content", answer(values))
+        }
 
         /** SK-45: the values chosen in a stored answer, or null when it was typed. */
         fun selected(result: String): List<String>? = runCatching {

@@ -12,7 +12,7 @@ ANDROID = (
     "gradlew", "gradlew.bat", "scripts/test_conversation_migration.py",
 )
 SERVICES = ("backend/", "site/", "telemetry/", ".dockerignore", ".github/scripts/")
-BOTH = (".github/workflows/ci.yml", ".github/scripts/changed_areas.py")
+BOTH = (".github/workflows/ci.yml", ".github/scripts/changed_areas.py", "app/src/main/resources/ahaarly-nutrients.json")
 # Changes that need neither job; the public guard still runs for every change.
 DOCS = (
     "spec/", "ui-preview/", ".githooks/", ".github/ISSUE_TEMPLATE/", ".github/dependabot.yml",

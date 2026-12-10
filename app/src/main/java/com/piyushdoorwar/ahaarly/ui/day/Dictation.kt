@@ -31,7 +31,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 /** Dictation state shared by the mic button and the status line above the composer row. */
@@ -146,7 +146,7 @@ internal fun DictationControls(
                 chooseService()
             } else permission.launch(Manifest.permission.RECORD_AUDIO)
         }) {
-            Icon(painterResource(R.drawable.ic_mic), "Dictate", Modifier.size(22.dp), tint = colors.muted)
+            Icon(painterResource(AppIcons.voice), "Dictate", Modifier.size(22.dp), tint = colors.muted)
         }
     }
     if (offerFallback) AlertDialog(

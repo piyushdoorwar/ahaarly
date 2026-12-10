@@ -26,6 +26,8 @@ data class ChatMessage(
     val awaiting_reply: Boolean = false,
     val created_at: Long,
     @ColumnInfo(defaultValue = "''") val chat_id: String = "",
+    val reply_failure: String? = null,
+    val proposal_resolution: String? = null,
 )
 
 @Entity(tableName = "conversation")
@@ -40,6 +42,8 @@ data class Conversation(
 )
 
 data class ChatSearchHit(val chat_id: String, val message_id: String, val title: String, val excerpt: String)
+
+data class LoggedFoodName(val name: String, val count: Int)
 
 @Entity(tableName = "my_food")
 @Serializable
@@ -83,6 +87,7 @@ data class FoodEntry(
     val created_at: Long,
     val updated_at: Long,
     val product_size: String? = null,
+    val edit_snapshot: String? = null,
 )
 
 @Entity(tableName = "usage_log")
@@ -116,6 +121,8 @@ interface BackupDao {
     @Query("SELECT * FROM conversation ORDER BY rowid") suspend fun conversations(): List<Conversation>
     @Query("SELECT * FROM message ORDER BY rowid") suspend fun messages(): List<ChatMessage>
     @Query("SELECT * FROM food_entry ORDER BY rowid") suspend fun entries(): List<FoodEntry>
+    @Query("SELECT id FROM food_entry WHERE status IN ('confirmed', 'synced', 'sync_failed')")
+    suspend fun loggedFoodIds(): List<String>
     @Query("SELECT * FROM chat_action ORDER BY rowid") suspend fun actions(): List<ChatActionRow>
     @Query("SELECT * FROM usage_log ORDER BY id") suspend fun usage(): List<UsageRow>
 
@@ -188,6 +195,10 @@ interface DayDao {
     @Query("SELECT * FROM food_entry WHERE date = :day ORDER BY eaten_at, rowid")
     fun observeEntries(day: String): Flow<List<FoodEntry>>
 
+    @Query("""SELECT DISTINCT m.id, m.chat_id FROM message m JOIN food_entry f ON f.proposal_message_id = m.id
+        JOIN conversation c ON c.id = m.chat_id WHERE f.date = :day""")
+    fun observeLogOrigins(day: String): Flow<List<LogOrigin>>
+
     @Query("SELECT * FROM food_entry WHERE date = :day ORDER BY rowid")
     suspend fun entries(day: String): List<FoodEntry>
 
@@ -200,12 +211,19 @@ interface DayDao {
     @Query("SELECT * FROM food_entry WHERE proposal_message_id = :message ORDER BY rowid")
     suspend fun proposalEntries(message: String): List<FoodEntry>
     @Query("SELECT * FROM food_entry WHERE id = :id") suspend fun entry(id: String): FoodEntry?
-    @Query("SELECT * FROM food_entry WHERE status IN ('confirmed', 'synced', 'sync_failed') AND lower(name) = lower(:name) ORDER BY eaten_at DESC LIMIT 3")
-    suspend fun recentMatches(name: String): List<FoodEntry>
+    @Query("SELECT * FROM food_entry WHERE id IN (:ids)") fun observeEditTargets(ids: List<String>): Flow<List<FoodEntry>>
+    @Query("SELECT name, count(*) AS count FROM food_entry WHERE status IN ('confirmed', 'synced', 'sync_failed') GROUP BY name")
+    suspend fun loggedFoodNames(): List<LoggedFoodName>
     @Query("DELETE FROM food_entry WHERE id = :id AND status = 'pending_delete'") suspend fun finishDelete(id: String)
 
     @Insert suspend fun insert(message: ChatMessage)
-    @Update suspend fun update(message: ChatMessage)
+    @Query("UPDATE message SET proposal_resolution = :reason WHERE id = :id AND proposal_resolution IS NULL")
+    suspend fun resolveProposal(id: String, reason: String)
+    @Query("UPDATE message SET reply_failure = :reason WHERE id = :id AND awaiting_reply = 1")
+    suspend fun failReply(id: String, reason: String)
+
+    @Query("DELETE FROM message WHERE id = :id AND chat_id = :chat AND awaiting_reply = 1")
+    suspend fun deleteUnanswered(chat: String, id: String): Int
     @Insert suspend fun insertEntries(entries: List<FoodEntry>)
     @Insert suspend fun insertUsage(row: UsageRow)
     @Update suspend fun updateEntries(entries: List<FoodEntry>)
@@ -223,8 +241,10 @@ interface DayDao {
     suspend fun clearUsage()
 }
 
+data class LogOrigin(val id: String, val chat_id: String)
+
 @Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
-    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 5)
+    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 7)
 abstract class AhaarlyDatabase : RoomDatabase() {
     abstract fun dayDao(): DayDao
     abstract fun drinkDao(): DrinkDao

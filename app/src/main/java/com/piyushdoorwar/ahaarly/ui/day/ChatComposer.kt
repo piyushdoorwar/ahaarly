@@ -46,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -57,12 +59,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.ui.components.CameraCaptureSheet
 import com.piyushdoorwar.ahaarly.ui.components.CaptureSheet
 import com.piyushdoorwar.ahaarly.ui.components.PhotoSelectionSheet
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +76,7 @@ private enum class AttachmentSheet { Actions, Camera, Photos }
 fun ChatComposer(
     draft: ChatDraft, enabled: Boolean, vm: DraftActions, draftId: String, modifier: Modifier = Modifier,
     onBarcode: (() -> Unit)? = null, requestLabelPhoto: Boolean = false, onLabelPhotoRequested: (() -> Unit)? = null,
+    focusRequester: FocusRequester = remember(draftId) { FocusRequester() },
 ) {
     var attachmentSheet by remember(draftId) { mutableStateOf<AttachmentSheet?>(null) }
     var focused by remember { mutableStateOf(false) }
@@ -125,7 +128,7 @@ fun ChatComposer(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            painterResource(R.drawable.ic_close), "Remove photo ${index + 1}",
+                                            painterResource(AppIcons.close), "Remove photo ${index + 1}",
                                             modifier = Modifier.size(15.dp),
                                         )
                                     }
@@ -146,13 +149,13 @@ fun ChatComposer(
                     enabled = enabled && (slots > 0 || onBarcode != null),
                     modifier = Modifier.size(48.dp),
                 ) {
-                    Icon(painterResource(R.drawable.ic_add), "Add attachment", Modifier.size(24.dp))
+                    Icon(painterResource(AppIcons.add), "Add attachment", Modifier.size(24.dp))
                 }
                 BasicTextField(
                     value = draft.text,
                     onValueChange = vm::type,
                     enabled = enabled,
-                    modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused },
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester).onFocusChanged { focused = it.isFocused },
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink),
                     cursorBrush = SolidColor(colors.accent),
                     minLines = 1,
@@ -187,7 +190,7 @@ fun ChatComposer(
                         disabledContentColor = colors.muted,
                     ),
                 ) {
-                    Icon(painterResource(R.drawable.ic_send), null, Modifier.size(24.dp))
+                    Icon(painterResource(AppIcons.send), null, Modifier.size(24.dp))
                 }
             }
         }
@@ -195,13 +198,13 @@ fun ChatComposer(
     val closeAttachments: () -> Unit = { attachmentSheet = null }
     when (attachmentSheet) {
         AttachmentSheet.Actions -> CaptureSheet("Add attachment", closeAttachments) {
-            AttachmentAction("Take photo", R.drawable.ic_camera, enabled = slots > 0) {
+            AttachmentAction("Take photo", AppIcons.camera, enabled = slots > 0) {
                 attachmentSheet = AttachmentSheet.Camera
             }
-            AttachmentAction("Choose photos", R.drawable.ic_photos, enabled = slots > 0) {
+            AttachmentAction("Choose photos", AppIcons.photos, enabled = slots > 0) {
                 attachmentSheet = AttachmentSheet.Photos
             }
-            if (onBarcode != null) AttachmentAction("Scan barcode", R.drawable.ic_barcode) {
+            if (onBarcode != null) AttachmentAction("Scan barcode", AppIcons.packagedFood) {
                 closeAttachments()
                 onBarcode()
             }

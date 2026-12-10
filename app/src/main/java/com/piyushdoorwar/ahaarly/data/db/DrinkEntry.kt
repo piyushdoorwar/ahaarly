@@ -37,6 +37,9 @@ interface DrinkDao {
     @Query("SELECT * FROM drink_entry ORDER BY consumedAt")
     suspend fun all(): List<DrinkEntry>
 
+    @Query("SELECT id FROM drink_entry WHERE status NOT IN ('proposed', 'pending_delete')")
+    suspend fun loggedIds(): List<String>
+
     @Query("SELECT * FROM drink_entry WHERE id = :id")
     suspend fun entry(id: String): DrinkEntry?
 
@@ -45,6 +48,9 @@ interface DrinkDao {
 
     @Query("SELECT * FROM drink_entry WHERE date = :day AND foodEntryId IS NOT NULL")
     fun observeLinkedOn(day: String): Flow<List<DrinkEntry>>
+
+    @Query("SELECT * FROM drink_entry WHERE foodEntryId IN (:ids) AND status NOT IN ('proposed', 'pending_delete')")
+    fun observeLinkedForEdits(ids: List<String>): Flow<List<DrinkEntry>>
 
     @Query("SELECT * FROM drink_entry WHERE foodEntryId = :id")
     suspend fun linked(id: String): DrinkEntry?

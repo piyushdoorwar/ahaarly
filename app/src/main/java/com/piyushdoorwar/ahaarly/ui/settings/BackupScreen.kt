@@ -1,16 +1,11 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.clickable
 import android.app.Activity
 import android.text.format.Formatter
 import androidx.activity.result.IntentSenderRequest
@@ -26,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -34,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -44,10 +39,15 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.data.drive.REVOKE_FAILED
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
+import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.LocalDate
 import java.time.ZoneId
@@ -67,6 +67,12 @@ fun BackupScreen(
     val driveFiles by vm.files.collectAsStateWithLifecycle()
     val connected = drive?.owner == account.id && drive?.error != REVOKE_FAILED
     val disconnectPending = drive?.owner == account.id && drive?.error == REVOKE_FAILED
+    var now by remember { mutableStateOf(Instant.now()) }
+    LifecycleResumeEffect(account.id, connected) {
+        now = Instant.now()
+        if (connected && vm.driveAvailable) vm.recordConnectedBackupSeen(account)
+        onPauseOrDispose { }
+    }
     var deleteDrive by rememberSaveable { mutableStateOf(false) }
     var disconnect by rememberSaveable { mutableStateOf(false) }
     var driveOptions by rememberSaveable { mutableStateOf(false) }
@@ -104,17 +110,21 @@ fun BackupScreen(
                                 }.padding(vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), tint = colors.accent)
+                            Icon(painterResource(AppIcons.check), null, Modifier.size(20.dp), tint = colors.accent)
                             Column(Modifier.weight(1f)) {
                                 Text(account.email, style = MaterialTheme.typography.labelLarge, color = colors.ink)
                                 Text("Connected", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                             }
-                            Icon(painterResource(R.drawable.ic_next), null, Modifier.size(20.dp), tint = colors.muted)
+                            Icon(painterResource(AppIcons.next), null, Modifier.size(20.dp), tint = colors.muted)
                         }
                         Text(drive?.lastTime?.let { time ->
                             "Last backup ${formatDriveTime(Instant.parse(time))} · ${Formatter.formatFileSize(context, drive?.lastSize ?: 0)}"
                         } ?: "No backups yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                         drive?.error?.let { Text(it, color = colors.warning) }
+                        drive?.overdueSince(now)?.let { since ->
+                            val date = since.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                            Text("No backup since $date", color = colors.warning, style = MaterialTheme.typography.bodyMedium)
+                        }
                         if (drive?.error == "Access was removed; connect again.") {
                             TextButton(onClick = { vm.connectDrive(account) }, enabled = !state.busy) { Text("Connect again") }
                         }
@@ -146,22 +156,22 @@ fun BackupScreen(
                 SettingsRow("Export or import", onClick = { fileOptions = true }, enabled = !state.busy)
             }
         }
-        if (state.busy) item { CircularProgressIndicator(modifier = Modifier.padding(8.dp)) }
+        if (state.busy) item { ActivityProgress(Modifier.padding(8.dp)) }
         state.message?.let { message -> item { Text(message, color = if (state.failed) colors.warning else colors.muted) } }
     }
-    if (driveOptions) BackupSheet(onDismiss = { driveOptions = false }) {
-        SheetRow("Restore from Drive", "Replace this phone's data with a Drive backup", enabled = canRestore) {
+    if (driveOptions) ActionSheet(onDismiss = { driveOptions = false }) {
+        ActionSheetRow("Restore from Drive", "Replace this phone's data with a Drive backup", enabled = canRestore) {
             driveOptions = false
             vm.listDriveBackups(account)
         }
         if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted,
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp))
-        SheetRow("Delete backups from Drive", "Remove Ahaarly's copies from your Drive", danger = true) {
+        ActionSheetRow("Delete backups from Drive", "Remove Ahaarly's copies from your Drive", danger = true) {
             driveOptions = false
             deleteDrive = true
         }
     }
-    if (fileOptions) BackupSheet(onDismiss = { fileOptions = false }) {
+    if (fileOptions) ActionSheet(onDismiss = { fileOptions = false }) {
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Chats, saved foods, entries, and profile in one JSON file. Your API key stays on this device.",
                 color = colors.muted, style = MaterialTheme.typography.bodyMedium)
@@ -212,6 +222,13 @@ fun BackupScreen(
                         pluralStringResource(R.plurals.backup_saved_foods, counts.foods, counts.foods),
                         pluralStringResource(R.plurals.backup_chats, counts.chats, counts.chats)))
                     Text("This replaces the data currently on this device with the contents of the backup.")
+                    val missing = counts.missingLogEntries
+                    if (missing > 0) {
+                        Text(pluralStringResource(R.plurals.backup_missing_log_entries, missing, missing), color = colors.warning)
+                    } else {
+                        Text(stringResource(R.string.backup_all_log_entries_included))
+                    }
+                    Text(stringResource(R.string.backup_health_connect_preserved))
                 }
             },
             confirmButton = {
@@ -227,7 +244,7 @@ fun BackupScreen(
 fun BackupRecoveryScreen(failed: Boolean, retry: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        if (!failed) CircularProgressIndicator()
+        if (!failed) ActivityProgress()
         else {
             Text("Couldn't finish restoring the backup.")
             PrimaryButton(retry) { Text("Retry restore") }
@@ -238,32 +255,3 @@ fun BackupRecoveryScreen(failed: Boolean, retry: () -> Unit) {
 private fun formatDriveTime(time: Instant): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .format(time.atZone(ZoneId.systemDefault()))
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun BackupSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val colors = LocalAhaarlyColors.current
-    ModalBottomSheet(
-        onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = colors.surface, contentColor = colors.ink,
-    ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
-    }
-}
-
-@Composable
-private fun SheetRow(title: String, detail: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
-    val colors = LocalAhaarlyColors.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.labelLarge,
-                color = when { !enabled -> colors.muted; danger -> colors.danger; else -> colors.ink })
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-        }
-    }
-}

@@ -4,11 +4,13 @@ import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFoodMatcher
-import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.core.model.claudeAmount
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 
@@ -16,11 +18,11 @@ import kotlinx.serialization.json.JsonObject
 class ChatLookups(private val dao: DayDao, private val health: HealthConnectGateway) {
 
     suspend fun run(
-        name: String, input: JsonObject, library: List<FoodReference>, settings: Settings, today: LocalDate, zone: ZoneId,
+        name: String, input: JsonObject, library: List<FoodReference>, settings: Settings, today: LocalDate, zone: ZoneId, onFailure: () -> Unit = {},
     ): String = Lookups.trim(when (name) {
         Lookups.SEARCH_MY_FOODS -> searchFoods(library, Lookups.text(input, "query"))
         Lookups.FOOD_LOG -> foodLog(input, today)
-        Lookups.HEALTH_DATA -> healthData(input, settings, today, zone)
+        Lookups.HEALTH_DATA -> healthData(input, settings, today, zone, onFailure)
         else -> "Unknown lookup."
     })
 
@@ -36,7 +38,7 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
         if (found.isEmpty()) return "No saved food matches \"$query\"."
         return found.joinToString("\n") { ref ->
             val n = ref.food.nutrients
-            fun v(key: String) = n[key]?.let(::displayAmount) ?: "?"
+            fun v(key: String) = n[key]?.let(::claudeAmount) ?: "?"
             MyFoodMatcher.contextLine(ref) + " | ${v("kcal")} kcal P${v("protein_g")} C${v("carbs_g")} F${v("fat_g")}"
         }
     }
@@ -51,14 +53,17 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
             val rows = dao.entries(day.toString()).filter(FoodEntry::isLogged)
             if (rows.isEmpty()) "$day: nothing logged"
             else rows.joinToString("\n", prefix = "$day:\n") { row ->
-                "- ${row.meal_type}: ${row.name} ${displayAmount(row.quantity, row.unit)} ${row.unit} | ${displayAmount(row.kcal, "kcal")} kcal " +
-                    "P${displayAmount(row.protein_g, "g")} C${displayAmount(row.carbs_g, "g")} F${displayAmount(row.fat_g, "g")} [entry ${row.id}]"
-            } + "\n  total ${displayAmount(rows.sumOf { it.kcal }, "kcal")} kcal P${displayAmount(rows.sumOf { it.protein_g }, "g")} " +
-                "C${displayAmount(rows.sumOf { it.carbs_g }, "g")} F${displayAmount(rows.sumOf { it.fat_g }, "g")}"
+                "- ${row.meal_type}: ${row.foodItem().recordName} ${claudeAmount(row.quantity, row.unit)} ${row.unit} | " +
+                    "${row.foodItem().allValues().entries.joinToString { (key, value) -> "$key=$value" }} | " +
+                    "${Instant.ofEpochMilli(row.eaten_at).atOffset(ZoneOffset.ofTotalSeconds(row.eaten_at_offset)).toLocalTime()} [entry ${row.id}]"
+            } + "\n  total ${claudeAmount(rows.sumOf { it.kcal }, "kcal")} kcal P${claudeAmount(rows.sumOf { it.protein_g }, "g")} " +
+                "C${claudeAmount(rows.sumOf { it.carbs_g }, "g")} F${claudeAmount(rows.sumOf { it.fat_g }, "g")}"
         }.joinToString("\n")
     }
 
-    private suspend fun healthData(input: JsonObject, settings: Settings, today: LocalDate, zone: ZoneId): String {
+    private suspend fun healthData(
+        input: JsonObject, settings: Settings, today: LocalDate, zone: ZoneId, onFailure: () -> Unit,
+    ): String {
         val from = Lookups.text(input, "from")
         val to = Lookups.text(input, "to")
         if (from == null || to == null) return "Give both from and to as dates no later than $today."
@@ -75,6 +80,7 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            onFailure()
             emptySet()
         }
         val limit = health.historyLimit(settings.olderHistory, granted, today)
@@ -94,6 +100,7 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
+                    onFailure()
                     "$label: could not be read"
                 }
             }

@@ -3,12 +3,17 @@ package com.piyushdoorwar.ahaarly.ui.foods
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import com.piyushdoorwar.ahaarly.ui.components.PinnedPageBar
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
+import com.piyushdoorwar.ahaarly.ui.components.pageBand
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -33,14 +38,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
+import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
+import com.piyushdoorwar.ahaarly.core.chat.choiceState
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
+import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
@@ -50,20 +60,27 @@ import com.piyushdoorwar.ahaarly.ui.barcode.catalogNote
 import com.piyushdoorwar.ahaarly.ui.day.ChatComposer
 import com.piyushdoorwar.ahaarly.ui.day.ChatMarkdown
 import com.piyushdoorwar.ahaarly.ui.day.ChatStatus
+import com.piyushdoorwar.ahaarly.ui.day.ChoiceMessage
+import com.piyushdoorwar.ahaarly.ui.day.FailedReply
 import com.piyushdoorwar.ahaarly.ui.day.MessageWithActions
 import com.piyushdoorwar.ahaarly.ui.day.PhotoThumbnail
 import com.piyushdoorwar.ahaarly.ui.day.PhotoViewer
 import com.piyushdoorwar.ahaarly.ui.day.readableMarkdown
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 
 @Composable
 fun MyFoodsScreen(
-    vm: MyFoodsViewModel, onBack: () -> Unit, onUnauthorized: (Int, String) -> Unit,
+    vm: MyFoodsViewModel, updates: UpdateViewModel, onBack: () -> Unit, onUnauthorized: (Int, String) -> Unit,
     openChat: (FoodReference?, MyFood?, Boolean) -> Unit,
     resumeChat: () -> Unit = {},
+    openSeeding: () -> Unit = {},
 ) {
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
     val pending by vm.pending.collectAsStateWithLifecycle()
+    val canSeed by vm.canSeed.collectAsStateWithLifecycle()
+    LaunchedEffect(vm) { vm.refreshSeederAccess() }
     val colors = LocalAhaarlyColors.current
     var query by rememberSaveable { mutableStateOf("") }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -71,6 +88,7 @@ fun MyFoodsScreen(
     var deleting by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var barcodeOpen by remember { mutableStateOf(false) }
+    var barcodeActions by rememberSaveable { mutableStateOf(false) }
     var recheck by remember { mutableStateOf<FoodReference?>(null) }
     var match by remember { mutableStateOf<BarcodeMatch?>(null) }
     var matchedSavedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -86,38 +104,46 @@ fun MyFoodsScreen(
         } else null,
     )
     else Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        SectionHeader("My Foods", onBack) {
-            HeaderIcon(R.drawable.ic_barcode, "Barcode") { barcodeOpen = true }
-            HeaderIcon(R.drawable.ic_add, "Add food") { openChat(null, null, false) }
-        }
-        LazyColumn(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth), contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    label = { Text("Search saved foods") }, singleLine = true)
-                error?.let { Text(it, color = colors.warning) }
+        val list = rememberLazyListState()
+        val actions: @Composable () -> Unit = {
+            HeaderIcon(AppIcons.packagedFood, "Barcode") {
+                if (canSeed) barcodeActions = true else barcodeOpen = true
             }
-            // MF-Q11: an unfinished food session from an earlier visit.
-            pending?.let { saved ->
+            HeaderIcon(AppIcons.add, "Add food") { openChat(null, null, false) }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                pageBand("My Foods", "Find and manage your saved foods", onBack, actions)
                 item {
-                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
-                        border = BorderStroke(1.dp, colors.border)) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Unfinished food", style = MaterialTheme.typography.titleSmall)
-                            Text(saved.food.name?.takeIf(String::isNotBlank) ?: "A food you were adding with AI",
-                                color = colors.muted)
-                            Row {
-                                TextButton(onClick = { vm.resume(); resumeChat() }) { Text("Resume") }
-                                TextButton(onClick = vm::discardPending) { Text("Discard", color = colors.danger) }
+                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                        label = { Text("Search saved foods") }, singleLine = true)
+                    error?.let { Text(it, color = colors.warning) }
+                }
+                // MF-Q11: an unfinished food session from an earlier visit.
+                pending?.let { saved ->
+                    item {
+                        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
+                            border = BorderStroke(1.dp, colors.border)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Unfinished food", style = MaterialTheme.typography.titleSmall)
+                                Text(saved.food.name?.takeIf(String::isNotBlank) ?: "A food you were adding with AI",
+                                    color = colors.muted)
+                                Row {
+                                    TextButton(onClick = { vm.resume(); resumeChat() }) { Text("Resume") }
+                                    TextButton(onClick = vm::discardPending) { Text("Discard", color = colors.danger) }
+                                }
                             }
                         }
                     }
                 }
+                if (visible.isEmpty()) item { Text(if (q.isEmpty()) "No saved foods yet. Tap + to add one." else "No matching foods.", color = colors.muted) }
+                items(visible, key = { it.id }) { ref ->
+                    SavedFoodRow(ref.food) { selectedId = ref.id }
+                }
             }
-            if (visible.isEmpty()) item { Text(if (q.isEmpty()) "No saved foods yet. Tap + to add one." else "No matching foods.", color = colors.muted) }
-            items(visible, key = { it.id }) { ref ->
-                SavedFoodRow(ref.food) { selectedId = ref.id }
-            }
+            PinnedPageBar("My Foods", list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)
         }
     }
     selected?.let { selected ->
@@ -139,11 +165,22 @@ fun MyFoodsScreen(
             else -> Unit
         }
     }
+    if (barcodeActions) ActionSheet(onDismiss = { barcodeActions = false }, title = "Barcode") {
+        ActionSheetRow("Look up barcode", icon = AppIcons.packagedFood) {
+            barcodeActions = false
+            barcodeOpen = true
+        }
+        if (canSeed) ActionSheetRow("Add to catalog", enabled = pending == null, icon = AppIcons.add) {
+            barcodeActions = false
+            openSeeding()
+        }
+    }
     if (barcodeOpen) BarcodeLookup(
+        updates = updates,
         onDismiss = { barcodeOpen = false; recheck = null },
         onMatch = { result ->
             barcodeOpen = false
-            if (result.savedId != null && !result.fromCatalog && result.food.name != null) {
+            if (result.savedId != null && !result.fromCatalog && !result.editManually) {
                 edit = false
                 selectedId = result.savedId
                 matchedSavedId = result.savedId
@@ -182,6 +219,7 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
         shape = MaterialTheme.shapes.medium, color = colors.surface, border = BorderStroke(1.dp, colors.border)) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            FoodInitialTile(food.name.orEmpty())
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(food.name.orEmpty(), style = type.titleMedium)
                 if (product.isNotEmpty()) Text(product, style = type.labelMedium, color = colors.muted)
@@ -203,18 +241,42 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
 }
 
 @Composable
-fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: () -> Unit) {
+fun FoodEditorChatScreen(
+    vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: () -> Unit,
+    onSeedSubmitted: (alreadyListed: Boolean) -> Unit = {},
+) {
     val session by vm.session.collectAsStateWithLifecycle()
+    val pending by vm.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pending?.id) {
+        if (pending?.loggedSeed != null && session.turns.isEmpty()) vm.resume()
+    }
+    val composerFocus = remember(session.id) { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
     val saved = foods.firstOrNull { it.id == session.foodId }?.food
     val colors = LocalAhaarlyColors.current
     var review by remember(session.id) { mutableStateOf(false) }
     var discard by remember(session.id) { mutableStateOf(false) }
     var saving by remember(session.id) { mutableStateOf(false) }
+    var sharing by remember(session.id) { mutableStateOf<Pair<MyFood, CatalogDraftReview>?>(null) }
+    var reviewedFood by remember(session.id) { mutableStateOf<MyFood?>(null) }
+    var submittingSeed by remember(session.id) { mutableStateOf(false) }
+
+    fun saveFood(food: MyFood, draft: CatalogDraftSubmission? = null) {
+        sharing = null
+        vm.store(food, session.foodId, { vm.end(); onBack() }, {
+            saving = false
+            review = false
+            vm.showError("Couldn't save the food.")
+        }, sourceAction = session.loggedSeed?.actionId, catalogDraft = draft)
+    }
+
     var viewing by remember(session.id) { mutableStateOf<Pair<List<java.io.File>, Int>?>(null) }
     val list = rememberLazyListState()
-    val hasStatus = session.action.sending || session.action.error != null || session.awaiting
-    val count = session.turns.count { !it.hidden } + (if (session.hasProposal) 1 else 0) + (if (hasStatus) 1 else 0)
+    val hasStatus = session.action.sending || session.action.error != null
+    val turns = session.turns.filter { !it.hidden || it.unanswered && session.action.turnId != it.id }
+    val showLabelGuidance = session.catalogBarcode != null && session.catalogLabelPhoto == null
+    val count = turns.size + listOf(session.hasProposal, hasStatus, showLabelGuidance).count { it }
     val follow = !list.canScrollForward
 
     fun close() {
@@ -236,23 +298,47 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
         }
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        SectionHeader(if (session.foodId == null) "Add food" else "Update food", ::close)
+        SectionHeader(when {
+            session.seeding -> "Add catalog product"
+            session.foodId == null -> "Add food"
+            else -> "Update food"
+        }, ::close)
         LazyColumn(Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            itemsIndexed(session.turns.filterNot(FoodTurn::hidden), key = { index, _ -> index }) { _, turn ->
-                MessageWithActions(turn.sentAt, if (turn.user) turn.text else readableMarkdown(turn.text), Modifier.fillMaxWidth(),
-                    if (turn.user) Alignment.End else Alignment.Start) {
-                    turn.photos.chunked(2).forEach { group ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            group.forEach { file -> PhotoThumbnail(file, Modifier.size(96.dp)) { viewing = turn.photos to turn.photos.indexOf(file) } }
+            itemsIndexed(turns, key = { _, turn -> turn.id }) { index, turn ->
+                Column {
+                    val asked = if (turn.user) null else remember(turn.blocks) { ChoiceQuestion.fromBlocks(turn.blocks) }
+                    if (asked != null) {
+                        val later = turns.asSequence().drop(index + 1).filter(FoodTurn::user).map(FoodTurn::blocks)
+                        ChoiceMessage(turn.sentAt, turn.text, asked, choiceState(later, asked.toolId),
+                            enabled = !session.action.busy && !saving,
+                            onOther = { composerFocus.requestFocus(); keyboard?.show() },
+                            onSend = { _, values -> vm.answerChoice(asked.toolId, values) })
+                    } else if (!turn.hidden) {
+                        MessageWithActions(turn.sentAt, if (turn.user) turn.text else readableMarkdown(turn.text), Modifier.fillMaxWidth(),
+                            if (turn.user) Alignment.End else Alignment.Start) {
+                            turn.photos.chunked(2).forEach { group ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    group.forEach { file -> PhotoThumbnail(file, Modifier.size(96.dp)) { viewing = turn.photos to turn.photos.indexOf(file) } }
+                                }
+                            }
+                            if (turn.text.isNotBlank()) {
+                                if (turn.user) Surface(shape = MaterialTheme.shapes.medium, color = colors.primaryTint) {
+                                    Text(turn.text, Modifier.padding(10.dp))
+                                } else ChatMarkdown(turn.text)
+                            }
                         }
                     }
-                    if (turn.text.isNotBlank()) {
-                        if (turn.user) Surface(shape = MaterialTheme.shapes.medium, color = colors.primaryTint) {
-                            Text(turn.text, Modifier.padding(10.dp))
-                        } else ChatMarkdown(turn.text)
+                    if (turn.unanswered && session.action.turnId != turn.id) {
+                        FailedReply(turn.replyFailure, !session.action.busy && !saving, openAiSetup,
+                            onRetry = { vm.retryReply(turn.id) }, onDiscard = { vm.discardReply(turn.id) },
+                            detail = turn.failureDetail)
                     }
                 }
+            }
+            if (showLabelGuidance) item {
+                Text("Photograph the back of the pack so the nutrition table and barcode are visible.",
+                    color = colors.muted)
             }
             if (session.hasProposal) item {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -266,26 +352,89 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
                     }
                 }
             }
-            if (hasStatus) item { ChatStatus(session.action, session.awaiting, openAiSetup) { vm.send(retry = true) } }
+            if (hasStatus) item { ChatStatus(session.action, openAiSetup) }
             if (count == 0) item {
-                Text("Share a label, food photo, or nutrition details.", color = colors.muted)
+                Text(session.loggedSeed?.let { "Using ${it.eaten.label} from your log." }
+                    ?: "Share a label, food photo, or nutrition details.", color = colors.muted)
             }
         }
-        ChatComposer(session.draft, !session.action.busy && !session.awaiting && !saving, vm, session.id,
+        ChatComposer(session.draft, !session.action.busy && !saving, vm, session.id,
             Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 16.dp, vertical = 8.dp),
-            requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest)
+            requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest,
+            focusRequester = composerFocus)
     }
     viewing?.let { (files, start) -> PhotoViewer(files, start) { viewing = null } }
-    if (review) MyFoodEditor(session.food, onDismiss = { if (!saving) review = false }, onSave = { food ->
+    if (review && sharing == null) MyFoodEditor(reviewedFood ?: session.food, onDismiss = {
+        if (!saving) {
+            review = false
+            reviewedFood = null
+        }
+    }, onSave = { food ->
         if (!saving) {
             saving = true
-            vm.store(food, session.foodId, { vm.end(); onBack() }, {
-                saving = false
-                review = false
-                vm.showError("Couldn't save the food.")
-            })
+            reviewedFood = food
+            vm.reviewCatalogSubmission(food) { draft ->
+                if (draft == null) saveFood(food) else sharing = food to draft
+            }
         }
-    }, saved = saved)
+    }, saved = saved, loggedSeed = session.loggedSeed, reviewingCapture = true)
+    sharing?.let { (food, result) ->
+        fun returnToReview() {
+            if (submittingSeed) return
+            sharing = null
+            saving = false
+        }
+        AlertDialog(
+            onDismissRequest = ::returnToReview,
+            title = { Text(when {
+                result !is CatalogDraftReview.Ready -> "Check the label before sharing"
+                session.seeding -> "Submit this product for review?"
+                else -> "Share this product for review?"
+            }) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    when (result) {
+                        is CatalogDraftReview.Ready -> {
+                            Text("Share if the product details and nutrition values match the photographed label.")
+                            if (result.firstShare) Text(
+                                "Ahaarly receives product details only. Your photo and food log stay out of the catalog. " +
+                                    "An operator reviews the draft before it appears in scans. You can turn this off in Settings.",
+                            )
+                            if (session.seeding) session.action.error?.let { Text(it, color = colors.warning) }
+                        }
+                        is CatalogDraftReview.Blocked -> Text(result.message)
+                    }
+                }
+            },
+            confirmButton = {
+                if (result is CatalogDraftReview.Ready) TextButton(enabled = !submittingSeed, onClick = {
+                    if (session.seeding) {
+                        submittingSeed = true
+                        vm.submitSeed(result.draft, onComplete = { alreadyListed ->
+                            vm.end()
+                            onSeedSubmitted(alreadyListed)
+                        }, onFailure = { submittingSeed = false })
+                    } else saveFood(food, result.draft)
+                }) {
+                    Text(when {
+                        submittingSeed -> "Submitting…"
+                        session.seeding -> "Submit draft"
+                        else -> "Save and share"
+                    })
+                } else if (result is CatalogDraftReview.Blocked && result.retake) TextButton(onClick = {
+                    returnToReview()
+                    review = false
+                    reviewedFood = null
+                    vm.retakeLabelPhoto()
+                }) { Text("Retake photo") }
+                else TextButton(onClick = ::returnToReview) { Text("Edit details") }
+            },
+            dismissButton = {
+                if (session.seeding) TextButton(onClick = ::returnToReview, enabled = !submittingSeed) { Text("Back to review") }
+                else TextButton(onClick = { saveFood(food) }) { Text("Save to My Foods only") }
+            },
+        )
+    }
     if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text("Discard this draft?") },
         text = { Text("This clears the temporary conversation and its photos.") },
         confirmButton = { TextButton(onClick = { vm.end(); onBack() }) { Text("Discard", color = colors.danger) } },
@@ -293,11 +442,14 @@ fun FoodEditorChatScreen(vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: 
 }
 
 @Composable
-internal fun SectionHeader(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
+internal fun SectionHeader(title: String, onBack: () -> Unit, subtitle: String? = null, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        HeaderIcon(R.drawable.ic_back, "Back", onBack)
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        HeaderIcon(AppIcons.back, "Back", onBack)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = LocalAhaarlyColors.current.muted)
+        }
         actions()
     }
 }

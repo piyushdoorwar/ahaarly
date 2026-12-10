@@ -27,18 +27,14 @@ internal sealed class LookupSnapshot
             return (long[])counts.Clone();
     }
 
-    internal object Read(int totalUsers = 0, int activeUsersLast30Days = 0, int activeSessions = 0)
+    internal LookupStats Read()
     {
         lock (sync)
-            return new
-            {
-                outcomes = Enum.GetValues<LookupOutcome>().ToDictionary(value => value.ToString(),
+            return new(
+                Enum.GetValues<LookupOutcome>().ToDictionary(value => value.ToString(),
                     value => counts[(int)value]),
-                recentSamples = samples,
-                meanRecentMilliseconds = samples > 0 ? Math.Round(recentMilliseconds.Sum() / samples, 2) : 0,
-                totalUsers,
-                activeUsersLast30Days,
-                activeSessions,
-            };
+                samples, samples > 0 ? Math.Round(recentMilliseconds.Sum() / samples, 2) : 0);
     }
 }
+
+internal sealed record LookupStats(Dictionary<string, long> Outcomes, int RecentSamples, double MeanRecentMilliseconds);

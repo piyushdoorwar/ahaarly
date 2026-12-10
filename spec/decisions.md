@@ -2,6 +2,537 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Dashboard connection icon and compact cards (DH-17..DH-19)
+
+- **Health Connect state is a header icon, not a line in the card.** Why: the body kept
+  room for a message that might appear, which left large empty areas, and a message that
+  appears or goes away moves the layout. A fixed icon slot before the existing header icons
+  changes nothing else when it appears. Alternatives: keep the reserved space (rejected:
+  looks broken); show the message only when settled without reserving space (rejected:
+  layout shift, DH-07a).
+- **No "Logged" label on fiber and no plain-water line on the Hydration card.** Why: both
+  explained a detail most visits do not need; the detail pages already show sources,
+  partial reporting and the plain-water subtotal.
+
+## 2026-12-10 One outcome card per turn and a coloured totals strip (OC, TS)
+
+- **Every outcome of a turn goes in one card, one row each, with Health Connect status
+  once at the foot.** Why: logged food, drinks and the My Foods offer each had their own
+  look and spacing, and "Synced to Health Connect" repeated under every line. One receipt
+  shape is easier to scan and quieter. Alternatives: all outcomes as plain lines with no
+  card (rejected: they blend into Claude's text); one card per outcome (rejected: three
+  boxes for one message).
+- **The My Foods offer is a row in that card, not its own box.** Why: it is about the same
+  item; a second bordered box made it look like a different message.
+- **Totals strip: colour only on dots and a thin split bar.** Why: the series colours
+  already mean protein, carbs and fat on the dashboard, so the strip teaches the same key;
+  keeping text in `ink` keeps contrast. Alternatives: coloured figures (rejected: the
+  light-mode series colours fail text contrast); a green band like spec 30's (rejected:
+  the chat stays quiet, LK-02).
+
+## 2026-12-10 Food log layout and chat menu alignment (FL-13..FL-16, PR-09, MN-01)
+
+- **One plus in the Food log header replaces the two logging buttons.** Why: the buttons
+  took a full row on every visit for an occasional action; a header plus with a two-item
+  menu is cleaner and still one tap away. An empty day keeps both as buttons so the first
+  entry is easy to find. Alternatives: a floating action button (rejected: it covers the
+  last rows and the three-dot buttons); keep the buttons (rejected: clutter).
+- **Dividers only between meals; entries in a meal are spaced, not ruled.** Why: a line
+  under every entry made the list look like one long table and hid where a meal ends.
+  Space groups a meal's entries; a divider marks the change of meal. Alternative: a card
+  per meal (rejected for now: spec 30's table cards may cover it, and cards on cards add
+  borders on a small screen).
+- **Entry rows in three lines with kcal in a right-hand column and the source mark on the
+  second line.** Why: names start on one edge, kcal reads down one column, and the amount
+  no longer wraps into the name.
+- **The chat menu has one 16dp inset, and the calendar's day number is centred in the
+  calendar body.** Why: observed on a phone, the footer and the day number did not match the
+  UI preview.
+
+## 2026-12-10 The app takes the console look in its own greens (spec 30)
+
+- **The app borrows the Developer Tools website's structure (header band, filled current
+  item, icon tiles, tinted table heads, pills, meters), not its colours.** Why: the admin
+  already uses that structure in Ahaarly's greens (WS-07); giving the app the same band and
+  components makes the app, site and admin read as one product, and the patterns make
+  pages easier to tell apart and tables easier to scan. Alternatives: copy the website's
+  teal, lime and indigo (rejected: it is another product's look, and a second action colour
+  weakens the one green primary); leave the app as it is (rejected: top-level pages look
+  alike, and the chat menu does not show which chat is open at a glance).
+- **No band on the chat screen.** Why: the chat is where food is logged, with the keyboard
+  open; a band would take space from the conversation. Alternative: a smaller band on the
+  chat (rejected for the same reason).
+- **Band tokens are fixed shades of `primary`, the same as the admin's.** Why: one band
+  across the admin and the app, with contrast checked once. Alternative: separate light and
+  dark bands (rejected: `primary` already does not change between modes).
+
+## 2026-12-10 The admin becomes an operator console (WS-07)
+
+- **`/admin` gets a console shell (sidebar, header band, scrolling content, status bar)
+  instead of the public site's header.** Why: the admin is used to work through lists and
+  review drafts, not to read about the app. A fixed sidebar keeps the three sections one
+  click away, a band names the page clearly, and compact tables, badges and tiles fit more
+  rows on screen than the marketing layout. WS-03 still holds: the same tokens, DM Sans and
+  transitions, so it reads as Ahaarly. Alternatives: give the admin the public site's header
+  and page width (rejected: it wastes space on data pages and makes the admin look like a
+  marketing page); a component library theme (rejected: scripts and a build step the
+  server-rendered admin does not have, WS-06).
+- **The band is the one place with derived colours.** Why: white and green type on
+  `primary` itself fails contrast, so the band uses two deeper mixes of `primary`
+  computed in CSS rather than new hex values, and the shapes use only Ahaarly's greens.
+- **Admin icons follow IC-01** (Material Symbols by name, from a manifest), served as a
+  same-origin sprite, so the strict content security policy is unchanged.
+
+## 2026-12-09 Ideas from reviewing another Claude chat assistant
+
+A review of a web-based Claude assistant (a tool loop over an MCP server, with
+approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code.
+
+- **Icons come from Material Symbols by name, through one manifest and one registry
+  (IC-01..IC-07).** Why: the drawables were copied or drawn by hand one at a time
+  (the Food log plate is hand-drawn), so nothing kept them in one style or checked that a
+  kind always used the same glyph. Naming icons in data, with fixed glyphs per food kind
+  and per status, keeps them consistent and makes a new icon a one-line change.
+  Alternatives: bundling the Material Symbols variable font and drawing glyphs by
+  ligature (rejected: several MB for a few dozen icons, and the preview sprite reads
+  drawables); keep hand-made drawables (rejected: the drift this fixes). The plate stays
+  as the one listed exception until a symbol replaces it.
+- **Outside text is data, never instructions (CL-16).** Why: the system prompt had no
+  such rule, while label OCR, shared-catalog names and Health Connect data now reach
+  Claude, and some of that text is written by other people. The validators already
+  gate every write; the prompt rule stops Claude acting on planted text before that.
+- **Claude stays on food (CL-17).** Why: the prompt never said what is out of scope. On
+  hosted credits an off-topic essay costs Ahaarly money; with an own key it costs the
+  user. A one-sentence decline costs little and keeps the chat open. Alternative: a
+  classifier call first (rejected: a call and latency on every message, MR-01).
+- **A pinned prompt version on usage rows and reports (CL-18).** Why: prompt changes
+  were invisible after the fact, so a bad reply in a report could not be tied to the
+  prompt that wrote it. A hash test forces the bump.
+- **`pause_turn` and unknown stop reasons are treated as interrupted (CL-10).** Why:
+  CL-10 listed only four reasons; Ahaarly sends no server-side tools, so continuing the
+  loop (what a server-tool assistant does) is not needed, but the reason must not fall
+  through to "complete".
+- **Stop a running reply (SR-01..SR-03).** Why: a long or wrong reply could only be
+  waited out, since the composer is held until the turn ends. A stopped turn reuses the
+  interrupted-turn rules, so nothing half-done is replayed or saved.
+- **App-built follow-up buttons on cards (FU-01..FU-05).** Why: common next steps
+  (change it, log it again) took typing. Buttons that fill the composer rather than send
+  keep me in control of the wording; **Log again** needs no Claude call at all.
+  Alternative: Claude-written suggestions (rejected: costs tokens and its labels could
+  promise actions the app does not have).
+- **Starters in an empty daily chat (EC-01, EC-02).** Why: a blank chat gives no hint of
+  what works, above all without a key. The QE-04 builder already makes examples from my
+  own data; showing them up front costs nothing.
+- **Show saved values on an app card, not in Claude's text (SK-60..SK-64).** Why: asked
+  "how much protein in my oats", Claude answers by retyping the stored figures,
+  which it can misquote. A card built from the database, plus a rule not to repeat its numbers,
+  makes the figure come from one place. `show_food` reuses `request_app_action`'s
+  `query`, so no strict-schema budget is spent.
+
+## 2026-12-10 Static public site, React for the signed-in pages (WS-02, WS-06)
+
+- **The public site stays static; seamless navigation comes from cross-document view
+  transitions and prefetch.** Why: it is a few pages that must load instantly, rank in
+  search and work without JavaScript. A React site would need pre-rendering to match that,
+  which is a build pipeline for pages that rarely change.
+- **`/admin` and a later web app at `/app` become one React and TypeScript application.**
+  Why: the admin console will keep growing (review, diffs, bulk actions, search), the web
+  app needs a real client, and both are behind a login where search does not matter. One
+  codebase shares components between them. The shared tokens (WS-03) and transitions make
+  the static site and the React pages feel like one product without sharing code.
+- **The move happens when admin first needs real interaction, not as a rewrite.** Why: the
+  server-rendered admin runs no JavaScript at all, which is its strongest protection. A
+  React admin keeps that bar with own-origin scripts only, pinned dependencies and the same
+  Access and same-origin checks on its JSON endpoints.
+- Alternatives: React for everything (rejected: worse first load and search for the public
+  pages); keep server-rendered admin forever (rejected: it does not scale to the planned
+  tools or share anything with a web app).
+
+## 2026-12-10 `/admin` settings come from GitHub (PB-07, SC-11)
+
+- **The admin allowlist is a `production` environment secret, and the Access issuer and
+  audience are environment variables, delivered by the API deploy.** Why: setting them
+  by hand on the VM is easy to forget, and the allowlist empty means even the operator
+  is locked out. Delivering them with each release, like the telemetry secret, keeps
+  one place to change them and lets a rollback keep the settings it was deployed with.
+  The email is a secret so it never appears in logs; the issuer and audience identify
+  the Access application and are not secret. Alternative: write them into
+  `runtime.env` from the workflow (rejected: it edits a hand-managed file and a
+  rollback would not restore the old values).
+
+## 2026-12-10 Database schemas, UUIDv7 IDs and row metadata (PB-13..PB-16)
+
+- **Tables live in per-area schemas** (`catalog.*`, `identity.*`), singular schema and
+  plural tables. Why: the flat `public` names (`catalog_products`, `user_sessions`) carried
+  the area in every name and mixed areas in one namespace. `identity` instead of `user`,
+  because `user` is reserved in PostgreSQL and would need quoting in every statement.
+- **Products are keyed by a UUIDv7 `Id`, with barcode a unique optional column.** Why:
+  foods without a barcode may enter the catalog later (SC-Q3). For now every entry path
+  still requires a barcode, so no behaviour changes. Alternative: keep barcode as the key
+  (rejected: a later change of key touches every reference).
+- **New record IDs are UUIDv7.** Why: time-ordered keys index better and sort by creation.
+  The anonymous telemetry install ID and sync nonces stay random v4, because a v7 ID
+  reveals when it was made.
+- **Revisions, drafts, audit entries and draft quotas stay as tables.** Why: revisions
+  serve `/admin` history; drafts hold proposals apart from approved rows; the audit keeps
+  before and after values, which last-writer metadata cannot; the quota survives the
+  account ID being cleared at review (SC-10).
+- **Row metadata is set by the database context**, with actors `app` and `system` instead
+  of account IDs, so SC-10 holds. Only the server tables get it; the phone's Room tables
+  are single-user and unchanged.
+- The two catalog migrations that were never released are replaced by one migration that
+  also moves the live user tables.
+
+## 2026-12-10 Saved-food provenance and the seeding loop (SC-16, SC-17)
+
+- Store provenance inside the existing My Foods document, which is already backed up.
+  Older documents decode as unknown. Editing the underlying product or nutrient facts
+  manually changes provenance. An equivalent weight or alias edit preserves it.
+- Seeder access comes from the signed-in catalog capability. Seed products go straight
+  from label review to draft intake and return to the scanner after acceptance.
+
+## 2026-12-10 Approve drafts from the site or MCP (SC-12, SC-25, SC-26)
+
+- Android and MCP product submissions enter the review queue. The operator can correct
+  and approve any pending revision through the site or MCP. Both use the same
+  publication transaction. The approval action names the exact revision being reviewed.
+
+## 2026-12-10 Separate draft editing from approval (SC-07, SC-12, SC-25)
+
+- Keep pending proposals and approved versions in separate tables with the same product
+  fields. Editing a proposal creates a new pending ID so an earlier review cannot approve
+  values the reviewer has not seen. Admin can publish directly or save a draft.
+- The MCP tools can read pending drafts and revise or withdraw their own drafts.
+  Android's label photo flow submits product values for review after user confirmation.
+
+## 2026-12-10 Shared catalog implementation details (SC-09, SC-14, SC-23..SC-26)
+
+- The catalog and Android use the same nutrient definitions. Validation allows label
+  rounding and macro energy differences within 25 kcal or 25%. Review protects against
+  stale writes by requiring the expected product version.
+- Managed OAuth lives at Cloudflare Access. A signed service client ID can map to an
+  allowlisted operator on the MCP route. Browser writes still require the site Origin.
+- Record the first public lookup before returning a product. Require retirement and a
+  second confirmation before permanent deletion. The old lookup route remains a miss
+  for pre-upgrade clients that display the old attribution in code.
+
+## 2026-12-09 Catalog management in `/admin` and an operator MCP server (SC-21..SC-27)
+
+- **`/admin` gets a product list, search, add, edit and retire.** Why: the operator needs
+  to fix and add products quickly, not only approve drafts. Retire instead of delete keeps
+  version history and lets a mistake be undone.
+- **An MCP server behind the same Cloudflare Access and allowlist as `/admin`.** Why: the
+  operator can read label photos in any AI chat app within that app's own allowance and
+  add products without spending Ahaarly's AI budget. One access rule for both routes.
+- **MCP writes become operator drafts, approved in bulk.** Why: an AI can misread a label
+  digit; a quick bulk approval is cheaper than a wrong value served to every user.
+
+## 2026-12-09 Code to change to match the spec (found while naming tests)
+
+- **The dashboard moves to the shared number formatter (ND-01, ND-02).** It formatted
+  every number to one decimal with locale grouping, so kcal and mL could show decimals.
+  The spec wins; grouping moves into the shared formatter. Alternative: let the dashboard
+  keep its own, rejected because the same value would read differently on two screens.
+- **Restore falls back to the default for an unknown setting (BK-22).** The code refused
+  the whole backup for an unoffered photo retention value. The spec wins.
+- **Validators move from the chat repository into `core/` (SK-02).** Why: they mix Room
+  calls with pure checks, so SK-13, SK-18, SK-30, SK-31 and HC-20 cannot be unit-tested on
+  the JVM. A refactor with no behaviour change, followed by the missing tests.
+- All three are code work for the next session; the specs are already right or updated.
+
+## 2026-12-09 Ahaarly is a public app; Google Play is in scope (PL-Q1)
+
+- **Grafana is the one place to watch Ahaarly (OB-L10..OB-L12).** Why: alerts must run
+  when nobody is looking, and the business numbers live in PostgreSQL behind `/admin`,
+  which no connector reaches. The heartbeat sends daily totals to Grafana and one
+  overview dashboard sits on top. An artifact dashboard built from connectors was
+  considered: it cannot alert and cannot see accounts or credits; it may come later as a
+  summary view of Grafana.
+- **Usage shows an estimated cost for own-key users (UL-06..UL-08, PL-Q16).** Why: public
+  users paying Anthropic want to know what Ahaarly costs them. A shipped price table,
+  checked against Anthropic's pricing page each release and dated, keeps the estimate
+  honest; unknown models show no figure rather than a guess. Credit users see credits.
+- **Drive backups stay without app-level encryption (BK-11, PL-Q13).** Why: a key kept
+  only on the phone is lost exactly when a restore is needed, and a user passphrase that
+  is forgotten makes the backup unreadable with no recovery. The folder is private to
+  Ahaarly and Google encrypts it; this is disclosed plainly.
+- **Open beta in India with a server account cap and waitlist (M10c, PL-20..PL-23,
+  GA-09..GA-11).** Why: limits sign-ups while the VM, the operator's review time and the
+  starter-credit budget are unproven; the server cap works for both builds and does not
+  depend on Play settings, and a waitlist keeps people who arrive while full. Credits go
+  on sale with the open beta, so the review key retires there.
+- **Per-account limits, a load test and alerts before production (PB-10..PB-12, PL-Q11).**
+  Why: with credits, every AI request from a credit user crosses one Lightsail VM, and
+  the proxy mostly holds open streams, so concurrency, not CPU, sets capacity. Limits
+  start conservative and are tuned from the load test.
+- **Credits ship with the production launch (M10b, spec 24).** Built and tested during
+  the 14-day closed test, priced from its usage data, and on sale from the first
+  production release. Why: most Indian users will never set up an Anthropic key, so
+  without credits the main feature would not reach most early users, and a weak start
+  is discouraging. Cost: production waits for credits to be ready. Earlier the same day
+  this was planned as M12, after launch; changed on reflection.
+- **The credits backend is a thin proxy (HA-02).** Why: a second copy of routing, skills
+  and validators in .NET would drift from the app's. The proxy checks, forwards, meters
+  and debits; it rejects other models, unknown tools and oversized requests so it cannot
+  be used as free Claude.
+- **Starter credits replace the review key from the production release (HA-06).** Why: new users and Play
+  reviewers both see the AI without an Anthropic account. One grant per account and
+  device limits abuse.
+- **Credits on the Play build only at first (HA-07).** Why: Play Billing works only there;
+  a site payment provider can come later.
+- **The existing release key becomes Play's app signing key (RL-14, PL-Q9).** Why: with
+  Play's own key, site and Play builds would have different signatures and site users
+  would have to uninstall (and restore a backup) to move to Play. A separate upload key
+  signs what CI sends. Alternative: a Play-generated key, simpler but splits the users.
+- **`site` and `play` flavors from one tag; CI uploads to the internal track only.**
+  Why: one version number everywhere, and a person promotes each release in Play Console.
+- **Brand verification, not full OAuth verification (PL-06..PL-08, PL-Q8).** Why: the only
+  extra scope, `drive.appdata`, is non-sensitive (checked 2026-12-09 on Google's Drive
+  scope page), and a branded consent screen avoids putting off testers and users.
+- **Eight Health Connect permissions for launch (PL-Q7).** Dropped body fat, exercise
+  sessions and older history from both builds. Why: each permission needs a Play
+  justification tied to a visible feature; these three only added context for Claude,
+  and history reads draw the most scrutiny. They can return with a feature of their own.
+- **Report action on AI replies (RP-01..RP-06, PL-Q6).** Why: Play's AI-generated content
+  policy requires in-app reporting and acting on reports. Only the reported reply, a
+  reason and a comment are sent, after a preview, because it is the one case where chat
+  text leaves the phone. Reports share the admin allowlist, audit log and ID-removal rule
+  with catalog drafts.
+- **Minimum age 18, terms page, and an estimate note on AI values (PL-Q5).** Why: 18+
+  keeps Ahaarly out of Play's Families policy and avoids verified parental consent for
+  children under India's DPDP Act; the note sits where the estimate is read, not only in
+  a policy page.
+- **Signing in after deletion is handled explicitly (GA-L6..GA-L8).** A pending request
+  can be cancelled at sign-in. A deleted account gets "We no longer have an Ahaarly
+  account for you" and a choice to start a new one, instead of silently becoming a new
+  account. Why: a silent new account is confusing and, under GA-08, would lock the user
+  out of their own phone data. The server keeps only a hashed Google `sub` for 90 days to
+  recognise the case; the phone keeps the same hash to rebind its data.
+- **Account deletion on the web uses Google sign-in (GA-L4, GA-L5, PL-Q4).** Why: it
+  proves the requester owns the account with the check the backend already has, and feeds
+  the same review queue as the app. The endpoint takes the ID token once and creates no
+  session. Alternative: email instructions, simpler but every request is manual.
+- **Play reviewers get a spend-limited review key, not a demo mode (PL-01..PL-05, PL-Q3).**
+  Why: reviewers must see the real AI working; a separate Anthropic workspace with a low
+  spend limit caps the risk, the key lives only in the Play Console notes, and it is
+  rotated after each review. A demo mode would be extra code showing fake behaviour.
+
+- **Label photos are read on the phone first (spec 28).** OCR plus rules; when the rules
+  are not sure, Claude gets the OCR text instead of the photo and asks for the photo
+  (`request_label_photo`) only if the text is not enough. Why: a label is printed text, so
+  on-device OCR is free and private, and text costs far less than an image. Claude stays
+  the fallback so a doubtful label is never decided by rules alone. Meal photos are
+  unchanged. Thresholds are tuned on the first 50 seeding products (LR-10).
+- **Chat reads simple entries with fixed rules, with or without a key (QE-01..QE-07).**
+  Why: "250 ml water", "lunch 600 kcal" and "2 roti" from My Foods need no AI, so users
+  without a key can still log by chat, and users with a key get an instant, free answer
+  (HA-10). A message counts only when all of it is understood, the rules never guess, and
+  every entry still goes through the review card. One vocabulary catalog holds the words,
+  including common Hindi ones, so it can grow with tests.
+- **A new user can use the app without an API key (ST-16..ST-19, PL-Q2).** Why: most
+  public users have no key, and a key wall at first launch loses them before they see the
+  app. Only features that call Claude ask for a key, at the moment they are used, and the
+  message waits until the key is saved. The cost note uses measured figures, never guesses.
+
+- **Spec 00 describes a public app for users in India, distributed from the site and on
+  Google Play.** Why: the app already has accounts, a backend and a shared catalog built
+  for many users, and the Play questions (PL-Q2..PL-Q16) can only be settled once Play is
+  a goal. Milestones M8 (readiness) to M11 (production) follow M7. Alternative: keep Play
+  under Later, which left the launch checklist without an owner.
+- **The site APK stays.** Why: existing installs update from it, and it does not depend on
+  Play review.
+
+## 2026-12-09 No third-party product sources; back photo first; seeding mode (spec 27)
+
+- **Product sharing is on by default (SC-08, SC-Q2).** Why: only product data is sent,
+  the submitter's ID is removed at review (SC-10), and the catalog only grows if sharing
+  is the norm. A one-time note and the privacy policy say what is shared and how to stop.
+
+- **No third-party product database or lookup API for now.** Why: FSSAI publishes no
+  product data (FoSCoS lists food businesses only); GS1 India DataKart has no public API
+  or reuse terms we could find; using another register's barcode-to-name mapping repeats
+  the Open Food Facts problem. GS1 and brand files stay possible with written terms.
+- **One photo of the back of the pack, the front only when the name is missing (SC-06).**
+  Why: FSSAI rules put the nutrition table, ingredients, brand, manufacturer and licence
+  number on the pack, so one photo usually gives everything.
+- **Keep the FSSAI licence number in drafts.** Why: the operator can check a doubtful
+  manufacturer on FoSCoS by hand.
+- **No scraping retailer or delivery apps (Amazon, Blinkit, Swiggy Instamart).** Why:
+  their terms forbid it, pages rarely show the barcode, and photos may show old labels.
+  Manual use of a page is allowed only when the barcode is visible, recorded as a cited
+  web source without its images (SC-20).
+- **Seeding mode for the operator and invited seeders (SC-17).** Why: 1,000 to 2,000
+  barcodes from real packs is a few store visits, and gives the catalog a start before
+  users arrive.
+- **Nudge for the barcode on every packaged food logged without one (SC-19).** Why: the
+  barcode is the lookup key; without it a product cannot be found again or shared.
+
+## 2026-12-09 No Open Food Facts at all; barcode match check and operator seeding (spec 27)
+
+- **Drop Open Food Facts from the phone too (SC-02, SC-03, SC-05 removed).** Why: Indian
+  coverage is thin, and dropping it removes the licence boundary, the IP disclosure, a
+  Settings switch, and the rule that its data must never be contributed. Cost: an empty
+  catalog at first, so every early scan needs a label photo and an AI call.
+- **Seed by photographing products, not by scraping (SC-17).** Why: the operator's own
+  label photos are the best data and carry no terms-of-service or licence risk. Retailer
+  scraping is usually against their terms, and bulk web search by barcode matches poorly
+  because Indian retail pages rarely show the code.
+- **Check that the label photo shows the scanned barcode (SC-18).** Why: a barcode paired
+  with the wrong product's label is the likeliest bad contribution.
+- **My Foods records how each food was captured (SC-16).** Why: only label-photo and cited
+  web foods can be contributed; older foods, including any from the current Open Food
+  Facts lookup, are `unknown` and stay private.
+
+## 2026-12-09 Own shared food catalog; Open Food Facts only on the phone (spec 27, Draft)
+
+Partly superseded by the entry above: Open Food Facts is no longer used on the phone.
+
+
+- **No import from Open Food Facts; Ahaarly builds its own barcode catalog.** Why: Indian
+  packaged foods are thinly covered, the full export is too large for the VM, and every
+  Indian pack prints its nutrition panel and ingredients, so a label photo is a better
+  source. Alternatives: a filtered import (CS-O1), fan-out lookups (CS-O2).
+- **The shared catalog holds only label-photo and cited web data (SC-01).** Why: sending
+  Open Food Facts names and brands from every scan would rebuild their barcode mapping
+  and bring our catalog under ODbL share-alike; AI guesses for a specific product are too
+  unreliable to give everyone. Alternative considered: Open Food Facts identity plus AI
+  filling the gaps, rejected for both reasons.
+- **Open Food Facts is called from the phone and nothing from it reaches the server
+  (SC-02).** Why: the rate limit applies per phone instead of to our one server, and we
+  store none of their data. Cost: Open Food Facts sees the user's IP and barcode, so it is
+  disclosed and can be switched off (SC-03).
+- **Barcodes stay.** Why: matching a product by name is unreliable, and scanning is how
+  someone finds out what is in a product, which is where label insight (SC-L1) is going.
+- **`/admin` checks an email allowlist behind Cloudflare Access (SC-11).** Why: the
+  backend verified the Access token but not whose it was, and `/admin` gains write
+  actions.
+- **A draft keeps the submitter's account ID until review (SC-10, SC-Q1).** Why: without
+  it the daily limit and blocking a spammer are impossible; removing it at review keeps
+  approved catalog rows unlinked from any person. Alternative: fully anonymous drafts,
+  rejected because a per-IP limit is weak behind mobile networks.
+
+## 2026-12-09 `replaces_entry_id` is required and nullable (SK-50)
+
+- **Claude must state `replaces_entry_id` (an ID or `null`) on every item.** Why: with the
+  correction hint in place, the live check still got a new entry for "actually it was 3".
+  The field was the only optional one on a strict item, where every other field is
+  required and nullable, so Claude skipped it. Alternative: the app-side duplicate check,
+  kept as a fallback because it has to guess.
+- **`replaces_open_proposal` is required too.** The next live run edited correctly, then
+  answered "make it half" on an unsaved card without the flag, so it left two live cards.
+
+## 2026-12-09 Confirmed results carry a correction hint (CL-08, SK-51)
+
+- **A confirmed tool result adds `edit_hint` telling Claude to correct a saved item with
+  `replaces_entry_id`.** Why: the live check (SK-32) showed Haiku proposing a corrected
+  amount as a new entry even with the rule and the schema description in place. The hint
+  sits beside the entry IDs at the point Claude decides. Alternative: an app check that
+  rejects a new item repeating an entry from the meal just saved (rejected for now: it has
+  to guess, and could block a real second helping).
+
+## 2026-12-09 Save from chat goes through the My Foods AI session (MF-12..MF-15, SK-59)
+
+- **Save to My Foods from chat seeds the temporary My Foods AI session with the logged item.
+  Claude chooses one reference portion and scales the nutrients to it.** Why: copying the
+  entry into the editor saved the eaten amount as the portion (250 ml of dal as the
+  serving), often without a unit, equivalent or pack size, and values drifted. **Add food**
+  in My Foods already gave good drafts. Alternatives: a fixed rule in the app (per 100 g
+  or 100 ml), rejected because it cannot pick a bowl, roti or pack; or a smarter prefilled
+  modal, rejected because it would be a second editor to maintain.
+- **The app checks the scaling, Claude chooses the portion.** Choosing a household portion
+  and its equivalent needs judgement. Scaling is arithmetic, so SK-59 checks it and
+  allows a reasoned label override (MF-15).
+
+## 2026-12-09 The Food log is fixed to its chat's day (FL-02, FL-12)
+
+- **No date picker in the Food log.** Why: the log opened from a chat is a view of that
+  chat's day. Moving to another date there showed a day the chat was not about. Each
+  day already has its own chat for that. HC-20 day buttons now open that day's chat.
+  Alternative: keep the picker but reset it on Back (rejected: still two ways to move
+  between days).
+
+## 2026-12-09 Fix a missing serving equivalent from chat (SK-25)
+
+- Offer the editor from a review or from Claude's follow-up if the conversion failure
+  left no review to open. Saving the equivalent changes future estimates and preserves
+  the values already proposed or logged.
+
+## 2026-12-09 Report proposal resolution after a pending result was sent (CL-08, SK-57, SK-58)
+
+- A correction may supersede a proposal after the correction request already sent its
+  `pending` tool result. Report the later `discarded` status and original tool-use ID as
+  app context on the next user turn. This preserves the original request and avoids a
+  second tool result for a call that has already received one.
+
+## 2026-12-09 Dashboard never flashes Connect while it is still checking (DH-07a, DH-07b)
+
+- **"Not checked yet" is a separate state from "not connected", and the check starts at
+  app start rather than when the dashboard opens.** Why: on first open the cards showed
+  **Connect** and then removed it once the permission check returned, which shifts the
+  layout and looks like the app forgot the connection. Alternatives: a full-screen
+  loading spinner (rejected: hides local totals that are ready at once), or a fixed delay
+  before showing actions (rejected: still flashes on a slow check and delays a real
+  **Connect**).
+
+## 2026-12-09 Food log opens from the chat header (FL-01..FL-11)
+
+- **Move the Food log from the chat menu to a header icon beside My Foods, opening on
+  the open chat's day.** Why: each food day already has its own chat, so a separate
+  dated destination in the menu repeated the chat's job; the log is a view of the day I
+  am looking at. Replaces CHAT-Q5. Alternatives: keep both entries (rejected: two ways to
+  the same screen), or show the log inline in the chat (rejected: it would push the
+  conversation away and duplicates the totals strip).
+- **Fix what a review of the current screen found** (FL-06 to FL-10): grouped headings
+  overlapping their text, a fixed row of up to four text buttons per entry, Retry shown
+  while a write is still running, no macros or meal subtotals on rows, and status text
+  placed below the whole list.
+
+## 2026-12-09 Edit a logged entry from chat (SK-50..SK-58)
+
+- **Claude edits an entry by ID inside `propose_food_entries`, not with a new action.**
+  Why: asking to change a logged food added it again, or needed a delete first, because
+  no tool could say "this replaces that entry" and confirmed results carried no IDs. An
+  optional `replaces_entry_id` reuses the card, editor, review sheet and validator, and
+  keeps the strict-schema union count unchanged. Alternatives: an `edit_entry` app action
+  (rejected: it would need its own nutrient fields and editor), or delete then re-add
+  (rejected: two writes, a new Health Connect record, and the current failure).
+- **The card says it is editing.** An **Editing** strip and **Was:** values make clear
+  nothing new is being logged, so the review is not mistaken for a duplicate.
+- **An unsaved card can be replaced** with `replaces_open_proposal`, so "make it half"
+  before saving does not leave two live cards.
+
+## 2026-12-09 Keep the CL-12 detail line beside FR-04 copy in the chats
+
+- **Show the API's own message for request problems again, without storing it.** Why: the
+  FR-04 rewrite replaced it with a generic "app problem" line, so a bad request could no
+  longer be diagnosed from the screen (the point of CL-12). Only the reason code is
+  persisted, so the line lasts until the app restarts. Alternatives: store the API message
+  with the turn (rejected: keeps response text on disk), or drop CL-12 in the chats
+  (rejected: telemetry alone does not carry the message).
+
+## 2026-12-09 Restore impact, usage, and barcode recovery (BK-23, UL-01, BC-06)
+
+- **Compare IDs to show the impact of restoring.** A food's logging date can predate
+  when it was added to the log. IDs also work for older files and backups from another
+  phone with a different clock.
+- **Save usage as each response completes.** A lookup or correction can succeed and
+  use tokens even if the next request fails.
+- **Keep manual barcode entry available after a temporary catalog failure.** The
+  validated code and any existing saved values can go straight to the editor.
+
+## 2026-12-09 Retry unresolved chat turns (FR-01..FR-05)
+
+- **Store a fixed failure reason with each unanswered message.** A retry keeps the
+  original input and timestamp. Once it succeeds, the exchange goes after any newer
+  completed exchanges so their stored tool calls and results can be replayed intact.
+
+## 2026-12-08 A failed Claude reply must never block the chat (FR-01..FR-05, to build)
+
+- **Record the requirement now and build it later.** Why: testing OB-06a on v0.5.5 with a
+  wrong key showed "Key rejected, check Settings", and after fixing the key the day's chat
+  stayed blocked. Every failure reason needs a way forward: retry with the fixed cause,
+  discard, and an error that says what to do.
+
 ## 2026-12-08 Make Claude errors diagnosable from telemetry (OB-06a..OB-06c)
 
 - **Claude errors carry status, a fixed reason code and the model tier; errors upload

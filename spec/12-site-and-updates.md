@@ -1,6 +1,6 @@
 # 12 Site and in-app updates
 
-Status: Approved
+Status: Approved (Built except UP-09 flavors)
 
 Ahaarly is distributed from its own site, not an app store (for now). The site serves the
 latest signed APK from its own `/downloads/` path (PB-09), and the app checks the site for
@@ -13,7 +13,9 @@ newer versions and can update itself.
   (PB-06, PB-08), in the house style of my other product
   sites: DM Sans, light by default with dark tokens under `prefers-color-scheme`, Ahaarly
   green accent (DESIGN.md colours).
-- SU-02 Pages, at the level of my other product sites (yamlet, dockyard):
+- SU-02 Pages, at the level of my other product sites (yamlet, dockyard). [29 Site
+  refresh](29-site-refresh.md) (Draft) proposes removing the Releases page and refreshing
+  this content (WS-01..WS-04):
   - Home: hero with the Download button (version, size, date from SU-03) and a phone
     mock-up of a day's chat drawn in HTML/CSS (invented foods, no screenshots); how it works
     in three steps; the review table before Health Connect, as a second mock-up; features
@@ -25,6 +27,12 @@ newer versions and can update itself.
     download. Public pages and release notes leave out links to the private repository.
     Keep public navigation on the website, with install help on the home page.
   - Privacy policy (`/privacy/`, the RL-16 text).
+  - Terms of service (`/terms/`, PL-Q5): who may use Ahaarly (18 or older), that nutrition
+    figures are estimates and not medical, dietary or treatment advice, that users bring
+    and pay for their own Anthropic key, acceptable use of the shared catalog (SC-07),
+    account deletion (GA-L1..GA-L5), and the law that governs the terms. Linked from the
+    footer of every page, the sign-in screen (GA-05) and Settings. A lawyer reviews the
+    text before the Play production release (M11).
   - 404 (self-contained, works at any base path).
   - `robots.txt`, `sitemap.xml`, `llms.txt` (plain-text summary for language models),
     Open Graph and Twitter meta with a 1200x630 social card (`assets/social-card.svg`,
@@ -121,16 +129,32 @@ newer versions and can update itself.
   chat banner dismissed. Check that **Update** still works from the banner, and verify
   recovery after a cancelled install and the first-use permission flow.
 
-- UP-10 `latest.json` may carry `min_supported` (a version). The API answers requests
-  from an app older than its supported range with `426 Upgrade Required` and a short
-  reason; the app sends its version in a `User-Agent`-style `X-Ahaarly-Version` header.
-  An installed version below `min_supported`, or a `426`, shows **Update required** in
-  place of the affected feature (sign-in, barcode lookup, profile sync) with the UP-04
-  Update action. Chat with Claude, the food log, Health Connect, and backups keep working,
-  since they do not depend on the Ahaarly server. *(test)*
+- UP-10 The release workflow publishes the optional `AHAARLY_MIN_SUPPORTED_VERSION`
+  repository variable as `latest.json`'s `min_supported`. The minimum must be a release
+  version no higher than the APK shipped with that manifest. The API reads the active
+  manifest to apply the same minimum to sign-in, account refresh, profile sync, and
+  catalog requests. Without a minimum, existing clients continue as before. Android sends its
+  release version in `X-Ahaarly-Version`. For older app builds that only send
+  `User-Agent: Ahaarly/<version>`, compare that version. A version below the minimum
+  or a request without a recognizable version receives `426 Upgrade Required` with
+  `error: "update_required"` and `min_supported`. The default local build
+  (`0.0.0-dev`) can use the API for development. Sign-out, health checks, manifests,
+  and downloads stay accessible.
+  An installed release below the manifest minimum, or an API `426`, shows
+  **Update required** with the UP-04 install flow in place of sign-in or online barcode
+  lookup, and beside the locally editable profile while sync is paused. The update
+  action checks the manifest on demand when there is no suitable cached APK, even if
+  automatic checks are off. Only offer an APK that meets a known minimum.
+  Cached sessions stay signed in and queued profile edits stay on the device until they
+  can sync. Local barcode matches, chat with Claude, the food log, Health Connect, and
+  backups keep working for signed-in users. *(test)*
 
-## Play Store later
+## Play build
 
-- UP-09 If the app is ever published on Google Play, the Play build drops the updater and
-  `REQUEST_INSTALL_PACKAGES` (Play restricts that permission and updates apps itself),
-  through a separate build flavor. The site build keeps it.
+- UP-09 Two product flavors in one `distribution` dimension, with the same application ID
+  and the same `versionCode` and `versionName` for a release tag: `site` (the APK on the
+  site, with the updater and `REQUEST_INSTALL_PACKAGES`) and `play` (the AAB for Google
+  Play, without the updater, its Settings section, or that permission, since Play updates
+  apps itself). Both are signed with the same app signing key (RL-14), so either can
+  update the other. *(test: the `play` merged manifest has no `REQUEST_INSTALL_PACKAGES`
+  and no updater component)*

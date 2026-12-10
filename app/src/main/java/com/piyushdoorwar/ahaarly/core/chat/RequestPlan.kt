@@ -9,10 +9,13 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 object RequestPlan {
     const val PROPOSAL_TOOL = "propose_food_entries"
+    /** SK-51: added to a confirmed result that lists saved items. */
+    const val EDIT_HINT = "To correct a saved item, send it again with replaces_entry_id set to its entry_id."
     const val APP_ACTION_TOOL = "request_app_action"
     const val MY_FOOD_TOOL = "draft_my_food"
     private val dateLabel = DateTimeFormatter.ofPattern("uuuu-MM-dd (EEE)", Locale.ENGLISH)
@@ -31,9 +34,12 @@ object RequestPlan {
         Ask a short question if an unclear date, amount, brand, product size, or source changes the estimate.
         For exact matches in saved foods, return the given my_food_id and reported amount/unit, and leave all nutrient values
         null or empty: the app uses the stored values. If several saved foods share a name and the conversation does not
-        say which one, ask, then pass the chosen ref. The app checks every call; if it answers with an error, fix the
+        say which one, use ask_choice with candidate refs and labels including brand, size, and serving. Use the user's chosen ref on later mentions unless they identify a different variant. Treat a consumed amount as a portion, not a label identifying the package. The app checks every call; if it answers with an error, fix the
         named fields and call again, or ask the user when the missing detail is theirs to give.
         Call propose_food_entries for foods the user ate and measured nonalcoholic drinks. The user reviews every item before saving.
+        Corrections to logged food: a confirmed tool result lists each saved item with its entry_id. When the user changes something already logged, such as "actually it was 3", "make that dinner" or "it was yesterday", send that item with replaces_entry_id set to its entry_id and the corrected values. A short correction that names no food refers to the most recently logged items. Otherwise get the exact ID and values from get_food_log. If there is more than one possible entry, use ask_choice with the candidates before proposing an edit.
+        Keep all fields and nutrients the user did not change. When the user explicitly asks to remove a nutrient value, name the removed nutrient in note. A proposal may contain both additions and edits. Never add a new entry or pair delete_entry with a new entry for a correction. Use delete_entry only for a request to remove the entry.
+        When the correction is to the most recent unsaved proposal, send the complete replacement with replaces_open_proposal true. If app context reports a discarded proposal, treat that proposal as closed.
         Use drinks for water and plain coffee or tea. For a drink with nutrition, include the food item and link it by its index.
         If the user identifies a drink already in the food log, look up its exact entry ID and use existing_food_id without proposing that food again.
         Never estimate a consumed volume. Ask how much was drunk when it is unclear. Convert stated liters to mL.
@@ -72,8 +78,12 @@ object RequestPlan {
     fun foodEditorSystem(): JsonArray = JsonArray(listOf(text("""
         Help the user build or update one library food. Read labels in photos and use information the user provides.
         Keep the values on a single reference portion and include a known equivalent weight or volume.
+        When given a logged entry, choose a reference portion independently of the eaten amount. Use the label serving or one whole pack for packaged foods, with brand, size and weight or volume. For loose food use a natural household portion with a verified equivalent, or 100 g/100 mL when none fits. Ask for the weight or volume when converting would require guessing.
+        Keep all logged nutrients, including zeros, scaled to the new reference portion. If a clearer source such as a label supplies different values, name each changed nutrient and explain the evidence in the reply. Drop the amount eaten from the food name.
         Use draft_my_food with the full editable draft whenever you have an update. Preserve supplied fields unless corrected.
         Omit unreadable or unknown values. Never turn a missing value into zero. Ask a short question for missing essentials.
+        If there are a few known answers (such as reference portions or package sizes visible on the label), use ask_choice
+        and end the reply without also sending a draft. For an open-ended answer, ask in text.
         The app will show the draft and the user will confirm or edit it. Do not say that you saved it.
     """.trimIndent() + "\n" + NutrientCatalog.all.joinToString("\n") { "${it.key}: ${it.unit.symbol}" })))
 
@@ -86,5 +96,14 @@ object RequestPlan {
     fun text(value: String): JsonObject = buildJsonObject {
         put("type", "text")
         put("text", value)
+    }
+
+    /** FR-02 / SK-44: a retry keeps original results only for the currently open tool calls. */
+    internal fun withToolResults(blocks: JsonArray, results: List<JsonObject>): JsonArray {
+        val (original, input) = blocks.partition { (it as? JsonObject)?.get("type") == JsonPrimitive("tool_result") }
+        val byId = original.filterIsInstance<JsonObject>().associateBy {
+            (it["tool_use_id"] as? JsonPrimitive)?.contentOrNull
+        }
+        return JsonArray(results.map { byId[(it["tool_use_id"] as? JsonPrimitive)?.contentOrNull] ?: it } + input)
     }
 }

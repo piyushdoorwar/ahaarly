@@ -1,0 +1,360 @@
+using System.Globalization;
+using Ahaarly.Api.Catalog;
+using Ahaarly.Api.Operations;
+using Microsoft.EntityFrameworkCore;
+
+namespace Ahaarly.Api.Admin;
+
+internal static class AdminEndpoints
+{
+    internal static void MapAdmin(this WebApplication app)
+    {
+        var admin = app.MapGroup("/admin").AddEndpointFilter((context, next) => AdminAccess.Filter(context, next));
+        admin.MapGet("", Home);
+        admin.MapGet("/stats", async (CatalogDb db, LookupSnapshot snapshots, TimeProvider time, CancellationToken ct) =>
+            Results.Ok(await Stats(db, snapshots, time, ct)));
+        admin.MapGet("/catalog", List);
+        admin.MapGet("/catalog/new", () => AdminViews.Form(new Dictionary<string, string> { ["basis"] = "g" }));
+        admin.MapPost("/catalog/new", SaveNew);
+        admin.MapGet("/catalog/{barcode}", Detail);
+        admin.MapPost("/catalog/{barcode}", SaveEdit);
+        admin.MapPost("/catalog/{barcode}/status", ChangeStatus);
+        admin.MapGet("/catalog/{barcode}/delete", ConfirmDelete);
+        admin.MapPost("/catalog/{barcode}/delete", Delete);
+        admin.MapGet("/review", Queue);
+        admin.MapGet("/review/new", () => AdminViews.Form(new Dictionary<string, string> { ["basis"] = "g" }, newDraft: true));
+        admin.MapPost("/review/new", AddDraft);
+        admin.MapPost("/review/{barcode}/delete/{id:guid}", DeleteDraft);
+        admin.MapGet("/review/{barcode}", ReviewGroup);
+        admin.MapGet("/review/{barcode}/edit/{id:guid}", EditDraft);
+        admin.MapPost("/review/{barcode}/edit/{id:guid}", SaveDraft);
+        admin.MapPost("/review/{barcode}/approve/{id:guid}", ApproveDraft);
+        admin.MapPost("/review/{barcode}", RejectGroup);
+        admin.MapPost("/review/bulk", BulkApprove);
+        admin.MapMcp();
+    }
+
+    private static async Task<IResult> Home(CatalogDb db, LookupSnapshot snapshots, TimeProvider time,
+        CancellationToken ct) => AdminViews.Home(await Stats(db, snapshots, time, ct));
+
+    private static async Task<AdminStats> Stats(CatalogDb db, LookupSnapshot snapshots, TimeProvider time,
+        CancellationToken ct)
+    {
+        var now = time.GetUtcNow();
+        var activeCutoff = now - TimeSpan.FromDays(30);
+        return new(
+            await db.Products.CountAsync(row => !row.Retired, ct),
+            await db.Drafts.CountAsync(row => row.ReviewedAt == null, ct),
+            await db.Users.CountAsync(ct),
+            await db.Users.CountAsync(row => row.DisabledAt == null && row.LastSeenAt >= activeCutoff, ct),
+            await db.Sessions.CountAsync(row => row.RevokedAt == null && row.ExpiresAt > now &&
+                row.User.DisabledAt == null, ct),
+            snapshots.Read());
+    }
+
+    private static async Task<IResult> List(HttpContext http, ProductCatalog catalog, CancellationToken ct)
+    {
+        var query = http.Request.Query["q"].ToString();
+        if (query.Length > 200)
+            return AdminViews.Problem("Search using 200 characters or fewer.", 400);
+        var page = Page(http);
+        var retired = http.Request.Query["retired"] == "1";
+        return AdminViews.List(await catalog.SearchAsync(query, page, retired, ct), query, page, retired);
+    }
+
+    private static async Task<IResult> Detail(string barcode, ProductCatalog catalog, CatalogDb db,
+        CancellationToken ct)
+    {
+        if (await catalog.GetAsync(barcode, ct) is not { } current)
+            return AdminViews.Problem("Product not found.", 404);
+        var canDelete = current.Retired && await db.Products.AnyAsync(row => row.Barcode == barcode && !row.Served, ct);
+        return AdminViews.Form(AdminForm.ValuesFor(current.Product), active: current,
+            history: await catalog.HistoryAsync(barcode, ct), canDelete: canDelete);
+    }
+
+    private static async Task<IResult> SaveNew(HttpContext http, ProductCatalog catalog, CancellationToken ct)
+    {
+        var form = await AdminForm.Read(http, ct);
+        var code = new ProductLookupRequest(form.Get("barcode")?.Trim() ?? "").CanonicalBarcode();
+        if (code is not null && await catalog.GetAsync(code, ct) is not null)
+            return Results.Redirect("/admin/catalog/" + code);
+        var product = form.Product();
+        if (form.Errors.Count != 0)
+            return AdminViews.Form(form.Fields, form.Errors);
+        try
+        {
+            await catalog.PublishAsync(new("add", product, 0), AdminAccess.Actor(http), ct);
+        }
+        catch (CatalogConflict)
+        {
+            if (await catalog.GetAsync(product.Barcode!, ct) is not null)
+                return Results.Redirect("/admin/catalog/" + product.Barcode);
+            throw;
+        }
+        return Results.Redirect("/admin/catalog/" + product.Barcode);
+    }
+
+    private static async Task<IResult> SaveEdit(string barcode, HttpContext http, ProductCatalog catalog,
+        CancellationToken ct)
+    {
+        if (await catalog.GetAsync(barcode, ct) is not { } current)
+            return AdminViews.Problem("Product not found.", 404);
+        var form = await AdminForm.Read(http, ct);
+        var product = form.Product(barcode);
+        var reason = form.Reason();
+        if (form.Version != current.Version)
+            form.Errors["form"] = "The product changed. Open it again to edit the latest version.";
+        if (form.Errors.Count != 0)
+            return AdminViews.Form(form.Fields, form.Errors, current, postedVersion: form.Version);
+        return await Change(async () =>
+        {
+            await catalog.PublishAsync(new("update", product, form.Version, reason), AdminAccess.Actor(http), ct);
+            return Results.Redirect("/admin/catalog/" + barcode);
+        });
+    }
+
+    private static async Task<IResult> ChangeStatus(string barcode, HttpContext http, ProductCatalog catalog,
+        CancellationToken ct)
+    {
+        var form = await AdminForm.Read(http, ct);
+        var action = form.Get("action");
+        var reason = form.Reason();
+        var current = await catalog.GetAsync(barcode, ct);
+        if (current is null)
+            return AdminViews.Problem("Product not found.", 404);
+        if (action is not ("retire" or "restore") || reason is null || form.Get("confirm") != "yes")
+            return AdminViews.Problem("Confirm the action and enter a short reason.", 400);
+        return await Change(async () =>
+        {
+            await catalog.PublishAsync(new(action, current.Product, form.Version, reason), AdminAccess.Actor(http), ct);
+            return Results.Redirect("/admin/catalog/" + barcode);
+        });
+    }
+
+    private static async Task<IResult> ConfirmDelete(string barcode, CatalogDb db, CancellationToken ct)
+    {
+        var row = await db.Products.AsNoTracking().SingleOrDefaultAsync(row => row.Barcode == barcode, ct);
+        return row is { Retired: true, Served: false } ? AdminViews.Delete(ProductVersion.Read(row)) :
+            AdminViews.Problem("Only retired products that have never been served can be deleted.", 409);
+    }
+
+    private static async Task<IResult> Delete(string barcode, HttpContext http, ProductCatalog catalog,
+        CancellationToken ct)
+    {
+        var form = await AdminForm.Read(http, ct);
+        var reason = form.Reason();
+        if (form.Get("confirmBarcode") != barcode || reason is null)
+            return AdminViews.Problem("Type the barcode to confirm and enter a short reason.", 400);
+        return await Change(async () =>
+        {
+            await catalog.DeleteAsync(barcode, form.Version, reason, AdminAccess.Actor(http), ct);
+            return Results.Redirect("/admin/catalog");
+        });
+    }
+
+    private static async Task<IResult> Queue(HttpContext http, ProductCatalog catalog, CancellationToken ct) =>
+        AdminViews.Queue(await catalog.QueueAsync(AdminAccess.Actor(http), Page(http), ct), Page(http));
+
+    private static async Task<IResult> ReviewGroup(string barcode, ProductCatalog catalog, CancellationToken ct)
+    {
+        var drafts = await catalog.DraftsAsync(barcode, ct);
+        return drafts.Length == 0 ? AdminViews.Problem("No pending drafts for this barcode.", 404) :
+            AdminViews.Review(barcode, drafts, await catalog.GetAsync(barcode, ct));
+    }
+
+    private static async Task<IResult> AddDraft(HttpContext http, ProductCatalog catalog, CancellationToken ct)
+    {
+        var form = await AdminForm.Read(http, ct);
+        var product = form.Product();
+        if (form.Errors.Count != 0)
+            return AdminViews.Form(form.Fields, form.Errors, newDraft: true);
+        return await Change(async () =>
+        {
+            await catalog.AddDraftAsync(product, AdminAccess.Actor(http), ct);
+            return Results.Redirect("/admin/review/" + product.Barcode);
+        });
+    }
+
+    private static async Task<IResult> DeleteDraft(string barcode, Guid id, HttpContext http,
+        ProductCatalog catalog, CancellationToken ct)
+    {
+        var form = await AdminForm.Read(http, ct);
+        var reason = form.Reason();
+        if (form.Get("confirm") != "yes" || reason is null)
+            return AdminViews.Problem("Confirm deletion and enter a reason.", 400);
+        return await Change(async () =>
+        {
+            await catalog.DeleteDraftAsync(barcode, id, reason, AdminAccess.Actor(http), "admin", ct);
+            return Results.Redirect("/admin/review");
+        });
+    }
+
+    private static async Task<IResult> EditDraft(string barcode, Guid id, ProductCatalog catalog, CancellationToken ct)
+    {
+        var draft = (await catalog.DraftsAsync(barcode, ct)).FirstOrDefault(row => row.Id == id);
+        return draft is null || draft.Action == "retire" ? AdminViews.Problem("Editable draft not found.", 404) :
+            AdminViews.Form(AdminForm.ValuesFor(ProductRules.Read(draft.Document)), draft: draft);
+    }
+
+    private static async Task<IResult> SaveDraft(string barcode, Guid id, HttpContext http,
+        ProductCatalog catalog, CancellationToken ct)
+    {
+        var draft = (await catalog.DraftsAsync(barcode, ct)).FirstOrDefault(row => row.Id == id);
+        if (draft is null || draft.Action == "retire")
+            return AdminViews.Problem("Editable draft not found.", 404);
+        var form = await AdminForm.Read(http, ct);
+        var product = form.Product(barcode);
+        var reason = form.Reason();
+        if (form.Errors.Count != 0)
+            return AdminViews.Form(form.Fields, form.Errors, draft: draft);
+        return await Change(async () =>
+        {
+            await catalog.ReviseDraftAsync(barcode, id, product, reason!, AdminAccess.Actor(http), "admin", ct);
+            return Results.Redirect("/admin/review/" + barcode);
+        });
+    }
+
+    private static async Task<IResult> ApproveDraft(string barcode, Guid id, HttpContext http,
+        ProductCatalog catalog, CancellationToken ct)
+    {
+        var form = await AdminForm.Read(http, ct);
+        ProductData? product = null;
+        string? reason = null;
+        if (form.Get("edit") == "yes")
+        {
+            var draft = await catalog.FindDraftAsync(id, ct);
+            if (draft is null || draft.Barcode != barcode || draft.Action == "retire")
+                return AdminViews.Problem("Editable draft not found.", 404);
+            product = form.Product(barcode);
+            reason = form.Reason();
+            if (form.Errors.Count != 0)
+                return AdminViews.Form(form.Fields, form.Errors, draft: draft);
+        }
+        return await Change(async () =>
+        {
+            await catalog.ApproveDraftAsync(barcode, id, product, reason, AdminAccess.Actor(http), "admin", ct);
+            return Results.Redirect("/admin/review");
+        });
+    }
+
+    private static async Task<IResult> RejectGroup(string barcode, HttpContext http, ProductCatalog catalog,
+        CancellationToken ct)
+    {
+        var form = await AdminForm.Read(http, ct);
+        var reason = form.Reason();
+        if (form.Get("reject") != "yes" || reason is null)
+            return AdminViews.Problem("Enter a reason to reject the group.", 400);
+        return await Change(async () =>
+        {
+            await catalog.RejectDraftGroupAsync(barcode, reason, AdminAccess.Actor(http), ct);
+            return Results.Redirect("/admin/review");
+        });
+    }
+
+    private static async Task<IResult> BulkApprove(HttpContext http, ProductCatalog catalog, CancellationToken ct)
+    {
+        if (!http.Request.HasFormContentType)
+            return AdminViews.Problem("Use the review form to select drafts.", 400);
+        var values = (await http.Request.ReadFormAsync(ct))["draft"];
+        var ids = values.Where(value => !string.IsNullOrEmpty(value))
+            .Select(value => Guid.TryParse(value, out var id) ? id : Guid.Empty).Distinct().ToArray();
+        if (ids.Length is 0 or > ProductCatalog.PageSize || ids.Contains(Guid.Empty))
+            return AdminViews.Problem("Select up to 50 operator drafts.", 400);
+        return await Change(async () =>
+        {
+            await catalog.BulkApproveAsync(ids, AdminAccess.Actor(http), ct);
+            return Results.Redirect("/admin/review");
+        });
+    }
+
+    private static async Task<IResult> Change(Func<Task<IResult>> write)
+    {
+        try
+        {
+            return await write();
+        }
+        catch (CatalogConflict conflict)
+        {
+            return AdminViews.Problem(conflict.Message, 409);
+        }
+    }
+
+    private static int Page(HttpContext context) =>
+        int.TryParse(context.Request.Query["page"], out var page) && page is >= 1 and <= 100_000 ? page : 1;
+}
+
+internal sealed record AdminStats(int ApprovedProducts, int PendingDrafts, int TotalUsers,
+    int ActiveUsersLast30Days, int ActiveSessions, LookupStats Lookups);
+
+internal sealed class AdminForm(Dictionary<string, string> fields)
+{
+    internal Dictionary<string, string> Fields => fields;
+    internal Dictionary<string, string> Errors { get; } = [];
+    internal string? Get(string name) => fields.GetValueOrDefault(name);
+    internal int Version => int.TryParse(Get("version"), out var version) ? version : -1;
+
+    internal static async Task<AdminForm> Read(HttpContext http, CancellationToken ct) =>
+        new(http.Request.HasFormContentType
+            ? (await http.Request.ReadFormAsync(ct)).ToDictionary(pair => pair.Key, pair => pair.Value.ToString())
+            : []);
+
+    internal string? Reason()
+    {
+        var reason = ProductRules.Reason(Get("reason"));
+        if (reason is null)
+            Errors["reason"] = "Enter a reason of 1 to 300 characters.";
+        return reason;
+    }
+
+    internal ProductData Product(string? barcode = null)
+    {
+        var values = new Dictionary<string, decimal>();
+        foreach (var nutrient in ProductRules.Nutrients)
+        {
+            var raw = Get(nutrient.Key);
+            if (string.IsNullOrWhiteSpace(raw))
+                continue;
+            if (decimal.TryParse(raw, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+                    CultureInfo.InvariantCulture, out var number))
+                values[nutrient.Key] = number;
+            else
+                Errors[nutrient.Key] = "Enter a number using a decimal point.";
+        }
+        var errors = new Dictionary<string, string>();
+        var product = ProductRules.Validate(new(barcode ?? Get("barcode"), Get("name"),
+            Get("brand"), Get("quantity"), Get("basis"), values, Get("servingSize"), Get("ingredients"),
+            Get("fssaiLicense"), Get("source"), Get("sourceUrl"), Get("barcodeMatch").NullIfEmpty(),
+            Get("labelReader").NullIfEmpty(), Get("appVersion")), errors);
+        foreach (var error in errors)
+            Errors.TryAdd(error.Key, error.Value);
+        return product;
+    }
+
+    internal static Dictionary<string, string> ValuesFor(ProductData product)
+    {
+        var result = new Dictionary<string, string>
+        {
+            ["barcode"] = product.Barcode ?? "",
+            ["name"] = product.Name ?? "",
+            ["brand"] = product.Brand ?? "",
+            ["quantity"] = product.Quantity ?? "",
+            ["basis"] = product.Basis ?? "",
+            ["servingSize"] = product.ServingSize ?? "",
+            ["ingredients"] = product.Ingredients ?? "",
+            ["fssaiLicense"] = product.FssaiLicense ?? "",
+            ["source"] = product.Source ?? "",
+            ["sourceUrl"] = product.SourceUrl ?? "",
+            ["barcodeMatch"] = product.BarcodeMatch ?? "",
+            ["labelReader"] = product.LabelReader ?? "",
+            ["appVersion"] = product.AppVersion ?? "",
+        };
+        foreach (var (key, amount) in product.Nutrients ?? [])
+            result[key] = amount.ToString(CultureInfo.InvariantCulture);
+        return result;
+    }
+}
+
+file static class FormStrings
+{
+    internal static string? NullIfEmpty(this string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+}

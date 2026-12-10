@@ -16,8 +16,10 @@ data class LatestRelease(
     @SerialName("apk_size") val apkSize: Long,
     @SerialName("notes_url") val notesUrl: String? = null,
     val notes: String? = null,
+    @SerialName("min_supported") val minSupported: String? = null,
 ) {
     val appVersion: AppVersion get() = requireNotNull(AppVersion.parse(version))
+    val minimumVersion: AppVersion? get() = AppVersion.parse(minSupported)
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }

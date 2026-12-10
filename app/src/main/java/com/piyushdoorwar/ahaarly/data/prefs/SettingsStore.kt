@@ -47,6 +47,8 @@ data class Settings(
     val accountCheckedAt: Long? = null,
     val profileSyncVersion: String? = null,
     val diagnosticsEnabled: Boolean = true,
+    val shareCatalogProducts: Boolean = true,
+    val catalogSharingNoticeSeen: Boolean = false,
 ) {
 }
 
@@ -69,6 +71,8 @@ class SettingsStore(private val context: Context) {
     private val accountCheckedAt = longPreferencesKey("signed_in_checked_at")
     private val profileSyncVersion = stringPreferencesKey("pending_profile_sync")
     private val diagnosticsAndUsage = booleanPreferencesKey("diagnostics_and_usage")
+    private val shareCatalogProducts = booleanPreferencesKey("share_catalog_products")
+    private val catalogSharingNoticeSeen = booleanPreferencesKey("catalog_sharing_notice_seen")
     private val telemetryInstallId = stringPreferencesKey("telemetry_install_id")
 
     private fun readDashboard(value: String?) =
@@ -96,6 +100,8 @@ class SettingsStore(private val context: Context) {
             accountCheckedAt = it[accountCheckedAt],
             profileSyncVersion = it[profileSyncVersion],
             diagnosticsEnabled = it[diagnosticsAndUsage] ?: true,
+            shareCatalogProducts = it[shareCatalogProducts] ?: true,
+            catalogSharingNoticeSeen = it[catalogSharingNoticeSeen] ?: false,
         )
     }
 
@@ -217,6 +223,14 @@ class SettingsStore(private val context: Context) {
             }
         }
         return resolved
+    }
+
+    suspend fun setShareCatalogProducts(enabled: Boolean) = context.settingsStore.edit {
+        it[shareCatalogProducts] = enabled
+    }
+
+    suspend fun markCatalogSharingNoticeSeen() = context.settingsStore.edit {
+        it[catalogSharingNoticeSeen] = true
     }
 
     suspend fun setDiagnosticsEnabled(enabled: Boolean): String? {

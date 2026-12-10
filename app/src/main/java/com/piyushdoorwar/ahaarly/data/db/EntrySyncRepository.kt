@@ -24,15 +24,40 @@ class EntrySyncRepository(
         drinkRows: List<DrinkEntry>,
         zone: ZoneId,
         canRead: (LocalDate) -> Boolean,
-    ) = mutex.withLock {
-        val approved = drinks.approveWithFood(drinkRows) {
-            reviewed.map { row ->
-                check(dao.entry(row.id) == row && row.status == "proposed")
-                check(NutritionRules.violations(row.foodItem()).isEmpty())
-                row.copy(status = "confirmed", updated_at = System.currentTimeMillis())
-            }.also { if (it.isNotEmpty()) dao.updateEntries(it) }
+        linkedDrinks: List<DrinkEntry> = emptyList(),
+    ): Boolean = mutex.withLock {
+        val messageId = (reviewed.firstOrNull()?.proposal_message_id ?: drinkRows.firstOrNull()?.proposalMessageId)
+            ?: return@withLock false
+        if (dao.message(messageId)?.proposal_resolution != null) return@withLock false
+        val edits = reviewed.mapNotNull { row -> row.editOriginal()?.let { original ->
+            ReviewedFoodEdit(original, row, linkedDrinks.firstOrNull { it.foodEntryId == original.id })
+        } }.associateBy { it.proposed.id }
+        val approved = try {
+            drinks.approveWithFood(drinkRows, edits.values.toList()) {
+                if (dao.message(messageId)?.proposal_resolution != null) throw StaleFoodEdit()
+                val now = System.currentTimeMillis()
+                val withHistory = mutableListOf<FoodEntry>()
+                val rows = reviewed.map { row ->
+                    check(dao.entry(row.id) == row && row.status == "proposed")
+                    check(NutritionRules.violations(row.foodItem()).isEmpty())
+                    val edit = edits[row.id]
+                    if (edit == null) row.copy(status = "confirmed", updated_at = now)
+                    else {
+                        val current = dao.entry(edit.original.id)
+                        if (!edit.original.matchesEditTarget(current)) throw StaleFoodEdit()
+                        withHistory += row.copy(status = EDIT_APPLIED, updated_at = now)
+                        requireNotNull(current).confirmedEdit(row, now)
+                    }
+                }
+                dao.updateEntries(rows + withHistory)
+                rows
+            }
+        } catch (_: StaleFoodEdit) {
+            dao.resolveProposal(messageId, PROPOSAL_TARGET_CHANGED)
+            return@withLock false
         }
         if (approved.isNotEmpty()) sync(approved, zone, canRead)
+        true
     }
 
     suspend fun approveNew(row: FoodEntry, zone: ZoneId, canRead: (LocalDate) -> Boolean) = mutex.withLock {
@@ -45,7 +70,7 @@ class EntrySyncRepository(
     suspend fun approveEdit(
         original: FoodEntry, edited: FoodEntry, reviewedDrink: DrinkEntry?, zone: ZoneId, canRead: (LocalDate) -> Boolean,
     ) = mutex.withLock {
-        val confirmed = edited.copy(status = "confirmed", hc_version = original.hc_version + 1)
+        val confirmed = original.confirmedEdit(edited, System.currentTimeMillis())
         drinks.editWithFood(original, edited, reviewedDrink) {
             check(original.id == edited.id && dao.entry(original.id) == original && original.isLogged())
             check(NutritionRules.violations(edited.foodItem()).isEmpty())
@@ -93,6 +118,13 @@ class EntrySyncRepository(
         val pending = rows.filter { it.status in setOf("confirmed", "sync_failed") }
         if (pending.isNotEmpty()) sync(pending, zone, canRead)
         rows.filter { it.status == "pending_delete" }.forEach { deleteReviewed(it, null) }
+    }
+
+    suspend fun retryEntry(id: String, zone: ZoneId, canRead: (LocalDate) -> Boolean) = mutex.withLock {
+        val entry = dao.entry(id)?.takeIf { it.status == "sync_failed" } ?: return@withLock
+        val confirmed = entry.copy(status = "confirmed", sync_error = null)
+        dao.updateEntries(listOf(confirmed))
+        sync(listOf(confirmed), zone, canRead)
     }
 
     private suspend fun sync(

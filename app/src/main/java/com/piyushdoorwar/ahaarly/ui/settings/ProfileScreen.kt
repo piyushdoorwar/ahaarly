@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -41,10 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.ui.components.PhotoSelectionSheet
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.components.SelectField
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
@@ -55,7 +54,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ProfileScreen(vm: SettingsViewModel, email: String, onBack: () -> Unit, onSaved: () -> Unit = onBack) {
+fun ProfileScreen(
+    vm: SettingsViewModel, email: String, onBack: () -> Unit,
+    updateNotice: (@Composable () -> Unit)? = null, onSaved: () -> Unit = onBack,
+) {
     val preferences by vm.settings.collectAsStateWithLifecycle()
     val action by vm.profileAction.collectAsStateWithLifecycle()
     val settings = preferences ?: return
@@ -86,6 +88,7 @@ fun ProfileScreen(vm: SettingsViewModel, email: String, onBack: () -> Unit, onSa
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
 
     SettingsPage("Profile", onBack) {
+        if (updateNotice != null) item { updateNotice() }
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -117,8 +120,16 @@ fun ProfileScreen(vm: SettingsViewModel, email: String, onBack: () -> Unit, onSa
                 singleLine = true, keyboardOptions = numbers, isError = yearInvalid,
                 supportingText = if (yearInvalid) ({ Text("Enter a year between 1900 and $thisYear") }) else null)
         }
-        item { Options("Sex", AboutMe.SEXES.associateWith { it.replaceFirstChar(Char::uppercase) }, sex) { sex = it } }
-        item { Options("Goal", AboutMe.GOALS.mapValues { it.value.replaceFirstChar(Char::uppercase) }, goal) { goal = it } }
+        item {
+            SelectField("Sex", sex, listOf(null to "Optional") + AboutMe.SEXES.map {
+                it to it.replaceFirstChar(Char::uppercase)
+            }) { sex = it }
+        }
+        item {
+            SelectField("Goal", goal, listOf(null to "Optional") + AboutMe.GOALS.map { (key, label) ->
+                key to label.replaceFirstChar(Char::uppercase)
+            }) { goal = it }
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(calories, { calories = it }, Modifier.weight(1f), label = { Text("Calories per day") },
@@ -183,28 +194,8 @@ internal fun ProfileAvatar(name: String, photo: File?, size: Dp) {
                     else MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
                 color = colors.accent,
             )
-            else -> Icon(painterResource(R.drawable.ic_person), contentDescription = null,
+            else -> Icon(painterResource(AppIcons.person), contentDescription = null,
                 modifier = Modifier.size(if (size >= 84.dp) 36.dp else 22.dp), tint = colors.accent)
-        }
-    }
-}
-
-/** One choice or none: tapping the selected chip clears it. */
-@Composable
-private fun Options(title: String, options: Map<String, String>, selected: String?, onSelect: (String?) -> Unit) {
-    val colors = LocalAhaarlyColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { (key, label) ->
-                FilterChip(
-                    selected = selected == key, onClick = { onSelect(if (selected == key) null else key) },
-                    label = { Text(label) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = colors.primaryTint, selectedLabelColor = colors.accent,
-                    ),
-                )
-            }
         }
     }
 }

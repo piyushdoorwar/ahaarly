@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
+import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -35,10 +36,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
+import com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
 import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
@@ -49,7 +52,9 @@ import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
+import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
 import com.piyushdoorwar.ahaarly.ui.foods.SectionHeader
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.Instant
 import java.time.LocalDate
@@ -76,9 +81,9 @@ internal fun DrinkQuickAdd(
 ) {
     var add by rememberSaveable(date.toString()) { mutableStateOf(false) }
     val open = { vm.clearError(); add = true }
-    if (iconOnly) DashboardIconAction(R.drawable.ic_add, "Add drink", onClick = open)
+    if (iconOnly) TooltipIconButton(AppIcons.add, "Add drink", onClick = open)
     else PrimaryButton(onClick = open) {
-        Icon(painterResource(R.drawable.ic_add), null, Modifier.size(18.dp))
+        Icon(painterResource(AppIcons.add), null, Modifier.size(18.dp))
         Text("Add drink", Modifier.padding(start = 6.dp))
     }
     if (add) DrinkEditor(vm, date, today, zone, settings, null) { add = false }
@@ -102,33 +107,36 @@ internal fun DrinkLogScreen(
         LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                DashboardCard(date.format(dashboardDate), R.drawable.ic_water_drop, DashboardMetric.FLUIDS.chartColor()) {
+                DashboardCard(date.format(dashboardDate), AppIcons.drink) {
                     if (shown.none { it.isLoggedDrink() } && external.isEmpty()) DashboardNote("No drinks logged")
+                    val water = shown.filter { it.isLoggedDrink() && it.plainWater }.sumOf { it.volumeMl }
+                    DashboardNote("${displayAmount(water, "mL")} mL plain water logged in Ahaarly")
                     DrinkQuickAdd(vm, date, today, zone, settings)
                     action.error?.let { Text(it, color = colors.warning) }
                 }
             }
             items(shown, key = { it.id }) { row ->
-                DashboardCard(row.label, headerActions = {
+                DashboardCard(row.label, AppIcons.drink, headerActions = {
                     if (row.isLoggedDrink()) {
                         Row {
-                            DashboardIconAction(R.drawable.ic_edit, "Edit ${row.label}", enabled = !action.busy) {
+                            TooltipIconButton(AppIcons.edit, "Edit ${row.label}", enabled = !action.busy) {
                                 vm.clearError()
                                 editing = row
                             }
-                            DashboardIconAction(R.drawable.ic_delete, "Delete ${row.label}",
+                            TooltipIconButton(AppIcons.delete, "Delete ${row.label}",
                                 tint = colors.danger, enabled = !action.busy) { deleting = row }
                         }
                     }
                 }) {
                     Text("${displayAmount(row.volumeMl, "mL")} mL · ${row.loggedTime()} · Ahaarly")
                     when (row.status) {
-                        DRINK_SYNCED -> Text("Synced to Health Connect", color = colors.muted)
+                        DRINK_SYNCED -> ActivityStatusLine("Synced to Health Connect", ActivityStatus.DONE)
                         DRINK_PENDING, DRINK_DELETING -> {
-                            Text(row.syncError ?: if (settings?.hydrationSync == true) "Health Connect update pending"
-                                else "Health Connect update paused", color = colors.warning)
+                            val error = row.syncError
+                            ActivityStatusLine(error ?: if (settings?.hydrationSync == true) "Health Connect update pending"
+                                else "Health Connect update paused", if (error == null) ActivityStatus.WAITING else ActivityStatus.FAILED)
                             if (settings?.hydrationSync == true) {
-                                DashboardOutlineAction(R.drawable.ic_refresh, "Retry sync", enabled = !action.busy) {
+                                DashboardOutlineAction(AppIcons.refresh, "Retry sync", enabled = !action.busy) {
                                     vm.retryDrink(row.id)
                                 }
                             }
@@ -147,7 +155,7 @@ internal fun DrinkLogScreen(
                 DashboardActions {
                     SourceMessage(DashboardSource.HYDRATION, status, connect, retry, showConnected = true)
                     if (settings?.hydrationSync == true) {
-                        DashboardOutlineAction(R.drawable.ic_refresh, "Sync existing drinks", enabled = !action.busy) {
+                        DashboardOutlineAction(AppIcons.refresh, "Sync existing drinks", enabled = !action.busy) {
                             vm.loadExistingDrinks { syncReview = it }
                         }
                     }
@@ -186,7 +194,7 @@ private fun DrinkEditor(
     original: DrinkEntry?, close: () -> Unit,
 ) {
     val action by vm.action.collectAsStateWithLifecycle()
-    val id = rememberSaveable(original?.id) { original?.id ?: UUID.randomUUID().toString() }
+    val id = rememberSaveable(original?.id) { original?.id ?: RecordIds.new() }
     var type by remember(original) { mutableStateOf(when {
         original == null || original.plainWater -> DrinkType.WATER
         else -> DrinkType.OTHER

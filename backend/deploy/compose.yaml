@@ -7,6 +7,11 @@ services:
       ConnectionStrings__Catalog: Host=postgres;Database=ahaarly;Username=catalog_app;Password=${CATALOG_APP_PASSWORD:?Set the application database password};Timeout=3;GSS Encryption Mode=Disable
       CloudflareAccess__Issuer: ${CLOUDFLARE_ACCESS_ISSUER:-}
       CloudflareAccess__Audience: ${CLOUDFLARE_ACCESS_AUDIENCE:-}
+      Admin__AllowedEmails: ${AHAARLY_ADMIN_ALLOWED_EMAILS:-}
+      Catalog__DailyDraftLimit: ${AHAARLY_CATALOG_DAILY_DRAFT_LIMIT:-20}
+      Catalog__SeederEmails: ${AHAARLY_CATALOG_SEEDER_EMAILS:-}
+      Admin__McpServiceTokens__0__ClientId: ${AHAARLY_MCP_SERVICE_CLIENT_ID:-}
+      Admin__McpServiceTokens__0__Email: ${AHAARLY_MCP_SERVICE_OPERATOR_EMAIL:-}
       Telemetry__Endpoint: ${AHAARLY_TELEMETRY_ENDPOINT:-}
       Telemetry__Secret: ${TELEMETRY_BACKEND_SECRET:-}
       Telemetry__Version: ${AHAARLY_VERSION:-unknown}

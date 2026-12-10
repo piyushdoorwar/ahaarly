@@ -1,6 +1,6 @@
 # 19 Google sign-in and user accounts
 
-Status: Approved (backend OIDC/PostgreSQL `GA-01`..`GA-04` and Android Credential Manager gate `GA-05`..`GA-06` are Built and tested; pre-push privacy disclosure update and live origin verification `GA-07` are Approved)
+Status: Approved (GA-01..GA-06 and GA-08 Built; GA-07, GA-09..GA-11 and GA-L1..GA-L8 Approved)
 
 Ahaarly requires a verified Google account before entering the app or calling
 application APIs. PostgreSQL stores basic user account details, onboarding state,
@@ -22,13 +22,14 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   non-empty `sub` and `email`, and `email_verified == true`. Invalid or unverified
   tokens return `401`; disabled users return `403`; malformed requests return `400`.
   Never log ID tokens, session tokens, or request/response bodies. *(test)*
-- GA-02 Store user accounts and sessions in PostgreSQL via EF Core migrations:
-  - `users`: `Id`, unique `GoogleSub`, `Email`, `DisplayName`, `PictureUrl`,
+- GA-02 Store user accounts and sessions in PostgreSQL via EF Core migrations, in the
+  `identity` schema with UUIDv7 IDs and row metadata (PB-13..PB-15):
+  - `identity.users`: `Id`, unique `GoogleSub`, `Email`, `DisplayName`, `PictureUrl`,
     `ProfileJson` (optional basic profile preferences: birth year, sex, goal,
     daily calorie/protein/fluid/step targets, and diet notes up to 500 characters),
     `SeenNoticesJson` (string keys recording onboarding or prompts already shown to
     the user), `SignInCount`, `CreatedAt`, `LastSeenAt`, and `DisabledAt`.
-  - `user_sessions`: `Id`, `UserId`, unique `TokenHash` (SHA-256 hex digest of a
+  - `identity.sessions`: `Id`, `UserId`, unique `TokenHash` (SHA-256 hex digest of a
     256-bit cryptographic bearer token; raw session tokens are never persisted in
     PostgreSQL), `CreatedAt`, `LastSeenAt`, `ExpiresAt` (90-day sliding window,
     extended when fewer than 60 days remain), and `RevokedAt`.
@@ -53,14 +54,17 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   APK downloads, and `GET /api/health` remain unauthenticated. `/admin` (protected
   by Cloudflare Access) includes aggregate counts (`totalUsers`,
   `activeUsersLast30Days`, `activeSessions`) without returning personal emails or
-  tokens. *(test)*
+  tokens. *(test)* Under [spec 27](27-shared-food-catalog.md) (Approved), `/admin` also
+  checks an operator email allowlist (SC-11) and gains a review queue (SC-12).
 
 ## Android mandatory sign-in and session persistence
 
 - GA-05 Gate `MainActivity` behind a signed-in Ahaarly session. When signed out,
   show a dedicated **Sign in to Ahaarly** screen using `ui/theme` tokens, with the
   app mark, a concise note that a verified Google account is required, a primary
-  **Continue with Google** button, and a **Privacy Policy** link. Use Jetpack
+  **Continue with Google** button, a line under it: "By continuing you confirm you are
+  18 or older and agree to the Terms of Service" (PL-Q5), and **Terms of Service** and
+  **Privacy Policy** links. Use Jetpack
   Credential Manager (`androidx.credentials` + `googleid`) with `serverClientId`
   set to the Web OAuth Client ID, exchange the Google ID token at
   `https://ahaarly.piyushdoorwar.com/api/v1/auth/google` (strict HTTPS host check),
@@ -93,6 +97,23 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   original account. Reinstalling or clearing app storage starts with a new local
   library. An explicitly selected manual backup can be restored as before. *(test)*
 
+## Account cap and waitlist
+
+- GA-09 The server admits at most `Accounts:Cap` active accounts (configuration on the VM,
+  starting at 500, raised by the operator as capacity allows). An account is active once
+  admitted; disabled or deleted accounts do not count. Existing accounts are never
+  affected by the cap. *(test)*
+- GA-10 A first sign-in while the cap is full creates the `users` row in a `waitlisted`
+  state with its place in line, and returns `403` with reason `waitlisted` and that
+  place. No session is created. The app shows **Ahaarly is full right now**: the place in
+  line, that the app checks again each time it is opened, and **Check again** and **Sign
+  out**. Local features that need no account stay closed until admitted (GA-05). *(test)*
+- GA-11 When the cap is raised, waitlisted accounts are admitted in order of sign-up, up
+  to the new cap. The next sign-in or **Check again** then signs in as usual, with
+  `isNewUser: true`. `/admin` shows the cap, active accounts and waitlist length, and the
+  operator can admit the next N by hand. There are no push notifications or emails for
+  this yet (spec 00 out of scope). *(test)*
+
 ## Account deletion request, before Google Play
 
 Status: Deferred for the sideload release. Required before publishing on Google Play.
@@ -106,9 +127,52 @@ Status: Deferred for the sideload release. Required before publishing on Google 
   per account so a retry cannot create a duplicate. Return a receipt with the
   request reference and show it before returning to the sign-in screen. A failed
   submission shows how to retry. A subsequent sign-in for a pending request explains
-  that access is suspended during review. *(test)*
+  that access is suspended during review and shows the reference (GA-L6). *(test)*
 - GA-L3 An operator reviews pending requests, deletes the Ahaarly account and
   its server-stored profile and session data, and sends a confirmation to the
   verified account email. The request records when review and deletion happened.
   Set the retention and cleanup rules for request records before implementation.
-  Automated review and deletion can follow later.
+  Automated review and deletion can follow later. Deleting an account also removes its
+  ID from any pending catalog drafts (SC-10).
+- GA-L4 **Web deletion page (PL-Q4).** `https://ahaarly.piyushdoorwar.com/delete-account`
+  lets someone request deletion without the app, for Play's data deletion URL. The page
+  uses the site's design and explains what is deleted (the Ahaarly account, its
+  server-stored profile, and sessions) and what is not (data on the phone, backups in
+  the user's Drive, which they can delete there, and product data already shared to the
+  catalog, which carries no account ID once reviewed, SC-10). It offers **Sign in with
+  Google** (Google Identity Services with the same Web Client ID as GA-01), then
+  **Request deletion** with a confirmation step. *(test)*
+- GA-L5 The page sends the Google ID token once to
+  `POST /api/v1/account/deletion-request`, which verifies it exactly as GA-01 and creates
+  no session or cookie. A known account gets the same pending request, suspension and
+  session revocation as GA-L2, and the page shows the reference. A retry for an open
+  request shows the existing reference. A Google account with no Ahaarly account gets
+  "There is no Ahaarly account for this Google account" and nothing is created. The
+  endpoint is rate-limited per IP (`429`) and never logs tokens or bodies. The site's
+  privacy page and the in-app privacy page link to this page. *(test)*
+
+### Signing in after a deletion request
+
+- GA-L6 **Pending request.** Signing in, in the app or on the web page, while a request is
+  pending returns `403` with reason `deletion_pending` and the reference. The app shows
+  **Your account deletion is under review** with the reference and the date requested,
+  and offers **Cancel request** and **Sign out**. **Cancel request** asks for
+  confirmation, withdraws the request, lifts the suspension, and signs in as usual.
+  Nothing has been deleted yet, so the account returns unchanged. *(test)*
+- GA-L7 **Deleted account.** When GA-L3 deletes an account, the server keeps a deletion
+  record: the request reference, the dates, and a SHA-256 hash of the Google `sub`, and
+  nothing else. The record expires after 90 days. If the same Google account signs in
+  while the record exists, the server does not create an account straight away: it
+  returns `409` with reason `account_deleted` and the deletion date. The app shows **We
+  no longer have an Ahaarly account for you**: the account was deleted on that date, at
+  the user's request, and any data on this phone or in their Drive is still theirs.
+  It offers **Start a new account** and **Sign out**. **Start a new account** repeats the
+  sign-in with `startNew: true`, which creates a fresh account (`isNewUser: true`,
+  empty profile) and removes the deletion record. After the record expires, the same
+  sign-in simply creates a new account, as for anyone. *(test)*
+- GA-L8 **Local data after a new account.** GA-08 binds this installation's local data to
+  an Ahaarly user ID, which changes when an account is deleted and created again. So the
+  app also stores a SHA-256 hash of the claiming Google `sub` with that binding. When a
+  new Ahaarly account signs in with the same Google `sub` hash (after GA-L7), the app
+  asks whether to keep this phone's data with the new account, then rebinds it. A
+  different Google account is still refused, as GA-08 says. *(test)*

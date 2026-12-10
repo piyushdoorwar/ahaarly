@@ -1,13 +1,26 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Ahaarly.Api.Identity;
 using Ahaarly.Api.Operations;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Ahaarly.Api.Catalog;
 
 internal static class ProductLookupEndpoint
 {
-    internal static void MapProductLookup(this WebApplication app) =>
-        app.MapGet("/api/v1/products/{barcode}", async (
+    internal static void MapProductLookup(this WebApplication app)
+    {
+        app.MapGet("/api/v1/products/{barcode}", (string barcode, HttpContext http) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return new ProductLookupRequest(barcode).CanonicalBarcode() is null
+                    ? Results.BadRequest(new { error = "invalid_barcode" })
+                    : Results.NotFound(new { error = "product_not_found" });
+            })
+            .AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-lookup");
+
+        app.MapGet("/api/v1/catalog/products/{barcode}", async (
             string barcode, ProductCatalog catalog, LookupSnapshot metrics,
             HttpContext http, CancellationToken cancellation) =>
         {
@@ -16,16 +29,103 @@ internal static class ProductLookupEndpoint
                 return Results.BadRequest(new { error = "invalid_barcode" });
 
             var start = Stopwatch.GetTimestamp();
-            var result = await catalog.LookupAsync(canonical, cancellation);
-            metrics.Record(result.Outcome, Stopwatch.GetElapsedTime(start));
-            return result.Outcome switch
+            ProductVersion? result;
+            try
             {
-                LookupOutcome.Missing => Results.NotFound(new { error = "product_not_found" }),
-                LookupOutcome.Unavailable => Results.Json(new { error = "product_lookup_unavailable" },
-                    statusCode: StatusCodes.Status503ServiceUnavailable),
-                _ => Results.Ok(result.Product),
-            };
-        })
-        .AddEndpointFilter<SessionAuthFilter>()
-        .RequireRateLimiting("public-lookup");
+                result = await catalog.LookupAsync(canonical, cancellation);
+            }
+            catch (Exception failure) when (failure is NpgsqlException or DbUpdateException or TimeoutException)
+            {
+                metrics.Record(LookupOutcome.Unavailable, Stopwatch.GetElapsedTime(start));
+                return Results.Json(new { error = "product_lookup_unavailable" }, statusCode: 503);
+            }
+
+            metrics.Record(result is null ? LookupOutcome.Missing : LookupOutcome.Catalog,
+                Stopwatch.GetElapsedTime(start));
+            return result is null
+                ? Results.NotFound(new { error = "product_not_found" })
+                : Results.Ok(new
+                {
+                    barcode = canonical,
+                    result.Product,
+                    result.Product.Source,
+                    result.Product.SourceUrl,
+                    result.Version,
+                    result.UpdatedAt,
+                });
+        }).AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-lookup");
+
+        app.MapGet("/api/v1/catalog/capabilities", (HttpContext http, IConfiguration configuration) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(new { canSeed = CanSeed(configuration, SessionAuthFilter.Require(http).User.Email) });
+        }).AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-lookup");
+
+        app.MapPost("/api/v1/catalog/drafts", async (HttpContext http, ProductCatalog catalog,
+            IConfiguration configuration, CancellationToken cancellation) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            if (!http.Request.HasJsonContentType())
+                return Results.StatusCode(415);
+            // The draft contract only accepts product data, and never accepts label images.
+            if (http.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()
+                is { IsReadOnly: false } bodyLimit)
+                bodyLimit.MaxRequestBodySize = 32 * 1024;
+            ProductData? input;
+            try
+            {
+                input = await JsonSerializer.DeserializeAsync<ProductData>(http.Request.Body, ProductRules.Json, cancellation);
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new { error = "invalid_product_fields" });
+            }
+            if (input is null)
+                return Results.BadRequest(new { error = "invalid_product_fields" });
+            var errors = new Dictionary<string, string>();
+            var product = ProductRules.Validate(input, errors);
+            if (product.Source == "label_photo")
+            {
+                if (product.BarcodeMatch is null)
+                    errors["barcodeMatch"] = "Supply the label photo barcode check result.";
+                if (product.LabelReader is null)
+                    errors["labelReader"] = "Supply the label reading method.";
+            }
+            if (product.AppVersion is null)
+                errors["appVersion"] = "Supply the app version.";
+            if (errors.Count != 0)
+                return Results.BadRequest(new { error = "invalid_product_fields", fields = errors });
+
+            var user = SessionAuthFilter.Require(http).User;
+            var admin = AdminAccess.IsAllowed(configuration, "Admin:AllowedEmails", user.Email);
+            var seeder = CanSeed(configuration, user.Email);
+            var seedingHeader = http.Request.Headers["X-Ahaarly-Catalog-Seeding"];
+            if (seedingHeader.Count != 0 && (seedingHeader.Count != 1 || seedingHeader[0] != "1" || !seeder))
+                return Results.Json(new { error = "catalog_seeding_forbidden" }, statusCode: 403);
+            var limit = Math.Clamp(configuration.GetValue("Catalog:DailyDraftLimit", 20), 1, 500);
+            try
+            {
+                var draft = await catalog.SubmitAsync(product, user, seeder,
+                    admin ? user.Email.ToLowerInvariant() : null, limit, cancellation);
+                return draft is null
+                    ? Results.Json(new { error = "daily_draft_limit" }, statusCode: 429)
+                    : Results.Json(new { draft.Id }, statusCode: 202);
+            }
+            catch (CatalogConflict)
+            {
+                return Results.Conflict(new { error = "catalog_product_exists" });
+            }
+        }).AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-lookup");
+
+        app.MapPost("/api/v1/catalog/local-match", (HttpContext http, LookupSnapshot metrics) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            metrics.Record(LookupOutcome.MyFoods, TimeSpan.Zero);
+            return Results.NoContent();
+        }).AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-lookup");
+    }
+    private static bool CanSeed(IConfiguration configuration, string email) =>
+        AdminAccess.IsAllowed(configuration, "Admin:AllowedEmails", email) ||
+        AdminAccess.IsAllowed(configuration, "Catalog:SeederEmails", email);
+
 }

@@ -18,15 +18,58 @@ docker build -f backend/Dockerfile -t ahaarly:local .
 bash backend/tests/smoke.sh ahaarly:local --playwright
 ```
 
-- `Ahaarly.Api.Tests` covers requirement-named xUnit unit and in-process HTTP
-  integration tests (`PB-01`..`PB-04`, `PB-08`, `PB-09`), including GTIN
-  canonicalization, Open Food Facts normalization and rate budget, 30-day cache /
-  30-minute failure backoff / 6-hour miss TTL, single-flight coalescing, client
-  rate limiting (`429`), and Cloudflare Access RS256 JWT validation.
-- `smoke.sh` starts an isolated PostgreSQL 17 instance with no host ports, applies
-  the checked-in EF Core migration bundle, runs the Playwright Chromium E2E and
-  live container API contract suite against the served site and manifests, checks
-  stale fallback, and verifies a `pg_dump` / `pg_restore` round-trip.
+- The xUnit suite covers barcode validation, signed-in lookups, Cloudflare Access
+  assertion validation, catalog forms, review, and MCP tools.
+- The smoke suite applies the catalog migration to an isolated PostgreSQL 17 database
+  with a legacy cache fixture. It then checks the running API and site in Chromium and
+  verifies a `pg_dump` / `pg_restore` round-trip.
+
+## Catalog admin and MCP
+
+Open `/admin/catalog` and select **Add product**. A manual save publishes the product
+immediately. Open **Review queue** to create a draft, save an edit, delete an individual
+draft, or approve a revision. Android label contributions enter this queue. An edit
+creates a new pending ID so an earlier review cannot approve a newer revision.
+
+The MCP tools at `/admin/mcp` search and read approved products and pending drafts.
+`add_product`, `update_product`, and `retire_product` stage changes for approval.
+Use `update_draft` to correct a pending draft, then `approve_draft` with its new ID
+to publish the reviewed revision. `delete_draft` withdraws the operator's own MCP drafts.
+Submission uses `POST /api/v1/catalog/drafts`. Browser approval uses
+`POST /admin/review/{barcode}/approve/{draftId}`.
+
+Cover `/admin` and its descendants with the same Cloudflare Access application and
+limit access to the operator's Google email. In the GitHub `production` environment,
+set the secret `AHAARLY_ADMIN_ALLOWED_EMAILS` (comma-separated, no spaces) and the
+variables `AHAARLY_ACCESS_ISSUER` (`https://<team>.cloudflareaccess.com`) and
+`AHAARLY_ACCESS_AUDIENCE` (the application's AUD tag). The API deploy checks and
+delivers them with the release (PB-07); any left unset keeps its `runtime.env` value
+(`CLOUDFLARE_ACCESS_ISSUER`, `CLOUDFLARE_ACCESS_AUDIENCE`,
+`AHAARLY_ADMIN_ALLOWED_EMAILS`). Enable Managed OAuth on the existing
+Access application for compatible MCP clients. The origin validates the signed
+`Cf-Access-Jwt-Assertion` on each request.
+
+Android uses the signed-in catalog capability to show **Add products**. Operators
+in the admin allowlist can seed immediately. Set `AHAARLY_CATALOG_SEEDER_EMAILS` in
+`runtime.env` to invite other verified Google accounts (comma-separated). Seeding
+sends products to the review queue and leaves the contributor's My Foods library alone.
+
+For a client that supports custom service headers, add a narrowly scoped Access Service
+Auth policy and configure `AHAARLY_MCP_SERVICE_CLIENT_ID` and
+`AHAARLY_MCP_SERVICE_OPERATOR_EMAIL`. The signed service identity can use only the MCP
+route and maps to the allowlisted email in the audit log.
+[Cloudflare Access Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/)
+
+`DatabaseSchemas` drops the old `products` cache, creates the reviewed catalog empty in
+the `catalog` schema, and moves `users` and `user_sessions` to `identity.users` and
+`identity.sessions` with their data (PB-13..PB-16). It also grants `catalog_app` table
+rights in the new schemas, since `database.sh` runs only on a new volume. Any rollback to
+the previous API needs a database restore from the pre-migration backup. Older installed
+apps get a catalog miss and can still use My Foods.
+
+New rows get UUIDv7 IDs and `CreatedAt`/`CreatedBy`/`UpdatedAt`/`UpdatedBy`, set by
+`CatalogDb` on save. The actor is the operator email for `/admin` and MCP, `app` for phone
+requests and `system` otherwise; it is never an account ID.
 
 ## AWS bootstrap
 

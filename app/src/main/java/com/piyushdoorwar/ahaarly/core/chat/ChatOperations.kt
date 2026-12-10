@@ -1,8 +1,12 @@
 package com.piyushdoorwar.ahaarly.core.chat
 
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 @Serializable
 data class RequestedAction(
@@ -15,7 +19,9 @@ data class RequestedAction(
 )
 
 @Serializable
-data class EntryTarget(val id: String, val label: String)
+data class EntryTarget(
+    val id: String, val label: String, val item: String? = null, val meal: String? = null, val energy: String? = null,
+)
 
 @Serializable
 data class ActionDetails(
@@ -31,6 +37,23 @@ data class ActionDetails(
 object ChatPayload {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** SK-41: a My Foods turn can ask one choice or supply one draft. */
+    internal fun editorReply(calls: List<JsonObject>): MyFood? {
+        if (calls.isEmpty()) return null
+        require(calls.size == 1) { "Use one tool call. Ask a choice or send a draft in this reply." }
+        val call = calls.single()
+        val name = (call["name"] as? JsonPrimitive)?.contentOrNull
+        val input = requireNotNull(call["input"] as? JsonObject) { "$name: provide tool input" }
+        return when (name) {
+            RequestPlan.MY_FOOD_TOOL -> editorDraft(input.toString())
+            ChoiceQuestion.TOOL -> {
+                ChoiceQuestion.parse(input.toString())
+                null
+            }
+            else -> throw IllegalArgumentException("Use draft_my_food or ask_choice in My Foods.")
+        }
+    }
+
     /** SK-15..SK-17: the draft as an editable food; throws with reasons Claude can act on. */
     fun editorDraft(input: String): MyFood {
         val raw = json.decodeFromString<EditorDraft>(input)
@@ -39,7 +62,12 @@ object ChatPayload {
         val core = raw.core().mapNotNull { (key, value) -> value?.let { key to it } }
         return MyFood(raw.name?.trim(), raw.brand?.trim()?.ifBlank { null }, raw.size?.trim()?.ifBlank { null }, raw.aliases,
             raw.portion, raw.unit?.trim(), raw.equivalent_amount, raw.equivalent_unit,
-            raw.values.associate { it.nutrient to it.amount } + core)
+            raw.values.associate { it.nutrient to it.amount } + core,
+            source = when (raw.capture_source) {
+                "label_photo" -> MyFoodSource.LABEL_PHOTO
+                "manual" -> MyFoodSource.MANUAL
+                else -> MyFoodSource.AI_ESTIMATE
+            })
     }
 
     /** SK-16: every missing essential, named by field. Zero is valid; null is not. */
@@ -61,6 +89,7 @@ object ChatPayload {
 
     @Serializable
     private data class EditorDraft(
+        val capture_source: String? = null,
         val name: String?, val brand: String?, val size: String?, val aliases: List<String>,
         val portion: Double?, val unit: String?, val equivalent_amount: Double?, val equivalent_unit: String?,
         val values: List<Value>,

@@ -1,6 +1,6 @@
 # 04 Settings
 
-Status: Approved
+Status: Approved (Built except ST-16..ST-20)
 
 ## M2 acceptance checks
 
@@ -19,6 +19,10 @@ Status: Approved
 - Open **Health Connect** from Settings. Check nutrition permissions, Dashboard reads, drink
   sync, and Claude access on that page. Change a permission, return from Android, and check
   the updated state. Verify that Usage and Privacy Policy open directly from Settings.
+- Sign in as a new account with no key. Check that **Set up AI** shows once, that **Get a
+  key** opens the browser, and that **Skip for now** lands in chat. Without a key, add a
+  food by hand, log it, scan a catalog barcode, and check the dashboard; then attach a
+  photo and check that the key sheet opens and the draft is kept (ST-16..ST-19).
 - On gesture navigation, swipe inward and release from the left edge in Settings, AI setup,
   and Health Connect. Check that the page slides left at full size, the previous page is revealed,
   and a cancelled swipe restores the current page. Check that the header Back button
@@ -54,9 +58,42 @@ Status: Approved
 - ST-05 "Remove key" deletes the ciphertext after I confirm in a dialog.
 - ST-05a With no key saved, AI setup shows the password field and a full-width **Save key**
   primary action. With a key saved, it shows a key card instead: "Key saved", "Ends in
-  ...xxxx", and the latest test result, with **Test key**, **Replace**, and **Remove**
-  (danger colour). The password field appears only after **Replace**, with **Save key**
-  and **Cancel**.
+  ...xxxx", and the latest test result. **Test key** is a text-labeled action. A pencil
+  and a trash icon sit together at the trailing edge of the card header, with 48dp
+  targets, tooltips, and accessible labels **Replace key** and **Remove key**. The
+  trash icon uses `danger` and opens the removal confirmation (ST-05). The password
+  field appears only after **Replace key**, with **Save key** and **Cancel**.
+
+## First run without a key (PL-Q2)
+
+Most new users have no Anthropic API key. The app explains how to get one and stays useful
+without it; only the features that call Claude ask for a key.
+
+- ST-16 After the first sign-in (GA-05), a one-time **Set up AI** screen says that
+  Ahaarly's nutrition figures are estimates, not medical advice (PL-Q5), and explains in
+  plain words that Ahaarly uses the user's own Anthropic API key, that Anthropic bills the user
+  directly, and what a typical day of logging costs (ST-18). It offers **Get a key**
+  (opens the Anthropic Console's API keys page in the browser; check the current URL when
+  building), a key field with **Save key** (as ST-01..ST-05a), and **Skip for now**. Seen
+  once per account, recorded in `seenNotices` (GA-02). *(test)*
+- ST-17 Without a key, everything that does not call Claude works: the food log, My Foods
+  (adding and editing by hand, barcode lookup and catalog hits, SC-04), logging a saved
+  food or a catalog product through the portion sheet, the dashboard, drinks with a stated
+  volume, Health Connect sync, backup, and Settings. Chat reads simple entries with
+  fixed rules ([14 Logging without AI](14-chat-interaction.md#logging-without-ai), QE-01..
+  QE-07) and replies with examples when it cannot. Anything else that needs Claude
+  (a meal photo, a label the rules cannot read (LR-09), web search) opens a short sheet
+  instead: "Add your
+  API key to log with AI", with **Set up AI** and **Not now**. Staged photos and drafts
+  stay in place (DC-17) and send once a key is saved. *(test)*
+- ST-18 The cost note shows a range per typical day of logging and per photo, taken from
+  measured usage (OB-L2, the usage log in spec 10), shipped with the app and refreshed with
+  each release. It is labelled as an estimate and never written from memory. Until
+  measured figures exist, the note says that cost depends on use and links to the
+  Anthropic pricing page. Shares its price table with Usage (UL-06, UL-08).
+- ST-19 The empty-chat prompt to set up AI (the existing `ConversationPrompt`) stays for
+  users who skipped ST-16. AI setup and the Settings row show "Not set up" until a key is
+  saved.
 
 ## Model and effort
 
@@ -70,7 +107,10 @@ Status: Approved
 
 ## Photos
 
-- ST-10 Photo retention: 7 days, 30 days (default), 90 days, or Keep forever (DC-14).
+- ST-10 **Keep photos** uses the shared form dropdown (PR-10). The choices are 7 days,
+  30 days (default), 90 days, and Keep forever (DC-14). Selecting a value saves it immediately.
+- ST-20 **Glass size** for quick entries (QE-01): 200, 250 (default) or 300 mL, or a custom
+  value within DH-10's limits.
 
 ## Other settings screens
 
@@ -80,5 +120,5 @@ Status: Approved
   collection, deletes queued telemetry on the device, and resets the anonymous install ID
   (`OB-05`).
 
-Settings links to Backup (spec 09), Usage (spec 10), Health Connect (spec 03), and Privacy
-Policy. About shows the version and links to the source code and licence.
+Settings links to Backup (spec 09), Usage (spec 10), Health Connect (spec 03), Privacy
+Policy, and Terms of Service (PL-Q5). About shows the version and links to the source code and licence.

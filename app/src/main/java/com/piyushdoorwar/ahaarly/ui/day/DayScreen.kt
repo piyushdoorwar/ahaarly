@@ -7,6 +7,12 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import com.piyushdoorwar.ahaarly.ui.components.InteractiveCard
+import com.piyushdoorwar.ahaarly.data.db.TURN_STEPS
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,12 +38,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,21 +61,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
+import com.piyushdoorwar.ahaarly.data.db.ADD_SERVING_EQUIVALENT
+import com.piyushdoorwar.ahaarly.data.db.EDIT_APPLIED
+import com.piyushdoorwar.ahaarly.data.db.PROPOSAL_TARGET_CHANGED
+import com.piyushdoorwar.ahaarly.data.db.editOriginal
+import com.piyushdoorwar.ahaarly.data.db.matchesEditTarget
+import com.piyushdoorwar.ahaarly.data.db.servingEquivalentOffer
+import com.piyushdoorwar.ahaarly.data.db.withFoodEdit
+import com.piyushdoorwar.ahaarly.ui.foods.MyFoodEditor
+import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
+import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
+import com.piyushdoorwar.ahaarly.core.chat.choiceState
 import com.piyushdoorwar.ahaarly.data.db.isLogged
-import com.piyushdoorwar.ahaarly.data.db.DRINK_PENDING
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PROPOSED
-import com.piyushdoorwar.ahaarly.data.db.DRINK_SYNCED
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
+import com.piyushdoorwar.ahaarly.data.db.summary
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
@@ -74,8 +95,11 @@ import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeLookup
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
 import com.piyushdoorwar.ahaarly.ui.barcode.PackagedPortion
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateBanner
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
@@ -90,6 +114,8 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 
 @Composable
 fun DayScreen(
@@ -98,10 +124,10 @@ fun DayScreen(
     openSettings: () -> Unit,
     openProfile: () -> Unit,
     requestNutritionPermission: () -> Unit,
+    calorieTarget: (LocalDate) -> Int?,
     openAiSetup: () -> Unit,
     openFoods: () -> Unit,
     openDashboard: () -> Unit,
-    openFoodLog: () -> Unit,
     openFoodLogFor: (String) -> Unit,
     openIntent: (Intent) -> Unit,
     retentionDays: Int,
@@ -114,9 +140,15 @@ fun DayScreen(
     showDriveRestore: Boolean,
     onDriveRestore: () -> Unit,
     onDismissDriveRestore: () -> Unit,
+    onBackToFoodLog: (() -> Unit)? = null,
+    openFoodFromEntry: (String, String?) -> Unit,
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
+    val failureDetails by vm.failureDetails.collectAsStateWithLifecycle()
+    val composerFocus = remember(chat.id) { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val today by vm.today.collectAsStateWithLifecycle()
+    val openFoodLog = { openFoodLogFor((chat.daily ?: today).toString()) }
     var barcodeOpen by remember(chat.id) { mutableStateOf(false) }
     var labelPhoto by remember(chat.id) { mutableStateOf(false) }
     var barcodeMatch by remember(chat.id) { mutableStateOf<BarcodeMatch?>(null) }
@@ -142,13 +174,40 @@ fun DayScreen(
         content.drinks.takeIf { content.chatId == chat.id }.orEmpty().groupBy(DrinkEntry::proposalMessageId)
     }
     // LT-03: lookup calls and results are stored for replay but are not shown.
-    val messages = content.messages.takeIf { content.chatId == chat.id }.orEmpty().filter { message ->
-        message.text != null || message.image_paths != null || message.awaiting_reply ||
+    val thread = content.messages.takeIf { content.chatId == chat.id }.orEmpty()
+    val choices = remember(thread) {
+        thread.filter { it.role == "assistant" }.mapNotNull { message ->
+            message.choiceBlocks()?.let(ChoiceQuestion::fromBlocks)?.let { message.id to it }
+        }.toMap()
+    }
+    val messages = thread.filter { message ->
+        message.id in choices || message.text != null || message.image_paths != null || message.awaiting_reply ||
             entries.any { it.proposal_message_id == message.id } || drinksByMessage[message.id].orEmpty().any {
                 it.status == DRINK_PROPOSED || it.isLoggedDrink()
             } || content.actions.any { it.message_id == message.id }
     }
+    val receiptIds = remember(entries) { entries.filter { it.isLogged() || it.status == EDIT_APPLIED }
+        .map { it.editOriginal()?.id ?: it.id }.distinct() }
+    val editedIds = remember(entries) { entries.filter { it.status == EDIT_APPLIED }.mapNotNull { it.editOriginal()?.id }.distinct() }
+    val receiptDrinks by remember(receiptIds) { vm.editDrinks(receiptIds) }.collectAsStateWithLifecycle(emptyList())
+    val receiptTargets by remember(editedIds) { vm.editTargets(editedIds) }.collectAsStateWithLifecycle(emptyList())
+    val receiptFoods = remember(receiptTargets) { receiptTargets.associateBy(FoodEntry::id) }
     val byMessage = remember(entries) { entries.groupBy(FoodEntry::proposal_message_id) }
+    val originals = remember(entries) { entries.filter { it.status == "proposed" }.mapNotNull { row ->
+        row.editOriginal()?.let { row.id to it }
+    }.toMap() }
+    val targetIds = remember(originals) { originals.values.map(FoodEntry::id).distinct() }
+    val targets = key(targetIds) { remember(targetIds) { vm.editTargets(targetIds) }.collectAsStateWithLifecycle(initialValue = null).value }
+    val linked = key(targetIds) { remember(targetIds) { vm.editDrinks(targetIds) }.collectAsStateWithLifecycle(initialValue = null).value }
+    val changedProposals = remember(targets, originals, entries) {
+        val byId = targets?.associateBy(FoodEntry::id)
+        if (byId == null) emptySet() else entries.mapNotNull { row ->
+            val original = originals[row.id]
+            row.proposal_message_id?.takeIf { original != null && !original.matchesEditTarget(byId[original.id]) }
+        }.toSet()
+    }
+    LaunchedEffect(changedProposals) { if (changedProposals.isNotEmpty()) vm.markChangedProposals(changedProposals) }
+    fun resolution(message: ChatMessage): String? = message.proposal_resolution ?: PROPOSAL_TARGET_CHANGED.takeIf { message.id in changedProposals }
     val logged = remember(dayLog) { dayLog.filter(FoodEntry::isLogged) }
     val dateLabel = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
     val subtitle = when (val day = chat.daily) {
@@ -156,22 +215,49 @@ fun DayScreen(
         null -> conversations.find { it.id == chat.id }?.title ?: "New chat"
         else -> day.format(dateLabel)
     }
-    val awaiting = messages.lastOrNull()?.awaiting_reply == true
     val draft = drafts[chat.id] ?: ChatDraft()
     var reviewing by remember(chat.id) { mutableStateOf<String?>(null) }
     var editing by remember(chat.id) { mutableStateOf<String?>(null) }
     var editingDrink by remember(chat.id) { mutableStateOf<DrinkEntry?>(null) }
+    var editingEquivalent by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+    val savedFoods by vm.foods.collectAsStateWithLifecycle(emptyList())
+    val equivalentOffers = remember(content.actions, savedFoods, content.chatId, chat.id) {
+        if (content.chatId != chat.id) emptyList() else content.actions.mapNotNull { row ->
+            val offer = row.servingEquivalentOffer() ?: return@mapNotNull null
+            val ref = savedFoods.firstOrNull { it.id == offer.foodId && !it.food.supportsEquivalent(offer.measure) }
+                ?: return@mapNotNull null
+            Triple(row, ref, offer)
+        }
+    }
+    val selectedEquivalent = equivalentOffers.firstOrNull { it.first.id == editingEquivalent }
+    val equivalentButtons: @Composable (String?) -> Unit = { messageId ->
+        equivalentOffers.filter { it.first.message_id == messageId }.forEach { (row, ref, offer) ->
+            Column {
+                Text(ref.food.label, color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                TextButton(enabled = !action.busy, onClick = { editingEquivalent = row.id }) { Text(offer.label) }
+            }
+        }
+    }
     val reviewDrinks = reviewing?.let { drinksByMessage[it] }.orEmpty().filter { it.status == DRINK_PROPOSED }
     val reviewRows = reviewing?.let { byMessage[it] }.orEmpty().filter { it.status == "proposed" }
+    val reviewOriginals = reviewRows.mapNotNull { row -> originals[row.id]?.let { row.id to it } }.toMap()
+    val reviewLinked = linked.orEmpty().filter { drink -> reviewOriginals.values.any { it.id == drink.foodEntryId } }
+    val changedDrinks = reviewRows.mapNotNull { row ->
+        val original = reviewOriginals[row.id] ?: return@mapNotNull null
+        val drink = reviewLinked.firstOrNull { it.foodEntryId == original.id } ?: return@mapNotNull null
+        drink.withFoodEdit(original, row).takeUnless { it == drink }
+    }
+    val reviewResolved = thread.firstOrNull { it.id == reviewing }?.let(::resolution) != null
 
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
-        ModalDrawerSheet(drawerState = drawer) {
-            ChatMenu(vm, close = { scope.launch { drawer.close() } }, openFoodLog = openFoodLog, openDashboard = openDashboard,
+        ModalDrawerSheet(drawerState = drawer, windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)) {
+            ChatMenu(vm, close = { scope.launch { drawer.close() } }, openDashboard = openDashboard,
                 profileName = profileName, profilePhoto = profilePhoto, openProfile = openProfile, openSettings = openSettings)
         }
     }) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            ChatHeader(subtitle, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods)
+            ChatHeader(subtitle, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods, onFoodLog = openFoodLog,
+                onBackToFoodLog = onBackToFoodLog)
             if (!healthAvailable) Text("Health Connect is unavailable. Food logs stay on this device.",
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
@@ -182,14 +268,12 @@ fun DayScreen(
                 onOpenPermission = { openIntent(updates.permissionSettingsIntent()) },
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp),
             )
-            if (logged.isNotEmpty()) DayTotals(
-                logged,
-                Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 9.dp),
-            )
+            chat.daily?.let { DayTotals(logged, calorieTarget(it), Modifier.widthIn(max = ScreenContentWidth)) }
             val list = key(chat.id) { rememberLazyListState() }
-            val showStatus = action.sending || action.status != null || action.error != null || awaiting
+            val showStatus = action.sending || action.status != null || action.error != null
             val latestMessage = messages.lastOrNull()
-            var seenMessageId by remember(chat.id) { mutableStateOf<String?>(null) }
+            var seenMessageId by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+            var firstScrollEffect by remember(chat.id) { mutableStateOf(true) }
             val wasAtBottom = !list.canScrollForward
             LaunchedEffect(chat.id, chat.jump, messages.size) {
                 val target = chat.jump ?: return@LaunchedEffect
@@ -201,10 +285,14 @@ fun DayScreen(
                 }
             }
             LaunchedEffect(chat.id, latestMessage?.id, showStatus, action.replyText) {
+                if (latestMessage == null && !showStatus) return@LaunchedEffect
+                val restoring = firstScrollEffect && seenMessageId != null && latestMessage?.id == seenMessageId
+                firstScrollEffect = false
                 if (chat.jump != null) return@LaunchedEffect
+                if (restoring) return@LaunchedEffect
                 val sent = latestMessage?.role == "user" && latestMessage.id != seenMessageId
                 seenMessageId = latestMessage?.id
-                if ((!wasAtBottom && !sent) || (latestMessage == null && !showStatus)) return@LaunchedEffect
+                if (!wasAtBottom && !sent) return@LaunchedEffect
                 withFrameNanos { }
                 if (list.isScrollInProgress) return@LaunchedEffect
                 val layout = list.layoutInfo
@@ -221,95 +309,122 @@ fun DayScreen(
                 modifier = Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(),
                 state = list,
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 if (messages.isEmpty()) item {
                     val empty = if (!showStatus) Modifier.fillParentMaxHeight() else Modifier
-                    ConversationPrompt(needsApiKey && !action.needsKey, openAiSetup, empty, freshDaily = chat.daily == today,
+                    ConversationPrompt(needsApiKey && !action.needsKey, openAiSetup, empty,
                         showDriveRestore = showDriveRestore && chat.daily == today,
                         onDriveRestore = onDriveRestore,
-                        onDismissDriveRestore = onDismissDriveRestore)
+                        onDismissDriveRestore = onDismissDriveRestore,
+                        starters = if (chat.daily != null && draft.text.isBlank() && draft.photos.isEmpty() && !needsApiKey)
+                            listOf("250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal") else emptyList(),
+                        onStarter = {
+                            vm.type(it)
+                            composerFocus.requestFocus()
+                            keyboard?.show()
+                        })
                 }
                 itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
                     val proposal = byMessage[message.id].orEmpty().filter { it.status == "proposed" }
                     val saved = byMessage[message.id].orEmpty().filter(FoodEntry::isLogged)
+                    val edits = byMessage[message.id].orEmpty().filter { it.status == EDIT_APPLIED }
                     val proposedDrinks = drinksByMessage[message.id].orEmpty().filter { it.status == DRINK_PROPOSED }
                     val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
                     val messageActions = content.actions.filter { it.message_id == message.id }
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val receipts = messageActions.filter {
+                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS) &&
+                            !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
+                    }
+                    val outcomes = loggedOutcomes(saved, edits, savedDrinks, receiptDrinks)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val date = DayBoundary.dayOf(Instant.ofEpochMilli(message.created_at), ZoneId.systemDefault())
                         val prior = messages.getOrNull(index - 1)?.let {
                             DayBoundary.dayOf(Instant.ofEpochMilli(it.created_at), ZoneId.systemDefault())
                         }
                         if (date != prior) Text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
                             color = colors.muted, style = MaterialTheme.typography.labelMedium)
-                        if (message.text != null || message.image_paths != null) {
-                            MessageBubble(message, retentionDays, vm.photos::file)
-                        } else if (proposal.isNotEmpty() || saved.isNotEmpty()) {
-                            val summary = (proposal + saved).joinToString("\n") { row ->
-                                "${row.name} · ${displayAmount(row.quantity, row.unit)} ${row.unit} · ${displayAmount(row.kcal, "kcal")} kcal" +
-                                    " · ${displayAmount(row.protein_g, "g")} g protein · ${displayAmount(row.carbs_g, "g")} g carbs · " +
-                                    "${displayAmount(row.fat_g, "g")} g fat"
-                            }
-                            MessageWithActions(message.created_at, summary) {}
-                        } else if (messageActions.isNotEmpty()) {
-                            MessageMeta(message.created_at)
+                        val asked = choices[message.id]
+                        if (message.role == "assistant") FinishedSteps(messageActions)
+                        if (asked != null) {
+                            val later = messages.asSequence().drop(index + 1).filter { it.role == "user" }
+                                .mapNotNull(ChatMessage::choiceBlocks)
+                            ChoiceMessage(message.created_at, message.text, asked, choiceState(later, asked.toolId),
+                                enabled = !action.busy, onOther = { composerFocus.requestFocus(); keyboard?.show() },
+                                onSend = vm::answerChoice, showTime = false)
+                        } else if (message.text != null || message.image_paths != null) {
+                            MessageBubble(message, retentionDays, vm.photos::file, showTime = false)
                         }
-                        if (proposal.isNotEmpty() || proposedDrinks.isNotEmpty()) ProposalCard(
-                            rows = proposal, enabled = !action.busy,
-                            onEdit = { editing = it.id },
-                            onReview = { reviewing = message.id },
-                            onDiscard = { vm.discard(message.id) },
-                            drinks = proposedDrinks, onEditDrink = { editingDrink = it },
-                        )
-                        if (saved.isNotEmpty()) SavedProposal(
-                            saved, enabled = !action.busy, retry = { vm.retrySync(saved) },
-                            requestNutritionPermission = requestNutritionPermission,
-                        )
-                        savedDrinks.forEach { drink ->
-                            Text("Logged ${drink.label} · ${displayAmount(drink.volumeMl, "mL")} mL",
-                                style = MaterialTheme.typography.labelLarge)
-                            if (drink.status == DRINK_SYNCED) Text("Synced to Health Connect", color = colors.muted)
-                            if (drink.status == DRINK_PENDING) {
-                                Text(drink.syncError ?: "Waiting to sync", color = colors.warning)
-                                if (hydrationSync) TextButton(enabled = !action.busy, onClick = { vm.retryDrink(drink.id) }) {
-                                    Text("Retry sync")
+                        if (message.awaiting_reply && action.turnId != message.id) {
+                            FailedReply(message.reply_failure, !action.busy, openAiSetup,
+                                onRetry = { vm.retryReply(message.id) }, onDiscard = { vm.discardReply(message.id) },
+                                detail = failureDetails[message.id])
+                        }
+                        val proposalSummary = proposal.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.summary() }
+                        if (proposal.isNotEmpty() || proposedDrinks.isNotEmpty()) {
+                            MessageWithActions(message.created_at, proposalSummary, showTime = false) {
+                                ProposalCard(
+                                    rows = proposal, enabled = !action.busy && resolution(message) == null &&
+                                        (proposal.none { it.edit_snapshot != null } || targets != null && linked != null),
+                                    onEdit = { editing = it.id },
+                                    onReview = { reviewing = message.id },
+                                    onDiscard = { vm.discard(message.id) },
+                                    drinks = proposedDrinks, onEditDrink = { editingDrink = it },
+                                    resolution = resolution(message),
+                                    onSaveFood = { openFoodFromEntry(it.id, null) },
+                                )
+                            }
+                        }
+                        val summary = (saved + edits).takeIf { message.text == null && it.isNotEmpty() }
+                            ?.joinToString("\n") { it.summary() }
+                        val renderedReceipts: @Composable () -> Unit = {
+                            TurnOutcomes(outcomes, receiptFoods, receipts.size, action.busy, vm::retryTurnSync,
+                                requestNutritionPermission) { receiptIndex ->
+                                val row = receipts[receiptIndex]
+                                key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry) { details ->
+                                        // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
+                                        when (details.screen) {
+                                            "dashboard", "drinks" -> openDashboard()
+                                            "food_log" -> details.date?.let(openFoodLogFor) ?: openFoodLog()
+                                            "my_foods" -> openFoods()
+                                            "barcode_scanner" -> barcodeOpen = true
+                                            "settings" -> openSettings()
+                                            "profile" -> openProfile()
+                                        }
+                                    }
                                 }
                             }
                         }
-                        messageActions.forEach { row ->
-                            ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy) { details ->
-                                // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
-                                when (details.screen) {
-                                    "dashboard", "drinks" -> openDashboard()
-                                    "food_log" -> details.date?.let(openFoodLogFor) ?: openFoodLog()
-                                    "my_foods" -> openFoods()
-                                    "barcode_scanner" -> barcodeOpen = true
-                                    "settings" -> openSettings()
-                                    "profile" -> openProfile()
-                                }
-                            }
-                        }
-                        askedChoice(message)?.let { asked ->
-                            ChoiceCard(asked, choiceState(messages, index, asked.toolId), enabled = !action.busy && !awaiting) {
-                                    labels, values -> vm.answerChoice(labels, values)
-                            }
-                        }
+                        if (summary == null) renderedReceipts()
+                        else MessageWithActions(message.created_at, summary, showTime = false) { renderedReceipts() }
+                        if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
+                        Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
+                            else Alignment.CenterStart) { MessageMeta(message.created_at) }
                     }
                 }
                 if (showStatus) item {
-                    ChatStatus(action, awaiting, openAiSetup, onRetry = { vm.send(retry = true) })
+                    ChatStatus(action, openAiSetup)
                 }
             }
             ChatComposer(
-                draft = draft, enabled = !action.busy && !awaiting, vm = vm, draftId = chat.id,
+                draft = draft, enabled = !action.busy, vm = vm, draftId = chat.id,
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
+                focusRequester = composerFocus,
             )
+            if (messages.isEmpty()) Row(
+                Modifier.widthIn(max = ScreenContentWidth).padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(AppIcons.info), null, Modifier.size(12.dp), tint = colors.muted)
+                Text("Estimates can be wrong. Check them before you save.", color = colors.muted,
+                    style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
     if (barcodeOpen) BarcodeLookup(
+        updates = updates,
         onDismiss = { barcodeOpen = false },
         onMatch = { barcodeOpen = false; barcodeMatch = it },
         onCamera = { _ -> barcodeOpen = false; labelPhoto = true },
@@ -348,11 +463,20 @@ fun DayScreen(
         onEdit = { editing = it.id },
         onApprove = {
             reviewing = null
-            vm.approve(reviewRows, reviewDrinks)
+            vm.approve(reviewRows, reviewDrinks, reviewLinked)
         },
-        enabled = !action.busy && editing == null && editingDrink == null,
+        enabled = !action.busy && !reviewResolved && editing == null && editingDrink == null && selectedEquivalent == null &&
+            (reviewOriginals.isEmpty() || targets != null && linked != null),
         drinks = reviewDrinks, hydrationSync = hydrationSync, onEditDrink = { editingDrink = it },
+        editOriginals = reviewOriginals, revisedDrinks = changedDrinks, targetChanged = reviewResolved,
+        equivalentActions = if (equivalentOffers.any { it.first.message_id == reviewing }) ({ equivalentButtons(reviewing) }) else null,
     )
+    selectedEquivalent?.let { (_, ref, offer) ->
+        MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food, requestedEquivalent = offer.measure,
+            onDismiss = { editingEquivalent = null }, onSave = { food ->
+                vm.saveEquivalent(ref, food, offer.measure) { editingEquivalent = null }
+            })
+    }
     editingDrink?.let { row ->
         DrinkProposalEditor(row, onDismiss = { editingDrink = null }, onSave = {
             vm.editDrink(row, it)
@@ -369,20 +493,31 @@ fun DayScreen(
     }
 }
 
+private fun ChatMessage.choiceBlocks(): JsonArray? = runCatching { Json.decodeFromString<JsonArray>(api_content) }.getOrNull()
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit) {
+private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit, onFoodLog: () -> Unit,
+    onBackToFoodLog: (() -> Unit)?,
+) {
     val colors = LocalAhaarlyColors.current
-    Box(
+    Row(
         Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        HeaderIcon(R.drawable.ic_menu, "Chat menu", Modifier.align(Alignment.CenterStart), onClick = onMenu)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (onBackToFoodLog != null) HeaderIcon(AppIcons.back, "Back to Food log", onClick = onBackToFoodLog)
+        HeaderIcon(AppIcons.menu, "Chat menu", onClick = onMenu)
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Ahaarly", style = MaterialTheme.typography.titleLarge)
             Text(subtitle, Modifier.widthIn(max = 220.dp), style = MaterialTheme.typography.labelSmall, color = colors.muted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        HeaderIcon(R.drawable.ic_list, "My Foods", Modifier.align(Alignment.CenterEnd), onClick = onFoods)
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+            tooltip = { PlainTooltip { Text("Food log") } },
+            state = rememberTooltipState(),
+        ) { HeaderIcon(AppIcons.foodLog, "Food log", onClick = onFoodLog) }
+        HeaderIcon(AppIcons.list, "My Foods", onClick = onFoods)
     }
     HorizontalDivider(color = colors.border)
 }
@@ -399,7 +534,7 @@ internal fun FoodDatePicker(day: LocalDate, today: LocalDate, enabled: Boolean, 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { onSelect(day.minusDays(1)) }, enabled = enabled) {
-                Icon(painterResource(R.drawable.ic_previous), "Previous day")
+                Icon(painterResource(AppIcons.previous), "Previous day")
             }
             TextButton(onClick = { picker = true }, enabled = enabled, modifier = Modifier.weight(1f)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -418,7 +553,7 @@ internal fun FoodDatePicker(day: LocalDate, today: LocalDate, enabled: Boolean, 
                 }
             }
             IconButton(onClick = { onSelect(day.plusDays(1)) }, enabled = enabled && day < today) {
-                Icon(painterResource(R.drawable.ic_next), "Next day")
+                Icon(painterResource(AppIcons.next), "Next day")
             }
         }
         HorizontalDivider(color = colors.border)
@@ -452,10 +587,12 @@ private fun pickerDay(utc: Long): LocalDate = Instant.ofEpochMilli(utc).atOffset
 
 @Composable
 private fun ConversationPrompt(
-    needsApiKey: Boolean, openAiSetup: () -> Unit, modifier: Modifier = Modifier, freshDaily: Boolean = false,
+    needsApiKey: Boolean, openAiSetup: () -> Unit, modifier: Modifier = Modifier,
     showDriveRestore: Boolean,
     onDriveRestore: () -> Unit,
     onDismissDriveRestore: () -> Unit,
+    starters: List<String>,
+    onStarter: (String) -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -466,7 +603,15 @@ private fun ConversationPrompt(
         ) {
             AppMark(size = 60.dp, filled = false)
             Text("What did you eat?", textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
-            Text(if (freshDaily) "New day, new chat. Tell me what you ate." else "Describe a meal or add a photo.", textAlign = TextAlign.Center, color = colors.muted)
+            Text("Tell me what you ate, or send a photo.", textAlign = TextAlign.Center, color = colors.muted,
+                style = MaterialTheme.typography.bodyMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                starters.forEach { starter ->
+                    InteractiveCard(onClick = { onStarter(starter) }) {
+                        Text(starter, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
             if (needsApiKey) {
                 TextButton(onClick = openAiSetup) { Text("Set up API key") }
             }
@@ -479,14 +624,14 @@ private fun ConversationPrompt(
 }
 
 @Composable
-internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (String) -> File) {
+internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (String) -> File, showTime: Boolean = true) {
     val colors = LocalAhaarlyColors.current
     val photos = message.imagePaths().map(photoFile)
     val available = photos.filter(File::isFile)
     var viewing by remember(message.id) { mutableStateOf<Int?>(null) }
     viewing?.let { PhotoViewer(available, it) { viewing = null } }
     if (message.role == "user") {
-        MessageWithActions(message.created_at, message.text, Modifier.fillMaxWidth(), Alignment.End) {
+        MessageWithActions(message.created_at, message.text, Modifier.fillMaxWidth(), Alignment.End, showTime = showTime) {
             Box(Modifier.fillMaxWidth(0.85f), contentAlignment = Alignment.CenterEnd) {
                 Surface(shape = MaterialTheme.shapes.large, color = colors.primaryTint, contentColor = colors.ink) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -507,7 +652,7 @@ internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: 
             }
         }
     } else {
-        MessageWithActions(message.created_at, message.text?.let(::readableMarkdown)) {
+        MessageWithActions(message.created_at, message.text?.let(::readableMarkdown), showTime = showTime) {
             message.text?.let {
                 ChatMarkdown(it, Modifier.padding(end = 12.dp))
             }
@@ -516,24 +661,34 @@ internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: 
 }
 
 @Composable
-internal fun ChatStatus(action: ChatAction, awaiting: Boolean, openAiSetup: () -> Unit, onRetry: () -> Unit) {
-    val colors = LocalAhaarlyColors.current
+internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (action.sending && action.replyText.isNotEmpty()) {
             ChatMarkdown(action.replyText)
-        } else if (action.sending || action.status != null) Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Text(action.status ?: "Working on your request…", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+        } else if (action.sending || action.status != null) {
+            ActivityStatusLine(action.status ?: "Working on your request…", ActivityStatus.RUNNING,
+                style = MaterialTheme.typography.bodyMedium)
         } else {
-            val error = action.error ?: if (awaiting) "This message is waiting for a reply." else null
-            error?.let { Text(it, color = colors.body, style = MaterialTheme.typography.bodyMedium) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (action.needsKey) TextButton(onClick = openAiSetup) { Text("Open AI setup") }
-                if (awaiting) TextButton(onClick = onRetry) { Text("Retry") }
-            }
+            action.error?.let { ActivityStatusLine(it, ActivityStatus.FAILED, style = MaterialTheme.typography.bodyMedium) }
+            if (action.needsKey) TextButton(onClick = openAiSetup) { Text("Open AI setup") }
+        }
+    }
+}
+
+@Composable
+internal fun FailedReply(
+    reason: String?, enabled: Boolean, openAiSetup: () -> Unit, onRetry: () -> Unit, onDiscard: () -> Unit,
+    detail: String? = null,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        ActivityStatusLine(ReplyFailure.message(reason), ActivityStatus.FAILED,
+            style = MaterialTheme.typography.bodyMedium)
+        // CL-12: shown until the app restarts, never stored.
+        detail?.let { Text(it, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodySmall) }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(enabled = enabled, onClick = onRetry) { Text("Retry") }
+            TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard") }
+            if (ReplyFailure.needsKey(reason)) TextButton(enabled = enabled, onClick = openAiSetup) { Text("Open Settings") }
         }
     }
 }

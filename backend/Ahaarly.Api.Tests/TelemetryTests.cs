@@ -99,17 +99,17 @@ public sealed class TelemetryTests
 
         using var client = factory.CreateClient();
         // Exercise HTTP middleware and LookupSnapshot counters before triggering a heartbeat.
-        var unauthResp = await client.GetAsync("/api/v1/products/8901030865275");
+        var unauthResp = await client.GetAsync("/api/v1/catalog/products/8901030865275");
         Assert.Equal(HttpStatusCode.Unauthorized, unauthResp.StatusCode);
 
         var healthResp = await client.GetAsync("/api/health");
         Assert.Equal(HttpStatusCode.OK, healthResp.StatusCode);
 
         var lookups = factory.Services.GetRequiredService<LookupSnapshot>();
-        lookups.Record(LookupOutcome.Cached, TimeSpan.FromMilliseconds(4));
-        lookups.Record(LookupOutcome.Cached, TimeSpan.FromMilliseconds(5));
-        lookups.Record(LookupOutcome.Refreshed, TimeSpan.FromMilliseconds(85));
-        lookups.Record(LookupOutcome.Stale, TimeSpan.FromMilliseconds(210));
+        lookups.Record(LookupOutcome.Catalog, TimeSpan.FromMilliseconds(4));
+        lookups.Record(LookupOutcome.Catalog, TimeSpan.FromMilliseconds(5));
+        lookups.Record(LookupOutcome.Missing, TimeSpan.FromMilliseconds(85));
+        lookups.Record(LookupOutcome.Unavailable, TimeSpan.FromMilliseconds(210));
 
         var reporter = factory.Services.GetRequiredService<TelemetryReporter>();
         Assert.True(reporter.IsEnabled);
@@ -131,8 +131,8 @@ public sealed class TelemetryTests
         Assert.True(metrics.GetProperty("postgresReady").GetBoolean());
         Assert.Equal(1, metrics.GetProperty("httpRequests").GetInt64());
         Assert.Equal(2, metrics.GetProperty("catalogHits").GetInt64());
-        Assert.Equal(2, metrics.GetProperty("catalogUpstreamFetches").GetInt64());
-        Assert.Equal(1, metrics.GetProperty("catalogUpstreamFailures").GetInt64());
+        Assert.Equal(1, metrics.GetProperty("catalogMisses").GetInt64());
+        Assert.Equal(1, metrics.GetProperty("catalogUnavailable").GetInt64());
     }
 
     [Fact]
@@ -146,11 +146,11 @@ public sealed class TelemetryTests
             TimeSpan.FromSeconds(60));
 
         var httpContext = new DefaultHttpContext();
-        httpContext.Request.Path = "/api/v1/products/8901030865275";
+        httpContext.Request.Path = "/api/v1/catalog/products/8901030865275";
         httpContext.Request.Headers.Authorization = "Bearer secret-user-session-xyz";
         var endpoint = new RouteEndpoint(
             _ => Task.CompletedTask,
-            RoutePatternFactory.Parse("/api/v1/products/{barcode}"),
+            RoutePatternFactory.Parse("/api/v1/catalog/products/{barcode}"),
             order: 0,
             EndpointMetadataCollection.Empty,
             displayName: "ProductLookup");
@@ -168,13 +168,13 @@ public sealed class TelemetryTests
         }
 
         var route = TelemetryReporter.ResolveRouteTemplate(httpContext);
-        Assert.Equal("/api/v1/products/{barcode}", route);
+        Assert.Equal("/api/v1/catalog/products/{barcode}", route);
 
         var payload = TelemetryReporter.BuildServerErrorPayload(settings, route, 503, thrown);
         var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
         Assert.Contains("System.InvalidOperationException", json, StringComparison.Ordinal);
-        Assert.Contains("/api/v1/products/{barcode}", json, StringComparison.Ordinal);
+        Assert.Contains("/api/v1/catalog/products/{barcode}", json, StringComparison.Ordinal);
         Assert.DoesNotContain("8901030865275", json, StringComparison.Ordinal);
         Assert.DoesNotContain("user@example.com", json, StringComparison.Ordinal);
         Assert.DoesNotContain("secret-user-session-xyz", json, StringComparison.Ordinal);

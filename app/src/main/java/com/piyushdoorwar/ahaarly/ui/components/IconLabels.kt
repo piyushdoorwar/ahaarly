@@ -1,0 +1,105 @@
+package com.piyushdoorwar.ahaarly.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.data.db.FoodEntry
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+
+@DrawableRes
+internal fun MealType.icon(): Int = when (this) {
+    MealType.BREAKFAST -> AppIcons.mealBreakfast
+    MealType.LUNCH -> AppIcons.mealLunch
+    MealType.DINNER -> AppIcons.mealDinner
+    MealType.SNACK -> AppIcons.mealSnack
+    MealType.UNKNOWN -> AppIcons.mealUnknown
+}
+
+@Composable
+internal fun FoodSourceIcon(entry: FoodEntry) {
+    val icon = when (entry.source) {
+        "my_food" -> AppIcons.savedFood
+        "barcode" -> AppIcons.packagedFood
+        else -> return
+    }
+    Icon(painterResource(icon), null, Modifier.size(16.dp), tint = LocalAhaarlyColors.current.muted)
+}
+
+@Composable
+internal fun FoodInitialTile(name: String, modifier: Modifier = Modifier) {
+    val colors = LocalAhaarlyColors.current
+    val trimmed = name.trim()
+    if (trimmed.isEmpty()) return
+    val initial = trimmed.substring(0, trimmed.offsetByCodePoints(0, 1)).uppercase()
+    Box(modifier.size(40.dp).background(colors.primaryTint, RoundedCornerShape(6.dp))
+        .clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        Text(initial, color = colors.accent, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+    }
+}
+
+internal enum class ActivityStatus(@DrawableRes val icon: Int) {
+    RUNNING(AppIcons.statusRunning),
+    DONE(AppIcons.statusDone),
+    FAILED(AppIcons.statusFailed),
+    WAITING(AppIcons.statusWaiting),
+}
+
+@Composable
+internal fun ActivityStatusLine(
+    text: String,
+    status: ActivityStatus,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodySmall,
+) {
+    val colors = LocalAhaarlyColors.current
+    val tint = if (status == ActivityStatus.FAILED) colors.warning else colors.muted
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (status == ActivityStatus.RUNNING) ActivityProgress(Modifier.size(16.dp), tint)
+        else Icon(painterResource(status.icon), null, Modifier.size(16.dp), tint = tint)
+        Text(text, color = tint, style = style)
+    }
+}
+
+@Composable
+internal fun ActivityProgress(
+    modifier: Modifier = Modifier,
+    tint: Color = LocalAhaarlyColors.current.muted,
+) {
+    val rotation by rememberInfiniteTransition(label = "Activity progress").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 900, easing = LinearEasing)),
+        label = "Rotation",
+    )
+    Icon(painterResource(ActivityStatus.RUNNING.icon), null,
+        modifier.size(24.dp).graphicsLayer { rotationZ = rotation }
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate },
+        tint = tint)
+}

@@ -1,10 +1,11 @@
 # 02 Data model
 
-Status: Approved
+Status: Approved (Built except ND-01 and ND-02 on the dashboard, which still has its own formatter, and the ND-02 grouping rule)
 
 Room database `ahaarly.db`, app-private. Times are stored as epoch millis (UTC) plus the zone
-offset in seconds where the local time matters. Dates are ISO `yyyy-MM-dd` strings. IDs
-are UUID v4 strings unless noted. Macros are `Double`, never negative.
+offset in seconds where the local time matters. Dates are ISO `yyyy-MM-dd` strings. New record
+IDs are UUIDv7 strings (PB-14); rows created before 2026-12-10 keep their UUID v4 IDs, and
+code never reads a time or an order from an ID. Photo file names stay random v4. Macros are `Double`, never negative.
 
 Refinements over the brief are marked **(new)**.
 
@@ -27,6 +28,7 @@ Refinements over the brief are marked **(new)**.
 | note | TEXT? | **(new)** Claude's assumption ("assumed 1 tsp ghee") |
 | source | TEXT | **(new)** `claude` `my_food` `manual` |
 | proposal_message_id | TEXT? | **(new)** Assistant message that proposed it |
+| edit_snapshot | TEXT? | Schema 7. Original logged entry and its version, stored on the separate chat proposal row (SK-50..SK-57). |
 | my_food_id | TEXT? | **(new)** FK my_food, if matched |
 | status | TEXT | See state machine |
 | hc_record_id | TEXT? | Health Connect record UID returned on insert |
@@ -52,6 +54,9 @@ Invariants *(test)*:
 - D-02 An entry's `id` never changes, so repeated writes upsert the same HC record.
 - D-03 Editing a `synced` entry sets `status=confirmed` and increments `hc_version`.
 - D-04 `proposed` entries never leave the device except inside a backup.
+- A reviewed chat edit updates the original logged row in place. Its proposal row becomes
+  `edited` and supplies the before and after values for the chat card and CL-08. It is excluded
+  from the food log, nutrition totals, and Health Connect writes.
 
 ## message
 
@@ -63,7 +68,9 @@ Invariants *(test)*:
 | text | TEXT? | Visible text |
 | image_paths | TEXT? | **(new)** JSON array of app-private relative paths (a turn can hold several photos) |
 | api_content | TEXT? | **(new)** Exact assistant content blocks. User turns store their sent text, tool results, and ordered image paths, which reconstruct the same image blocks while photos are retained (CL-03, CL-09). |
-| awaiting_reply | INTEGER | True for a user turn awaiting a result, so Retry uses the same turn after an app restart. |
+| awaiting_reply | INTEGER | True for unresolved user turns, including failed and interrupted attempts (FR-01..FR-05). |
+| reply_failure | TEXT? | Fixed reason code for an unresolved turn, added in schema 6. Null on an unresolved turn with no active attempt means interrupted. |
+| proposal_resolution | TEXT? | Schema 7. `superseded` or `target_changed` closes the proposal locally without changing the stored assistant content. |
 | created_at | INTEGER | |
 
 ## my_food
@@ -114,6 +121,7 @@ Single row, `id = 1`.
 | input_tokens, output_tokens | INTEGER | |
 | cache_creation_tokens, cache_read_tokens | INTEGER | |
 | stop_reason | TEXT? | |
+| prompt_version | TEXT? | `PROMPT_VERSION` that made the call (CL-18); null on rows written before it |
 | request_id | TEXT? | For debugging with Anthropic support |
 
 ## Nutrient catalog
@@ -146,12 +154,16 @@ Stored values keep full precision; these rules apply wherever a number is shown 
 as text (chat totals strip, reviews, Food log, My Foods, dashboard, copied summaries).
 
 - ND-01 One shared formatter in `core/` turns a value and its unit into display text. No
-  screen formats a nutrient or volume itself. *(test)*
+  screen formats a nutrient or volume itself; the dashboard uses it too. Counts that are
+  not nutrients or volumes (token counts in Usage) may use a plain integer formatter.
+  *(test: no screen under `ui/` formats a nutrient or volume itself)*
 - ND-02 Rounding: kcal to a whole number; grams to 1 decimal place; mg and mcg to 1
   decimal place; mL to a whole number; any other unit (servings, cups, pieces, portions)
   to at most 2 decimal places. A trailing `.0` is dropped (`65.4 g`, `27 g`,
-  `1123 kcal`). Values below the shown precision but above zero show as `<0.1` in their
-  unit. *(test: 65.39999999999999 g shows as 65.4 g)*
+  `1,123 kcal`). Whole parts of 1,000 or more use the phone locale's grouping separator
+  (`1,450 mL`, `2,000 kcal`). Values below the shown precision but above zero show as
+  `<0.1` in their unit. *(test: 65.39999999999999 g shows as 65.4 g; 1450.4 mL shows as
+  1,450 mL)*
 - ND-03 Totals are summed at full precision and rounded once for display, never summed
   from rounded parts. *(test)*
 - ND-04 Editable fields show the stored value with the same rules and accept up to 1

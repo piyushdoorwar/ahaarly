@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved
+Status: Approved (Built except the DC-04 look in TS-01)
 
 ## Date
 
@@ -16,13 +16,12 @@ Status: Approved
   The 04:00 cut-off is a constant, not a setting. *(test: 23:59, 00:00, 03:59, 04:00, and
   a DST change night)*
 - DC-04 Under the date, a quiet totals line: kcal and P/C/F for confirmed + synced entries.
+  Its look is [14](14-chat-interaction.md) TS-01.
 
 ## Thread
 
-- DC-05 (Superseded by [14 Chat interaction](14-chat-interaction.md): a food day has a
-  default chat and conversations can span days.) Each date has exactly one thread. Opening a date shows its messages oldest first.
-  An empty date asks what I ate, offers text or a photo, and links directly to **AI setup**
-  if a key is needed.
+- ~~DC-05~~ Replaced by [14 Chat interaction](14-chat-interaction.md): a food day has a
+  default chat and conversations can span days.
 - DC-06 Assistant messages show Claude's text. A proposal renders as a confirmation card
   inside the thread (spec 07). Confirmed and synced entries also appear in a compact
   "Logged today" list grouped by meal.

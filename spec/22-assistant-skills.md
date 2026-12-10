@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Built
+Status: Approved (Built except SK-60..SK-64; and SK-02: the validators still live in the chat repository, not `core/`, so SK-13, SK-18, SK-30 and SK-31 have no unit tests yet)
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -44,8 +44,10 @@ Asking to open the dashboard did nothing, because no action could express it.
 | SK-F Open a screen | "open the dashboard", "scan a barcode", "show my foods" | `request_app_action` `open_screen` |
 | SK-G Copy | "copy today's totals" | `request_app_action` `copy_*` |
 | SK-H Show a day's log | "what did I eat yesterday" | `request_app_action` `show_log` |
+| SK-K Show a saved food | "how much protein is in my oats", "show my paneer wrap" | `request_app_action` `show_food` |
 | SK-I Look up | "how much protein this week" | `search_my_foods`, `get_food_log`, `get_health_data` (spec 15) |
 | SK-J Ask with options | Any question with a short list of answers: which saved food, which entry, which size | `ask_choice` |
+| SK-L Edit an entry | "actually it was 2 rotis", "make lunch dal one bowl", "that chai was yesterday" | `propose_food_entries.items[].replaces_entry_id`, `replaces_open_proposal` |
 
 A skill does not need its own API tool. Several skills share a tool when that keeps the
 strict-schema budget (CL-05c) and the cached prefix small; each still has its own guide
@@ -106,13 +108,21 @@ section, validator, and tests.
   equivalent (`my_food_id: 200 g cannot be converted; saved per 1 cup, no weight known`).
   Claude then asks for the amount in a convertible unit, or, if the user prefers, logs the
   item as a fresh estimate without `my_food_id`. After such a case the review offers
-  **Add a weight to the saved food**, which opens the My Foods editor. *(test)*
+  **Add a weight to the saved food** or **Add a volume to the saved food**, depending on
+  the requested unit. If Claude asks for a different amount before a review exists,
+  show the shortcut under its reply. The My Foods editor opens to the equivalent for
+  that reference portion. Saving updates the same saved food for future estimates and
+  returns to the open chat or review. Any existing estimate still requires review before
+  being logged. Show the shortcut only while the saved food still needs that equivalent.
+  *(test)*
 - SK-26 Choosing between saved foods. Claude picks a saved food by its ID from the cached
   list or a `search_my_foods` result; the app does not guess from keywords in the user's
   messages. When several saved foods share a name and the conversation does not identify
   one, the call is rejected with each candidate's ID, brand, size, and serving, and
   Claude asks which one. The user's answer lets Claude send the chosen ID. A choice made
-  once in a conversation holds for later mentions in it. *(test)*
+  once in a conversation holds for later mentions in it, including after the answer leaves
+  the chat history sent to Claude. An explicit choice of a different brand or size takes
+  precedence. A quantity the user ate is not enough to identify a package size. *(test)*
 
 ## SK-B Log drink
 
@@ -146,9 +156,20 @@ section, validator, and tests.
   equivalent so later amounts in g or mL convert (spec 13, MF-Q2). The validator accepts a
   draft without one, but the editor shows "Add a weight or volume so other amounts can be
   logged" until it is filled or dismissed.
-- SK-19 `save_food` from the food chat reuses the logged or proposed item's values and
-  opens the same editor. It is rejected when that item lacks a required field, so Claude
-  asks for it first.
+- SK-19 `save_food` from the food chat no longer copies the item into the editor. It
+  starts the spec 13 MF-12 save: the temporary My Foods session, seeded with the logged
+  or proposed item, where Claude drafts one reference portion (MF-13). It is still
+  rejected when the item lacks a required nutrient, so Claude asks for it first.
+- SK-59 Validator for a draft seeded from an entry (MF-14). When the eaten amount and the
+  reference portion convert to one unit, directly or through an equivalent, each
+  nutrient must equal the entry's value times the ratio, within 2% or 0.5 of the
+  nutrient's unit, whichever is larger. A mismatch is rejected once, with the expected
+  values (`kcal: expected 120 for 1 bowl (100 ml) from 300 kcal per 250 ml`). If Claude
+  sends the same values again with a reason in its reply (a label read, MF-15), the
+  draft passes and the editor marks those nutrients. A nutrient on the entry that is
+  missing from the draft is rejected (`values.<key>: carry the logged value, scaled`).
+  If the two amounts cannot be converted, the draft is rejected with `ask the user for
+  the weight or volume of <portion>`. *(test)*
 
 ## SK-E Delete an entry
 
@@ -175,6 +196,31 @@ section, validator, and tests.
   example with English phrase patterns) to decide whether a copy, delete, or save was
   "really" asked for; that judgment belongs to Claude and the guide, and the app checks
   only the target and the data.
+
+## SK-K Show a saved food, and cards over numbers in text
+
+Numbers I already have in the app (a saved food's nutrients, a day's log) are shown by
+the app from its own data, not retyped by Claude, so a reply cannot misquote them.
+
+- SK-60 Add `show_food` to `request_app_action`'s `type` enum. It names the saved food in
+  the existing `query` field, by its ref (preferred) or exact name. No new field, so the
+  strict-schema budget (SK-24) is unchanged. *(test: schema)*
+- SK-61 Validator: `query` matches exactly one My Food by ref, name or alias. None or
+  several are rejected with the candidates (as SK-20), so Claude asks with `ask_choice`.
+  *(test)*
+- SK-62 The card is built from the stored food only: its icon or lettered tile (DESIGN.md
+  IC-04, IC-07), name, brand and product size, the reference portion, kcal and
+  protein / carbs / fat / fibre, then any extra nutrients it has (none shown empty), and
+  the follow-up buttons of FU-02. Like SK-H, it needs no confirmation and never writes.
+  *(test)*
+- SK-63 Guide: when the answer is a saved food's values, use `show_food`; when it is a
+  day's logged entries or totals, use `show_log` (SK-H). Then write only what matters
+  about it (one or two sentences: how it compares, what to watch), never the card's
+  numbers again in text or a Markdown table. Totals Claude works out across several days
+  from `get_food_log` (no card covers them) stay in text, from the lookup's values only.
+- SK-64 Live scenarios (SK-32): "how much protein is in my oats" with oats in My Foods
+  yields `show_food` and a reply without the protein figure; with two oats foods it yields
+  `ask_choice` first.
 
 ## SK-J Ask with options
 
@@ -204,14 +250,83 @@ it asks with tappable options, like a choice prompt in Claude's own apps.
 - SK-44 Sending a choice adds a normal user message showing the chosen labels (for
   example "Amul Gold, 500 ml") and answers the open `ask_choice` with a `tool_result`
   `{"selected": [values]}` in the same user turn (CL-08). Typing a reply instead, or
-  choosing **Other**, answers it with `{"selected": [], "answered_in_text": true}` and the
-  typed message. *(test)*
+  sending text after tapping **Other**, answers it with `{"selected": [], "answered_in_text": true}`
+  and the typed message. **Other** only focuses the composer. Sending a choice leaves any
+  separate text or photos in the composer. Retry keeps the original selection if its
+  question is still open in Claude's context. *(test)*
 - SK-45 A card is answerable once. After an answer, or once any later message is sent,
   it turns read-only and shows the chosen options checked. Reopening the chat or
-  restoring a backup shows the same state. Copy on the reply copies the question and
-  options as text.
+  restoring a backup shows the same state. Resuming a My Foods draft restores its cards
+  and answers. Copy on the reply copies the question and options as text, including when
+  the question has no accompanying reply text.
 - SK-46 When SK-05 stops corrections and the open question has known answers, Claude uses
   `ask_choice` for it.
+
+## SK-L Edit an entry
+
+Observed on the current build: asking to change something already logged ("make that 2
+rotis") either logged the food a second time or needed an explicit delete before the
+corrected item was added. Claude had no way to say "this replaces that entry", and the
+confirmed tool result did not carry entry IDs, so the only tools it had were a new
+proposal and `delete_entry`. An edit is a change to one existing entry, reviewed like
+any other write.
+
+- SK-50 Contract change to `propose_food_entries`: each `items[]` object gains a
+  required, nullable string `replaces_entry_id`, like the item's other fields. `null`
+  means a new entry; an ID means the item is the full corrected version of that logged
+  entry. Required so Claude decides it for every item: when it was the only optional item
+  field, Haiku left it out of corrections (SK-32). The top level gains a required
+  boolean `replaces_open_proposal`, `false` unless the call replaces the most recent
+  unsaved card; for the same reason, Haiku omitted it when it was optional. The SK-24
+  test still passes. *(test: schema)*
+- SK-51 Entry IDs reach Claude. The CL-08 tool result for a confirmed proposal adds
+  `entry_id` to each item, and `get_food_log` already returns IDs. Earlier stored tool
+  results stay as they are (CL-09); for those, Claude finds the ID with `get_food_log`.
+  A confirmed result with items also carries `"edit_hint": "To correct a saved item, send
+  it again with replaces_entry_id set to its entry_id."` *(Observed: with the rule only in
+  the system prompt, Haiku answered "actually it was 3" with a new entry, which would log
+  the food twice.)*
+- SK-52 Validator for an item with `replaces_entry_id`: the ID is a logged entry
+  (`confirmed`, `sync_failed` or `synced`), not `proposed` or `pending_delete`; each ID
+  appears at most once per call; the item keeps every value of the entry the user did not
+  ask to change, so an extra nutrient dropped without a stated reason is rejected
+  (`items[0].values.<key>: removed; keep the logged value unless the user asked to
+  remove it`), as SK-18 does for My Foods. An item identical to the entry is rejected
+  (`items[0]: no change from the logged entry`). The date may change, which moves the
+  entry to another food day (SK-09 still applies). An unknown or ambiguous target is
+  rejected with the candidates, and Claude asks with `ask_choice` (SK-41). *(test)*
+- SK-53 Guide: when the user corrects, updates or moves something already logged, send
+  the corrected item with `replaces_entry_id`. Never log the corrected item as a new
+  entry, and never pair `delete_entry` with a new proposal for a correction. Use
+  `delete_entry` only when the user wants the entry gone. A call may mix new items and
+  edits. When the thing being corrected is still an unsaved proposal card in this chat,
+  send the corrected proposal with `replaces_open_proposal: true` instead.
+- SK-54 **Edit mode on the card.** A proposal that edits entries shows that it is editing
+  before anything else: a header strip with the edit (pencil) icon and **Editing 1 logged
+  entry** (or **Editing 2 logged entries**; a mixed call reads **Editing 1 entry, adding
+  2**), on `primaryTint` from `ui/theme`. Each edit row carries an **Edit** tag and shows
+  the logged values under the new ones as muted **Was: 1 roti, 120 kcal, lunch, Tue 8 Dec**,
+  with only the changed fields listed. The primary button reads **Review changes**. Every
+  CF-02 editing control still works on an edit row.
+- SK-55 Review and save follow CF-12: the review sheet shows before -> after for each
+  edit row, and new rows as additions. **Save** updates the same entry in place (same ID
+  and Health Connect client record ID, `hc_version + 1`, HC-09) and never creates a
+  second record. A drink linked to the entry follows the change as the Food log edit
+  does. **Discard** leaves the logged entry untouched. *(test: an approved edit leaves
+  one entry and one Health Connect record with the new values)*
+- SK-56 After saving, the collapsed card reads **Updated 1 entry** with the calorie change
+  (**Roti: 120 -> 240 kcal**), plus **Logged N items** for any new rows. The totals strip
+  and Food log refresh. The CL-08 result for an edit item carries `entry_id` and
+  `"edited": true`.
+- SK-57 If the target entry changes before the review is approved (edited or removed in
+  the Food log, or by another proposal), **Review changes** is disabled and the card
+  shows **This entry changed since Claude proposed this**. The CL-08 result is
+  `discarded` with `"reason": "target_changed"`.
+- SK-58 With `replaces_open_proposal: true`, the most recent unsaved proposal card in the
+  conversation turns read-only with **Replaced by the proposal below**, and its CL-08
+  result is `discarded` with `"reason": "superseded"`, reported as a status update when
+  its `pending` result has already been sent (CL-08). With no unsaved card the flag is
+  rejected (`replaces_open_proposal: no open proposal`). *(test)*
 
 ## Strict-schema budget
 
@@ -227,7 +342,8 @@ it asks with tappable options, like a choice prompt in Claude's own apps.
   with invented foods (RL-11): a drink without volume, a drink with both volume and
   bottle fraction, a packaged My Food without protein, an unconvertible saved-food
   amount, two saved foods with the same name, a My Food update that drops a
-  value, an ambiguous delete, an unknown screen. *(test)*
+  value, an ambiguous delete, an unknown screen, an edit that drops a logged value, an edit of a
+  removed entry. *(test)*
 - SK-31 A JVM test drives the correction loop with a fake Claude client: a rejected
   drink, then a corrected one, produces one proposal, three stored blocks (call, error
   result, corrected call), two usage rows, and no app-written chat text. A third failure
@@ -238,9 +354,13 @@ it asks with tappable options, like a choice prompt in Claude's own apps.
   sugar"; "1 can coke zero" (asks for size or uses a stated 300 ml); "finished my bottle"
   with and without a saved size; "open the dashboard"; "scan a barcode"; "remove
   yesterday's chai" with one and with two chai entries; "save this to my foods" from a
-  label described in text with protein missing; "the oats are 380 kcal per 100 g";
+  label described in text with protein missing; "save the dal to my foods" after logging 250 ml of dal (expects a
+  household portion with its mL equivalent and values scaled by SK-59); "the oats are 380 kcal per 100 g";
   "200 g of <a food saved per cup>" with no weight equivalent; two saved foods with the
-  same name and different sizes (expects `ask_choice` with both IDs).
+  same name and different sizes (expects `ask_choice` with both IDs); "2 rotis" logged,
+  then "actually it was 3" (expects one item with `replaces_entry_id`, no new entry and no
+  `delete_entry`); a proposal left unsaved, then "make it half" (expects
+  `replaces_open_proposal: true`).
 - SK-33 The scenario suite costs real API usage, so it runs on demand and before a
   release, not in CI. It prints a pass count and token usage; failures name the case and
   the validator errors. A case may expect an `ask_choice` call with given values in

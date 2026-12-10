@@ -19,9 +19,15 @@
       "protein_g",
       "carbs_g",
       "fat_g",
-      "packaged"
+      "packaged",
+      "capture_source"
     ],
     "properties": {
+      "capture_source": {
+        "type": "string",
+        "enum": ["label_photo", "manual", "ai_estimate"],
+        "description": "Use label_photo only for nutrition transcribed from a legible package label in an attached photo, manual for product values supplied by the user, and ai_estimate for estimates."
+      },
       "name": {
         "type": "string"
       },

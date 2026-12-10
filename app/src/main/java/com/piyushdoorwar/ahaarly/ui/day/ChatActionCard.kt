@@ -2,17 +2,17 @@ package com.piyushdoorwar.ahaarly.ui.day
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.layout.FlowRow
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,17 +32,18 @@ import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
-import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.summary
-import com.piyushdoorwar.ahaarly.ui.foods.MyFoodEditor
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 @Composable
 internal fun ChatActionCard(
-    row: ChatActionRow, vm: DayViewModel, latest: Boolean, busy: Boolean, onOpenScreen: (ActionDetails) -> Unit = {},
+    row: ChatActionRow, vm: DayViewModel, latest: Boolean, busy: Boolean,
+    onOpenFoodEditor: (String, String?) -> Unit, onOpenScreen: (ActionDetails) -> Unit = {},
 ) {
     val details = remember(row.payload) { Json.decodeFromString<ActionDetails>(row.payload) }
     val colors = LocalAhaarlyColors.current
@@ -68,11 +69,13 @@ internal fun ChatActionCard(
         if (copy) handleCopy(id)
         else {
             val entry = vm.entry(id)
-            review = entry?.takeIf {
+            val available = entry?.takeIf {
                 it.isLogged() || (row.type == "save_food" && it.status == "proposed") ||
                     (row.type == "delete_entry" && it.status == "pending_delete")
             }
-            if (review == null) issue = "This item is no longer available."
+            if (available == null) issue = "This item is no longer available."
+            else if (row.type in setOf("save_food", "suggest_food")) onOpenFoodEditor(available.id, row.id)
+            else review = available
         }
     }
 
@@ -95,24 +98,40 @@ internal fun ChatActionCard(
         }
     }
 
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
-        border = BorderStroke(1.dp, colors.border)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(details.title, style = MaterialTheme.typography.titleSmall)
-            details.text?.let { Text(it, color = colors.body) }
-            if (row.state == "confirmed") Text(when {
-                copy -> "Copied"
-                row.type == "delete_entry" -> "Removed from the food log and Health Connect"
-                else -> "Saved to My Foods"
-            }, color = colors.accent)
-            if (row.state == "dismissed") Text("Dismissed", color = colors.muted)
-            issue?.let { Text(it, color = colors.warning) }
-            if (open && (copy || canReview)) TextButton(enabled = !busy, onClick = { scope.launch { openReview() } }) {
-                Text(if (copy) "Copy" else "Review")
-            }
-            if (row.type == "open_screen") TextButton(enabled = !busy, onClick = { onOpenScreen(details) }) { Text("Open again") }
-        }
+    val savesFood = row.type in setOf("save_food", "suggest_food")
+    val title = when {
+        savesFood && row.state == "confirmed" -> "Saved to My Foods"
+        savesFood && open -> "Save to My Foods?"
+        row.type == "delete_entry" && row.state == "confirmed" -> "Removed from ${details.targets.singleOrNull()?.meal ?: "Food log"}"
+        copy && row.state == "confirmed" -> "Copied"
+        else -> details.title
     }
+    val icon = when {
+        savesFood -> AppIcons.savedFood
+        row.type == "delete_entry" -> AppIcons.delete
+        row.type == "open_screen" -> AppIcons.visibility
+        copy -> AppIcons.copy
+        else -> AppIcons.foodLog
+    }
+    val removed = row.type == "delete_entry" && row.state == "confirmed"
+    OutcomeRow(icon, title, amount = if (removed) details.targets.singleOrNull()?.energy else null,
+        completed = row.state == "confirmed") {
+        if (savesFood || row.type == "delete_entry") {
+            details.targets.forEach { OutcomeItem(it.item ?: it.label) }
+        }
+        details.text?.let { Text(it, color = colors.body) }
+        if (row.state == "dismissed") Text("Dismissed", color = colors.muted)
+    }
+    issue?.let { ActivityStatusLine(it, ActivityStatus.FAILED, Modifier.padding(start = 32.dp)) }
+    if (open && savesFood) {
+        FlowRow(Modifier.padding(start = 32.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AssistChip(enabled = !busy, onClick = { scope.launch { openReview() } }, label = { Text("Save") })
+            AssistChip(enabled = !busy, onClick = { vm.dismissAction(row.id) }, label = { Text("Not now") })
+        }
+    } else if (open && (copy || canReview)) {
+        TextButton(enabled = !busy, onClick = { scope.launch { openReview() } }) { Text(if (copy) "Copy" else "Review") }
+    }
+    if (row.type == "open_screen") TextButton(enabled = !busy, onClick = { onOpenScreen(details) }) { Text("Open again") }
 
     fun dismiss() {
         review = null
@@ -131,10 +150,7 @@ internal fun ChatActionCard(
                 review = null
                 vm.removeLogged(entry, row.id, drink)
             }
-        } else MyFoodEditor(entry.asMyFood(), onDismiss = ::dismiss, onSave = {
-            review = null
-            vm.saveActionFood(row.id, it)
-        })
+        }
     }
 }
 

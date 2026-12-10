@@ -73,6 +73,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun signInWithGoogle(activityContext: Context) {
+        if (container.backendVersion.currentRequirement() != null) return
         val current = _state.value
         if (current is AuthGateState.SignedOut && current.busy) return
         _state.value = AuthGateState.SignedOut(busy = true)
@@ -107,6 +108,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 403 -> "This Google account is disabled for Ahaarly."
                 401 -> "Google account verification failed. Use a verified Google account and try again."
                 429 -> "Too many sign-in attempts. Wait a minute and try again."
+                BackendAuthClient.UPDATE_REQUIRED -> "Update required"
                 else -> "Ahaarly sign-in service is temporarily unavailable. Try again shortly."
             }
             _state.value = AuthGateState.SignedOut(error = message)

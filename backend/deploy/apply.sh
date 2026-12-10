@@ -53,6 +53,19 @@ start_api() {
         AHAARLY_VERSION=${AHAARLY_VERSION#v}
         export TELEMETRY_BACKEND_SECRET AHAARLY_TELEMETRY_ENDPOINT AHAARLY_VERSION
     fi
+    # PB-07: /admin settings delivered with this release override runtime.env. Only these
+    # three names are read; the file is data, never sourced.
+    local AHAARLY_ADMIN_ALLOWED_EMAILS CLOUDFLARE_ACCESS_ISSUER CLOUDFLARE_ACCESS_AUDIENCE key value
+    if [[ -f $directory/admin.env ]]; then
+        while IFS='=' read -r key value; do
+            case $key in
+                AHAARLY_ADMIN_ALLOWED_EMAILS|CLOUDFLARE_ACCESS_ISSUER|CLOUDFLARE_ACCESS_AUDIENCE)
+                    printf -v "$key" '%s' "$value"
+                    export "${key?}"
+                    ;;
+            esac
+        done < "$directory/admin.env"
+    fi
     compose "$directory" up -d --no-deps --pull never app
 }
 
@@ -126,6 +139,10 @@ deploy_api() {
     test -s "$payload/telemetry.secret"
     install -m 0600 "$payload/telemetry.secret" "$staging/telemetry.secret.next"
     mv -T "$staging/telemetry.secret.next" "$staging/telemetry.secret"
+    if [[ -f $payload/admin.env ]]; then
+        install -m 0600 "$payload/admin.env" "$staging/admin.env.next"
+        mv -T "$staging/admin.env.next" "$staging/admin.env"
+    fi
     echo "Starting the API for $tag."
     if [[ $active != "$staging" ]]; then
         printf '%s\n' "$active" > "$staging/previous"

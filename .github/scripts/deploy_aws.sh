@@ -27,6 +27,32 @@ case "$RELEASE_STAGE" in
         fi
         printf '%s\n' "$TELEMETRY_BACKEND_SECRET" > "$payload/telemetry.secret"
         unset TELEMETRY_BACKEND_SECRET
+        # PB-07: /admin settings from the production environment. Unset ones keep the VM's
+        # runtime.env value. Values are checked here and never printed.
+        : > "$payload/admin.env"
+        if [[ -n ${AHAARLY_ADMIN_ALLOWED_EMAILS:-} ]]; then
+            email='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+            if [[ ! $AHAARLY_ADMIN_ALLOWED_EMAILS =~ ^$email(,$email)*$ ]]; then
+                echo "::error::Set AHAARLY_ADMIN_ALLOWED_EMAILS to comma-separated email addresses without spaces." >&2
+                exit 1
+            fi
+            printf 'AHAARLY_ADMIN_ALLOWED_EMAILS=%s\n' "$AHAARLY_ADMIN_ALLOWED_EMAILS" >> "$payload/admin.env"
+        fi
+        unset AHAARLY_ADMIN_ALLOWED_EMAILS
+        if [[ -n ${AHAARLY_ACCESS_ISSUER:-} ]]; then
+            if [[ ! $AHAARLY_ACCESS_ISSUER =~ ^https://[a-z0-9-]+\.cloudflareaccess\.com$ ]]; then
+                echo "::error::Set AHAARLY_ACCESS_ISSUER to https://<team>.cloudflareaccess.com." >&2
+                exit 1
+            fi
+            printf 'CLOUDFLARE_ACCESS_ISSUER=%s\n' "$AHAARLY_ACCESS_ISSUER" >> "$payload/admin.env"
+        fi
+        if [[ -n ${AHAARLY_ACCESS_AUDIENCE:-} ]]; then
+            if [[ ! $AHAARLY_ACCESS_AUDIENCE =~ ^[0-9a-f]{64}$ ]]; then
+                echo "::error::Set AHAARLY_ACCESS_AUDIENCE to the Access application's 64-character AUD tag." >&2
+                exit 1
+            fi
+            printf 'CLOUDFLARE_ACCESS_AUDIENCE=%s\n' "$AHAARLY_ACCESS_AUDIENCE" >> "$payload/admin.env"
+        fi
         ;;
     site)
         stage_number=3

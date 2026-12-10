@@ -44,13 +44,11 @@ internal static class UserAuthEndpoints
                 isNewUser = true;
                 user = new UserAccount
                 {
-                    Id = Guid.NewGuid(),
                     GoogleSub = identity.Sub,
                     Email = identity.Email,
                     DisplayName = identity.DisplayName,
                     PictureUrl = identity.PictureUrl,
                     SignInCount = 1,
-                    CreatedAt = now,
                     LastSeenAt = now,
                 };
                 database.Users.Add(user);
@@ -73,10 +71,8 @@ internal static class UserAuthEndpoints
             var expiresAt = now + SessionAuthFilter.SessionLifetime;
             database.Sessions.Add(new UserSession
             {
-                Id = Guid.NewGuid(),
                 UserId = user.Id,
                 TokenHash = SessionTokens.Hash(rawToken)!,
-                CreatedAt = now,
                 LastSeenAt = now,
                 ExpiresAt = expiresAt,
             });

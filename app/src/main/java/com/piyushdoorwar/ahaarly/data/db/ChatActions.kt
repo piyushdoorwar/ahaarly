@@ -3,9 +3,13 @@ package com.piyushdoorwar.ahaarly.data.db
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
 import com.piyushdoorwar.ahaarly.core.chat.EntryTarget
 import com.piyushdoorwar.ahaarly.core.chat.RequestedAction
+import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
+import com.piyushdoorwar.ahaarly.core.model.FoodReference
+import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneOffset
@@ -74,6 +78,7 @@ class ChatActions(private val dao: DayDao) {
             }
         }
         if (chosen.isEmpty()) return null
+        if (allowProposal && chosen.any { it.asMyFood().issues().isNotEmpty() }) return null
         val title = when (request.type) {
             "save_food" -> "Save to My Foods"
             "delete_entry" -> "Remove from food log and Health Connect"
@@ -83,21 +88,52 @@ class ChatActions(private val dao: DayDao) {
             text = if (request.type == "copy_entry") chosen.singleOrNull()?.copyText() else null,
             targets = chosen.map {
                 val time = Instant.ofEpochMilli(it.eaten_at).atOffset(ZoneOffset.ofTotalSeconds(it.eaten_at_offset)).format(clock)
-                EntryTarget(it.id, "${it.foodItem().recordName} · ${it.date} $time · ${it.meal_type}")
+                val item = it.foodItem()
+                EntryTarget(it.id, "${item.recordName} · ${it.date} $time · ${it.meal_type}",
+                    item = if (request.type == "delete_entry") "${item.recordName} · ${Numbers.withUnit(it.quantity, it.unit)}"
+                        else item.recordName,
+                    meal = item.mealType.label, energy = Numbers.withUnit(it.kcal, "kcal"))
             },
             explicitCopy = explicitCopy)
     }
 
-    suspend fun suggest(chatId: String, entry: FoodEntry, existing: List<StoredFood>) {
-        if (entry.source == "my_food" || entry.proposal_message_id == null || entry.asMyFood().issues().isNotEmpty()) return
-        val food = entry.asMyFood()
-        if (existing.any { folded(Json.decodeFromString<com.piyushdoorwar.ahaarly.core.model.MyFood>(it.data).label) == folded(food.label) }) return
-        if (entry.brand.isNullOrBlank() && dao.recentMatches(entry.name).size < 2) return
-        val id = "suggest:" + UUID.nameUUIDFromBytes("$chatId/${folded(food.label)}".encodeToByteArray())
-        dao.insertAction(ChatActionRow(id, entry.proposal_message_id, "suggest_food",
-            Json.encodeToString(ActionDetails("Save ${entry.name} to My Foods?",
-                targets = listOf(EntryTarget(entry.id, entry.foodItem().recordName)))), "offered"))
+    suspend fun suggest(chatId: String, entries: List<FoodEntry>, existing: List<FoodReference>) {
+        val candidates = entries.filter { it.source != "my_food" && it.proposal_message_id != null }
+        if (candidates.isEmpty()) return
+        val savedLabels = existing.mapTo(mutableSetOf()) { folded(it.food.label) }
+        val loggedNames = if (candidates.any { it.brand.isNullOrBlank() }) dao.loggedFoodNames() else emptyList()
+        candidates.forEach { entry ->
+            val food = entry.asMyFood()
+            if (!food.eligibleForSuggestion(savedLabels, loggedNames)) return@forEach
+            val id = "suggest:" + UUID.nameUUIDFromBytes("$chatId/${folded(food.label)}".encodeToByteArray())
+            dao.insertAction(ChatActionRow(id, requireNotNull(entry.proposal_message_id), "suggest_food",
+                Json.encodeToString(ActionDetails("Save ${entry.name} to My Foods?",
+                    targets = listOf(EntryTarget(entry.id, entry.foodItem().recordName)))), "offered"))
+        }
     }
+}
+
+internal const val TURN_STEPS = "turn_steps"
+internal const val ADD_SERVING_EQUIVALENT = "add_serving_equivalent"
+
+internal data class ServingEquivalentOffer(val foodId: String, val measure: ServingMeasure) {
+    val label get() = "Add a ${measure.label} to the saved food"
+
+    fun action(messageId: String) = ChatActionRow("equivalent:$messageId:$foodId:${measure.name}", messageId,
+        ADD_SERVING_EQUIVALENT, Json.encodeToString(ActionDetails(label, targets = listOf(EntryTarget(foodId, measure.name)))), "offered")
+}
+
+internal fun ChatActionRow.servingEquivalentOffer(): ServingEquivalentOffer? = if (type == ADD_SERVING_EQUIVALENT) runCatching {
+    val target = Json.decodeFromString<ActionDetails>(payload).targets.single()
+    ServingEquivalentOffer(target.id, ServingMeasure.valueOf(target.label))
+}.getOrNull() else null
+
+/** MF-11: a recognizable brand or three approved logs, including the current one. */
+internal fun MyFood.eligibleForSuggestion(savedLabels: Set<String>, loggedNames: List<LoggedFoodName>): Boolean {
+    if (folded(label) in savedLabels || issues().isNotEmpty()) return false
+    if (!brand.isNullOrBlank()) return true
+    val key = folded(name.orEmpty())
+    return loggedNames.sumOf { if (folded(it.name) == key) it.count else 0 } >= 3
 }
 
 private val clock = DateTimeFormatter.ofPattern("HH:mm")

@@ -3,7 +3,18 @@ package com.piyushdoorwar.ahaarly.core.model
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import java.text.Normalizer
 import java.util.Locale
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.net.URI
+
+@Serializable
+enum class MyFoodSource {
+    @SerialName("unknown") UNKNOWN,
+    @SerialName("label_photo") LABEL_PHOTO,
+    @SerialName("web_search") WEB_SEARCH,
+    @SerialName("ai_estimate") AI_ESTIMATE,
+    @SerialName("manual") MANUAL,
+}
 
 @Serializable
 data class MyFood(
@@ -17,10 +28,13 @@ data class MyFood(
     val equivalent_unit: String? = null,
     val nutrients: Map<String, Double> = emptyMap(),
     val barcode: String? = null,
+    val source: MyFoodSource = MyFoodSource.UNKNOWN,
+    val sourceUrl: String? = null,
 ) {
     fun issues(): List<String> = buildList {
         if (name.isNullOrBlank()) add("Name")
         if (barcode != null && canonicalBarcode(barcode) != barcode) add("Barcode")
+        if (!hasValidProvenance()) add("Source URL")
         if (!portion.positive() || unit.isNullOrBlank()) add("Reference portion")
         if (equivalent_unit != null || equivalent_amount != null) {
             if (!equivalent_amount.positive() || measure(equivalent_unit).group !in setOf("mass", "volume")) {
@@ -34,26 +48,63 @@ data class MyFood(
         }
     }
 
+    internal fun hasValidProvenance(): Boolean =
+        if (source == MyFoodSource.WEB_SEARCH) isHttpsFoodSource(sourceUrl) else sourceUrl == null
+
+    /** SC-16: ancillary edits retain provenance. Changing the product or nutrient values replaces it. */
+    internal fun afterManualEdit(original: MyFood): MyFood =
+        if (sameProductValues(original)) copy(source = original.source, sourceUrl = original.sourceUrl)
+        else copy(source = MyFoodSource.MANUAL, sourceUrl = null)
+
+    internal fun sameProductValues(other: MyFood): Boolean =
+        name == other.name && brand == other.brand && size == other.size &&
+            portion == other.portion && unit == other.unit && nutrients == other.nutrients
+
     /** SK-27: saved per serving or piece with no weight or volume, so g or mL amounts cannot convert. */
     val needsEquivalent: Boolean get() = !unit.isNullOrBlank() && measure(unit).group !in setOf("mass", "volume") &&
         !(equivalent_amount.positive() && measure(equivalent_unit).group in setOf("mass", "volume"))
 
     val label: String get() = listOfNotNull(name, brand, size).joinToString(" · ")
     val serving: String get() = if (portion == null || unit == null) "" else "${displayAmount(portion, unit)} $unit"
+    val claudeServing: String get() = if (portion == null || unit == null) "" else "${claudeAmount(portion, unit)} $unit"
+
+    /** SK-25: only a missing weight or volume has an equivalent the user can add. */
+    fun missingEquivalentFor(reportedUnit: String): ServingMeasure? {
+        val requested = ServingMeasure.entries.firstOrNull { it.group == measure(reportedUnit).group } ?: return null
+        return requested.takeUnless { supportsEquivalent(it) }
+    }
+
+    fun supportsEquivalent(requested: ServingMeasure): Boolean = measure(unit).group == requested.group ||
+        (equivalent_amount.positive() && measure(equivalent_unit).group == requested.group)
 
     fun scale(amount: Double, reportedUnit: String): Map<String, Double>? {
+        val ratio = portionRatio(amount, reportedUnit) ?: return null
+        return nutrients.mapValues { (_, value) -> value * ratio }.takeIf { it.values.all(Double::isFinite) }
+    }
+
+    internal fun portionRatio(amount: Double, reportedUnit: String, allowNamedServing: Boolean = true): Double? {
         if (!amount.positive() || !portion.positive() || unit.isNullOrBlank() || reportedUnit.isBlank()) return null
         val reference = measure(unit)
         val intake = measure(reportedUnit)
         val ratio = when {
             reference.group == intake.group -> amount * intake.factor / (requireNotNull(portion) * reference.factor)
-            intake.group in setOf("serving", "portion") && reference.group !in setOf("mass", "volume") -> amount
+            allowNamedServing && intake.group in setOf("serving", "portion") && reference.group !in setOf("mass", "volume") -> amount
             equivalent_amount.positive() && measure(equivalent_unit).group == intake.group ->
                 amount * intake.factor / (requireNotNull(equivalent_amount) * measure(equivalent_unit).factor)
             else -> return null
         }
-        return nutrients.mapValues { (_, value) -> value * ratio }.takeIf { it.values.all(Double::isFinite) }
+        return ratio.takeIf { it.isFinite() && it > 0 }
     }
+}
+
+internal fun isHttpsFoodSource(value: String?): Boolean {
+    if (value == null || value.length > 2048) return false
+    val uri = runCatching { URI(value) }.getOrNull() ?: return false
+    return uri.scheme.equals("https", ignoreCase = true) && uri.host?.contains('.') == true && uri.userInfo == null
+}
+
+enum class ServingMeasure(internal val group: String, val label: String) {
+    WEIGHT("mass", "weight"), VOLUME("volume", "volume"),
 }
 
 private data class Measure(val group: String, val factor: Double)
@@ -79,6 +130,10 @@ fun folded(value: String): String = Normalizer.normalize(value, Normalizer.Form.
 /** ND-01: display text for [value] in [unit]; no unit means a quantity (at most 2 decimals). */
 fun displayAmount(value: Double, unit: String? = null): String =
     com.piyushdoorwar.ahaarly.core.format.Numbers.text(value, unit)
+
+/** [displayAmount] for text Claude reads: the same rounding, independent of the phone's locale. */
+fun claudeAmount(value: Double, unit: String? = null): String =
+    com.piyushdoorwar.ahaarly.core.format.Numbers.forClaude(value, unit)
 
 private fun Double?.positive() = this != null && isFinite() && this > 0
 
@@ -115,7 +170,7 @@ object MyFoodMatcher {
     fun contextLine(ref: FoodReference): String {
         val food = ref.food
         val equivalent = if (food.equivalent_amount != null) " = ${food.equivalent_amount} ${food.equivalent_unit}" else ""
-        return listOf(ref(ref.id), food.label, food.serving + equivalent, food.aliases.joinToString(", "))
+        return listOf(ref(ref.id), food.label, food.claudeServing + equivalent, food.aliases.joinToString(", "))
             .filter(String::isNotBlank).joinToString(" | ")
     }
 

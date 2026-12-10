@@ -11,11 +11,39 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
 **Use demo key** to try sending messages.
 
 - Send `I had two rotis and a bowl of dal for lunch`, then edit a portion and save the estimate.
+- Log `I had 2 rotis for lunch` and save it, then send `Actually it was 3`. Review the
+  changes and save to update that entry. Try `Make it half` with an unsaved estimate to
+  replace the open card.
 - Send `I drank 350 mL water`, then open Dashboard and view Drinks.
+- Select **Health Connect checking**, then open Dashboard. Check that local totals appear
+  immediately and the header icons settle without moving the other actions. Switch to
+  **Health Connect unavailable** to try the unavailable icon and its explanation.
 - Send `I drank a coke` to get a choice card, pick a size and select **Send**.
 - Send `Open the dashboard` or `Scan a barcode` to open that screen from chat.
-- In My Foods, use **Barcode** and **Scan barcode** to try the sample match or the manual entry flow.
+- In My Foods, open **Barcode → Look up barcode**, then **Scan unknown barcode**. Choose **Photograph the
+  label**, capture the sample photo, and send it with the demo key. Review and save
+  the product to see the catalog sharing prompt. Choose **Save to My Foods only** to
+  keep the product local.
+- The demo account is a catalog seeder. Open **Barcode → Add to catalog**, scan the sample
+  barcode to see the already-listed result, then choose **Scan next** and scan the
+  unknown barcode. Submit the reviewed sample label to return to the scanner.
 - Switch **Connections** to **Offline** to try failed sign-in, chat, catalog, Drive, update, and sync flows. Switch back to **Working** to retry.
+- In **Offline** mode, scan the unknown barcode. **Enter manually** keeps its number in the editor. For a saved food, **Re-check catalog** keeps its existing values available for manual editing.
+- From **Settings > Backup > Export or import > Import backup**, choose **Use sample backup** to see which local entries would be removed. **Cancel** returns without restoring. If you restore with nutrition access enabled, the demo's saved nutrition records are visible under **In Health Connect only** in Food log.
+- Select **Claude follow-up fails**, send a chat message, then open **Settings > Usage**. The completed request appears in the call count. Switch to **Working** to retry the message from its inline error.
+- Select **Claude key rejected** to see **Open Settings** beside **Retry** and **Discard**. Select **Update required** to review the prompt in sign-in, Profile, and online barcode lookup.
+- Log and review a bowl of dal to see a repeat meal offered for **Save to My Foods**.
+- Open **Food log > Add food > Log manually** to enter a food and review it before saving.
+- Open **Lunch and water** from the chat menu, then tap **Food log** in the header.
+  Open a lunch entry's menu and choose **Open in chat** to jump to its proposal.
+- Choose **Save to My Foods** from a Food log row. Review the AI draft and its portion
+  calculation. Edit a nutrient to see the scaled value beside it before saving.
+- Connect demo Drive in **Backup**, then select **Drive backup overdue** in **Connections**. **Back up now** clears the warning.
+- In the **Add food** chat, send `Which pack size should I use?`. Select a pack and send it, or tap **Other** to type an answer. Reload and resume the draft from My Foods to check the saved choice.
+- In the food chat, send `I had 170 g Homemade dal`. Use **Add a weight to the saved food**
+  to set one bowl to 85 g, then send the message again and review the two-bowl estimate.
+- Send `I had an iced latte`, then choose Regular or Large. Send `I had another iced latte`
+  in the same chat to try the remembered choice.
 - Use **Theme** to check light and dark mode. **Reset demo** restores the sample data after confirmation.
 
 The preview uses fixture responses for services and device features. Camera and
@@ -26,9 +54,33 @@ Use the Android app to verify device behavior and real integrations. The
 [design workflow](../spec/01-architecture.md#android-ui-design-workflow) explains
 where to prototype and when to update the spec and Compose screens.
 
+## Where the preview differs from the app
+
+The preview runs in a browser, so a few things only stand in for Android behaviour.
+The specs describe the app; these notes describe the preview.
+
+- **Manage in Health Connect** (HC-18) opens a simulated page with the same Back flow
+  instead of Health Connect's own screen.
+- Form dropdowns, Activity level included, use the same chevron alignment as the app's
+  shared dropdown (PR-10).
+- Band tooltips appear on hover and keyboard focus and close on Escape; the app uses
+  Material tooltips on long-press (LK-13).
+
+## Catalog admin preview
+
+The browser fixture opens the production admin pages on a loopback address with
+an ephemeral Access signing key and synthetic product data. It saves screenshots
+of the add form, MCP review, and catalog at desktop and phone widths.
+
+```sh
+npm --prefix backend/tests/e2e ci
+npx --prefix backend/tests/e2e playwright install chromium
+AHAARLY_ADMIN_PREVIEW_DIR=/tmp/ahaarly-admin-preview \
+  dotnet test backend/Ahaarly.Api.Tests --filter FullyQualifiedName~browser_preview
+```
+
 ## Icons
 
-Edit the [Android vector drawable](../app/src/main/res/drawable/) to change shared
-icon artwork. The preview server embeds one SVG sprite from those files when
-the page loads. Refresh the preview to see artwork changes. Compose and the preview each
-apply their own sizing and tint.
+To change a symbol, edit [the icon manifest](../app/icons.json) and run
+`python3 scripts/fetch_icons.py` from the repository root. Refresh the preview to
+load the generated artwork. Compose and the preview each apply their own sizing and tint.

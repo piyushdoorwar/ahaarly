@@ -32,6 +32,10 @@ before implementing changes in Compose.
 | `warning` | `#805000` | `#E3A443` | "Check this" (low confidence), sync failed |
 | `scrim` | `#000000` | `#000000` | Full-screen photo viewer backdrop |
 | `onScrim` | `#FFFFFF` | `#FFFFFF` | Icons on the photo viewer backdrop |
+| `bandStart` | `#084928` | `#084928` | Page band gradient start |
+| `bandEnd` | `#06371E` | `#06371E` | Page band gradient end |
+| `onBand` | `#FFFFFF` | `#FFFFFF` | Page band text and actions |
+| `bandHighlight` | `#3CC27A` | `#3CC27A` | Page band title accent and rings |
 | `series1` | `#2A78D6` | `#3987E5` | Chart category 1 (protein, input tokens) |
 | `series2` | `#EB6834` | `#D95926` | Chart category 2 (carbohydrate, output tokens) |
 | `series3` | `#1BAF7A` | `#199E70` | Chart category 3 (fat, cache write) |
@@ -80,10 +84,14 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - **Text button**: `primary` text, no container.
 - **Card**: `surface`, 1dp `border`, 16dp radius, no shadow.
 - **Text field**: outlined, 1dp `borderStrong`, `accent` when focused, 12dp radius.
+- **Form dropdown**: the whole field opens the choices. A 20dp down chevron is centered
+  vertically with a 12dp trailing inset. Keep the selected text clear of the chevron
+  and the field at least 48dp high. An optional choice can be cleared with **Optional**.
 - **Composer**: a single rounded panel with a border and one row of controls: a plus on
   the left, a multiline field without an inner outline, then the mic and a filled up-arrow
   Send on the right. Photo previews sit above the row. Send appears only when there is
-  something to send and uses a muted fill while disabled. The panel sits above the
+  something to send and uses a muted fill while disabled. While a reply runs, Send becomes
+  a Stop button in the same place (SR-01). The panel sits above the
   keyboard and system navigation bar.
 - **Message actions**: long press opens a bottom sheet (Copy, Share) with icon rows; no
   inline action buttons under messages.
@@ -110,8 +118,26 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - **Top bar**: three-dot chat menu on the left, Ahaarly wordmark centred, My Foods icon on
   the right (PR-01). Date text and day navigation arrows sit directly on the background in the row
   below. A quiet divider separates the header from the conversation.
-- **Day totals and saved entries**: compact text rows on the conversation background, with
-  the nutrient values and sync state clearly visible.
+- **Day totals**: four aligned figures above a 4dp macro energy bar. Protein, carbs and
+  fat use the chart series colours on their dots and bar segments. Figures use ink.
+- **Turn outcomes**: one outlined card with icon-led rows and a shared Health Connect
+  status where applicable. A linked drink appears under its food.
+- **Page band**: Dashboard, Food log, My Foods and Settings open with an inset, 20dp
+  rounded green gradient. One row holds Back, the two-tone title with its description
+  below, and the actions. Icons keep 48dp targets. Actions repeat in a plain pinned bar
+  after the band scrolls away. Insets, shapes and contrast follow spec 30.
+- **Page band icon buttons** keep their `onBand` glyph. The ripple and pressed state
+  tint the band beneath the glyph, and keyboard focus uses an `onBand` outline. Tooltips
+  are Material tooltips on long-press, drawn above the band so it never clips them.
+- **Chat menu**: align the brand, navigation, search, New chat, and conversation labels
+  on the same start edge. New chat uses the outlined secondary button. The selected
+  conversation fills the full row, including the space for its options.
+- **Icon tile**: 40dp square, 12dp corners, primaryTint fill and a 20dp accent glyph.
+  Table headers use a 32dp tile and an 18dp glyph.
+- **Table cards**: a compact title and count, tinted uppercase column labels and tabular
+  figures. Food log meal entries use spacing and dividers between meal groups.
+- **Badge**: full-radius label with a tinted fill, 2dp vertical and 8dp horizontal padding.
+- **Meter**: 6dp rounded border-colour track, with a labelled value nearby.
 - **My Foods row** uses a compact outlined card. The food name uses `titleMedium`, with
   the brand and product size in muted `labelMedium` below. At the trailing edge,
   `labelLarge` calories sit above the muted `labelMedium` reference serving. Rows are
@@ -120,7 +146,9 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   initials in semibold. Use 84dp with 27sp initials in Profile and 40dp with 16sp
   initials in the drawer. Center the person icon when there are no initials or photo.
 - **Empty conversation**: a centered bowl mark, meal prompt, and an API key shortcut when
-  setup is needed.
+  setup is needed, then up to three outlined starter cards. An estimate note sits beneath
+  the composer until the first message.
+- **Follow-up buttons**: Chip style, at most three, under the card they belong to (FU-01).
 - **Settings**: AI setup and Health Connect each have a row that opens a dedicated page.
   Health Connect groups nutrition permissions, Dashboard reads, drink sync, and Claude access.
   Backup, Usage, Privacy Policy, photo retention, and release information stay on the main screen.
@@ -152,3 +180,48 @@ original drawing (inspired by a stock bowl icon, no stock artwork used).
 Material Symbols (outlined). The Android drawable resources provide icon artwork to
 both Compose and the local preview's generated SVG sprite. Center each icon within its
 touch target. No emojis.
+
+Icons are chosen by name, never drawn. Every glyph in the app comes from one icon set,
+named in data, so the same thing always has the same icon.
+
+- IC-01 **Taken, not drawn.** Every UI icon is a Material Symbols glyph (Apache 2.0, from
+  Google's official release), taken unchanged by its official name: outlined, weight 400,
+  grade 0, optical size 24, fill 0. A selected state may use the same symbol with fill 1.
+  No hand-drawn or hand-edited paths. The only drawn artwork is the logo (below) and the
+  exceptions listed in IC-06.
+- IC-02 **One manifest.** `app/icons.json` lists each icon's role (`food_log`, `meal_lunch`,
+  `status_failed`) and its symbol name. A script (`scripts/fetch_icons.py`) fetches the
+  listed glyphs from the official release into `res/drawable/ic_<role>.xml`, and the local
+  preview's sprite is generated from the same files. Adding an icon means adding a line to
+  the manifest and running the script. *(test: every `ic_*` drawable except the launcher
+  files is in the manifest, and every manifest role has its drawable)*
+- IC-03 **One registry in code.** `ui/theme/AppIcons.kt` maps each role to its drawable.
+  Composables ask for a role (`AppIcons.mealLunch`), never a raw drawable, so changing a
+  symbol is a manifest edit only.
+- IC-04 **Fixed icons for domain kinds**, used wherever that kind appears (chat cards,
+  Food log, My Foods, review table, dashboard). The candidate symbols are checked against
+  the Material Symbols catalogue when the manifest is written; a name that does not exist
+  is replaced there and in this table:
+
+  | Role | Symbol |
+  |---|---|
+  | Breakfast | `breakfast_dining` |
+  | Lunch | `lunch_dining` |
+  | Dinner | `dinner_dining` |
+  | Snack | `cookie` |
+  | Meal type unknown | `restaurant` |
+  | Water and drinks | `water_drop` |
+  | Saved food (My Foods) | `bookmark` |
+  | Packaged food from a barcode | `barcode_scanner` |
+
+- IC-05 **Fixed status glyphs** for anything the app or Claude is doing in the chat
+  (lookups, Health Connect writes, sync, app actions): running `progress_activity` (as
+  an indeterminate indicator), done `check_circle` in `muted`, failed `error` in `warning`,
+  waiting `schedule` in `muted`. The same four mean the same thing on every screen.
+- IC-06 **Exceptions are listed here and nowhere else.** Today: the Food log plate (two
+  concentric circles, FL-01), until a Material Symbol replaces it. A new exception needs a
+  line in this list and a reason in `spec/decisions.md`.
+- IC-07 **Lettered tile when there is no picture.** A saved or packaged food with no
+  image shows a 40dp tile with the first letter of its name in `accent` on `primaryTint`,
+  6dp radius, as the profile avatar does with initials. Never a generic placeholder
+  picture.

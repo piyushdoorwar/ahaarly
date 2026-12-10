@@ -1,6 +1,6 @@
 # 09 Backup
 
-Status: Approved (manual JSON export/import `BK-01`..`BK-08` is Built; Google Drive backup `BK-09`..`BK-19` is Approved)
+Status: Approved (Built except BK-22: restore still refuses a photo retention value the app does not offer; the code changes to fall back to 30 days)
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
   permission). Default name `ahaarly-backup-2026-12-06.json`.
@@ -9,7 +9,7 @@ Status: Approved (manual JSON export/import `BK-01`..`BK-08` is Built; Google Dr
 ```json
 {
   "format": "ahaarly-backup",
-  "version": 2,
+  "version": 3,
   "exported_at": "2026-12-06T13:05:00+05:30",
   "app_version": "0.1.0",
   "food_entries": [],
@@ -37,6 +37,8 @@ Status: Approved (manual JSON export/import `BK-01`..`BK-08` is Built; Google Dr
   photo is stored under `images` as `profile/photo.jpg`. Version 2 also includes local drink
   entries, target history, and the saved bottle capacity (DH-15). A version 1 backup restores
   without drink entries or a saved bottle, using DH-09 for existing Profile targets.
+  Version 3 retains chat edit snapshots and proposal resolutions (SK-54 to SK-58). Older
+  apps refuse these backups so they cannot restore an edit as a proposal to add another entry.
 - BK-05 Import opens a file through the system picker, validates `format` and `version`,
   shows counts ("212 entries, 48 days, 15 my foods"), and asks to **replace** all local data.
   Stage and validate attachments before confirmation. Replace the Room rows in one
@@ -60,9 +62,12 @@ Status: Approved (manual JSON export/import `BK-01`..`BK-08` is Built; Google Dr
 - BK-22 A setting value from a backup that this version does not offer (for example an
   effort level) falls back to its default instead of refusing the restore. The model and
   effort fields of older backups are ignored (ST-06). *(test)*
-- BK-23 Before replacing local data, the confirmation says how many local entries are newer
-  than the backup and that their records stay in Health Connect. After the restore those
-  records appear as HC-19 describes.
+- BK-23 Before replacing local data from a file or Drive, show how many logged food and
+  drink entries on the device are missing from the backup and will be removed locally.
+  Compare entry identifiers so an older meal logged after the backup is still counted.
+  Count only entries that the backup would remove from the log. Exclude proposals and pending
+  deletions. Say that records already in Health Connect stay there. Nutrition records
+  that lose their local entry can appear under **In Health Connect only** (HC-19). *(test)*
 
 ## Manual backup acceptance
 
@@ -93,6 +98,11 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
 - BK-11 A Drive backup is the same file as a manual export (BK-02 to BK-04, BK-08), named
   `ahaarly-backup-<date>-<time>.json`, uploaded with a resumable upload and streamed from
   disk. It never contains the API key, the Tink keyset, or any Google token (BK-03).
+  It is not encrypted by the app (PL-Q13): it is private to Ahaarly in the user's own
+  `appDataFolder`, and Google encrypts it in transit and at rest. The privacy policy
+  (RL-16) and the Data safety form (PL-16) say exactly this. An optional backup
+  passphrase may come later if users ask; a lost passphrase would make a backup
+  unreadable, which is why it is not the default.
 - BK-12 With Drive connected, a WorkManager job backs up once a day when the device has an
   unmetered network and the battery is not low. It skips the upload when nothing has
   changed since the last successful backup. **Back up now** runs it immediately on any
@@ -104,7 +114,11 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   is full", "Access was removed; connect again"). There are no notifications. When Drive
   is connected and no backup has succeeded for 3 days, without any error (for example the
   daily job was held back by the system, R-04), the section shows "No backup since <date>"
-  with **Back up now**.
+  with **Back up now**. Measure 72 hours from the last successful upload or check that
+  verified an unchanged backup is current, or from connection if neither has succeeded.
+  After an intentional deletion of all backups, start that interval again. Existing
+  connections with no recorded dates start it when next seen on the Backup screen.
+  An explicit backup error takes precedence over the overdue warning. *(test)*
 - BK-15 **Restore from Drive** lists the backups in the hidden folder (date, size) and, after I
   pick one, shows the counts and asks to replace local data, exactly as BK-05 to BK-07.
   On a fresh install with no local data, the empty chat offers **Restore from Google

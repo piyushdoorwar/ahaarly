@@ -69,7 +69,7 @@ const PreviewDemo = (() => {
   const seed = () => ({
     signed: false, date: today, dayChat: 1, nextId: 40, chats: [
       { id: 1, title: "Today's chat", date: today, messages: [] },
-      { id: 2, title: "Lunch and water", date: addDate(today, -1), messages: [{ role: "user", text: "Dal tadka and two rotis for lunch." }, { role: "assistant", text: "I logged your lunch after you reviewed it." }] },
+      { id: 2, title: "Lunch and water", date: addDate(today, -1), messages: [{ role: "user", text: "Dal tadka and two rotis for lunch." }, { role: "assistant", saved: { foods: [12, 15], drinks: [] } }] },
       { id: 3, title: "Breakfast ideas", date: addDate(today, -2), messages: [{ role: "user", text: "Suggest a quick breakfast." }, { role: "assistant", text: "Try oats with curd and sliced banana." }] },
       { id: 34, title: "Lunch portions and protein", created: addDate(today, -2), messages: [{ role: "user", text: "How much protein is in a bowl of dal?" }, { role: "assistant", text: "A bowl of the sample dal has 11 g protein." }] },
       { id: 35, title: "Dinner at home", date: addDate(today, -3), messages: [{ role: "user", text: "I had roti and dal tadka for dinner." }] },
@@ -85,6 +85,7 @@ const PreviewDemo = (() => {
       entry(19, { ...curd, date: addDate(today, -5), meal: "Snack", time: "16:30" }),
       entry(20, { ...dal, date: addDate(today, -6) })
     ],
+    healthOnly: [entry(37, { ...dal, name: "Poha", kcal: 250, date: addDate(today, -6), meal: "Breakfast", time: "08:40" })],
     foods: [
       { ...product, id: 4 }, { ...curd, id: 5, name: "Plain curd", brand: "", size: "" }, { ...dal, id: 6, name: "Homemade dal", brand: "", size: "" },
       { id: 25, name: "Aloo sabzi (dry potato fry, less oil)", amount: 100, unit: "g", kcal: 115, p: 2, c: 20, f: 3 },
@@ -95,6 +96,7 @@ const PreviewDemo = (() => {
       { id: 29, name: "Egg masala (dry)", amount: 100, unit: "g", kcal: 194.1, p: 10, c: 7, f: 14 },
       { id: 30, name: "High-protein cinnamon milk (flavoured skimmed)", size: "250 mL", amount: 250, unit: "mL", kcal: 163, p: 16, c: 18, f: 3 },
       { id: 31, name: "Iced latte", size: "Regular", amount: 360, unit: "mL", kcal: 115, p: 6, c: 10, f: 5 },
+      { id: 38, name: "Iced latte", size: "Large", amount: 480, unit: "mL", kcal: 155, p: 8, c: 14, f: 7 },
       { id: 32, name: "Mango lassi", size: "200 mL", amount: 1, unit: "cup", kcal: 180, p: 5, c: 31, f: 4 }
     ],
     drinks: [
@@ -138,6 +140,26 @@ const PreviewDemo = (() => {
     return result;
   }
 
+  const editableFields = ["name", "amount", "unit", "date", "time", "meal", ...nutrients.map(([key]) => key)];
+  const logChanges = (before, after) => editableFields.filter(key => before[key] !== after[key]);
+  const changedLogTarget = (food, rows) => {
+    const current = rows.find(row => row.id === food.before?.id);
+    return food.before && (!current || (current.version || 0) !== (food.before.version || 0) || logChanges(food.before, current).length);
+  };
+
+  function savedMeasure(unit) {
+    const units = {
+      g: ["weight", 1], kg: ["weight", 1000], ml: ["volume", 1], l: ["volume", 1000]
+    };
+    return units[unit?.toLowerCase()];
+  }
+
+  function needsSavedEquivalent(food, unit) {
+    const requested = savedMeasure(unit)?.[0];
+    return Boolean(requested && savedMeasure(food.unit)?.[0] !== requested &&
+      !(Number(food.equivalent) > 0 && savedMeasure(food.equivalentUnit)?.[0] === requested));
+  }
+
   function packagedAmount(food) {
     const size = /^([0-9]+(?:\.[0-9]+)?)\s*(g|kg|ml|l)$/i.exec(food.size?.trim() || "");
     if (size) {
@@ -159,7 +181,7 @@ const PreviewDemo = (() => {
   const validDrink = input => isPositive(input) && amount(input) <= 100000;
   const loggedTime = input => /^([01]\d|2[0-3]):[0-5]\d$/.test(input || "");
 
-  function responseTo(text, photos, chat, state) {
+  function responseTo(text, photos, chat, state, targetId) {
     const input = text.toLowerCase();
     const defaultDate = chat.date || today;
     const explicitDate = input.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
@@ -188,10 +210,61 @@ const PreviewDemo = (() => {
       const removing = /^(remove|delete)/.test(input);
       return { action: { type: removing ? "remove" : "save", title: removing ? "Remove a food entry" : "Save to My Foods", targets: targets.map(f => f.id) } };
     }
+    if (/^(actually|make|change|edit|correct|move)\b/.test(input) || /\bwas yesterday\b/.test(input)) {
+      const stillOpen = message => message.proposal && !message.proposal.resolution &&
+        !message.proposal.foods.some(food => changedLogTarget(food, state.foodLog));
+      const open = chat.messages.findLast(stillOpen) || (stillOpen(chat) && chat);
+      const lastSaved = chat.messages.findLast(message => message.saved && typeof message.saved === "object")?.saved;
+      const named = logged.filter(row => input.includes(row.name.toLowerCase()));
+      const recent = state.foodLog.filter(row => lastSaved?.foods?.includes(row.id) || lastSaved?.edits?.some(edit => edit.id === row.id));
+      const candidates = targetId ? state.foodLog.filter(row => row.id === targetId) : named.length ? named : recent.length ? recent : logged;
+      const quantity = input.replace(/\d{4}-\d{2}-\d{2}|\d\d:\d\d/g, "").match(/\b(\d+(?:\.\d+)?|one|two|three|half)\b/)?.[1];
+      const target = open ? open.proposal.foods.find(f => input.includes(f.name.toLowerCase())) || open.proposal.foods[0] : candidates[0];
+      if (!target) return { text: "Which logged food would you like to change?" };
+      if (!open && candidates.length > 1) return { choice: { question: "Which entry do you want to edit?", multi: false,
+        options: candidates.map(f => ({ label: f.name + " · " + portion(f) + " · " + f.date, value: String(f.id) })), correction: input } };
+      const amount = quantity === "half" ? Number(target.amount) / 2 : ({ one: 1, two: 2, three: 3 }[quantity] || Number(quantity));
+      const patch = isPositive(amount) ? scaleFood(target, amount, target.unit) : { ...target };
+      if (explicitDate || /\b(today|yesterday)\b/.test(input)) patch.date = date;
+      if (/\d\d:\d\d/.test(input)) patch.time = time;
+      const namedMeal = meals.find(name => input.includes(name.toLowerCase()));
+      if (namedMeal) patch.meal = namedMeal;
+      if (!logChanges(target, patch).length) return { text: "What would you like to change about " + target.name + "?" };
+      if (open) return { proposal: { ...open.proposal, foods: open.proposal.foods.map(f => f === target ? patch : f) }, supersedes: open };
+      return { proposal: { foods: [{ ...patch, before: { ...target } }], drinks: [] } };
+    }
     if (/^(what|show|how|tell|suggest|recommend|compare|can you|plan)/.test(input) && !/\b(log|had|ate|drank)\b/.test(input)) {
       return { text: /protein|calor|total|today/.test(input)
         ? "Your food log for this day has " + logged.length + " entries, totaling " + number(sum(logged, "kcal")) + " kcal and " + number(sum(logged, "p")) + " g protein."
         : "Try a bowl of dal with roti and plain curd. Adjust the portions to your appetite and goals." };
+    }
+    const weighed = input.match(/\b(\d+(?:\.\d+)?)\s*(kg|g|ml|l)\b/);
+    const matchingName = state.foods.filter(food => input.includes(food.name.toLowerCase()));
+    let selectedFood;
+    if (matchingName.length > 1 && matchingName.every(food => food.name === matchingName[0].name)) {
+      const described = matchingName.filter(food => [food.brand, food.size].some(detail => detail && input.includes(detail.toLowerCase())));
+      const previous = chat.messages.findLast(message => matchingName.some(food => food.id === message.savedFoodId));
+      selectedFood = matchingName.find(food => food.id === targetId) || (described.length === 1 ? described[0]
+        : described.length === 0 && matchingName.find(food => food.id === previous?.savedFoodId));
+      if (!selectedFood) return { choice: { question: "Which saved " + matchingName[0].name.toLowerCase() + " did you have?", multi: false,
+        savedFoodRequest: text, options: matchingName.map(food => ({ label: [food.name, food.brand, food.size, portion(food)].filter(Boolean).join(" · "), value: String(food.id) })) } };
+      if (!weighed) return { savedFoodId: selectedFood.id,
+        proposal: { foods: [{ ...selectedFood, id: undefined, date, time, meal, source: "my_food" }], drinks: [] } };
+    }
+    const reference = weighed && (selectedFood || matchingName[0]);
+    if (reference) {
+      const unit = weighed[2];
+      if (needsSavedEquivalent(reference, unit)) return {
+        text: "I have " + reference.name + " saved per " + portion(reference) + ". How many " + reference.unit + " did you have?",
+        equivalentOffers: [{ id: reference.id, unit }], savedFoodId: selectedFood?.id
+      };
+      const direct = savedMeasure(reference.unit)?.[0] === savedMeasure(unit)[0];
+      const referenceUnits = direct ? reference.amount : reference.equivalent;
+      const referenceUnit = direct ? reference.unit : reference.equivalentUnit;
+      const ratio = Number(weighed[1]) * savedMeasure(unit)[1] / (referenceUnits * savedMeasure(referenceUnit)[1]);
+      const food = scaleFood(reference, reference.amount * ratio, unit);
+      return { savedFoodId: selectedFood?.id,
+        proposal: { foods: [{ ...food, id: undefined, amount: Number(weighed[1]), date, time, meal, source: "my_food" }], drinks: [] } };
     }
     const drinks = [];
     const mentionsDrink = /\b(water|drink|drank|coffee|tea|bottle)\b|mL\b/i.test(input);
@@ -212,7 +285,8 @@ const PreviewDemo = (() => {
       const f = saved || [roti, dal, curd][i];
       const match = input.match(new RegExp("(\\d+(?:\\.\\d+)?|one|two|three)\\s*(?:bowls? of |pieces? of )?" + name));
       const quantity = match ? ({ one: 1, two: 2, three: 3 }[match[1]] || Number(match[1])) : f.amount;
-      return isPositive(quantity) ? [{ ...scaleFood(f, quantity, f.unit), id: undefined, date, time, meal, low: !saved && name === "curd" }] : [];
+      return isPositive(quantity) ? [{ ...scaleFood(f, quantity, f.unit), id: undefined, date, time, meal,
+        source: saved ? "my_food" : "claude", low: !saved && name === "curd" }] : [];
     });
     if (/\boats\b/.test(input)) {
       const quantity = Number(input.match(/(\d+(?:\.\d+)?)\s*g\b/)?.[1]) || 40;
@@ -227,7 +301,8 @@ const PreviewDemo = (() => {
   }
 
   return { value, amount, isPositive, validDrink, loggedTime, validDate, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
-    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount };
+    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount,
+    logChanges, changedLogTarget, needsSavedEquivalent };
 })();
 
 if (typeof module === "object") module.exports = PreviewDemo;

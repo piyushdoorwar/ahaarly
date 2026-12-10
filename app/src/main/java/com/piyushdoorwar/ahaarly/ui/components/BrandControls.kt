@@ -1,6 +1,9 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,14 +12,26 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,9 +41,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 val ScreenContentWidth = 640.dp
+internal val LocalHeaderIconColor = compositionLocalOf<Color?> { null }
 
 @Composable
 fun AppMark(size: Dp, filled: Boolean) {
@@ -56,12 +73,41 @@ fun HeaderIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) = Hea
 @Composable
 fun HeaderIcon(
     @DrawableRes icon: Int, label: String, modifier: Modifier, tint: Color? = null, enabled: Boolean = true,
-    onClick: () -> Unit,
+    alignEnd: Boolean = false, onClick: () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
-    IconButton(onClick = onClick, enabled = enabled, modifier = modifier.size(48.dp).semantics { contentDescription = label }) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(23.dp),
-            tint = if (enabled) tint ?: colors.ink else colors.muted)
+    val bandTint = LocalHeaderIconColor.current
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val focusOutline = if (bandTint != null && focused && enabled) Modifier.border(2.dp, bandTint, CircleShape) else Modifier
+    IconButton(
+        onClick = onClick, enabled = enabled, interactionSource = interactions,
+        modifier = modifier.size(48.dp).then(focusOutline).semantics { contentDescription = label },
+        colors = IconButtonDefaults.iconButtonColors(
+            contentColor = tint ?: bandTint ?: colors.ink,
+            disabledContentColor = bandTint?.copy(alpha = .48f) ?: colors.muted,
+        ),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(23.dp).then(if (alignEnd) Modifier.layout { measurable, constraints ->
+                val glyph = measurable.measure(constraints)
+                val shift = ((48.dp - 23.dp) / 2).roundToPx()
+                layout(glyph.width, glyph.height) { glyph.placeRelative(shift, 0) }
+            } else Modifier))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TooltipIconButton(
+    @DrawableRes icon: Int, label: String, tint: Color = LocalHeaderIconColor.current ?: LocalAhaarlyColors.current.accent,
+    enabled: Boolean = true, onClick: () -> Unit,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+    ) {
+        HeaderIcon(icon, label, Modifier, tint = tint, enabled = enabled, onClick = onClick)
     }
 }
 
@@ -69,7 +115,7 @@ fun HeaderIcon(
 @Composable
 fun DialogHeader(title: String, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        HeaderIcon(R.drawable.ic_close, "Close", onClose)
+        HeaderIcon(AppIcons.close, "Close", onClose)
         Text(title, Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleLarge, maxLines = 2)
         actions()
     }

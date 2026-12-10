@@ -1,0 +1,79 @@
+# 28 Label reading: OCR first, Claude as fallback
+
+Status: Approved 2026-12-09. Agreed in discussion; the thresholds in LR-04 are tuned with
+the measurement in LR-10 before release.
+
+Photos of nutrition labels carry printed text, so the phone can read them without AI. The
+app reads the label with on-device OCR, accepts the result when fixed rules find enough
+in it, and otherwise sends Claude the OCR text instead of the photo. Claude decides
+whether the text is enough; only when it is not does the app send the photo. Rules never
+have the final say on a doubtful label: Claude is always the fallback.
+
+Applies wherever a photo is sent to read a label: the food chat ([05](05-day-chat.md),
+[14](14-chat-interaction.md)), the My Foods chat ([13](13-my-foods.md)), and catalog
+capture and seeding ([27](27-shared-food-catalog.md) SC-06, SC-17). It governs where it
+overlaps photo routing in [06](06-claude.md) (MR-03) and QE-07 in spec 14. Meal photos
+are unchanged: they go to Claude as photos.
+
+## Recognising a label
+
+- LR-01 Every photo staged for sending runs through on-device text recognition (ML Kit,
+  Latin and Devanagari scripts) before anything is sent. Nothing leaves the phone for
+  this step. Check the current ML Kit artifacts and versions when building; do not pin
+  from memory. *(test: on fixture text)*
+- LR-02 A photo counts as a label when its text contains a nutrition table: an energy line
+  (energy, kcal, kJ, calories, urja) and at least two of protein, carbohydrate, fat,
+  sugar or sodium, with numbers. Other photos are meal photos and follow MR-03 unchanged.
+  The words live in `QuickEntryVocabulary` (QE-02) or a sibling catalog in `core/`, with
+  tests. *(test)*
+
+## Step 1: rules
+
+- LR-03 A pure-Kotlin parser in `core/` reads from the OCR text: the per-100 g or per-100 mL
+  column (and the serving column and serving size when printed), energy, protein,
+  carbohydrate, total and added sugar, fat, saturated and trans fat, sodium, fibre, the
+  ingredients text after "Ingredients", the FSSAI licence number, and any barcode digits.
+  kJ converts to kcal. Nutrients use `NutrientCatalog` keys and units. *(test)*
+- LR-04 The rules accept their reading only when all of these hold:
+  - the per-100 column is identified without doubt (or the label prints only one column
+    and says it is per 100 g or 100 mL);
+  - energy, protein, carbohydrate and fat are all found;
+  - energy is within a tolerance of 4 x protein + 4 x carbohydrate + 9 x fat (the
+    tolerance is set by LR-10);
+  - every value passes `NutrientCatalog` range checks.
+  Anything else goes to step 2. A partial reading is never used on its own. *(test)*
+- LR-05 An accepted reading opens the usual review (CF-11) or food editor, marked **Read
+  from label**. The product name is not taken from OCR: the editor pre-fills it from the
+  barcode's catalog row when there is one, and otherwise asks me to type or confirm it.
+  No Claude call is made. *(test)*
+
+## Step 2: OCR text to Claude
+
+- LR-06 When the rules do not accept the reading and a key is saved, the app sends Claude
+  the OCR text, not the photo, in the user turn: a plain marker that it is OCR text from a
+  food label photo, the text itself (line order kept), and what the rules did find. The
+  photo stays on the phone. This turn is a text turn and uses the fast tier (MR-03).
+  *(test: request contains no image block)*
+- LR-07 Claude reads the OCR text into the usual proposal or My Foods draft. If the text is
+  not enough (garbled, columns unclear, values missing), Claude calls a new
+  `request_label_photo` tool with a short reason instead of guessing. Its schema is
+  hand-written JSON in the spec 22 style, with one required string field `reason`. *(test)*
+
+## Step 3: the photo
+
+- LR-08 On `request_label_photo` the app appends a new user turn with the original photo
+  and sends it on the deep tier (MR-03), as photos are sent today. Stored turns stay
+  append-only (spec 14). The photo is sent at most once per label; Claude cannot request
+  it again for the same photo. *(test)*
+
+## Without a key, and recording the path
+
+- LR-09 Without a key, step 1 still runs: an accepted reading works as above. When the
+  rules do not accept it, the app says that this label needs AI, keeps the photo staged,
+  and offers **Set up AI** (ST-17). QE-07 no longer applies to label photos that the
+  rules can read. *(test)*
+- LR-10 Each usage row and draft records how the label was read: `ocr_rules`,
+  `claude_text` or `claude_image` (MR-08, SC-07), so cost and accuracy per path can be
+  measured. Before release, run the first 50 seeding products (SC-17) through all three
+  paths (a debug build can force each path), compare the values with the printed label, and set the LR-04 tolerance and
+  column rules from the result. Record the outcome in `decisions.md`.

@@ -1,12 +1,12 @@
 # 14 Chat interaction
 
-Status: Approved
+Status: Approved (Built except RP-01..RP-06, QE-01..QE-07, SR-01..SR-03, FU-01..FU-05, EC-01..EC-02, MN-01, OC-01..OC-07 and TS-01..TS-02)
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
 [02 Data model](02-data-model.md), [05 Day chat](05-day-chat.md),
 [06 Claude integration](06-claude.md), [07 Confirmation](07-confirmation.md),
-[08 Memory](08-memory.md), and [09 Backup](09-backup.md).
+and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 and 15.)
 
 ## Conversations and dates
 
@@ -19,7 +19,17 @@ unless a requirement names one of them. They govern chat behavior when they over
   title for a chat I started manually. Reopening a default chat from history keeps it
   tied to its day. The totals strip under the header shows the logged totals for the
   open default chat's day and is hidden in a manually started chat, so **New chat**
-  opens clean. The **Food log** has totals for any day.
+  opens clean. The **Food log** (header plate icon, FL-01) has totals for any day.
+- EC-01 **Starters.** A daily chat with no messages shows up to three tappable starters
+  under the empty-conversation prompt, built on the phone from my own data with no Claude
+  call, using the QE-04 example builder: a My Food I often log at this time of day with
+  its usual amount ("2 roti"), a glass of water at my glass size, and "What did I eat
+  yesterday?" when yesterday has entries. A new user without data gets fixed examples
+  ("250 ml water", "2 roti and dal for lunch", "Lunch 600 kcal"). *(test)*
+- EC-02 Tapping a starter puts its text in the composer and focuses it; it never sends,
+  so I can change the amount first. Starters hide once the chat has a message or the
+  composer has text. Without a key, only starters the rules can read (QE-01) are shown.
+  *(test)*
 - A conversation can continue across dates, with
   a date divider above the first message of each new food day. A day change while I
   am in a conversation keeps that conversation and its draft open.
@@ -42,18 +52,32 @@ unless a requirement names one of them. They govern chat behavior when they over
 ## Chat menu, history, and search
 
 - Center the Ahaarly wordmark in the chat header, with a three-dot menu on the left.
-  The menu opens **New chat**, **Search chats**, **Food log**, and the list of all
+  The menu shows **Dashboard**, **Search chats**, **New chat**, then the list of all
   conversations, starting with the most recently used. Selecting a chat opens it and
-  lets me continue it. **Food log** opens a dated view with a date picker and totals
-  for the selected food day. The menu's footer holds my profile and the Settings icon
+  lets me continue it. The **Food log** opens from the chat header on the open chat's
+  day ([26 Food log](26-food-log.md), FL-01 to FL-03). The menu's footer holds my profile and the Settings icon
   ([16 Profile and navigation](16-profile-and-navigation.md), PR-02 to PR-04).
-- Use a consistent icon for each menu action. **Food log** has a plate icon. A default
+- Use a consistent icon for each menu action. A default
   daily chat has a calendar icon showing its day of the month, such as `6`. A chat I
   started manually has a chat icon. Show each chat's creation date in the list so
   the month and year are available alongside the title. The icon number is the date.
-- Search uses conversation titles and saved message text on the device. Show the
-  chat title and an excerpt for a message match. Opening a message result takes me
-  to that message, and I can continue chatting from the same conversation.
+- MN-01 **The day number sits inside the calendar, clear of its top bar.** The number is
+  centred in the calendar glyph's body (the area under its top bar), not in the whole
+  glyph, so it sits a little lower than the glyph's centre. There is at least 2dp of clear
+  space between the top of the digits and the top bar, and between the digits and the
+  bottom edge, for one and two digits at the default and largest font sizes. The number is
+  measured without font padding so the text box does not push it up or down.
+  *(Observed: the number touches the calendar's top bar.)*
+- MN-02 **Search in the chat menu.** **Search chats** is a single text field in the
+  menu, with a search icon and a clear action when it contains text. The chat list
+  filters as I type and shows all conversations again when I clear the field.
+  Match chat titles, the dates shown on chat rows, and saved message text on the
+  device. A full date can use a month name or abbreviation, ISO year-month-day
+  (`2026-12-10`), or numeric day/month/year (`10/12/2026`). A daily chat matches
+  its food day, and a manually started chat matches its creation date. A matching
+  title or date opens the chat. A matching message shows its chat title and an
+  excerpt and opens the chat at that message. *(test: a full date selects exactly
+  its day and includes both daily and manually started chats shown on that date)*
 - Give each chat a short title based on what it is about after enough context is
   available. Use **New chat** while there is too little context. As a conversation
   develops, the app may refine the automatic title. **Rename** lets me set the title
@@ -105,6 +129,52 @@ unless a requirement names one of them. They govern chat behavior when they over
   uses the original message and attachments. Only completed replies enter history
   for subsequent requests. A retry can produce one completed reply for the turn.
 
+## Stopping a reply
+
+- SR-01 While a reply is running (streaming, lookups, corrections), the composer's
+  **Send** becomes **Stop** (the `stop` symbol, same place and size, labelled "Stop reply"
+  for TalkBack). It is not offered once I confirm a review: a Health Connect write runs to
+  the end. *(test)*
+- SR-02 Stop cancels the request at once. Text already shown stays, muted, under a
+  **Stopped** label; no proposal, choice card or app action from that turn is shown or run,
+  since those need a completed turn (Streaming replies). Lookups already done are
+  read-only, so nothing needs undoing. *(test)*
+- SR-03 A stopped turn is handled like an interrupted one (FR-04 to FR-06): my message
+  keeps Retry and Discard, the stopped text is never sent to Claude, and the composer is
+  free at once. Usage rows for calls that completed before Stop stay (UL-01). *(test)*
+
+## Failed replies
+
+Observed on v0.5.5 (2026-12-08): after "Key rejected, check Settings", I fixed the key, but
+the day's chat stayed blocked. These requirements cover that case and every other failed
+Claude call in either chat.
+
+- FR-01 A failed reply never blocks the chat. Whatever the failure (key rejected, rate
+  limit, overloaded, server error, no connection, interrupted stream, request rejected),
+  the message I sent stays in place with an inline error and Retry, and the composer stays
+  usable, on this food day and every other.
+- FR-02 Retry after fixing the cause works at once. After I change the key in Settings,
+  Retry on the failed message (or my next message) uses the new key; I never wait for the
+  next food day or restart the app. A key error offers **Open Settings** beside Retry.
+- FR-03 I can discard a failed message instead of retrying it. Discarding removes it and
+  its attachments from the chat and from what is sent to Claude.
+- FR-04 The error says what to do, using the OB-06a reason: `auth` asks me to check the
+  key; `rate_limited`, `overloaded` and `server_error` say to retry in a moment;
+  `network` says to check the connection; `interrupted` offers Retry; request problems
+  (`grammar_too_large`, `prompt_too_long`, `invalid_tool_schema`, `invalid_request`,
+  `model_not_found`) say it is an app problem that Diagnostics can report, add the CL-12
+  detail line until the app restarts, and still allow Retry and discard. Only the reason
+  code is stored.
+- FR-05 A failed message and its error survive leaving the chat and restarting the app,
+  so I can still retry or discard it later. *(test)*
+- FR-06 While a request is running, only that attempt holds the composer. After an app restart,
+  an unanswered turn with no recorded error is shown as interrupted. Unanswered turns
+  are omitted from Claude's history until successfully retried. Retry keeps the original
+  message ID, send time, food-day context and retained photos. If later exchanges already
+  completed, a successful retry brings the original message and its reply to the end of
+  the conversation, using the latest completed context. Each failed attempt remains
+  attached to its original message until a retry succeeds or the user discards it.
+
 ## Markdown, copy, and timestamps
 
 - Render Markdown in assistant replies as formatted chat content. At minimum,
@@ -117,10 +187,80 @@ unless a requirement names one of them. They govern chat behavior when they over
   be copied as a readable text summary. Messages show no action buttons: a long press
   on a message opens a bottom sheet with **Copy** and **Share** (the Android share sheet
   with the same readable text). A single tap does nothing.
+- Claude's replies and proposal cards also have **Report** in that sheet (RP-01).
 - A message with photos and no text sends only the photos (and any app context) to
   Claude; the app never sends an empty text block.
 - Both chats show each message's timestamp, including for photo messages, using the
   device's local time format. A retry preserves the original send time.
+
+## Outcomes in the chat
+
+Everything the app has done in a turn (logged food, logged a drink, edited or removed an
+entry, saved to My Foods, an app action) shows the same way, so the thread reads as
+messages and receipts instead of a mix of plain lines and boxes. *(Observed: "Logged 1
+item", a drink line and the Save to My Foods question each had their own spacing and only
+one had a border.)*
+
+- OC-01 **One outcome card per turn.** All outcomes of one assistant turn sit in one card
+  under Claude's text: `surface`, 1dp `border`, 16dp radius, 12dp vertical and 16dp
+  horizontal padding. Claude's text, if any, stays plain above it (DESIGN.md assistant
+  message). A turn with no outcome has no card. A saved proposal's collapsed state
+  (FU-02) is this card; what tapping it does is unchanged.
+- OC-02 **One row per outcome, one shape for every row.** A row has:
+  - a 20dp leading icon in `accent`: the meal's icon (IC-04) for logged food, `water_drop`
+    for a drink, `bookmark` for My Foods, `edit` for an edit, `delete` for a removal;
+  - a title in `titleSmall` `ink` saying what happened ("Logged to Snack", "Logged a
+    drink", "Saved to My Foods", "Updated Lunch", "Removed from Lunch"), with the kcal at
+    the trailing edge in `labelLarge` `ink` for food (tabular figures, ND-01);
+  - under it, in `bodyMedium` `body`, one line per item: name and amount ("Protein Chaach,
+    Fresh Pudina Masala Buttermilk · 250 mL"), up to two lines each, with the item's kcal
+    trailing in `muted` only when the row has more than one item.
+  Rows are 12dp apart with a 1dp `border` divider between them, inset to start after the
+  icon. Text starts at one edge in every row.
+- OC-03 **A drink linked to a logged food is not its own row.** It shows as one more line
+  under that food's item, in `labelMedium` `muted`: "250 mL counted as fluid" (DH). An
+  unlinked drink is its own row.
+- OC-04 **Health Connect status once per card.** The card ends with one status line in
+  `labelMedium` with its IC-05 glyph, after a 1dp `border` divider: "Saving to Health
+  Connect" (running), "In Health Connect" (done, `muted`), or "Not in Health Connect" with
+  the reason and a **Retry** text button (failed, `warning`). If only some rows failed,
+  those rows carry the failed line themselves and the foot speaks for the rest. Rows that
+  never go to Health Connect (My Foods) add nothing to the foot; a card with only such rows
+  has no foot. Rows never repeat "Synced to Health Connect" under each item.
+- OC-05 **An offer is a row with buttons, then becomes an outcome.** The Save to My Foods
+  offer (MF-11) is a row in the same card, with the `bookmark` icon, the title "Save to My
+  Foods?" and the item name under it, and **Save** and **Not now** as chips (FU-01) under
+  the row. It is never a separate bordered box. After Save it becomes the row "Saved to My
+  Foods" with the done glyph; after **Not now** the row is removed. The card's follow-up
+  buttons (FU-02) sit under the card, not inside it.
+- OC-06 **Spacing and time.** Within a turn, Claude's text, the card and its follow-up
+  buttons are 8dp apart. Turns are 24dp apart. Each turn's time sits under its last block
+  in `labelSmall` `muted`: left-aligned for Claude's turn, right-aligned under my
+  message, never above the turn. *(Observed: Claude's time sits above the reply while
+  mine sits below my message.)*
+- OC-07 The card's text is one TalkBack node per row ("Logged to Snack, Protein Chaach,
+  250 millilitres, 109 kilocalories"), followed by the status line. The icons are
+  decorative. *(test: one card holds every outcome of a turn, with one row per outcome and
+  a linked drink folded into its food)*
+
+## Totals strip
+
+- TS-01 **The strip under the header reads as one quiet panel.** It sits on `background`
+  with a 1dp `border` line under it and 12dp vertical, 20dp horizontal padding, in the
+  same centred 640dp column as the chat. From the left:
+  - **Energy**: the kcal figure in `titleMedium` `ink` with "kcal" in `labelMedium`
+    `muted` beside it. With a calorie target set (spec 17), "of 2,000" follows in `muted`.
+  - **Protein, Carbs, Fat**: three equal columns, each with an 8dp dot in its fixed series
+    colour (`series1` protein, `series2` carbs, `series3` fat, as DESIGN.md), the label in
+    `labelSmall` `muted`, and the value in `labelLarge` `ink` below.
+  - Under all four, a 4dp segmented bar with full radius showing the share of energy from
+    protein, carbs and fat (4, 4 and 9 kcal per gram) in the same three colours with 2dp
+    gaps. With nothing logged the bar is a plain `border` track.
+  Figures use ND-01 formatting and tabular numbers. The colours are only on the dots and
+  the bar, never on the text, so every figure still reads at full contrast; the bar is
+  decorative to TalkBack, which reads the four figures.
+- TS-02 The strip stays as tall as now or shorter: the bar replaces no line of text and
+  adds at most 8dp. It is hidden in a manually started chat, as now.
 
 ## Mic dictation
 
@@ -153,10 +293,11 @@ review steps.
 |---|---|
 | “Show me yesterday” | Show yesterday's logged entries using Ahaarly's 04:00 day boundary. The current conversation stays active. |
 | “Log this for yesterday” | Show the usual editable nutrition proposal in the current chat with yesterday as the food date. Confirm it through the normal logging review. |
+| “Actually it was 2 rotis” or “Move that chai to yesterday” | Show the proposal card in edit mode: an **Editing** strip and the logged values beside the new ones. Saving through the review updates the same entry in the log and in Health Connect, never a second copy ([22](22-assistant-skills.md), SK-50 to SK-58). |
 | “Remove this from Health Connect” | Show a confirmation modal with the identified Ahaarly entry, its date, and where it will be removed. The existing review removes it from Health Connect and the day log after I confirm. |
 | “Copy this” or “Give me today's totals to copy” | Copy the clearly identified message, entry, or totals as readable text when requested. Show what was copied and offer the result in chat when requested. |
 | “Open the dashboard” or “Scan a barcode” | Open the named screen (dashboard, food log, My Foods, barcode scanner, drinks, Settings, Profile) without a confirmation. Back returns to the same chat and draft (SK-21, SK-22). |
-| “Add this to My Foods” | Open a prefilled, editable confirmation modal showing the food, portion, and nutrition. Add it to the library when I confirm. A **Save to My Foods** suggestion opens the same modal when selected. |
+| “Add this to My Foods” | Open the temporary My Foods AI session seeded with the item. Claude drafts one reference portion with scaled nutrients (spec 13, MF-12 to MF-15). I review and save it there. A **Save to My Foods** suggestion starts the same session. |
 
 App actions have a validated target and execute at most once for a completed turn.
 A target that cannot be validated goes back to Claude as an error so it asks me, and the
@@ -167,7 +308,126 @@ Dismiss a confirmation modal to return to the conversation. Show the resulting s
 after an approved action succeeds or fails. The ordinary message actions and reviews
 are available alongside the chat shortcuts.
 
+## Follow-up buttons on cards
+
+Claude chooses what to ask (SK-J); the app chooses the buttons under its own cards. The
+labels and what they do are fixed app strings, never written by Claude.
+
+- FU-01 A card shows at most three follow-up buttons in the Chip style (DESIGN.md), under
+  its content. They are disabled while a reply runs or a review is open, and are not in
+  the long-press sheet, which keeps Copy, Share and Report.
+- FU-02 The buttons per card:
+
+  | Card | Buttons |
+  |---|---|
+  | Saved proposal (collapsed, "Logged 3 items") | **Change...**, **Log again**, **Save to My Foods** (one item not from My Foods only) |
+  | Day log card (SK-H) | **Change...** on a row, **Log again** on a row |
+  | My Food card (SK-K) | **Log a portion**, **Edit** |
+
+- FU-03 **Change...** never sends. It puts "Change the <item name>: " in the composer and
+  focuses it, keeping any draft after it, so I finish what to change; Claude then edits
+  the entry by SK-L. With several items it reads "Change ". *(test)*
+- FU-04 **Log again** makes a new proposal card from the saved values with no Claude
+  call, dated now on the open chat's food day, marked **Copied from Tue 8 Dec**. It goes
+  through the usual review (CF-11) and its CL-08 result is sent with my next message like
+  any other card. *(test)*
+- FU-05 **Log a portion** puts "1 <portion> <name>" in the composer for me to adjust and
+  send; with that text, a key is not needed (QE-01). **Edit** opens the My Food editor
+  (spec 13). **Save to My Foods** is the existing suggestion (spec 13, MF-12).
+
+## Reporting AI replies (PL-Q6)
+
+Google Play requires apps with AI-generated content to let users report offensive content
+from inside the app, and the developer to act on reports.
+
+- RP-01 Every Claude reply and proposal card has **Report** in its long-press sheet. Quick
+  entries (QE-05) and Ahaarly's own help replies (QE-04) do not, since no AI wrote them.
+- RP-02 **Report** opens a sheet with one reason (Offensive or harmful, Unsafe health
+  advice, Wrong or misleading, Other), an optional comment of up to 500 characters, and a
+  preview of exactly what will be sent. Nothing is sent until **Send report**. *(test)*
+- RP-03 The report holds: the reported reply's text (and a proposal card's readable
+  summary), the reason, the comment, the model that wrote it (MR-08), the prompt version (CL-18),
+  and the app version.
+  It never holds my other messages, photos, food logs, or the API key. It goes to
+  `POST /api/v1/reports` with my session (GA-03), rate-limited per account (`429`).
+  Offline, the sheet says so and keeps the report to send when online. *(test)*
+- RP-04 After sending, the reported reply is collapsed for me behind "You reported this
+  reply", with **Show** to expand it. The stored turn is unchanged (append-only) and still
+  replayed to Claude as before. *(test)*
+- RP-05 Reports appear in a **Reports** queue in `/admin`, behind the same allowlist and
+  write rules as the catalog review (SC-11, SC-12). Actions: mark reviewed, with a note;
+  every action goes to the audit log. The reporter's account ID is kept until review,
+  used only for the rate limit and blocking abuse, never shown, and removed at review, as
+  for catalog drafts (SC-10). Reports are deleted 180 days after review. Patterns from
+  reports feed prompt and skill fixes (spec 22). *(test)*
+- RP-06 The privacy policy (RL-16) says that a report sends the reported reply and the
+  reason to Ahaarly, only when I tap **Send report**. Before submitting to Play, re-read
+  the current AI-generated content policy and record the check in `decisions.md`.
+
+## Logging without AI
+
+Simple entries do not need Claude. The app reads them with fixed rules, with or without
+an API key, so a user without a key can still log by chat and a user with a key gets an
+instant, free answer for plain entries (HA-10).
+
+- QE-01 **What the rules read.** A message is a quick entry when the whole of it is one or
+  more of these, joined by commas, "and" or new lines:
+  - **A drink with a volume:** "250 ml water", "1 L water", "1 glass water", "my bottle".
+    Plain water becomes a hydration-only row (DH-12). A glass uses a **Glass size** in
+    Settings (default 250 mL); **my bottle** and half a bottle use the bottle preset
+    (DH-10). Any other drink is read only when it matches a My Foods item (below), since
+    the rules cannot know its nutrients.
+  - **Stated numbers:** "lunch 600 kcal", "dinner 550 cal, 30 g protein, 60 g carbs". The
+    entry carries exactly the stated values, is named after the meal word or the text
+    ("Lunch"), and its meal type comes from the meal word. Calories are required; other
+    nutrients are optional, use `NutrientCatalog` keys, and pass its range checks.
+  - **A saved food with an amount:** "2 roti", "1 bowl dal", "half plate poha", when the
+    name or an alias matches exactly one My Foods item (the existing `SavedFoodSelection`
+    matching) and the amount is a number with that item's portion or a unit it can scale
+    to (MF-14).
+  - **A meal word or time**, optional on any of the above: "breakfast 2 roti", "at 9 pm
+    250 ml water". Without one, the time is now on today's chat, or as DH-10 for an
+    earlier day. *(test)*
+- QE-02 **Vocabulary.** The words the rules understand live in one pure-Kotlin catalog in
+  `core/` (`QuickEntryVocabulary`), never scattered in code: units and their spellings
+  (ml, mL, millilitre, l, litre, liter, glass, cup, bottle, kcal, cal, calories, g, gram),
+  number words and fractions (one, two, half, quarter, 1/2, ½, dedh, dhai), meal words
+  (breakfast, lunch, dinner, snack, nashta, khana), drink words (water, pani, paani), and
+  filler words that are ignored ("I had", "drank", "ate", "just"). My Foods names and
+  aliases extend it per user. Unit tests cover each entry. Adding a word is a change to
+  the catalog and its tests only. *(test)*
+- QE-03 **All or nothing.** If any part of the message is not understood, the rules log
+  nothing from it. With a key, the message goes to Claude as usual. Without a key, the app
+  answers in the chat (QE-04). The rules never guess: an ambiguous food name (more than
+  one My Foods match), a missing amount, or a volume out of range is not a quick entry.
+  *(test)*
+- QE-04 **Help reply without a key.** When a message is not understood, the app replies
+  in the chat as Ahaarly, not as Claude: it says that without an AI key it understands
+  simple entries only, lists what it did read if anything, and gives three examples built
+  from the user's own data where possible (a My Foods item, their glass size, a meal word).
+  The reply ends with **Set up AI**. The message stays in the chat and can be edited and
+  sent again. These replies are local only and never sent to Claude later. *(test)*
+- QE-05 **Review as usual.** A quick entry opens the same proposal card and review table
+  as a Claude proposal (CF-11), marked **Read without AI**. Nothing reaches Health Connect
+  without confirmation. Corrections ("actually 3") are not understood by the rules; the
+  user edits the card instead, or Claude handles them when a key exists. *(test)*
+- QE-06 **One-time note.** The first time a user without a key opens a chat, a single note
+  explains: without an AI key, Ahaarly understands simple entries like "250 ml water",
+  "lunch 600 kcal" or "2 roti" from My Foods; photos, descriptions and questions need AI.
+  It links to **Set up AI** and is recorded in `seenNotices` (GA-02).
+- QE-07 **Out of reach without AI:** meal photos, label photos the rules cannot read
+  ([28 Label reading](28-label-reading.md), LR-09), free descriptions ("rajma
+  chawal at a wedding"), corrections, questions, day summaries and the profile summary.
+  The camera action says that meal photos need AI and that labels may be read without
+  it, instead of failing after the photo is taken.
+
 ## Release checks
+
+- Without a key, send "250 ml water", "lunch 600 kcal", "2 roti" (with roti in My Foods),
+  "breakfast 2 roti and 1 glass water", and "rajma chawal at a wedding". Check the four
+  proposal cards marked **Read without AI**, and the help reply with examples and
+  **Set up AI** for the last. With a key, send "250 ml water" and check in Usage that no
+  Claude call was made (QE-01..QE-07).
 
 - Upgrade a database containing existing threads, photos, and Health Connect entries.
   Verify history search, continuing an old chat, today's default at the 04:00 rollover,

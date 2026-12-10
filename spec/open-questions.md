@@ -6,38 +6,79 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
+| WS-Q2 | Show only the current release's notes on the home page, or also a short list of the last few versions? | Current release only (WS-01) | 29 WS-01 |
+| WS-Q3 | Build the terms page (SU-02, PL-Q5) with the site refresh, or separately once the lawyer's text exists? | Separately; the refresh leaves a footer slot for it | 29 WS-04, 23 |
 | MP-Q1 | Is the calorie floor right: the higher of 1,200 kcal and target minus 500? Should it depend on sex or age (HX-05)? | Keep the flat rule for v1 | 25 MP-31 |
 | MP-Q2 | Should tomorrow's active plan also show somewhere before tomorrow starts (dashboard or chat)? | No; it shows on the dashboard once it is today | 25 MP-38 |
 | MP-Q3 | Should logging warn when a proposed food lists one of my allergens? | Later, using the same allergen IDs as the plan | 22 SK-A, 25 |
 | MP-Q4 | "No beef", "no pork" and Jain rules (no root vegetables) cannot be checked from `animal_products`. Add finer fields, or leave them to the guide? | Leave to the guide for v1; check names against a short word list in `PreferenceCatalog` | 25 MP-21 |
+| RP-Q1 | Should Claude's replies have thumbs up and down (with an optional note) for answer quality, beside Report (RP-01)? Any rating that leaves the phone carries the reply text, which is my food data. | Not in v1. If added: local only, counted per skill and prompt version (CL-18) in telemetry with no text; text is sent only when I tap a separate Send with a preview, as RP-02 | 14 RP-01..RP-06, 21, 22 SK-32 |
+| LK-Q1 | Should the band also be on the detail pages (Profile, Usage, AI setup), or only on the top-level pages? | Top-level pages only (LK-04) | 30 LK-04 |
+| LK-Q2 | Should the finished-steps line (LK-10) show for every turn with a lookup, or only when there are two or more steps? | Every turn with at least one step | 30 LK-10 |
+
+## Pending: token cost per chat message (raised 2026-12-09)
+
+A one-line question ("what is the time?") used about 17,000 tokens. Settings > Usage
+for 7 days (116 calls) showed cache write 1,152,416 (66%), cache read 526,084 (30%),
+input 9,236 (1%), output 49,572 (3%). A chat call averages about 20,000 tokens
+(1,633,298 over 80 calls). A cache write costs more than plain input (about 1.25x) and a
+read much less (about 0.1x), so caching saves only about 11% over no caching. The cause is
+likely the cache lifetime (about 5 minutes) against meals logged hours apart, plus model
+switches (MR-07). Most cold messages rewrite the whole prefix: tools, system prompt,
+profile, My Foods and up to 12 exchanges (CL-01, 14 Request context). Users pay with their
+own key, so this matters. Check current pricing and cache options before designing.
+Each item becomes a spec edit before any code.
+
+| ID | Question | Proposed default | Affects |
+|---|---|---|---|
+| TC-Q1 | How large is each part of a chat request (tools, static system prompt, profile, My Foods, replayed history), and which parts are fixed overhead on every call? | Measure with token counting on invented data; record the split per block before changing anything | 06 CL-01, 21 |
+| TC-Q2 | Should the default history be smaller, with older context fetched on demand? "Same drink as yesterday" can use `get_food_log`, and "what is the time?" needs none. | Send fewer recent exchanges plus a short summary of older ones; Claude uses `get_food_log` and possibly a new chat-history search tool for older references | 14 Request context, 15 LT-01, 08 |
+| TC-Q3 | Where should cache breakpoints go, and is caching worth paying for on a cold message? Is the longer cache lifetime worth its higher write price? | Cache only the stable prefix; avoid writing the volatile tail when no quick follow-up is likely; keep the default lifetime unless data says otherwise | 06 CL-01, MR-07 |
+| TC-Q4 | Can the fixed prefix shrink (tool schemas, system prompt, skills) without hurting answers? | Trim after TC-Q1 measures it; keep tool definitions byte-stable between calls | 06, 15, 22 |
+| TC-Q5 | Should a fast-model classifier decide model and context per message, as many LLM chat apps do? | Not first: it adds a call and latency, and must see context to judge it. Revisit after TC-Q2..TC-Q4 under MR-09 | 06 MR-01, MR-09 |
 
 ## Pending: Google Play launch (raised 2026-12-08)
 
-Found in the pre-launch review. Parked while app bugs and the design update come first.
-Each item becomes a spec edit (most likely a new spec 23 Play launch) before any code.
+Found in the pre-launch review. In scope since 2026-12-09 (PL-Q1, milestones M8 to M11 in spec 00).
+Each item becomes a spec edit before any code; answers are collected in [23 Play launch](23-play-launch.md).
 Play requires new personal developer accounts to run a closed test with at least 12
 testers opted in for 14 consecutive days before production access, so the closed test
 start date drives the launch date.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| PL-Q1 | Spec 00 is written for one user ("my phone", "my key"). How should it describe a public app, and does Play publishing move from Later into scope? | Rewrite 00 for public users; move Play into scope with its own milestones | 00 |
-| PL-Q2 | How does a new user without an Anthropic API key get started? What does the app explain about getting a key and its cost, and what works before a key is saved? | Guided first-run step with a link to the Anthropic console, a plain cost note, and a usable app (log view, My Foods, dashboard) without a key | 04, 05, new 23 |
-| PL-Q3 | How do Play reviewers get past Google sign-in and see the AI working? | Provide reviewer instructions and a reviewer account in Play Console; decide whether a demo mode is needed | 19, new 23 |
-| PL-Q4 | Play also asks for a web link to request account deletion, not only the in-app flow (GA-L1..GA-L3). What does the web page do? | A site page that explains the steps and accepts a request for a signed-in Google account | 12, 19 |
-| PL-Q5 | Terms of service, a health disclaimer ("estimates, not medical advice") and a minimum age: what do they say and where do they appear? | Terms page on the site, disclaimer in onboarding and the privacy page, 18+ | 12, 11 RL-16, 19 |
-| PL-Q6 | Does Play's AI-generated content policy require in-app reporting of offensive AI responses? Check the current wording, then decide the flow. | If required, a Report action in the message long-press menu (MessageActions) | 14, new 23 |
-| PL-Q7 | Which Health Connect permissions stay? Each one needs a justification in Play's Health Connect declaration. | Keep nutrition and hydration read/write and steps; review weight, height, body fat, active calories, exercise and older history | 03, 15, 17, 11 RL-15 |
-| PL-Q8 | Google OAuth consent screen: move to production with branding verification, and confirm how Google classifies the `drive.appdata` scope. | Verify branding before the closed test; check the scope classification in the Cloud console | 09, 19 |
-| PL-Q9 | Play build and release pipeline: the separate flavor without the updater (UP-09), uploading the AAB to Play from CI, and keeping version codes monotonic across site and Play builds. | `site` and `play` flavors; CI uploads the `play` AAB to the internal or closed track | 11, 12 |
-| PL-Q10 | Store listing and Play Console forms: Data safety (from RL-16), content rating, short and long description, feature graphic, screenshots. | Screenshots from the local preview or invented data only (RL-11) | 11, 12 |
-| PL-Q11 | Backend under public load: per-user rate limits on authenticated endpoints, Open Food Facts limits, and Lightsail capacity. | Add per-user limits and an OFF request budget; check capacity before production | 18, 19, 21 |
-| PL-Q12 | Device coverage and test depth: only tested on one Xiaomi phone, no UI or instrumented tests. | Use the closed test for device spread; add smoke UI tests for sign-in, chat, confirm and backup | 01, new 23 |
-| PL-Q13 | Drive backups have no app-level encryption ("revisit before a Play release", decisions 2026-12-06). Keep as is? | Keep unencrypted (private `appDataFolder`), state it clearly in the privacy text | 09, 11 RL-16 |
-| PL-Q14 | Already specified but not built for Play: account deletion (GA-L1..GA-L3) and the Play flavor (UP-09). Also deferred: edge alerts and logs (PB-L1, PB-L2). When do they land? | Deletion and flavor before the closed test; PB-L1/L2 after launch | 12, 18, 19 |
-| PL-Q16 | UL-04 shows no money amounts. Public users pay Anthropic with their own key and will want to know what Ahaarly costs them. Show an estimate? | Show an estimated cost per period from a price table shipped with the app, labelled as an estimate with a link to the Anthropic console | 10 |
-| PL-Q17 | When a barcode is not in the catalog and the user saves the food from a label photo, should the product (not who saved it) be offered back to the shared catalog or Open Food Facts? | Later: an opt-in **Share this product** after save, product fields only, reviewed before it reaches the catalog | 18, 20 |
-| PL-Q15 | Spec hygiene: the index marks every area Approved even where the code is done, and spec 08 is mostly superseded by 15. | Mark finished areas Built; retire or fold spec 08; strike superseded lines in 05 (DC-05) and 07 (CF-07, CF-08), already marked | README, 08 |
+| SC-Q3 | Should home-cooked dishes (AI estimates per 100 g) go into the shared catalog too, or only barcoded products? | Barcoded products only at first; revisit once the review load is known | 27 |
+| SC-Q4 | Which published standard sets the label insight thresholds, and do flags come before a score? | Plain flags first; pick the standard when SC-L1 becomes its own spec | 27 SC-L1..SC-L4 |
+
+## Answered (2026-12-10)
+
+| ID | Answer | Landed in |
+|---|---|---|
+| WS-Q1 | The public site stays static with view transitions and prefetch. The signed-in pages (`/admin` now, `/app` later) become one React and TypeScript app when admin first needs real interaction. | [29 Site refresh](29-site-refresh.md) WS-02, WS-06 |
+
+## Answered (2026-12-09)
+
+| ID | Answer | Landed in |
+|---|---|---|
+| PL-Q1 | Spec 00 is rewritten for public users, and Play publishing is in scope with milestones M8 to M11. | [00 Product](00-product.md) |
+| PL-Q2 | A one-time **Set up AI** step with a link to get a key and a measured cost note; the app works without a key except for features that call Claude, which ask for one when used. | [04 Settings](04-settings.md) ST-16..ST-19 |
+| PL-Q3 | Reviewers sign in with any Google account and get a spend-limited key from a review-only Anthropic workspace, given only in the Play Console App access notes and rotated after each review. No demo mode. | [23 Play launch](23-play-launch.md) PL-01..PL-05 |
+| PL-Q4 | A site page with Google sign-in that creates the same pending deletion request as the app, without creating a session. | [19 Google sign-in](19-google-auth.md) GA-L4, GA-L5 |
+| PL-Q5 | A terms page on the site, "Estimates, not medical advice" in onboarding and under AI estimates, and a minimum age of 18. | [23 Play launch](23-play-launch.md) |
+| PL-Q6 | Required by Play. **Report** on every AI reply sends only that reply, a reason and an optional comment to an admin queue; the reporter's ID is removed at review. | [14 Chat interaction](14-chat-interaction.md) RP-01..RP-06 |
+| PL-Q7 | Keep eight: nutrition and hydration write and read, steps, active calories, weight, height. Drop body fat, exercise sessions and older history from both builds. | [15 Health context](15-lookup-tools-and-health-context.md), [11 Release](11-release-and-repo.md) RL-15 |
+| PL-Q8 | `drive.appdata` is non-sensitive, so no full app verification; brand verification of the consent screen before the closed test; no wider scopes. | [23 Play launch](23-play-launch.md) PL-06..PL-08 |
+| PL-Q9 | `site` and `play` flavors with the same app ID and version code; CI uploads the `play` AAB to the internal track; the existing release key becomes Play's app signing key so site installs can move to Play in place. | [12 Site](12-site-and-updates.md) UP-09, [11 Release](11-release-and-repo.md) RL-14, [23 Play launch](23-play-launch.md) PL-09..PL-11 |
+| PL-Q10 | Drafted for review: listing text, graphics plan, Data safety answers with open points, content rating, audience and health declarations. | [23 Play launch](23-play-launch.md) PL-12..PL-19 |
+| PL-Q11 | Per-account rate limits on every signed-in endpoint plus the daily AI cap, a load test on the production VM before M11, and Grafana alerts for memory, proxy errors and latency. | [18 Backend](18-packaged-food-backend.md) PB-10..PB-12 |
+| PL-Q12 | Pre-launch report on every test upload, a spread of tester devices common in India, CI UI smoke tests on an emulator, and the manual release checks before each promotion. | [23 Play launch](23-play-launch.md) PL-24..PL-27 |
+| PL-Q13 | Keep Drive backups without app-level encryption; state clearly that they are private in the user's `appDataFolder` and encrypted by Google; an optional passphrase may come later. | [09 Backup](09-backup.md) BK-11 |
+| PL-Q14 | Account deletion and the Play build in M8; Cloudflare Tunnel health alerts (PB-L1) before the open beta; edge request logs (PB-L2) after production. | [00 Product](00-product.md), [18 Backend](18-packaged-food-backend.md) |
+| PL-Q16 | Own-key users see an estimated dollar cost from a price table shipped with the app and checked each release; credit users see credits only. | [10 Usage log](10-usage-log.md) UL-06..UL-08 |
+| PL-Q15 | Statuses re-checked against code and passing tests (Android, backend, telemetry); spec 08 folded into 13, 14 and 15; superseded lines older than a release trimmed. Requirements whose tests do not yet name them are listed in each status. | [README](README.md) |
+| PL-Q17 | Product fields only go to Ahaarly's review queue; nothing goes to Open Food Facts. | [27 Shared food catalog](27-shared-food-catalog.md) SC-07, SC-08 |
+| SC-Q2 | **Share new products with Ahaarly** is on by default, with a one-time note and the privacy policy. | [27 Shared food catalog](27-shared-food-catalog.md) SC-08 |
+| SC-Q1 | A product draft keeps the submitting account's ID until review, for the daily limit and blocking abuse only; review removes it. | [27 Shared food catalog](27-shared-food-catalog.md) SC-10 |
 
 ## Answered (2026-12-08)
 
@@ -93,7 +134,7 @@ start date drives the launch date.
 | MF-Q9 | Corrections to a saved food apply to future use. Past logs keep their saved values. | 13 |
 | CHAT-Q1 | A conversation can span days. New chat starts a fresh conversation, and logging for yesterday keeps the same conversation and uses yesterday's food date. | 14 |
 | CHAT-Q4 | The left chat menu provides search and access to all resumable conversations. Chats get a title based on the conversation and can be renamed. | 14 |
-| CHAT-Q5 | Food log is in the left menu, with a plate icon and a date picker in the log view. | 14 |
+| CHAT-Q5 | Food log is in the left menu, with a plate icon and a date picker in the log view. Superseded 2026-12-09: it opens from the chat header on the open chat's day. | 14, 26 |
 | CHAT-Q6 | Show a confirmation modal before deleting a food log entry or adding a food to My Foods from chat. Show progress while a request is in flight. | 14 |
 | CHAT-Q7 | Open today's default chat on the same day and offer a fresh chat on the next food day. Previous chats can be continued. Show creation dates in the chat list, with day numbers on the default daily chat icons. | 14 |
 | CHAT-Q8 | Use Android's on-device speech recognition when available. Offer the device's Android speech service as a fallback with a prompt explaining that it may process audio online. | 14 |

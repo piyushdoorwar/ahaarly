@@ -6,9 +6,11 @@ import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.Conversation
+import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.StoredFood
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,9 +18,26 @@ import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 
 class BackupCodecTest {
     @get:Rule val temporary = TemporaryFolder()
+
+    @Test fun `BK-23 counts logged entries the backup would remove from the local log`() {
+        val meal = FoodEntry("older", "2026-12-06", 1, 0, "lunch", "Invented wrap", null,
+            1.0, "piece", 190.0, 10.0, 25.0, 6.0, null, "{}", "high", null,
+            proposal_message_id = null, status = "synced", created_at = 1, updated_at = 1)
+        val drink = DrinkEntry("drink", meal.date, 1, 0, "Water", true, 250.0)
+        val backup = snapshot().copy(
+            entries = listOf(meal, meal.copy(id = "draft", status = "proposed")),
+            drinks = listOf(drink, drink.copy(id = "deleted", status = "pending_delete")),
+        )
+        assertEquals(0, backup.missingLogEntries(listOf(meal.id), listOf(drink.id)))
+        assertEquals(4, backup.missingLogEntries(
+            listOf(meal.id, "newer", "draft"), listOf(drink.id, "new-drink", "deleted"),
+        ))
+    }
 
     @Test fun `BK-02 round trips saved data and streams photos`() {
         val photo = temporary.newFile("avatar.jpg").apply { writeBytes(ByteArray(32_000) { it.toByte() }) }
@@ -37,6 +56,15 @@ class BackupCodecTest {
         }
     }
 
+    @Test fun `SC-16 backups retain captured source and URL`() {
+        val saved = MyFood(name = "Test pack", source = MyFoodSource.WEB_SEARCH,
+            sourceUrl = "https://brand.example/product", portion = 100.0, unit = "g")
+        val backup = snapshot().copy(foods = listOf(StoredFood("cited", Json.encodeToString(saved), 1)))
+        val restored = BackupCodec.read(encode(backup).inputStream(), temporary.newFolder())
+        val restoredFood = Json.decodeFromString<MyFood>(restored.foods.single().data)
+        assertEquals(saved, restoredFood)
+    }
+
     @Test fun `BK-03 writes only backed up settings and profile fields`() {
         val json = encode(snapshot()).decodeToString()
         listOf("api_key", "tink_keyset", "shared_health_kinds", "older_health_history", "health_records",
@@ -52,6 +80,19 @@ class BackupCodecTest {
             BackupCodec.read(json.byteInputStream(), temporary.newFolder())
         }
         assertEquals("This backup needs a newer version of Ahaarly.", error.message)
+    }
+
+    @Test fun `SK-58 backup preserves the edit snapshot and resolved card`() {
+        val sample = snapshot()
+        val original = FoodEntry("original", "2026-12-07", 1, 0, "lunch", "Invented wrap", null,
+            1.0, "piece", 190.0, 10.0, 25.0, 6.0, null, "{}", "high", null,
+            proposal_message_id = "message", status = "synced", created_at = 1, updated_at = 1)
+        val edit = original.copy(id = "pending-edit", status = "proposed", quantity = 2.0,
+            edit_snapshot = Json.encodeToString(original))
+        val backup = sample.copy(entries = listOf(original, edit), messages = sample.messages.map {
+            it.copy(role = "assistant", proposal_resolution = "superseded")
+        })
+        assertEquals(backup, BackupCodec.read(encode(backup).inputStream(), temporary.newFolder()))
     }
 
     @Test fun `DH-15 restores old backups with no drink records or target history`() {
@@ -111,4 +152,13 @@ class BackupCodecTest {
         settings = BackupPreferences(model = "chat-model", summaryModel = "summary-model", photoDays = 90),
         images = emptyMap(),
     )
+
+    @Test fun `BK-20 BK-21 a saved food missing a required value is kept and marked for review`() {
+        val old = StoredFood("old", """{"name":"Invented chikki","portion":1,"unit":"piece",
+            "nutrients":{"kcal":120,"carbs_g":15,"fat_g":6}}""", 3)
+        val restored = BackupCodec.read(encode(snapshot().copy(foods = listOf(old))).inputStream(), temporary.newFolder())
+        val food = Json.decodeFromString<MyFood>(restored.foods.single().data)
+        assertEquals("Invented chikki", food.name)
+        assertEquals(listOf("Protein"), food.issues())
+    }
 }

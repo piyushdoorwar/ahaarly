@@ -1,6 +1,6 @@
 # 03 Health Connect
 
-Status: Approved
+Status: Built (except a unit test for HC-20, whose selection is a Room query; it moves to a tested `core/` rule with the SK-02 work; HC-L1 is delivered by spec 17)
 
 ## Permissions
 
@@ -20,9 +20,10 @@ Status: Approved
 - HC-04 On launch the app checks `HealthConnectClient.getSdkStatus`; if unavailable it shows
   a plain message and disables sync (logging still works).
 - HC-18 When Health Connect is available, Settings > Health Connect has a **Manage in
-  Health Connect** row. It opens Health Connect's data and access screen for Ahaarly
+  Health Connect** row. It opens Health Connect's full-page data and access screen for Ahaarly
   (`HealthConnectClient.getHealthConnectManageDataIntent`), where I can review data and
-  revoke permissions. The row is shown whether or not permissions are granted.
+  revoke permissions. Changes take effect immediately, and Back returns to Ahaarly's
+  Health Connect page. The row is shown whether or not permissions are granted.
 
 ## Writing
 
@@ -78,7 +79,7 @@ Status: Approved
 - HC-20 Entries that are not in Health Connect (`confirmed`, `sync_failed`, `pending_delete`)
   on any day are counted app-wide. While the count is above zero, the Food log shows "N
   entries are not in Health Connect" with **Retry all**, which runs HC-08 for each affected
-  day, and lists each affected day as a button that opens it. *(test)*
+  day, and lists each affected day as a button that opens that day's chat (FL-12). *(test)*
 - HC-16 After every write, the app reads the written records back and checks the core
   values match; a mismatch marks the entry `sync_failed` with the reason. *(test: compare)*
 - HC-17 Reads only happen in the foreground (Health Connect rule) and only for the day on

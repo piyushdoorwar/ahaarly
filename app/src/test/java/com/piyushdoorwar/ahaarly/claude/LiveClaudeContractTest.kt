@@ -8,6 +8,7 @@ import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -118,5 +119,37 @@ class LiveClaudeContractTest {
         val drinks = ProposalParser.drinks(call.getValue("input").toString())
         assertEquals(1, drinks.size)
         assertEquals(330.0, requireNotNull(drinks.single().volume(bottleMl = null)), 0.5)
+    }
+
+    @Test fun `SK-32 Claude targets a confirmed entry and replaces an open estimate`() {
+        val key = live()
+        val route = routes.getValue("fast")
+        val meal = user("I ate 2 invented rotis for lunch, 240 kcal, 4 g protein, 36 g carbs, 6 g fat in total.")
+        val original = accepted("SK-32 original proposal") { service.reply(key, route, listOf(meal)) }
+        val call = original.blocks.map { it.jsonObject }.single {
+            it["name"]?.jsonPrimitive?.content == RequestPlan.PROPOSAL_TOOL
+        }
+        val assistant = JsonObjectMessage("""{"role":"assistant","content":${original.blocks}}""")
+        val cases = listOf(
+            "Actually it was 3" to """{"status":"confirmed","items":[{"entry_id":"invented-roti-id","name":"Invented rotis","quantity":2,"unit":"roti","meal_type":"lunch","kcal":240,"protein_g":4,"carbs_g":36,"fat_g":6}],"edit_hint":"${RequestPlan.EDIT_HINT}"}""",
+            "Make it half" to """{"status":"pending","items":[]}""",
+        )
+        for ((text, status) in cases) {
+            val message = JsonObjectMessage("""{"role":"user","content":[{"type":"tool_result","tool_use_id":${call.getValue("id")},"content":${JsonPrimitive(status)}},{"type":"text","text":${JsonPrimitive(text)}}]}""")
+            val corrected = accepted("SK-32 correction") { service.reply(key, route, listOf(meal, assistant, message)) }
+            val tool = corrected.blocks.map { it.jsonObject }.single { it["type"]?.jsonPrimitive?.content == "tool_use" }
+            assertEquals(RequestPlan.PROPOSAL_TOOL, tool["name"]?.jsonPrimitive?.content)
+            val input = tool.getValue("input").toString()
+            val item = ProposalParser.parse(input).single()
+            if (text.startsWith("Actually")) {
+                assertEquals("SK-32 edit: replaces_open_proposal=${ProposalParser.replacesOpenProposal(input)}, " +
+                    "quantity=${item.quantity} ${item.unit}", "invented-roti-id", item.replacesEntryId)
+                assertEquals(3.0, item.quantity, 1e-9)
+            } else {
+                assertTrue("SK-32 replace: replaces_entry_id=${item.replacesEntryId}, quantity=${item.quantity} ${item.unit}",
+                    ProposalParser.replacesOpenProposal(input))
+                assertEquals(1.0, item.quantity, 1e-9)
+            }
+        }
     }
 }

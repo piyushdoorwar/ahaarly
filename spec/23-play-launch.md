@@ -1,0 +1,196 @@
+# 23 Google Play launch
+
+Status: Draft. Filled in one decision at a time from the Play questions (PL-Q2..PL-Q16 in
+[open-questions.md](open-questions.md)). Approved once those are answered; that is the
+first step of milestone M8 ([00 Product](00-product.md)).
+
+Ahaarly ships on Google Play next to the signed APK on the site. This spec collects what
+Play needs: the Play build, review access, policy forms, the store listing, the closed
+test and production. Decisions that change app behaviour live in the spec for that area
+and are listed here.
+
+## Decided elsewhere
+
+| Question | Where it landed |
+|---|---|
+| PL-Q1 Public app, Play in scope | [00 Product](00-product.md): P-18, milestones M8 to M11, credits in M10b, open beta M10c |
+| PL-Q2 First run without an API key | [04 Settings](04-settings.md) ST-16..ST-20; [14 Logging without AI](14-chat-interaction.md#logging-without-ai) QE-01..QE-07 |
+| PL-Q12 Device coverage and testing | PL-24..PL-27 below |
+| PL-Q13 Drive backup encryption | [09 Backup](09-backup.md) BK-11: no app-level encryption, disclosed |
+| PL-Q14 When deferred items land | Account deletion and the Play build in M8; PB-L1 in M10c; PB-L2 after M11 ([00](00-product.md), [18](18-packaged-food-backend.md)) |
+| PL-Q16 Cost shown to users | [10 Usage log](10-usage-log.md) UL-06..UL-08 |
+| PL-Q4 Web link for account deletion | [19 Google sign-in](19-google-auth.md) GA-L4, GA-L5; the URL goes in Play Console's data deletion field |
+| PL-Q5 Terms, health disclaimer, minimum age 18 | [12 Site](12-site-and-updates.md) SU-02 terms page; [07 Confirmation](07-confirmation.md) CF-14; [19 Google sign-in](19-google-auth.md) GA-05; [04 Settings](04-settings.md) ST-16; Play content settings and target audience 18+ |
+| PL-Q6 In-app reporting of AI replies | [14 Reporting AI replies](14-chat-interaction.md#reporting-ai-replies-pl-q6) RP-01..RP-06 |
+| PL-Q7 Health Connect permissions | Eight kept: [11 Release](11-release-and-repo.md) RL-15; [15 Health context](15-lookup-tools-and-health-context.md) HX-01, HX-02, HX-04, HX-07 |
+| PL-Q11 Backend under load | [18 Backend](18-packaged-food-backend.md) PB-10..PB-12 |
+
+## Review access (PL-Q3)
+
+- PL-01 Play reviewers sign in with any verified Google account (GA-01); no special
+  reviewer account exists in Ahaarly. The Play Console **App access** notes say so.
+- PL-02 Reviewers get an Anthropic API key from a separate Anthropic workspace used only
+  for Play review, with a low monthly spend limit set in the Anthropic Console. The key
+  appears only in the Play Console App access notes: never in the repo, the app, CI,
+  logs or any spec. *(Hard rule, CL-15.)*
+- PL-03 The App access notes give the steps: sign in with Google, open Settings > AI setup
+  and paste the key, then type "2 rotis and dal" or photograph a meal and confirm the
+  review. They also mention quick entries ("250 ml water") that work without the key.
+- PL-04 After each review round the key is revoked and a new one created for the next
+  submission. The date of each rotation is logged in `decisions.md`, never the key.
+- PL-05 The review key covers the internal and closed-test reviews. From the open beta
+  (M10c), which ships with credits (M10b), starter credits (HA-06) replace it and
+  PL-02..PL-04 retire. There is no demo mode with canned AI replies. Why: reviewers should see what users
+  get, and a fake mode is extra code to maintain.
+
+## Google sign-in consent screen (PL-Q8)
+
+- PL-06 Brand verification of the OAuth consent screen in Google Cloud project
+  `362336860135` is complete before the closed test (M10): app name **Ahaarly**, the app
+  logo, a support email, `piyushdoorwar.com` verified in Google Search Console (DNS
+  record in Cloudflare), and the privacy policy (`/privacy/`) and terms (`/terms/`) links
+  on that domain.
+- PL-07 The only Google API scope beyond sign-in is `drive.appdata` (BK-10), which Google
+  lists as non-sensitive, so full OAuth app verification is not needed. Ahaarly never
+  requests wider Drive or other Google scopes; adding one is a spec change first.
+- PL-08 Before each Play submission, re-check the scope categories shown in the Cloud
+  Console and record the date and result in `decisions.md`.
+
+## Build, signing and upload (PL-Q9)
+
+- PL-09 The `play` flavor (UP-09) is the Play build. Its signing follows RL-14: the
+  existing release key is Play's app signing key, and a separate upload key signs the
+  AAB. Enrolling the existing key happens once, when the app is created in Play Console.
+- PL-10 On each release tag, the release workflow uploads the signed `play` AAB to Play's
+  **internal testing** track through the Google Play Developer API, using a Play Console
+  service account with release rights for Ahaarly only. Its key is a GitHub secret in the
+  `production` environment, never in the repo or logs. Release notes come from the same
+  text as the site release (SU-05). Check the current API and any upload action's
+  release page before choosing; pin it in the workflow.
+- PL-11 Promotion from internal to closed testing and to production is a manual step in
+  Play Console. CI never promotes. The site release and the internal upload use the same
+  tag, so both stores show the same version.
+
+## Store listing and Play Console forms (PL-Q10)
+
+Draft for review. Nothing here goes into Play Console until the operator approves it.
+Re-read each Play Console form when filling it in; the questions change.
+
+### Listing
+
+- PL-12 **App name:** Ahaarly. **Category:** Health & Fitness. **Contact:** a support
+  email and `https://ahaarly.piyushdoorwar.com`. **Privacy policy:** `/privacy/`. No ads.
+- PL-13 **Short description** (80 characters at most; this draft is 76):
+
+  > Log Indian meals by chat or photo and save every nutrient to Health Connect.
+
+- PL-14 **Full description** (draft; no emojis, no ranking or "best" claims, which Play
+  does not allow):
+
+  > Ahaarly is a food log you talk to. Type "2 rotis, dal and a bowl of rice" or take a
+  > photo of your thali, and Ahaarly estimates calories, protein, carbs, fat and the
+  > other nutrients Health Connect accepts. You check every figure before anything is
+  > saved, then Ahaarly writes it to Health Connect, where other health apps can read it.
+  >
+  > What you can do:
+  > - Log meals and drinks by typing, speaking or taking a photo.
+  > - Scan a packaged food's barcode, or photograph its label to read the nutrition
+  >   table.
+  > - Save foods you eat often and log them again in one tap.
+  > - See today's and this week's totals against your own targets.
+  > - Log water and other drinks, and track your daily fluids.
+  > - Simple entries such as "250 ml water" or "lunch 600 kcal" work without AI.
+  > - Back up to your own Google Drive.
+  >
+  > AI estimates use Claude, by Anthropic. Buy credits in the app, or use your own
+  > Anthropic API key. New accounts get free starter credits.
+  >
+  > Your meals, chats and photos stay on your phone. Ahaarly's server keeps only your
+  > account and basic profile.
+  >
+  > Nutrition figures are estimates, not medical advice. Ahaarly is for adults (18+).
+
+- PL-15 **Graphics:** the app icon (512 x 512), a feature graphic (1024 x 500), and six
+  phone screenshots: a day's chat with a meal estimate, the review table before Health
+  Connect, a barcode result, the dashboard, My Foods, and the drink sheet. All from the
+  local UI preview (`ui-preview/`) with invented foods and numbers (RL-11); never from a
+  real device log.
+
+### Data safety answers
+
+- PL-16 Draft answers, from RL-16 and the specs named. "Collected" means sent off the
+  phone; data only processed on the phone is not declared. All transfers use HTTPS. Users
+  can request deletion in the app and on the web (GA-L1..GA-L5).
+
+  | Data type (Play) | Collected | Shared | Why | Optional | Source |
+  |---|---|---|---|---|---|
+  | Name, email address, user IDs | Yes | No | Account management | No (sign-in required) | GA-02 |
+  | Health info, fitness info (nutrition, weight, height, steps, active calories) | Yes | No | App functionality: sent to Claude only in a lookup the user's question triggers | Yes | HX-02, LT-01 |
+  | Photos | Yes | No | App functionality: meal photos, and label photos Claude asks for | Yes | DC-10, LR-08 |
+  | Other in-app messages (chat text) | Yes | No | App functionality: sent to Claude to estimate food | No | 06 |
+  | Other user-generated content (product data, AI reply reports) | Yes | No | App functionality, fraud prevention | Yes | SC-07, RP-03 |
+  | Purchase history | Yes | No | App functionality: credit balance | Yes | HA-03 |
+  | Crash logs, diagnostics, other app performance data | Yes | No | Analytics | Yes (Diagnostics and usage switch) | OB-05, OB-06 |
+  | App interactions | Yes | No | Analytics | Yes | OB-06 |
+  | Device or other IDs (random install ID) | Yes | No | Analytics | Yes | OB-05 |
+
+  Open points to settle while filling in the form:
+  - Anthropic processes chat text, photos and health lookups. With credits it acts as
+    Ahaarly's service provider; with the user's own key the user chose it. Confirm
+    against Play's definitions that both count as "collected, not shared", and whether
+    the proxy's traffic qualifies as "processed ephemerally" (HA-02 stores nothing).
+  - Audio: dictation uses Android speech recognition; confirm whether the optional online
+    fallback (RL-16) must be declared.
+  - Barcodes sent for catalog lookup are not linked to the user (RL-16); confirm they
+    need no entry.
+
+### Content rating and audience
+
+- PL-17 **Content rating (IARC questionnaire):** no violence, sexual content, profanity,
+  drugs, alcohol or tobacco references beyond food logging, no gambling, no location
+  sharing, no user-to-user communication. Answer yes to digital purchases (credits).
+  Answer honestly any question about AI-generated content or a chatbot: Ahaarly has one,
+  with in-app reporting (RP-01). Expected result: a general-audience rating with in-app
+  purchases noted.
+- PL-18 **Target audience and content:** 18 and over only (PL-Q5), so the Families
+  policy does not apply. Not designed for children. No ads; not a news, government or
+  financial app.
+- PL-19 **Health declarations:** the Health Connect permissions declaration (HX-04,
+  PL-Q7) and Play's health apps declaration, stating that Ahaarly is a nutrition log, not
+  a medical device, and gives no diagnosis or treatment.
+
+## Open beta (M10c)
+
+- PL-20 After the closed test, Ahaarly goes to Play's **open testing** track before
+  production: anyone in India can join from the store listing, Play marks it as early
+  access, and feedback reaches the developer privately instead of as public ratings.
+  Check when setting it up whether the closed-test requirement for new personal accounts
+  must be met first, and the smallest tester cap Play allows.
+- PL-21 Availability is India only, in both open testing and production, until another
+  market is chosen (spec 00).
+- PL-22 Open testing has a maximum number of testers, set at or above the server's
+  account cap (GA-09), so the server cap is what actually limits sign-ups and the waitlist
+  (GA-10) handles the rest. Raising either is a manual operator decision.
+- PL-23 Promotion to production (M11) happens when the load test (PB-11), alerts, review
+  time for catalog drafts and reports, and the starter-credit budget all show room for
+  more users. The account cap stays in place after production.
+
+## Device coverage and testing (PL-Q12)
+
+- PL-24 Every upload to a Play test track gets Play's **pre-launch report**. It is read
+  before each promotion (internal to closed, closed to open, open to production); crashes,
+  ANRs and serious accessibility findings block the promotion until fixed or explained in
+  `decisions.md`.
+- PL-25 Closed-test testers are recruited to cover phones common in India: at least one
+  each of Samsung, Xiaomi or Redmi, Realme or Oppo, and a Pixel, plus one phone with
+  4 GB of memory or less and one on the oldest Android version the app supports. The
+  tester list stays outside the repo.
+- PL-26 CI runs a small set of UI smoke tests on an Android emulator for each pull to
+  `main`, with invented data and fakes for Google sign-in, Health Connect and Claude:
+  sign-in screen to chat; "250 ml water" to the review card to saved (QE-01); adding a
+  food in My Foods; a backup export. Keep the set small and stable; it guards the main
+  paths, not every screen. Check the current emulator and test library releases when
+  adding them; pin in `gradle/libs.versions.toml`. *(test)*
+- PL-27 Before each promotion, run the release checks in each spec on the developer's
+  phone, and before production review the open beta's crash-free rate and ANRs (spec 21,
+  OB-L7).

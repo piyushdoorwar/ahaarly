@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved
+Status: Approved (Built except RL-14 Play app signing, PL-Q9)
 
 ## Identity
 
@@ -54,14 +54,22 @@ Status: Approved
 
 ## Google Play readiness (later, but not blocked now)
 
-- RL-14 The release keystore is created so it can later serve as the Play upload key (Play
-  App Signing). The release workflow also builds an `.aab` alongside the APK.
+- RL-14 The existing release keystore becomes Play's **app signing key**: it is uploaded to
+  Play App Signing when the app is created in Play Console, so site APKs and Play installs
+  carry the same signature and a site install can be updated in place by the Play build
+  (PL-Q9). A separate **upload key** signs the `.aab` that CI sends to Play; Play re-signs
+  it with the app signing key. Both keystores and their passwords live only in CI secrets
+  and offline backups, never in the repo. The release workflow builds the site APK and the
+  `play` AAB from the same tag.
 - RL-15 Permissions: `INTERNET`, `WRITE_NUTRITION`, `READ_NUTRITION`, `RECORD_AUDIO`
   on demand for [dictation](14-chat-interaction.md#mic-dictation), `CAMERA` on demand
   for the in-app camera and barcode scanner (DC-10, BC-02), and in
   the site build only `REQUEST_INSTALL_PACKAGES` for self-update (UP-05, UP-09). No storage
   permissions (Photo Picker and SAF are used), no query-all-packages. Dashboard steps,
   external nutrition and hydration reads and hydration writes follow DH-07 and DH-16.
+  Health Connect permissions are exactly eight (PL-Q7): write and read nutrition, write
+  and read hydration, read steps, read active calories burned, read weight, read height.
+  Body fat, exercise and health data history are not declared. *(test: manifest check)*
 - RL-16 The in-app privacy page (HC-02) describes the data shared: text and photos I send
   go to Anthropic's API with my own key. Dictation uses Android speech recognition. The
   camera is used while its capture or scanner sheet is open. Scanner frames stay on

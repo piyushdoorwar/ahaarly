@@ -1,6 +1,6 @@
 # 21 First-party observability and telemetry
 
-Status: Approved
+Status: Built
 
 Ahaarly sends first-party operational metrics, basic app feature usage, non-fatal error
 codes, and crash stack traces to a Cloudflare Worker on the shared domain. The Worker
@@ -38,19 +38,20 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
   - `ahaarly_backend`:
     - `index1`: event kind (`heartbeat` or `server_error`).
     - `blob1`: environment (`production`), `blob2`: backend version/tag, `blob3`: route
-      template or subsystem (`system`, `/api/v1/products/{barcode}`, `/api/v1/auth/google`,
-      `/api/v1/me`, `postgres`, `openfoodfacts`), `blob4`: status or outcome group,
-      `blob5`: exception type or error code (empty on normal heartbeats).
-    - `double1`..`double19` (on `heartbeat`): `double1` process CPU %, `double2` VM memory
+      template or subsystem (`system`, `/api/v1/catalog/products/{barcode}`, `/api/v1/auth/google`,
+      `/api/v1/me`, `postgres`), `blob4`: status or outcome group,
+      `blob5`: exception type, error code, or `catalog_v2` for shared-catalog heartbeats.
+    - `double1`..`double20` (on `heartbeat`): `double1` process CPU %, `double2` VM memory
       used %, `double3` `.NET` working set MB, `double4` `.NET` managed GC heap MB,
       `double5` `.NET` Gen 2 GC delta, `double6` `.NET` thread count, `double7` `.NET`
       thread-pool pending work items, `double8` VM disk used %, `double9` PostgreSQL
       readiness (`1` or `0`), `double10` PostgreSQL ping latency ms, `double11` PostgreSQL
       active connections, `double12` PostgreSQL database size MB, `double13` interval HTTP
       request count, `double14` interval HTTP `5xx` count, `double15` interval HTTP `429`
-      count, `double16` interval HTTP p95 latency ms, `double17` interval catalog cache
-      hits, `double18` interval Open Food Facts upstream fetches, `double19` interval
-      upstream failures / stale fallbacks.
+      count and `double16` interval HTTP p95 latency ms. On `catalog_v2` heartbeats,
+      `double17` is Ahaarly catalog hits, `double18` misses, `double19` unavailable
+      lookups, and `double20` My Foods matches. Grafana uses this marker for the barcode
+      panel so earlier heartbeat rows retain their original meaning.
   - `ahaarly_android`:
     - `index1`: anonymous `installId` (UUIDv4, unlinked from Google/Ahaarly user accounts).
     - `blob1`: category (`lifecycle`, `feature`, `health_connect`, `error`, `crash`),
@@ -185,7 +186,7 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
   - `ahaarly-backend.json`: VM CPU, RAM, and disk usage; `.NET` working set, managed GC
     heap, Gen 2 GC rate, active threads, and thread-pool queue depth; PostgreSQL readiness,
     ping latency, active connections, and database size; API request volume, `429`/`5xx`
-    rates, p95 latency, and catalog cache hit ratio vs Open Food Facts fetches/errors.
+    rates, p95 latency, and barcode results by My Foods, Ahaarly catalog, miss, or unavailable.
   - `ahaarly-android.json`: distinct active installs over the last 24 hours and 30 days,
     the share of active installs without an uncaught crash in the dashboard time range
     (no rate when there are zero active installs), crash and non-fatal error breakdowns by app version,
@@ -236,7 +237,7 @@ Android telemetry, and an update to the privacy text (OB-09) before it ships.
   install's first open (`0`, `1`, `2-6`, `7-13`, `14-29`, `30+`), computed on the device.
   Grafana shows day-1, day-7, and day-30 return rates by install week.
 - OB-L5 **Barcode misses and sources.** The server counts lookups per barcode and outcome
-  (hit by source, miss, upstream error) in an aggregate table with no user reference, and
+  (My Foods, Ahaarly catalog, miss, unavailable) in aggregate counters with no user reference, and
   the heartbeat reports totals. An operator view lists the most-requested missing barcodes
   to guide catalog sourcing (spec 18, catalog sourcing).
 - OB-L6 **Alerts.** Grafana alert rules, delivered to the operator's email: crash-free
@@ -254,3 +255,75 @@ Android telemetry, and an update to the privacy text (OB-09) before it ships.
   while Claude calls go from the phone. When spec 24 routes Claude through the API, add
   .NET OpenTelemetry tracing for app-to-API-to-Claude requests (timings, token counts,
   status, no content) exported to Grafana Cloud.
+- OB-L10 **Business totals from the server.** The daily heartbeat (OB-L1) also sends
+  totals computed in PostgreSQL: the account cap, admitted accounts and waitlist length
+  (GA-09..GA-11); starter credits granted and the day's starter budget used (HA-06);
+  credit packs bought (count and gross amount per pack), credits debited, and the total
+  outstanding balance (spec 24); AI proxy requests and Anthropic cost (HA-02); catalog
+  drafts submitted, pending and approved, and approved products (SC-07..SC-15); reports
+  submitted and pending (RP-05); deletion requests pending (GA-L2). Counts and sums only,
+  never a per-account row. Lands with the features it counts; required before the open
+  beta (M10c). *(test: the heartbeat payload holds only the listed totals)*
+- OB-L11 **One overview dashboard.** Commit `telemetry/grafana/ahaarly-overview.json`, the
+  operator's single place to watch Ahaarly, top to bottom: business (accounts, waitlist,
+  active users, credits bought and used, revenue against Anthropic cost), work waiting
+  (drafts, reports, deletion requests), app health (crash-free rate, ANRs, error rates),
+  AI (cost per message, tier split, escalations, OB-L2), backend and VM (latency, 5xx,
+  memory, open proxy streams), and Cloudflare (requests, WAF blocks, tunnel status).
+  Each panel links to the detailed dashboard (`ahaarly-backend.json`,
+  `ahaarly-android.json`). Alerts (OB-L6, PB-12) are defined on the same data. `/admin`
+  stays the place to act (approve drafts, review reports, raise the cap); Grafana is the
+  place to watch.
+- OB-L12 A Claude artifact that summarises the overview dashboard through the Grafana
+  connector may follow later as a lighter daily view. It reads Grafana only; it never
+  becomes a second source of truth or holds alerts.
+
+## Later: audience (countries, devices, sources)
+
+Status: Approved 2026-12-10, not built. Where people come from and what they use, from data
+Cloudflare already has or derives at the edge. Same rules as the section above: counts only,
+no IP addresses stored, no account identifiers in Android telemetry, and the privacy text
+(OB-09) updated before any new field ships.
+
+What exists today: the site's Cloudflare Web Analytics beacon (SU-04) already records page
+views by country, browser, operating system, device type, referrer and page. Cloudflare also
+counts every request to the zone by country. None of it is in Grafana yet. Android telemetry
+has the Android version and app version but no country or device model.
+
+- OB-L13 **Site visitors in Grafana, with no new collection.** Grafana reads the Web
+  Analytics and zone traffic data from Cloudflare's GraphQL Analytics API through a Grafana
+  data source that can query it (for example the Infinity plugin; check what Grafana Cloud
+  offers and Cloudflare's dataset names and plan limits when building). Use a separate
+  read-only Cloudflare token scoped to account and zone analytics read, stored only in
+  Grafana Cloud. Panels: page views and visits over time; a world map and a table by country;
+  browser, operating system and device type (desktop, mobile, tablet); top referrers; top
+  pages. Nothing new is collected, so SU-04 and the privacy policy already cover it.
+- OB-L14 **Country on app telemetry, set by the Worker.** The telemetry Worker adds the
+  two-letter country code Cloudflare derives for each request (`request.cf.country`) to every
+  Android event it writes, as a new fixed column (`blob10`). The app never sends a country
+  and the Worker ignores any it sends. The Worker never stores the IP address, city, region
+  or coordinates; an unknown country is stored as empty. *(test: the Worker writes the
+  edge country and drops a client-supplied one)*
+- OB-L15 **Device on app open.** The `app_open` event adds the device manufacturer and model
+  (`Build.MANUFACTURER`, `Build.MODEL`, each trimmed to 40 printable characters), the app's
+  language (the two-letter language of the current locale, not the region), and a form
+  factor (`phone` or `tablet`, from the smallest screen width) as new fixed columns
+  (`blob11`..`blob14`). Only `app_open` carries them. The scrubber (OB-07) still applies to
+  every field. *(test)*
+- OB-L16 **Downloads by country and version.** The backend counts responses to
+  `/downloads/*.apk` per interval by app version and by the country Cloudflare passes to
+  the origin (`CF-IPCountry`), and the heartbeat reports the totals. No per-download row,
+  IP address or user agent is kept. *(test: the heartbeat payload holds only counts by
+  version and country)*
+- OB-L17 **Audience dashboard.** Commit `telemetry/grafana/ahaarly-audience.json`: site
+  visitors by country, browser, OS, device type, referrer and page (OB-L13); APK downloads
+  by country and version (OB-L16); active installs by country, Android version, app
+  version, device manufacturer and model, language and form factor (OB-L14, OB-L15); and a
+  rough funnel by country of visits, then downloads, then active installs, then signed-in
+  accounts (OB-L1 totals only, never joined per person). The overview dashboard (OB-L11)
+  links to it. Countries with fewer than 5 active installs in the range are grouped as
+  "Other" on install panels so a single person cannot be picked out.
+- Privacy text for OB-L14 and OB-L15 (OB-09): add "the country Cloudflare derives from the
+  connection (the IP address itself is not stored), the device maker and model, the app's
+  language and whether it is a phone or tablet" to the list of what Diagnostics and usage
+  collects. Turning Diagnostics and usage off stops these too.

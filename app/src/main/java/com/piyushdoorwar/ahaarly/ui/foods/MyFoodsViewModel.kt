@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import com.piyushdoorwar.ahaarly.data.prefs.SavedFoodTurn
 import com.piyushdoorwar.ahaarly.data.prefs.SavedFoodSession
 import com.piyushdoorwar.ahaarly.data.prefs.FoodSessionStore
@@ -11,19 +12,44 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
+import com.piyushdoorwar.ahaarly.core.barcode.LabelBarcodeMatch
+import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
+import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker
+import com.piyushdoorwar.ahaarly.data.catalog.labelPhotoBarcodes
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.claude.claudeError
 import com.piyushdoorwar.ahaarly.claude.claudeFailure
+import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
+import com.piyushdoorwar.ahaarly.core.telemetry.ClaudeErrorReason
 import com.piyushdoorwar.ahaarly.core.chat.ChatPayload
+import com.piyushdoorwar.ahaarly.core.chat.ChoiceOption
+import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
+import com.piyushdoorwar.ahaarly.core.model.LoggedFoodSeed
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
+import com.piyushdoorwar.ahaarly.core.model.claudeAmount
+import com.piyushdoorwar.ahaarly.core.model.folded
+import com.piyushdoorwar.ahaarly.core.model.mentionsNutritionLabel
+import com.piyushdoorwar.ahaarly.core.model.permitsLabelValues
+import com.piyushdoorwar.ahaarly.data.db.ChatMessage
+import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
-import com.piyushdoorwar.ahaarly.data.db.UsageRow
-import com.piyushdoorwar.ahaarly.data.db.isTool
+import com.piyushdoorwar.ahaarly.data.db.asMyFood
+import com.piyushdoorwar.ahaarly.data.db.imagePaths
+import com.piyushdoorwar.ahaarly.data.db.isLogged
+import com.piyushdoorwar.ahaarly.data.db.isSentByMe
+import com.piyushdoorwar.ahaarly.data.db.editOriginal
+import com.piyushdoorwar.ahaarly.data.db.matchesEditTarget
+import com.piyushdoorwar.ahaarly.data.db.recordUsage
 import com.piyushdoorwar.ahaarly.ui.day.ChatAction
 import com.piyushdoorwar.ahaarly.ui.day.ChatDraft
 import com.piyushdoorwar.ahaarly.ui.day.DraftActions
@@ -53,19 +79,34 @@ data class FoodTurn(
     val photos: List<File> = emptyList(),
     /** SK-07: a rejected draft and its error result; replayed to Claude, not shown. */
     val hidden: Boolean = false,
+    val id: String = RecordIds.new(),
+    val unanswered: Boolean = false,
+    val replyFailure: String? = null,
+    /** CL-12: diagnosable detail, in memory only (not in [SavedFoodTurn]). */
+    val failureDetail: String? = null,
 )
 
 data class FoodSession(
-    val id: String = UUID.randomUUID().toString(),
+    val id: String = RecordIds.new(),
     val foodId: String? = null,
     val draft: ChatDraft = ChatDraft(),
     val turns: List<FoodTurn> = emptyList(),
     val food: MyFood = MyFood(),
     val hasProposal: Boolean = false,
     val labelPhotoRequested: Boolean = false,
-    val awaiting: Boolean = false,
     val action: ChatAction = ChatAction(),
+    val loggedSeed: LoggedFoodSeed? = null,
+    val rejectedScaledDraft: MyFood? = null,
+    val catalogBarcode: String? = null,
+    val catalogLabelPhoto: String? = null,
+    val catalogLabelReady: Boolean = false,
+    val seeding: Boolean = false,
 )
+
+internal sealed interface CatalogDraftReview {
+    data class Ready(val draft: CatalogDraftSubmission, val firstShare: Boolean) : CatalogDraftReview
+    data class Blocked(val message: String, val retake: Boolean = true) : CatalogDraftReview
+}
 
 private const val SESSION_PHOTOS = 6
 
@@ -77,11 +118,27 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val _session = MutableStateFlow(FoodSession())
     val session = _session.asStateFlow()
     private var job: Job? = null
+    private var preparingEntry = false
     private val sessionStore = FoodSessionStore(app.filesDir)
     private val sessionWrites = Dispatchers.IO.limitedParallelism(1)
     private val _pending = MutableStateFlow<SavedFoodSession?>(null)
     /** MF-Q11: an unfinished session from an earlier visit, offered as Resume or Discard. */
     val pending = _pending.asStateFlow()
+    private val _canSeed = MutableStateFlow(false)
+    val canSeed = _canSeed.asStateFlow()
+
+    fun refreshSeederAccess() {
+        viewModelScope.launch {
+            _canSeed.value = try {
+                container.sessions.useSaved()?.let { container.authClient.canSeedCatalog(it) } == true
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
 
     init {
         viewModelScope.launch(sessionWrites) {
@@ -94,11 +151,18 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         job?.cancel()
         val photos = container.photos
         _session.value = FoodSession(
-            id = saved.id, foodId = saved.foodId, food = saved.food, hasProposal = saved.hasProposal,
+            id = saved.id, foodId = saved.foodId,
+            food = if (saved.catalogLabelReady && saved.food.source == MyFoodSource.UNKNOWN)
+                saved.food.copy(source = MyFoodSource.LABEL_PHOTO) else saved.food,
+            hasProposal = saved.hasProposal,
+            loggedSeed = saved.loggedSeed, rejectedScaledDraft = saved.rejectedScaledDraft,
+            catalogBarcode = saved.catalogBarcode, catalogLabelPhoto = saved.catalogLabelPhoto,
+            catalogLabelReady = saved.catalogLabelReady, seeding = saved.seeding,
             draft = ChatDraft(saved.draftText, saved.draftPhotos.map(photos::draftPhoto).filter(File::isFile)),
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
-                    turn.photos.map(photos::draftPhoto).filter(File::isFile), turn.hidden)
+                    turn.photos.map(photos::draftPhoto).filter(File::isFile), turn.hidden,
+                    turn.id ?: RecordIds.new(), turn.unanswered, turn.replyFailure)
             },
         )
         _pending.value = null
@@ -115,8 +179,14 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val saved = SavedFoodSession(
             id = session.id, foodId = session.foodId, draftText = session.draft.text,
             draftPhotos = session.draft.photos.map(File::getName),
-            turns = session.turns.map { SavedFoodTurn(it.sentAt, it.user, it.text, it.blocks.toString(), it.photos.map(File::getName), it.hidden) },
+            turns = session.turns.map {
+                SavedFoodTurn(it.sentAt, it.user, it.text, it.blocks.toString(), it.photos.map(File::getName), it.hidden,
+                    it.id, it.unanswered, it.replyFailure)
+            },
             food = session.food, hasProposal = session.hasProposal,
+            loggedSeed = session.loggedSeed, rejectedScaledDraft = session.rejectedScaledDraft,
+            catalogBarcode = session.catalogBarcode, catalogLabelPhoto = session.catalogLabelPhoto,
+            catalogLabelReady = session.catalogLabelReady, seeding = session.seeding,
         )
         viewModelScope.launch(sessionWrites) {
             try {
@@ -127,15 +197,132 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun start(food: FoodReference? = null, seed: MyFood? = null, labelPhoto: Boolean = false) {
+    fun start(food: FoodReference? = null, seed: MyFood? = null, labelPhoto: Boolean = false, seeding: Boolean = false) {
         end()
         _session.value = FoodSession(
             foodId = food?.id, food = seed ?: food?.food ?: MyFood(),
-            hasProposal = food != null || seed != null, labelPhotoRequested = labelPhoto,
+            hasProposal = food != null || seed?.name != null, labelPhotoRequested = labelPhoto,
+            catalogBarcode = seed?.barcode?.takeIf { labelPhoto }, seeding = seeding,
         )
     }
 
+    internal fun startFromEntry(entryId: String, actionId: String?, onReady: () -> Unit, onError: () -> Unit) {
+        if (preparingEntry) return
+        preparingEntry = true
+        viewModelScope.launch {
+            var staged = emptyList<File>()
+            try {
+                val entry = dao.entry(entryId)?.takeIf { it.isLogged() || it.status == "proposed" } ?: return@launch onError()
+                if (entry.status == "proposed" && (entry.proposal_message_id?.let { dao.message(it)?.proposal_resolution } != null ||
+                    entry.editOriginal()?.let { !it.matchesEditTarget(dao.entry(it.id)) } == true)) return@launch onError()
+                val source = sourceTurns(entry)
+                staged = container.photos.stageRetained(source.flatMap(ChatMessage::imagePaths).distinct().takeLast(SESSION_PHOTOS))
+                val volume = container.database.drinkDao().linked(entry.id)?.takeUnless { it.status == "pending_delete" }?.volumeMl
+                val seed = entry.loggedFoodSeed(source.mapNotNull(ChatMessage::text), actionId, volume)
+                val turn = FoodTurn(System.currentTimeMillis(), true, "", JsonArray(listOf(RequestPlan.text(seed.prompt()))),
+                    staged, hidden = true, unanswered = true)
+                val session = FoodSession(turns = listOf(turn), loggedSeed = seed)
+                val saved = withContext(sessionWrites) { sessionStore.load() }
+                if (saved != null || _session.value.turns.isNotEmpty()) return@launch onError()
+                _session.value = session
+                persist(session)
+                staged = emptyList()
+                onReady()
+                sendTurn(turn.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                onError()
+            } finally {
+                staged.forEach(File::delete)
+                preparingEntry = false
+            }
+        }
+    }
+
+    private suspend fun sourceTurns(entry: FoodEntry): List<ChatMessage> {
+        val proposal = entry.proposal_message_id?.let { dao.message(it) } ?: return emptyList()
+        val earlier = dao.messages(proposal.chat_id).takeWhile { it.id != proposal.id }.filter(ChatMessage::isSentByMe)
+        val name = folded(entry.name)
+        return earlier.takeLast(12).filter { it == earlier.lastOrNull() ||
+            (name.isNotBlank() && " $name " in " ${folded(it.text.orEmpty())} ") }.takeLast(6)
+    }
+
     fun clearLabelPhotoRequest() = update { it.copy(labelPhotoRequested = false) }
+
+    fun retakeLabelPhoto() = update {
+        it.copy(labelPhotoRequested = true, catalogLabelPhoto = null, catalogLabelReady = false)
+    }
+
+    internal fun reviewCatalogSubmission(food: MyFood, onReady: (CatalogDraftReview?) -> Unit) {
+        val snapshot = _session.value
+        viewModelScope.launch {
+            val barcode = snapshot.catalogBarcode
+            val photo = snapshot.catalogLabelPhoto?.takeIf { snapshot.catalogLabelReady }
+                ?.let(container.photos::draftPhoto)
+            val version = container.versionName
+            if (barcode == null || photo == null || version == null) {
+                onReady(if (snapshot.seeding) CatalogDraftReview.Blocked("Photograph the back of the pack before submitting.") else null)
+                return@launch
+            }
+            val review = try {
+                val seen = labelPhotoBarcodes(getApplication(), photo)
+                val match = LabelBarcodeMatch.check(barcode, seen)
+                val settings = container.settings.values.first()
+                when {
+                    match == LabelBarcodeMatch.MISMATCH -> CatalogDraftReview.Blocked(
+                        "The label photo shows a different barcode. Retake the photo or scan the pack again before sharing.",
+                    )
+                    !settings.shareCatalogProducts || settings.account == null -> {
+                        if (snapshot.seeding) CatalogDraftReview.Blocked(
+                            "Sign in and turn on Share new products with Ahaarly in Settings to submit.", retake = false,
+                        ) else null
+                    }
+                    else -> CatalogDraftSubmission.fromLabel(food, barcode, match, version)?.let {
+                        CatalogDraftReview.Ready(it, firstShare = !settings.catalogSharingNoticeSeen)
+                    } ?: CatalogDraftReview.Blocked(
+                        "Check the label values and enter a weight or volume to share this product.", retake = false,
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                CatalogDraftReview.Blocked("The barcode in the label photo couldn't be checked. Retake the photo to share it.")
+            }
+            if (_session.value.id == snapshot.id) onReady(review)
+        }
+    }
+
+    internal fun submitSeed(draft: CatalogDraftSubmission, onComplete: (Boolean) -> Unit, onFailure: () -> Unit) {
+        work {
+            try {
+                val settings = container.settings.values.first()
+                val token = container.sessions.useSaved()
+                if (!settings.shareCatalogProducts || token == null) {
+                    showError("Sign in and enable product sharing before submitting.")
+                    onFailure()
+                    return@work
+                }
+                container.authClient.submitCatalogDraft(Json.encodeToString(draft), token, seeding = true)
+                if (!settings.catalogSharingNoticeSeen) container.settings.markCatalogSharingNoticeSeen()
+                onComplete(false)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: BackendAuthClient.AuthHttpException) {
+                if (error.statusCode == 409 && error.errorCode == "catalog_product_exists") {
+                    onComplete(true)
+                } else {
+                    showError(if (error.errorCode == "catalog_seeding_forbidden") "This account no longer has seeding access."
+                        else if (error.statusCode == 400) "Check the product details and try submitting again."
+                        else "Couldn't submit the draft. Your review is still available to retry.")
+                    onFailure()
+                }
+            } catch (_: Exception) {
+                showError("Couldn't submit the draft. Your review is still available to retry.")
+                onFailure()
+            }
+        }
+    }
 
     fun end() {
         job?.cancel()
@@ -148,23 +335,49 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     // MF-Q11: leaving the screen or the app keeps the session; only Save or Discard ends it.
     override fun onCleared() { job?.cancel() }
 
-    fun store(food: MyFood, id: String?, onSaved: () -> Unit, onError: () -> Unit) {
+    internal fun store(
+        food: MyFood, id: String?, onSaved: () -> Unit, onError: () -> Unit, sourceAction: String? = null,
+        catalogDraft: CatalogDraftSubmission? = null,
+    ) {
         val hadAiTurns = _session.value.turns.isNotEmpty()
         viewModelScope.launch {
             try {
-                repository.save(food, id)
+                container.database.withTransaction {
+                    if (sourceAction != null) {
+                        val state = dao.action(sourceAction)?.state
+                        check(state in setOf("ready", "offered"))
+                        check(dao.transitionAction(sourceAction, requireNotNull(state), "confirmed") == 1)
+                    }
+                    repository.save(food, id)
+                }
                 val mode = when {
                     hadAiTurns -> "ai_chat"
                     !food.barcode.isNullOrBlank() -> "barcode"
                     else -> "manual_edit"
                 }
                 container.telemetry.recordFeature("my_food_saved", "my_foods", detail = mode)
+                if (catalogDraft != null) queueCatalogDraft(catalogDraft)
                 onSaved()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 onError()
             }
+        }
+    }
+
+    private suspend fun queueCatalogDraft(draft: CatalogDraftSubmission) {
+        try {
+            val settings = container.settings.values.first()
+            val owner = settings.account?.id
+            if (settings.shareCatalogProducts && owner != null) {
+                CatalogDraftWorker.enqueue(getApplication(), owner, draft)
+                if (!settings.catalogSharingNoticeSeen) container.settings.markCatalogSharingNoticeSeen()
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(getApplication(), "Food saved. Sharing couldn't be queued.", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -229,38 +442,87 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    override fun send(retry: Boolean) {
+    override fun send() = sendTurn(null)
+
+    fun retryReply(id: String) = sendTurn(id)
+
+    fun answerChoice(toolId: String, values: List<String>) {
+        val last = _session.value.turns.lastOrNull()?.takeUnless { it.user || it.hidden } ?: return
+        val asked = ChoiceQuestion.fromBlocks(last.blocks)?.takeIf { it.toolId == toolId } ?: return
+        val picked = asked.question.options.filter { it.value in values }
+        if (picked.isEmpty() || picked.size != values.size || (!asked.question.multi && picked.size != 1)) return
+        sendTurn(id = null, picked = picked)
+    }
+
+    fun discardReply(id: String) {
+        val state = _session.value
+        if (state.action.busy) return
+        val turn = state.turns.firstOrNull { it.id == id && it.unanswered } ?: return
+        update { it.copy(turns = it.turns - turn) }
+        turn.photos.forEach(File::delete)
+    }
+
+    private fun failReply(id: String, reason: String, detail: String? = null) {
+        update { state -> state.copy(turns = state.turns.map { turn ->
+            if (turn.id == id) turn.copy(replyFailure = reason, failureDetail = detail) else turn
+        }, action = ChatAction()) }
+    }
+
+    private fun sendTurn(id: String?, picked: List<ChoiceOption>? = null) {
         val before = _session.value
-        if (retry != before.awaiting || (!retry && before.draft.text.isBlank() && before.draft.photos.isEmpty())) return
+        val retry = id?.let { before.turns.firstOrNull { turn -> turn.id == id && turn.unanswered } ?: return }
+        val original = picked?.let { ChatDraft(text = it.joinToString(", ", transform = ChoiceOption::label)) } ?: before.draft
+        if (retry == null && original.text.isBlank() && original.photos.isEmpty()) return
         work(sending = true) {
             val key = container.keys.useSaved()
             if (key == null) {
-                update { it.copy(action = ChatAction(needsKey = true, error = "Add an Anthropic API key to chat.")) }
+                if (retry != null) failReply(retry.id, ReplyFailure.MISSING_KEY)
+                else update { it.copy(action = ChatAction(needsKey = true, error = "Add an Anthropic API key to chat.")) }
                 return@work
             }
-            if (!retry) {
-                val prefix = before.turns.lastOrNull()?.blocks.orEmpty().map { it.jsonObject }.filter { it.isTool(RequestPlan.MY_FOOD_TOOL) }
-                    .map { tool -> buildJsonObject {
+            val completed = before.turns.filterNot(FoodTurn::unanswered)
+            val prefix = completed.lastOrNull()?.takeUnless(FoodTurn::user)?.blocks.orEmpty()
+                .map { it.jsonObject }.filter { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" }
+                .map { tool ->
+                    val toolId = tool.getValue("id").jsonPrimitive.content
+                    if (tool["name"]?.jsonPrimitive?.contentOrNull == ChoiceQuestion.TOOL) {
+                        ChoiceQuestion.toolResult(toolId, picked?.map(ChoiceOption::value))
+                    } else buildJsonObject {
                         put("type", "tool_result")
-                        put("tool_use_id", requireNotNull(tool["id"]).jsonPrimitive.content)
+                        put("tool_use_id", toolId)
                         put("content", "The draft was displayed for review.")
-                    } }
-                val original = before.draft
-                val text = RequestPlan.textBlocks(
-                    "Current editable draft:\n${Json.encodeToString(before.food.copy(barcode = null))}", original.text.trim(),
-                )
-                val turn = FoodTurn(System.currentTimeMillis(), true, original.text.trim(),
-                    JsonArray(prefix + text), original.photos)
-                update { it.copy(turns = it.turns + turn, draft = ChatDraft(), awaiting = true) }
+                    }
+                }
+            val input = retry?.blocks ?: JsonArray(RequestPlan.textBlocks(
+                before.loggedSeed?.prompt(includeSource = false).orEmpty(),
+                if (before.hasProposal) "Current editable draft:\n${Json.encodeToString(before.food.copy(barcode = null, source = MyFoodSource.UNKNOWN, sourceUrl = null))}" else "",
+                if (before.catalogBarcode != null) {
+                    "Use only values legible on the photographed product label. " +
+                        "Prefer nutrition per 100 g or 100 ml. Ask for missing label values instead of estimating them. " +
+                        "Use the most recently retaken back-of-pack photo for the nutrition values. " +
+                        "If the back has no clear product name, ask for the name or a photo of the front."
+                } else "",
+                original.text.trim(),
+            ))
+            val requestBlocks = RequestPlan.withToolResults(input, prefix)
+            val turn = retry?.copy(blocks = requestBlocks)
+                ?: FoodTurn(System.currentTimeMillis(), true, original.text.trim(), requestBlocks, original.photos, unanswered = true)
+            update { state ->
+                val action = state.action.copy(turnId = turn.id)
+                val labelPhoto = state.catalogLabelPhoto ?: turn.photos.singleOrNull()?.name
+                    ?.takeIf { state.catalogBarcode != null }
+                if (retry == null) state.copy(turns = state.turns + turn,
+                    draft = if (picked == null) ChatDraft() else state.draft,
+                    action = action, catalogLabelPhoto = labelPhoto)
+                else state.copy(action = action, catalogLabelPhoto = labelPhoto)
             }
             // MR-03: a turn that adds photos goes to the deep tier.
-            var route = ModelRouting.chat(container.settings.values.first().models,
-                newPhotos = _session.value.turns.lastOrNull { it.user && !it.hidden }?.photos?.isNotEmpty() == true)
+            var route = ModelRouting.chat(container.settings.values.first().models, newPhotos = turn.photos.isNotEmpty())
             // SK-04, SK-05, SK-07a: a rejected draft goes back to Claude with the reasons.
             var failures = 0
             var stopSent = false
+            val requested = (completed + turn).toMutableList()
             while (true) {
-                val requested = _session.value.turns
                 val first = requested.indices.reversed().asSequence().filter { requested[it].user && !requested[it].hidden }
                     .drop(12).firstOrNull() ?: 0
                 // Spec 13: photos from turns outside the window stay with the session's first request turn.
@@ -270,35 +532,50 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
                 val reply = try {
                     val partial = StringBuilder()
-                    container.claude.foodReply(key, route, plan) { chunk ->
+                    container.claude.foodReply(key, route, plan, onComplete = dao.recordUsage("my_food", route)) { chunk ->
                         val text = partial.append(chunk).toString()
                         update { state -> if (state.id == before.id) state.copy(action = state.action.copy(replyText = text)) else state }
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    container.telemetry.recordClaudeError("my_foods", e, claudeFailure(e))
-                    val error = claudeError(e)
-                    update { it.copy(action = ChatAction(error = error, needsKey = error == "Key rejected, check Settings")) }
+                    val failure = claudeFailure(e)
+                    container.telemetry.recordClaudeError("my_foods", e, failure)
+                    failReply(turn.id, failure.reason, claudeError(e).takeIf { ReplyFailure.showsDetail(failure.reason) })
                     return@work
                 }
-                dao.insertUsage(UsageRow(created_at = System.currentTimeMillis(), purpose = "my_food", date = null,
-                    model = reply.model, input_tokens = reply.inputTokens, output_tokens = reply.outputTokens,
-                    cache_creation_tokens = reply.cacheWrite, cache_read_tokens = reply.cacheRead,
-                    stop_reason = reply.stopReason, request_id = reply.requestId, route = route.reason.key))
                 if (reply.stopReason !in setOf("end_turn", "tool_use")) {
-                    update { it.copy(action = ChatAction(error = "Claude couldn't complete that reply. Try again.")) }
+                    failReply(turn.id, ReplyFailure.fromStop(reply.stopReason))
                     return@work
                 }
                 val blocks = reply.blocks.map { it.jsonObject }
-                val call = blocks.firstOrNull { it.isTool(RequestPlan.MY_FOOD_TOOL) }
-                val parsed = call?.let { runCatching { ChatPayload.editorDraft(requireNotNull(it["input"]).toString()) } }
-                val problem = parsed?.exceptionOrNull()
-                if (call != null && problem != null) {
+                val calls = if (reply.stopReason == "tool_use") blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" } else emptyList()
+                val text = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "text" }
+                    .mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("\n\n")
+                val parsed = runCatching { ChatPayload.editorReply(calls)?.also { draft ->
+                    val seed = before.loggedSeed ?: return@also
+                    val errors = seed.problems(draft)
+                    require(errors.isEmpty()) { errors.joinToString("; ") }
+                    val differences = seed.differences(draft)
+                    val hasLabelEvidence = seed.sourceText.any(::mentionsNutritionLabel) || requested.any {
+                        it.photos.any(File::isFile) || it.user && mentionsNutritionLabel(it.text)
+                    }
+                    if (differences.isNotEmpty() && !permitsLabelValues(draft, _session.value.rejectedScaledDraft, differences, text, hasLabelEvidence)) {
+                        update { it.copy(rejectedScaledDraft = draft) }
+                        val equivalent = draft.equivalent_amount?.let { " (${claudeAmount(it, draft.equivalent_unit)} ${draft.equivalent_unit})" }.orEmpty()
+                        throw IllegalArgumentException(differences.entries.joinToString("; ") { (key, expected) ->
+                            val unit = NutrientCatalog[key]?.unit?.symbol
+                            "$key: expected ${claudeAmount(expected, unit)} for ${draft.claudeServing}$equivalent from " +
+                                "${claudeAmount(seed.eaten.nutrients.getValue(key), unit)} $unit per ${seed.eaten.claudeServing}"
+                        } + "; If the label is clearer, repeat the draft and name the changed nutrients and the evidence in the reply.")
+                    }
+                } }
+                val problem = parsed.exceptionOrNull()
+                if (problem != null) {
                     if (problem !is IllegalArgumentException) throw problem
                     failures++
                     if (stopSent) {
-                        showError("Claude couldn't complete that request. Try again.")
+                        failReply(turn.id, ReplyFailure.CORRECTION_LIMIT)
                         return@work
                     }
                     if (failures > SkillLimits.MAX_CORRECTIONS && route.tier == ModelTier.FAST) {
@@ -306,28 +583,44 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     }
                     val allowed = SkillLimits.MAX_CORRECTIONS + if (route.reason == RouteReason.ESCALATION) 1 else 0
                     stopSent = failures > allowed
-                    val result = JsonArray(listOf(buildJsonObject {
-                        put("type", "tool_result")
-                        put("tool_use_id", requireNotNull(call["id"]).jsonPrimitive.content)
-                        put("content", SkillLimits.errorResult(problem.message.orEmpty().split("; "), stop = stopSent))
-                        put("is_error", true)
-                    }))
+                    val result = JsonArray(calls.map { call ->
+                        buildJsonObject {
+                            put("type", "tool_result")
+                            put("tool_use_id", call.getValue("id").jsonPrimitive.content)
+                            put("content", SkillLimits.errorResult(problem.message.orEmpty().split("; "), stop = stopSent))
+                            put("is_error", true)
+                        }
+                    })
                     val now = System.currentTimeMillis()
-                    update { state -> state.copy(
-                        turns = state.turns + FoodTurn(now, false, "", reply.blocks, hidden = true) +
-                            FoodTurn(now, true, "", result, hidden = true),
-                        action = state.action.copy(replyText = "", status = "Checking the details…"),
-                    ) }
+                    requested += FoodTurn(now, false, "", reply.blocks, hidden = true)
+                    requested += FoodTurn(now, true, "", result, hidden = true)
+                    update { state -> state.copy(action = state.action.copy(replyText = "", status = "Checking the details…")) }
                     continue
                 }
-                val proposed = parsed?.getOrNull()
-                val text = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "text" }
-                    .mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("\n\n")
-                update { state -> state.copy(
-                    food = proposed?.copy(barcode = state.food.barcode) ?: state.food, hasProposal = state.hasProposal || proposed != null,
-                    turns = state.turns + FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
-                    awaiting = false, action = ChatAction(),
-                ) }
+                val proposed = parsed.getOrThrow()
+                update { state ->
+                    val reviewed = proposed?.let { candidate ->
+                        val source = when {
+                            state.catalogLabelPhoto != null -> MyFoodSource.LABEL_PHOTO
+                            candidate.sameProductValues(state.food) -> state.food.source
+                            candidate.source == MyFoodSource.LABEL_PHOTO && requested.none { it.photos.isNotEmpty() } ->
+                                MyFoodSource.AI_ESTIMATE
+                            else -> candidate.source
+                        }
+                        candidate.copy(barcode = state.food.barcode, source = source,
+                            sourceUrl = state.food.sourceUrl.takeIf { source == MyFoodSource.WEB_SEARCH })
+                    }
+                    state.copy(
+                        food = reviewed ?: state.food,
+                        hasProposal = state.hasProposal || proposed != null,
+                        catalogLabelReady = state.catalogLabelReady || proposed != null && state.catalogLabelPhoto != null,
+                        rejectedScaledDraft = if (proposed == null) state.rejectedScaledDraft else null,
+                        turns = state.turns.filterNot { it.id == turn.id } +
+                            turn.copy(unanswered = false, replyFailure = null, failureDetail = null) +
+                            requested.drop(completed.size + 1) + FoodTurn(System.currentTimeMillis(), false, text, reply.blocks),
+                        action = ChatAction(),
+                    )
+                }
                 break
             }
         }
@@ -360,8 +653,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 block()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                if (_session.value.id == id) showError("Couldn't complete that request. Try again.")
+            } catch (e: Exception) {
+                if (_session.value.id == id) {
+                    val turnId = _session.value.action.turnId
+                    if (turnId == null) showError("Couldn't complete that request. Try again.")
+                    else failReply(turnId, ClaudeErrorReason.OTHER, claudeError(e))
+                }
             } finally {
                 if (_session.value.id == id && _session.value.action.busy) update { it.copy(action = ChatAction()) }
             }
@@ -374,6 +671,23 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val after = _session.value
         // MF-Q11: save only when the conversation, draft or food changed, not on every streamed chunk.
         if (after.turns != before.turns || after.draft != before.draft || after.food != before.food ||
-            after.hasProposal != before.hasProposal || after.id != before.id) persist(after)
+            after.hasProposal != before.hasProposal || after.id != before.id ||
+            after.rejectedScaledDraft != before.rejectedScaledDraft || after.catalogLabelPhoto != before.catalogLabelPhoto ||
+            after.catalogLabelReady != before.catalogLabelReady) persist(after)
     }
+}
+
+internal fun FoodEntry.loggedFoodSeed(sourceText: List<String>, actionId: String? = null, volume: Double? = null): LoggedFoodSeed {
+    val eaten = asMyFood()
+    val portion = when {
+        ServingMeasure.entries.any(eaten::supportsEquivalent) -> eaten.copy(equivalent_amount = quantity, equivalent_unit = unit)
+        volume != null -> eaten.copy(equivalent_amount = volume, equivalent_unit = "mL")
+        else -> eaten
+    }
+    return LoggedFoodSeed(portion, sourceText, actionId)
+}
+
+private fun LoggedFoodSeed.prompt(includeSource: Boolean = true): String = buildString {
+    append("Logged food and eaten portion (app context):\n").append(Json.encodeToString(eaten))
+    if (includeSource && sourceText.isNotEmpty()) sourceText.joinTo(this, "\n", "\nText from its original conversation:\n") { it.take(1500) }
 }

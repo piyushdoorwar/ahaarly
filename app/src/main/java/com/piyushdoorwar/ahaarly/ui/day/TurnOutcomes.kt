@@ -1,0 +1,198 @@
+package com.piyushdoorwar.ahaarly.ui.day
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.core.format.Numbers
+import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.data.db.DRINK_PENDING
+import com.piyushdoorwar.ahaarly.data.db.DRINK_SYNCED
+import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
+import com.piyushdoorwar.ahaarly.data.db.FoodEntry
+import com.piyushdoorwar.ahaarly.data.db.editOriginal
+import com.piyushdoorwar.ahaarly.data.db.foodItem
+import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
+import com.piyushdoorwar.ahaarly.ui.components.icon
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+
+internal data class LoggedOutcomeItem(val food: FoodEntry, val fluid: DrinkEntry?)
+internal data class LoggedOutcomeGroup(val meal: MealType, val edited: Boolean, val items: List<LoggedOutcomeItem>)
+internal data class LoggedOutcomes(val foods: List<LoggedOutcomeGroup>, val drinks: List<DrinkEntry>)
+
+// OC-01..03: a drink with a food entry is already represented by that food's receipt.
+internal fun loggedOutcomes(
+    saved: List<FoodEntry>, edits: List<FoodEntry>, drinks: List<DrinkEntry>, linked: List<DrinkEntry>,
+): LoggedOutcomes {
+    val fluids = (linked + drinks).filter(DrinkEntry::isLoggedDrink).associateBy { it.foodEntryId }
+    val foods = listOf(false to saved, true to edits).flatMap { (edited, entries) ->
+        entries.groupBy { MealType.fromKey(it.meal_type) }.map { (meal, group) ->
+            LoggedOutcomeGroup(meal, edited, group.map { row ->
+                LoggedOutcomeItem(row, fluids[row.editOriginal()?.id ?: row.id])
+            })
+        }
+    }
+    return LoggedOutcomes(foods, drinks.filter { it.isLoggedDrink() && it.foodEntryId == null })
+}
+
+private data class ReceiptSync(val status: ActivityStatus, val reason: String?, val foodId: String? = null, val drinkId: String? = null)
+
+private fun FoodEntry.receiptSync(): ReceiptSync? = when (status) {
+    "sync_failed" -> ReceiptSync(ActivityStatus.FAILED, sync_error, foodId = id)
+    "confirmed" -> ReceiptSync(ActivityStatus.RUNNING, null, foodId = id)
+    "synced" -> ReceiptSync(ActivityStatus.DONE, null)
+    else -> null
+}
+
+private fun DrinkEntry.receiptSync(): ReceiptSync? = when (status) {
+    DRINK_PENDING -> ReceiptSync(if (syncError == null) ActivityStatus.RUNNING else ActivityStatus.FAILED,
+        syncError, drinkId = id)
+    DRINK_SYNCED -> ReceiptSync(ActivityStatus.DONE, null)
+    else -> null
+}
+
+@Composable
+internal fun TurnOutcomes(
+    outcomes: LoggedOutcomes, currentFoods: Map<String, FoodEntry>, actionCount: Int,
+    busy: Boolean, retry: (List<String>, List<String>) -> Unit, allowNutrition: () -> Unit,
+    actionRow: @Composable (Int) -> Unit,
+) {
+    val (foods, drinks) = outcomes
+    if (foods.isEmpty() && drinks.isEmpty() && actionCount == 0) return
+    val colors = LocalAhaarlyColors.current
+    val foodSyncs = foods.map { group ->
+        group.items.flatMap { item ->
+            val food = if (group.edited) item.food.editOriginal()?.id?.let(currentFoods::get) else item.food
+            listOfNotNull(food?.receiptSync(), item.fluid?.receiptSync())
+        }
+    }
+    val drinkSyncs = drinks.map { listOfNotNull(it.receiptSync()) }
+    val syncs = (foodSyncs + drinkSyncs).flatten().distinct()
+    val hasMixedResult = syncs.any { it.status == ActivityStatus.FAILED } && syncs.any { it.status != ActivityStatus.FAILED }
+
+    Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, colors.border)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            foods.forEachIndexed { index, group ->
+                if (index > 0) ReceiptDivider()
+                val title = if (group.edited) "Updated ${group.meal.label}" else "Logged to ${group.meal.label}"
+                OutcomeRow(if (group.edited) AppIcons.edit else group.meal.icon(), title,
+                    Numbers.withUnit(group.items.sumOf { it.food.kcal }, "kcal")) {
+                    group.items.forEach { (item, fluid) ->
+                        OutcomeItem("${item.foodItem().recordName} · ${Numbers.withUnit(item.quantity, item.unit)}",
+                            if (group.items.size > 1) Numbers.withUnit(item.kcal, "kcal") else null)
+                        if (fluid != null) Text("${Numbers.withUnit(fluid.volumeMl, "mL")} counted as fluid",
+                            color = colors.muted, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
+                    }
+                }
+                if (hasMixedResult) ReceiptStatus(foodSyncs[index].filter { it.status == ActivityStatus.FAILED },
+                    busy, retry, allowNutrition, modifier = Modifier.padding(start = 32.dp))
+            }
+            drinks.forEachIndexed { index, drink ->
+                if (foods.isNotEmpty() || index > 0) ReceiptDivider()
+                OutcomeRow(AppIcons.drink, "Logged a drink") {
+                    OutcomeItem("${drink.label} · ${Numbers.withUnit(drink.volumeMl, "mL")}")
+                }
+                if (hasMixedResult) ReceiptStatus(drinkSyncs[index].filter { it.status == ActivityStatus.FAILED },
+                    busy, retry, allowNutrition, modifier = Modifier.padding(start = 32.dp))
+            }
+            repeat(actionCount) { index ->
+                if (foods.isNotEmpty() || drinks.isNotEmpty() || index > 0) ReceiptDivider()
+                actionRow(index)
+            }
+            val foot = if (hasMixedResult) syncs.filter { it.status != ActivityStatus.FAILED } else syncs
+            if (foot.isNotEmpty()) {
+                HorizontalDivider(color = colors.border)
+                ReceiptStatus(foot, busy, retry, allowNutrition)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun OutcomeRow(
+    @DrawableRes icon: Int, title: String, amount: String? = null, completed: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(painterResource(icon), null, Modifier.padding(top = 1.dp).size(20.dp), tint = colors.accent)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.titleSmall, color = colors.ink)
+                if (amount != null) Text(amount, Modifier.alignByBaseline(),
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink)
+                if (completed) Icon(painterResource(AppIcons.statusDone), null, Modifier.size(16.dp), tint = colors.muted)
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun OutcomeItem(text: String, amount: String? = null) {
+    val colors = LocalAhaarlyColors.current
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        Text(text, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, color = colors.body,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+        if (amount != null) Text(amount, color = colors.muted,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+    }
+}
+
+@Composable
+private fun ReceiptDivider() {
+    HorizontalDivider(Modifier.padding(start = 32.dp), color = LocalAhaarlyColors.current.border)
+}
+
+@Composable
+private fun ReceiptStatus(
+    syncs: List<ReceiptSync>, busy: Boolean, retry: (List<String>, List<String>) -> Unit,
+    allowNutrition: () -> Unit, modifier: Modifier = Modifier,
+) {
+    if (syncs.isEmpty()) return
+    val failures = syncs.filter { it.status == ActivityStatus.FAILED }
+    val status = when {
+        failures.isNotEmpty() -> ActivityStatus.FAILED
+        syncs.any { it.status == ActivityStatus.RUNNING } -> ActivityStatus.RUNNING
+        else -> ActivityStatus.DONE
+    }
+    val reasons = failures.mapNotNull { it.reason }.distinct()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        ActivityStatusLine(when (status) {
+            ActivityStatus.FAILED -> (listOf("Not in Health Connect") + reasons).joinToString(" · ")
+            ActivityStatus.RUNNING -> "Saving to Health Connect"
+            else -> "In Health Connect"
+        }, status)
+        if (failures.isNotEmpty()) {
+            Row {
+                TextButton(enabled = !busy, onClick = { retry(failures.mapNotNull { it.foodId }, failures.mapNotNull { it.drinkId }) }) {
+                    Text("Retry")
+                }
+                if ("Health Connect permission not granted" in reasons) {
+                    TextButton(enabled = !busy, onClick = allowNutrition) { Text("Allow Health Connect") }
+                }
+            }
+        }
+    }
+}

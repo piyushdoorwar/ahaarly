@@ -7,9 +7,14 @@
     "additionalProperties": false,
     "required": [
       "items",
-      "drinks"
+      "drinks",
+      "replaces_open_proposal"
     ],
     "properties": {
+      "replaces_open_proposal": {
+        "type": "boolean",
+        "description": "True when the user changes the most recent unsaved proposal (status pending) and this call is its full replacement. False otherwise."
+      },
       "items": {
         "type": "array",
         "items": {
@@ -32,9 +37,17 @@
             "note",
             "food_date",
             "brand",
-            "product_size"
+            "product_size",
+            "replaces_entry_id"
           ],
           "properties": {
+            "replaces_entry_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The entry_id of a logged entry (from a confirmed tool result or get_food_log) when this item corrects it; send all its corrected values. Null only for food not yet logged."
+            },
             "name": {
               "type": "string"
             },
@@ -127,7 +140,7 @@
                 "string",
                 "null"
               ],
-              "description": "HH:mm if the user said when, else null"
+              "description": "HH:mm if the user said when. Null keeps the logged time when editing an entry."
             },
             "note": {
               "type": [
@@ -141,7 +154,7 @@
                 "string",
                 "null"
               ],
-              "description": "The food day as YYYY-MM-DD, or null to use the food day in the current turn."
+              "description": "The food day as YYYY-MM-DD. Null keeps the logged day for an edit or uses the current turn for an addition."
             },
             "brand": {
               "type": [

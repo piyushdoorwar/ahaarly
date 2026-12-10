@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,55 +26,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
-import com.piyushdoorwar.ahaarly.data.db.ChatMessage
+import com.piyushdoorwar.ahaarly.core.chat.AskedChoice
+import com.piyushdoorwar.ahaarly.core.chat.ChoiceState
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
-/** A question Claude asked in [message], with the tool call it belongs to. */
-internal data class AskedChoice(val toolId: String, val question: ChoiceQuestion)
-
-/** How a choice card was answered: still open, by selection, or by a typed message. */
-internal sealed interface ChoiceState {
-    data object Open : ChoiceState
-    data class Selected(val values: List<String>) : ChoiceState
-    data object Typed : ChoiceState
-}
-
-internal fun askedChoice(message: ChatMessage): AskedChoice? {
-    if (message.role != "assistant") return null
-    val blocks = runCatching { Json.parseToJsonElement(message.api_content) as? JsonArray }.getOrNull() ?: return null
-    val call = blocks.map { it.jsonObject }.firstOrNull {
-        it["type"]?.jsonPrimitive?.content == "tool_use" && it["name"]?.jsonPrimitive?.content == ChoiceQuestion.TOOL
-    } ?: return null
-    val question = runCatching { ChoiceQuestion.parse(call.getValue("input").toString()) }.getOrNull() ?: return null
-    return AskedChoice(call.getValue("id").jsonPrimitive.content, question)
-}
-
-/** SK-45: the answer is the tool result in a later user message; any later message closes the card. */
-internal fun choiceState(messages: List<ChatMessage>, index: Int, toolId: String): ChoiceState {
-    val later = messages.drop(index + 1).filter { it.role == "user" }
-    if (later.isEmpty()) return ChoiceState.Open
-    for (message in later) {
-        val blocks = runCatching { Json.parseToJsonElement(message.api_content) as? JsonArray }.getOrNull() ?: continue
-        val result = blocks.map { it.jsonObject }.firstOrNull {
-            it["type"]?.jsonPrimitive?.content == "tool_result" && it["tool_use_id"]?.jsonPrimitive?.content == toolId
-        } ?: continue
-        val content = result["content"]?.jsonPrimitive?.content.orEmpty()
-        return ChoiceQuestion.selected(content)?.let { ChoiceState.Selected(it) } ?: ChoiceState.Typed
+/** SK-45: include the card in the assistant message's Copy and Share actions. */
+@Composable
+internal fun ChoiceMessage(
+    at: Long, text: String?, asked: AskedChoice, state: ChoiceState, enabled: Boolean, onOther: () -> Unit,
+    onSend: (labels: List<String>, values: List<String>) -> Unit,
+    showTime: Boolean = true,
+) {
+    val copy = listOfNotNull(text?.takeIf(String::isNotBlank)?.let(::readableMarkdown), asked.question.readableText())
+        .joinToString("\n\n")
+    MessageWithActions(at, copy, showTime = showTime) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!text.isNullOrBlank()) ChatMarkdown(text)
+            ChoiceCard(asked, state, enabled, onOther, onSend)
+        }
     }
-    return ChoiceState.Typed
 }
 
 /** SK-43: radio buttons for one answer, checkboxes for several; Send once something is chosen. */
 @Composable
-internal fun ChoiceCard(
+private fun ChoiceCard(
     asked: AskedChoice,
     state: ChoiceState,
     enabled: Boolean,
+    onOther: () -> Unit,
     onSend: (labels: List<String>, values: List<String>) -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
@@ -106,7 +86,7 @@ internal fun ChoiceCard(
             }
             when (state) {
                 ChoiceState.Open -> {
-                    Text("Or type a different answer below.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = onOther, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) { Text("Other") }
                     Button(
                         enabled = enabled && chosen.isNotEmpty(),
                         shape = MaterialTheme.shapes.medium,

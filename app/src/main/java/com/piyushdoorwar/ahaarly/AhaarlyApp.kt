@@ -9,17 +9,25 @@ import com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase
 import com.piyushdoorwar.ahaarly.data.db.conversationMigration
 import com.piyushdoorwar.ahaarly.data.db.drinkMigration
 import com.piyushdoorwar.ahaarly.data.db.usageRouteMigration
+import com.piyushdoorwar.ahaarly.data.db.replyFailureMigration
+import com.piyushdoorwar.ahaarly.data.db.foodEditMigration
 import com.piyushdoorwar.ahaarly.data.db.DrinkRepository
 import com.piyushdoorwar.ahaarly.data.db.backupRestoreMigration
 import com.piyushdoorwar.ahaarly.data.db.DayChatRepository
 import com.piyushdoorwar.ahaarly.data.db.EntrySyncRepository
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
+import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
 import com.piyushdoorwar.ahaarly.data.secure.ApiKeyStore
 import com.piyushdoorwar.ahaarly.data.secure.SessionStore
 import com.piyushdoorwar.ahaarly.data.telemetry.AppTelemetry
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class AhaarlyApp : Application() {
     val container by lazy { AppContainer(this) }
@@ -31,14 +39,17 @@ class AhaarlyApp : Application() {
 }
 
 class AppContainer(app: Application) {
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     val database = Room.databaseBuilder(app, AhaarlyDatabase::class.java, "ahaarly.db")
-        .addMigrations(conversationMigration(app), backupRestoreMigration(app), drinkMigration(app), usageRouteMigration(app)).build()
+        .addMigrations(conversationMigration(app), backupRestoreMigration(app), drinkMigration(app),
+            usageRouteMigration(app), replyFailureMigration(app), foodEditMigration(app)).build()
     val photos = PhotoStore(app)
     val keys = ApiKeyStore(app)
     val sessions = SessionStore(app)
-    val authClient = BackendAuthClient(
-        userAgent = "Ahaarly/${runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "dev"}",
-    )
+    val versionName = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull()
+    val backendVersion = BackendVersionGate(versionName)
+    val authClient = BackendAuthClient(versionName, backendVersion)
     val settings = SettingsStore(app)
     val telemetry = AppTelemetry(app, settings)
     val claude = ClaudeService(app)
@@ -48,4 +59,14 @@ class AppContainer(app: Application) {
     val drinks = DrinkRepository(database, health, settings)
     val chat = DayChatRepository(database, photos, claude, health, telemetry)
     val sync = EntrySyncRepository(database.dayDao(), health, settings, drinks)
+
+    internal fun reportLocalCatalogMatch() {
+        background.launch {
+            try {
+                sessions.useSaved()?.let { authClient.recordLocalCatalogMatch(it) }
+            } catch (_: IOException) {
+                // A count is best effort. Offline lookups still work using My Foods.
+            }
+        }
+    }
 }

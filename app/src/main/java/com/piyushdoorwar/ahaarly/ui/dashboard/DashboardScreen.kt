@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.ui.dashboard
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,6 +23,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -29,9 +33,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
+import com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus
 import com.piyushdoorwar.ahaarly.core.dashboard.dashboardDates
 import com.piyushdoorwar.ahaarly.core.dashboard.sumNutrients
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
@@ -40,12 +44,17 @@ import com.piyushdoorwar.ahaarly.data.db.foodItem
 import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
+import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
+import com.piyushdoorwar.ahaarly.ui.components.PinnedPageBar
+import com.piyushdoorwar.ahaarly.ui.components.pageBand
 import com.piyushdoorwar.ahaarly.ui.foods.SectionHeader
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal enum class DashboardPeriod(val label: String) {
     TODAY("Today"),
@@ -68,7 +77,8 @@ internal fun DashboardScreen(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val health by vm.health.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
-    val sourceChoices = settings?.dashboardSources.orEmpty()
+    val sourceChoices = settings?.dashboardSources
+    val connection by vm.connection.collectAsStateWithLifecycle()
     var zone by remember { mutableStateOf(ZoneId.systemDefault()) }
     var today by remember { mutableStateOf(DayBoundary.dayOf(Instant.now(), zone)) }
     val dates = remember(today) { dashboardDates(today) }
@@ -83,13 +93,14 @@ internal fun DashboardScreen(
     val selectedDay = selected?.let(LocalDate::parse)?.takeIf { it in dates } ?: today
     val nutritionList = key(selectedDay) { rememberLazyListState() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, sourceChoices, revision) {
+    LaunchedEffect(revision) { vm.checkConnection() }
+    LaunchedEffect(lifecycle, sourceChoices, connection, revision) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 val now = Instant.now()
                 zone = ZoneId.systemDefault()
                 today = DayBoundary.dayOf(now, zone)
-                vm.refresh(sourceChoices, today, zone, now)
+                vm.refresh(sourceChoices, connection, today, zone, now)
                 delay(60_000 - System.currentTimeMillis() % 60_000)
             }
         }
@@ -139,103 +150,121 @@ internal fun DashboardScreen(
             health.statuses[DashboardSource.HYDRATION], goBack, { connect(DashboardSource.HYDRATION) }, { revision++ })
         return
     }
-    Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        SectionHeader(if (detail == DashboardSource.NUTRITION) "Nutrition" else "Dashboard", goBack)
-        if (detail == null) {
-            DashboardPeriodPicker(period) {
-                period = it
-                if (it == DashboardPeriod.TODAY) selected = null
+    val list = when {
+        detail == DashboardSource.NUTRITION -> nutritionList
+        period == DashboardPeriod.WEEK -> weekList
+        else -> todayList
+    }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(action.error, detail) {
+        val error = action.error
+        if (error != null && detail == null) snackbar.showSnackbar(error)
+    }
+    val scope = rememberCoroutineScope()
+    val connectionIcon: @Composable (DashboardSource) -> Unit = { source ->
+        DashboardSourceIcon(source, health.statuses[source], { connect(source) }, { revision++ }) {
+            scope.launch {
+                snackbar.showSnackbar(if (connection?.needsUpdate == true)
+                    "Install or update Health Connect to use this source."
+                else "Health Connect is unavailable on this device.")
             }
         }
-        LazyColumn(
-            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(),
-            state = when {
-                detail == DashboardSource.NUTRITION -> nutritionList
-                period == DashboardPeriod.WEEK -> weekList
-                else -> todayList
-            },
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (detail == DashboardSource.NUTRITION) {
-                item(key = "nutrients") {
-                    DashboardCard(selectedDay.format(dashboardDate)) {
-                        DashboardOutlineAction(R.drawable.ic_list, "Open food log") { openFoodLog(selectedDay) }
-                        val nutrients = days.getValue(selectedDay)
-                        if (nutrients.isEmpty()) DashboardNote("No nutrition values logged")
-                        NutrientCatalog.all.forEach { nutrient ->
-                            nutrients[nutrient.key]?.let { value ->
-                                DashboardValueRow(nutrient.label, value, nutrient.unit.symbol)
+    }
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (detail == DashboardSource.NUTRITION) SectionHeader("Nutrition", goBack)
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                LazyColumn(
+                    Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(),
+                    state = list,
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    if (detail == null) {
+                        pageBand("Dashboard", "Nutrition, hydration and activity", goBack)
+                        item(key = "period") {
+                            DashboardPeriodPicker(period) {
+                                period = it
+                                if (it == DashboardPeriod.TODAY) selected = null
+                            }
+                        }
+                    }
+                    if (detail == DashboardSource.NUTRITION) {
+                        item(key = "nutrients") {
+                            DashboardCard(selectedDay.format(dashboardDate)) {
+                                DashboardOutlineAction(AppIcons.foodLog, "Open food log") { openFoodLog(selectedDay) }
+                                val nutrients = days.getValue(selectedDay)
+                                if (nutrients.isEmpty()) DashboardNote("No nutrition values logged")
+                                NutrientCatalog.all.forEach { nutrient ->
+                                    nutrients[nutrient.key]?.let { value ->
+                                        DashboardValueRow(nutrient.label, value, nutrient.unit.symbol)
+                                    }
+                                }
+                            }
+                        }
+                        item(key = "nutrition-sources") {
+                            DashboardCard("Sources") {
+                                val count = meals.count { it.date == selectedDay.toString() && it.isLogged() }
+                                if (count > 0) Text("Ahaarly · $count ${if (count == 1) "entry" else "entries"}")
+                                health.nutrition.filter { it.date == selectedDay }.forEach {
+                                    Column {
+                                        Text(it.label, style = MaterialTheme.typography.titleSmall)
+                                        DashboardNote("${it.source} · ${it.time.atZone(zone).toLocalTime().format(drinkClock)}")
+                                    }
+                                }
+                                SourceMessage(DashboardSource.NUTRITION, health.statuses[DashboardSource.NUTRITION],
+                                    { connect(DashboardSource.NUTRITION) }, { revision++ }, showConnected = true)
+                            }
+                        }
+                    } else if (period == DashboardPeriod.WEEK) {
+                        DashboardMetric.entries.forEach { metric ->
+                            item(key = metric.name) {
+                                val viewLabel = when (metric.source) {
+                                    DashboardSource.NUTRITION -> "View nutrition"
+                                    DashboardSource.HYDRATION -> "View drinks"
+                                    DashboardSource.STEPS -> null
+                                }
+                                WeeklyCard(metric, metrics.getValue(metric), selectedDay, today, { selected = it.toString() },
+                                    headerActions = {
+                                        connectionIcon(metric.source)
+                                        if (viewLabel != null) {
+                                            TooltipIconButton(AppIcons.visibility, viewLabel) { detail = metric.source }
+                                        }
+                                    }) {
+                                    if (metric.source == DashboardSource.NUTRITION) {
+                                        DashboardOutlineAction(AppIcons.foodLog, "Open food log") { openFoodLog(selectedDay) }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        item(key = "nutrition") {
+                            val status = health.statuses[DashboardSource.NUTRITION] ?: SourceStatus.UNCHECKED
+                            NutritionCard(days.getValue(today), metrics.getValue(DashboardMetric.CALORIES).last(),
+                                metrics.getValue(DashboardMetric.PROTEIN).last(), status, openProfile,
+                                onDetails = { detail = DashboardSource.NUTRITION }) {
+                                connectionIcon(DashboardSource.NUTRITION)
+                            }
+                        }
+                        item(key = "hydration") {
+                            val point = metrics.getValue(DashboardMetric.FLUIDS).last()
+                            val status = health.statuses[DashboardSource.HYDRATION] ?: SourceStatus.UNCHECKED
+                            HydrationCard(point, status, openProfile, onDetails = { detail = DashboardSource.HYDRATION },
+                                addDrink = { DrinkQuickAdd(vm, today, today, zone, settings, iconOnly = true) }) {
+                                connectionIcon(DashboardSource.HYDRATION)
+                            }
+                        }
+                        item(key = "activity") {
+                            val status = health.statuses[DashboardSource.STEPS] ?: SourceStatus.UNCHECKED
+                            ActivityCard(metrics.getValue(DashboardMetric.STEPS).last(), status, openProfile) {
+                                connectionIcon(DashboardSource.STEPS)
                             }
                         }
                     }
                 }
-                item(key = "nutrition-sources") {
-                    DashboardCard("Sources") {
-                        val count = meals.count { it.date == selectedDay.toString() && it.isLogged() }
-                        if (count > 0) Text("Ahaarly · $count ${if (count == 1) "entry" else "entries"}")
-                        health.nutrition.filter { it.date == selectedDay }.forEach {
-                            Column {
-                                Text(it.label, style = MaterialTheme.typography.titleSmall)
-                                DashboardNote("${it.source} · ${it.time.atZone(zone).toLocalTime().format(drinkClock)}")
-                            }
-                        }
-                        SourceMessage(DashboardSource.NUTRITION, health.statuses[DashboardSource.NUTRITION],
-                            { connect(DashboardSource.NUTRITION) }, { revision++ }, showConnected = true)
-                    }
-                }
-            } else if (period == DashboardPeriod.WEEK) {
-                DashboardMetric.entries.forEach { metric ->
-                    item(key = metric.name) {
-                        val viewLabel = when (metric.source) {
-                            DashboardSource.NUTRITION -> "View nutrition"
-                            DashboardSource.HYDRATION -> "View drinks"
-                            DashboardSource.STEPS -> null
-                        }
-                        WeeklyCard(metric, metrics.getValue(metric), selectedDay, today, { selected = it.toString() },
-                            headerActions = {
-                                if (viewLabel != null) {
-                                    DashboardIconAction(R.drawable.ic_visibility, viewLabel) { detail = metric.source }
-                                }
-                            }) {
-                            if (metric.source == DashboardSource.NUTRITION
-                                || health.statuses[metric.source] != SourceStatus.READY) DashboardActions {
-                                if (metric.source == DashboardSource.NUTRITION) {
-                                    DashboardOutlineAction(R.drawable.ic_list, "Open food log") { openFoodLog(selectedDay) }
-                                }
-                                if (metric != DashboardMetric.PROTEIN) {
-                                    SourceMessage(metric.source, health.statuses[metric.source],
-                                        { connect(metric.source) }, { revision++ })
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                item(key = "nutrition") {
-                    NutritionCard(days.getValue(today), metrics.getValue(DashboardMetric.CALORIES).last(),
-                        metrics.getValue(DashboardMetric.PROTEIN).last(), openProfile,
-                        onDetails = { detail = DashboardSource.NUTRITION }) {
-                        SourceMessage(DashboardSource.NUTRITION, health.statuses[DashboardSource.NUTRITION],
-                            { connect(DashboardSource.NUTRITION) }, { revision++ })
-                    }
-                }
-                item(key = "hydration") {
-                    val point = metrics.getValue(DashboardMetric.FLUIDS).last()
-                    val water = localDrinks.filter { it.isLoggedDrink() && it.plainWater }.sumOf { it.volumeMl }
-                    HydrationCard(point, water, openProfile, onDetails = { detail = DashboardSource.HYDRATION },
-                        addDrink = { DrinkQuickAdd(vm, today, today, zone, settings, iconOnly = true) }, error = action.error) {
-                        SourceMessage(DashboardSource.HYDRATION, health.statuses[DashboardSource.HYDRATION],
-                            { connect(DashboardSource.HYDRATION) }, { revision++ })
-                    }
-                }
-                item(key = "activity") {
-                    val status = health.statuses[DashboardSource.STEPS]
-                    ActivityCard(metrics.getValue(DashboardMetric.STEPS).last(), status, openProfile) {
-                        SourceMessage(DashboardSource.STEPS, status, { connect(DashboardSource.STEPS) }, { revision++ })
-                    }
-                }
+                if (detail != DashboardSource.NUTRITION) PinnedPageBar("Dashboard", list, goBack, modifier = Modifier.align(Alignment.TopCenter))
             }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }

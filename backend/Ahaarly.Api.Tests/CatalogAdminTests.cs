@@ -1,0 +1,553 @@
+using System.Diagnostics;
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Ahaarly.Api.Catalog;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Ahaarly.Api.Tests;
+
+public sealed class CatalogAdminTests
+{
+    private const string Operator = "operator@example.com";
+    private const string Issuer = "https://catalog-test.cloudflareaccess.com";
+    private const string Audience = "catalog-admin-test";
+    private const string Origin = "https://ahaarly.piyushdoorwar.com";
+    private const string ProductUrl = "/api/v1/catalog/products/1234567890128";
+    private const string EditUrl = "/admin/catalog/" + CatalogFixtures.Barcode;
+    private const string ReviewUrl = "/admin/review/" + CatalogFixtures.Barcode;
+
+    [Fact]
+    public async Task SC_21_SC_22_SC_23_admin_can_add_search_edit_retire_restore_and_guard_deletion()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+
+        var form = ProductForm();
+        var invalid = await PostForm(admin, "/admin/catalog/new", WithBrandUrl());
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Contains("error-sourceUrl", await invalid.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(admin, "/admin/catalog/new", form, "https://other.example")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(admin, "/admin/catalog/new", form, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/catalog/new", form)).StatusCode);
+        Assert.Equal(EditUrl, (await PostForm(admin, "/admin/catalog/new", form)).Headers.Location?.ToString());
+
+        var search = await admin.GetStringAsync("/admin/catalog?q=mas+kafi");
+        Assert.Contains(EditUrl, search);
+        Assert.DoesNotContain("Masala Chana", await admin.GetStringAsync("/admin/catalog?q=unrelated"));
+        var initial = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        Assert.Equal(120, initial.GetProperty("product").GetProperty("nutrients").GetProperty("sodium").GetDecimal());
+
+        form["version"] = "1";
+        form["reason"] = "Correct the printed name";
+        form["name"] = "Masala Chana & Makhana";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, EditUrl, form)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostForm(admin, EditUrl, form)).StatusCode);
+        Assert.Contains("Version 1", await admin.GetStringAsync(EditUrl));
+
+        var state = new Dictionary<string, string>
+        {
+            ["action"] = "retire", ["version"] = "2", ["reason"] = "Old label", ["confirm"] = "yes",
+        };
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, EditUrl + "/status", state)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+        Assert.DoesNotContain(EditUrl, await admin.GetStringAsync("/admin/catalog"));
+        Assert.Contains(EditUrl, await admin.GetStringAsync("/admin/catalog?retired=1"));
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.GetAsync(EditUrl + "/delete")).StatusCode);
+
+        state["action"] = "restore";
+        state["version"] = "3";
+        state["reason"] = "Pack verified";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, EditUrl + "/status", state)).StatusCode);
+        var restored = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        Assert.Equal(4, restored.GetProperty("version").GetInt32());
+
+        form["barcode"] = "96385074";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/catalog/new", form)).StatusCode);
+        const string unused = "/admin/catalog/00000096385074";
+        state["action"] = "retire";
+        state["version"] = "1";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, unused + "/status", state)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync(unused + "/delete")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostForm(admin, unused + "/delete", state)).StatusCode);
+        state["confirmBarcode"] = "00000096385074";
+        state["version"] = "2";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, unused + "/delete", state)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(unused)).StatusCode);
+
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        Assert.Equal(4, await db.Revisions.CountAsync());
+        var audit = await db.Audit.SingleAsync(row => row.Action == "update");
+        Assert.Equal(Operator, audit.CreatedBy);
+        Assert.Contains("Makhana", audit.After!);
+        Assert.DoesNotContain("Makhana", audit.Before!);
+        Assert.Equal(1, await db.Audit.CountAsync(row => row.Action == "delete"));
+
+        Dictionary<string, string> WithBrandUrl() => new(form)
+        {
+            ["source"] = "web_search", ["sourceUrl"] = "https://world.openfoodfacts.org/product/123",
+        };
+    }
+
+    [Fact]
+    public async Task SC_12_SC_25_admin_and_MCP_edit_or_delete_pending_drafts_without_publishing()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/review/new", ProductForm())).StatusCode);
+        var listed = await Tool(admin, "list_drafts", new { barcode = "1234567890128" });
+        var original = Assert.Single(listed.GetProperty("drafts").EnumerateArray());
+        var originalId = original.GetProperty("id").GetString()!;
+        Assert.Equal("admin", original.GetProperty("channel").GetString());
+        Assert.False(original.TryGetProperty("submitterId", out _));
+
+        var edit = ProductForm();
+        edit["name"] = "Updated draft name";
+        edit["reason"] = "Read the label again";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, ReviewUrl + "/edit/" + originalId, edit)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, ReviewUrl + "/approve/" + originalId, new())).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, "/admin/review/not-a-barcode/approve/" + originalId, new())).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, "/admin/review/not-a-barcode", new()
+        {
+            ["reject"] = "yes", ["reason"] = "Typo in the address",
+        })).StatusCode);
+
+        var revised = Assert.Single((await Tool(admin, "list_drafts", new { })).GetProperty("drafts").EnumerateArray());
+        var revisedId = revised.GetProperty("id").GetString()!;
+        Assert.NotEqual(originalId, revisedId);
+        Assert.Equal("Updated draft name", revised.GetProperty("product").GetProperty("name").GetString());
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, ReviewUrl + "/delete/" + revisedId, new()
+        {
+            ["confirm"] = "yes", ["reason"] = "Prepare an updated label",
+        })).StatusCode);
+
+        var mcp = await Tool(admin, "add_product", CatalogFixtures.Product);
+        var id = mcp.GetProperty("draftId").GetString()!;
+        var updated = await Tool(admin, "update_draft", new { draft_id = id, changes = new { name = "Reviewed name" }, reason = "Corrected spelling" });
+        var current = updated.GetProperty("draftId").GetString()!;
+        Assert.NotEqual(id, current);
+        var fetched = await Tool(admin, "get_draft", new { draft_id = current });
+        Assert.Equal("Reviewed name", fetched.GetProperty("product").GetProperty("name").GetString());
+        await Tool(admin, "delete_draft", new { draft_id = current, reason = "Use another photo" });
+        Assert.Empty((await Tool(admin, "list_drafts", new { })).GetProperty("drafts").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SC_21_search_pages_keep_matching_results_and_return_fifty_at_a_time()
+    {
+        await using var harness = await TestOrigin.CreateAsync();
+        using var scope = harness.Factory.Services.CreateScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<ProductCatalog>();
+        for (var number = 1; number <= 51; number++)
+        {
+            var prefix = number.ToString("D13");
+            var sum = prefix.Select((digit, i) => (digit - '0') * (i % 2 == 0 ? 3 : 1)).Sum();
+            var product = CatalogFixtures.Product with { Barcode = prefix + (10 - sum % 10) % 10 };
+            await catalog.PublishAsync(new("add", product, 0), Operator, default);
+        }
+        var first = await catalog.SearchAsync("kafi mas", 1, false, default);
+        var second = await catalog.SearchAsync("kafi mas", 2, false, default);
+        Assert.Equal(50, first.Products.Count);
+        Assert.Equal(2, first.NextPage);
+        Assert.Null(second.NextPage);
+        var last = Assert.Single(second.Products);
+        Assert.DoesNotContain(first.Products, product => product.Product.Barcode == last.Product.Barcode);
+    }
+
+    [Fact]
+    public async Task SC_24_SC_25_SC_26_mcp_requires_access_and_queues_versioned_changes_for_review()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var operatorClient = Admin(harness, keys.Token());
+        using var foreign = Admin(harness, keys.Token("unlisted@example.com"));
+        using var service = Admin(harness, keys.Token(null, "fixture.access"));
+        using var phone = await PhoneAsync(harness, google);
+        using var anonymous = harness.Factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Forbidden, (await anonymous.PostAsJsonAsync("/admin/mcp", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await foreign.PostAsJsonAsync("/admin/mcp", new { })).StatusCode);
+        // SC-24: a token with the operator's email but signed by another key, a phone session,
+        // and an unmapped service token are all refused.
+        using (var attacker = new AccessIssuer())
+        using (var forged = Admin(harness, attacker.Token()))
+            Assert.Equal(HttpStatusCode.Forbidden, (await forged.PostAsJsonAsync("/admin/mcp", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await phone.PostAsJsonAsync("/admin/mcp", new { })).StatusCode);
+        using (var unmapped = Admin(harness, keys.Token(null, "other.access")))
+            Assert.Equal(HttpStatusCode.Forbidden, (await unmapped.PostAsJsonAsync("/admin/mcp", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await service.GetAsync("/admin/catalog")).StatusCode);
+
+        var initialized = await Rpc(service, "initialize", new { protocolVersion = "2025-11-25" });
+        Assert.Equal("2025-11-25", initialized.GetProperty("protocolVersion").GetString());
+        var tools = await Rpc(operatorClient, "tools/list", new { });
+        Assert.Equal(10, tools.GetProperty("tools").GetArrayLength());
+        Assert.Contains("sodium", tools.ToString());
+        using var crossOrigin = new HttpRequestMessage(HttpMethod.Post, "/admin/mcp")
+        {
+            Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method = "tools/list" }),
+        };
+        crossOrigin.Headers.Add("Origin", "https://other.example");
+        Assert.Equal(HttpStatusCode.Forbidden, (await operatorClient.SendAsync(crossOrigin)).StatusCode);
+
+        var draft = await Tool(service, "add_product", CatalogFixtures.Product);
+        Assert.Equal("queued_for_review", draft.GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+        Assert.Contains("MCP proposal", await operatorClient.GetStringAsync(ReviewUrl));
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(operatorClient, "/admin/review/bulk", new()
+        {
+            ["draft"] = draft.GetProperty("draftId").GetString()!,
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await phone.GetAsync(ProductUrl)).StatusCode);
+
+        var update = await Tool(operatorClient, "update_product", new
+        {
+            barcode = CatalogFixtures.Barcode, changes = new { nutrients = new { sodium = 150 } },
+            reason = "Updated label",
+        });
+        Assert.Contains("Previously 120", await operatorClient.GetStringAsync(ReviewUrl));
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(operatorClient,
+            ReviewUrl + "/approve/" + update.GetProperty("draftId").GetString(), new())).StatusCode);
+        var current = await Tool(operatorClient, "get_product", new { barcode = CatalogFixtures.Barcode });
+        Assert.Equal(2, current.GetProperty("version").GetInt32());
+        Assert.Equal(150, current.GetProperty("product").GetProperty("nutrients").GetProperty("sodium").GetDecimal());
+        Assert.Equal(350, current.GetProperty("product").GetProperty("nutrients").GetProperty("kcal").GetDecimal());
+
+        await Tool(operatorClient, "update_product", new
+        {
+            barcode = CatalogFixtures.Barcode, changes = new { brand = "Second pending change" }, reason = "New label",
+        });
+        var retire = await Tool(operatorClient, "retire_product", new { barcode = CatalogFixtures.Barcode, reason = "Discontinued" });
+        Assert.Equal(HttpStatusCode.OK, (await phone.GetAsync(ProductUrl)).StatusCode);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(operatorClient,
+            ReviewUrl + "/approve/" + retire.GetProperty("draftId").GetString(), new())).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+        var search = await Tool(operatorClient, "search_products", new { query = "chana" });
+        Assert.Empty(search.GetProperty("products").EnumerateArray());
+
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        Assert.Equal(6, await db.Audit.CountAsync(row => row.CreatedBy == Operator && row.Channel == "via_mcp"));
+        Assert.Equal(0, await db.Drafts.CountAsync(row => row.ReviewedAt == null));
+    }
+
+    [Fact]
+    public async Task SC_07_SC_09_SC_10_SC_12_drafts_validate_product_data_remove_submitters_and_keep_daily_quota()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+        var input = CatalogFixtures.Product with { LabelReader = "ocr_rules", AppVersion = "0.3.0" };
+        var forbiddenSource = input with { Source = "web_search", BarcodeMatch = null, LabelReader = null,
+            SourceUrl = "https://world.openfoodfacts.org/product/123" };
+        Assert.Equal(HttpStatusCode.BadRequest, (await phone.PostAsJsonAsync("/api/v1/catalog/drafts", forbiddenSource)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await phone.PostAsJsonAsync("/api/v1/catalog/drafts",
+            input with { BarcodeMatch = "mismatch" })).StatusCode);
+        var accepted = await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+        var html = await admin.GetStringAsync(ReviewUrl);
+        Assert.Contains("Matched", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("user@example.com", html);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, ReviewUrl, new()
+        {
+            ["reject"] = "yes", ["reason"] = "Need a clearer label",
+        })).StatusCode);
+
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var rejected = await db.Drafts.SingleAsync();
+        Assert.NotNull(rejected.ReviewedAt);
+        Assert.Null(rejected.SubmitterId);
+        var audit = await db.Audit.SingleAsync();
+        Assert.DoesNotContain("user@example.com", audit.Before!);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SC_07_SC_10_android_retry_reuses_pending_draft_and_only_admin_approval_publishes()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+
+        var input = CatalogFixtures.Product with { AppVersion = "0.3.0", LabelReader = "claude_image" };
+        using var first = await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input);
+        using var repeated = await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input);
+        Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, repeated.StatusCode);
+        var id = (await first.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+        Assert.Equal(id, (await repeated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await PostForm(phone, ReviewUrl + "/approve/" + id, new())).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await phone.PostAsJsonAsync("/admin/mcp", new
+        {
+            jsonrpc = "2.0", id = 1, method = "tools/call", @params = new
+            {
+                name = "approve_draft", arguments = new { draft_id = id },
+            },
+        })).StatusCode);
+        var pending = await Tool(admin, "get_draft", new { draft_id = id });
+        Assert.Equal("android", pending.GetProperty("channel").GetString());
+        Assert.False(pending.TryGetProperty("submitterId", out _));
+        var withdrawal = await Rpc(admin, "tools/call", new
+        {
+            name = "delete_draft",
+            arguments = new { draft_id = id, reason = "Test withdrawing a phone draft" },
+        });
+        Assert.True(withdrawal.GetProperty("isError").GetBoolean());
+        var corrected = await Tool(admin, "update_draft", new
+        {
+            draft_id = id, changes = new { name = "Corrected label name" }, reason = "Verified against the pack",
+        });
+        var newId = corrected.GetProperty("draftId").GetString()!;
+        Assert.NotEqual(id, newId);
+        var oldApproval = await Rpc(admin, "tools/call", new { name = "approve_draft", arguments = new { draft_id = id } });
+        Assert.True(oldApproval.GetProperty("isError").GetBoolean());
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+        var approval = await Tool(admin, "approve_draft", new { draft_id = newId });
+        Assert.Equal("published", approval.GetProperty("status").GetString());
+        var live = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        Assert.Equal("Corrected label name", live.GetProperty("product").GetProperty("name").GetString());
+
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var reviewed = await db.Drafts.SingleAsync(draft => draft.Id == Guid.Parse(newId));
+        Assert.Null(reviewed.SubmitterId);
+        Assert.Equal("approved", reviewed.Decision);
+        Assert.True(await db.Drafts.AllAsync(draft => draft.SubmitterId == null));
+        Assert.True(await db.Audit.AnyAsync(entry => entry.Action == "approve_draft" && entry.Channel == "via_mcp"));
+    }
+
+    [Fact]
+    public async Task SC_17_signed_in_seeders_can_submit_multiple_drafts_and_products_stay_pending()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var ordinary = await PhoneAsync(harness, google);
+        using var invited = await PhoneAsync(harness, google, "invite", "seeder@example.com");
+        using var operatorPhone = await PhoneAsync(harness, google, "operator", Operator);
+        using var anonymous = harness.Factory.CreateClient();
+
+        const string capabilities = "/api/v1/catalog/capabilities";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(capabilities)).StatusCode);
+        Assert.False((await ordinary.GetFromJsonAsync<JsonElement>(capabilities)).GetProperty("canSeed").GetBoolean());
+        Assert.True((await invited.GetFromJsonAsync<JsonElement>(capabilities)).GetProperty("canSeed").GetBoolean());
+        Assert.True((await operatorPhone.GetFromJsonAsync<JsonElement>(capabilities)).GetProperty("canSeed").GetBoolean());
+
+        var product = CatalogFixtures.Product with { AppVersion = "0.3.0", LabelReader = "claude_image" };
+        Assert.Equal(HttpStatusCode.Forbidden, await SubmitSeed(ordinary, product));
+        Assert.Equal(HttpStatusCode.Accepted, await SubmitSeed(invited, product));
+        Assert.Equal(HttpStatusCode.Accepted, await SubmitSeed(invited,
+            product with { Barcode = "00000096385074", Name = "Second synthetic product" }));
+        Assert.Equal(HttpStatusCode.NotFound, (await invited.GetAsync(ProductUrl)).StatusCode);
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        Assert.Equal(2, await db.Drafts.CountAsync(draft => draft.ReviewedAt == null));
+        Assert.True(await db.Drafts.AllAsync(draft => draft.Operator == null));
+
+        static async Task<HttpStatusCode> SubmitSeed(HttpClient client, ProductData data)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/catalog/drafts")
+                { Content = JsonContent.Create(data) };
+            request.Headers.Add("X-Ahaarly-Catalog-Seeding", "1");
+            using var result = await client.SendAsync(request);
+            return result.StatusCode;
+        }
+    }
+
+    [Fact]
+    public async Task SC_22_browser_preview_publishes_from_the_admin_form()
+    {
+        var previewDirectory = Environment.GetEnvironmentVariable("AHAARLY_ADMIN_PREVIEW_DIR");
+        if (string.IsNullOrWhiteSpace(previewDirectory))
+            return;
+
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google, browser: true);
+        var baseAddress = harness.Factory.Services.GetRequiredService<IServer>()
+            .Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+        harness.Factory.Services.GetRequiredService<IConfiguration>()["Admin:Origin"] = baseAddress;
+        var root = AppContext.BaseDirectory;
+        while (!Directory.Exists(Path.Combine(root, "backend", "tests", "e2e")))
+            root = Directory.GetParent(root)?.FullName ?? throw new DirectoryNotFoundException("Ahaarly repository root");
+        var process = new ProcessStartInfo("node", Path.Combine(root, "backend/tests/e2e/admin-preview.mjs"))
+        {
+            UseShellExecute = false,
+        };
+        process.Environment["CATALOG_PREVIEW_BASE"] = baseAddress;
+        process.Environment["CATALOG_PREVIEW_ASSERTION"] = keys.Token();
+        process.Environment["CATALOG_PREVIEW_OUTPUT"] = Path.GetFullPath(previewDirectory);
+        using var browser = Process.Start(process)!;
+        await browser.WaitForExitAsync();
+        Assert.Equal(0, browser.ExitCode);
+    }
+
+    [Fact]
+    public async Task PB_13_PB_14_PB_15_tables_use_area_schemas_UUIDv7_keys_and_context_row_metadata()
+    {
+        using (var design = new CatalogDb(new DbContextOptionsBuilder<CatalogDb>().UseNpgsql("Host=unused").Options))
+        {
+            var tables = design.Model.GetEntityTypes().Select(entity => $"{entity.GetSchema()}.{entity.GetTableName()}")
+                .Order().ToArray();
+            Assert.Equal(["catalog.audit_entries", "catalog.draft_quotas", "catalog.drafts", "catalog.products",
+                "catalog.revisions", "identity.sessions", "identity.users"], tables);
+            Assert.All(design.Model.GetEntityTypes(), entity =>
+                Assert.True(typeof(TrackedRow).IsAssignableFrom(entity.ClrType), entity.ClrType.Name));
+            Assert.Equal(["Id"], design.Model.FindEntityType(typeof(CatalogProduct))!
+                .FindPrimaryKey()!.Properties.Select(property => property.Name));
+        }
+
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+        var input = CatalogFixtures.Product with { LabelReader = "ocr_rules", AppVersion = "0.3.0" };
+        using var accepted = await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var draftId = (await accepted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(7, draftId.Version);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, ReviewUrl + "/approve/" + draftId, new())).StatusCode);
+
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var user = await db.Users.SingleAsync();
+        var session = await db.Sessions.SingleAsync();
+        var draft = await db.Drafts.SingleAsync();
+        var product = await db.Products.SingleAsync();
+        var revision = await db.Revisions.SingleAsync();
+        var quota = await db.Set<CatalogDraftQuota>().SingleAsync();
+        Assert.All(new[] { user.Id, session.Id, draft.Id, product.Id }, id => Assert.Equal(7, id.Version));
+        Assert.Equal(CatalogFixtures.Barcode, product.Barcode);
+        Assert.Equal(product.Id, revision.ProductId);
+
+        Assert.Equal((RowActor.App, RowActor.App), (user.CreatedBy, session.CreatedBy));
+        Assert.Equal((RowActor.App, RowActor.App), (draft.CreatedBy, quota.CreatedBy));
+        Assert.Equal((Operator, Operator), (draft.UpdatedBy, product.CreatedBy));
+        Assert.Equal(Operator, revision.CreatedBy);
+        Assert.True(await db.Audit.AllAsync(entry => entry.CreatedBy == Operator));
+        Assert.True(draft.UpdatedAt >= draft.CreatedAt);
+        Assert.Equal(product.CreatedAt, product.UpdatedAt);
+
+        TrackedRow[] rows = [user, session, draft, product, revision, quota, .. await db.Audit.ToArrayAsync()];
+        string[] forbidden = ["user@example.com", user.Id.ToString()];
+        Assert.All(rows.SelectMany(row => new[] { row.CreatedBy, row.UpdatedBy }), actor => Assert.DoesNotContain(actor, forbidden));
+    }
+
+    private static Task<TestOrigin> OriginAsync(AccessIssuer keys, TestGoogleIssuer google, bool browser = false) => TestOrigin.CreateAsync(
+        extraConfig: new Dictionary<string, string?>
+        {
+            ["CloudflareAccess:Issuer"] = Issuer,
+            ["CloudflareAccess:Audience"] = Audience,
+            ["Admin:AllowedEmails"] = Operator,
+            ["Admin:McpServiceTokens:0:ClientId"] = "fixture.access",
+            ["Admin:McpServiceTokens:0:Email"] = Operator,
+            ["Catalog:DailyDraftLimit"] = "1",
+            ["Catalog:SeederEmails"] = "seeder@example.com",
+            ["Admin:Origin"] = Origin,
+        }, documentRetriever: keys.Retriever, googleIssuer: google, browser: browser);
+
+    private static HttpClient Admin(TestOrigin harness, string token)
+    {
+        var client = harness.Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("Cf-Access-Jwt-Assertion", token);
+        return client;
+    }
+
+    private static async Task<HttpClient> PhoneAsync(TestOrigin harness, TestGoogleIssuer google,
+        string sub = "user-1", string email = "user@example.com")
+    {
+        var client = harness.Factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            await harness.SignInAsync(client, google, sub, email));
+        return client;
+    }
+
+    private static async Task<HttpResponseMessage> PostForm(HttpClient client, string path,
+        Dictionary<string, string> values, string? origin = Origin)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new FormUrlEncodedContent(values) };
+        if (origin is not null)
+            request.Headers.Add("Origin", origin);
+        return await client.SendAsync(request);
+    }
+
+    private static Dictionary<string, string> ProductForm() => new()
+    {
+        ["barcode"] = "1234567890128", ["name"] = "Masala Chana", ["brand"] = "Kāfi Kitchen",
+        ["quantity"] = "180 g", ["basis"] = "g", ["kcal"] = "350", ["protein_g"] = "18",
+        ["carbs_g"] = "56", ["fat_g"] = "6", ["sodium"] = "120", ["source"] = "label_photo",
+    };
+
+    private static async Task<JsonElement> Tool(HttpClient client, string name, object arguments)
+    {
+        var result = await Rpc(client, "tools/call", new { name, arguments });
+        Assert.False(result.GetProperty("isError").GetBoolean(), result.ToString());
+        return result.GetProperty("structuredContent");
+    }
+
+    private static async Task<JsonElement> Rpc(HttpClient client, string method, object args)
+    {
+        using var response = await client.PostAsJsonAsync("/admin/mcp", new { jsonrpc = "2.0", id = 1, method, @params = args });
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(body.TryGetProperty("error", out _), body.ToString());
+        return body.GetProperty("result");
+    }
+
+    internal sealed class AccessIssuer : IDisposable
+    {
+        private readonly RSA rsa = RSA.Create(2048);
+
+        internal StaticJwksRetriever Retriever
+        {
+            get
+            {
+                var key = new RsaSecurityKey(rsa.ExportParameters(false)) { KeyId = "catalog-fixture" };
+                var jwks = JsonSerializer.Serialize(new { keys = new[] { JsonWebKeyConverter.ConvertFromRSASecurityKey(key) } });
+                return new StaticJwksRetriever(Issuer + "/cdn-cgi/access/certs", jwks);
+            }
+        }
+
+        internal string Token(string? email = Operator, string? service = null)
+        {
+            var signing = new SigningCredentials(new RsaSecurityKey(rsa) { KeyId = "catalog-fixture" }, SecurityAlgorithms.RsaSha256);
+            var claims = new List<Claim> { new("sub", "catalog-fixture") };
+            if (email is not null)
+                claims.Add(new("email", email));
+            if (service is not null)
+                claims.Add(new("common_name", service));
+            return new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(Issuer, Audience, claims,
+                DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(5), signing));
+        }
+
+        public void Dispose() => rsa.Dispose();
+    }
+}

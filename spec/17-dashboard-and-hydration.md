@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved
+Status: Approved (Built except moving the dashboard to the shared number formatter, ND-01, and DH-17..DH-19)
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -8,19 +8,23 @@ against my own targets today and how those same measures changed over the past s
 
 ## Screens and navigation
 
-- DH-01 Add **Dashboard** as a top-level item above **Food log** in the left chat menu.
+- DH-01 Add **Dashboard** as the first action below the brand heading in the left chat
+  menu (the Food log moved to the chat header, FL-03).
   Opening it closes the menu. Back returns to the same conversation and draft. The dashboard
   opens on **Today** and follows the current food day even when opened from an older chat.
 - DH-02 **Today** shows four figures in three groups. **Nutrition** shows calories and protein
-  against their targets, plus logged carbs, fat and fiber. **Hydration** shows total fluids,
-  how much was plain water, and **Add drink**. **Activity** shows steps and their target.
+  against their targets, plus logged carbs, fat and fiber. **Hydration** shows total fluids
+  against the target and **Add drink**; the plain-water subtotal (DH-11) is on **View
+  drinks** (DH-14), not on the card (DH-19). **Activity** shows steps and their target.
   Show the logged amount against the target, for example **1,450 / 2,000 mL**, and the
   amount remaining below target. Show **Set target** if one is missing. Calories use neutral
   language such as **150 kcal above target**. Protein, fluids and steps can show **Target
   reached**. Values above target remain visible even when the progress bar is full.
   Put calories and protein together at the top, with secondary nutrients below them. Group
-  drink logging and activity in separate cards. Put the **Add drink** plus icon beside
-  **View drinks** in the Hydration card header, with an accessible label and tooltip.
+  drink logging and activity in separate cards. The eye icon for details is the trailing
+  action on every Dashboard card that offers it. In the Hydration header, put the
+  **Add drink** plus immediately before the **View drinks** eye. Both have accessible
+  labels and tooltips.
   The period selector is the only header context above the overview cards.
 - DH-03 **Last 7 days** shows today and the previous six food days. Show seven daily bars
   per measure for calories, protein, fluids and steps.
@@ -46,7 +50,7 @@ against my own targets today and how those same measures changed over the past s
 | Measure | What counts | Target |
 |---|---|---|
 | Calories and protein | Confirmed Ahaarly Food log entries plus nutrition from other Health Connect apps when connected | Existing daily targets in **Profile** |
-| Carbs, fat and fiber | The same local and Health Connect entries. Label partially reported values as logged and leave wholly unreported values blank | — |
+| Carbs, fat and fiber | The same local and Health Connect entries. Show the sum of the reported values with no extra label (DH-19); leave wholly unreported values blank | — |
 | Fluids | Confirmed Ahaarly drink volumes plus hydration from other Health Connect apps when connected. Plain water is a subtotal of identifiable local entries | Optional daily fluid target in mL |
 | Steps | Health Connect's `StepsRecord.COUNT_TOTAL` for the food day | Optional daily step target |
 
@@ -71,6 +75,50 @@ against my own targets today and how those same measures changed over the past s
   connected data in the detail pages. On overview cards, show source status when action
   is available or a changing condition needs explaining. Dashboard calculations work
   on the device without a Claude key. [Android step tracking](https://developer.android.com/health-and-fitness/health-connect/features/steps) · [Health Connect aggregation](https://developer.android.com/health-and-fitness/health-connect/aggregate-data)
+- DH-07a **No connection flash on open.** "Not checked yet" is its own state, never shown
+  as disconnected. Until the app knows a source's state (saved setting read, Health Connect
+  availability and granted permissions checked), its card shows no **Connect**, permission,
+  unavailable or error message. Local totals render at once. Each Health Connect figure
+  holds its final size with a neutral placeholder of the same height until it has a value
+  or a settled state, so nothing above or below it moves (no layout shift). Only a settled
+  state (DH-07: disabled, permission removed, unavailable, empty, read error) may show an
+  action, and it shows in the card header (DH-17), never as a line in the card body. *(Observed: on first open the cards briefly show **Connect**, then it disappears
+  once the check returns.)*
+- DH-07b The connection check does not wait for the dashboard. The app checks availability
+  and granted permissions at app start and on return to the foreground, off the main
+  thread, and keeps the last result in memory; the dashboard starts from it and refreshes
+  in the background. A change found by the refresh (for example a permission revoked in
+  Health Connect) updates only that card's message, in place. *(test: a dashboard state
+  built before the check finishes contains no Connect action)*
+- DH-17 **Connection state lives in the card header, as one icon.** On Today and Last 7
+  days alike, a card that reads from Health Connect (DH-07) shows its source state as one
+  icon button in the header, placed before the card's other header icons (Add drink,
+  View details), so its appearing or going away moves nothing else. With a 48dp target and a
+  content description and tooltip:
+  - **Connect** (`link`, `accent`): the source is off or its permission was removed. Tapping
+    it turns the source on and asks for that read permission (DH-07). Once granted, the icon
+    goes away and the figures fill in, in place.
+  - **Read failed** (`status_failed`, `warning`): tapping it retries the read.
+  - **Health Connect unavailable** (`link_off`, `muted`, added to the icon manifest, IC-02):
+    tapping it shows one line saying why, in a snackbar.
+  - Connected and read, or not checked yet (DH-07a): no icon.
+  Status lines such as "Connect Health Connect to see steps" are no longer drawn in the card
+  body on either tab. *(test: no dashboard card body holds a connection or permission
+  message; the header icon follows the source state)*
+- DH-18 **A card is only as tall as its content.** No card reserves blank space for a
+  status line, a message that may appear, or a fixed height; the space under the last row
+  of a card is its normal padding, on Today and on every Last 7 days chart card. The DH-07a
+  placeholders hold only the figures themselves. Figures that come only from Health Connect
+  (steps) show "—" in `muted` and an empty meter track while the source is not connected,
+  in the same size as a value, so connecting fills them without moving anything. Figures
+  with local data (calories, protein, carbs, fat, fiber, fluids) show the local totals as
+  normal. *(Observed: the Nutrition and Hydration cards end in a large empty area.)*
+- DH-19 **No extra notes on the overview cards.** The fiber tile (and carbs and fat) shows
+  its value with no "Logged" label under it, even when only some entries reported it. The
+  Hydration card shows fluids, the target, the meter and the remaining amount, and nothing
+  under them: the "N mL plain water logged in Ahaarly" line moves to **View drinks**. The
+  same applies to the matching Last 7 days cards. Source names and partial reporting stay
+  on the detail pages (DH-07, DH-06).
 - DH-08 Keep all four optional targets editable in **Profile** and link to them from the
   dashboard. Keep the user's existing calorie and protein targets and their validation. Accept
   positive whole numbers for fluids and steps. Let the user clear any target. The targets for
@@ -147,6 +195,14 @@ against my own targets today and how those same measures changed over the past s
   today's totals, then select a previous day in Last 7 days and open that day's Food log or
   drinks. Navigate back and check the chat and draft are still there. Check that large text and
   TalkBack expose the date, value, target and missing-data state for each chart point.
+- For DH-07a and DH-07b, cold-start the app with all three sources connected and open the
+  Dashboard at once: no **Connect** or permission message appears at any point and no card
+  jumps. Repeat with one source disconnected: its **Connect** icon appears in the card
+  header without moving the cards or the other header icons; tap it, grant the
+  permission, and check the icon goes away and the figures fill in, in place. On both tabs,
+  no card ends in blank space, the fiber tile has no "Logged" label, and the Hydration card
+  has no plain-water line. Revoke a permission in Health Connect, return to the app, and
+  check only that card's message changes.
 - For DH-04 to DH-06 *(test)*, log 500 mL water and 200 mL black coffee at 03:59, another drink at
   04:00, and a zero-calorie food entry. Verify day assignment and distinguish a measured zero,
   an empty day, a partial day, pending deletion, and a local save awaiting sync. Verify the

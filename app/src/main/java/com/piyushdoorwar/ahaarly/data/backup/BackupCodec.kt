@@ -13,6 +13,8 @@ import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.StoredFood
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
+import com.piyushdoorwar.ahaarly.data.db.isLogged
+import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FilterOutputStream
@@ -48,12 +50,19 @@ internal data class BackupSnapshot(
     val settings: BackupPreferences,
     val images: Map<String, File>,
     val drinks: List<DrinkEntry> = emptyList(),
-)
+) {
+    /** BK-23: include a logged entry only if the backup would restore it to the log. */
+    fun missingLogEntries(foodIds: List<String>, drinkIds: List<String>): Int {
+        val backedUpFoods = entries.filter(FoodEntry::isLogged).mapTo(mutableSetOf(), FoodEntry::id)
+        val backedUpDrinks = drinks.filter(DrinkEntry::isLoggedDrink).mapTo(mutableSetOf(), DrinkEntry::id)
+        return foodIds.count { it !in backedUpFoods } + drinkIds.count { it !in backedUpDrinks }
+    }
+}
 
 internal class InvalidBackup(message: String) : IllegalArgumentException(message)
 
 internal object BackupMigrations {
-    const val CURRENT = 2
+    const val CURRENT = 3
 
     fun validate(version: Int) {
         if (version > CURRENT) throw InvalidBackup("This backup needs a newer version of Ahaarly.")

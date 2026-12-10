@@ -38,7 +38,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.piyushdoorwar.ahaarly.R
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.util.Date
 
@@ -48,6 +48,7 @@ import java.util.Date
 internal fun MessageWithActions(
     at: Long, text: String?, modifier: Modifier = Modifier,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    showTime: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var sheet by remember { mutableStateOf(false) }
@@ -63,7 +64,7 @@ internal fun MessageWithActions(
     )
     Column(modifier.then(press), horizontalAlignment = horizontalAlignment) {
         content()
-        MessageMeta(at)
+        if (showTime) MessageMeta(at)
     }
     if (sheet && !text.isNullOrBlank()) MessageActionSheet(text) { sheet = false }
 }
@@ -93,12 +94,12 @@ private fun MessageActionSheet(text: String, onDismiss: () -> Unit) {
                 color = colors.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            SheetAction(R.drawable.ic_copy, "Copy") {
+            SheetAction(AppIcons.copy, "Copy") {
                 context.getSystemService(ClipboardManager::class.java)
                     .setPrimaryClip(ClipData.newPlainText("Ahaarly message", text))
                 onDismiss()
             }
-            SheetAction(R.drawable.ic_share, "Share") {
+            SheetAction(AppIcons.share, "Share") {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                 context.startActivity(Intent.createChooser(send, null))
                 onDismiss()

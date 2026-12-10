@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.core.format
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -12,7 +13,9 @@ class NumbersTest {
 
     @Test
     fun `ND-02 rounds per unit and drops a trailing zero`() {
-        assertEquals("1123", Numbers.text(1122.96, "kcal"))
+        assertEquals("1,123", Numbers.text(1122.96, "kcal", Locale.US))
+        assertEquals("1,450", Numbers.text(1450.4, "mL", Locale.US))
+        assertEquals("1.250,5", Numbers.text(1250.5, "g", Locale.GERMANY))
         assertEquals("27", Numbers.text(27.02, "g"))
         assertEquals("12.5", Numbers.text(12.46, "mg"))
         assertEquals("300", Numbers.text(299.6, "mL"))
@@ -37,5 +40,19 @@ class NumbersTest {
     fun `ND-04 editable text never carries a marker`() {
         assertEquals("0", Numbers.editable(0.04, "g"))
         assertEquals("65.4", Numbers.editable(65.39999999999999, "g"))
+    }
+
+    @Test
+    fun `text for Claude keeps one format whatever the phone locale`() {
+        val before = Locale.getDefault(Locale.Category.FORMAT)
+        try {
+            Locale.setDefault(Locale.Category.FORMAT, Locale.GERMANY)
+            assertEquals("1250.5", Numbers.forClaude(1250.5, "g"))
+            assertEquals("1450", Numbers.forClaude(1450.4, "mL"))
+            assertEquals("<0.1", Numbers.forClaude(0.04, "g"))
+            assertEquals("1.250,5", Numbers.text(1250.5, "g"))
+        } finally {
+            Locale.setDefault(Locale.Category.FORMAT, before)
+        }
     }
 }

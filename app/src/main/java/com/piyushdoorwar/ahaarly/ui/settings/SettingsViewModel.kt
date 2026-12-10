@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.claudeError
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -152,6 +153,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** ST-15, OB-05: toggles anonymous diagnostics and usage; turning off clears queued telemetry and resets installId. */
     fun setDiagnosticsEnabled(enabled: Boolean) {
         viewModelScope.launch { container.telemetry.setDiagnosticsEnabled(enabled) }
+    }
+
+    fun setShareCatalogProducts(enabled: Boolean) {
+        viewModelScope.launch {
+            container.settings.setShareCatalogProducts(enabled)
+            if (!enabled) CatalogDraftWorker.cancelPending(getApplication())
+        }
     }
 
     fun clearUsage() {

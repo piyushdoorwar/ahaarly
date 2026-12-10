@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.core.format
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale
+import java.text.NumberFormat
 
 /**
  * ND-01..ND-04: the one place that turns a stored number into display text.
@@ -11,20 +12,31 @@ import java.util.Locale
 object Numbers {
     /** ND-02: decimal places shown for a unit. */
     fun decimalsFor(unit: String?): Int = when (unit?.trim()?.lowercase(Locale.ROOT)) {
-        "kcal", "ml", "millilitre", "millilitres", "milliliter", "milliliters" -> 0
+        "kcal", "steps", "ml", "millilitre", "millilitres", "milliliter", "milliliters" -> 0
         "g", "mg", "mcg", "µg" -> 1
         else -> 2
     }
 
     /** A number rounded for [unit], with a trailing `.0` dropped and `<0.1` for tiny positives. */
-    fun text(value: Double, unit: String?): String {
+    fun text(value: Double, unit: String?, locale: Locale = Locale.getDefault(Locale.Category.FORMAT)): String {
         if (!value.isFinite()) return "—"
         val decimals = decimalsFor(unit)
         val rounded = round(value, decimals)
-        if (value > 0 && rounded.signum() == 0) {
-            return "<" + BigDecimal.ONE.movePointLeft(decimals).toPlainString()
-        }
-        return plain(rounded)
+        val number = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = decimals }
+        return if (value > 0 && rounded.signum() == 0) "<" + number.format(BigDecimal.ONE.movePointLeft(decimals))
+        else number.format(rounded)
+    }
+
+    /**
+     * The same rounding as [text] for text Claude reads (lookups, cached food lines, validator messages):
+     * no grouping and a `.` decimal point whatever the phone's locale, so `1250.5` never becomes `1.250,5`.
+     */
+    fun forClaude(value: Double, unit: String?): String {
+        if (!value.isFinite()) return "—"
+        val decimals = decimalsFor(unit)
+        val rounded = round(value, decimals)
+        return if (value > 0 && rounded.signum() == 0) "<" + BigDecimal.ONE.movePointLeft(decimals).toPlainString()
+        else plain(rounded)
     }
 
     /** [text] followed by the unit, such as `65.4 g` or `1123 kcal`. */

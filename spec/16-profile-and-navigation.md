@@ -1,6 +1,6 @@
 # 16 Profile and navigation
 
-Status: Approved
+Status: Approved (Built except PR-09)
 
 A small profile (name and photo) sits at the bottom of the chat menu, next to the way into
 Settings. The chat header keeps only what I use while logging. These requirements govern
@@ -10,7 +10,8 @@ and [14 Chat interaction](14-chat-interaction.md).
 ## Chat header
 
 - PR-01 The chat header has the three-dot chat menu on the left, the Ahaarly wordmark in
-  the centre, and the My Foods icon on the right. Settings is not in the header. The
+  the centre, and on the right the Food log icon (plate, [26](26-food-log.md) FL-01)
+  followed by the My Foods icon. Settings is not in the header. The
   AI setup shortcuts in the empty chat and in key errors stay as they are (DC-08).
 
 ## Menu footer
@@ -23,11 +24,22 @@ and [14 Chat interaction](14-chat-interaction.md).
   name opens **Profile**.
 - PR-04 A Settings (gear) icon button sits on the right of the footer, with a 48dp touch
   target. It opens Settings and closes the menu.
+- PR-09 **The footer lines up with the menu above it**, as in the UI preview. The menu
+  uses one 16dp start and end inset for everything: the menu actions, the chat rows and
+  the footer. In the footer, the avatar's left edge lines up with the leading icons of
+  the rows above, and the gear's glyph (not only its touch target) ends at the same
+  right edge as the rest of the menu's content. The footer row is 64dp high, with the
+  avatar, the name and the gear all centred on one horizontal line; the name is one line
+  in `labelLarge`, ellipsized, with 12dp between the avatar and the name. The system
+  navigation bar inset is added below the row, never inside it, so the row does not sit
+  off-centre on phones with gesture navigation. *(Observed: the avatar, name and gear sit
+  at different insets from the rows above and look unaligned.)*
 
 ## Profile page
 
 - PR-05 **Profile** is a full page with a Back header. From the top: the photo (large
-  round avatar) with **Change photo** and, when a photo is set, **Remove photo**; then
+  round avatar) with the text actions **Change photo** and, when a photo is set,
+  **Remove photo**; then
   **Name**, a single-line optional field; **Email address**, a read-only and copyable
   field with the currently signed-in Google address; then the About me fields (HX-05).
   Derive the email from the authenticated session.
@@ -39,6 +51,12 @@ and [14 Chat interaction](14-chat-interaction.md).
   (spec 09). Name and photo are never sent to Claude, never logged, and never written to
   Health Connect. About me reaches Claude only as described in HX-05.
 - PR-08 Settings no longer has an About me row; About me lives on the Profile page.
+- PR-10 **Aligned dropdown fields.** Use the shared form dropdown for single-choice
+  Profile fields, including Sex and Goal (HX-05). The field is the touch target and is
+  at least 48dp high. A decorative 20dp down chevron is centered vertically, with 12dp
+  between its icon box and the field's trailing border. Reserve space for the chevron
+  so selected values stay clear of it at larger text sizes. An optional field offers
+  **Optional** to clear its selected value.
 
 ## Acceptance
 
@@ -48,4 +66,6 @@ and [14 Chat interaction](14-chat-interaction.md).
   the photo and check the initials appear. Clear the name and check **Add your name**.
 - Copy the address from Profile, then save a different name and check the address
   still comes from the active session.
+- Open the Profile dropdowns. Check that their chevrons line up and that selecting
+  **Optional** clears a choice.
 - Send a chat message and confirm the request carries About me but not the name or photo.

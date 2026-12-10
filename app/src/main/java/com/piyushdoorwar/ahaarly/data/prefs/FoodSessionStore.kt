@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.prefs
 
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.LoggedFoodSeed
 import java.io.File
 import java.io.IOException
 import kotlinx.serialization.Serializable
@@ -15,6 +16,9 @@ data class SavedFoodTurn(
     val blocks: String,
     val photos: List<String> = emptyList(),
     val hidden: Boolean = false,
+    val id: String? = null,
+    val unanswered: Boolean = false,
+    val replyFailure: String? = null,
 )
 
 /** Spec 13 (MF-Q11): an unfinished My Foods session, kept until Save or Discard. */
@@ -27,9 +31,15 @@ data class SavedFoodSession(
     val turns: List<SavedFoodTurn> = emptyList(),
     val food: MyFood = MyFood(),
     val hasProposal: Boolean = false,
+    val loggedSeed: LoggedFoodSeed? = null,
+    val rejectedScaledDraft: MyFood? = null,
+    val catalogBarcode: String? = null,
+    val catalogLabelPhoto: String? = null,
+    val catalogLabelReady: Boolean = catalogLabelPhoto != null,
+    val seeding: Boolean = false,
 ) {
     val photoNames: Set<String> get() = (draftPhotos + turns.flatMap { it.photos }).toSet()
-    val unfinished: Boolean get() = turns.isNotEmpty() || draftText.isNotBlank() || draftPhotos.isNotEmpty()
+    val unfinished: Boolean get() = turns.isNotEmpty() || draftText.isNotBlank() || draftPhotos.isNotEmpty() || loggedSeed != null
 }
 
 class FoodSessionStore(directory: File) {
@@ -37,9 +47,18 @@ class FoodSessionStore(directory: File) {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun load(): SavedFoodSession? = try {
-        if (file.isFile) json.decodeFromString<SavedFoodSession>(file.readText()).takeIf { it.unfinished } else null
+        if (file.isFile) json.decodeFromString<SavedFoodSession>(file.readText()).restoreUnanswered()
+            .takeIf { it.unfinished } else null
     } catch (_: Exception) {
         null
+    }
+
+    private fun SavedFoodSession.restoreUnanswered(): SavedFoodSession {
+        // Older files could end with an unanswered user turn followed by hidden correction blocks.
+        val last = turns.indexOfLast { !it.hidden }
+        val turn = turns.getOrNull(last) ?: return this
+        if (!turn.user || turn.id != null) return this
+        return copy(turns = turns.take(last) + turn.copy(unanswered = true))
     }
 
     @Synchronized

@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -31,7 +32,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.DefaultNavTransitions
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import com.piyushdoorwar.ahaarly.ui.foods.CatalogSeedScreen
 import com.piyushdoorwar.ahaarly.ui.auth.AuthGateState
 import com.piyushdoorwar.ahaarly.ui.auth.AuthViewModel
 import com.piyushdoorwar.ahaarly.ui.auth.SignInScreen
@@ -57,9 +60,11 @@ import com.piyushdoorwar.ahaarly.ui.settings.UsageScreen
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyTheme
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
+import com.piyushdoorwar.ahaarly.ui.update.UpdateRequiredNotice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     private val auth: AuthViewModel by viewModels()
@@ -95,6 +100,7 @@ class MainActivity : ComponentActivity() {
                     return@AhaarlyTheme
                 }
                 val authState by auth.state.collectAsStateWithLifecycle()
+                val updateRequired by updates.required.collectAsStateWithLifecycle()
                 when (val gate = authState) {
                     AuthGateState.Loading -> {
                         Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
@@ -106,6 +112,9 @@ class MainActivity : ComponentActivity() {
                             error = gate.error,
                             onContinueWithGoogle = { auth.signInWithGoogle(this@MainActivity) },
                             onOpenPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
+                            updateRequired = updateRequired?.let { requirement ->
+                                { UpdateRequiredNotice(updates, requirement, "Install a newer version to sign in to Ahaarly.") }
+                            },
                         )
                         return@AhaarlyTheme
                     }
@@ -113,6 +122,23 @@ class MainActivity : ComponentActivity() {
                 }
                 val signedIn = authState as AuthGateState.SignedIn
                 val nav = rememberNavController()
+                val pendingFood by foods.pending.collectAsStateWithLifecycle()
+                var resumeFoodDraft by rememberSaveable { mutableStateOf(false) }
+                val openEntryFood: (String, String?) -> Unit = { entryId, actionId ->
+                    if (pendingFood != null || foods.session.value.turns.isNotEmpty()) resumeFoodDraft = true
+                    else foods.startFromEntry(entryId, actionId, { nav.navigate("food_editor_chat") },
+                        { day.showError("Couldn't open this food in My Foods. Try again.") })
+                }
+                if (resumeFoodDraft) AlertDialog(
+                    onDismissRequest = { resumeFoodDraft = false }, title = { Text("You have an unfinished food draft") },
+                    text = { Text("Resume it to save or discard it before starting another food.") },
+                    confirmButton = { TextButton({
+                        resumeFoodDraft = false
+                        foods.resume()
+                        nav.navigate("food_editor_chat")
+                    }) { Text("Resume draft") } },
+                    dismissButton = { TextButton({ resumeFoodDraft = false }) { Text("Cancel") } },
+                )
                 val preferences by settings.settings.collectAsStateWithLifecycle()
                 val healthAvailable = settings.gateway.availability() == HealthConnectGateway.Availability.AVAILABLE
                 var askForNutrition by rememberSaveable { mutableStateOf(false) }
@@ -153,12 +179,23 @@ class MainActivity : ComponentActivity() {
                         } else DefaultNavTransitions.predictivePopExitTransition(this, edge)
                     },
                 ) {
-                    composable("day") {
+                    composable("day") { entry ->
                         LaunchedEffect(Unit) {
                             (application as AhaarlyApp).container.telemetry.setActiveScreen("day_chat")
                         }
                         val key by settings.key.collectAsStateWithLifecycle()
                         val offerDriveRestore by backup.offerDriveRestore.collectAsStateWithLifecycle()
+                        val returnChat by entry.savedStateHandle.getStateFlow<String?>("return_to_log_chat", null)
+                            .collectAsStateWithLifecycle()
+                        val backToLog: (() -> Unit)? = returnChat?.let { original ->
+                            {
+                                if (!day.action.value.busy) {
+                                    day.openChat(original)
+                                    nav.popBackStack()
+                                }
+                            }
+                        }
+                        BackHandler(enabled = backToLog != null) { backToLog?.invoke() }
                         DayScreen(
                             day, updates,
                             openSettings = { nav.navigate("settings") },
@@ -167,9 +204,9 @@ class MainActivity : ComponentActivity() {
                             openAiSetup = { nav.navigate("ai_setup") },
                             openFoods = { nav.navigate("my_foods") },
                             openDashboard = { nav.navigate("dashboard") },
-                            openFoodLog = { nav.navigate("food_log") },
                             openFoodLogFor = { date -> nav.navigate("food_log/$date") },
                             openIntent = ::startActivity,
+                            calorieTarget = { date -> preferences?.dashboard?.targetsOn(date)?.calories },
                             retentionDays = preferences?.photoDays ?: 30,
                             needsApiKey = !key.busy && key.ending == null,
                             profileName = preferences?.profileName.orEmpty(),
@@ -183,16 +220,25 @@ class MainActivity : ComponentActivity() {
                                 nav.navigate("backup")
                             },
                             onDismissDriveRestore = backup::dismissDriveRestoreOffer,
+                            onBackToFoodLog = backToLog,
+                            openFoodFromEntry = openEntryFood,
                         )
                     }
-                    composable("food_log") {
-                        FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true },
-                            hydrationSync = preferences?.hydrationSync == true) { nav.popBackStack() }
-                    }
                     composable("food_log/{date}") { entry ->
-                        val date = entry.arguments?.getString("date")
+                        val date = LocalDate.parse(requireNotNull(entry.arguments?.getString("date")))
                         FoodLogScreen(day, requestNutritionPermission = { askForNutrition = true },
-                            initialDate = date, hydrationSync = preferences?.hydrationSync == true) { nav.popBackStack() }
+                            day = date, hydrationSync = preferences?.hydrationSync == true,
+                            onSaveEntry = { openEntryFood(it, null) },
+                            onOpenAffectedDay = { affected ->
+                                val original = day.selected.value.id
+                                day.openChat("day:$affected")
+                                nav.navigate("day")
+                                nav.currentBackStackEntry?.savedStateHandle?.set("return_to_log_chat", original)
+                            },
+                            onOpenChat = { origin ->
+                                day.openChat(origin.chat_id, origin.id)
+                                nav.popBackStack("day", inclusive = false)
+                            }) { nav.popBackStack() }
                     }
                     composable("dashboard") {
                         LaunchedEffect(Unit) {
@@ -208,15 +254,30 @@ class MainActivity : ComponentActivity() {
                         LaunchedEffect(Unit) {
                             (application as AhaarlyApp).container.telemetry.setActiveScreen("my_foods")
                         }
-                        MyFoodsScreen(foods, { nav.popBackStack() }, auth::rejectSession,
+                        MyFoodsScreen(foods, updates, { nav.popBackStack() }, auth::rejectSession,
                             openChat = { ref, seed, labelPhoto ->
                                 foods.start(ref, seed, labelPhoto)
                                 nav.navigate("food_editor_chat")
                             },
-                            resumeChat = { nav.navigate("food_editor_chat") })
+                            resumeChat = { nav.navigate("food_editor_chat") },
+                            openSeeding = { nav.navigate("catalog_seed") })
+                    }
+                    composable("catalog_seed") {
+                        CatalogSeedScreen(updates, auth::rejectSession, onDone = { nav.popBackStack() }, onLabel = { code ->
+                            foods.start(seed = MyFood(barcode = code), labelPhoto = true, seeding = true)
+                            nav.navigate("food_editor_chat")
+                        })
                     }
                     composable("food_editor_chat") {
-                        FoodEditorChatScreen(foods, { nav.popBackStack() }, { nav.navigate("ai_setup") })
+                        FoodEditorChatScreen(foods, { nav.popBackStack() }, { nav.navigate("ai_setup") },
+                            onSeedSubmitted = { alreadyListed ->
+                                val message = if (alreadyListed) "Already in the catalog" else "Draft submitted for review"
+                                android.widget.Toast.makeText(this@MainActivity, message, android.widget.Toast.LENGTH_SHORT).show()
+                                if (nav.previousBackStackEntry?.destination?.route == "catalog_seed") nav.popBackStack()
+                                else nav.navigate("catalog_seed") {
+                                    popUpTo("food_editor_chat") { inclusive = true }
+                                }
+                            })
                     }
                     composable("settings") {
                         SettingsScreen(
@@ -241,10 +302,15 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("usage") { UsageScreen(settings) { nav.popBackStack() } }
                     composable("profile") {
-                        ProfileScreen(settings, signedIn.account.email, onBack = { nav.popBackStack() }, onSaved = {
-                            auth.syncLocalProfile()
-                            nav.popBackStack()
-                        })
+                        ProfileScreen(settings, signedIn.account.email, onBack = { nav.popBackStack() },
+                            updateNotice = updateRequired?.let { requirement ->
+                                { UpdateRequiredNotice(updates, requirement, "Profile changes stay on this phone until you update and sync resumes.") }
+                            },
+                            onSaved = {
+                                auth.syncLocalProfile()
+                                nav.popBackStack()
+                            },
+                        )
                     }
                     composable("backup") {
                         val chatAction by day.action.collectAsStateWithLifecycle()
@@ -265,6 +331,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        lifecycleScope.launch { dashboard.checkConnection() }
         auth.onResume()
         updates.onResume()
         settings.refreshPermissions()

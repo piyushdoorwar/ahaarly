@@ -14,3 +14,6 @@
 # The source is public, so obfuscation hides nothing. Shrinking and optimisation still run;
 # the release attaches mapping.txt to decode line numbers changed by inlining.
 -dontobfuscate
+# OB-06c: keep each exception class distinct. Without this R8 merges look-alike classes
+# (all Anthropic HTTP errors became ConflictException), so telemetry named the wrong class.
+-keepnames class * extends java.lang.Throwable

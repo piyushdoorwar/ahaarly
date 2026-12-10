@@ -4,9 +4,12 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.AhaarlyApp
+import com.piyushdoorwar.ahaarly.core.dashboard.DashboardConnection
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.ExternalRecord
+import com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus
 import com.piyushdoorwar.ahaarly.core.dashboard.dashboardDates
+import com.piyushdoorwar.ahaarly.core.dashboard.dashboardSourceStatus
 import com.piyushdoorwar.ahaarly.core.dashboard.otherRecords
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
@@ -20,6 +23,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,8 +31,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-internal enum class SourceStatus { DISABLED, UNAVAILABLE, REVOKED, LOADING, READY, FAILED }
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 internal data class ExternalNutrition(
     val date: LocalDate, val time: Instant, val source: String, val label: String, val nutrients: Map<String, Double>,
@@ -49,6 +54,9 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as AhaarlyApp).container
     val settings = container.settings.values.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val gateway = container.health
+    private val connectionCheck = Mutex()
+    private val _connection = MutableStateFlow<DashboardConnection?>(null)
+    val connection = _connection.asStateFlow()
     private val _health = MutableStateFlow(DashboardHealth())
     private var lastRange: Pair<LocalDate, ZoneId>? = null
     val health = _health.asStateFlow()
@@ -69,20 +77,24 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.settings.setHydrationSync(enabled) }
     }
 
-    suspend fun refresh(sources: Set<DashboardSource>, today: LocalDate, zone: ZoneId, now: Instant) = coroutineScope {
+    suspend fun checkConnection() = connectionCheck.withLock {
+        _connection.value = withContext(Dispatchers.IO) {
+            val availability = read { gateway.availability() }
+            val granted = if (availability == Availability.AVAILABLE) read {
+                val permissions = gateway.grantedPermissions()
+                DashboardSource.entries.filter { gateway.dashboardPermission(it) in permissions }.toSet()
+            } else null
+            DashboardConnection(availability == null || availability == Availability.AVAILABLE, granted,
+                needsUpdate = availability == Availability.NEEDS_UPDATE)
+        }
+    }
+
+    suspend fun refresh(
+        sources: Set<DashboardSource>?, connection: DashboardConnection?, today: LocalDate, zone: ZoneId, now: Instant,
+    ) = withContext(Dispatchers.IO) {
         val dates = dashboardDates(today)
         val start = DayBoundary.startOf(dates.first(), zone).toInstant()
-        val available = gateway.availability() == Availability.AVAILABLE
-        val permissions = if (available && sources.isNotEmpty()) read { gateway.grantedPermissions() } else emptySet()
-        val status = DashboardSource.entries.associateWith {
-            when {
-                !available -> SourceStatus.UNAVAILABLE
-                it !in sources -> SourceStatus.DISABLED
-                permissions == null -> SourceStatus.FAILED
-                gateway.dashboardPermission(it) !in permissions -> SourceStatus.REVOKED
-                else -> SourceStatus.LOADING
-            }
-        }
+        val status = DashboardSource.entries.associateWith { dashboardSourceStatus(it, sources, connection) }
         val previous = _health.value
         val sameRange = lastRange == (today to zone)
         lastRange = today to zone

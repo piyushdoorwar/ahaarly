@@ -1,5 +1,8 @@
+<!-- Material Symbols Outlined: close (10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7). Apache-2.0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="@android:color/black" android:pathData="M18.3,5.71 12,12l6.3,6.29 -1.41,1.42L10.59,13.41 4.3,19.71 2.88,18.29 9.17,12 2.88,5.71 4.3,4.29l6.29,6.3 6.3,-6.3z" />
+    android:viewportWidth="960" android:viewportHeight="960">
+    <group android:translateY="960">
+        <path android:fillColor="#FFFFFF" android:pathData="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/>
+    </group>
 </vector>

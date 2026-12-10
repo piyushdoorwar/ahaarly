@@ -283,7 +283,9 @@ async function handleBackendTelemetry(request, env) {
     : "unknown";
   const route = scrubString(payload.route || "system", 120) || "system";
   const statusGroup = scrubString(payload.status || "ok", 32) || "ok";
-  const exceptionClass = kind === "server_error" ? sanitizeExceptionClass(payload.exceptionClass) : "";
+  const catalogVersion = kind === "heartbeat" && typeof payload.metrics?.localFoodHits === "number";
+  const exceptionClass = kind === "server_error" ? sanitizeExceptionClass(payload.exceptionClass) :
+    catalogVersion ? "catalog_v2" : "";
 
   /** @type {number[]} */
   let doubles;
@@ -307,8 +309,9 @@ async function handleBackendTelemetry(request, env) {
       finiteMetric(m.http429, 100_000_000),
       finiteMetric(m.httpP95Ms, 600_000),
       finiteMetric(m.catalogHits, 100_000_000),
-      finiteMetric(m.catalogUpstreamFetches, 100_000_000),
-      finiteMetric(m.catalogUpstreamFailures, 100_000_000),
+      finiteMetric(m.catalogMisses ?? m.catalogUpstreamFetches, 100_000_000),
+      finiteMetric(m.catalogUnavailable ?? m.catalogUpstreamFailures, 100_000_000),
+      finiteMetric(m.localFoodHits, 100_000_000),
     ];
   } else {
     const statusCode = finiteMetric(payload.statusCode ?? 500, 599);

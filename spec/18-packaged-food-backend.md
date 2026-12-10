@@ -4,6 +4,10 @@ Status: Approved (backend API, PostgreSQL schema, container stack, transition up
 
 ## Product lookup
 
+> Superseded by [spec 27](27-shared-food-catalog.md) (Approved): Ahaarly stops using
+> Open Food Facts, and the server serves only its own reviewed catalog.
+> PB-01..PB-04 stay as written until that code ships.
+
 - PB-01 `GET /api/v1/products/{barcode}` requires a valid signed-in Ahaarly
   session (`Authorization: Bearer <token>`, [spec 19](19-google-auth.md); `401`
   when unauthenticated or revoked, `403` when disabled). It accepts a valid
@@ -52,9 +56,14 @@ Status: Approved (backend API, PostgreSQL schema, container stack, transition up
   production-environment-scoped GitHub OIDC role sends versioned bundles through
   private S3 and AWS Systems Manager. The release graph backs up and migrates
   PostgreSQL, deploys and checks the API, then switches the site and update manifests.
-  Keep a previously healthy API image for rollback. Database and Cloudflare Access
-  credentials live on the VM. The API deploy provisions the backend telemetry secret
-  from GitHub Actions (OB-03).
+  Keep a previously healthy API image for rollback. Database credentials live on the
+  VM. The API deploy provisions the backend telemetry secret from GitHub Actions
+  (OB-03), and also the `/admin` settings when they are set in the `production`
+  environment: the `AHAARLY_ADMIN_ALLOWED_EMAILS` secret (SC-11) and the
+  `AHAARLY_ACCESS_ISSUER` and `AHAARLY_ACCESS_AUDIENCE` variables. The runner checks
+  their format and never prints them. They are stored with the release on the VM
+  (mode `0600`), so a rollback keeps the settings it was deployed with, and they take
+  precedence over `runtime.env`. A setting left unset in GitHub keeps the VM's value.
   The initial role and node registration are one-time AWS bootstrap steps.
 - PB-08 Public traffic uses `https://ahaarly.piyushdoorwar.com`. Transfer DNS control
   for `piyushdoorwar.com` from GoDaddy nameservers to Cloudflare (importing and
@@ -81,8 +90,9 @@ Status: Approved (backend API, PostgreSQL schema, container stack, transition up
 
 ## Catalog sourcing (draft)
 
-Status: Draft, not decided. To be settled in a later discussion; nothing here is built
-until then. Today the catalog fetches one barcode at a time from the Open Food Facts API
+Status: Replaced by [spec 27 Shared food catalog](27-shared-food-catalog.md) (2026-12-09):
+Ahaarly uses no outside product database and builds its own catalog from label photos and
+cited web pages. Kept below for the reasoning. Today the catalog fetches one barcode at a time from the Open Food Facts API
 and keeps what it found (PB-03).
 
 Constraints known so far:
@@ -119,9 +129,75 @@ Options under consideration:
 Inputs that will decide it: barcode miss counts by source (OB-L5), the VM's disk budget,
 and the Open Food Facts rate limits at the expected number of users.
 
+## Database layout
+
+Status: Built 2026-12-10 (PB-13..PB-16, server and Android record IDs).
+
+- PB-13 **Schemas group tables by area.** PostgreSQL tables live in a schema named for their
+  area, in the singular, with plural table names:
+  - `catalog.products`: the current approved row per product (SC-13).
+  - `catalog.revisions`: every approved version of a product, for `/admin` history only.
+  - `catalog.drafts`: pending and resolved proposals (SC-07, SC-12, SC-26).
+  - `catalog.audit_entries`: who did what, with the reason and the values before and
+    after (SC-12, SC-26). Row metadata (PB-15) cannot replace it: it keeps only the last
+    writer, not the change.
+  - `catalog.draft_quotas`: one counter per account and UTC day for the daily draft limit
+    (SC-09). It cannot be derived from `catalog.drafts`, because reviewing a draft clears
+    its account ID (SC-10).
+  - `identity.users` and `identity.sessions` (GA-02). `user` is a reserved word in
+    PostgreSQL, so the schema is `identity`.
+  The migration that creates a schema also grants the application role the same table
+  rights it has in `public`, because the database init script runs only on a new volume.
+  Nothing new goes in `public`. *(test: the migrated model maps every table to these
+  names)*
+- PB-14 **Record IDs are UUIDv7.** Every new primary key that is a UUID is a version 7 UUID,
+  created in application code (PostgreSQL 17 has no generator). `catalog.products` is keyed
+  by its own `Id`; `Barcode` is a separate canonical GTIN column, unique when present and
+  nullable so a product without a barcode can be stored later (SC-Q3). Every entry path
+  (SC-07, SC-22, SC-25) still requires a barcode today. `catalog.revisions` is keyed by
+  product `Id` and `Version`; `catalog.draft_quotas` by account and day. IDs that already
+  exist keep their value. Values that must not reveal when they were made stay random v4:
+  the anonymous telemetry install ID (OB-02), sync nonces, and session tokens (which are
+  not UUIDs). Code never reads a time or an order from an ID. *(test)*
+- PB-15 **Every table carries row metadata.** `CreatedAt`, `CreatedBy`, `UpdatedAt` and
+  `UpdatedBy` are set by the database context on every save, never by the caller, so no
+  write path can forget them. A row's first save sets all four; later saves set the
+  `Updated` pair. The actor is the operator's email (lower case) for `/admin` and MCP
+  requests, `app` for anything a signed-in phone request causes (sign-in, profile, drafts),
+  and `system` for anything else. An account ID or a user's email is never an actor, so
+  SC-10 holds. Bulk statements that bypass the context set the same columns in their SQL,
+  except the served mark a public lookup sets (SC-23), which is not a change to the
+  product and leaves its metadata alone.
+  `CreatedAt` replaces the older per-table creation and audit timestamps; domain times
+  such as `LastSeenAt`, `ReviewedAt` and `ExpiresAt` stay. A product's `UpdatedAt` is the
+  time of its current version (SC-14), since only a version change saves the row. *(test)*
+- PB-16 Existing `public.users` and `public.user_sessions` rows move to `identity` with their
+  IDs and data unchanged; their metadata is filled from `CreatedAt` and `LastSeenAt` with
+  actor `system`. The release backup (PB-07) runs before this migration as for any other.
+
+## Capacity and per-user limits (PL-Q11)
+
+- PB-10 Every authenticated endpoint is rate-limited per account, in addition to the per-IP
+  limits on sign-in (GA-01): a general limit (starting value 60 requests a minute) and a
+  tighter one for the AI proxy (starting value 20 requests a minute), plus the daily AI
+  cap of HA-14. Limits live in configuration, not code. Above a limit the API returns
+  `429` with a `Retry-After` header and a reason (`rate_limited` or `daily_ai_cap`); the
+  app shows a plain message saying when to try again, and keeps the draft (DC-17). The
+  starting values are tuned by PB-11. *(test)*
+- PB-11 Before the production release (M11), load-test the API on the production VM
+  size: the AI proxy with streamed responses from a stub that delays like Anthropic (many
+  open streams, little CPU), catalog lookups, and sign-ins. Record the number of
+  concurrent users and open streams it holds at acceptable latency and memory, in
+  `decisions.md`. Resize the Lightsail VM, or set the limits lower, if the result is below
+  the closed-test peak with headroom. Never load-test against Anthropic's real API.
+- PB-12 Before production, add Grafana alerts (OB-L6) for VM memory above 85% for 10
+  minutes, AI proxy error rate above 5% for 10 minutes, and AI proxy time to first byte
+  above a threshold set from PB-11.
+
 ## Edge observability, after cutover
 
-Status: Deferred until after the AWS and Cloudflare cutover.
+Status: PB-L1 lands before the open beta (M10c); PB-L2 waits until after production (M11),
+unless the beta shows it is needed (PL-Q14).
 
 - PB-L1 Enable Cloudflare Tunnel Health Alerts (free Zero Trust notification) so
   tunnel disconnects or degraded status send an operator alert, and use Cloudflare

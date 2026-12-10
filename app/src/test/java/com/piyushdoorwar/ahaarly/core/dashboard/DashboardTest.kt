@@ -18,6 +18,26 @@ import org.junit.Test
 class DashboardTest {
     private val today = LocalDate.parse("2026-12-07")
 
+    @Test fun `DH-07b no Connect action before settings and permissions are checked`() {
+        val steps = DashboardSource.STEPS
+        val connected = DashboardConnection(available = true, granted = setOf(steps))
+        assertNull(dashboardSourceStatus(steps, null, connected).connectionAction)
+        assertNull(dashboardSourceStatus(steps, emptySet(), null).connectionAction)
+        assertNull(dashboardSourceStatus(steps, setOf(steps), connected).connectionAction)
+        assertEquals("Connect", dashboardSourceStatus(steps, emptySet(), connected).connectionAction)
+        assertEquals("Reconnect", dashboardSourceStatus(steps, setOf(steps), connected.copy(granted = emptySet())).connectionAction)
+    }
+
+    @Test fun `DH-17 source state maps to a single header action`() {
+        assertEquals(SourceHeaderAction.CONNECT, SourceStatus.DISABLED.headerAction)
+        assertEquals(SourceHeaderAction.CONNECT, SourceStatus.REVOKED.headerAction)
+        assertEquals(SourceHeaderAction.RETRY, SourceStatus.FAILED.headerAction)
+        assertEquals(SourceHeaderAction.UNAVAILABLE, SourceStatus.UNAVAILABLE.headerAction)
+        listOf(null, SourceStatus.UNCHECKED, SourceStatus.LOADING, SourceStatus.READY).forEach {
+            assertNull(it.headerAction)
+        }
+    }
+
     @Test fun `DH-04 uses seven dates and excludes today and gaps from weekly denominators`() {
         val dates = dashboardDates(today)
         assertEquals((1..7).toList(), dates.map { it.dayOfMonth })

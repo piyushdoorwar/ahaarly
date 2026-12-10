@@ -5,6 +5,7 @@ COPY backend/Ahaarly.Api/Ahaarly.Api.csproj ./backend/Ahaarly.Api/
 WORKDIR /src/backend
 RUN dotnet restore Ahaarly.Api && dotnet tool restore
 COPY backend/Ahaarly.Api/ ./Ahaarly.Api/
+COPY app/src/main/resources/ahaarly-nutrients.json /src/app/src/main/resources/
 COPY site/ /src/site/
 RUN dotnet publish Ahaarly.Api --configuration Release --no-restore --output /out
 RUN ConnectionStrings__Catalog='Host=localhost;Database=ahaarly;Username=postgres' \

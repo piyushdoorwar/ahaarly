@@ -64,6 +64,15 @@ def convert_path(path, tinted):
     return ET.Element("path", result)
 
 
+def convert_element(element, tinted):
+    if element.tag == "group" and element.attrib.keys() == {ANDROID + "translateY"}:
+        offset = element.attrib[ANDROID + "translateY"]
+        group = ET.Element("g", {"transform": f"translate(0 {offset})"})
+        group.extend(convert_element(child, tinted) for child in element)
+        return group
+    return convert_path(element, tinted)
+
+
 def vector(name, tinted):
     source = DRAWABLES / f"ic_{name}.xml"
     root = ET.parse(source).getroot()
@@ -72,7 +81,7 @@ def vector(name, tinted):
         raise ValueError(f"Unsupported VectorDrawable: {source.name} {sorted(unsupported)}")
     try:
         box = "0 0 " + root.attrib[ANDROID + "viewportWidth"] + " " + root.attrib[ANDROID + "viewportHeight"]
-        return box, [convert_path(path, tinted) for path in root]
+        return box, [convert_element(element, tinted) for element in root]
     except (KeyError, ValueError) as error:
         raise ValueError(f"Couldn't convert {source.name}: {error}") from error
 

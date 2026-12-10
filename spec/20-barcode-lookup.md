@@ -1,6 +1,6 @@
 # 20 Android barcode lookup and packaged food UX
 
-Status: Approved
+Status: Built (BC-04..BC-06 change under spec 27)
 
 Packaged foods can be found by scanning or typing a barcode in **My Foods** or in the
 food-logging chat. Barcode lookup uses the signed-in Ahaarly session ([spec 19](19-google-auth.md))
@@ -9,11 +9,17 @@ without making or modifying any Claude API call ([spec 06](06-claude.md)). Nothi
 reaches Health Connect without the existing review table ([spec 07](07-confirmation.md),
 CF-11).
 
+> Under [spec 27](27-shared-food-catalog.md) (Approved), its lookup order (SC-04) replaces
+> the server request in BC-04 and the miss actions in BC-06: My Foods, then Ahaarly's
+> catalog, then a label photo or web search. Open Food Facts is no longer used.
+
 ## Entry points and capture
 
 - BC-01 **My Foods** ([spec 13](13-my-foods.md)) adds a **Barcode** icon button beside
   **Add food** in its top bar, and a **Scan barcode** action inside the manual food
-  editor. The food-logging composer ([spec 05](05-day-chat.md), DC-08) adds **Scan
+  editor. The header icon opens barcode lookup directly for ordinary accounts. Accounts
+  with catalog seeding access choose a mode under the same icon (SC-17).
+  The food-logging composer ([spec 05](05-day-chat.md), DC-08) adds **Scan
   barcode** to its existing `+` attachment menu alongside **Take photo** and **Choose
   photo**, keeping the single-row composer layout unchanged.
 - BC-02 Selecting a barcode action opens a partial-height scanner sheet over the current
@@ -91,4 +97,7 @@ CF-11).
     revoked or disabled sessions return cleanly to **Sign in to Ahaarly** without losing
     local data.
   - `429`, `503`, or offline: keep the typed/scanned barcode, explain that lookup is
-    temporarily unavailable, and offer **Try again** or **Enter manually**.
+    temporarily unavailable, and offer **Try again** and **Enter manually**. Retry
+    uses the same code. Manual entry keeps the validated canonical barcode and opens
+    the existing editor. When rechecking a saved food, open it prefilled for editing
+    and leave the saved item intact until **Save**.
