@@ -148,10 +148,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         viewModelScope.launch {
             try {
                 val existing = repository.findByBarcode(code)
-                if (com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode(code) != code ||
-                    existing != null && existing.id != snapshot.foodId || _session.value.id != snapshot.id ||
-                    _session.value.food != expected || _session.value.action.busy) return@launch done(false)
-                update { state -> state.copy(food = state.food.copy(barcode = code), catalogBarcode = code) }
+                val attached = com.piyushdoorwar.ahaarly.core.barcode.BarcodeNudges.attach(
+                    expected, code, existing != null && existing.id != snapshot.foodId) ?: return@launch done(false)
+                if (_session.value.id != snapshot.id || _session.value.food != expected ||
+                    _session.value.action.busy) return@launch done(false)
+                update { state -> state.copy(food = attached, catalogBarcode = code,
+                    catalogLabelPhoto = null, catalogLabelReady = false) }
                 done(true)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { done(false) }

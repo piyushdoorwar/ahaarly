@@ -10,11 +10,16 @@ internal object BarcodeNudges {
     fun key(food: MyFood): String? {
         val name = folded(food.name.orEmpty())
         if (name.isBlank()) return null
-        val identity = listOf(name, folded(food.brand.orEmpty()), folded(food.size.orEmpty()))
+        val identity = listOf(name, folded(food.brand.orEmpty()), folded(food.size.orEmpty().replace(Regex("(?<=\\d)(?=\\p{L})"), " ")))
             .joinToString("\u0000")
         return MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
+
+    /** A code belongs to one saved product. Preserve every other field. */
+    fun attach(food: MyFood, code: String, alreadyUsed: Boolean): MyFood? =
+        if (food.barcode != null || alreadyUsed || canonicalBarcode(code) != code) null
+        else food.copy(barcode = code)
 
     fun eligible(food: MyFood, fromDayChat: Boolean, dismissed: Set<String>, saved: List<MyFood>): Boolean {
         if (food.barcode != null || (if (fromDayChat)
