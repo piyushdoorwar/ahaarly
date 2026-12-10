@@ -26,7 +26,8 @@ class ReplyReportTest {
     @Test fun `RP-03 a My Foods draft reports readable values without raw tool data`() {
         val blocks = Json.decodeFromString<JsonArray>(
             """[{"type":"tool_use","id":"private-tool-id","name":"draft_my_food","input":{
-                "name":"Invented granola","aliases":["private alias"],"portion":40,"unit":"g",
+                "name":"Invented granola","brand":null,"size":null,"aliases":["private alias"],"portion":40,"unit":"g",
+                "equivalent_amount":null,"equivalent_unit":null,
                 "kcal":180,"protein_g":12,"carbs_g":24,"fat_g":0,"values":[],"packaged":false
             }}]""",
         )
