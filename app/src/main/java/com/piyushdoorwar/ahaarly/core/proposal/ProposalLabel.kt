@@ -1,0 +1,98 @@
+package com.piyushdoorwar.ahaarly.core.proposal
+
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.core.model.folded
+import kotlinx.serialization.Serializable
+import kotlin.math.abs
+
+/** PK-06: label facts are separate from the estimate of what was eaten. */
+@Serializable
+data class ProposalLabel(
+    val name: String? = null,
+    val brand: String? = null,
+    val pack_size: String? = null,
+    val serving_size: String? = null,
+    val basis: String? = null,
+    val per_100: List<LabelNutrient>? = null,
+    val ingredients: String? = null,
+    val fssai: String? = null,
+) {
+    fun values(): Map<String, Double> = per_100.orEmpty().associate { it.nutrient to it.amount }
+}
+
+@Serializable
+data class LabelNutrient(val nutrient: String, val amount: Double)
+
+private val measurePattern = Regex("""^([0-9]+(?:\.[0-9]+)?)\s*(g|kg|ml|l)$""", RegexOption.IGNORE_CASE)
+private fun measure(text: String?, basis: String): Double? {
+    val (number, unit) = measurePattern.matchEntire(text.orEmpty().trim())?.destructured ?: return null
+    val value = number.toDoubleOrNull() ?: return null
+    val factor = when (unit.lowercase(java.util.Locale.ROOT)) {
+        basis -> 1.0
+        "kg" -> if (basis == "g") 1000.0 else return null
+        "l" -> if (basis == "ml") 1000.0 else return null
+        else -> return null
+    }
+    return (value * factor).takeIf { it.isFinite() && it > 0 }
+}
+
+private fun samePack(left: String, right: String): Boolean = folded(left) == folded(right) ||
+    listOf("g", "ml").any { basis -> measure(left, basis)?.let { it == measure(right, basis) } == true }
+
+/** PK-06: an invalid block is rejected before any proposal reaches the review card. */
+internal fun labelProblems(label: ProposalLabel, quantity: Double, unit: String, eaten: Map<String, Double>,
+    fixed: MyFood?, hasPhoto: Boolean): List<Pair<String, String>> = buildList {
+    fun issue(field: String, reason: String) { add(field to reason) }
+    if (!hasPhoto) issue("label", "only supply label facts read from an available pack photo; otherwise omit label")
+    val identity = listOf("name" to label.name, "brand" to label.brand, "pack_size" to label.pack_size,
+        "serving_size" to label.serving_size, "ingredients" to label.ingredients, "fssai" to label.fssai)
+    if (identity.all { it.second == null } && label.per_100.isNullOrEmpty()) issue("label", "empty label; omit it")
+    identity.forEach { (key, value) -> if (value != null && value.isBlank()) issue("label.$key", "omit unreadable fields") }
+    val basis = label.basis
+    if (basis != null && basis !in setOf("g", "ml")) issue("label.basis", "use g or ml")
+    val seen = mutableSetOf<String>()
+    label.per_100.orEmpty().forEach { (key, amount) ->
+        val nutrient = NutrientCatalog[key]
+        if (nutrient == null || !seen.add(key) || !amount.isFinite() || amount !in 0.0..nutrient.max)
+            issue("label.per_100.$key", "use a unique catalog nutrient and a finite non-negative amount within its range")
+    }
+    if (seen.isNotEmpty() && basis !in setOf("g", "ml")) issue("label.basis", "per-100 values require g or ml")
+    if (fixed != null) {
+        listOf(Triple("name", fixed.name, label.name), Triple("brand", fixed.brand, label.brand),
+            Triple("pack_size", fixed.size, label.pack_size)).forEach { (key, known, supplied) ->
+            if (known != null && supplied != null && !(if (key == "pack_size") samePack(known, supplied) else folded(known) == folded(supplied)))
+                issue("label.$key", "contradicts the fixed product fact; keep the known value")
+        }
+    }
+    if (basis in setOf("g", "ml") && seen.isNotEmpty()) {
+        val dimension = requireNotNull(basis)
+        val reference = MyFood(portion = 100.0, unit = dimension, nutrients = label.values())
+        val equivalent = when (unit.trim().lowercase(java.util.Locale.ROOT)) {
+            "serving", "servings", "portion", "portions" -> measure(label.serving_size, dimension)
+            "pack", "packs", "packet", "packets", "bottle", "bottles", "can", "cans" -> measure(label.pack_size, dimension)
+            else -> null
+        }
+        val scaled = if (equivalent != null) reference.scale(quantity * equivalent, dimension)
+            else reference.scale(quantity, unit)
+        if (scaled == null) issue("label.per_100", "cannot scale to the eaten amount; provide a readable serving or pack measure, or use g/ml")
+        else scaled.forEach { (key, expected) ->
+            val actual = eaten[key]
+            if (actual == null || !withinRounding(key, expected, actual))
+                issue("label.per_100.$key", "does not scale to the proposed eaten value; correct the amount or nutrition")
+        }
+        if (fixed != null) {
+            val known = fixed.scale(100.0, dimension)
+            if (known == null) issue("label.basis", "cannot reconcile with the fixed product's reference portion")
+            else label.values().forEach { (key, value) ->
+                known[key]?.let { if (!withinRounding(key, it, value)) issue("label.per_100.$key", "contradicts fixed product nutrition") }
+            }
+        }
+    }
+}
+
+private fun withinRounding(key: String, expected: Double, actual: Double): Boolean {
+    // ProposalParser rounds kcal to whole units and other nutrient amounts to one decimal.
+    val tolerance = if (NutrientCatalog[key]?.unit?.symbol == "kcal") 0.5 else 0.05
+    return expected.isFinite() && actual.isFinite() && abs(expected - actual) <= tolerance + 1e-9
+}

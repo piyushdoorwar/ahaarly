@@ -148,13 +148,18 @@ class SkillContractTest {
         }
         listOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, RequestPlan.MY_FOOD_TOOL, ChoiceQuestion.TOOL)
             .forEach { walk(it, schema(it).getValue("input_schema").jsonObject, "") }
-        // Each one: absent means "not linked", "the chat's day", "no time given", or "not this action type".
+        // Each one has a single meaning when absent: no link, default day/time, inapplicable action, or unread label fact.
         assertEquals(setOf(
             "propose_food_entries:drinks.[].my_bottle_fraction", "propose_food_entries:drinks.[].food_item_index",
             "propose_food_entries:drinks.[].existing_food_id", "propose_food_entries:drinks.[].food_date",
             "propose_food_entries:drinks.[].consumed_at_local",
             "request_app_action:date", "request_app_action:entry_id", "request_app_action:message_id",
             "request_app_action:query", "request_app_action:screen",
+            "propose_food_entries:items.[].label",
+            "propose_food_entries:items.[].label.name", "propose_food_entries:items.[].label.brand",
+            "propose_food_entries:items.[].label.pack_size", "propose_food_entries:items.[].label.serving_size",
+            "propose_food_entries:items.[].label.basis", "propose_food_entries:items.[].label.per_100",
+            "propose_food_entries:items.[].label.ingredients", "propose_food_entries:items.[].label.fssai",
         ), optional.toSet())
     }
 
@@ -195,5 +200,19 @@ class SkillContractTest {
         val option = fields.getValue("options").jsonObject.getValue("items").jsonObject
         assertEquals(setOf("label", "value"), option.getValue("required").jsonArray.map { it.jsonPrimitive.content }.toSet())
         assertEquals("true", schema(ChoiceQuestion.TOOL).getValue("strict").jsonPrimitive.content)
+    }
+
+    @Test fun `PK-06 label schema remains optional nullable and restricts nutrient keys`() {
+        val item = properties(RequestPlan.PROPOSAL_TOOL).getValue("items").jsonObject
+            .getValue("items").jsonObject
+        val label = item.getValue("properties").jsonObject.getValue("label").jsonObject
+        assertEquals(listOf("object", "null"), types(label))
+        assertTrue("label" !in item.getValue("required").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("false", label.getValue("additionalProperties").jsonPrimitive.content)
+        val nutrients = label.getValue("properties").jsonObject.getValue("per_100").jsonObject
+            .getValue("items").jsonObject
+        val keys = nutrients.getValue("properties").jsonObject.getValue("nutrient").jsonObject
+            .getValue("enum").jsonArray.map { it.jsonPrimitive.content }.toSet()
+        assertEquals(com.piyushdoorwar.ahaarly.core.model.NutrientCatalog.all.map { it.key }.toSet(), keys)
     }
 }

@@ -40,6 +40,7 @@ import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.proposal.DrinkProposal
 import com.piyushdoorwar.ahaarly.core.proposal.EstimatedFood
 import com.piyushdoorwar.ahaarly.core.proposal.ProposalParser
+import com.piyushdoorwar.ahaarly.core.proposal.labelProblems
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
@@ -376,7 +377,8 @@ class DayChatRepository(
             if (reply.stopReason !in setOf("end_turn", "tool_use")) {
                 return ReplyFailure.fromStop(reply.stopReason)
             }
-            outcome = evaluate(reply, history, day, sentAt, library, settings, equivalentOffers::add)
+            outcome = evaluate(reply, history, day, sentAt, library, settings, equivalentOffers::add,
+                product, waiting.apiImagePaths().any { photos.file(it).isFile })
             if (outcome.errors.isEmpty()) break
             if (calls.isEmpty()) return ReplyFailure.CORRECTION_LIMIT
             val decision = correction.reject(route)
@@ -434,6 +436,7 @@ class DayChatRepository(
     private suspend fun evaluate(
         reply: ClaudeReply, history: List<ChatMessage>, day: LocalDate, sentAt: ZonedDateTime,
         library: List<FoodReference>, settings: Settings, onMissingEquivalent: (ServingEquivalentOffer) -> Unit,
+        photoProduct: PhotoProductLookup?, hasLabelPhoto: Boolean,
     ): TurnOutcome {
         val blocks = reply.blocks.map { it.jsonObject }
         val assistantId = RecordIds.new()
@@ -475,8 +478,27 @@ class DayChatRepository(
                 val problem = savedFoodSelectionProblem(item.name, item.myFoodId, library, savedFoodEvidence)
                 if (problem != null) return@mapIndexed null to "items[$index].my_food_id: $problem"
             }
-            if (item.replacesEntryId == null) item.toEntry(index, assistantId, day, sentAt, library, onMissingEquivalent)
-            else resolveEdit(item, index, assistantId, day, sentAt, library, history, usedTargets, onMissingEquivalent)
+            val resolvedEntry = if (item.replacesEntryId == null) item.toEntry(index, assistantId, day, sentAt, library, onMissingEquivalent)
+                else resolveEdit(item, index, assistantId, day, sentAt, library, history, usedTargets, onMissingEquivalent)
+            val entry = resolvedEntry.first
+            val label = item.label
+            if (entry != null && label != null) {
+                // PK-06: compare with the actual resolved entry (including saved-food scaling).
+                // A scanned pack in a multi-item meal is fixed only for the matching item.
+                val known = photoProduct?.food
+                val fixed = MyFoodMatcher.resolve(library, item.myFoodId)?.food ?: known?.takeIf {
+                    items.size == 1 || listOfNotNull(label.name, item.name).any { candidate ->
+                        folded(candidate) == folded(it.name.orEmpty())
+                    }
+                }
+                val rejected = labelProblems(label, entry.quantity, entry.unit, entry.foodItem().allValues(),
+                    fixed, hasLabelPhoto).map { (field, reason) -> SkillIssue("invalid_label", "items[$index].$field", reason) }
+                if (rejected.isNotEmpty()) {
+                    issues += rejected
+                    return@mapIndexed null to rejected.joinToString("; ") { it.readable() }
+                }
+            }
+            resolvedEntry
         }
         resolved.mapNotNullTo(errors) { it.second }
         val linkedFoods = mutableSetOf<String>()

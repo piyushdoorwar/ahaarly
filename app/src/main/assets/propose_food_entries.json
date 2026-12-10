@@ -169,6 +169,66 @@
                 "null"
               ],
               "description": "Product size when known."
+            },
+            "label": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Only facts visibly read from an available package photo. Omit or null for non-label foods or when relying on a saved/catalog match. Omit unreadable fields; never estimate. Per-100 values must scale to the eaten values.",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": "string"
+                },
+                "pack_size": {
+                  "type": "string",
+                  "description": "Printed total pack quantity, e.g. 500 ml."
+                },
+                "serving_size": {
+                  "type": "string",
+                  "description": "Printed serving weight or volume, e.g. 125 ml."
+                },
+                "basis": {
+                  "type": "string",
+                  "enum": [
+                    "g",
+                    "ml"
+                  ]
+                },
+                "per_100": {
+                  "type": "array",
+                  "description": "Only printed nutrients per 100 g or ml, in catalog units. Each key occurs at most once.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "nutrient",
+                      "amount"
+                    ],
+                    "properties": {
+                      "nutrient": {
+                        "type": "string",
+                        "enum": [
+                          "__ALL_NUTRIENT_KEYS__"
+                        ]
+                      },
+                      "amount": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                },
+                "ingredients": {
+                  "type": "string"
+                },
+                "fssai": {
+                  "type": "string"
+                }
+              }
             }
           }
         }

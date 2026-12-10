@@ -30,6 +30,7 @@ data class EstimatedFood(
     val size: String?,
     val myFoodId: String?,
     val replacesEntryId: String? = null,
+    val label: ProposalLabel? = null,
 )
 
 object ProposalParser {
@@ -63,7 +64,7 @@ object ProposalParser {
             it.food_date?.let {
                 try { LocalDate.parse(it) } catch (e: DateTimeParseException) { throw IllegalArgumentException("$at.food_date: use YYYY-MM-DD", e) }
             }, it.brand?.trim()?.takeIf(String::isNotBlank), it.product_size?.trim()?.takeIf(String::isNotBlank), it.my_food_id,
-            it.replaces_entry_id,
+            it.replaces_entry_id, it.label,
         )
     }
 
@@ -111,5 +112,6 @@ object ProposalParser {
         val product_size: String? = null,
         val my_food_id: String? = null,
         val replaces_entry_id: String? = null,
+        val label: ProposalLabel? = null,
     )
 }

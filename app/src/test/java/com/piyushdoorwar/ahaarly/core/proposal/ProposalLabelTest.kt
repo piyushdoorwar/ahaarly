@@ -1,0 +1,58 @@
+package com.piyushdoorwar.ahaarly.core.proposal
+
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import org.junit.Assert.*
+import org.junit.Test
+
+class ProposalLabelTest {
+    private val label = ProposalLabel(name = "Example drink", brand = "Example", pack_size = "500 ml",
+        serving_size = "125 ml", basis = "ml", per_100 = listOf(LabelNutrient("kcal", 40.0),
+            LabelNutrient("protein_g", 2.0), LabelNutrient("carbs_g", 5.0), LabelNutrient("fat_g", 1.0)))
+    private val fixed = MyFood(name = "Example drink", brand = "Example", size = "0.5 L", portion = 100.0,
+        unit = "ml", nutrients = label.values())
+    private val eaten = label.values().mapValues { it.value * 2.5 }
+
+    @Test fun `PK-06 accepts valid scaled label values`() {
+        assertTrue(labelProblems(label, 250.0, "ml", eaten, fixed, true).isEmpty())
+        assertTrue(labelProblems(label, 0.25, "l", eaten, fixed, true).isEmpty())
+    }
+
+    @Test fun `PK-06 accepts measured serving and pack amounts`() {
+        assertTrue(labelProblems(label, 2.0, "servings", eaten, null, true).isEmpty())
+        assertTrue(labelProblems(label, 0.5, "pack", eaten, null, true).isEmpty())
+    }
+
+    @Test fun `PK-06 rejects incorrect scale and unknown conversions`() {
+        assertTrue(labelProblems(label, 100.0, "ml", eaten, null, true).any { it.first == "label.per_100.kcal" })
+        assertTrue(labelProblems(label, 250.0, "g", eaten, null, true).any { it.first == "label.per_100" })
+        assertTrue(labelProblems(label.copy(serving_size = null), 2.0, "servings", eaten, null, true).any { it.first == "label.per_100" })
+    }
+
+    @Test fun `PK-06 rejects conflicting fixed identity and nutrition`() {
+        val changed = label.copy(brand = "Other", per_100 = listOf(LabelNutrient("kcal", 41.0)))
+        val errors = labelProblems(changed, 100.0, "ml", mapOf("kcal" to 41.0), fixed, true)
+        assertEquals(setOf("label.brand", "label.per_100.kcal"), errors.map { it.first }.toSet())
+    }
+
+    @Test fun `PK-06 allows rounding but not unsupported nutrients`() {
+        val partial = label.copy(per_100 = listOf(LabelNutrient("protein_g", 2.34)))
+        assertTrue(labelProblems(partial, 100.0, "ml", mapOf("protein_g" to 2.3), null, true).isEmpty())
+        assertFalse(labelProblems(partial, 100.0, "ml", mapOf("protein_g" to 2.2), null, true).isEmpty())
+        assertFalse(labelProblems(partial, 100.0, "ml", emptyMap(), null, true).isEmpty())
+    }
+
+    @Test fun `PK-06 rejects duplicate unknown negative or nonfinite nutrients`() {
+        for (values in listOf(listOf(LabelNutrient("kcal", 1.0), LabelNutrient("kcal", 1.0)),
+            listOf(LabelNutrient("unknown", 1.0)), listOf(LabelNutrient("kcal", -1.0)),
+            listOf(LabelNutrient("kcal", Double.NaN)))) {
+            assertFalse(labelProblems(label.copy(per_100 = values), 100.0, "ml", mapOf("kcal" to 1.0), null, true).isEmpty())
+        }
+    }
+
+    @Test fun `PK-06 permits partial label but rejects empty or photo-free label`() {
+        assertTrue(labelProblems(ProposalLabel(brand = "Example"), 1.0, "pack", emptyMap(), null, true).isEmpty())
+        assertFalse(labelProblems(ProposalLabel(), 1.0, "pack", emptyMap(), null, true).isEmpty())
+        assertFalse(labelProblems(label, 250.0, "ml", eaten, null, false).isEmpty())
+        assertFalse(labelProblems(label.copy(basis = null), 250.0, "ml", eaten, null, true).isEmpty())
+    }
+}

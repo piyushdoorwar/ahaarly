@@ -41,4 +41,16 @@ class ProposalParserTest {
         assertEquals(null, row.kcal)
         assertEquals(null, row.fibre)
     }
+
+    @Test fun `PK-06 parses structured label facts without changing old proposals`() {
+        assertEquals(null, ProposalParser.parse(sample).single().label)
+        val explicitNull = sample.replace("\"confidence\":\"medium\"", "\"label\":null,\"confidence\":\"medium\"")
+        assertEquals(null, ProposalParser.parse(explicitNull).single().label)
+        val withLabel = sample.replace("\"confidence\":\"medium\"",
+            """"label":{"name":"Example pack","basis":"g","per_100":[{"nutrient":"kcal","amount":348.51}]},"confidence":"medium"""")
+        val label = requireNotNull(ProposalParser.parse(withLabel).single().label)
+        assertEquals("Example pack", label.name)
+        assertEquals(null, label.brand)
+        assertEquals(mapOf("kcal" to 348.51), label.values())
+    }
 }
