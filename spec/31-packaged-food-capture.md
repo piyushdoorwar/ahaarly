@@ -61,7 +61,10 @@ and [28 Label reading](28-label-reading.md).
   optional nullable `label` object, hand-written JSON in the spec 22 style: `name`,
   `brand`, `pack_size`, `serving_size`, `basis` (`g` or `ml`), `per_100` (nutrient key to
   amount), `ingredients` and `fssai`. Claude fills only what the label or pack shows and
-  leaves the rest null; it never estimates into this block. The validator rejects a
+  leaves the rest null (omitted fields decode as null); it never estimates into this block.
+  To stay within CL-05c and SK-24, the strict wire schema represents `per_100` as an array
+  of unique `{nutrient, amount}` pairs, converted to a map by the app. Unreadable inner
+  fields are optional rather than nullable on the wire. The validator rejects a
   block whose per-100 values do not scale to the item's eaten values within rounding, or
   that contradicts a fixed field (PK-02), with an SK-02 error for Claude. Only items with
   a valid label block count as read from a label. This changes the tool schema, so

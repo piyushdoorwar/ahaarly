@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 PK-06 strict label wire encoding
+
+- Keep the proposal tool strict. Unknown label fields are absent on the wire and null in
+  Kotlin. Encode per-100 nutrients as unique catalog-key/amount pairs, then convert to
+  a map. Why: a nullable union per label field or an optional property per nutrient
+  exceeds CL-05c/SK-24; an unrestricted JSON map also defeats the strict contract.
+  The approved capture behavior and required facts are unchanged.
+
 ## 2026-12-10 One-pass packaged food capture (spec 31)
 
 - Photos of a pack in the food chat now carry what they show: the app reads the barcode
