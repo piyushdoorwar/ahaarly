@@ -102,7 +102,8 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
 - GA-09 The server admits at most `Accounts:Cap` active accounts (configuration on the VM,
   starting at 500, raised by the operator as capacity allows). An account is active once
   admitted; disabled or deleted accounts do not count. Existing accounts are never
-  affected by the cap. *(test)*
+  affected by the cap. Serialize admissions with a database transaction and lock;
+  grandfather existing accounts on migration and never revoke admission on cap reduction. *(test)*
 - GA-10 A first sign-in while the cap is full creates the `users` row in a `waitlisted`
   state with its place in line, and returns `403` with reason `waitlisted` and that
   place. No session is created. The app shows **Ahaarly is full right now**: the place in
@@ -112,7 +113,12 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   to the new cap. The next sign-in or **Check again** then signs in as usual, with
   `isNewUser: true`. `/admin` shows the cap, active accounts and waitlist length, and the
   operator can admit the next N by hand. There are no push notifications or emails for
-  this yet (spec 00 out of scope). *(test)*
+  this yet (spec 00 out of scope). Reconcile available slots on startup/periodically
+  and on sign-in; manual admission cannot exceed configured capacity. Queue ordering
+  uses signup timestamp then ID for ties. Waitlisted devices store only account ID and
+  last queue position (not Google tokens); reopen attempts fresh authorized Google
+  credentials, and Check again permits interactive verification if needed. A check
+  for a different Google account cannot silently switch the waiting account. *(test)*
 
 ## Account deletion request, before Google Play
 
