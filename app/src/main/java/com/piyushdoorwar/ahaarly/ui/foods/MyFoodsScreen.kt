@@ -76,6 +76,7 @@ fun MyFoodsScreen(
     openChat: (FoodReference?, MyFood?, Boolean) -> Unit,
     resumeChat: () -> Unit = {},
     openSeeding: () -> Unit = {},
+    needsApiKey: Boolean = false,
 ) {
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
     val pending by vm.pending.collectAsStateWithLifecycle()
@@ -85,6 +86,7 @@ fun MyFoodsScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var edit by rememberSaveable { mutableStateOf(false) }
+    var addManually by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var barcodeOpen by remember { mutableStateOf(false) }
@@ -97,7 +99,7 @@ fun MyFoodsScreen(
         .sortedBy { it.food.name?.lowercase() }
     val selected = foods.firstOrNull { it.id == selectedId }
     if (selected != null) FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
-        onDelete = { deleting = true }, onUpdate = { selectedId = null; openChat(selected, null, false) },
+        onDelete = { deleting = true }, onUpdate = { if (needsApiKey) edit = true else { selectedId = null; openChat(selected, null, false) } },
         barcodeMatch = selected.id == matchedSavedId,
         onRecheck = if (selected.food.barcode != null) {
             { recheck = selected; barcodeOpen = true }
@@ -109,7 +111,7 @@ fun MyFoodsScreen(
             HeaderIcon(AppIcons.packagedFood, "Barcode") {
                 if (canSeed) barcodeActions = true else barcodeOpen = true
             }
-            HeaderIcon(AppIcons.add, "Add food") { openChat(null, null, false) }
+            HeaderIcon(AppIcons.add, "Add food") { if (needsApiKey) addManually = true else openChat(null, null, false) }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
@@ -146,6 +148,8 @@ fun MyFoodsScreen(
             PinnedPageBar("My Foods", list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)
         }
     }
+    if (addManually) MyFoodEditor(MyFood(), title = "Add food manually", onDismiss = { addManually = false },
+        onSave = { vm.store(it, null, { addManually = false }, { error = "Couldn't save the food." }) })
     selected?.let { selected ->
         when {
             edit && match == null -> MyFoodEditor(
@@ -244,6 +248,8 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
 fun FoodEditorChatScreen(
     vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: () -> Unit,
     onSeedSubmitted: (alreadyListed: Boolean) -> Unit = {},
+    needsApiKey: Boolean = false,
+    onAiForDraft: () -> Unit = openAiSetup,
 ) {
     val session by vm.session.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
@@ -277,6 +283,11 @@ fun FoodEditorChatScreen(
     val turns = session.turns.filter { !it.hidden || it.unanswered && session.action.turnId != it.id }
     val showLabelGuidance = session.catalogBarcode != null && session.catalogLabelPhoto == null
     val count = turns.size + listOf(session.hasProposal, hasStatus, showLabelGuidance).count { it }
+    if (needsApiKey && session.action.needsKey) AlertDialog(
+        onDismissRequest = vm::dismissAiRequired, title = { Text("Add your API key to log with AI") },
+        text = { Text("Your text and photos will stay in the draft. You can also enter food details manually.") },
+        confirmButton = { TextButton(onClick = { vm.dismissAiRequired(); onAiForDraft() }) { Text("Set up AI") } },
+        dismissButton = { TextButton(onClick = vm::dismissAiRequired) { Text("Not now") } })
     val follow = !list.canScrollForward
 
     fun close() {
@@ -358,10 +369,12 @@ fun FoodEditorChatScreen(
                     ?: "Share a label, food photo, or nutrition details.", color = colors.muted)
             }
         }
+        if (needsApiKey && !session.seeding && !session.hasProposal) TextButton(enabled = !session.action.busy && !saving,
+            onClick = { review = true }) { Text("Enter food details manually") }
         ChatComposer(session.draft, !session.action.busy && !saving, vm, session.id,
             Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 16.dp, vertical = 8.dp),
             requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest,
-            focusRequester = composerFocus)
+            focusRequester = composerFocus, needsApiKey = needsApiKey)
     }
     viewing?.let { (files, start) -> PhotoViewer(files, start) { viewing = null } }
     if (review && sharing == null) MyFoodEditor(reviewedFood ?: session.food, onDismiss = {

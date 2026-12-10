@@ -150,6 +150,7 @@ fun DayScreen(
     bottleMl: Double? = null,
     showQuickNotice: Boolean = false,
     onQuickNoticeSeen: () -> Unit = {},
+    onAiForDraft: () -> Unit = openAiSetup,
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
     val failureDetails by vm.failureDetails.collectAsStateWithLifecycle()
@@ -240,7 +241,7 @@ fun DayScreen(
     if (needsApiKey && action.needsKey && draft.photos.isNotEmpty()) AlertDialog(
         onDismissRequest = vm::dismissAiRequired, title = { Text("Add your API key to log with AI") },
         text = { Text("Your text and photos will stay in the draft. Meal photos need AI; on-device label reading is not available yet.") },
-        confirmButton = { TextButton(onClick = { vm.dismissAiRequired(); openAiSetup() }) { Text("Set up AI") } },
+        confirmButton = { TextButton(onClick = { vm.dismissAiRequired(); onAiForDraft() }) { Text("Set up AI") } },
         dismissButton = { TextButton(onClick = vm::dismissAiRequired) { Text("Not now") } })
     val equivalentOffers = remember(content.actions, savedFoods, content.chatId, chat.id) {
         if (content.chatId != chat.id) emptyList() else content.actions.mapNotNull { row ->

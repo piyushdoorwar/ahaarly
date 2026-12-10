@@ -442,6 +442,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
+    fun dismissAiRequired() {
+        if (_session.value.action.needsKey && !_session.value.action.busy) update { it.copy(action = ChatAction()) }
+    }
+
     override fun send() = sendTurn(null)
 
     fun retryReply(id: String) = sendTurn(id)
