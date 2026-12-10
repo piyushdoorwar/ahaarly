@@ -56,7 +56,7 @@ pass). A spec edited after `Built` goes back to `Approved` until the code catche
 | 27 | [27-shared-food-catalog.md](27-shared-food-catalog.md) | Own barcode catalog from label photos, operator seeding, admin review | Approved |
 | 28 | [28-label-reading.md](28-label-reading.md) | Label photos read by on-device OCR and rules, Claude on OCR text, photo as last fallback | Approved |
 | 29 | [29-site-refresh.md](29-site-refresh.md) | Site content refresh, one release on the home page, seamless navigation, one look with `/admin` | Draft |
-| 30 | [30-app-look.md](30-app-look.md) | App look: page band, chat menu, tile cards, table cards, step summary, badges and meters | Draft |
+| 30 | [30-app-look.md](30-app-look.md) | App look: page band, chat menu, tile cards, table cards, step summary, badges and meters | Approved |
 | -- | [open-questions.md](open-questions.md) | Questions waiting on an answer | -- |
 | -- | [decisions.md](decisions.md) | Decision log | -- |
 

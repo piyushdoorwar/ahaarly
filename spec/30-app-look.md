@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Draft
+Status: Approved
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -151,11 +151,11 @@ before it is built in Compose.
 - LK-13 Text meets 4.5:1 against its background in both modes, band text included. Touch
   targets stay at least 48dp. Focus is always visible on cards and rows (a 2dp `accent`
   outline) for keyboard and switch access. Header icon buttons on the green band keep
-  their `onBand` glyphs on hover, press, and focus. The interaction layer is a translucent
-  tint of `onBand` over the band itself, and the focus outline uses `onBand`. Tooltips
-  appear fully outside the clipped band on hover or keyboard focus. Keep them within
-  the visible screen and dismiss them on Escape, when the trigger loses hover and
-  focus, or when a different screen or sheet opens.
+  their `onBand` glyphs when pressed or focused: the Material ripple and pressed state are
+  a translucent tint of `onBand` over the band, and the focus outline uses `onBand`. Their
+  tooltips are Material tooltips, shown on long-press (and on mouse hover or keyboard
+  focus where the phone has them); they are drawn in their own window above the screen,
+  so the band never clips them, and they close when the screen or a sheet changes.
 
 ## Not taken from the website
 
@@ -170,8 +170,8 @@ before it is built in Compose.
   the band, with the title and description beside Back and any actions. Check at larger font
   sizes that the text can wrap and the actions still have 48dp targets. Scrolling hides the
   band and pins a plain top bar. The chat screen and detail pages have no band.
-- Hover over the Food log plus and reach it with the keyboard. The whole "Add food"
-  tooltip is readable beyond the band in both themes.
+- Long-press the Food log plus: the whole "Add food" tooltip is readable outside the band
+  in both themes, and the pressed plus keeps its white glyph.
 - Open the chat menu and check the label alignment from the brand through the controls
   and chat rows. The open chat's green fill reaches the trailing edge. Type a full date
   or message text into **Search chats** and check that the existing list shows the matches.

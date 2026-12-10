@@ -54,6 +54,18 @@ Use the Android app to verify device behavior and real integrations. The
 [design workflow](../spec/01-architecture.md#android-ui-design-workflow) explains
 where to prototype and when to update the spec and Compose screens.
 
+## Where the preview differs from the app
+
+The preview runs in a browser, so a few things only stand in for Android behaviour.
+The specs describe the app; these notes describe the preview.
+
+- **Manage in Health Connect** (HC-18) opens a simulated page with the same Back flow
+  instead of Health Connect's own screen.
+- Form dropdowns, Activity level included, use the same chevron alignment as the app's
+  shared dropdown (PR-10).
+- Band tooltips appear on hover and keyboard focus and close on Escape; the app uses
+  Material tooltips on long-press (LK-13).
+
 ## Catalog admin preview
 
 The browser fixture opens the production admin pages on a loopback address with

@@ -55,8 +55,7 @@ and [14 Chat interaction](14-chat-interaction.md).
   Profile fields, including Sex and Goal (HX-05). The field is the touch target and is
   at least 48dp high. A decorative 20dp down chevron is centered vertically, with 12dp
   between its icon box and the field's trailing border. Reserve space for the chevron
-  so selected values stay clear of it at larger text sizes. Form dropdowns in the
-  preview use the same alignment, including Activity level. An optional field offers
+  so selected values stay clear of it at larger text sizes. An optional field offers
   **Optional** to clear its selected value.
 
 ## Acceptance

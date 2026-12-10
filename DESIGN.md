@@ -126,9 +126,9 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   rounded green gradient. One row holds Back, the two-tone title with its description
   below, and the actions. Icons keep 48dp targets. Actions repeat in a plain pinned bar
   after the band scrolls away. Insets, shapes and contrast follow spec 30.
-- **Page band icon buttons** keep their `onBand` glyph. Hover and press tint the band
-  beneath the glyph, and keyboard focus uses an `onBand` outline. Tooltips are placed
-  outside the clipped band.
+- **Page band icon buttons** keep their `onBand` glyph. The ripple and pressed state
+  tint the band beneath the glyph, and keyboard focus uses an `onBand` outline. Tooltips
+  are Material tooltips on long-press, drawn above the band so it never clips them.
 - **Chat menu**: align the brand, navigation, search, New chat, and conversation labels
   on the same start edge. New chat uses the outlined secondary button. The selected
   conversation fills the full row, including the space for its options.

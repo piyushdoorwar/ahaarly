@@ -24,7 +24,6 @@ Status: Built (except a unit test for HC-20, whose selection is a Room query; it
   (`HealthConnectClient.getHealthConnectManageDataIntent`), where I can review data and
   revoke permissions. Changes take effect immediately, and Back returns to Ahaarly's
   Health Connect page. The row is shown whether or not permissions are granted.
-  The browser preview simulates this destination as a separate page with the same Back flow.
 
 ## Writing
 
