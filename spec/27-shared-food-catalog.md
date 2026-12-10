@@ -105,10 +105,12 @@ businesses only.
   to turn it off. The privacy policy describes it. With it off, nothing is sent. *(test)*
 - SC-09 The server validates each draft before storing it: the GTIN check digit (PB-01),
   nutrient keys and ranges per 100 units matching the app's `NutrientCatalog` limits,
-  energy roughly consistent with protein, carbohydrate and fat, text length limits, and an
-  `https` URL for web sources. Invalid drafts return `400`. Each account can send a
-  limited number of drafts a day (`429` above it). Drafts for the same barcode are grouped
-  for review. *(test)*
+  and energy within the greater of 25 kcal or 25% of the 4/4/9 kcal estimate. Energy,
+  protein, carbohydrate and fat are required. For web sources a public `https` URL is
+  required. Invalid drafts return `400`. The default limit is 20 drafts per UTC day
+  (`429` above it), configurable on the server. The quota stores an aggregate per
+  account and day so reviewing a draft cannot reset it. Drafts for the same barcode
+  are grouped for review. *(test)*
 - SC-10 Drafts are never returned to users. Only approved rows are served (SC-14).
   A draft keeps the submitting account's ID until it is reviewed (SC-Q1). The ID is used
   only for the daily limit (SC-09) and for blocking abuse. It is never shown in `/admin`,
@@ -150,7 +152,9 @@ businesses only.
 - SC-14 `GET /api/v1/catalog/products/{barcode}` needs a signed-in session (`401`/`403` as
   GA-03), validates the barcode (`400`), and returns the current approved row: the SC-07
   fields, `source`, `version` and `updatedAt`. It returns `404` when there is no approved
-  row. It makes no upstream call. *(test)*
+  row. It makes no upstream call. The legacy `/api/v1/products/{barcode}` route returns
+  a miss for valid signed-in requests so a pre-upgrade app cannot display the new data
+  with its hardcoded Open Food Facts attribution. *(test)*
 - SC-15 `/admin` adds counts: drafts pending, approved products, and scan results by the
   step that answered (My Foods, Ahaarly catalog, none). Counts only, no barcodes
   linked to accounts. Trends and charts live in Grafana (OB-L5), not in `/admin`.
@@ -197,7 +201,9 @@ going further.
 - SC-23 **Retire, not delete.** **Retire** (with confirmation and a reason) hides a product
   from lookups (SC-14 then returns `404`) but keeps its versions and audit history, and
   **Restore** brings it back. Permanent deletion is only for a product added by mistake
-  that was never served, and needs a second confirmation. *(test)*
+  that was never served, and needs a second confirmation. A product is retired before
+  it can be permanently deleted. Public lookups atomically mark it as served. The audit
+  log keeps the deletion record. *(test)*
 
 ## Catalog MCP server
 
@@ -227,7 +233,9 @@ products in bulk costs no Ahaarly AI tokens.
   current version, and the operator approves them one by one or in bulk (SC-17). Why: an
   AI reading a label can misread a digit, and one look before going live is cheaper than
   serving a wrong value to every user. `retire_product` also waits for approval. Reads
-  are immediate. Every call is in the audit log with `via_mcp`. *(test)*
+  are immediate. Every tool call is in the audit log with `via_mcp`. Approval requires
+  that the current version still matches the version the proposal was based on. A bulk
+  approval is atomic. *(test)*
 - SC-27 The source rules still apply (SC-01): a product added through MCP is
   `label_photo` when read from a pack the operator photographed, or `web_search` with the
   page URL. Data from Open Food Facts or any other product database is never added, by

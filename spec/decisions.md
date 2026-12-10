@@ -48,6 +48,17 @@ approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code
   makes the figure come from one place. `show_food` reuses `request_app_action`'s
   `query`, so no strict-schema budget is spent.
 
+## 2026-12-10 Shared catalog implementation details (SC-09, SC-14, SC-23..SC-26)
+
+- The catalog and Android use the same nutrient definitions. Validation allows label
+  rounding and macro energy differences within 25 kcal or 25%. Review protects against
+  stale writes by requiring the expected product version.
+- Managed OAuth lives at Cloudflare Access. A signed service client ID can map to an
+  allowlisted operator on the MCP route. Browser writes still require the site Origin.
+- Record the first public lookup before returning a product. Require retirement and a
+  second confirmation before permanent deletion. The old lookup route remains a miss
+  for pre-upgrade clients that display the old attribution in code.
+
 ## 2026-12-09 Catalog management in `/admin` and an operator MCP server (SC-21..SC-27)
 
 - **`/admin` gets a product list, search, add, edit and retire.** Why: the operator needs
