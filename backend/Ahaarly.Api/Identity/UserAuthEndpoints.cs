@@ -11,6 +11,7 @@ internal static class UserAuthEndpoints
             GoogleSignInRequest? request,
             GoogleTokenVerifier verifier,
             CatalogDb database,
+            AccountAdmission admission,
             TimeProvider time,
             HttpContext http,
             CancellationToken cancellation) =>
@@ -34,7 +35,7 @@ internal static class UserAuthEndpoints
                 return Results.Json(new { error = "invalid_google_token" },
                     statusCode: StatusCodes.Status401Unauthorized);
 
-            return await AccountDeletionEndpoints.RunSerializable<IResult>(database, async () =>
+            return await admission.RunAsync<IResult>(database, async () =>
             {
                 var now = TruncateToMicroseconds(time.GetUtcNow());
                 var subjectHash = AccountDeletionEndpoints.HashSubject(identity.Sub);
@@ -46,6 +47,9 @@ internal static class UserAuthEndpoints
                 }
                 var user = await database.Users
                     .FirstOrDefaultAsync(entry => entry.GoogleSub == identity.Sub, cancellation);
+                // A waitlist check must not silently select a different Google account.
+                if (request.ExpectedAccountId is { } expected && user?.Id != expected)
+                    return Results.Json(new { error = "waitlist_account_mismatch" }, statusCode: 403);
 
                 if (deletion is { DeletedAt: null })
                 {
@@ -70,35 +74,38 @@ internal static class UserAuthEndpoints
                     return Results.Conflict(new { error = "deletion_state_changed" });
                 }
 
-                var isNewUser = false;
                 if (user is null)
                 {
-                    isNewUser = true;
                     user = new UserAccount
                     {
                         GoogleSub = identity.Sub,
                         Email = identity.Email,
                         DisplayName = identity.DisplayName,
                         PictureUrl = identity.PictureUrl,
-                        SignInCount = 1,
                         LastSeenAt = now,
+                        WaitlistedAt = now,
                     };
                     database.Users.Add(user);
+                    await database.SaveChangesAsync(cancellation);
                 }
-                else
+                if (user.DisabledAt is not null)
+                    return Results.Json(new { error = "account_disabled" }, statusCode: 403);
+
+                await admission.AdmitAvailableAsync(database, int.MaxValue, cancellation);
+                if (user.WaitlistedAt is not null)
                 {
-                    if (user.DisabledAt is not null)
-                        return Results.Json(new { error = "account_disabled" },
-                            statusCode: StatusCodes.Status403Forbidden);
-
-                    user.Email = identity.Email;
-                    if (string.IsNullOrWhiteSpace(user.DisplayName))
-                        user.DisplayName = identity.DisplayName;
-                    user.PictureUrl = identity.PictureUrl ?? user.PictureUrl;
-                    user.SignInCount += 1;
-                    user.LastSeenAt = now;
+                    var queue = await AccountAdmission.Queue(database).Select(row => row.Id).ToListAsync(cancellation);
+                    return Results.Json(new { error = "waitlisted", accountId = user.Id,
+                        position = queue.IndexOf(user.Id) + 1 }, statusCode: 403);
                 }
 
+                var isNewUser = user.SignInCount == 0;
+                user.Email = identity.Email;
+                if (string.IsNullOrWhiteSpace(user.DisplayName))
+                    user.DisplayName = identity.DisplayName;
+                user.PictureUrl = identity.PictureUrl ?? user.PictureUrl;
+                user.SignInCount += 1;
+                user.LastSeenAt = now;
                 var rawToken = SessionTokens.Create();
                 var expiresAt = now + SessionAuthFilter.SessionLifetime;
                 database.Sessions.Add(new UserSession
@@ -109,11 +116,7 @@ internal static class UserAuthEndpoints
                     ExpiresAt = expiresAt,
                 });
                 await database.SaveChangesAsync(cancellation);
-
-                return Results.Ok(new GoogleSignInResponse(
-                    rawToken,
-                    expiresAt,
-                    isNewUser,
+                return Results.Ok(new GoogleSignInResponse(rawToken, expiresAt, isNewUser,
                     UserSerialization.ToSummary(user)));
             }, cancellation);
         }).RequireRateLimiting("public-auth");

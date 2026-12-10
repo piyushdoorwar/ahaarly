@@ -131,6 +131,7 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvide
         users.HasIndex(user => user.GoogleSub).IsUnique();
         users.Property(user => user.Email).HasMaxLength(320);
         users.HasIndex(user => user.Email);
+        users.HasIndex(user => new { user.WaitlistedAt, user.Id });
         users.Property(user => user.DisplayName).HasMaxLength(200);
         users.Property(user => user.PictureUrl).HasMaxLength(1024);
         users.Property(user => user.ProfileJson).HasColumnType("jsonb");
@@ -275,6 +276,7 @@ internal sealed class UserAccount : TrackedRow
     public string? ProfileJson { get; set; }
     public string SeenNoticesJson { get; set; } = "[]";
     public int SignInCount { get; set; }
+    public DateTimeOffset? WaitlistedAt { get; set; }
     public DateTimeOffset LastSeenAt { get; set; }
     public DateTimeOffset? DisabledAt { get; set; }
 }

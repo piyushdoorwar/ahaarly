@@ -349,6 +349,9 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.Property<int>("SignInCount")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("WaitlistedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -363,6 +366,8 @@ namespace Ahaarly.Api.Catalog.Migrations
 
                     b.HasIndex("GoogleSub")
                         .IsUnique();
+
+                    b.HasIndex("WaitlistedAt", "Id");
 
                     b.ToTable("users", "identity");
                 });

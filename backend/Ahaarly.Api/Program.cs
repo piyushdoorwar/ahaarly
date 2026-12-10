@@ -42,6 +42,8 @@ builder.Services.AddSingleton<ReportRateLimit>();
 builder.Services.AddHostedService<ReportRetention>();
 builder.Services.AddHostedService<DeletionRetention>();
 builder.Services.AddSingleton<AccountRateLimit>();
+builder.Services.AddSingleton<AccountAdmission>();
+builder.Services.AddHostedService<AccountAdmissionReconciliation>();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition =
         System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull);
