@@ -240,8 +240,19 @@ fun DayScreen(
     var editingEquivalent by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     var editingCardFood by remember(chat.id) { mutableStateOf<com.piyushdoorwar.ahaarly.core.model.FoodReference?>(null) }
     val savedFoods by vm.foods.collectAsStateWithLifecycle(emptyList())
-    val quickExamples = remember(savedFoods, glassMl, bottleMl) {
-        QuickEntry.examples(savedFoods.filter { it.food.issues().isEmpty() }, glassMl, bottleMl)
+    // EC-01: refresh local time while the screen is composed; Room invalidation covers edits.
+    var starterNow by remember { mutableStateOf(java.time.ZonedDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            starterNow = java.time.ZonedDateTime.now()
+            kotlinx.coroutines.delay(60_000)
+        }
+    }
+    val starterDay = DayBoundary.dayOf(starterNow.toInstant(), starterNow.zone)
+    val history by remember(starterDay) { vm.starterHistory(starterDay) }.collectAsStateWithLifecycle(initialValue = null)
+    val quickExamples = remember(savedFoods, glassMl, bottleMl, history, starterNow, needsApiKey) {
+        history?.let { QuickEntry.examples(savedFoods.filter { it.food.issues().isEmpty() },
+            glassMl, bottleMl, it, starterNow, hasKey = !needsApiKey) }.orEmpty()
     }
     if (showQuickNotice) AlertDialog(onDismissRequest = onQuickNoticeSeen,
         title = { Text("Log without AI") },
@@ -354,13 +365,13 @@ fun DayScreen(
                         showDriveRestore = showDriveRestore && chat.daily == today,
                         onDriveRestore = onDriveRestore,
                         onDismissDriveRestore = onDismissDriveRestore,
-                        starters = if (chat.daily != null && draft.text.isBlank() && draft.photos.isEmpty())
-                            if (needsApiKey) quickExamples else listOf("250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal")
-                        else emptyList(),
+                        starters = if (chat.daily != null && thread.isEmpty() && !action.busy &&
+                            draft.text.isBlank() && draft.photos.isEmpty()) quickExamples else emptyList(),
                         onStarter = {
-                            vm.type(it)
-                            composerFocus.requestFocus()
-                            keyboard?.show()
+                            if (vm.fillStarter(chat.id, it)) {
+                                composerFocus.requestFocus()
+                                keyboard?.show()
+                            }
                         })
                 }
                 itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->

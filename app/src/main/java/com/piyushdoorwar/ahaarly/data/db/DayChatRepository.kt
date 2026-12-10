@@ -47,6 +47,7 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import com.piyushdoorwar.ahaarly.core.chat.FinishedStep
@@ -85,7 +86,8 @@ class DayChatRepository(
         val assistant = RecordIds.new()
         val library = if (read.complete) emptyList() else foods.usable()
         val reply = if (read.complete) QUICK_REPLY else QuickEntry.help(read,
-            QuickEntry.examples(library, settings.dashboard.quickGlassMl, settings.dashboard.bottleMl))
+            QuickEntry.examples(library, settings.dashboard.quickGlassMl, settings.dashboard.bottleMl,
+                dao.observeStarterHistory(day.minusDays(29).toString(), day.toString()).first(), now))
         val rows = if (read.complete) read.items.filterIsInstance<QuickItem.Food>().map { food ->
             val values = food.values
             val missing = listOf("protein_g", "carbs_g", "fat_g").filterNot { it in values }
