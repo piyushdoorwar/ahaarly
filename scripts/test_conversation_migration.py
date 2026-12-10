@@ -21,6 +21,23 @@ def create(db, version):
 
 
 class ConversationMigrationTest(unittest.TestCase):
+    def test_cl_18_schema_8_retains_existing_data_without_inventing_provenance(self):
+        with sqlite3.connect(":memory:") as database, sqlite3.connect(":memory:") as expected:
+            create(database, 7)
+            create(expected, 8)
+            message = ("old-reply", "2026-01-01", "assistant", "Invented bowl", None,
+                       "[]", 0, 100, "day:2026-01-01", None, None)
+            usage = (1, 100, "chat", "2026-01-01", "fixture-model", 10, 20, 30, 40,
+                     "end_turn", None, "text")
+            database.execute("INSERT INTO message VALUES (" + ",".join("?" for _ in message) + ")", message)
+            database.execute("INSERT INTO usage_log VALUES (" + ",".join("?" for _ in usage) + ")", usage)
+            database.executescript((ROOT / "app/src/main/assets/migration_7_8.sql").read_text())
+            self.assertEqual(database.execute("SELECT * FROM message").fetchone(), message + (None, None))
+            self.assertEqual(database.execute("SELECT * FROM usage_log").fetchone(), usage + (None,))
+            for table in ("message", "usage_log"):
+                self.assertEqual(database.execute(f"PRAGMA table_info('{table}')").fetchall(),
+                                 expected.execute(f"PRAGMA table_info('{table}')").fetchall())
+
     def test_sk_50_schema_7_retains_log_and_tool_history(self):
         with sqlite3.connect(":memory:") as database, sqlite3.connect(":memory:") as expected:
             create(database, 6)

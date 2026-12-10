@@ -28,6 +28,8 @@ data class ChatMessage(
     @ColumnInfo(defaultValue = "''") val chat_id: String = "",
     val reply_failure: String? = null,
     val proposal_resolution: String? = null,
+    val ai_model: String? = null,
+    val prompt_version: String? = null,
 )
 
 @Entity(tableName = "conversation")
@@ -106,6 +108,7 @@ data class UsageRow(
     val request_id: String?,
     /** MR-08: routing reason (`text`, `photo`, `escalation`, `title`); null on older rows. */
     val route: String? = null,
+    val prompt_version: String? = null,
 )
 
 @Entity(tableName = "backup_restore")
@@ -244,7 +247,7 @@ interface DayDao {
 data class LogOrigin(val id: String, val chat_id: String)
 
 @Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
-    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 7)
+    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 8)
 abstract class AhaarlyDatabase : RoomDatabase() {
     abstract fun dayDao(): DayDao
     abstract fun drinkDao(): DrinkDao
