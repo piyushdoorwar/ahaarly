@@ -267,8 +267,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             try {
                 val granted = health.grantedPermissions()
                 if (health.readPermission !in granted) return@launch
-                val settings = container.settings.values.first()
-                val limit = health.historyLimit(settings.olderHistory, granted, actualToday())
+                val limit = com.piyushdoorwar.ahaarly.core.lookup.Lookups.legacyHistoryLimit(granted, actualToday())
                 if (limit != null && date < limit) return@launch
                 val start = DayBoundary.startOf(date, zone).toInstant()
                 val end = DayBoundary.endExclusive(date, zone).toInstant()

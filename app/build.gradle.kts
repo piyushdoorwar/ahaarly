@@ -16,6 +16,9 @@ val ahaarlyVersionCode: Int = Regex("""^(\d+)\.(\d+)\.(\d+)$""").matchEntire(aha
 val signingEnv = listOf("AHAARLY_KEYSTORE_FILE", "AHAARLY_KEYSTORE_PASSWORD", "AHAARLY_KEY_ALIAS", "AHAARLY_KEY_PASSWORD")
     .associateWith { System.getenv(it) }
 val hasReleaseSigning = signingEnv.values.all { !it.isNullOrBlank() }
+val signingEnvUpload = listOf("AHAARLY_UPLOAD_KEYSTORE_FILE", "AHAARLY_UPLOAD_KEYSTORE_PASSWORD",
+    "AHAARLY_UPLOAD_KEY_ALIAS", "AHAARLY_UPLOAD_KEY_PASSWORD").associateWith { System.getenv(it) }
+val hasUploadSigning = signingEnvUpload.values.all { !it.isNullOrBlank() }
 
 android {
     namespace = "com.piyushdoorwar.ahaarly"
@@ -34,12 +37,33 @@ android {
 
     signingConfigs {
         if (hasReleaseSigning) {
-            create("release") {
+            create("siteRelease") {
                 storeFile = file(signingEnv.getValue("AHAARLY_KEYSTORE_FILE")!!)
                 storePassword = signingEnv["AHAARLY_KEYSTORE_PASSWORD"]
                 keyAlias = signingEnv["AHAARLY_KEY_ALIAS"]
                 keyPassword = signingEnv["AHAARLY_KEY_PASSWORD"]
             }
+        }
+        if (hasUploadSigning) {
+            create("playUpload") {
+                storeFile = file(signingEnvUpload.getValue("AHAARLY_UPLOAD_KEYSTORE_FILE")!!)
+                storePassword = signingEnvUpload["AHAARLY_UPLOAD_KEYSTORE_PASSWORD"]
+                keyAlias = signingEnvUpload["AHAARLY_UPLOAD_KEY_ALIAS"]
+                keyPassword = signingEnvUpload["AHAARLY_UPLOAD_KEY_PASSWORD"]
+            }
+        }
+    }
+
+    // UP-09: identical application ID and version; only distribution differs.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("site") {
+            dimension = "distribution"
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("siteRelease")
+        }
+        create("play") {
+            dimension = "distribution"
+            if (hasUploadSigning) signingConfig = signingConfigs.getByName("playUpload")
         }
     }
 
@@ -48,7 +72,6 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
     }
 

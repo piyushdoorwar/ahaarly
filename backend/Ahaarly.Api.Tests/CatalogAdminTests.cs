@@ -417,9 +417,12 @@ public sealed class CatalogAdminTests
             var tables = design.Model.GetEntityTypes().Select(entity => $"{entity.GetSchema()}.{entity.GetTableName()}")
                 .Order().ToArray();
             Assert.Equal(["catalog.audit_entries", "catalog.draft_quotas", "catalog.drafts", "catalog.products",
-                "catalog.revisions", "identity.sessions", "identity.users"], tables);
-            Assert.All(design.Model.GetEntityTypes(), entity =>
+                "catalog.revisions", "identity.account_deletions", "identity.sessions", "identity.users"], tables);
+            Assert.All(design.Model.GetEntityTypes().Where(entity => entity.ClrType != typeof(AccountDeletion)), entity =>
                 Assert.True(typeof(TrackedRow).IsAssignableFrom(entity.ClrType), entity.ClrType.Name));
+            var deletion = design.Model.FindEntityType(typeof(AccountDeletion))!;
+            Assert.Equal(new[] { "DeletedAt", "Id", "RequestedAt", "ReviewedAt", "SubjectHash", "UserId" },
+                deletion.GetProperties().Select(property => property.Name).Order().ToArray());
             Assert.Equal(["Id"], design.Model.FindEntityType(typeof(CatalogProduct))!
                 .FindPrimaryKey()!.Properties.Select(property => property.Name));
         }
