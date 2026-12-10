@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
+import com.piyushdoorwar.ahaarly.data.auth.sendReplyReport
 import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.claudeError
@@ -111,24 +112,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         return try {
             val message = dao.message(messageId) ?: return "This reply is no longer available."
             if (message.role != "assistant" || message.chat_id != _selected.value.id) return "This reply is no longer available."
-            if (!payload.valid()) return "Choose a reason and remove any credentials from the report."
-            val key = container.keys.useSaved()
-            if (!key.isNullOrBlank() && (payload.reply.contains(key) || payload.comment.orEmpty().contains(key))) {
-                return "This report contains your API key and cannot be sent."
-            }
-            val session = container.sessions.useSaved() ?: return "Sign in again before sending this report."
-            container.authClient.submitReplyReport(session, payload)
+            container.sendReplyReport(payload)?.let { return it }
             dao.insertAction(com.piyushdoorwar.ahaarly.data.db.ChatActionRow(
                 "reported:$messageId", messageId, REPORT_MARKER, "{}", "confirmed"))
             null
         } catch (e: CancellationException) { throw e }
-        catch (e: com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient.AuthHttpException) {
-            when (e.statusCode) {
-                429 -> "Too many reports. Wait a minute and try again."
-                401, 403 -> "Sign in again before sending this report."
-                else -> "Couldn't send the report. Your draft is still here; try again."
-            }
-        } catch (_: Exception) { "Couldn't connect. Your report is still here; retry when online." }
+        catch (_: Exception) { "Couldn't save this report's status. Try again." }
     }
     private val _today = MutableStateFlow(actualToday())
     val today = _today.asStateFlow()
@@ -293,8 +282,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             try {
                 val granted = health.grantedPermissions()
                 if (health.readPermission !in granted) return@launch
-                val settings = container.settings.values.first()
-                val limit = health.historyLimit(settings.olderHistory, granted, actualToday())
+                val limit = com.piyushdoorwar.ahaarly.core.lookup.Lookups.legacyHistoryLimit(granted, actualToday())
                 if (limit != null && date < limit) return@launch
                 val start = DayBoundary.startOf(date, zone).toInstant()
                 val end = DayBoundary.endExclusive(date, zone).toInstant()

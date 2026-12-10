@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Request account deletion | Ahaarly</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="/delete-account/deletion.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="wrap"><a class="brand" href="/">Ahaarly</a><nav class="nav"><a href="/privacy/">Privacy</a></nav></div></header>
+  <main id="main">
+    <section class="page-hero"><div class="wrap"><h1>Request account deletion</h1><p>Use the verified Google account you used for Ahaarly.</p></div></section>
+    <div class="page-body"><div class="wrap narrow">
+      <section class="prose-card">
+        <h2>What is deleted</h2>
+        <p>Your Ahaarly account, server-stored profile and sessions. Access is suspended while your request is reviewed. Once deleted, a minimal hashed identity and request dates remain for 90 days.</p>
+        <h2>What stays yours</h2>
+        <p>Food logs, chats, and photos on your phone, Health Connect records and backups in your own Google Drive are not removed. Product data already shared with the catalog may remain without your account ID.</p>
+        <p>You can cancel a pending request by signing in to the app before an operator completes the deletion.</p>
+      </section>
+      <section class="prose-card">
+        <h2>Verify your Google account</h2>
+        <div id="google-button"></div>
+        <div id="confirmation" hidden>
+          <p>Confirm that you want to suspend access to your account and request deletion.</p>
+          <button id="submit" type="button">Request deletion</button>
+          <button id="cancel" type="button">Cancel</button>
+        </div>
+        <p id="status" role="status" aria-live="polite">Loading Google sign-in.</p>
+        <noscript>JavaScript is required to verify your Google account.</noscript>
+      </section>
+    </div></div>
+  </main>
+</body>
+</html>

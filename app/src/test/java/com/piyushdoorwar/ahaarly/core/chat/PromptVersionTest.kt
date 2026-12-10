@@ -10,7 +10,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PromptVersionTest {
-    private val pins = mapOf("2026-12-10.1" to "e48b816e62cb2d772a579a33bfad258fac5d0a3888373b004cab5011e32cfe48")
+    private val pins = mapOf(
+        "2026-12-10.1" to "e48b816e62cb2d772a579a33bfad258fac5d0a3888373b004cab5011e32cfe48",
+        "2026-12-10.2" to "b4c6cfee482a91e95ba4f7ee539d72712ed9aea10afdc85283598127716fe6df",
+        "2026-12-10.3" to "505f0624eb0e7386a23edc7d51e0bf552a8c18f6cca0b7fe98601642010071fe",
+    )
 
     @Test fun `CL-18 static prompt and tool changes require a version bump`() {
         val assets = File("src/main/assets")
@@ -18,9 +22,9 @@ class PromptVersionTest {
         assertEquals(tools.toSet(), assets.listFiles()!!.filter { it.extension == "json" }.map { it.nameWithoutExtension }.toSet())
         val blocks = buildList {
             add("chat")
-            add(RequestPlan.system().first().jsonObject.getValue("text").jsonPrimitive.content)
+            add(RequestPlan.system().toString())
             add("editor")
-            add(RequestPlan.foodEditorSystem().first().jsonObject.getValue("text").jsonPrimitive.content)
+            add(RequestPlan.foodEditorSystem().toString())
             add("title")
             add(ChatTitle.instructions)
             add("log tools")

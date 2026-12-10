@@ -61,6 +61,7 @@ object RequestPlan {
         For meal suggestions or plans, answer in text. A plan is never logged unless the user asks and reviews it.
         For unsaved foods, fill kcal, protein_g, carbs_g and fat_g. Include optional nutrients when supported
         by a nutrition label, a supplied saved food or a reasonable estimate for a familiar food.
+        Pass items, drinks and extra_nutrients as JSON arrays in tool calls. Use [] when an array is empty.
         An unknown optional value must be absent, not zero. Use the following units:
     """.trimIndent() + "\n" + NutrientCatalog.all.joinToString("\n") { "${it.key}: ${it.unit.symbol}" } +
         "\n\n" + PromptPolicy.instructions

@@ -18,6 +18,10 @@ object Lookups {
     const val FOOD_LOG_DAYS = 14L
     const val HEALTH_DAYS = 30L
 
+    /** HX-07: respect the normal history window even on an upgrade with a legacy history grant. */
+    fun legacyHistoryLimit(granted: Set<String>, today: LocalDate): LocalDate? =
+        if ("android.permission.health.READ_HEALTH_DATA_HISTORY" in granted) today.minusDays(30) else null
+
     val limitReached = "Lookup limit reached for this message. Answer now with what you have."
 
     fun text(input: JsonObject, key: String): String? =
@@ -29,6 +33,22 @@ object Lookups {
             for (value in values) {
                 add((value as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null)
             }
+        }
+    }
+
+    /** HX-03: send Health Connect results only in the turn that requested them. */
+    fun redactHealthResultsForReplay(turns: List<JsonArray>): List<JsonArray> {
+        val healthCalls = turns.asSequence().flatten().filterIsInstance<JsonObject>()
+            .filter { text(it, "type") == "tool_use" && text(it, "name") == HEALTH_DATA }
+            .mapNotNull { text(it, "id") }.toSet()
+        if (healthCalls.isEmpty()) return turns
+        return turns.map { blocks ->
+            JsonArray(blocks.map { block ->
+                if (block is JsonObject && text(block, "type") == "tool_result" &&
+                    text(block, "tool_use_id") in healthCalls
+                ) JsonObject(block + ("content" to JsonPrimitive("Health data is available only for the turn that requested it.")))
+                else block
+            })
         }
     }
 
@@ -55,10 +75,8 @@ object Lookups {
 enum class HealthKind(val key: String, val label: String) {
     WEIGHT("weight", "Weight"),
     HEIGHT("height", "Height"),
-    BODY_FAT("body_fat", "Body fat"),
     STEPS("steps", "Steps"),
-    ACTIVE_CALORIES("active_calories", "Active calories burned"),
-    EXERCISE("exercise", "Exercise sessions");
+    ACTIVE_CALORIES("active_calories", "Active calories burned");
 
     companion object {
         fun of(key: String): HealthKind? = entries.firstOrNull { it.key == key }

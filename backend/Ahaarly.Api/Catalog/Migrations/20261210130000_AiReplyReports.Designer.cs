@@ -24,6 +24,21 @@ namespace Ahaarly.Api.Catalog.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ahaarly.Api.Catalog.AccountDeletion", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid");
+                    b.Property<DateTimeOffset?>("DeletedAt").HasColumnType("timestamp with time zone");
+                    b.Property<DateTimeOffset>("RequestedAt").HasColumnType("timestamp with time zone");
+                    b.Property<DateTimeOffset?>("ReviewedAt").HasColumnType("timestamp with time zone");
+                    b.Property<string>("SubjectHash").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+                    b.Property<Guid?>("UserId").HasColumnType("uuid");
+                    b.HasKey("Id");
+                    b.HasIndex("DeletedAt");
+                    b.HasIndex("SubjectHash").IsUnique();
+                    b.HasIndex("UserId").IsUnique();
+                    b.ToTable("account_deletions", "identity");
+                });
+
             modelBuilder.Entity("Ahaarly.Api.Catalog.AiReplyReport", b =>
                 {
                     b.Property<Guid>("Id").HasColumnType("uuid");
@@ -400,6 +415,12 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("sessions", "identity");
+                });
+
+            modelBuilder.Entity("Ahaarly.Api.Catalog.AccountDeletion", b =>
+                {
+                    b.HasOne("Ahaarly.Api.Catalog.UserAccount", null)
+                        .WithMany().HasForeignKey("UserId").OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Ahaarly.Api.Catalog.AiReplyReport", b =>

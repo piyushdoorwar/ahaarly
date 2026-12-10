@@ -25,6 +25,37 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 - Pin effective static prompts, tool lists and expanded schemas in a JVM test.
   Live behavior checks use invented data and the existing opt-in Claude suite.
 
+## 2026-12-10 Explicit APK delivery cache and download checks (SU-08)
+
+- Preserve first-party signed versioned downloads; explicitly enable edge caching for
+  APK GET/HEAD only, respect origin TTL, and avoid caching missing files. Verify range
+  responses, checksum and transfer time independently of the app. Why: avoid repeated
+  origin transfers and detect regressions; cache eligibility alone does not prove a hit.
+  Alternatives: R2 migration (deferred pending measurements), reverting the custom
+  scanner (not part of a delivery fix). The APK grew from 8,937,533 bytes at v0.4.0
+  to 31,799,346 at v0.5.0, which introduced CameraX and bundled ML Kit recognition.
+  Investigate package contents separately before changing scanning behavior.
+
+## 2026-12-10 Account deletion record retention (GA-L3, GA-L7)
+
+- Keep pending requests only until resolved; cancellation removes the request. On deletion,
+  retain the minimal subject hash and dates for 90 days, then purge daily and on sign-in.
+  Why: support the requested re-registration window without retaining email or profile.
+  Alternatives: indefinite audit records (rejected: unnecessary account-linked data).
+- GA-L7 takes precedence over PB-15 for the minimal deletion record; no actor metadata
+  is kept. GA-L4 permits Google's Identity Services script only on the deletion page,
+  as an explicit exception to SU-04 for verified deletion without an app session.
+
+## 2026-12-10 Health Connect sharing with Anthropic (HX-03, HX-04)
+
+- [Google Play's Android Health Permissions guidance](https://support.google.com/googleplay/android-developer/answer/12991134)
+  requires explicit, informed consent before sharing health data with a third party. Ahaarly
+  requests consent for each kind before allowing Claude lookups, even when Health Connect
+  read access was previously granted. The disclosure names Anthropic, the daily summaries
+  sent to it, and where the summaries are stored. Historical lookup results stay in the
+  local chat and its backups. Ahaarly replaces those results with an explanation before
+  sending the conversation in a later turn.
+
 ## 2026-12-10 Dashboard connection icon and compact cards (DH-17..DH-19)
 
 - **Health Connect state is a header icon, not a line in the card.** Why: the body kept

@@ -1,6 +1,10 @@
 package com.piyushdoorwar.ahaarly.core.chat
 
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** RP-02/03: only the explicitly previewed reply and metadata, no message/chat IDs or raw tool blocks. */
 @Serializable
@@ -29,3 +33,16 @@ internal val ReplyReportReasons = linkedMapOf(
 
 internal fun reportText(text: String?, choice: String?, foods: List<String>, drinks: List<String>): String =
     (listOfNotNull(text, choice) + foods + drinks).filter(String::isNotBlank).distinct().joinToString("\n")
+
+internal fun reportDraftSummary(blocks: JsonArray): String? {
+    val tool = blocks.filterIsInstance<JsonObject>()
+        .singleOrNull { it["name"] == JsonPrimitive(RequestPlan.MY_FOOD_TOOL) } ?: return null
+    val draft = runCatching { ChatPayload.editorReply(listOf(tool)) }.getOrNull() ?: return null
+    return buildList {
+        add(draft.label)
+        add("Per ${draft.serving}")
+        NutrientCatalog.all.forEach { nutrient ->
+            draft.nutrients[nutrient.key]?.let { add("${nutrient.label}: $it ${nutrient.unit.symbol}") }
+        }
+    }.joinToString("\n")
+}
