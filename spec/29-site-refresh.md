@@ -1,6 +1,7 @@
 # 29 Site refresh
 
-Status: Draft 2026-12-10, not built. Open points are WS-Q1..WS-Q3 in
+Status: Draft 2026-12-10, not built. WS-Q1 is answered (WS-06). Open points are WS-Q2 and
+WS-Q3 in
 [open-questions.md](open-questions.md). Where it overlaps
 [12 Site and updates](12-site-and-updates.md) (SU-01..SU-03, SU-05), this spec governs once
 approved.
@@ -67,7 +68,7 @@ looks like a different product. This spec records what was found and how to fix 
   current browser support and the exact syntax when building; do not rely on memory. Why: the
   site has three content pages (home, privacy, terms), which need to work without
   JavaScript, be indexable and load fast; a client-side router or React would add a build step
-  and a JavaScript dependency for little gain (WS-Q1). *(test: e2e that each page carries the
+  and a JavaScript dependency for little gain (WS-06). *(test: e2e that each page carries the
   opt-in and that navigation still works with JavaScript off)*
 - WS-03 **One look across the site and `/admin`.** The `DESIGN.md` tokens move to one shared
   stylesheet, `site/assets/tokens.css`, used by `site/styles.css` and the admin stylesheet,
@@ -101,8 +102,31 @@ looks like a different product. This spec records what was found and how to fix 
 - WS-05 Keep SU-04: no cookies, no tracking beyond the Cloudflare Web Analytics beacon, which
   stays off the 404 page and is never added to `/admin`.
 
+- WS-06 **Static public pages; one React app for the signed-in pages.** The public site
+  (home, privacy, terms, 404) stays static as WS-02 describes. Pages behind a login, `/admin`
+  now and a web version of the app at `/app` later, become one React and TypeScript
+  application with its own build, kept in the repository and served by the API container
+  under those paths. Check the current stable versions of React, TypeScript and the build
+  tool on their official release pages when building, and pin them (no versions from
+  memory). Rules for that application:
+  - It uses the shared tokens and fonts from WS-03, so the public site and the signed-in
+    pages look like one product, and moving between them uses the same transitions.
+  - It loads only scripts served from Ahaarly's own origin: `script-src 'self'` with no
+    inline scripts, no third-party scripts, no analytics. Dependencies are pinned and
+    reviewed like the backend's.
+  - It talks to JSON endpoints on the same origin. `/admin` endpoints keep every SC-11 rule
+    (Cloudflare Access assertion, the email allowlist, same-origin `Origin` on writes, the
+    audit log); MCP stays where it is (SC-24). `/app` endpoints use the app session (GA-03).
+  - `/admin` moves to it with the first admin feature that needs real interaction (for
+    example side-by-side draft diffs, or bulk review with live filtering). Until then the
+    server-rendered admin only takes the shared look (WS-03). Nothing is rewritten for its
+    own sake.
+  - The web app at `/app` gets its own spec, with data sync between the phone and the web as
+    its first open question. It is not part of the first Play release.
+
 ## Not in scope
 
-- Moving the site to React or another framework (WS-Q1).
-- Merging `/admin` into the public site's pages or giving it client-side code.
+- Moving the public pages to React or another framework (WS-06).
+- Building the React application or the web app now (WS-06 says when).
+- Merging `/admin` into the public site's pages.
 - Changing what the app downloads (`latest.json`, UP-01..UP-10) beyond `notes_url`.

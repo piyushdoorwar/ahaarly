@@ -6,7 +6,6 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
-| WS-Q1 | Is "seamless" met by static pages with cross-document view transitions and prefetch, or do you want a client-side router (React or similar, with a build step)? | Static pages with view transitions (WS-02) | 29 WS-02, 12 SU-01 |
 | WS-Q2 | Show only the current release's notes on the home page, or also a short list of the last few versions? | Current release only (WS-01) | 29 WS-01 |
 | WS-Q3 | Build the terms page (SU-02, PL-Q5) with the site refresh, or separately once the lawyer's text exists? | Separately; the refresh leaves a footer slot for it | 29 WS-04, 23 |
 | MP-Q1 | Is the calorie floor right: the higher of 1,200 kcal and target minus 500? Should it depend on sex or age (HX-05)? | Keep the flat rule for v1 | 25 MP-31 |
@@ -48,6 +47,12 @@ start date drives the launch date.
 |---|---|---|---|
 | SC-Q3 | Should home-cooked dishes (AI estimates per 100 g) go into the shared catalog too, or only barcoded products? | Barcoded products only at first; revisit once the review load is known | 27 |
 | SC-Q4 | Which published standard sets the label insight thresholds, and do flags come before a score? | Plain flags first; pick the standard when SC-L1 becomes its own spec | 27 SC-L1..SC-L4 |
+
+## Answered (2026-12-10)
+
+| ID | Answer | Landed in |
+|---|---|---|
+| WS-Q1 | The public site stays static with view transitions and prefetch. The signed-in pages (`/admin` now, `/app` later) become one React and TypeScript app when admin first needs real interaction. | [29 Site refresh](29-site-refresh.md) WS-02, WS-06 |
 
 ## Answered (2026-12-09)
 

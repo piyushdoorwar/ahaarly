@@ -48,6 +48,25 @@ approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code
   makes the figure come from one place. `show_food` reuses `request_app_action`'s
   `query`, so no strict-schema budget is spent.
 
+## 2026-12-10 Static public site, React for the signed-in pages (WS-02, WS-06)
+
+- **The public site stays static; seamless navigation comes from cross-document view
+  transitions and prefetch.** Why: it is a few pages that must load instantly, rank in
+  search and work without JavaScript. A React site would need pre-rendering to match that,
+  which is a build pipeline for pages that rarely change.
+- **`/admin` and a later web app at `/app` become one React and TypeScript application.**
+  Why: the admin console will keep growing (review, diffs, bulk actions, search), the web
+  app needs a real client, and both are behind a login where search does not matter. One
+  codebase shares components between them. The shared tokens (WS-03) and transitions make
+  the static site and the React pages feel like one product without sharing code.
+- **The move happens when admin first needs real interaction, not as a rewrite.** Why: the
+  server-rendered admin runs no JavaScript at all, which is its strongest protection. A
+  React admin keeps that bar with own-origin scripts only, pinned dependencies and the same
+  Access and same-origin checks on its JSON endpoints.
+- Alternatives: React for everything (rejected: worse first load and search for the public
+  pages); keep server-rendered admin forever (rejected: it does not scale to the planned
+  tools or share anything with a web app).
+
 ## 2026-12-10 `/admin` settings come from GitHub (PB-07, SC-11)
 
 - **The admin allowlist is a `production` environment secret, and the Access issuer and
