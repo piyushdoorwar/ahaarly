@@ -108,9 +108,12 @@ class MainActivity : ComponentActivity() {
                         return@AhaarlyTheme
                     }
                     is AuthGateState.SignedOut -> {
+                        LaunchedEffect(gate.waitlist?.accountId) { auth.checkWaitlistOnOpen(this@MainActivity) }
                         SignInScreen(
                             busy = gate.busy,
                             error = gate.error,
+                            waitlist = gate.waitlist,
+                            onLeaveWaitlist = auth::leaveWaitlist,
                             onContinueWithGoogle = { auth.signInWithGoogle(this@MainActivity) },
                             deletion = gate.deletion, rebind = gate.rebind,
                             onDeletionAction = { if (gate.rebind) auth.confirmRebind() else auth.signInWithGoogle(this@MainActivity, gate.deletion) },
@@ -370,6 +373,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         lifecycleScope.launch { dashboard.checkConnection() }
         auth.onResume()
+        auth.checkWaitlistOnOpen(this)
         updates.onResume()
         settings.refreshPermissions()
     }

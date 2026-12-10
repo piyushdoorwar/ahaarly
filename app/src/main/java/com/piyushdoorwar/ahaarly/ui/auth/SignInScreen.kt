@@ -43,6 +43,8 @@ fun SignInScreen(
     updateRequired: (@Composable () -> Unit)? = null,
     deletion: DeletionNotice? = null, rebind: Boolean = false,
     onDeletionAction: () -> Unit = {}, onDismissGate: () -> Unit = {},
+    waitlist: com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt? = null,
+    onLeaveWaitlist: () -> Unit = {},
 ) {
     val colors = LocalAhaarlyColors.current
     var confirm by rememberSaveable { mutableStateOf(false) }
@@ -90,6 +92,18 @@ fun SignInScreen(
                         else "Create a fresh Ahaarly account with this Google identity?") },
                     confirmButton = { TextButton(onClick = { confirm = false; onDeletionAction() }) { Text(action) } },
                     dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
+            } else if (waitlist != null) {
+                Text("Ahaarly is full right now", style = MaterialTheme.typography.headlineSmall,
+                    color = colors.ink, textAlign = TextAlign.Center)
+                Text("Your place in line", color = colors.muted)
+                Text(waitlist.position.toString(), style = MaterialTheme.typography.displaySmall, color = colors.ink)
+                Text("We check again each time you open the app. You may need to verify your Google account again.",
+                    textAlign = TextAlign.Center, color = colors.muted)
+                PrimaryButton(onClick = onContinueWithGoogle, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (busy) "Checking..." else "Check again")
+                }
+                TextButton(onClick = onLeaveWaitlist, enabled = !busy) { Text("Sign out") }
+                if (error != null) Text(error, color = colors.warning, textAlign = TextAlign.Center)
             } else {
                 Text(
                     text = "Sign in to Ahaarly",
