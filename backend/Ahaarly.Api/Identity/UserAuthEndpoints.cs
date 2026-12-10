@@ -48,7 +48,7 @@ internal static class UserAuthEndpoints
 
             if (deletion is { DeletedAt: null })
             {
-                if (user is null || deletion.UserId != user.Id)
+                if (user is null || deletion.UserId != user.Id || user.DisabledAt != deletion.RequestedAt)
                     return Results.Conflict(new { error = "deletion_state_conflict" });
                 if (!request.CancelDeletion || request.DeletionReference != deletion.Id)
                     return AccountDeletionEndpoints.Pending(deletion);

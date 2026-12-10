@@ -1,5 +1,5 @@
 "use strict";
-const status = document.getElementById("status");
+const statusElement = document.getElementById("status");
 const confirmation = document.getElementById("confirmation");
 const submit = document.getElementById("submit");
 const cancel = document.getElementById("cancel");
@@ -7,7 +7,7 @@ let credential = null;
 
 function initialize() {
   if (!window.google?.accounts?.id) {
-    status.textContent = "Google sign-in is unavailable. Reload this page to retry.";
+    statusElement.textContent = "Google sign-in is unavailable. Reload this page to retry.";
     return;
   }
   google.accounts.id.initialize({
@@ -16,16 +16,16 @@ function initialize() {
       if (submit.disabled) return;
       credential = response.credential;
       confirmation.hidden = !credential;
-      status.textContent = credential ? "Google account verified. Confirm your request below." : "Google sign-in failed.";
+      statusElement.textContent = credential ? "Google account verified. Confirm your request below." : "Google sign-in failed.";
     },
   });
   google.accounts.id.renderButton(document.getElementById("google-button"), { theme: "outline", size: "large" });
-  status.textContent = "Sign in with Google to continue.";
+  statusElement.textContent = "Sign in with Google to continue.";
 }
 cancel.addEventListener("click", () => {
   credential = null;
   confirmation.hidden = true;
-  status.textContent = "Request cancelled. Nothing was submitted.";
+  statusElement.textContent = "Request cancelled. Nothing was submitted.";
 });
 submit.addEventListener("click", async () => {
   if (!credential || submit.disabled) return;
@@ -41,14 +41,14 @@ submit.addEventListener("click", async () => {
     });
     const result = await response.json();
     if (response.ok && result.reference) {
-      status.textContent = "Your account deletion is under review. Reference: " + result.reference;
+      statusElement.textContent = "Your account deletion is under review. Reference: " + result.reference;
     } else if (response.status === 404) {
-      status.textContent = "There is no Ahaarly account for this Google account.";
+      statusElement.textContent = "There is no Ahaarly account for this Google account.";
     } else {
-      status.textContent = "Couldn't submit the request. Sign in again to retry.";
+      statusElement.textContent = "Couldn't submit the request. Sign in again to retry.";
     }
   } catch {
-    status.textContent = "Couldn't reach Ahaarly. Sign in again to retry.";
+    statusElement.textContent = "Couldn't reach Ahaarly. Sign in again to retry.";
   } finally {
     confirmation.hidden = true;
     submit.disabled = false;

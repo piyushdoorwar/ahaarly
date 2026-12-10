@@ -69,6 +69,28 @@ public sealed class AccountDeletionTests
     }
 
     [Fact]
+    public async Task GA_L5_invalid_token_and_rate_limit_do_not_create_account()
+    {
+        using var issuer = new TestGoogleIssuer();
+        await using var harness = await TestOrigin.CreateAsync(googleIssuer: issuer);
+        using var client = harness.Factory.CreateClient();
+        var invalid = await client.PostAsJsonAsync("/api/v1/account/deletion-request",
+            new { idToken = issuer.MintIdToken("invalid-deletion-sub", "invalid@example.com", emailVerified: false) });
+        Assert.Equal(HttpStatusCode.Unauthorized, invalid.StatusCode);
+        for (var i = 0; i < 20; i++)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/account/deletion-request")
+                { Content = JsonContent.Create(new { idToken = "" }) };
+            req.Headers.Add("CF-Connecting-IP", "203.0.113.77");
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(req)).StatusCode);
+        }
+        using var throttled = new HttpRequestMessage(HttpMethod.Post, "/api/v1/account/deletion-request")
+            { Content = JsonContent.Create(new { idToken = "" }) };
+        throttled.Headers.Add("CF-Connecting-IP", "203.0.113.77");
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.SendAsync(throttled)).StatusCode);
+    }
+
+    [Fact]
     public async Task GA_L5_unknown_google_identity_does_not_create_account_or_session()
     {
         using var issuer = new TestGoogleIssuer();
