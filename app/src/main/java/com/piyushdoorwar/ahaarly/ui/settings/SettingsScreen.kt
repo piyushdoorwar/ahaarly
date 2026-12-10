@@ -158,6 +158,11 @@ internal fun SettingsScreen(
                 }
             }
             item {
+                SettingsControlCard("Quick logging") {
+                    GlassSizeField(value.dashboard.quickGlassMl, vm::setGlassSize)
+                }
+            }
+            item {
                 SettingsSection("Privacy") {
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 56.dp),

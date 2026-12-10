@@ -413,7 +413,11 @@ instant, free answer for plain entries (HA-10).
 - QE-05 **Review as usual.** A quick entry opens the same proposal card and review table
   as a Claude proposal (CF-11), marked **Read without AI**. Nothing reaches Health Connect
   without confirmation. Corrections ("actually 3") are not understood by the rules; the
-  user edits the card instead, or Claude handles them when a key exists. *(test)*
+  user edits the card instead, or Claude handles them when a key exists. The local
+  proposal uses the existing review persistence and tool-result representation, but
+  does not make an API call or write Usage. Unstated required legacy macro columns
+  remain zero with a visible note that they were not supplied. Local help exchanges
+  are excluded from AI replay and title input. *(test)*
 - QE-06 **One-time note.** The first time a user without a key opens a chat, a single note
   explains: without an AI key, Ahaarly understands simple entries like "250 ml water",
   "lunch 600 kcal" or "2 roti" from My Foods; photos, descriptions and questions need AI.

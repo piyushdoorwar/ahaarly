@@ -1,0 +1,48 @@
+package com.piyushdoorwar.ahaarly.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
+import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+
+@Composable
+internal fun GlassSizeField(value: Double, onSave: (Double) -> Unit) {
+    var custom by remember { mutableStateOf(false) }
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    val colors = LocalAhaarlyColors.current
+    Text("Glass size: ${displayAmount(value, "mL")} mL", style = MaterialTheme.typography.bodyLarge)
+    Text("Used for entries like 1 glass water.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(200.0, 250.0, 300.0).forEach { size ->
+            TextButton(onClick = { onSave(size) }) { Text("${size.toInt()} mL") }
+        }
+        TextButton(onClick = { text = value.toString(); custom = true }) { Text("Custom") }
+    }
+    if (custom) {
+        val parsed = text.toDoubleOrNull()
+        AlertDialog(onDismissRequest = { custom = false }, title = { Text("Glass size (mL)") },
+            text = { OutlinedTextField(text, { text = it }, label = { Text("Volume in mL") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
+                isError = !validDrinkMl(parsed)) },
+            confirmButton = { TextButton(enabled = validDrinkMl(parsed), onClick = {
+                onSave(requireNotNull(parsed)); custom = false
+            }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { custom = false }) { Text("Cancel") } })
+    }
+}

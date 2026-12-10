@@ -50,6 +50,7 @@ data class Settings(
     val diagnosticsEnabled: Boolean = true,
     val shareCatalogProducts: Boolean = true,
     val catalogSharingNoticeSeen: Boolean = false,
+    val quickNoticeSeen: Boolean = false,
 ) {
 }
 
@@ -76,6 +77,7 @@ class SettingsStore(private val context: Context) {
     private val shareCatalogProducts = booleanPreferencesKey("share_catalog_products")
     private val catalogSharingNoticeSeen = booleanPreferencesKey("catalog_sharing_notice_seen")
     private val telemetryInstallId = stringPreferencesKey("telemetry_install_id")
+    private val quickNoticeAccounts = stringSetPreferencesKey("quick_notice_accounts")
 
     private fun readDashboard(value: String?) =
         value?.let { Json.decodeFromString<DashboardPreferences>(it) } ?: DashboardPreferences()
@@ -103,6 +105,12 @@ class SettingsStore(private val context: Context) {
             diagnosticsEnabled = it[diagnosticsAndUsage] ?: true,
             shareCatalogProducts = it[shareCatalogProducts] ?: true,
             catalogSharingNoticeSeen = it[catalogSharingNoticeSeen] ?: false,
+            quickNoticeSeen = it[signedInAccount]?.let { encoded ->
+                runCatching { Json.decodeFromString<SignedInAccount>(encoded) }.getOrNull()?.let { account ->
+                    account.id in it[quickNoticeAccounts].orEmpty() ||
+                        com.piyushdoorwar.ahaarly.core.auth.AuthConfig.NOTICE_QUICK_ENTRY in account.seenNotices
+                }
+            } ?: false,
         )
     }
 
@@ -142,6 +150,17 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun setHydrationSync(enabled: Boolean) = context.settingsStore.edit { it[hydrationSync] = enabled }
+
+    suspend fun setGlassSize(value: Double) = context.settingsStore.edit {
+        require(com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl(value))
+        it[dashboard] = Json.encodeToString(readDashboard(it[dashboard]).copy(glassMl = value))
+    }
+
+    suspend fun markQuickNoticeSeen() = context.settingsStore.edit { prefs ->
+        val account = prefs[signedInAccount]?.let { Json.decodeFromString<SignedInAccount>(it) } ?: return@edit
+        prefs[quickNoticeAccounts] = prefs[quickNoticeAccounts].orEmpty() + account.id
+        prefs[profileSyncVersion] = UUID.randomUUID().toString()
+    }
 
     suspend fun setBottleSize(value: Double) = context.settingsStore.edit {
         it[dashboard] = Json.encodeToString(readDashboard(it[dashboard]).copy(bottleMl = value))

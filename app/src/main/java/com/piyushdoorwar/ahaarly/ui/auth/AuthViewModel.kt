@@ -245,6 +245,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val notices = buildSet {
             prefs.account?.seenNotices?.let(::addAll)
             if (prefs.nutritionPromptSeen) add(AuthConfig.NOTICE_NUTRITION_PROMPT)
+            if (prefs.quickNoticeSeen) add(AuthConfig.NOTICE_QUICK_ENTRY)
         }
         val payload = AuthPolicy.toUpdatePayload(
             profileName = prefs.profileName,

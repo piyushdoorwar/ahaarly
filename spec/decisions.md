@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Deterministic quick entries (QE-01..07, ST-20)
+
+- Match the whole text against explicit local grammar and the unique saved-food
+  name/alias, scaling only supported units; unknown portions fall back to AI or
+  local help. Preserve review and confirmation and use no API calls or auto-title
+  for local entries. Use local-only empty API blocks for help pairs and an explicitly
+  marked local proposal with existing tool-result structure for later corrections.
+- Legacy required macro columns are zero when omitted; attach a note identifying
+  unprovided macros rather than estimating them. Glass size defaults to 250 mL,
+  is stored locally and included in backup; use existing DH-10 volume validation.
+- OCR and first-run AI setup remain separate requirements. No-key staged photos
+  stay in the draft instead of being discarded.
+
 ## 2026-12-10 Own-key cost estimates (UL-06, UL-08)
 
 - Official USD list prices checked at https://platform.claude.com/docs/en/about-claude/pricing

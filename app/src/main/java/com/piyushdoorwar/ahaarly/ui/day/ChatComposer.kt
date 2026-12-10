@@ -77,6 +77,7 @@ fun ChatComposer(
     draft: ChatDraft, enabled: Boolean, vm: DraftActions, draftId: String, modifier: Modifier = Modifier,
     onBarcode: (() -> Unit)? = null, requestLabelPhoto: Boolean = false, onLabelPhotoRequested: (() -> Unit)? = null,
     focusRequester: FocusRequester = remember(draftId) { FocusRequester() },
+    needsApiKey: Boolean = false,
 ) {
     var attachmentSheet by remember(draftId) { mutableStateOf<AttachmentSheet?>(null) }
     var focused by remember { mutableStateOf(false) }
@@ -198,6 +199,8 @@ fun ChatComposer(
     val closeAttachments: () -> Unit = { attachmentSheet = null }
     when (attachmentSheet) {
         AttachmentSheet.Actions -> CaptureSheet("Add attachment", closeAttachments) {
+            if (needsApiKey) Text("Meal photos need AI. Labels can be read without AI once on-device label reading is available.",
+                color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodyMedium)
             AttachmentAction("Take photo", AppIcons.camera, enabled = slots > 0) {
                 attachmentSheet = AttachmentSheet.Camera
             }

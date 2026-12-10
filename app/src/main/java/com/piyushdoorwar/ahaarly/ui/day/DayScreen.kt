@@ -35,6 +35,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
+import com.piyushdoorwar.ahaarly.core.chat.QuickEntry
+import com.piyushdoorwar.ahaarly.data.db.isQuickReply
+import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
+import com.piyushdoorwar.ahaarly.data.db.isLocalHelp
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -143,6 +148,10 @@ fun DayScreen(
     onDismissDriveRestore: () -> Unit,
     onBackToFoodLog: (() -> Unit)? = null,
     openFoodFromEntry: (String, String?) -> Unit,
+    glassMl: Double = 250.0,
+    bottleMl: Double? = null,
+    showQuickNotice: Boolean = false,
+    onQuickNoticeSeen: () -> Unit = {},
 ) {
     val chat by vm.selected.collectAsStateWithLifecycle()
     val failureDetails by vm.failureDetails.collectAsStateWithLifecycle()
@@ -224,6 +233,19 @@ fun DayScreen(
     var editingDrink by remember(chat.id) { mutableStateOf<DrinkEntry?>(null) }
     var editingEquivalent by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     val savedFoods by vm.foods.collectAsStateWithLifecycle(emptyList())
+    val quickExamples = remember(savedFoods, glassMl, bottleMl) {
+        QuickEntry.examples(savedFoods.filter { it.food.issues().isEmpty() }, glassMl, bottleMl)
+    }
+    if (showQuickNotice) AlertDialog(onDismissRequest = onQuickNoticeSeen,
+        title = { Text("Log without AI") },
+        text = { Text("Without an AI key, you can log simple entries like 250 ml water, lunch 600 kcal or 2 roti from My Foods. Photos, descriptions and questions need AI.") },
+        confirmButton = { TextButton(onClick = { onQuickNoticeSeen(); openAiSetup() }) { Text("Set up AI") } },
+        dismissButton = { TextButton(onClick = onQuickNoticeSeen) { Text("Got it") } })
+    if (needsApiKey && action.needsKey && draft.photos.isNotEmpty()) AlertDialog(
+        onDismissRequest = vm::dismissAiRequired, title = { Text("Add your API key to log with AI") },
+        text = { Text("Your text and photos will stay in the draft. Meal photos need AI; on-device label reading is not available yet.") },
+        confirmButton = { TextButton(onClick = { vm.dismissAiRequired(); openAiSetup() }) { Text("Set up AI") } },
+        dismissButton = { TextButton(onClick = vm::dismissAiRequired) { Text("Not now") } })
     val equivalentOffers = remember(content.actions, savedFoods, content.chatId, chat.id) {
         if (content.chatId != chat.id) emptyList() else content.actions.mapNotNull { row ->
             val offer = row.servingEquivalentOffer() ?: return@mapNotNull null
@@ -320,8 +342,9 @@ fun DayScreen(
                         showDriveRestore = showDriveRestore && chat.daily == today,
                         onDriveRestore = onDriveRestore,
                         onDismissDriveRestore = onDismissDriveRestore,
-                        starters = if (chat.daily != null && draft.text.isBlank() && draft.photos.isEmpty() && !needsApiKey)
-                            listOf("250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal") else emptyList(),
+                        starters = if (chat.daily != null && draft.text.isBlank() && draft.photos.isEmpty())
+                            if (needsApiKey) quickExamples else listOf("250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal")
+                        else emptyList(),
                         onStarter = {
                             vm.type(it)
                             composerFocus.requestFocus()
@@ -352,7 +375,7 @@ fun DayScreen(
                             },
                         (proposedDrinks + savedDrinks).map { "${it.label}: ${it.volumeMl} mL" },
                     )
-                    val reportAction: (() -> Unit)? = if (message.role == "assistant" && !reported && selectedReply.isNotBlank()) {
+                    val reportAction: (() -> Unit)? = if (message.isReportableAiReply() && !reported && selectedReply.isNotBlank()) {
                         { reporting = ReportTarget(message.id, selectedReply, message.ai_model, message.prompt_version) }
                     } else null
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -376,7 +399,14 @@ fun DayScreen(
                                 enabled = !action.busy, onOther = { composerFocus.requestFocus(); keyboard?.show() },
                                 onSend = vm::answerChoice, showTime = false, onReport = reportAction)
                         } else if (message.text != null || message.image_paths != null) {
-                            MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
+                            if (!message.isQuickReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
+                            if (message.isLocalHelp()) {
+                                TextButton(onClick = openAiSetup) { Text("Set up AI") }
+                                val prior = messages.getOrNull(index - 1)?.takeIf { it.role == "user" && it.api_content == "[]" }
+                                if (prior?.text != null) TextButton(enabled = draft.text.isBlank() && draft.photos.isEmpty(), onClick = {
+                                    vm.type(prior.text.orEmpty()); composerFocus.requestFocus(); keyboard?.show()
+                                }) { Text("Edit and send again") }
+                            }
                         }
                         if (message.awaiting_reply && action.turnId != message.id) {
                             FailedReply(message.reply_failure, !action.busy, openAiSetup,
@@ -391,6 +421,7 @@ fun DayScreen(
                                         (proposal.none { it.edit_snapshot != null } || targets != null && linked != null),
                                     onEdit = { editing = it.id },
                                     onReview = { reviewing = message.id },
+                                    readWithoutAi = message.isQuickReply(),
                                     onDiscard = { vm.discard(message.id) },
                                     drinks = proposedDrinks, onEditDrink = { editingDrink = it },
                                     resolution = resolution(message),
@@ -434,7 +465,7 @@ fun DayScreen(
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
-                focusRequester = composerFocus,
+                focusRequester = composerFocus, needsApiKey = needsApiKey,
             )
             if (messages.isEmpty()) Row(
                 Modifier.widthIn(max = ScreenContentWidth).padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
@@ -492,6 +523,7 @@ fun DayScreen(
             (reviewOriginals.isEmpty() || targets != null && linked != null),
         drinks = reviewDrinks, hydrationSync = hydrationSync, onEditDrink = { editingDrink = it },
         editOriginals = reviewOriginals, revisedDrinks = changedDrinks, targetChanged = reviewResolved,
+        readWithoutAi = thread.firstOrNull { it.id == reviewing }?.isQuickReply() == true,
         equivalentActions = if (equivalentOffers.any { it.first.message_id == reviewing }) ({ equivalentButtons(reviewing) }) else null,
     )
     selectedEquivalent?.let { (_, ref, offer) ->
@@ -626,7 +658,7 @@ private fun ConversationPrompt(
         ) {
             AppMark(size = 60.dp, filled = false)
             Text("What did you eat?", textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
-            Text("Tell me what you ate, or send a photo.", textAlign = TextAlign.Center, color = colors.muted,
+            Text(if (needsApiKey) "Log simple entries without AI, or set up AI for descriptions and photos." else "Tell me what you ate, or send a photo.", textAlign = TextAlign.Center, color = colors.muted,
                 style = MaterialTheme.typography.bodyMedium)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 starters.forEach { starter ->

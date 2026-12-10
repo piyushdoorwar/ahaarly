@@ -6,6 +6,10 @@ import com.piyushdoorwar.ahaarly.claude.ClaudeReply
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
+import com.piyushdoorwar.ahaarly.core.chat.QuickEntry
+import com.piyushdoorwar.ahaarly.core.chat.QuickItem
+import com.piyushdoorwar.ahaarly.core.chat.QuickRead
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
@@ -63,6 +67,86 @@ class DayChatRepository(
     private val actions = ChatActions(dao)
     private val lookups = ChatLookups(dao, health)
 
+    /** QE-03/05: local-only help, or an atomic user turn and reviewable proposal. */
+    internal suspend fun quickRead(text: String, settings: Settings, daily: LocalDate?, now: ZonedDateTime): QuickRead {
+        val result = QuickEntry.read(text, foods.usable(), settings.dashboard.quickGlassMl, settings.dashboard.bottleMl)
+        val day = daily ?: DayBoundary.dayOf(now.toInstant(), now.zone)
+        return if (result.items.any { it.loggedAt(day, now).isAfter(now) }) result.copy(complete = false) else result
+    }
+
+    internal suspend fun saveLocalTurn(chat: String, daily: LocalDate?, text: String, read: QuickRead,
+        settings: Settings, now: ZonedDateTime) {
+        val at = now.toInstant().toEpochMilli()
+        val day = DayBoundary.dayOf(now.toInstant(), now.zone)
+        val foodDay = daily ?: day
+        val assistant = RecordIds.new()
+        val library = if (read.complete) emptyList() else foods.usable()
+        val reply = if (read.complete) QUICK_REPLY else QuickEntry.help(read,
+            QuickEntry.examples(library, settings.dashboard.quickGlassMl, settings.dashboard.bottleMl))
+        val rows = if (read.complete) read.items.filterIsInstance<QuickItem.Food>().map { food ->
+            val values = food.values
+            val missing = listOf("protein_g", "carbs_g", "fat_g").filterNot { it in values }
+            val eatenAt = food.loggedAt(foodDay, now)
+            FoodEntry(id = RecordIds.new(), date = foodDay.toString(), eaten_at = eatenAt.toInstant().toEpochMilli(),
+                eaten_at_offset = eatenAt.offset.totalSeconds, meal_type = food.meal.key, name = food.name,
+                brand = food.saved?.food?.brand, quantity = food.amount, unit = food.unit,
+                kcal = values.getValue("kcal"), protein_g = values["protein_g"] ?: 0.0,
+                carbs_g = values["carbs_g"] ?: 0.0, fat_g = values["fat_g"] ?: 0.0,
+                fiber_g = values["fiber_g"], nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }),
+                confidence = "high", note = if (missing.isEmpty()) null else
+                    "Not supplied: " + missing.joinToString { NutrientCatalog[it]?.label ?: it } + ". Stored as zero.",
+                source = if (food.saved == null) "manual" else "my_food", my_food_id = food.saved?.id,
+                proposal_message_id = assistant, created_at = at, updated_at = at,
+                product_size = food.saved?.food?.size)
+        } else emptyList()
+        val drinks = if (read.complete) read.items.filterIsInstance<QuickItem.Water>().map {
+            val consumedAt = it.loggedAt(foodDay, now)
+            DrinkEntry(RecordIds.new(), foodDay.toString(), consumedAt.toInstant().toEpochMilli(), consumedAt.offset.totalSeconds,
+                "Water", true, it.ml, null, assistant, DRINK_PROPOSED)
+        } else emptyList()
+        db.withTransaction {
+            val history = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
+            val previous = history.lastOrNull()
+            val userBlocks = if (read.complete) JsonArray(resultsFor(previous) +
+                resolvedProposalContext(history, previous?.id) + RequestPlan.userText(day, now, text)) else JsonArray(emptyList())
+            val assistantBlocks = if (read.complete) JsonArray(listOf(RequestPlan.text(QUICK_REPLY), buildJsonObject {
+                put("type", "tool_use")
+                put("id", "toolu_local_" + assistant.replace("-", ""))
+                put("name", RequestPlan.PROPOSAL_TOOL)
+                put("input", buildJsonObject {
+                    put("items", JsonArray(rows.map { row ->
+                        buildJsonObject {
+                            put("name", row.name); put("quantity", row.quantity); put("unit", row.unit)
+                            put("meal_type", row.meal_type); put("kcal", row.kcal)
+                            put("protein_g", row.protein_g); put("carbs_g", row.carbs_g); put("fat_g", row.fat_g)
+                            row.fiber_g?.let { put("fiber_g", it) }
+                            put("confidence", "high"); put("food_date", row.date)
+                            row.my_food_id?.let { put("my_food_id", it) }
+                            row.note?.let { put("note", it) }
+                            put("extra_nutrients", JsonArray(Json.decodeFromString<Map<String, Double>>(row.nutrients).map { (key, value) ->
+                                buildJsonObject { put("nutrient", key); put("amount", value) }
+                            }))
+                        }
+                    }))
+                    put("drinks", JsonArray(drinks.map { row -> buildJsonObject {
+                        put("name", row.label); put("plain_water", true); put("volume_ml", row.volumeMl)
+                        put("food_date", row.date)
+                    } }))
+                })
+            })) else JsonArray(emptyList())
+            dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
+            dao.insert(ChatMessage(RecordIds.new(), day.toString(), "user", text,
+                api_content = userBlocks.toString(), created_at = at, chat_id = chat))
+            dao.insert(ChatMessage(assistant, day.toString(), "assistant", reply,
+                api_content = assistantBlocks.toString(), created_at = at + 1, chat_id = chat))
+            if (rows.isNotEmpty()) dao.insertEntries(rows)
+            if (drinks.isNotEmpty()) db.drinkDao().restore(drinks)
+            val title = rows.firstOrNull()?.name ?: drinks.firstOrNull()?.label ?: text.take(56)
+            dao.titleConversation(chat, title)
+            dao.touchConversation(chat, at + 1)
+        }
+    }
+
     suspend fun startTurn(
         chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime, choice: List<String>? = null,
     ): String {
@@ -71,7 +155,7 @@ class DayChatRepository(
         val paths = photos.retain(day, staged)
         try {
             db.withTransaction {
-                val history = dao.messages(chat).filterNot(ChatMessage::awaiting_reply)
+                val history = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
                 val previous = history.lastOrNull()
                 val at = now.toInstant().toEpochMilli()
                 dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
@@ -120,7 +204,7 @@ class DayChatRepository(
     ): String? {
         val messages = dao.messages(chat)
         val unresolved = messages.first { it.id == turnId && it.awaiting_reply }
-        val completed = messages.filterNot(ChatMessage::awaiting_reply)
+        val completed = messages.filterNot { it.awaiting_reply || it.api_content == "[]" }
         val current = unresolved.withToolResults(resultsFor(completed.lastOrNull()))
         val transcript = completed + current
         // Hidden lookup results (LT-03) are not exchanges; count only the messages I sent.
@@ -440,7 +524,7 @@ class DayChatRepository(
 
     /** Spec 14: a title from the visible text of the chat; null when Claude gives nothing usable. */
     suspend fun suggestTitle(chat: String, key: String, settings: Settings): String? {
-        val messages = dao.messages(chat).filterNot(ChatMessage::awaiting_reply)
+        val messages = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
             .mapNotNull { message -> message.text?.let { (message.role == "user") to it } }
         if (messages.isEmpty()) return null
         val route = ModelRouting.title(settings.models)
@@ -658,3 +742,9 @@ private data class TurnOutcome(
 /** Keep the original answer to any tool still awaiting its result (in particular a tapped choice). */
 internal fun ChatMessage.withToolResults(results: List<JsonObject>): ChatMessage =
     copy(api_content = RequestPlan.withToolResults(Json.decodeFromString(api_content), results).toString())
+
+/** QE-05/RP-01: local origins remain distinguishable after a backup/restore. */
+internal const val QUICK_REPLY = "Read without AI"
+internal fun ChatMessage.isQuickReply(): Boolean = role == "assistant" && text == QUICK_REPLY && api_content.contains("toolu_local_")
+internal fun ChatMessage.isLocalHelp(): Boolean = role == "assistant" && api_content == "[]"
+internal fun ChatMessage.isReportableAiReply(): Boolean = role == "assistant" && !isQuickReply() && !isLocalHelp()

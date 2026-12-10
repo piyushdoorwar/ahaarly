@@ -20,6 +20,7 @@ import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
+import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
 import com.piyushdoorwar.ahaarly.data.db.ChatActions
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
@@ -111,7 +112,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal suspend fun submitReport(messageId: String, payload: com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload): String? {
         return try {
             val message = dao.message(messageId) ?: return "This reply is no longer available."
-            if (message.role != "assistant" || message.chat_id != _selected.value.id) return "This reply is no longer available."
+            if (!message.isReportableAiReply() || message.chat_id != _selected.value.id) return "This reply is no longer available."
             container.sendReplyReport(payload)?.let { return it }
             dao.insertAction(com.piyushdoorwar.ahaarly.data.db.ChatActionRow(
                 "reported:$messageId", messageId, REPORT_MARKER, "{}", "confirmed"))
@@ -377,6 +378,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
+    fun dismissAiRequired() { if (_action.value.needsKey && !_action.value.busy) _action.value = ChatAction() }
+
     override fun send() = send(turnId = null, choice = null)
 
     fun retryReply(id: String) = send(turnId = id, choice = null)
@@ -400,13 +403,26 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply } != true) {
                 return@runAction
             }
+            val settings = container.settings.values.first()
+            val now = ZonedDateTime.now()
+            val quick = if (turnId == null && choice == null && draft.photos.isEmpty())
+                container.chat.quickRead(draft.text.trim(), settings, chat.daily, now) else null
+            if (quick?.complete == true) {
+                container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now)
+                setDrafts(_drafts.value - chat.id)
+                return@runAction
+            }
             val key = container.keys.useSaved()
             if (key == null) {
+                if (quick != null) {
+                    container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now)
+                    setDrafts(_drafts.value - chat.id)
+                    return@runAction
+                }
                 if (turnId != null) dao.failReply(turnId, ReplyFailure.MISSING_KEY)
                 else _action.value = ChatAction(error = "Add an Anthropic API key to chat.", needsKey = true)
                 return@runAction
             }
-            val now = ZonedDateTime.now()
             val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values)
             _action.value = _action.value.copy(turnId = requestId)
             if (turnId == null) {
@@ -419,7 +435,6 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 container.telemetry.recordFeature("chat_message_sent", "day_chat", detail = inputMode)
                 if (choice == null) setDrafts(_drafts.value - chat.id)
             }
-            val settings = container.settings.values.first()
             val error = try {
                 val text = StringBuilder()
                 container.chat.complete(chat.id, requestId, key, settings, now, onText = { chunk ->

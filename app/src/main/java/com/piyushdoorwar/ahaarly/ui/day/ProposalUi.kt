@@ -139,6 +139,7 @@ fun ProposalCard(
     drinks: List<DrinkEntry> = emptyList(), onEditDrink: (DrinkEntry) -> Unit = {},
     resolution: String? = null,
     onSaveFood: ((FoodEntry) -> Unit)? = null,
+    readWithoutAi: Boolean = false,
 ) {
     val colors = LocalAhaarlyColors.current
     Surface(
@@ -154,7 +155,7 @@ fun ProposalCard(
                 editCount == 1 -> "Editing 1 logged entry"
                 editCount > 1 -> "Editing $editCount logged entries"
                 rows.isEmpty() -> "Drinks to review"
-                drinks.isEmpty() -> "Nutrition estimate"
+                drinks.isEmpty() -> if (readWithoutAi) "Food to review" else "Nutrition estimate"
                 else -> "Food and drinks to review"
             }
             val icon = when {
@@ -163,6 +164,8 @@ fun ProposalCard(
                 else -> rows.map { it.foodItem().mealType }.distinct().singleOrNull()?.icon() ?: AppIcons.mealUnknown
             }
             ProposalTableHeader(title, rows.size + drinks.size, icon)
+            if (readWithoutAi) Text("Read without AI", Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                color = colors.muted, style = MaterialTheme.typography.bodySmall)
             if (rows.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().background(colors.primaryTint).padding(horizontal = 14.dp, vertical = 8.dp)) {
                     ColumnLabel("Item", Modifier.weight(1f))
@@ -196,6 +199,7 @@ fun ProposalCard(
                     Text("P ${d(row.protein_g, "g")} g   C ${d(row.carbs_g, "g")} g   F ${d(row.fat_g, "g")} g" +
                         (row.fiber_g?.let { "   Fi ${d(it, "g")} g" } ?: ""),
                         color = colors.muted, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
+                    if (readWithoutAi) row.note?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                     if (item.nutrients.isNotEmpty()) Text("+${item.nutrients.size} more nutrients",
                         color = colors.accent, style = MaterialTheme.typography.labelMedium)
                     originals[row.id]?.let { original ->
@@ -236,7 +240,7 @@ fun ProposalCard(
                 Text("${d(rows.sumOf { it.kcal }, "kcal")} kcal",
                     style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
             }
-            if (needsEstimateNotice(rows, drinks)) EstimateNotice(Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+            if (!readWithoutAi && needsEstimateNotice(rows, drinks)) EstimateNotice(Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
             if (resolution == PROPOSAL_SUPERSEDED) {
                 Text("Replaced by the proposal below", Modifier.padding(14.dp), color = colors.muted)
             } else {
@@ -261,6 +265,7 @@ fun ReviewSheet(
     editOriginals: Map<String, FoodEntry> = emptyMap(), revisedDrinks: List<DrinkEntry> = emptyList(),
     targetChanged: Boolean = false,
     equivalentActions: (@Composable () -> Unit)? = null,
+    readWithoutAi: Boolean = false,
 ) {
     val colors = LocalAhaarlyColors.current
     val records = remember(rows) { rows.map { NutritionRecordMapper.review(it.foodItem()) } }
@@ -278,7 +283,10 @@ fun ReviewSheet(
                 else -> "Review and save"
             }
             Text(title, style = MaterialTheme.typography.titleLarge)
-            if (needsEstimateNotice(rows, drinks)) EstimateNotice()
+            if (readWithoutAi) {
+                Text("Read without AI", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                rows.mapNotNull { it.note }.distinct().forEach { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+            } else if (needsEstimateNotice(rows, drinks)) EstimateNotice()
             if (targetChanged) Text("This entry changed since Claude proposed this", color = colors.warning)
             previous?.let {
                 Text("Previously logged · ${it.summary()} · ${it.date}", color = colors.muted)
