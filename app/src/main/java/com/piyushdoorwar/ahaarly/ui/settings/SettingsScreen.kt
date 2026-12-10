@@ -388,14 +388,17 @@ internal fun SettingsPage(title: String, onBack: () -> Unit, band: String? = nul
                 Text(title, style = MaterialTheme.typography.titleLarge)
             }
             HorizontalDivider(color = colors.border)
-        } else PinnedPageBar(title, list, onBack)
-        LazyColumn(
-            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().weight(1f), state = list,
-            contentPadding = if (band == null) PaddingValues(20.dp) else PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (band != null) pageBand(title, band, onBack)
-            items()
+        }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
+                contentPadding = if (band == null) PaddingValues(20.dp) else PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (band != null) pageBand(title, band, onBack)
+                items()
+            }
+            if (band != null) PinnedPageBar(title, list, onBack, modifier = Modifier.align(Alignment.TopCenter))
         }
     }
 }

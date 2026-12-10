@@ -99,11 +99,13 @@ internal fun LazyListScope.pageBand(
 @Composable
 internal fun PinnedPageBar(
     title: String, state: LazyListState, onBack: () -> Unit,
-    subtitle: String? = null, actions: @Composable () -> Unit = {},
+    modifier: Modifier = Modifier, subtitle: String? = null, actions: @Composable () -> Unit = {},
 ) {
     val colors = LocalAhaarlyColors.current
     val pinned by remember(state) { derivedStateOf { state.firstVisibleItemIndex > 0 } }
-    AnimatedVisibility(pinned, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
+    // LK-04: drawn over the list (callers put it in a Box after the list), so it takes no layout space
+    // and the content does not jump when it fades in.
+    AnimatedVisibility(pinned, modifier, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
         Row(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().background(colors.background)
             .padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically) {

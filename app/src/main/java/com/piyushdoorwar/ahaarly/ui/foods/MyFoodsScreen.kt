@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.ui.foods
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -110,37 +111,39 @@ fun MyFoodsScreen(
             }
             HeaderIcon(AppIcons.add, "Add food") { openChat(null, null, false) }
         }
-        PinnedPageBar("My Foods", list, onBack, actions = actions)
-        LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().weight(1f), state = list,
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            pageBand("My Foods", "Find and manage your saved foods", onBack, actions)
-            item {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    label = { Text("Search saved foods") }, singleLine = true)
-                error?.let { Text(it, color = colors.warning) }
-            }
-            // MF-Q11: an unfinished food session from an earlier visit.
-            pending?.let { saved ->
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                pageBand("My Foods", "Find and manage your saved foods", onBack, actions)
                 item {
-                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
-                        border = BorderStroke(1.dp, colors.border)) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Unfinished food", style = MaterialTheme.typography.titleSmall)
-                            Text(saved.food.name?.takeIf(String::isNotBlank) ?: "A food you were adding with AI",
-                                color = colors.muted)
-                            Row {
-                                TextButton(onClick = { vm.resume(); resumeChat() }) { Text("Resume") }
-                                TextButton(onClick = vm::discardPending) { Text("Discard", color = colors.danger) }
+                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                        label = { Text("Search saved foods") }, singleLine = true)
+                    error?.let { Text(it, color = colors.warning) }
+                }
+                // MF-Q11: an unfinished food session from an earlier visit.
+                pending?.let { saved ->
+                    item {
+                        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
+                            border = BorderStroke(1.dp, colors.border)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Unfinished food", style = MaterialTheme.typography.titleSmall)
+                                Text(saved.food.name?.takeIf(String::isNotBlank) ?: "A food you were adding with AI",
+                                    color = colors.muted)
+                                Row {
+                                    TextButton(onClick = { vm.resume(); resumeChat() }) { Text("Resume") }
+                                    TextButton(onClick = vm::discardPending) { Text("Discard", color = colors.danger) }
+                                }
                             }
                         }
                     }
                 }
+                if (visible.isEmpty()) item { Text(if (q.isEmpty()) "No saved foods yet. Tap + to add one." else "No matching foods.", color = colors.muted) }
+                items(visible, key = { it.id }) { ref ->
+                    SavedFoodRow(ref.food) { selectedId = ref.id }
+                }
             }
-            if (visible.isEmpty()) item { Text(if (q.isEmpty()) "No saved foods yet. Tap + to add one." else "No matching foods.", color = colors.muted) }
-            items(visible, key = { it.id }) { ref ->
-                SavedFoodRow(ref.food) { selectedId = ref.id }
-            }
+            PinnedPageBar("My Foods", list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)
         }
     }
     selected?.let { selected ->

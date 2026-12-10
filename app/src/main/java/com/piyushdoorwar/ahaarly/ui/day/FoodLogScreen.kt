@@ -124,95 +124,97 @@ fun FoodLogScreen(
             tint = LocalHeaderIconColor.current ?: colors.ink, enabled = !action.busy) { addOptions = true }
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        PinnedPageBar("Food log", list, onBack, subtitle = dayLabel, actions = addFood)
         (action.error ?: action.status)?.let { status ->
             ActivityStatusLine(status, if (action.error == null) ActivityStatus.RUNNING else ActivityStatus.FAILED,
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 16.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium)
         }
-        LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            pageBand("Food log", dayLabel, onBack, addFood)
-            // HC-20: entries on any day that are not in Health Connect, with one retry for all of them.
-            if (unsynced.isNotEmpty()) item {
-                val days = otherAffectedDays(unsynced.map(FoodEntry::date), day)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${unsynced.size} ${if (unsynced.size == 1) "entry is" else "entries are"} not in Health Connect",
-                        color = colors.warning, style = MaterialTheme.typography.titleSmall)
-                    if (days.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        days.forEach { affected ->
-                            TextButton(enabled = !action.busy, onClick = { onOpenAffectedDay(affected) }) {
-                                Text(affected.format(DateTimeFormatter.ofPattern("EEE, d MMM")))
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                pageBand("Food log", dayLabel, onBack, addFood)
+                // HC-20: entries on any day that are not in Health Connect, with one retry for all of them.
+                if (unsynced.isNotEmpty()) item {
+                    val days = otherAffectedDays(unsynced.map(FoodEntry::date), day)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${unsynced.size} ${if (unsynced.size == 1) "entry is" else "entries are"} not in Health Connect",
+                            color = colors.warning, style = MaterialTheme.typography.titleSmall)
+                        if (days.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState())) {
+                            days.forEach { affected ->
+                                TextButton(enabled = !action.busy, onClick = { onOpenAffectedDay(affected) }) {
+                                    Text(affected.format(DateTimeFormatter.ofPattern("EEE, d MMM")))
+                                }
+                            }
+                        }
+                        TextButton(enabled = !action.busy, onClick = vm::retryAll) { Text("Retry all") }
+                    }
+                }
+                item { FoodLogTotals(logged) }
+                if (logged.isEmpty()) item { Text("Nothing logged for this day.", color = colors.muted) }
+                val meals = MealType.entries.mapNotNull { meal ->
+                    val entries = logged.filter { it.meal_type == meal.key }.sortedBy { it.eaten_at }
+                    entries.takeIf { it.isNotEmpty() }?.let { meal to it }
+                }
+                meals.forEachIndexed { index, (meal, entries) ->
+                    item(key = "meal:${meal.key}") {
+                        Column {
+                            if (index > 0) HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 16.dp), color = colors.border)
+                            Row(Modifier.fillMaxWidth().padding(end = 48.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(painterResource(meal.icon()), null, Modifier.size(20.dp), tint = colors.accent)
+                                Text(meal.label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                                Text("${displayAmount(entries.sumOf(FoodEntry::kcal), "kcal")} kcal", color = colors.muted,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                             }
                         }
                     }
-                    TextButton(enabled = !action.busy, onClick = vm::retryAll) { Text("Retry all") }
+                    items(entries, key = { it.id }) { entry ->
+                        val linked = linkedDrinks.firstOrNull { it.foodEntryId == entry.id && it.status != DRINK_DELETING }
+                        val origin = origins.firstOrNull { it.id == entry.proposal_message_id }
+                        LogEntryRow(entry, linked, clock, action.busy, logIssues[entry.id], onEdit = { editing = entry },
+                            onRemove = { deleting = entry }, onSaveFood = { onSaveEntry(entry.id) },
+                            onOpenChat = origin?.let { { onOpenChat(it) } }, onRetry = { vm.retryLogEntry(entry.id) },
+                            onAllow = requestNutritionPermission, onReview = { review = entry to entry })
+                    }
                 }
-            }
-            item { FoodLogTotals(logged) }
-            if (logged.isEmpty()) item { Text("Nothing logged for this day.", color = colors.muted) }
-            val meals = MealType.entries.mapNotNull { meal ->
-                val entries = logged.filter { it.meal_type == meal.key }.sortedBy { it.eaten_at }
-                entries.takeIf { it.isNotEmpty() }?.let { meal to it }
-            }
-            meals.forEachIndexed { index, (meal, entries) ->
-                item(key = "meal:${meal.key}") {
-                    Column {
-                        if (index > 0) HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 16.dp), color = colors.border)
-                        Row(Modifier.fillMaxWidth().padding(end = 48.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(painterResource(meal.icon()), null, Modifier.size(20.dp), tint = colors.accent)
-                            Text(meal.label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                            Text("${displayAmount(entries.sumOf(FoodEntry::kcal), "kcal")} kcal", color = colors.muted,
-                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                if (pending.isNotEmpty()) item { LogGroupHeading("Removal pending") }
+                items(pending, key = { it.id }) { entry ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(entry.summary(), color = colors.warning)
+                        entry.sync_error?.let { Text(it, color = colors.muted) }
+                        if (entry.sync_error == "Health Connect permission not granted") {
+                            TextButton(enabled = !action.busy, onClick = requestNutritionPermission) { Text("Allow Health Connect") }
+                        }
+                        TextButton(enabled = !action.busy, onClick = { vm.removeLogged(entry) }) { Text("Retry removal") }
+                    }
+                }
+                // HC-19: Ahaarly records in Health Connect with no entry in this log.
+                if (orphans.isNotEmpty()) item {
+                    LogGroupHeading("In Health Connect only", "Ahaarly wrote these, but they are not in this food log.")
+                }
+                items(orphans, key = { "orphan:${it.recordId}" }) { orphan ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("${orphan.name} · ${orphan.time.format(clock)}" +
+                            (orphan.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (orphan.entry != null) TextButton(enabled = !action.busy, onClick = { vm.restoreOrphan(orphan) }) {
+                                Text("Add back to my log")
+                            }
+                            TextButton(enabled = !action.busy, onClick = { removingOrphan = orphan }) { Text("Remove from Health Connect") }
                         }
                     }
                 }
-                items(entries, key = { it.id }) { entry ->
-                    val linked = linkedDrinks.firstOrNull { it.foodEntryId == entry.id && it.status != DRINK_DELETING }
-                    val origin = origins.firstOrNull { it.id == entry.proposal_message_id }
-                    LogEntryRow(entry, linked, clock, action.busy, logIssues[entry.id], onEdit = { editing = entry },
-                        onRemove = { deleting = entry }, onSaveFood = { onSaveEntry(entry.id) },
-                        onOpenChat = origin?.let { { onOpenChat(it) } }, onRetry = { vm.retryLogEntry(entry.id) },
-                        onAllow = requestNutritionPermission, onReview = { review = entry to entry })
+                if (others.isNotEmpty()) item {
+                    LogGroupHeading("Also in Health Connect", "${displayAmount(others.sumOf { it.kcal ?: 0.0 }, "kcal")} kcal from other apps")
+                }
+                items(others, key = { "other:${it.id}" }) { other ->
+                    Text("${other.name} · ${other.source} · ${other.time.format(clock)}" +
+                        (other.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
                 }
             }
-            if (pending.isNotEmpty()) item { LogGroupHeading("Removal pending") }
-            items(pending, key = { it.id }) { entry ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(entry.summary(), color = colors.warning)
-                    entry.sync_error?.let { Text(it, color = colors.muted) }
-                    if (entry.sync_error == "Health Connect permission not granted") {
-                        TextButton(enabled = !action.busy, onClick = requestNutritionPermission) { Text("Allow Health Connect") }
-                    }
-                    TextButton(enabled = !action.busy, onClick = { vm.removeLogged(entry) }) { Text("Retry removal") }
-                }
-            }
-            // HC-19: Ahaarly records in Health Connect with no entry in this log.
-            if (orphans.isNotEmpty()) item {
-                LogGroupHeading("In Health Connect only", "Ahaarly wrote these, but they are not in this food log.")
-            }
-            items(orphans, key = { "orphan:${it.recordId}" }) { orphan ->
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("${orphan.name} · ${orphan.time.format(clock)}" +
-                        (orphan.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (orphan.entry != null) TextButton(enabled = !action.busy, onClick = { vm.restoreOrphan(orphan) }) {
-                            Text("Add back to my log")
-                        }
-                        TextButton(enabled = !action.busy, onClick = { removingOrphan = orphan }) { Text("Remove from Health Connect") }
-                    }
-                }
-            }
-            if (others.isNotEmpty()) item {
-                LogGroupHeading("Also in Health Connect", "${displayAmount(others.sumOf { it.kcal ?: 0.0 }, "kcal")} kcal from other apps")
-            }
-            items(others, key = { "other:${it.id}" }) { other ->
-                Text("${other.name} · ${other.source} · ${other.time.format(clock)}" +
-                    (other.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
-            }
+            PinnedPageBar("Food log", list, onBack, subtitle = dayLabel, modifier = Modifier.align(Alignment.TopCenter), actions = addFood)
         }
     }
     if (addOptions) ActionSheet(onDismiss = { addOptions = false }, title = "Add food") {
