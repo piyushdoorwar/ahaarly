@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Skill validation (SK-02, SK-13, SK-18, SK-30..31)
+
+- Introduce typed core validation results with field path, stable issue code and
+  readable reason. Use repository-provided link facts instead of Room in validators.
+  Keep existing readable error strings for compatibility and add structured details
+  to typed rejections. Validate a single terminal tool call, reject invalid turns
+  before persistence, and answer all rejected calls with matching tool IDs.
+- My Foods updates cannot silently remove stored nutrient values; require explicit
+  user removal intent and matching explanation. Preserve absent optional identity
+  metadata when updating unless the user explicitly requests removal. Share the
+  correction budget policy across both chats and test it independently.
+
 ## 2026-12-10 Account capacity (GA-09..11)
 
 - Nullable waitlisted timestamp on users, existing rows grandfathered. First admitted
