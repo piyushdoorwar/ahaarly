@@ -32,6 +32,10 @@ import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
 import com.piyushdoorwar.ahaarly.ui.update.UpdateRequiredNotice
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
+import com.piyushdoorwar.ahaarly.data.db.recordUsage
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 
 internal data class BarcodeMatch(
     val food: MyFood,
@@ -39,9 +43,11 @@ internal data class BarcodeMatch(
     val fromCatalog: Boolean = false,
     val catalogVersion: Int? = null,
     val editManually: Boolean = false,
+    val webResult: Boolean = false,
 )
 
 internal fun BarcodeMatch.catalogNote(): String? = catalogVersion?.let { "Ahaarly catalog · Version $it" }
+    ?: if (food.source == MyFoodSource.WEB_SEARCH) "Web result · Check the source and all values before saving." else null
 
 @Composable
 internal fun BarcodeLookup(
@@ -67,6 +73,23 @@ internal fun BarcodeLookup(
     var scanning by remember { mutableStateOf(recheck == null) }
     var fromCameraScan by remember { mutableStateOf(false) }
     val code = canonicalBarcode(input)
+    var confirmSearch by remember { mutableStateOf(false) }
+    var searchRequest by remember { mutableStateOf<String?>(null) }
+    val searching = searchRequest != null
+    LaunchedEffect(searchRequest) {
+        val barcode = searchRequest ?: return@LaunchedEffect
+        try {
+            val key = app.container.keys.useSaved()
+            if (key == null) { error = "Add an Anthropic API key in Settings to search the web."; return@LaunchedEffect }
+            val route = ModelRouting.chat(app.container.settings.values.first().models, newPhotos = false)
+            val food = app.container.claude.searchBarcode(key, route, barcode,
+                app.container.database.dayDao().recordUsage("barcode_web_search", route))
+            if (food == null) error = "No matching cited product with complete nutrition was found. Photograph the label or enter details manually."
+            else latestMatch(BarcodeMatch(food, webResult = true))
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { error = "Web search could not complete. Try again, photograph the label or enter details manually." }
+        finally { searchRequest = null }
+    }
 
     LaunchedEffect(request) {
         val barcode = request ?: return@LaunchedEffect
@@ -150,16 +173,24 @@ internal fun BarcodeLookup(
         return
     }
 
+    if (confirmSearch) {
+        AlertDialog(onDismissRequest = { confirmSearch = false }, title = { Text("Search the web?") },
+            text = { Text("Claude will search for this barcode using your own API key, up to three searches plus token charges. Only the barcode and product research instructions are sent. Verify the source before saving.") },
+            confirmButton = { TextButton(onClick = { confirmSearch = false; error = null; searchRequest = code }) { Text("Search the web") } },
+            dismissButton = { TextButton(onClick = { confirmSearch = false }) { Text("Cancel") } })
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(when {
+            searching -> "Searching the web…"
             request != null -> "Looking up barcode…"
             recheck != null -> "Recheck catalog"
             else -> "Type barcode number"
         }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (request != null) {
+                if (request != null || searching) {
                     LinearProgressIndicator()
                 } else {
                     updateRequired?.let {
@@ -181,6 +212,7 @@ internal fun BarcodeLookup(
                     if (missing && !updateBlocked) Text("Not in Ahaarly yet.")
                     if (onSeedMiss == null && recheck == null && (missing || unavailable || updateBlocked) && code != null) {
                         TextButton(onClick = { onCamera(code) }) { Text("Photograph the label") }
+                        if (!updateBlocked && (missing || unavailable)) TextButton(onClick = { confirmSearch = true }) { Text("Search the web") }
                     }
                     if (onSeedMiss == null && code != null && (unavailable || missing || updateBlocked && recheck == null)) {
                         TextButton(onClick = {
@@ -195,7 +227,7 @@ internal fun BarcodeLookup(
             }
         },
         confirmButton = {
-            if (request == null && !missing && (updateRequired == null || recheck == null)) {
+            if (!searching && request == null && !missing && (updateRequired == null || recheck == null)) {
                 TextButton(enabled = code != null, onClick = { request = code }) {
                     Text(when {
                         updateRequired != null -> "Look up saved food"

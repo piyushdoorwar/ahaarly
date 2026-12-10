@@ -225,14 +225,24 @@ fun MyFoodsScreen(
         onUnauthorized = onUnauthorized,
         recheck = recheck,
     )
+    var webReview by remember { mutableStateOf<Pair<BarcodeMatch, MyFood>?>(null) }
     match?.let { result ->
-        MyFoodEditor(result.food, onDismiss = { match = null }, onSave = { food ->
-            vm.store(food, result.savedId, { match = null }, { error = "Couldn't save the food."; match = null })
+        if (webReview == null) MyFoodEditor(result.food, onDismiss = { match = null }, onSave = { food ->
+            if (result.webResult && food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
+                webReview = result to food
+            else vm.store(food, result.savedId, { match = null }, { error = "Couldn't save the food."; match = null })
         }, catalogNote = result.catalogNote(), onBarcode = { match = null; barcodeOpen = true },
             onEstimate = { match = null; openChat(selected?.takeIf { it.id == result.savedId }, result.food, true) },
             saved = foods.firstOrNull { it.id == result.savedId }?.food)
     }
-    if (error != null && selected != null) AlertDialog(onDismissRequest = { error = null },
+    webReview?.let { (result, food) ->
+        com.piyushdoorwar.ahaarly.ui.barcode.WebContributionReview(food,
+            onBack = { webReview = null }, onSave = { draft ->
+                webReview = null; match = null
+                vm.store(food, result.savedId, {}, { error = "Couldn't save the food." }, catalogDraft = draft)
+            })
+    }
+    if (error != null) AlertDialog(onDismissRequest = { error = null },
         text = { Text(error.orEmpty()) }, confirmButton = { TextButton(onClick = { error = null }) { Text("Close") } })
 
 }

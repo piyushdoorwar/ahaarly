@@ -551,7 +551,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun approveManual(row: FoodEntry, saveFood: MyFood? = null) = runAction(status = "Updating Health Connect…") {
+    fun approveManual(row: FoodEntry, saveFood: MyFood? = null,
+        catalogDraft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission? = null) = runAction(status = "Updating Health Connect…") {
         container.sync.approveNew(row, ZoneId.systemDefault(), ::canRead)
         container.telemetry.recordFeature("proposal_confirmed", "day_chat", detail = "food", secondary = 1.0)
         if (saveFood != null) {
@@ -560,8 +561,21 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             )
         }
         visibleDay?.let(::refreshOtherNutrition)
-        if (saveFood != null) container.database.withTransaction {
-            if (saveFood.barcode?.let { foodRepository.findByBarcode(it) } == null) foodRepository.save(saveFood)
+        val newlySaved = if (saveFood != null) container.database.withTransaction {
+            if (saveFood.barcode?.let { foodRepository.findByBarcode(it) } == null) {
+                foodRepository.save(saveFood); true
+            } else false
+        } else false
+        if (newlySaved && catalogDraft != null) {
+            try {
+                val settings = container.settings.values.first()
+                val owner = settings.account?.id
+                if (settings.shareCatalogProducts && owner != null) {
+                    com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker.enqueue(getApplication(), owner, catalogDraft)
+                    if (!settings.catalogSharingNoticeSeen) container.settings.markCatalogSharingNoticeSeen()
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { showError("Food saved. Sharing couldn't be queued.") }
         }
     }
 

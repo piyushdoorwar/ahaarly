@@ -88,6 +88,8 @@ fun MyFoodEditor(
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 530.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     catalogNote?.let { Text(it, color = colors.muted) }
+                    if (initial.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
+                        com.piyushdoorwar.ahaarly.ui.barcode.WebSourceLink(initial.sourceUrl)
                     initial.barcode?.let { Text("Barcode $it", color = colors.muted) }
                     FoodChangeSummary(saved, food)
                     if (food.needsEquivalent) Text("Add a weight or volume so other amounts can be logged.", color = colors.muted)

@@ -175,6 +175,8 @@ fun DayScreen(
     var barcodeMatch by remember(chat.id) { mutableStateOf<BarcodeMatch?>(null) }
     var barcodeReview by remember(chat.id) { mutableStateOf<Pair<FoodEntry, MyFood?>?>(null) }
     var editBarcodeEntry by remember(chat.id) { mutableStateOf(false) }
+    var barcodeWebResult by remember(chat.id) { mutableStateOf(false) }
+    var webContributionReview by remember(chat.id) { mutableStateOf(false) }
     LifecycleResumeEffect(today) {
         vm.showDay(today)
         onPauseOrDispose { vm.hideDay(today) }
@@ -575,12 +577,19 @@ fun DayScreen(
                 if (entry != null) {
                     barcodeMatch = null
                     barcodeReview = entry to if (save) match.food else null
+                    barcodeWebResult = match.webResult && save
                 }
             },
         )
     }
     barcodeReview?.let { (entry, saveFood) ->
-        if (editBarcodeEntry) {
+        if (webContributionReview && saveFood != null) {
+            com.piyushdoorwar.ahaarly.ui.barcode.WebContributionReview(saveFood,
+                onBack = { webContributionReview = false }, onSave = { draft ->
+                    webContributionReview = false; barcodeReview = null
+                    vm.approveManual(entry, saveFood, draft)
+                })
+        } else if (editBarcodeEntry) {
             FoodEditor(entry, onDismiss = { editBarcodeEntry = false }, onSave = {
                 barcodeReview = it to saveFood
                 editBarcodeEntry = false
@@ -588,7 +597,11 @@ fun DayScreen(
         } else {
             ReviewSheet(listOf(entry), onDismiss = { barcodeReview = null },
                 onEdit = { _ -> editBarcodeEntry = true },
-                onApprove = { barcodeReview = null; vm.approveManual(entry, saveFood) },
+                onApprove = {
+                    if (barcodeWebResult && saveFood?.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
+                        webContributionReview = true
+                    else { barcodeReview = null; vm.approveManual(entry, saveFood) }
+                },
                 enabled = !action.busy)
         }
     }
