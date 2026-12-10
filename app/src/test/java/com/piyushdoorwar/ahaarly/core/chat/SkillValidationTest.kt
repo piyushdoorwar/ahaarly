@@ -1,0 +1,118 @@
+package com.piyushdoorwar.ahaarly.core.chat
+
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.FoodReference
+import com.piyushdoorwar.ahaarly.core.model.savedFoodSelectionProblem
+import com.piyushdoorwar.ahaarly.core.proposal.DrinkProposal
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import org.junit.Assert.*
+import org.junit.Test
+
+class SkillValidationTest {
+    private val water = DrinkProposal("Invented water", true)
+    private fun errors(result: SkillValidation<*>) = (result as SkillValidation.Invalid).errors
+
+    @Test fun `SK-13 SK-30 missing volume and conflicting bottle fraction rejected with field paths`() {
+        val missing = errors(validateDrink(water, 0, null, emptyList(), null)).single()
+        assertEquals("missing_volume", missing.code)
+        assertEquals("drinks[0].volume_ml", missing.path)
+        val both = errors(validateDrink(water.copy(volume_ml = 200.0, my_bottle_fraction = .5),
+            0, null, emptyList(), null)).single()
+        assertEquals("exclusive_volume", both.code)
+        assertEquals("missing_bottle_size", errors(validateDrink(water.copy(my_bottle_fraction = .5),
+            0, null, emptyList(), null)).single().code)
+        assertEquals("invalid_fraction", errors(validateDrink(water.copy(my_bottle_fraction = 0.0),
+            0, 500.0, emptyList(), null)).single().code)
+        assertEquals(SkillValidation.Valid(ValidatedDrink(250.0, null)),
+            validateDrink(water.copy(my_bottle_fraction = .5), 0, 500.0, emptyList(), null))
+        assertTrue(validateDrink(water.copy(volume_ml = Double.POSITIVE_INFINITY), 0, null,
+            emptyList(), null) is SkillValidation.Invalid)
+    }
+
+    @Test fun `SK-13 invalid or duplicate food links reject entire drink`() {
+        val drink = water.copy(volume_ml = 200.0, food_item_index = 0)
+        val linked = DrinkLink("food")
+        assertEquals("unknown_food_index", errors(validateDrink(drink, 0, null, emptyList(), null)).single().code)
+        assertEquals("duplicate_drink_link", errors(validateDrink(drink, 0, null,
+            listOf(linked.copy(hasDrink = true)), null)).single().code)
+        assertEquals("edited_food_link", errors(validateDrink(drink, 0, null,
+            listOf(linked.copy(edited = true)), null)).single().code)
+        assertEquals("exclusive_link", errors(validateDrink(drink.copy(existing_food_id = "food"), 0, null,
+            listOf(linked), linked)).single().code)
+        assertEquals(SkillValidation.Valid(ValidatedDrink(200.0, linked)), validateDrink(drink, 0, null,
+            listOf(linked), null))
+    }
+
+    @Test fun `SK-18 SK-30 update cannot silently remove a known zero or positive nutrient`() {
+        val original = MyFood(name = "Invented oats", brand = "Fixture", portion = 1.0, unit = "cup",
+            nutrients = mapOf("kcal" to 120.0, "fiber_g" to 0.0, "sodium" to 3.0))
+        val changed = original.copy(brand = null, nutrients = original.nutrients - "fiber_g")
+        assertEquals("draft_my_food.values.fiber_g", errors(validateSavedUpdate(original, changed,
+            "change calories", "")).single().path)
+        assertTrue(validateSavedUpdate(original, changed, "remove fibre", "") is SkillValidation.Invalid)
+        assertEquals(SkillValidation.Valid(changed.copy(brand = "Fixture")),
+            validateSavedUpdate(original, changed, "remove fibre", "Removed fibre"))
+        assertNull(original.scale(100.0, "g"))
+        val library = listOf(FoodReference("one", original), FoodReference("two", original.copy(brand = "Other")))
+        assertTrue(savedFoodSelectionProblem("Invented oats", "one", library, emptyList())?.contains("ambiguous") == true)
+    }
+
+    @Test fun `SK-20 SK-21 SK-30 reject ambiguous delete missing target and unknown screen`() {
+        val candidates = listOf(EntryTarget("a", "Invented chai · 2026-12-09"), EntryTarget("b", "Invented chai · 2026-12-09"))
+        assertEquals("ambiguous_target", errors(validateDeleteTarget(candidates, candidates)).single().code)
+        assertEquals("missing_target", errors(validateDeleteTarget(emptyList(), candidates)).single().code)
+        assertEquals(SkillValidation.Valid(candidates.first()), validateDeleteTarget(candidates.take(1), candidates))
+        assertEquals("unknown_screen", errors(validateScreen("not_a_screen")).single().code)
+        assertEquals(SkillValidation.Valid("Dashboard"), validateScreen("dashboard"))
+    }
+
+    @Test fun `SK-02 SK-03 multiple calls are rejected before execution and each gets a result`() {
+        val calls = listOf("one", "two").map { id ->
+            Json.decodeFromString<JsonObject>("""{"type":"tool_use","id":"§id","name":"propose_food_entries","input":{}}""")
+        }
+        val issues = errors(validateTerminalCalls(calls, setOf(RequestPlan.PROPOSAL_TOOL)))
+        assertEquals("multiple_calls", issues.single().code)
+        val content = SkillLimits.errorResult(issues.map { it.readable() }, false, issues)
+        val parsed = Json.parseToJsonElement(content).jsonObject
+        assertEquals("multiple_calls", parsed.getValue("issues").jsonArray.single().jsonObject.getValue("code").jsonPrimitive.content)
+        val results = SkillLimits.results(calls, content, true)
+        assertEquals(listOf("one", "two"), results.map { it.jsonObject.getValue("tool_use_id").jsonPrimitive.content })
+    }
+
+    @Test fun `SK-31 fake reply sequence rejects then corrects with two usage callbacks and three blocks`() {
+        // Exercise the same pure validator, result builder and budget used by Day Chat.
+        val replies = listOf(water, water.copy(volume_ml = 250.0)).iterator()
+        val budget = SkillLimits.CorrectionBudget()
+        val route = ModelRouting.chat(emptyList(), newPhotos = true)
+        val blocks = mutableListOf<JsonObject>()
+        val proposals = mutableListOf<ValidatedDrink>()
+        var usage = 0
+        while (replies.hasNext()) {
+            val drink = replies.next()
+            usage++
+            val call = Json.decodeFromString<JsonObject>("""{"type":"tool_use","id":"call-$usage","name":"propose_food_entries","input":{}}""")
+            blocks += call
+            when (val validation = validateDrink(drink, 0, null, emptyList(), null)) {
+                is SkillValidation.Valid -> proposals += validation.payload
+                is SkillValidation.Invalid -> {
+                    val decision = budget.reject(route)
+                    assertFalse(decision.fail)
+                    blocks += SkillLimits.results(listOf(call), SkillLimits.errorResult(
+                        validation.errors.map { it.readable() }, decision.stop, validation.errors), true).single().jsonObject
+                }
+            }
+        }
+        assertEquals(2, usage)
+        assertEquals(3, blocks.size)
+        assertEquals(listOf(ValidatedDrink(250.0, null)), proposals)
+        assertEquals("true", blocks[1].getValue("is_error").jsonPrimitive.content)
+        assertFalse(blocks.any { it["text"] != null })
+        assertFalse(budget.reject(route).stop)
+        assertTrue(budget.reject(route).stop)
+        assertTrue(budget.reject(route).fail)
+    }
+}

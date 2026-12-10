@@ -297,12 +297,7 @@ class DayChatRepository(
         var outcome: TurnOutcome
         fun answer(reply: ClaudeReply, calls: List<JsonObject>, content: String, error: Boolean, text: String?) {
             val blocks = reply.blocks
-            val results = JsonArray(calls.map { call -> buildJsonObject {
-                put("type", "tool_result")
-                put("tool_use_id", requireNotNull(call.field("id")))
-                put("content", content)
-                if (error) put("is_error", true)
-            } })
+            val results = SkillLimits.results(calls, content, error)
             extra += JsonObjectMessage(buildJsonObject { put("role", "assistant"); put("content", blocks) }.toString())
             extra += JsonObjectMessage(buildJsonObject { put("role", "user"); put("content", results) }.toString())
             hidden += ChatMessage(id = RecordIds.new(), date = day.toString(), role = "assistant", text = text,

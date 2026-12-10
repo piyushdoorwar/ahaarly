@@ -1,6 +1,8 @@
 package com.piyushdoorwar.ahaarly.core.chat
 
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -23,6 +25,16 @@ object SkillLimits {
             return Decision(false, escalate, stopSent)
         }
     }
+
+    /** Every rejected call receives an answer with its own tool ID (SK-04). */
+    internal fun results(calls: List<JsonObject>, content: String, error: Boolean): JsonArray = JsonArray(calls.map { call ->
+        buildJsonObject {
+            put("type", "tool_result")
+            put("tool_use_id", call.getValue("id").jsonPrimitive.content)
+            put("content", content)
+            if (error) put("is_error", true)
+        }
+    })
 
     /** The `is_error` tool result content: the reasons, and on the last one, the instruction to ask. */
     fun errorResult(errors: List<String>, stop: Boolean, issues: List<SkillIssue> = emptyList()): String = buildJsonObject {

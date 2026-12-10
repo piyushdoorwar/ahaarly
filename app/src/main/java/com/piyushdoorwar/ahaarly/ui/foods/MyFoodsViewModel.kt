@@ -588,7 +588,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     return@work
                 }
                 val blocks = reply.blocks.map { it.jsonObject }
-                val calls = if (reply.stopReason == "tool_use") blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" } else emptyList()
+                val calls = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" }
+                if ((reply.stopReason == "tool_use") != calls.isNotEmpty()) {
+                    failReply(turn.id, ReplyFailure.CORRECTION_LIMIT)
+                    return@work
+                }
                 val text = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "text" }
                     .mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("\n\n")
                 val parsed = runCatching {
@@ -623,15 +627,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         return@work
                     }
                     if (decision.escalate) route = ModelRouting.chat(container.settings.values.first().models, newPhotos = false, escalation = true)
-                    val result = JsonArray(calls.map { call ->
-                        buildJsonObject {
-                            put("type", "tool_result")
-                            put("tool_use_id", call.getValue("id").jsonPrimitive.content)
-                            put("content", SkillLimits.errorResult((problem as? SkillRejected)?.issues?.map { it.readable() } ?: problem.message.orEmpty().split("; "),
-                                stop = decision.stop, issues = (problem as? SkillRejected)?.issues.orEmpty()))
-                            put("is_error", true)
-                        }
-                    })
+                    val issues = (problem as? SkillRejected)?.issues.orEmpty()
+                    val content = SkillLimits.errorResult(
+                        issues.takeIf { it.isNotEmpty() }?.map { it.readable() } ?: problem.message.orEmpty().split("; "),
+                        stop = decision.stop, issues = issues)
+                    val result = SkillLimits.results(calls, content, error = true)
                     val now = System.currentTimeMillis()
                     requested += FoodTurn(now, false, "", reply.blocks, hidden = true)
                     requested += FoodTurn(now, true, "", result, hidden = true)

@@ -92,7 +92,9 @@ internal fun removedValueIssues(old: Map<String, Double>, proposed: Map<String, 
 
 internal fun validateSavedUpdate(old: MyFood, draft: MyFood, userText: String,
     explanation: String): SkillValidation<MyFood> {
-    val errors = removedValueIssues(old.nutrients, draft.nutrients, "draft_my_food", userText, explanation, saved = true)
+    val errors = removedValueIssues(old.nutrients, draft.nutrients, "draft_my_food", userText, explanation, saved = true).toMutableList()
+    if ((draft.equivalent_amount == null) != (draft.equivalent_unit == null))
+        errors += SkillIssue("incomplete_equivalent", "draft_my_food.equivalent_amount", "provide both equivalent amount and unit, or neither")
     if (errors.isNotEmpty()) return SkillValidation.Invalid(errors)
     fun explicitlyCleared(label: String): Boolean {
         val text = folded(userText)
