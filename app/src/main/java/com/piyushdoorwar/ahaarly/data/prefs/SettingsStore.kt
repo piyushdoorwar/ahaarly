@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.prefs
 
 import com.piyushdoorwar.ahaarly.core.chat.ClaudeModel
+import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
@@ -84,7 +85,7 @@ class SettingsStore(private val context: Context) {
         Settings(
             models = it[models]?.let { saved -> Json.decodeFromString<List<ClaudeModel>>(saved) }.orEmpty(),
             fetchedAt = it[fetchedAt],
-            photoDays = it[photoDays] ?: 30,
+            photoDays = it[photoDays] ?: PhotoPolicy.DEFAULT_RETENTION_DAYS,
             aboutMe = it[aboutMe]?.let { saved -> runCatching { Json.decodeFromString<AboutMe>(saved) }.getOrNull() } ?: AboutMe(),
             sharedKinds = it[shared].orEmpty().mapNotNull(HealthKind::of).toSet(),
             olderHistory = it[history] ?: false,

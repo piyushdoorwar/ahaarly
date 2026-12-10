@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.ui.settings
 
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
+import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
@@ -142,7 +143,9 @@ internal fun SettingsScreen(
         settings?.let { value ->
             item {
                 SettingsControlCard("Photos") {
-                    val options = listOf(7 to "7 days", 30 to "30 days", 90 to "90 days", 0 to "Keep forever")
+                    val options = PhotoPolicy.retentionOptions.map { days ->
+                        days to if (days == PhotoPolicy.KEEP_FOREVER) "Keep forever" else "$days days"
+                    }
                     SelectField("Keep photos", value.photoDays, options, onSelect = vm::setPhotoDays)
                 }
             }
