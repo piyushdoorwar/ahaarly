@@ -277,3 +277,53 @@ Android telemetry, and an update to the privacy text (OB-09) before it ships.
 - OB-L12 A Claude artifact that summarises the overview dashboard through the Grafana
   connector may follow later as a lighter daily view. It reads Grafana only; it never
   becomes a second source of truth or holds alerts.
+
+## Later: audience (countries, devices, sources)
+
+Status: Approved 2026-12-10, not built. Where people come from and what they use, from data
+Cloudflare already has or derives at the edge. Same rules as the section above: counts only,
+no IP addresses stored, no account identifiers in Android telemetry, and the privacy text
+(OB-09) updated before any new field ships.
+
+What exists today: the site's Cloudflare Web Analytics beacon (SU-04) already records page
+views by country, browser, operating system, device type, referrer and page. Cloudflare also
+counts every request to the zone by country. None of it is in Grafana yet. Android telemetry
+has the Android version and app version but no country or device model.
+
+- OB-L13 **Site visitors in Grafana, with no new collection.** Grafana reads the Web
+  Analytics and zone traffic data from Cloudflare's GraphQL Analytics API through a Grafana
+  data source that can query it (for example the Infinity plugin; check what Grafana Cloud
+  offers and Cloudflare's dataset names and plan limits when building). Use a separate
+  read-only Cloudflare token scoped to account and zone analytics read, stored only in
+  Grafana Cloud. Panels: page views and visits over time; a world map and a table by country;
+  browser, operating system and device type (desktop, mobile, tablet); top referrers; top
+  pages. Nothing new is collected, so SU-04 and the privacy policy already cover it.
+- OB-L14 **Country on app telemetry, set by the Worker.** The telemetry Worker adds the
+  two-letter country code Cloudflare derives for each request (`request.cf.country`) to every
+  Android event it writes, as a new fixed column (`blob10`). The app never sends a country
+  and the Worker ignores any it sends. The Worker never stores the IP address, city, region
+  or coordinates; an unknown country is stored as empty. *(test: the Worker writes the
+  edge country and drops a client-supplied one)*
+- OB-L15 **Device on app open.** The `app_open` event adds the device manufacturer and model
+  (`Build.MANUFACTURER`, `Build.MODEL`, each trimmed to 40 printable characters), the app's
+  language (the two-letter language of the current locale, not the region), and a form
+  factor (`phone` or `tablet`, from the smallest screen width) as new fixed columns
+  (`blob11`..`blob14`). Only `app_open` carries them. The scrubber (OB-07) still applies to
+  every field. *(test)*
+- OB-L16 **Downloads by country and version.** The backend counts responses to
+  `/downloads/*.apk` per interval by app version and by the country Cloudflare passes to
+  the origin (`CF-IPCountry`), and the heartbeat reports the totals. No per-download row,
+  IP address or user agent is kept. *(test: the heartbeat payload holds only counts by
+  version and country)*
+- OB-L17 **Audience dashboard.** Commit `telemetry/grafana/ahaarly-audience.json`: site
+  visitors by country, browser, OS, device type, referrer and page (OB-L13); APK downloads
+  by country and version (OB-L16); active installs by country, Android version, app
+  version, device manufacturer and model, language and form factor (OB-L14, OB-L15); and a
+  rough funnel by country of visits, then downloads, then active installs, then signed-in
+  accounts (OB-L1 totals only, never joined per person). The overview dashboard (OB-L11)
+  links to it. Countries with fewer than 5 active installs in the range are grouped as
+  "Other" on install panels so a single person cannot be picked out.
+- Privacy text for OB-L14 and OB-L15 (OB-09): add "the country Cloudflare derives from the
+  connection (the IP address itself is not stored), the device maker and model, the app's
+  language and whether it is a phone or tablet" to the list of what Diagnostics and usage
+  collects. Turning Diagnostics and usage off stops these too.
