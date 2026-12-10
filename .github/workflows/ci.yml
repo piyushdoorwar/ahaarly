@@ -68,11 +68,18 @@ jobs:
         run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '24.22.0'
           cache: npm
-          cache-dependency-path: backend/tests/e2e/package-lock.json
+          cache-dependency-path: |
+            backend/tests/e2e/package-lock.json
+            telemetry/package-lock.json
       - name: Telemetry Worker unit tests
         run: npm --prefix telemetry test
+      - name: Package telemetry Worker without deploying
+        working-directory: telemetry
+        run: |
+          npm ci
+          npx --no-install cf deploy --dry-run
       - name: Install Playwright Chromium
         run: |
           npm --prefix backend/tests/e2e ci
