@@ -48,6 +48,7 @@ import java.util.Date
 internal fun MessageWithActions(
     at: Long, text: String?, modifier: Modifier = Modifier,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    showTime: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var sheet by remember { mutableStateOf(false) }
@@ -63,7 +64,7 @@ internal fun MessageWithActions(
     )
     Column(modifier.then(press), horizontalAlignment = horizontalAlignment) {
         content()
-        MessageMeta(at)
+        if (showTime) MessageMeta(at)
     }
     if (sheet && !text.isNullOrBlank()) MessageActionSheet(text) { sheet = false }
 }

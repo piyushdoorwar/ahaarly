@@ -25,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
@@ -45,7 +44,7 @@ import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
 import com.piyushdoorwar.ahaarly.core.dashboard.weeklyInsight
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
-import java.text.NumberFormat
+import com.piyushdoorwar.ahaarly.core.format.Numbers
 import java.time.LocalDate
 
 @Composable
@@ -55,25 +54,23 @@ internal fun WeeklyCard(
 ) {
     val insight = weeklyInsight(points, today)
     val colors = LocalAhaarlyColors.current
-    val number = dashboardNumberFormat()
     val selected = points.first { it.date == date }
     var showValues by rememberSaveable { mutableStateOf(false) }
 
     DashboardCard(metric.label, headerActions = headerActions) {
         val average = insight.average
         Text(
-            average?.let { number.amount(it, metric.unit) } ?: "—", color = if (average == null) colors.muted else colors.ink,
+            average?.let { Numbers.withUnit(it, metric.unit) } ?: "—", color = if (average == null) colors.muted else colors.ink,
             style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
         )
         DashboardNote(if (average == null) "No data on completed days"
             else "Daily average · ${insight.dataDays} of ${points.count { it.date < today }} completed days")
-        if (metric != DashboardMetric.CALORIES) {
-            val summary = "Target reached on ${insight.reachedDays} of ${insight.targetDays} days with data and a target"
-            DashboardNote(summary, if (insight.targetDays == 0) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier)
+        if (metric != DashboardMetric.CALORIES && insight.targetDays > 0) {
+            DashboardNote("Target reached on ${insight.reachedDays} of ${insight.targetDays} days with data and a target")
         }
 
-        WeekChart(metric, points, date, today, number, select)
-        SelectedDay(metric, selected, today, number)
+        WeekChart(metric, points, date, today, select)
+        SelectedDay(metric, selected, today)
 
         actions()
         HorizontalDivider(color = colors.border)
@@ -108,9 +105,9 @@ internal fun WeeklyCard(
                             style = MaterialTheme.typography.titleSmall,
                         )
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                            Text(point.actualLabel(metric, number), style = MaterialTheme.typography.titleSmall,
+                            Text(point.actualLabel(metric), style = MaterialTheme.typography.titleSmall,
                                 textAlign = TextAlign.End)
-                            Text(point.targetLabel(metric, number), color = colors.muted,
+                            Text(point.targetLabel(metric), color = colors.muted,
                                 style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
                         }
                     }
@@ -121,7 +118,7 @@ internal fun WeeklyCard(
 }
 
 @Composable
-private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalDate, number: NumberFormat) {
+private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalDate) {
     val colors = LocalAhaarlyColors.current
     val actual = point.actual
     val target = point.target
@@ -131,18 +128,18 @@ private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalD
     ) {
         Text(point.dayLabel(today), color = colors.accent, style = MaterialTheme.typography.titleSmall)
         Text(
-            point.actualLabel(metric, number), color = colors.ink,
+            point.actualLabel(metric), color = colors.ink,
             style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
         )
-        DashboardNote(point.targetLabel(metric, number))
-        if (target != null) DashboardNote(if (actual == null) " " else metric.difference(actual, target, number))
+        DashboardNote(point.targetLabel(metric))
+        if (target != null && actual != null) DashboardNote(metric.difference(actual, target))
     }
 }
 
 @Composable
 private fun WeekChart(
     metric: DashboardMetric, points: List<MetricDay>, date: LocalDate, today: LocalDate,
-    number: NumberFormat, select: (LocalDate) -> Unit,
+    select: (LocalDate) -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     val color = metric.chartColor()
@@ -169,7 +166,7 @@ private fun WeekChart(
                             .selectable(selected, role = Role.RadioButton, onClick = { select(point.date) })
                             .semantics {
                                 contentDescription = "${point.dayLabel(today)}, ${metric.label}, " +
-                                    "${point.actualLabel(metric, number)}, ${point.targetLabel(metric, number)}"
+                                    "${point.actualLabel(metric)}, ${point.targetLabel(metric)}"
                             }
                             .padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -207,7 +204,7 @@ private fun WeekChart(
                             }
                         }
                         Text(
-                            number.format(point.date.dayOfMonth), Modifier.clearAndSetSemantics {},
+                            point.date.dayOfMonth.toString(), Modifier.clearAndSetSemantics {},
                             style = MaterialTheme.typography.labelMedium,
                             color = if (selected) colors.accent else colors.muted,
                         )
@@ -233,8 +230,8 @@ private fun WeekChart(
 private fun MetricDay.dayLabel(today: LocalDate): String =
     if (date == today) "Today · So far" else date.format(dashboardDate)
 
-private fun MetricDay.actualLabel(metric: DashboardMetric, number: NumberFormat): String =
-    actual?.let { number.amount(it, metric.unit) } ?: "No data"
+private fun MetricDay.actualLabel(metric: DashboardMetric): String =
+    actual?.let { Numbers.withUnit(it, metric.unit) } ?: "No data"
 
-private fun MetricDay.targetLabel(metric: DashboardMetric, number: NumberFormat): String =
-    target?.let { "Target ${number.amount(it, metric.unit)}" } ?: "No target recorded"
+private fun MetricDay.targetLabel(metric: DashboardMetric): String =
+    target?.let { "Target ${Numbers.withUnit(it.toDouble(), metric.unit)}" } ?: "No target recorded"

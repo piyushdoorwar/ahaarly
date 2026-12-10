@@ -8,7 +8,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,12 +25,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.LocalConfiguration
+import com.piyushdoorwar.ahaarly.ui.components.IconTile
+import com.piyushdoorwar.ahaarly.ui.components.InteractiveCard
+import com.piyushdoorwar.ahaarly.ui.components.PinnedPageBar
+import com.piyushdoorwar.ahaarly.ui.components.pageBand
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -49,7 +52,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -62,6 +64,8 @@ import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
+import com.piyushdoorwar.ahaarly.ui.components.SelectField
+import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
@@ -84,7 +88,8 @@ internal fun SettingsScreen(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
-    SettingsPage("Settings", onBack) {
+    val columns = if (LocalConfiguration.current.screenWidthDp >= 600) 2 else 1
+    SettingsPage("Settings", onBack, band = "Manage your app and connections") {
         item {
             Surface(
                 shape = MaterialTheme.shapes.large,
@@ -123,18 +128,22 @@ internal fun SettingsScreen(
                 }
             }
         }
-        item { SettingsRow("AI setup", onClick = onAiSetup, detail = "API key") }
-        item { SettingsRow("Health Connect", onClick = onHealthConnect, detail = "Permissions, sync, and sharing") }
-        item { SettingsRow("Backup", onClick = onBackup, detail = "Google Drive and backup file") }
-        item { SettingsRow("Usage", onClick = onUsage) }
-        item { SettingsRow("Privacy Policy", onClick = onPrivacy) }
+        item {
+            FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = columns,
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val width = Modifier.fillMaxWidth(if (columns == 2) .48f else 1f)
+                SettingsTile("AI setup", "Your Claude key and model", AppIcons.key, width, onAiSetup)
+                SettingsTile("Health Connect", "What Ahaarly reads and writes", AppIcons.link, width, onHealthConnect)
+                SettingsTile("Backup", "Google Drive and backup files", AppIcons.backup, width, onBackup)
+                SettingsTile("Usage", "Claude requests and token use", AppIcons.dashboard, width, onUsage)
+                SettingsTile("Privacy Policy", "How Ahaarly handles your data", AppIcons.privacy, width, onPrivacy)
+            }
+        }
         settings?.let { value ->
             item {
-                SettingsSection("Photos") {
-                    val options = listOf("7" to "7 days", "30" to "30 days", "90" to "90 days", "0" to "Keep forever")
-                    Choice("Keep photos", options.first { it.first == value.photoDays.toString() }.second, options) {
-                        it?.toInt()?.let(vm::setPhotoDays)
-                    }
+                SettingsControlCard("Photos") {
+                    val options = listOf(7 to "7 days", 30 to "30 days", 90 to "90 days", 0 to "Keep forever")
+                    SelectField("Keep photos", value.photoDays, options, onSelect = vm::setPhotoDays)
                 }
             }
             item {
@@ -173,7 +182,7 @@ internal fun SettingsScreen(
             }
         }
         item {
-            SettingsSection("About") {
+            SettingsControlCard("About") {
                 AppUpdates(updates, openIntent)
                 SettingsRow("Source code and licence", onClick = {
                     openIntent(Intent(Intent.ACTION_VIEW, "https://github.com/piyushdoorwar/ahaarly".toUri()))
@@ -293,10 +302,11 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                         replacing = false
                     }) { Text("Cancel") }
                     key.message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
-                    if (suffix == null && cannotRead) TextButton(
-                        enabled = !key.busy, onClick = { confirmRemove = true },
-                        colors = ButtonDefaults.textButtonColors(contentColor = colors.danger, disabledContentColor = colors.muted),
-                    ) { Text("Remove key") }
+                    if (suffix == null && cannotRead) {
+                        TooltipIconButton(AppIcons.delete, "Remove key", tint = colors.danger, enabled = !key.busy) {
+                            confirmRemove = true
+                        }
+                    }
                 } else {
                     Surface(shape = MaterialTheme.shapes.large, color = colors.surface, border = BorderStroke(1.dp, colors.border)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -311,19 +321,18 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                                     Text("Key saved", style = MaterialTheme.typography.labelLarge)
                                     Text("Ends in ...$suffix", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                                 }
-                                if (key.busy) ActivityProgress(Modifier.size(20.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TooltipIconButton(AppIcons.edit, "Replace key", tint = colors.ink, enabled = !key.busy) {
+                                        replacing = true
+                                    }
+                                    TooltipIconButton(AppIcons.delete, "Remove key", tint = colors.danger, enabled = !key.busy) {
+                                        confirmRemove = true
+                                    }
+                                }
                             }
                             key.message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = vm::testKey, enabled = !key.busy, shape = MaterialTheme.shapes.medium) {
-                                    Text("Test key")
-                                }
-                                TextButton(onClick = { replacing = true }, enabled = !key.busy) { Text("Replace") }
-                                Spacer(Modifier.weight(1f))
-                                TextButton(
-                                    enabled = !key.busy, onClick = { confirmRemove = true },
-                                    colors = ButtonDefaults.textButtonColors(contentColor = colors.danger, disabledContentColor = colors.muted),
-                                ) { Text("Remove") }
+                            OutlinedButton(onClick = vm::testKey, enabled = !key.busy, shape = MaterialTheme.shapes.medium) {
+                                Text("Test key")
                             }
                         }
                     }
@@ -365,25 +374,51 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-internal fun SettingsPage(title: String, onBack: () -> Unit, items: LazyListScope.() -> Unit) {
+internal fun SettingsPage(title: String, onBack: () -> Unit, band: String? = null, items: LazyListScope.() -> Unit) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding(),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(
-            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HeaderIcon(AppIcons.back, "Back", onBack)
-            Text(title, style = MaterialTheme.typography.titleLarge)
-        }
-        HorizontalDivider(color = colors.border)
+        val list = rememberLazyListState()
+        if (band == null) {
+            Row(
+                Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HeaderIcon(AppIcons.back, "Back", onBack)
+                Text(title, style = MaterialTheme.typography.titleLarge)
+            }
+            HorizontalDivider(color = colors.border)
+        } else PinnedPageBar(title, list, onBack)
         LazyColumn(
-            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(20.dp),
+            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().weight(1f), state = list,
+            contentPadding = if (band == null) PaddingValues(20.dp) else PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = items,
-        )
+        ) {
+            if (band != null) pageBand(title, band, onBack)
+            items()
+        }
+    }
+}
+
+@Composable
+private fun SettingsTile(title: String, description: String, icon: Int, modifier: Modifier, onClick: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    InteractiveCard(onClick, modifier) {
+        IconTile(icon)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+        }
+        Icon(painterResource(AppIcons.next), null, Modifier.size(20.dp), tint = colors.muted)
+    }
+}
+
+@Composable
+private fun SettingsControlCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surface,
+        border = BorderStroke(1.dp, colors.border)) {
+        Column(Modifier.padding(16.dp)) { SettingsSection(title, separated = false, content = content) }
     }
 }
 
@@ -411,7 +446,6 @@ internal fun SettingsRow(
     onClick: () -> Unit,
     detail: String? = null,
     enabled: Boolean = true,
-    menu: Boolean = false,
 ) {
     val colors = LocalAhaarlyColors.current
     Row(
@@ -425,27 +459,6 @@ internal fun SettingsRow(
             Text(title, style = MaterialTheme.typography.labelLarge, color = if (enabled) colors.ink else colors.muted)
             detail?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
         }
-        Icon(painterResource(AppIcons.next), null,
-            Modifier.size(20.dp).rotate(if (menu) 90f else 0f), tint = colors.muted)
-    }
-}
-
-@Composable
-private fun Choice(
-    title: String, selected: String, items: List<Pair<String?, String>>, enabled: Boolean = true,
-    onSelect: (String?) -> Unit,
-) {
-    val colors = LocalAhaarlyColors.current
-    var expanded by remember { mutableStateOf(false) }
-    Column {
-        SettingsRow(title, detail = selected, enabled = enabled, menu = true, onClick = { expanded = true })
-        DropdownMenu(
-            expanded = expanded, onDismissRequest = { expanded = false }, containerColor = colors.surface,
-            shape = MaterialTheme.shapes.large, tonalElevation = 0.dp, shadowElevation = 0.dp, border = BorderStroke(1.dp, colors.border),
-        ) {
-            items.forEach { (id, label) ->
-                DropdownMenuItem(text = { Text(label) }, onClick = { expanded = false; onSelect(id) })
-            }
-        }
+        Icon(painterResource(AppIcons.next), null, Modifier.size(20.dp), tint = colors.muted)
     }
 }

@@ -458,7 +458,6 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun editDrink(original: DrinkEntry, edited: DrinkEntry) = runAction { container.drinks.updateProposalDrink(original, edited) }
     fun removeDrink(row: DrinkEntry) = runAction { container.drinks.removeProposalDrink(row) }
-    fun retryDrink(id: String) = runAction { container.drinks.retry(id) }
 
     fun approve(entries: List<FoodEntry>, drinkRows: List<DrinkEntry>, linked: List<DrinkEntry>) {
         val chat = _selected.value.id
@@ -498,10 +497,11 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         visibleDay?.let(::refreshOtherNutrition)
     }
 
-    fun retrySync(entries: List<FoodEntry>) = runAction(status = "Updating Health Connect…") {
-        entries.map { LocalDate.parse(it.date) }.distinct().forEach { date ->
-            container.sync.retry(date, ZoneId.systemDefault(), ::canRead)
-        }
+    fun retryTurnSync(foodIds: List<String>, drinkIds: List<String>) = runAction(status = "Updating Health Connect…") {
+        val zone = ZoneId.systemDefault()
+        foodIds.distinct().forEach { container.sync.retryEntry(it, zone, ::canRead) }
+        drinkIds.distinct().forEach { container.drinks.retry(it) }
+        visibleDay?.let(::refreshOtherNutrition)
     }
 
     fun retryLogEntry(id: String) = runAction(status = "Updating Health Connect…") {

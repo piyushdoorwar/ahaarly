@@ -79,12 +79,13 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun checkConnection() = connectionCheck.withLock {
         _connection.value = withContext(Dispatchers.IO) {
-            val available = read { gateway.availability() == Availability.AVAILABLE }
-            val granted = if (available == true) read {
+            val availability = read { gateway.availability() }
+            val granted = if (availability == Availability.AVAILABLE) read {
                 val permissions = gateway.grantedPermissions()
                 DashboardSource.entries.filter { gateway.dashboardPermission(it) in permissions }.toSet()
             } else null
-            DashboardConnection(available != false, granted)
+            DashboardConnection(availability == null || availability == Availability.AVAILABLE, granted,
+                needsUpdate = availability == Availability.NEEDS_UPDATE)
         }
     }
 

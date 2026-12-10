@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import com.piyushdoorwar.ahaarly.ui.components.PinnedPageBar
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
+import com.piyushdoorwar.ahaarly.ui.components.pageBand
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -83,6 +87,7 @@ fun MyFoodsScreen(
     var deleting by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var barcodeOpen by remember { mutableStateOf(false) }
+    var barcodeActions by rememberSaveable { mutableStateOf(false) }
     var recheck by remember { mutableStateOf<FoodReference?>(null) }
     var match by remember { mutableStateOf<BarcodeMatch?>(null) }
     var matchedSavedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -98,16 +103,21 @@ fun MyFoodsScreen(
         } else null,
     )
     else Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        SectionHeader("My Foods", onBack) {
-            HeaderIcon(AppIcons.packagedFood, "Barcode") { barcodeOpen = true }
+        val list = rememberLazyListState()
+        val actions: @Composable () -> Unit = {
+            HeaderIcon(AppIcons.packagedFood, "Barcode") {
+                if (canSeed) barcodeActions = true else barcodeOpen = true
+            }
             HeaderIcon(AppIcons.add, "Add food") { openChat(null, null, false) }
         }
-        LazyColumn(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth), contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PinnedPageBar("My Foods", list, onBack, actions = actions)
+        LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().weight(1f), state = list,
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            pageBand("My Foods", "Find and manage your saved foods", onBack, actions)
             item {
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 4.dp),
                     label = { Text("Search saved foods") }, singleLine = true)
-                if (canSeed) TextButton(onClick = openSeeding, enabled = pending == null) { Text("Add products") }
                 error?.let { Text(it, color = colors.warning) }
             }
             // MF-Q11: an unfinished food session from an earlier visit.
@@ -150,6 +160,16 @@ fun MyFoodsScreen(
                 }) { Text("Delete", color = colors.danger) } },
                 dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } })
             else -> Unit
+        }
+    }
+    if (barcodeActions) ActionSheet(onDismiss = { barcodeActions = false }, title = "Barcode") {
+        ActionSheetRow("Look up barcode", icon = AppIcons.packagedFood) {
+            barcodeActions = false
+            barcodeOpen = true
+        }
+        if (canSeed) ActionSheetRow("Add to catalog", enabled = pending == null, icon = AppIcons.add) {
+            barcodeActions = false
+            openSeeding()
         }
     }
     if (barcodeOpen) BarcodeLookup(

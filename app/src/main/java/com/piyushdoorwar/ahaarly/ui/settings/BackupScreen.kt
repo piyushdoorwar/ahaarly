@@ -1,16 +1,11 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.clickable
 import android.app.Activity
 import android.text.format.Formatter
 import androidx.activity.result.IntentSenderRequest
@@ -48,6 +43,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.data.drive.REVOKE_FAILED
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
@@ -162,19 +159,19 @@ fun BackupScreen(
         if (state.busy) item { ActivityProgress(Modifier.padding(8.dp)) }
         state.message?.let { message -> item { Text(message, color = if (state.failed) colors.warning else colors.muted) } }
     }
-    if (driveOptions) BackupSheet(onDismiss = { driveOptions = false }) {
-        SheetRow("Restore from Drive", "Replace this phone's data with a Drive backup", enabled = canRestore) {
+    if (driveOptions) ActionSheet(onDismiss = { driveOptions = false }) {
+        ActionSheetRow("Restore from Drive", "Replace this phone's data with a Drive backup", enabled = canRestore) {
             driveOptions = false
             vm.listDriveBackups(account)
         }
         if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted,
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp))
-        SheetRow("Delete backups from Drive", "Remove Ahaarly's copies from your Drive", danger = true) {
+        ActionSheetRow("Delete backups from Drive", "Remove Ahaarly's copies from your Drive", danger = true) {
             driveOptions = false
             deleteDrive = true
         }
     }
-    if (fileOptions) BackupSheet(onDismiss = { fileOptions = false }) {
+    if (fileOptions) ActionSheet(onDismiss = { fileOptions = false }) {
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Chats, saved foods, entries, and profile in one JSON file. Your API key stays on this device.",
                 color = colors.muted, style = MaterialTheme.typography.bodyMedium)
@@ -258,32 +255,3 @@ fun BackupRecoveryScreen(failed: Boolean, retry: () -> Unit) {
 private fun formatDriveTime(time: Instant): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .format(time.atZone(ZoneId.systemDefault()))
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun BackupSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val colors = LocalAhaarlyColors.current
-    ModalBottomSheet(
-        onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = colors.surface, contentColor = colors.ink,
-    ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
-    }
-}
-
-@Composable
-private fun SheetRow(title: String, detail: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
-    val colors = LocalAhaarlyColors.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.labelLarge,
-                color = when { !enabled -> colors.muted; danger -> colors.danger; else -> colors.ink })
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-        }
-    }
-}

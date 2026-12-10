@@ -42,6 +42,7 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import com.piyushdoorwar.ahaarly.core.chat.FinishedStep
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -150,6 +151,7 @@ class DayChatRepository(
         val extra = mutableListOf<JsonObjectMessage>()
         val hidden = mutableListOf<ChatMessage>()
         val equivalentOffers = linkedSetOf<ServingEquivalentOffer>()
+        val steps = mutableListOf<FinishedStep>()
         var used = 0
         var failures = 0
         var stopSent = false
@@ -182,8 +184,10 @@ class DayChatRepository(
                 val result = if (used == Lookups.MAX_PER_MESSAGE) Lookups.limitReached else {
                     telemetry?.recordFeature("lookup_tool_used", "day_chat", detail = name)
                     onStatus(lookups.status(name))
+                    var failed = false
                     lookups.run(name, lookup["input"] as? JsonObject ?: JsonObject(emptyMap()), library, settings,
-                        DayBoundary.dayOf(now.toInstant(), now.zone), now.zone)
+                        DayBoundary.dayOf(now.toInstant(), now.zone), now.zone, onFailure = { failed = true })
+                        .also { steps += FinishedStep(name, failed) }
                 }
                 used++
                 val said = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "text" }.mapNotNull { it.field("text") }
@@ -236,6 +240,8 @@ class DayChatRepository(
             if (entries.isNotEmpty()) dao.insertEntries(entries)
             if (drinks.isNotEmpty()) db.drinkDao().restore(drinks)
             if (action != null) dao.insertAction(action)
+            if (steps.isNotEmpty()) dao.insertAction(ChatActionRow("steps:$assistantId", assistantId, TURN_STEPS,
+                Json.encodeToString(steps), "shown"))
             equivalentOffers.forEach { dao.insertAction(it.action(assistantId)) }
             val title = entries.firstOrNull()?.name ?: drinks.firstOrNull()?.label ?: history.firstNotNullOfOrNull {
                 it.text?.trim()?.lineSequence()?.firstOrNull()?.take(56)?.takeIf(String::isNotBlank)

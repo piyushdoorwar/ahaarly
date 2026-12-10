@@ -7,6 +7,12 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import com.piyushdoorwar.ahaarly.ui.components.InteractiveCard
+import com.piyushdoorwar.ahaarly.data.db.TURN_STEPS
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,11 +83,10 @@ import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.choiceState
 import com.piyushdoorwar.ahaarly.data.db.isLogged
-import com.piyushdoorwar.ahaarly.data.db.DRINK_PENDING
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PROPOSED
-import com.piyushdoorwar.ahaarly.data.db.DRINK_SYNCED
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
+import com.piyushdoorwar.ahaarly.data.db.summary
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
@@ -119,6 +124,7 @@ fun DayScreen(
     openSettings: () -> Unit,
     openProfile: () -> Unit,
     requestNutritionPermission: () -> Unit,
+    calorieTarget: (LocalDate) -> Int?,
     openAiSetup: () -> Unit,
     openFoods: () -> Unit,
     openDashboard: () -> Unit,
@@ -180,6 +186,12 @@ fun DayScreen(
                 it.status == DRINK_PROPOSED || it.isLoggedDrink()
             } || content.actions.any { it.message_id == message.id }
     }
+    val receiptIds = remember(entries) { entries.filter { it.isLogged() || it.status == EDIT_APPLIED }
+        .map { it.editOriginal()?.id ?: it.id }.distinct() }
+    val editedIds = remember(entries) { entries.filter { it.status == EDIT_APPLIED }.mapNotNull { it.editOriginal()?.id }.distinct() }
+    val receiptDrinks by remember(receiptIds) { vm.editDrinks(receiptIds) }.collectAsStateWithLifecycle(emptyList())
+    val receiptTargets by remember(editedIds) { vm.editTargets(editedIds) }.collectAsStateWithLifecycle(emptyList())
+    val receiptFoods = remember(receiptTargets) { receiptTargets.associateBy(FoodEntry::id) }
     val byMessage = remember(entries) { entries.groupBy(FoodEntry::proposal_message_id) }
     val originals = remember(entries) { entries.filter { it.status == "proposed" }.mapNotNull { row ->
         row.editOriginal()?.let { row.id to it }
@@ -238,7 +250,7 @@ fun DayScreen(
     val reviewResolved = thread.firstOrNull { it.id == reviewing }?.let(::resolution) != null
 
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
-        ModalDrawerSheet(drawerState = drawer) {
+        ModalDrawerSheet(drawerState = drawer, windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)) {
             ChatMenu(vm, close = { scope.launch { drawer.close() } }, openDashboard = openDashboard,
                 profileName = profileName, profilePhoto = profilePhoto, openProfile = openProfile, openSettings = openSettings)
         }
@@ -256,10 +268,7 @@ fun DayScreen(
                 onOpenPermission = { openIntent(updates.permissionSettingsIntent()) },
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp),
             )
-            if (logged.isNotEmpty()) DayTotals(
-                logged,
-                Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 9.dp),
-            )
+            chat.daily?.let { DayTotals(logged, calorieTarget(it), Modifier.widthIn(max = ScreenContentWidth)) }
             val list = key(chat.id) { rememberLazyListState() }
             val showStatus = action.sending || action.status != null || action.error != null
             val latestMessage = messages.lastOrNull()
@@ -300,14 +309,21 @@ fun DayScreen(
                 modifier = Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(),
                 state = list,
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 if (messages.isEmpty()) item {
                     val empty = if (!showStatus) Modifier.fillParentMaxHeight() else Modifier
-                    ConversationPrompt(needsApiKey && !action.needsKey, openAiSetup, empty, freshDaily = chat.daily == today,
+                    ConversationPrompt(needsApiKey && !action.needsKey, openAiSetup, empty,
                         showDriveRestore = showDriveRestore && chat.daily == today,
                         onDriveRestore = onDriveRestore,
-                        onDismissDriveRestore = onDismissDriveRestore)
+                        onDismissDriveRestore = onDismissDriveRestore,
+                        starters = if (chat.daily != null && draft.text.isBlank() && draft.photos.isEmpty() && !needsApiKey)
+                            listOf("250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal") else emptyList(),
+                        onStarter = {
+                            vm.type(it)
+                            composerFocus.requestFocus()
+                            keyboard?.show()
+                        })
                 }
                 itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
                     val proposal = byMessage[message.id].orEmpty().filter { it.status == "proposed" }
@@ -316,7 +332,12 @@ fun DayScreen(
                     val proposedDrinks = drinksByMessage[message.id].orEmpty().filter { it.status == DRINK_PROPOSED }
                     val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
                     val messageActions = content.actions.filter { it.message_id == message.id }
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val receipts = messageActions.filter {
+                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS) &&
+                            !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
+                    }
+                    val outcomes = loggedOutcomes(saved, edits, savedDrinks, receiptDrinks)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val date = DayBoundary.dayOf(Instant.ofEpochMilli(message.created_at), ZoneId.systemDefault())
                         val prior = messages.getOrNull(index - 1)?.let {
                             DayBoundary.dayOf(Instant.ofEpochMilli(it.created_at), ZoneId.systemDefault())
@@ -324,71 +345,61 @@ fun DayScreen(
                         if (date != prior) Text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
                             color = colors.muted, style = MaterialTheme.typography.labelMedium)
                         val asked = choices[message.id]
+                        if (message.role == "assistant") FinishedSteps(messageActions)
                         if (asked != null) {
                             val later = messages.asSequence().drop(index + 1).filter { it.role == "user" }
                                 .mapNotNull(ChatMessage::choiceBlocks)
                             ChoiceMessage(message.created_at, message.text, asked, choiceState(later, asked.toolId),
                                 enabled = !action.busy, onOther = { composerFocus.requestFocus(); keyboard?.show() },
-                                onSend = vm::answerChoice)
+                                onSend = vm::answerChoice, showTime = false)
                         } else if (message.text != null || message.image_paths != null) {
-                            MessageBubble(message, retentionDays, vm.photos::file)
-                        } else if ((proposal.isNotEmpty() && proposal.none { it.edit_snapshot != null }) || saved.isNotEmpty()) {
-                            val summary = (proposal + saved).joinToString("\n") { row ->
-                                "${row.name} · ${displayAmount(row.quantity, row.unit)} ${row.unit} · ${displayAmount(row.kcal, "kcal")} kcal" +
-                                    " · ${displayAmount(row.protein_g, "g")} g protein · ${displayAmount(row.carbs_g, "g")} g carbs · " +
-                                    "${displayAmount(row.fat_g, "g")} g fat"
-                            }
-                            MessageWithActions(message.created_at, summary) {}
-                        } else if (messageActions.isNotEmpty()) {
-                            MessageMeta(message.created_at)
+                            MessageBubble(message, retentionDays, vm.photos::file, showTime = false)
                         }
                         if (message.awaiting_reply && action.turnId != message.id) {
                             FailedReply(message.reply_failure, !action.busy, openAiSetup,
                                 onRetry = { vm.retryReply(message.id) }, onDiscard = { vm.discardReply(message.id) },
                                 detail = failureDetails[message.id])
                         }
-                        if (proposal.isNotEmpty() || proposedDrinks.isNotEmpty()) ProposalCard(
-                            rows = proposal, enabled = !action.busy && resolution(message) == null &&
-                                (proposal.none { it.edit_snapshot != null } || targets != null && linked != null),
-                            onEdit = { editing = it.id },
-                            onReview = { reviewing = message.id },
-                            onDiscard = { vm.discard(message.id) },
-                            drinks = proposedDrinks, onEditDrink = { editingDrink = it },
-                            resolution = resolution(message),
-                            onSaveFood = { openFoodFromEntry(it.id, null) },
-                        )
-                        if (edits.isNotEmpty()) UpdatedProposal(edits)
-                        if (saved.isNotEmpty()) SavedProposal(
-                            saved, enabled = !action.busy, retry = { vm.retrySync(saved) },
-                            requestNutritionPermission = requestNutritionPermission,
-                        )
-                        savedDrinks.forEach { drink ->
-                            Text("Logged ${drink.label} · ${displayAmount(drink.volumeMl, "mL")} mL",
-                                style = MaterialTheme.typography.labelLarge)
-                            if (drink.status == DRINK_SYNCED) ActivityStatusLine("Synced to Health Connect", ActivityStatus.DONE)
-                            if (drink.status == DRINK_PENDING) {
-                                val error = drink.syncError
-                                ActivityStatusLine(error ?: "Waiting to sync",
-                                    if (error == null) ActivityStatus.WAITING else ActivityStatus.FAILED)
-                                if (hydrationSync) TextButton(enabled = !action.busy, onClick = { vm.retryDrink(drink.id) }) {
-                                    Text("Retry sync")
+                        val proposalSummary = proposal.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.summary() }
+                        if (proposal.isNotEmpty() || proposedDrinks.isNotEmpty()) {
+                            MessageWithActions(message.created_at, proposalSummary, showTime = false) {
+                                ProposalCard(
+                                    rows = proposal, enabled = !action.busy && resolution(message) == null &&
+                                        (proposal.none { it.edit_snapshot != null } || targets != null && linked != null),
+                                    onEdit = { editing = it.id },
+                                    onReview = { reviewing = message.id },
+                                    onDiscard = { vm.discard(message.id) },
+                                    drinks = proposedDrinks, onEditDrink = { editingDrink = it },
+                                    resolution = resolution(message),
+                                    onSaveFood = { openFoodFromEntry(it.id, null) },
+                                )
+                            }
+                        }
+                        val summary = (saved + edits).takeIf { message.text == null && it.isNotEmpty() }
+                            ?.joinToString("\n") { it.summary() }
+                        val renderedReceipts: @Composable () -> Unit = {
+                            TurnOutcomes(outcomes, receiptFoods, receipts.size, action.busy, vm::retryTurnSync,
+                                requestNutritionPermission) { receiptIndex ->
+                                val row = receipts[receiptIndex]
+                                key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry) { details ->
+                                        // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
+                                        when (details.screen) {
+                                            "dashboard", "drinks" -> openDashboard()
+                                            "food_log" -> details.date?.let(openFoodLogFor) ?: openFoodLog()
+                                            "my_foods" -> openFoods()
+                                            "barcode_scanner" -> barcodeOpen = true
+                                            "settings" -> openSettings()
+                                            "profile" -> openProfile()
+                                        }
+                                    }
                                 }
                             }
                         }
+                        if (summary == null) renderedReceipts()
+                        else MessageWithActions(message.created_at, summary, showTime = false) { renderedReceipts() }
                         if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
-                        messageActions.filter { it.type != ADD_SERVING_EQUIVALENT }.forEach { row ->
-                            ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry) { details ->
-                                // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
-                                when (details.screen) {
-                                    "dashboard", "drinks" -> openDashboard()
-                                    "food_log" -> details.date?.let(openFoodLogFor) ?: openFoodLog()
-                                    "my_foods" -> openFoods()
-                                    "barcode_scanner" -> barcodeOpen = true
-                                    "settings" -> openSettings()
-                                    "profile" -> openProfile()
-                                }
-                            }
-                        }
+                        Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
+                            else Alignment.CenterStart) { MessageMeta(message.created_at) }
                     }
                 }
                 if (showStatus) item {
@@ -402,6 +413,14 @@ fun DayScreen(
                 onLabelPhotoRequested = { labelPhoto = false },
                 focusRequester = composerFocus,
             )
+            if (messages.isEmpty()) Row(
+                Modifier.widthIn(max = ScreenContentWidth).padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(AppIcons.info), null, Modifier.size(12.dp), tint = colors.muted)
+                Text("Estimates can be wrong. Check them before you save.", color = colors.muted,
+                    style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
     if (barcodeOpen) BarcodeLookup(
@@ -568,10 +587,12 @@ private fun pickerDay(utc: Long): LocalDate = Instant.ofEpochMilli(utc).atOffset
 
 @Composable
 private fun ConversationPrompt(
-    needsApiKey: Boolean, openAiSetup: () -> Unit, modifier: Modifier = Modifier, freshDaily: Boolean = false,
+    needsApiKey: Boolean, openAiSetup: () -> Unit, modifier: Modifier = Modifier,
     showDriveRestore: Boolean,
     onDriveRestore: () -> Unit,
     onDismissDriveRestore: () -> Unit,
+    starters: List<String>,
+    onStarter: (String) -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -582,7 +603,15 @@ private fun ConversationPrompt(
         ) {
             AppMark(size = 60.dp, filled = false)
             Text("What did you eat?", textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
-            Text(if (freshDaily) "New day, new chat. Tell me what you ate." else "Describe a meal or add a photo.", textAlign = TextAlign.Center, color = colors.muted)
+            Text("Tell me what you ate, or send a photo.", textAlign = TextAlign.Center, color = colors.muted,
+                style = MaterialTheme.typography.bodyMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                starters.forEach { starter ->
+                    InteractiveCard(onClick = { onStarter(starter) }) {
+                        Text(starter, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
             if (needsApiKey) {
                 TextButton(onClick = openAiSetup) { Text("Set up API key") }
             }
@@ -595,14 +624,14 @@ private fun ConversationPrompt(
 }
 
 @Composable
-internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (String) -> File) {
+internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (String) -> File, showTime: Boolean = true) {
     val colors = LocalAhaarlyColors.current
     val photos = message.imagePaths().map(photoFile)
     val available = photos.filter(File::isFile)
     var viewing by remember(message.id) { mutableStateOf<Int?>(null) }
     viewing?.let { PhotoViewer(available, it) { viewing = null } }
     if (message.role == "user") {
-        MessageWithActions(message.created_at, message.text, Modifier.fillMaxWidth(), Alignment.End) {
+        MessageWithActions(message.created_at, message.text, Modifier.fillMaxWidth(), Alignment.End, showTime = showTime) {
             Box(Modifier.fillMaxWidth(0.85f), contentAlignment = Alignment.CenterEnd) {
                 Surface(shape = MaterialTheme.shapes.large, color = colors.primaryTint, contentColor = colors.ink) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -623,7 +652,7 @@ internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: 
             }
         }
     } else {
-        MessageWithActions(message.created_at, message.text?.let(::readableMarkdown)) {
+        MessageWithActions(message.created_at, message.text?.let(::readableMarkdown), showTime = showTime) {
             message.text?.let {
                 ChatMarkdown(it, Modifier.padding(end = 12.dp))
             }

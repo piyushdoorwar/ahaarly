@@ -32,6 +32,10 @@ before implementing changes in Compose.
 | `warning` | `#805000` | `#E3A443` | "Check this" (low confidence), sync failed |
 | `scrim` | `#000000` | `#000000` | Full-screen photo viewer backdrop |
 | `onScrim` | `#FFFFFF` | `#FFFFFF` | Icons on the photo viewer backdrop |
+| `bandStart` | `#084928` | `#084928` | Page band gradient start |
+| `bandEnd` | `#06371E` | `#06371E` | Page band gradient end |
+| `onBand` | `#FFFFFF` | `#FFFFFF` | Page band text and actions |
+| `bandHighlight` | `#3CC27A` | `#3CC27A` | Page band title accent and rings |
 | `series1` | `#2A78D6` | `#3987E5` | Chart category 1 (protein, input tokens) |
 | `series2` | `#EB6834` | `#D95926` | Chart category 2 (carbohydrate, output tokens) |
 | `series3` | `#1BAF7A` | `#199E70` | Chart category 3 (fat, cache write) |
@@ -80,6 +84,9 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - **Text button**: `primary` text, no container.
 - **Card**: `surface`, 1dp `border`, 16dp radius, no shadow.
 - **Text field**: outlined, 1dp `borderStrong`, `accent` when focused, 12dp radius.
+- **Form dropdown**: the whole field opens the choices. A 20dp down chevron is centered
+  vertically with a 12dp trailing inset. Keep the selected text clear of the chevron
+  and the field at least 48dp high. An optional choice can be cleared with **Optional**.
 - **Composer**: a single rounded panel with a border and one row of controls: a plus on
   the left, a multiline field without an inner outline, then the mic and a filled up-arrow
   Send on the right. Photo previews sit above the row. Send appears only when there is
@@ -111,8 +118,26 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - **Top bar**: three-dot chat menu on the left, Ahaarly wordmark centred, My Foods icon on
   the right (PR-01). Date text and day navigation arrows sit directly on the background in the row
   below. A quiet divider separates the header from the conversation.
-- **Day totals and saved entries**: compact text rows on the conversation background, with
-  the nutrient values and sync state clearly visible.
+- **Day totals**: four aligned figures above a 4dp macro energy bar. Protein, carbs and
+  fat use the chart series colours on their dots and bar segments. Figures use ink.
+- **Turn outcomes**: one outlined card with icon-led rows and a shared Health Connect
+  status where applicable. A linked drink appears under its food.
+- **Page band**: Dashboard, Food log, My Foods and Settings open with an inset, 20dp
+  rounded green gradient. One row holds Back, the two-tone title with its description
+  below, and the actions. Icons keep 48dp targets. Actions repeat in a plain pinned bar
+  after the band scrolls away. Insets, shapes and contrast follow spec 30.
+- **Page band icon buttons** keep their `onBand` glyph. Hover and press tint the band
+  beneath the glyph, and keyboard focus uses an `onBand` outline. Tooltips are placed
+  outside the clipped band.
+- **Chat menu**: align the brand, navigation, search, New chat, and conversation labels
+  on the same start edge. New chat uses the outlined secondary button. The selected
+  conversation fills the full row, including the space for its options.
+- **Icon tile**: 40dp square, 12dp corners, primaryTint fill and a 20dp accent glyph.
+  Table headers use a 32dp tile and an 18dp glyph.
+- **Table cards**: a compact title and count, tinted uppercase column labels and tabular
+  figures. Food log meal entries use spacing and dividers between meal groups.
+- **Badge**: full-radius label with a tinted fill, 2dp vertical and 8dp horizontal padding.
+- **Meter**: 6dp rounded border-colour track, with a labelled value nearby.
 - **My Foods row** uses a compact outlined card. The food name uses `titleMedium`, with
   the brand and product size in muted `labelMedium` below. At the trailing edge,
   `labelLarge` calories sit above the muted `labelMedium` reference serving. Rows are
@@ -121,7 +146,8 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   initials in semibold. Use 84dp with 27sp initials in Profile and 40dp with 16sp
   initials in the drawer. Center the person icon when there are no initials or photo.
 - **Empty conversation**: a centered bowl mark, meal prompt, and an API key shortcut when
-  setup is needed, then up to three starters in the Chip style (EC-01).
+  setup is needed, then up to three outlined starter cards. An estimate note sits beneath
+  the composer until the first message.
 - **Follow-up buttons**: Chip style, at most three, under the card they belong to (FU-01).
 - **Settings**: AI setup and Health Connect each have a row that opens a dedicated page.
   Health Connect groups nutrition permissions, Dashboard reads, drink sync, and Claude access.

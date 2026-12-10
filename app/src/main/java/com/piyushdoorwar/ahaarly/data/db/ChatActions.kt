@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.data.db
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
 import com.piyushdoorwar.ahaarly.core.chat.EntryTarget
 import com.piyushdoorwar.ahaarly.core.chat.RequestedAction
+import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
@@ -87,7 +88,11 @@ class ChatActions(private val dao: DayDao) {
             text = if (request.type == "copy_entry") chosen.singleOrNull()?.copyText() else null,
             targets = chosen.map {
                 val time = Instant.ofEpochMilli(it.eaten_at).atOffset(ZoneOffset.ofTotalSeconds(it.eaten_at_offset)).format(clock)
-                EntryTarget(it.id, "${it.foodItem().recordName} · ${it.date} $time · ${it.meal_type}")
+                val item = it.foodItem()
+                EntryTarget(it.id, "${item.recordName} · ${it.date} $time · ${it.meal_type}",
+                    item = if (request.type == "delete_entry") "${item.recordName} · ${Numbers.withUnit(it.quantity, it.unit)}"
+                        else item.recordName,
+                    meal = item.mealType.label, energy = Numbers.withUnit(it.kcal, "kcal"))
             },
             explicitCopy = explicitCopy)
     }
@@ -108,6 +113,7 @@ class ChatActions(private val dao: DayDao) {
     }
 }
 
+internal const val TURN_STEPS = "turn_steps"
 internal const val ADD_SERVING_EQUIVALENT = "add_serving_equivalent"
 
 internal data class ServingEquivalentOffer(val foodId: String, val measure: ServingMeasure) {

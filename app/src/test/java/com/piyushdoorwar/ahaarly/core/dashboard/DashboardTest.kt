@@ -28,6 +28,16 @@ class DashboardTest {
         assertEquals("Reconnect", dashboardSourceStatus(steps, setOf(steps), connected.copy(granted = emptySet())).connectionAction)
     }
 
+    @Test fun `DH-17 source state maps to a single header action`() {
+        assertEquals(SourceHeaderAction.CONNECT, SourceStatus.DISABLED.headerAction)
+        assertEquals(SourceHeaderAction.CONNECT, SourceStatus.REVOKED.headerAction)
+        assertEquals(SourceHeaderAction.RETRY, SourceStatus.FAILED.headerAction)
+        assertEquals(SourceHeaderAction.UNAVAILABLE, SourceStatus.UNAVAILABLE.headerAction)
+        listOf(null, SourceStatus.UNCHECKED, SourceStatus.LOADING, SourceStatus.READY).forEach {
+            assertNull(it.headerAction)
+        }
+    }
+
     @Test fun `DH-04 uses seven dates and excludes today and gaps from weekly denominators`() {
         val dates = dashboardDates(today)
         assertEquals((1..7).toList(), dates.map { it.dayOfMonth })

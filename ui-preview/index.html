@@ -37,6 +37,7 @@
             <option value="update-required">Update required</option>
             <option value="backup-overdue">Drive backup overdue</option>
             <option value="health-checking">Health Connect checking</option>
+            <option value="health-unavailable">Health Connect unavailable</option>
           </select>
         </label>
         <button type="button" id="preview-reset">Reset demo</button>
@@ -44,6 +45,7 @@
     </header>
     <div class="preview-device">
       <div id="app"></div>
+      <div id="icon-tooltip" aria-hidden="true" hidden></div>
       <div id="toast" role="status" aria-live="polite" hidden></div>
     </div>
   </div>

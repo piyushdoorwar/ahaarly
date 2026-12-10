@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.core.format
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -12,7 +13,9 @@ class NumbersTest {
 
     @Test
     fun `ND-02 rounds per unit and drops a trailing zero`() {
-        assertEquals("1123", Numbers.text(1122.96, "kcal"))
+        assertEquals("1,123", Numbers.text(1122.96, "kcal", Locale.US))
+        assertEquals("1,450", Numbers.text(1450.4, "mL", Locale.US))
+        assertEquals("1.250,5", Numbers.text(1250.5, "g", Locale.GERMANY))
         assertEquals("27", Numbers.text(27.02, "g"))
         assertEquals("12.5", Numbers.text(12.46, "mg"))
         assertEquals("300", Numbers.text(299.6, "mL"))

@@ -16,14 +16,15 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
   replace the open card.
 - Send `I drank 350 mL water`, then open Dashboard and view Drinks.
 - Select **Health Connect checking**, then open Dashboard. Check that local totals appear
-  immediately and the Connect controls settle in place for disconnected sources.
+  immediately and the header icons settle without moving the other actions. Switch to
+  **Health Connect unavailable** to try the unavailable icon and its explanation.
 - Send `I drank a coke` to get a choice card, pick a size and select **Send**.
 - Send `Open the dashboard` or `Scan a barcode` to open that screen from chat.
-- In My Foods, use **Barcode** and **Scan unknown barcode**. Choose **Photograph the
+- In My Foods, open **Barcode → Look up barcode**, then **Scan unknown barcode**. Choose **Photograph the
   label**, capture the sample photo, and send it with the demo key. Review and save
   the product to see the catalog sharing prompt. Choose **Save to My Foods only** to
   keep the product local.
-- The demo account is a catalog seeder. Select **Add products**, scan the sample
+- The demo account is a catalog seeder. Open **Barcode → Add to catalog**, scan the sample
   barcode to see the already-listed result, then choose **Scan next** and scan the
   unknown barcode. Submit the reviewed sample label to return to the scanner.
 - Switch **Connections** to **Offline** to try failed sign-in, chat, catalog, Drive, update, and sync flows. Switch back to **Working** to retry.
@@ -32,7 +33,7 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
 - Select **Claude follow-up fails**, send a chat message, then open **Settings > Usage**. The completed request appears in the call count. Switch to **Working** to retry the message from its inline error.
 - Select **Claude key rejected** to see **Open Settings** beside **Retry** and **Discard**. Select **Update required** to review the prompt in sign-in, Profile, and online barcode lookup.
 - Log and review a bowl of dal to see a repeat meal offered for **Save to My Foods**.
-- Open **Food log > Log manually** to enter a food and review it before saving.
+- Open **Food log > Add food > Log manually** to enter a food and review it before saving.
 - Open **Lunch and water** from the chat menu, then tap **Food log** in the header.
   Open a lunch entry's menu and choose **Open in chat** to jump to its proposal.
 - Choose **Save to My Foods** from a Food log row. Review the AI draft and its portion

@@ -206,6 +206,7 @@ class MainActivity : ComponentActivity() {
                             openDashboard = { nav.navigate("dashboard") },
                             openFoodLogFor = { date -> nav.navigate("food_log/$date") },
                             openIntent = ::startActivity,
+                            calorieTarget = { date -> preferences?.dashboard?.targetsOn(date)?.calories },
                             retentionDays = preferences?.photoDays ?: 30,
                             needsApiKey = !key.busy && key.ending == null,
                             profileName = preferences?.profileName.orEmpty(),

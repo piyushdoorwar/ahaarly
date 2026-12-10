@@ -18,11 +18,11 @@ import kotlinx.serialization.json.JsonObject
 class ChatLookups(private val dao: DayDao, private val health: HealthConnectGateway) {
 
     suspend fun run(
-        name: String, input: JsonObject, library: List<FoodReference>, settings: Settings, today: LocalDate, zone: ZoneId,
+        name: String, input: JsonObject, library: List<FoodReference>, settings: Settings, today: LocalDate, zone: ZoneId, onFailure: () -> Unit = {},
     ): String = Lookups.trim(when (name) {
         Lookups.SEARCH_MY_FOODS -> searchFoods(library, Lookups.text(input, "query"))
         Lookups.FOOD_LOG -> foodLog(input, today)
-        Lookups.HEALTH_DATA -> healthData(input, settings, today, zone)
+        Lookups.HEALTH_DATA -> healthData(input, settings, today, zone, onFailure)
         else -> "Unknown lookup."
     })
 
@@ -61,7 +61,9 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
         }.joinToString("\n")
     }
 
-    private suspend fun healthData(input: JsonObject, settings: Settings, today: LocalDate, zone: ZoneId): String {
+    private suspend fun healthData(
+        input: JsonObject, settings: Settings, today: LocalDate, zone: ZoneId, onFailure: () -> Unit,
+    ): String {
         val from = Lookups.text(input, "from")
         val to = Lookups.text(input, "to")
         if (from == null || to == null) return "Give both from and to as dates no later than $today."
@@ -78,6 +80,7 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            onFailure()
             emptySet()
         }
         val limit = health.historyLimit(settings.olderHistory, granted, today)
@@ -97,6 +100,7 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
+                    onFailure()
                     "$label: could not be read"
                 }
             }

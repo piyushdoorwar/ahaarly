@@ -13,7 +13,19 @@ internal enum class SourceStatus(val connectionAction: String? = null) {
     UNCHECKED, DISABLED("Connect"), UNAVAILABLE, REVOKED("Reconnect"), LOADING, READY, FAILED,
 }
 
-internal data class DashboardConnection(val available: Boolean, val granted: Set<DashboardSource>?)
+internal enum class SourceHeaderAction { CONNECT, RETRY, UNAVAILABLE }
+
+internal val SourceStatus?.headerAction: SourceHeaderAction?
+    get() = when (this) {
+        SourceStatus.DISABLED, SourceStatus.REVOKED -> SourceHeaderAction.CONNECT
+        SourceStatus.FAILED -> SourceHeaderAction.RETRY
+        SourceStatus.UNAVAILABLE -> SourceHeaderAction.UNAVAILABLE
+        else -> null
+    }
+
+internal data class DashboardConnection(
+    val available: Boolean, val granted: Set<DashboardSource>?, val needsUpdate: Boolean = false,
+)
 
 internal fun dashboardSourceStatus(
     source: DashboardSource, enabled: Set<DashboardSource>?, connection: DashboardConnection?,

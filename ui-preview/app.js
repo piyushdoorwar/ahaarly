@@ -4,6 +4,7 @@ const V = Ahaarly;
 // Kept from the folder's old name so demo data saved in the browser survives the rename.
 const storageKey = "ahaarly-figma-preview-v1";
 const app = document.querySelector("#app");
+const iconTooltip = document.querySelector("#icon-tooltip");
 const toastNode = document.querySelector("#toast");
 const profileKeys = new Set(Object.keys(V.seed().profile));
 const { samplePhoto, scaleFood, canonicalBarcode, value, amount, isPositive, validDrink, loggedTime, validDate, responseTo } = V;
@@ -36,6 +37,7 @@ let toastTimer;
 let lastFocus;
 let suppressChatClick = false;
 let healthTimer;
+let tooltipTrigger;
 
 function checkDashboardHealth() {
   clearTimeout(healthTimer);
@@ -53,6 +55,45 @@ function el(tag, classes = "", text) {
   return node;
 }
 function add(parent, children) { for (const child of children.flat(Infinity)) if (child) parent.append(child); return parent; }
+function hideIconTooltip() {
+  tooltipTrigger = null;
+  iconTooltip.hidden = true;
+}
+function showIconTooltip(button, text) {
+  if (button.disabled || !button.isConnected) return;
+  const frame = app.getBoundingClientRect();
+  const anchor = button.getBoundingClientRect();
+  const container = button.closest(".page-band")?.getBoundingClientRect() || anchor;
+  const left = Math.max(frame.left, 0) + 6;
+  const right = Math.min(frame.right, window.innerWidth) - 6;
+  const top = Math.max(frame.top, 0) + 6;
+  const bottom = Math.min(frame.bottom, window.innerHeight) - 6;
+  if (right <= left || bottom <= top || anchor.bottom <= top || anchor.top >= bottom) return;
+  tooltipTrigger = button;
+  iconTooltip.textContent = text;
+  iconTooltip.style.maxWidth = (right - left) + "px";
+  iconTooltip.hidden = false;
+  const { width, height } = iconTooltip.getBoundingClientRect();
+  const centered = anchor.left + (anchor.width - width) / 2;
+  const below = container.bottom + 6;
+  const preferredY = below + height <= bottom ? below : container.top - height - 6;
+  iconTooltip.style.left = (Math.max(left, Math.min(centered, right - width)) - frame.left) + "px";
+  iconTooltip.style.top = (Math.max(top, Math.min(preferredY, bottom - height)) - frame.top) + "px";
+}
+function bindIconTooltip(button, label) {
+  button.addEventListener("pointerenter", event => {
+    if (event.pointerType !== "touch") showIconTooltip(button, label);
+  });
+  button.addEventListener("pointerleave", () => {
+    if (tooltipTrigger === button && !button.matches(":focus-visible")) hideIconTooltip();
+  });
+  button.addEventListener("focus", () => {
+    if (button.matches(":focus-visible")) showIconTooltip(button, label);
+  });
+  button.addEventListener("blur", () => {
+    if (tooltipTrigger === button && !button.matches(":hover")) hideIconTooltip();
+  });
+}
 function labelIcon(name) {
   const svg = "http://www.w3.org/2000/svg";
   const icon = document.createElementNS(svg, "svg");
@@ -105,6 +146,10 @@ function fieldControl(d) {
   if (d.input !== "file") input.value = d.value ?? "";
   if (d.readOnly) input.readOnly = true;
   else if (d.input === "file") input.addEventListener("change", () => { if (input.files.length) readFiles(d.key, Array.from(input.files)); });
+  else if (d.setting) input.addEventListener("change", () => {
+    state.settings[d.key] = input.value;
+    persist();
+  });
   else input.addEventListener("input", () => {
     if (ui.modal) ui.modal.draft[d.key] = input.value;
     else if (d.key === "query") ui.query = input.value;
@@ -113,7 +158,13 @@ function fieldControl(d) {
     if (ui.modal?.id === "editItem" && d.key === "amount") refreshScaledNutrients();
     if (ui.modal?.id === "foodEditor") refreshFoodChanges();
   });
-  label.append(input);
+  if (d.input === "select") {
+    const chevron = labelIcon("next");
+    chevron.classList.add("select-field-chevron");
+    label.append(add(el("span", "select-field-control"), [input, chevron]));
+  } else {
+    label.append(input);
+  }
   if (d.outlined) label.append(caption);
   return d.trailing ? add(el("div", "field-with-action"), [label, block(d.trailing)]) : label;
 }
@@ -166,7 +217,7 @@ function chatHistoryItem(d) {
   });
   const more = act("icon-button chat-more", "Options for " + d.label, () => chatOptions(more, d.id), [labelIcon("more")]);
   more.setAttribute("aria-haspopup", "dialog");
-  const row = add(el("div", "chat-history-item"), [button, more]);
+  const row = add(el("div", "chat-history-item" + (d.selected ? " is-current" : "")), [button, more]);
   row.dataset.chatId = d.id;
   return row;
 }
@@ -181,6 +232,19 @@ function block(d) {
         status.setAttribute("role", "status");
       }
       return status;
+    }
+    case "tableHeading": return add(el("div", "row table-heading"), [
+      add(el("span", "icon-tile"), [labelIcon(d.name)]),
+      el("strong", "titleSmall", d.label), el("span", "label muted", d.count === 1 ? "1 item" : d.count + " items")
+    ]);
+    case "finishedSteps": {
+      const counts = new Map();
+      for (const label of d.steps) counts.set(label, (counts.get(label) || 0) + 1);
+      const summary = [...counts].map(([label, count]) => label + (count > 1 ? " ×" + count : "")).join(", ");
+      return add(el("details", "finished-steps"), [
+        add(el("summary", "label muted"), [labelIcon("status-done"), el("span", "", summary)]),
+        d.steps.map(label => add(el("p", "status t label muted"), [labelIcon("status-done"), label]))
+      ]);
     }
     case "chatMessage": {
       const message = add(el("div", "chat-message"), children());
@@ -217,13 +281,6 @@ function block(d) {
     }
     case "inlineIcon": return labelIcon(d.name);
     case "dashboardAmount": return add(el("div", "dashboard-amount"), [d.value, el("small", "", d.unit)]);
-    case "dashboardSource": {
-      const spacer = add(el("div", "dashboard-source-spacer"), [
-        el("p", "t label", d.sample), el("span", "button secondary", "Reconnect " + d.kind)
-      ]);
-      spacer.setAttribute("aria-hidden", "true");
-      return add(el("div", "dashboard-source"), [spacer, add(el("div", "col"), children())]);
-    }
     case "structured": return add(el("div", d.className), children());
     case "logPortionComparison": {
       const comparison = add(el("div", "col"), children());
@@ -253,9 +310,36 @@ function block(d) {
       return chip;
     }
     case "icon": {
-      const button = act("icon-button", d.label, d.action, [labelIcon(d.name)]);
-      if (d.tooltip) button.dataset.tooltip = d.label;
+      const button = act("icon-button " + (d.tone || ""), d.label, d.action, [labelIcon(d.name)]);
+      if (d.tooltip) bindIconTooltip(button, d.label);
       return button;
+    }
+    case "drawerBrand": return add(el("div", "drawer-brand"), [
+      block({ type: "mark", filled: true }), el("h2", "", "Ahaarly")
+    ]);
+    case "drawerAction": return act("drawer-action" + (d.outlined ? " outlined" : ""), d.label, d.action, [
+      labelIcon(d.name), el("span", "", d.label)
+    ]);
+    case "chatSearch": {
+      const input = el("input");
+      input.type = "search";
+      input.name = "query";
+      input.value = d.value;
+      input.placeholder = "Search chats";
+      input.setAttribute("aria-label", "Search chats");
+      const clear = act("icon-button", "Clear search", () => {
+        input.value = "";
+        input.focus();
+        updateQuery();
+      }, [labelIcon("close")]);
+      clear.hidden = !input.value;
+      function updateQuery() {
+        ui.modal.draft.query = input.value;
+        clear.hidden = !input.value;
+        refreshFilter("query");
+      }
+      input.addEventListener("input", updateQuery);
+      return add(el("div", "chat-search"), [add(el("label"), [labelIcon("search"), input]), clear]);
     }
     case "history": return chatHistoryItem(d);
     case "profileLink": return act("link-row", "Open Profile", d.action, [block({ type: "avatar", name: d.name, photo: d.photo }), d.label]);
@@ -271,16 +355,6 @@ function block(d) {
       return button;
     }
     case "field": return fieldControl(d);
-    case "settingSelect": {
-      const input = el("select");
-      input.setAttribute("aria-label", d.label);
-      for (const value of d.options) input.append(new Option(value, value));
-      input.value = d.value;
-      input.addEventListener("change", () => dispatch(["choice", d.key, input.value]));
-      return add(el("label", "link-row setting-select"), [
-        add(el("span", "copy"), [el("strong", "", d.label), el("small", "", d.value)]), labelIcon("next"), input
-      ]);
-    }
     case "filter": { const list = add(el("div", "col"), children()); list.dataset.filter = d.key; return list; }
     case "mark": return add(el("span", "mark" + (d.filled ? " mark-filled" : "")), [labelIcon("bowl")]);
     case "avatar": {
@@ -341,15 +415,18 @@ function block(d) {
       add(el("p", "t label muted row nowrap"), [labelIcon(V.mealIcon(d.food.meal)), el("span", "", V.portion(d.food) + " · " + d.food.meal)]),
       el("p", "t label muted", V.macros(d.food)),
       d.was && el("p", "t label muted", "Edit · Was: " + d.was),
-      d.food.low && el("span", "label warning", "Check this")
+      d.food.low && el("span", "label warning badge", "Check this")
     ]);
     case "metrics": return add(el("div", "metrics"), d.items.map(([label, value]) => add(el("div", "metric"), [el("span", "label muted", label), el("strong", "", String(value))])));
     case "meter": {
       const total = d.values.length === 1 ? 100 : d.values.reduce((sum, [value]) => sum + value, 0);
       if (d.segmented) {
         const meter = el("div", "meter segmented-meter");
-        meter.setAttribute("role", "img");
-        meter.setAttribute("aria-label", d.label);
+        if (d.decorative) meter.setAttribute("aria-hidden", "true");
+        else {
+          meter.setAttribute("role", "img");
+          meter.setAttribute("aria-label", d.label);
+        }
         return add(meter, d.values.map(([value, color]) => {
           const segment = el("span");
           segment.style.flexGrow = value;
@@ -426,7 +503,10 @@ function reviewTable(d) {
     })
   ]));
   const total = add(el("tr"), [el("th", "", "Total"), columns.map(([key]) => el("td", "", V.number(V.sum(d.foods, key))))]);
-  return add(el("div", "table"), [add(el("table"), [add(el("thead"), [header]), add(el("tbody"), [rows, total])])]);
+  return add(el("div", "review-table"), [
+    block({ type: "tableHeading", label: "Nutrition", name: "meal-unknown", count: d.foods.length, children: [] }),
+    add(el("div", "table"), [add(el("table"), [add(el("thead"), [header]), add(el("tbody"), [rows, total])])])
+  ]);
 }
 function composer(d) {
   const field = el("textarea");
@@ -486,6 +566,7 @@ function focusOverlay() {
   } else dialog?.focus();
 }
 function draw() {
+  hideIconTooltip();
   const oldBody = app.querySelector(".body");
   const dialogScroll = new Map(Array.from(app.querySelectorAll(".dialog-body"), body => [body.dataset.modal, body.scrollTop]));
   const screenKey = ui.page === "day" ? "day:" + state.dayChat
@@ -494,17 +575,46 @@ function draw() {
   const scroll = unchanged ? oldBody.scrollTop : 0;
   const view = V.page(state, ui);
   const surface = el("main", "app " + (view.className || ""));
+  let pinned;
   if (view.title || view.back) {
     const h = view.title ? el("h1", "", view.title) : el("span", "header-spacer");
     if (view.subtitle) h.append(el("small", "", view.subtitle));
-    add(surface, [add(el("header", "app-header" + (view.chat ? " chat" : "")), [
+    pinned = add(el("header", "app-header" + (view.chat ? " chat" : "")), [
       view.leading ? block(view.leading) : view.back && act("icon-button", "Back", ["back"], [labelIcon("back")]), h,
       view.actions && add(el("div", "header-actions"), view.actions.map(block))
-    ])]);
+    ]);
+    if (!view.band) surface.append(pinned);
   }
-  if (view.preBody) add(surface, view.preBody.map(block));
+  if (view.preBody && !view.band) add(surface, view.preBody.map(block));
   const body = add(el("div", "body" + (view.chat ? " chat-body" : "")), view.children.map(block));
   body.dataset.page = screenKey;
+  if (view.band) {
+    const [first, ...rest] = view.title.split(" ");
+    const band = add(el("header", "page-band"), [
+      act("icon-button", "Back", ["back"], [labelIcon("back")]),
+      add(el("div", "band-copy"), [
+        add(el("h1", "", first), [rest.length && el("span", "", " " + rest.join(" "))]),
+        el("p", "", view.band)
+      ]),
+      view.actions?.length && add(el("div", "header-actions"), view.actions.map(block))
+    ]);
+    body.classList.add("with-band");
+    body.prepend(...[band, ...(view.preBody || []).map(block)].filter(Boolean));
+    pinned.classList.add("pinned-header");
+    pinned.inert = true;
+    pinned.setAttribute("aria-hidden", "true");
+    surface.append(pinned);
+    const updatePinned = () => {
+      const visible = band.getBoundingClientRect().bottom <= body.getBoundingClientRect().top;
+      pinned.inert = !visible;
+      pinned.setAttribute("aria-hidden", String(!visible));
+      pinned.classList.toggle("is-pinned", visible);
+      band.inert = visible;
+      band.setAttribute("aria-hidden", String(visible));
+    };
+    body.addEventListener("scroll", updatePinned, { passive: true });
+    requestAnimationFrame(updatePinned);
+  }
   surface.append(body);
   if (view.footer) surface.append(add(el("footer", "app-footer"), view.footer.map(block)));
   const previous = ui.overlayHistory.at(-1);
@@ -670,7 +780,7 @@ function finishReply(messages, message, response) {
   messages.splice(messages.indexOf(message), 1);
   delete message.failure;
   delete message.unanswered;
-  messages.push(message, { role: "assistant", date: V.today, ...response });
+  messages.push(message, { role: "assistant", date: V.today, time: new Date().toTimeString().slice(0, 5), ...response });
 }
 function reply(chat, message) {
   if (!state.settings.key) { message.failure = "missing_key"; return; }
@@ -690,6 +800,8 @@ function reply(chat, message) {
       result.supersedes.proposal.resolution = "superseded";
       delete result.supersedes;
     }
+    if (result.proposal?.foods?.length) result.steps = result.proposal.foods.map(food =>
+      food.source === "my_food" ? "Checked your saved foods" : "Read your food log");
     finishReply(chat.messages, message, result);
     addUsage("Chat", hasPhotos);
     if (result.opened) result.opened.page === "scanner" ? open("scanner", { origin: "day" })
@@ -757,7 +869,7 @@ function send(answer) {
     return;
   }
   ui.error = "";
-  const message = { role: "user", text, photos, date: V.today, unanswered: true };
+  const message = { role: "user", text, photos, date: V.today, time: new Date().toTimeString().slice(0, 5), unanswered: true };
   if (answer?.choice.correction) Object.assign(message, { correction: answer.choice.correction, targetId: Number(answer.values[0]) });
   if (answer?.choice.savedFoodRequest) Object.assign(message, { savedFoodRequest: answer.choice.savedFoodRequest, targetId: Number(answer.values[0]) });
   if (!answer) {
@@ -853,15 +965,20 @@ function saveReview(source, index) {
   if (writesNutrition && written.length) syncLog(written);
   notify(count === 1 ? "Entry saved" : count + " entries saved");
 }
-function syncLog(ids) {
+function syncLog(ids, drinkIds = []) {
   if (ui.busy) return;
-  if (!state.settings.nutrition) { open("welcome", {}, true); return; }
+  if (ids.length && !state.settings.nutrition) { open("welcome", {}, true); return; }
   const foods = state.foodLog.filter(food => ids.includes(food.id) && !food.synced);
   ui.foodWrites = foods.map(food => food.id);
   simulate("foodSync", online => {
     for (const food of foods) {
       food.synced = online;
       if (online) delete food.syncError; else food.syncError = "Couldn't sync to Health Connect";
+    }
+    for (const drink of state.drinks.filter(drink => drinkIds.includes(drink.id))) {
+      drink.synced = online && state.settings.syncDrinks;
+      if (drink.synced) delete drink.syncError;
+      else drink.syncError = "Couldn't sync to Health Connect";
     }
     if (online) state.pendingRemovals = (state.pendingRemovals || []).filter(food => !ids.includes(food.id));
     delete ui.foodWrites;
@@ -1075,7 +1192,6 @@ function dispatch(action) {
       connections.value = "working";
       break;
     case "newChat": selectChat(newChat()); break;
-    case "openDay": selectChat(state.chats.find(c => c.date === a) || newChat(a)); break;
     case "selectChat": selectChat(state.chats.find(c => c.id === a), b); break;
     case "openLog": go("foodLog", { date: a }); break;
     case "openAffectedChat": {
@@ -1107,7 +1223,6 @@ function dispatch(action) {
     case "form": draft[a] = b; break;
     case "formToggle":
       draft[a] = !(draft[a] ?? (a === "scale"));
-      if (a === "search" && !draft.search) draft.query = "";
       break;
     case "drinkAmount": draft.amountMode = a; if (a === "250 mL") draft.amount = 250; break;
     case "period": ui.period = a; ui.weekDate = V.today; break;
@@ -1150,6 +1265,17 @@ function dispatch(action) {
       break;
     }
     case "chatAction": handleChatAction(a, b); break;
+    case "starter":
+      ui.composer = a;
+      draw();
+      app.querySelector(".composer textarea")?.focus();
+      return;
+    case "dismissSuggestedFood": {
+      const suggestion = day().messages[a]?.suggestions?.find(item => item.id === b);
+      if (suggestion) suggestion.dismissed = true;
+      break;
+    }
+    case "retryTurn": syncLog(a, b); break;
     case "reviewSuggestedFood":
       beginFromEntry(state.foodLog.find(food => food.id === b), { suggestionIndex: a, itemId: b });
       break;
@@ -1192,9 +1318,16 @@ function dispatch(action) {
       close(); break;
     }
     case "saveReview": saveReview(a, b); break;
+    case "healthUnavailable": notify("Health Connect is unavailable on this device."); break;
+    case "retryDashboard": {
+      ui.healthRetrying = true;
+      draw();
+      setTimeout(() => { ui.healthRetrying = false; draw(); }, 550);
+      break;
+    }
     case "logManually": {
       const time = state.date === V.today ? new Date().toTimeString().slice(0, 5) : "12:00";
-      open("editItem", { manual: { name: "", amount: 1, unit: "serving", meal: "Other", date: state.date, time, source: "manual" } });
+      open("editItem", { manual: { name: "", amount: 1, unit: "serving", meal: "Other", date: state.date, time, source: "manual" } }, true);
       break;
     }
     case "applyItem": {
@@ -1407,7 +1540,6 @@ function dispatch(action) {
       }
       Object.assign(state.profile, changed); back(true); notify("Profile saved"); break;
     }
-    case "choice": state.settings[a] = b; close(); break;
     case "saveKey":
       if (!value(draft.apiKey ?? ui.fields.apiKey)) { notify("Enter a value or use the demo key."); break; }
       // The preview only tracks whether setup is complete. Entered values are discarded.
@@ -1509,6 +1641,11 @@ document.addEventListener("click", event => {
   event.stopImmediatePropagation();
 }, true);
 document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && tooltipTrigger) {
+    hideIconTooltip();
+    event.preventDefault();
+    return;
+  }
   if (event.key === "Escape") { if (ui.modal) dispatch(["close"]); else if (ui.history.length) dispatch(["back"]); }
   if (event.key !== "Tab" || !ui.modal) return;
   const dialog = activeDialog();
@@ -1520,6 +1657,8 @@ document.addEventListener("keydown", event => {
   if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { event.preventDefault(); last?.focus(); }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
 });
+document.addEventListener("scroll", hideIconTooltip, { capture: true, passive: true });
+window.addEventListener("resize", hideIconTooltip);
 
 theme.value = readStorage(storageKey + "-theme") || "system";
 document.documentElement.dataset.theme = theme.value;

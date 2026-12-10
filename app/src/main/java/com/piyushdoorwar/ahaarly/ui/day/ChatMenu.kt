@@ -1,6 +1,24 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.font.FontWeight
+import com.piyushdoorwar.ahaarly.ui.components.AppMark
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.hoverable
@@ -8,6 +26,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -30,16 +50,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,9 +71,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.core.chat.ChatSearchDates
+import com.piyushdoorwar.ahaarly.core.chat.chatHistoryDate
 import com.piyushdoorwar.ahaarly.data.db.Conversation
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
@@ -57,11 +88,8 @@ import com.piyushdoorwar.ahaarly.ui.settings.ProfileAvatar
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import kotlinx.coroutines.flow.flowOf
 
 @Composable
@@ -73,34 +101,66 @@ internal fun ChatMenu(
     val selected by vm.selected.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
-    var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var renaming by remember { mutableStateOf<Conversation?>(null) }
     val colors = LocalAhaarlyColors.current
-    val searchFlow = remember(query) { if (query.isBlank()) flowOf(emptyList()) else vm.search(query.trim()) }
-    val hits by searchFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-    val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val search = query.trim()
+    val searchFlow = remember(search) { if (search.isEmpty()) flowOf(emptyList()) else vm.search(search) }
+    val hits = key(search) { searchFlow.collectAsStateWithLifecycle(initialValue = emptyList()).value }
+    val locale = LocalConfiguration.current.locales[0]
+    val dateSearch = remember(locale) { ChatSearchDates(locale) }
+    val zone = ZoneId.systemDefault()
+    val datedChats = remember(chats, zone) {
+        chats.map { chat ->
+            val daily = chat.daily_date?.let(LocalDate::parse)
+            chat to chatHistoryDate(daily, chat.created_at, zone)
+        }
+    }
+    val shownChats = remember(datedChats, search, dateSearch, today) {
+        if (search.isEmpty()) datedChats else datedChats.filter { (chat, date) ->
+            chat.title.contains(search, ignoreCase = true) || dateSearch.matches(date, search, today)
+        }
+    }
 
-    Column(Modifier.fillMaxHeight().padding(vertical = 8.dp)) {
-        val filtering = searching && query.isNotBlank()
-        val shownChats = if (filtering) chats.filter { it.title.contains(query.trim(), ignoreCase = true) } else chats
+    Column(Modifier.fillMaxHeight().padding(start = 16.dp, end = 16.dp, top = 8.dp).navigationBarsPadding().imePadding()) {
         LazyColumn(Modifier.weight(1f)) {
             item {
-                MenuButton("New chat", AppIcons.newChat, !action.busy) { vm.newChat(); close() }
-                MenuButton("Search chats", AppIcons.search, true) { searching = !searching; if (!searching) query = "" }
-                MenuButton("Dashboard", AppIcons.dashboard, !action.busy) { close(); openDashboard() }
-                if (searching) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    label = { Text("Search titles and messages") }, singleLine = true)
-                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.border)
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AppMark(36.dp, filled = true)
+                    Text("Ahaarly", Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                }
+                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MenuButton("Dashboard", AppIcons.dashboard, !action.busy) { close(); openDashboard() }
+                    ChatSearchField(query, onQueryChange = { query = it })
+                    MenuButton("New chat", AppIcons.newChat, !action.busy, outlined = true) { vm.newChat(); close() }
+                }
+                Text("Chats", Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp), color = colors.muted,
+                    style = MaterialTheme.typography.labelMedium)
             }
-            items(shownChats, key = { it.id }) { chat ->
+            items(shownChats, key = { it.first.id }) { (chat, date) ->
                 val day = chat.daily_date?.let(LocalDate::parse)
-                val actual = Instant.ofEpochMilli(chat.created_at).atZone(ZoneId.systemDefault()).toLocalDate()
                 var options by remember { mutableStateOf(false) }
                 var focused by remember { mutableStateOf(false) }
                 val pointer = remember { MutableInteractionSource() }
                 val hovered by pointer.collectIsHoveredAsState()
+                val pressed by pointer.collectIsPressedAsState()
+                val current = selected.id == chat.id
+                val shape = MaterialTheme.shapes.medium
+                val background by animateColorAsState(when {
+                    current -> colors.primary
+                    pressed -> colors.primaryTint
+                    else -> Color.Transparent
+                }, tween(120), label = "Chat row")
+                val iconColor = when {
+                    current -> com.piyushdoorwar.ahaarly.ui.theme.LightAhaarlyColors.primaryTint
+                    pressed -> colors.accent
+                    else -> colors.ink
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
+                    .clip(shape).background(background)
+                    .then(if (focused) Modifier.border(2.dp, if (current) colors.onPrimary else colors.accent, shape) else Modifier)
                     .hoverable(pointer).onFocusChanged { focused = it.hasFocus }.focusGroup()) {
                     Row(
                         Modifier.weight(1f)
@@ -123,28 +183,38 @@ internal fun ChatMenu(
                                     }
                                 }
                             }
-                            .combinedClickable(enabled = !action.busy, role = Role.Button, onLongClickLabel = "Chat options",
+                            .combinedClickable(interactionSource = pointer, enabled = !action.busy, role = Role.Button, onLongClickLabel = "Chat options",
                                 onLongClick = { options = true }, onClick = { vm.openChat(chat.id); close() })
-                            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+                            .semantics { this.selected = current }
+                            .heightIn(min = 48.dp).padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
                             Icon(painterResource(if (day == null) AppIcons.chat else AppIcons.calendar),
-                                null, Modifier.size(if (day == null) 22.dp else 32.dp), tint = colors.accent)
-                            if (day != null) Text(day.dayOfMonth.toString(), Modifier.padding(top = 4.dp),
-                                style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                                null, Modifier.size(if (day == null) 22.dp else 32.dp), tint = iconColor)
+                            if (day != null) {
+                                // The drawable body spans y=400..800 in its 960-unit viewport.
+                                val density = LocalDensity.current
+                                Text(day.dayOfMonth.toString(), Modifier.offset(y = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = with(density) { 9.dp.toSp() }, lineHeight = with(density) { 9.dp.toSp() },
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ), color = iconColor, maxLines = 1)
+                            }
                         }
                         Column(Modifier.weight(1f)) {
                             Text(chat.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                color = if (selected.id == chat.id) colors.accent else colors.ink)
-                            val date = day ?: actual
-                            Text(if (date == today) "Today · ${date.format(dateFormatter)}" else date.format(dateFormatter),
-                                style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (current) FontWeight.Medium else null,
+                                color = if (current) colors.onPrimary else iconColor)
+                            val label = dateSearch.label(date)
+                            Text(if (date == today) "Today · $label" else label,
+                                style = MaterialTheme.typography.labelSmall, color = if (current) colors.onPrimary else colors.muted)
                         }
                     }
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         if (hovered || focused || options) IconButton(onClick = { options = true }, enabled = !action.busy) {
-                            Icon(painterResource(AppIcons.more), "Options for ${chat.title}", Modifier.size(20.dp))
+                            Icon(painterResource(AppIcons.more), "Options for ${chat.title}", Modifier.size(20.dp), tint = iconColor)
                         }
                         DropdownMenu(expanded = options, onDismissRequest = { options = false }, containerColor = colors.surfaceRaised) {
                             DropdownMenuItem(text = { Text("Rename") }, onClick = { options = false; renaming = chat })
@@ -152,9 +222,9 @@ internal fun ChatMenu(
                     }
                 }
             }
-            if (filtering) {
+            if (search.isNotEmpty()) {
                 items(hits, key = { it.message_id }) { hit ->
-                    val from = (hit.excerpt.indexOf(query.trim(), ignoreCase = true) - 28).coerceAtLeast(0)
+                    val from = (hit.excerpt.indexOf(search, ignoreCase = true) - 28).coerceAtLeast(0)
                     Column(Modifier.fillMaxWidth().clickable(enabled = !action.busy) {
                         vm.openChat(hit.chat_id, hit.message_id)
                         close()
@@ -169,18 +239,18 @@ internal fun ChatMenu(
             }
         }
         HorizontalDivider(color = colors.border)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        Row(Modifier.fillMaxWidth().height(64.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open Profile") {
                 close()
                 openProfile()
-            }.padding(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            }, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 ProfileAvatar(profileName, profilePhoto, 40.dp)
                 Text(profileName.ifBlank { "Add your name" }, style = MaterialTheme.typography.labelLarge,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            HeaderIcon(AppIcons.settings, "Settings") { close(); openSettings() }
+            HeaderIcon(AppIcons.settings, "Settings", Modifier, alignEnd = true) { close(); openSettings() }
         }
     }
     renaming?.let { chat ->
@@ -211,11 +281,57 @@ internal fun ChatMenu(
 }
 
 @Composable
-private fun MenuButton(label: String, icon: Int, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(icon), null, Modifier.size(22.dp))
-            Text(label)
-        }
+private fun ChatSearchField(query: String, onQueryChange: (String) -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    OutlinedTextField(
+        value = query, onValueChange = onQueryChange, singleLine = true,
+        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Search chats" },
+        placeholder = { Text("Search chats") },
+        leadingIcon = { Icon(painterResource(AppIcons.search), null, Modifier.size(20.dp), tint = colors.muted) },
+        trailingIcon = if (query.isEmpty()) null else {
+            {
+                HeaderIcon(AppIcons.close, "Clear search", Modifier) {
+                    onQueryChange("")
+                    focus.requestFocus()
+                }
+            }
+        },
+        shape = MaterialTheme.shapes.medium,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = colors.surfaceRaised, unfocusedContainerColor = colors.surfaceRaised,
+            focusedBorderColor = colors.accent, unfocusedBorderColor = colors.border,
+            focusedPlaceholderColor = colors.muted, unfocusedPlaceholderColor = colors.muted,
+        ),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+    )
+}
+
+@Composable
+private fun MenuButton(label: String, icon: Int, enabled: Boolean, outlined: Boolean = false, onClick: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val focused by interactions.collectIsFocusedAsState()
+    val shape = MaterialTheme.shapes.medium
+    val fill by animateColorAsState(when {
+        pressed -> colors.primaryTint
+        outlined -> colors.surface
+        else -> Color.Transparent
+    }, tween(120), label = "Menu row")
+    val tint = if (!enabled) colors.muted else if (pressed) colors.accent else colors.ink
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(fill)
+        .then(when {
+            focused -> Modifier.border(2.dp, colors.accent, shape)
+            outlined -> Modifier.border(1.dp, colors.borderStrong, shape)
+            else -> Modifier
+        })
+        .clickable(interactionSource = interactions, enabled = enabled, role = Role.Button, onClick = onClick)
+        .padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), null, Modifier.size(24.dp), tint = tint)
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = tint)
     }
 }

@@ -24,6 +24,7 @@ const Ahaarly = (() => {
   const chip = (label, action, selected) => node("chip", { label, action, selected });
   const link = (label, detail, action, trailing = "", name = "") => node("link", { label, detail, action, trailing, name });
   const field = (label, key, value = "", input = "text", options = []) => node("field", { label, key, value, input, options });
+  const photoRetentionOptions = ["7 days", "30 days", "90 days", "Keep forever"];
   const toggle = (label, checked, action, detail = "") => node("switch", { label, checked, action, detail });
   const mark = (filled = false) => node("mark", { filled });
   const avatar = (name, photo = "", large = false) => node("avatar", { name, photo, large });
@@ -37,7 +38,20 @@ const Ahaarly = (() => {
   const go = (page, data) => ["go", page, data];
   const open = (page, data, replace = false) => ["open", page, data, replace];
   const S = (key, label, sx) => toggle(label, !!sx[key], ["toggle", key]);
-  const total = rows => metrics(["Energy", number(sum(rows, "kcal")) + " kcal"], ["Protein", number(sum(rows, "p")) + " g"], ["Carbs", number(sum(rows, "c")) + " g"], ["Fat", number(sum(rows, "f")) + " g"]);
+  const totalsStrip = (rows, target) => {
+    const macros = [["Protein", "p", "series1", 4], ["Carbs", "c", "series2", 4], ["Fat", "f", "series3", 9]];
+    const energy = macros.map(([, key, color, factor]) => [sum(rows, key) * factor, color]).filter(([amount]) => amount > 0);
+    return node("structured", { className: "day-totals col" }, [
+      node("structured", { className: "totals-figures" }, [
+        row("baseline", t(number(sum(rows, "kcal")), "title"), t("kcal", "label", "muted"),
+          target && t("of " + number(target), "label", "muted")),
+        macros.map(([label, key, color]) => col(
+          row("nowrap macro-label", node("structured", { className: "macro-dot " + color }), t(label, "label", "muted")),
+          t(number(sum(rows, key)) + " g", "label")))
+      ]),
+      node("meter", { values: energy, segmented: true, decorative: true })
+    ]);
+  };
   const foodDayLabel = date => date === today ? "Today" : date === addDate(today, -1) ? "Yesterday" : dateLabel(date);
   const dashboardMetrics = [
     { label: "Calories", unit: "kcal", key: "kcal", target: "calories", source: "otherNutrition", color: "accent" },
@@ -110,6 +124,20 @@ const Ahaarly = (() => {
   const indentedNutrients = new Set(["saturated_fat", "trans_fat", "polyunsaturated_fat", "monounsaturated_fat", "unsaturated_fat", "fiber", "sugar"]);
   const labeledDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const historyDate = date => labeledDate.format(new Date(date + "T12:00:00Z"));
+  const chatDate = chat => chat.date || (D.validDate(chat.created) ? chat.created : today);
+  const searchableDateFormats = ["en-GB", "en-US"].flatMap(locale =>
+    ["short", "long"].map(month => new Intl.DateTimeFormat(locale, { day: "numeric", month, year: "numeric", timeZone: "UTC" })));
+  const dateSearchKey = text => folded(text).replace(/\b0+(?=\d)/g, "");
+  function chatDateMatches(date, query) {
+    if (query === "today") return date === today;
+    const key = dateSearchKey(query);
+    if (!key) return false;
+    const [year, month, day] = date.split("-");
+    const numeric = [dateSearchKey(date), dateSearchKey([day, month, year].join(" "))];
+    if (/^(\d{4} \d{1,2} \d{1,2}|\d{1,2} \d{1,2} \d{4})$/.test(key)) return numeric.includes(key);
+    const labeled = searchableDateFormats.map(format => dateSearchKey(format.format(new Date(date + "T12:00:00Z"))));
+    return [...numeric, ...labeled].some(candidate => (" " + candidate).includes(" " + key));
+  }
   const labelRule = width => node("structured", { className: "facts-rule facts-rule-" + width });
   const facts = f => {
     const main = labelOrder.map(key => nutrients.find(item => item[0] === key)).filter(([key]) => f[key] != null);
@@ -192,27 +220,79 @@ const Ahaarly = (() => {
       ]
     );
   }
-  function savedSummary(saved, s) {
-    if (!saved) return null;
-    if (typeof saved === "string") return t(saved, "label");
-    const foods = s.foodLog.filter(food => saved.foods.includes(food.id));
-    const drinks = s.drinks.filter(drink => saved.drinks.includes(drink.id));
-    const synced = foods.every(food => food.synced);
-    const error = foods.find(food => food.syncError)?.syncError;
-    return col(
-      saved.edits?.length > 0 && [t("Updated " + saved.edits.length + (saved.edits.length === 1 ? " entry" : " entries"), "label"),
-        saved.edits.map(edit => t(edit.name + ": " + number(edit.previousKcal) + " → " + number(edit.kcal) + " kcal", "label", "muted"))],
-      foods.length > 0 && [
-        t("Logged " + foods.length + (foods.length === 1 ? " item, " : " items, ") + number(sum(foods, "kcal")) + " kcal", "label"),
-        statusLine(error || (synced ? "Synced to Health Connect" : "Waiting to sync"), error ? "failed" : synced ? "done" : "waiting"),
-        !synced && row("", button("Retry sync", ["retryFood", foods.map(food => food.id)], "text"),
-          !s.settings.nutrition && button("Allow Health Connect", open("welcome"), "text"))
-      ],
-      drinks.map(drink => col(t("Logged " + drink.name + " · " + number(drink.amount) + " mL", "label"),
-        drink.synced && statusLine("Synced to Health Connect", "done"),
-        drink.syncError && statusLine(drink.syncError, "failed"),
-        drink.syncError && s.settings.syncDrinks && button("Retry sync", ["retryDrink", drink.id], "text")))
-    );
+  const receiptRow = (name, title, amount, items, actions = null, sync = []) => ({
+    content: node("structured", { className: "receipt-row" }, [glyph(name), col(
+      row("entry-heading", t(title, "titleSmall"), amount && t(amount, "label")),
+      items, actions
+    )]), sync
+  });
+  const receiptFoodName = food => [food.name, food.brand, food.size].filter(Boolean).join(", ");
+  const receiptItem = (text, amount) => row("entry-heading", t(text), amount && t(amount, "label", "muted"));
+  function turnOutcomes(m, index, s, ui, busy) {
+    const rows = [];
+    const saved = m.saved && typeof m.saved === "object" ? m.saved : {};
+    if (typeof m.saved === "string") rows.push(receiptRow("check", m.saved));
+    const foods = s.foodLog.filter(food => saved.foods?.includes(food.id));
+    const writes = ui?.foodWrites || [];
+    const foodSync = food => ({
+      state: food.synced ? "done" : writes.includes(food.id) ? "running" : "failed",
+      food: food.id, reason: food.syncError
+    });
+    const drinkSync = drink => drink.synced ? [{ state: "done" }] : drink.syncError
+      ? [{ state: "failed", drink: drink.id, reason: drink.syncError }] : [];
+    const foodRow = (label, items, edited = false) => {
+      const sync = [];
+      const details = items.map(food => {
+        const drink = s.drinks.find(d => d.foodEntryId === food.id);
+        const current = s.foodLog.find(entry => entry.id === food.id);
+        if (current) sync.push(foodSync(current));
+        if (drink) sync.push(...drinkSync(drink));
+        const detail = [receiptFoodName(food), food.amount != null && food.unit && portion(food)].filter(Boolean).join(" · ");
+        return [receiptItem(detail,
+          items.length > 1 && number(food.kcal) + " kcal"),
+          drink && t(number(drink.amount) + " mL counted as fluid", "label", "muted")];
+      });
+      rows.push(receiptRow(edited ? "edit" : mealIcon(items[0].meal), label, number(sum(items, "kcal")) + " kcal", details, null, sync));
+    };
+    for (const meal of new Set(foods.map(food => food.meal))) foodRow("Logged to " + meal, foods.filter(food => food.meal === meal));
+    const edits = (saved.edits || []).map(edit => ({ ...s.foodLog.find(food => food.id === edit.id), ...edit }));
+    for (const meal of new Set(edits.map(food => food.meal || "food log"))) foodRow("Updated " + meal, edits.filter(food => (food.meal || "food log") === meal), true);
+    for (const drink of s.drinks.filter(d => saved.drinks?.includes(d.id) && !d.foodEntryId)) {
+      rows.push(receiptRow("drink", "Logged a drink", null, receiptItem(drink.name + " · " + number(drink.amount) + " mL"), null, drinkSync(drink)));
+    }
+    for (const suggestion of m.suggestions || []) {
+      const entry = s.foodLog.find(food => food.id === suggestion.id);
+      if (suggestion.dismissed || !entry && !suggestion.done) continue;
+      rows.push(receiptRow("saved-food", suggestion.done ? "Saved to My Foods" : "Save to My Foods?", null,
+        col(entry && receiptItem(receiptFoodName(entry)), suggestion.done && statusLine("Saved", "done")),
+        !suggestion.done && row("", chip("Save", busy ? null : ["reviewSuggestedFood", index, suggestion.id]),
+          chip("Not now", busy ? null : ["dismissSuggestedFood", index, suggestion.id]))));
+    }
+    if (m.opened) rows.push(receiptRow("visibility", "Opened " + m.opened.label, null, null, button("Open again", ["openScreen", index], "text")));
+    const a = m.action;
+    if (a) rows.push(receiptRow(a.type === "copy" ? "copy" : a.type === "delete" ? "delete" : "food-log", a.done || a.title,
+      null, a.text && t(a.text), !a.done && a.type !== "show" && button(a.type === "copy" ? "Copy" : "Review",
+        busy ? null : ["chatAction", index], "text")));
+    const all = rows.flatMap(row => row.sync);
+    const mixed = all.some(status => status.state === "failed") && all.some(status => status.state !== "failed");
+    const status = (values, inset = false) => {
+      if (!values.length) return null;
+      const failed = values.filter(status => status.state === "failed");
+      const state = failed.length ? "failed" : values.some(status => status.state === "running") ? "running" : "done";
+      const label = { failed: "Not in Health Connect", running: "Saving to Health Connect", done: "In Health Connect" }[state];
+      const reasons = [...new Set(failed.map(status => status.reason).filter(Boolean))];
+      const foodIds = failed.map(status => status.food).filter(Boolean);
+      const drinkIds = failed.map(status => status.drink).filter(Boolean);
+      return node("structured", { className: "receipt-status" + (inset ? " inset" : "") }, [
+        statusLine([label, ...reasons].join(" · "), state),
+        failed.length > 0 && button("Retry", busy ? null : ["retryTurn", foodIds, drinkIds], "text")
+      ]);
+    };
+    return rows.length && node("structured", { className: "card receipt" }, [
+      rows.map(({content, sync}, i) => [i > 0 && node("structured", { className: "divider receipt-divider" }), content,
+        mixed && status(sync.filter(value => value.state === "failed"), true)]),
+      all.length > 0 && [node("rule"), status(mixed ? all.filter(value => value.state !== "failed") : all)]
+    ]);
   }
   // SK-43: radio buttons for one answer, checkboxes for several; read-only once answered.
   const messageCopy = m => !m ? "" : [
@@ -227,11 +307,11 @@ const Ahaarly = (() => {
       answered ? (choice.typed && t("Answered in chat", "label", "muted"))
         : col(button("Other", busy ? null : ["focusComposer"], "text"), button("Send", picked.length && !busy ? ["sendChoice", index, editor] : null)));
   }
-  function chatTurn(m, index, priorDate, s, busy, editor = false, running) {
+  function chatTurn(m, index, priorDate, s, busy, editor = false, running, ui) {
     const photos = m.photos || (m.photo ? [m.photo] : []);
-    const action = m.action;
     return node("chatMessage", { index }, [
       m.date && m.date !== priorDate && t(dateLabel(m.date), "label", "muted"),
+      m.steps?.length && node("finishedSteps", { steps: m.steps }),
       photos.length > 0 && node("strip", {}, photos.map((src, index) => node("photo", { src, thumb: true, action: open("photo", { photos, index }) }))),
       m.text && message(m.role, m.text, open("messageActions", { index, editor })),
       m.unanswered && running !== m && col(
@@ -240,19 +320,10 @@ const Ahaarly = (() => {
           button("Discard", busy ? null : ["discardReply", index, editor], "text"),
           ["auth", "missing_key"].includes(m.failure) && button("Open Settings", busy ? null : go("ai"), "text"))),
       m.proposal && estimate(m.proposal, index, busy, s),
-      m.opened && card(t("Opened " + m.opened.label, "title"), button("Open again", ["openScreen", index], "text")),
       m.choice && choiceCard(m.choice, index, busy, editor),
+      turnOutcomes(m, index, s, ui, busy),
       !m.proposal && equivalentButtons(s, m.equivalentOffers, busy),
-      savedSummary(m.saved, s),
-      (m.suggestions || []).map(suggestion => {
-        const entry = s.foodLog.find(food => food.id === suggestion.id);
-        if (!entry || suggestion.done) return null;
-        return card(t("Save " + entry.name + " to My Foods?", "title"),
-          button("Review", busy ? null : ["reviewSuggestedFood", index, entry.id], "text"));
-      }),
-      action && card(t(action.title, "title"), action.text && t(action.text),
-        action.done ? statusLine(action.done, "done")
-          : action.type !== "show" && button(action.type === "copy" ? "Copy" : "Review", busy ? null : ["chatAction", index], "text"))
+      m.time && t(m.time, "label turn-time " + m.role, "muted")
     ]);
   }
   const chatStatus = (busy, problem) => busy ? statusLine("Working on your request…", "running")
@@ -263,11 +334,12 @@ const Ahaarly = (() => {
     const checking = ui.healthChecking;
     const week = ui.period === "Last 7 days";
     const date = week ? ui.weekDate : today;
-    const nutrition = chosen => byDate(s.foodLog, chosen).concat(!checking && sx.otherNutrition && chosen === today
+    const healthUnavailable = ["offline", "health-unavailable"].includes(ui.mode);
+    const nutrition = chosen => byDate(s.foodLog, chosen).concat(!checking && !healthUnavailable && sx.otherNutrition && chosen === today
       ? [{ name: "Banana", kcal: 165, p: 2, c: 42, f: 1, fiber: 4 }] : []);
-    const fluids = chosen => byDate(s.drinks, chosen).concat(!checking && sx.otherDrinks && chosen === today ? [{ amount: 250 }] : []);
+    const fluids = chosen => byDate(s.drinks, chosen).concat(!checking && !healthUnavailable && sx.otherDrinks && chosen === today ? [{ amount: 250 }] : []);
     const actual = (m, date) => {
-      if (m.key === "steps") return !checking && sx.steps ? [4230, 4878, 5326, 4135, 5540, 6400, 5930][recentDays.indexOf(date)] : undefined;
+      if (m.key === "steps") return !checking && !healthUnavailable && sx.steps ? [4230, 4878, 5326, 4135, 5540, 6400, 5930][recentDays.indexOf(date)] : undefined;
       const values = (m.key === "amount" ? fluids(date) : nutrition(date)).filter(item => item[m.key] != null);
       return values.length ? sum(values, m.key) : undefined;
     };
@@ -277,11 +349,19 @@ const Ahaarly = (() => {
     const sourceInfo = {
       otherNutrition: ["nutrition", "Nutrition from other apps"], otherDrinks: ["drinks", "Drinks from other apps"], steps: ["steps", "Steps"]
     };
-    const source = (key, showConnected = false) => {
+    const source = key => {
       const [kind, label] = sourceInfo[key];
-      const status = checking ? null : sx[key] ? showConnected && note(label)
-        : button("Connect " + kind, open("permission", { key }), "secondary");
-      return showConnected ? status : node("dashboardSource", { kind, sample: "Couldn't read " + kind + " from Health Connect" }, [status]);
+      return checking ? null : sx[key] ? note(label) : button("Connect " + kind, open("permission", { key }), "secondary");
+    };
+    const sourceIcon = key => {
+      const [kind] = sourceInfo[key];
+      let action;
+      if (!checking) {
+        if (ui.mode === "health-unavailable") action = { ...icon("link-off", "Health Connect unavailable for " + kind, ["healthUnavailable"], true), tone: "muted" };
+        else if (!sx[key]) action = { ...icon("link", "Connect " + kind, open("permission", { key }), true), tone: "accent" };
+        else if (ui.mode === "offline" && !ui.healthRetrying) action = { ...icon("status-failed", "Retry " + kind + " read", ["retryDashboard"], true), tone: "warning" };
+      }
+      return node("structured", { className: "dashboard-source-slot" }, [action]);
     };
     const targetDifference = (m, value, target) => {
       if (value < target) return number(target - value) + " " + m.unit + " remaining";
@@ -293,11 +373,11 @@ const Ahaarly = (() => {
       const target = targetOf(m);
       return node("structured", { className: "col dashboard-metric" }, [
         t(m.label, "label"),
-        value == null ? node("structured", { className: "dashboard-amount placeholder" }, [t(checking ? "—" : empty || "No data", "title")])
+        value == null ? node("structured", { className: "dashboard-amount placeholder" }, [t(checking || m.key === "steps" && (!sx.steps || healthUnavailable) ? "—" : empty || "No data", "title")])
           : node("dashboardAmount", { value: number(value), unit: m.unit }),
         target ? [note("Target " + number(target) + " " + m.unit),
           meter([value == null ? 0 : Math.min(100, value / target * 100), m.color]),
-          note(value == null ? "\u00a0" : targetDifference(m, value, target))
+          value != null && note(targetDifference(m, value, target))
         ] : button("Set " + m.label.toLowerCase() + " target", go("profile"), "text")
       ]);
     };
@@ -314,14 +394,15 @@ const Ahaarly = (() => {
           nutrients.filter(([key]) => rows.some(food => food[key] != null))
             .map(([key, label, unit]) => col(node("rule"), row("between", t(label), t(number(sum(rows, key)) + " " + unit))))),
         dashcard("Sources", "", null, localCount > 0 && t("Ahaarly · " + localCount + (localCount === 1 ? " entry" : " entries")),
-          !checking && sx.otherNutrition && date === today && col(t("Banana", "title"), note("Health Connect · 11:05")), source("otherNutrition", true))
+          !checking && !healthUnavailable && sx.otherNutrition && date === today && col(t("Banana", "title"), note("Health Connect · 11:05")), source("otherNutrition", true))
       ], opts);
     }
     if (ui.page === "drinks") {
       const local = byDate(s.drinks, date);
-      const external = !checking && sx.otherDrinks && date === today;
+      const external = !checking && !healthUnavailable && sx.otherDrinks && date === today;
       return screen("Drinks", [
         dashcard(dateLabel(date), "drink", null, !local.length && !external && note("No drinks logged"),
+          note(number(sum(local.filter(d => d.name.toLowerCase() === "water"), "amount")) + " mL plain water logged in Ahaarly"),
           button("Add drink", open("editDrink", { date }))),
         local.map(d => dashcard(d.name, "drink", row("",
           icon("edit", "Edit " + d.name, open("editDrink", { id: d.id })), icon("delete", "Delete " + d.name, open("deleteDrink", { id: d.id }))),
@@ -341,18 +422,17 @@ const Ahaarly = (() => {
       const detail = m.key === "amount" ? "drinks" : "nutrition";
       const showValues = Boolean(ui.dailyValues?.[m.key]);
       const target = targetOf(m);
-      return dashcard(m.label, "", label && icon("visibility", label, go(detail)),
+      return dashcard(m.label, "", row("nowrap dashboard-card-tools", sourceIcon(m.source),
+        label && icon("visibility", label, go(detail), true)),
         node("dashboardAmount", { value: completed.length ? number(completed.reduce((sum, point) => sum + point, 0) / completed.length) : "—",
           unit: completed.length ? m.unit : "" }),
         note(completed.length ? "Daily average · " + completed.length + " of 6 completed days" : "No data on completed days"),
-        m.key !== "kcal" && node("structured", { className: completed.length && target > 0 ? "" : "dashboard-output-spacer" }, [
-          note("Target reached on " + completed.filter(point => point >= target).length + " of " + completed.length + " days with data and a target")
-        ]),
+        m.key !== "kcal" && completed.length > 0 && target > 0 &&
+          note("Target reached on " + completed.filter(point => point >= target).length + " of " + completed.length + " days with data and a target"),
         bars(points.map((point, index) => [recentDays[index], recentDays[index].slice(-2), point, point == null ? "No data" : number(point) + " " + m.unit]), date, "weekDate"),
         t(dateLabel(date), "title"), t(value == null ? "No data" : number(value) + " " + m.unit),
         note(target ? "Target " + number(target) + " " + m.unit : "No target recorded"),
         m.source === "otherNutrition" && button("Open food log", ["openLog", date], "secondary"),
-        m.key !== "p" && source(m.source),
         node("rule"), button(showValues ? "Hide daily values" : "Daily values", ["dailyValues", m.key], "text"),
         showValues && recentDays.map((day, index) => link(dateLabel(day), points[index] == null ? "No data" : number(points[index]) + " " + m.unit, ["weekDate", day]))
       );
@@ -360,21 +440,20 @@ const Ahaarly = (() => {
     const rows = nutrition(today);
     return screen("Dashboard", [
       week ? dashboardMetrics.map(weeklyCard) : [
-        dashcard("Nutrition", "meal-unknown", icon("visibility", "View nutrition", go("nutrition")),
+        dashcard("Nutrition", "meal-unknown", row("nowrap dashboard-card-tools", sourceIcon("otherNutrition"),
+          icon("visibility", "View nutrition", go("nutrition"), true)),
           node("structured", { className: "dashboard-metrics" }, [stat(calories), stat(protein)]),
           node("structured", { className: "dashboard-macros" }, [
             metrics(...[["c", "Carbs"], ["f", "Fat"], ["fiber", "Fibre"]]
               .map(([key, label]) => [label, rows.some(f => f[key] != null) ? number(sum(rows, key)) + " g" : "\u00a0"]))
-          ]), source("otherNutrition")),
-        dashcard("Hydration", "drink", row("nowrap dashboard-card-tools",
-          icon("visibility", "View drinks", go("drinks"), true),
-          icon("add", "Add drink", open("editDrink", { date: today }), true)),
-          stat(hydration, "No drinks logged"), actual(hydration, today) != null
-            ? note(number(sum(byDate(s.drinks, today).filter(d => d.name.toLowerCase() === "water"), "amount")) + " mL plain water logged in Ahaarly") : note("\u00a0"),
-          source("otherDrinks")),
-        dashcard("Activity", "footsteps", null, stat(steps, sx.steps ? "No step data" : "No data"), source("steps"))
+          ])),
+        dashcard("Hydration", "drink", row("nowrap dashboard-card-tools", sourceIcon("otherDrinks"),
+          icon("add", "Add drink", open("editDrink", { date: today }), true),
+          icon("visibility", "View drinks", go("drinks"), true)),
+          stat(hydration, "No drinks logged")),
+        dashcard("Activity", "footsteps", sourceIcon("steps"), stat(steps, "No step data"))
       ]
-    ], { ...opts, preBody: [node("structured", { className: "dashboard-period" }, [period])] });
+    ], { ...opts, band: "Nutrition, hydration and activity", preBody: [node("structured", { className: "dashboard-period" }, [period])] });
   }
 
   const privacy = [
@@ -413,21 +492,24 @@ const Ahaarly = (() => {
         const dayLog = current.date ? byDate(s.foodLog, current.date) : [];
         const preBody = [
           ui.updateBanner && card(t("Ahaarly 0.5.0 is available", "title"), row("", button("Update", open("installer"), "text"), button("Later", ["dismissUpdate"], "text"))),
-          dayLog.length > 0 && node("structured", { className: "day-totals" }, [total(dayLog)])
+          current.date && totalsStrip(dayLog, Number(s.profile.calories))
         ].filter(Boolean);
         return screen("Ahaarly", [
           current.messages.length ? [
-            current.messages.map((m, i) => chatTurn(m, i, current.messages[i - 1]?.date, s, busy, false, ui.busy?.message)),
-            current.proposal && estimate(current.proposal, null, busy, s), savedSummary(current.saved, s)
-          ] : center(mark(), t("What did you eat?", "headline"), t(current.date === today ? "New day, new chat. Tell me what you ate." : "Describe a meal or add a photo.", "bodyLarge", "muted"),
-            !sx.key && button("Set up API key", go("ai"), "text")),
+            current.messages.map((m, i) => chatTurn(m, i, current.messages[i - 1]?.date, s, busy, false, ui.busy?.message, ui)),
+            current.proposal && estimate(current.proposal, null, busy, s), turnOutcomes(current, null, s, ui, busy)
+          ] : center(mark(), t("What did you eat?", "headline"), t("Tell me what you ate, or send a photo.", "bodyMedium", "muted"),
+            !sx.key && button("Set up API key", go("ai"), "text"),
+            current.date && sx.key && !ui.composer && !ui.photos.length && node("structured", { className: "starters col" },
+              ["250 mL water", "2 roti and dal for lunch", "Lunch 600 kcal"].map(starter => button(starter, ["starter", starter], "starter", true)))),
           chatStatus(busy, ui.error)
         ], {
           chat: true, preBody, subtitle: current.date === today ? "Today · " + dateLabel(today) : current.date ? dateLabel(current.date) : current.title,
           leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Chat menu", open("menu"))), actions: [
             icon("food-log", "Food log", ["openLog", current.date || today], true), icon("list", "My Foods", go("foods"))
           ],
-          footer: [compose(ui, false, busy)]
+          footer: [compose(ui, false, busy), !current.messages.length && row("estimate-note", glyph("info"),
+            t("Estimates can be wrong. Check them before you save.", "label", "muted"))]
         });
       }
       case "foodLog": {
@@ -440,23 +522,28 @@ const Ahaarly = (() => {
         unsynced.length && col(t(unsynced.length + (unsynced.length === 1 ? " entry is" : " entries are") + " not in Health Connect", "title", "warning"),
           days.length && row("", days.map(d => button(dateLabel(d), ui.busy ? null : ["openAffectedChat", d], "text"))),
           button("Retry all", ui.busy ? null : ["retryFood", unsynced.map(f => f.id)], "text")),
-        total(foodLog), row("", button("Log manually", ["logManually"]), button("Log saved food", open("pickFood"), "text")),
-        foodLog.length ? meals.map(meal => {
-          const entries = foodLog.filter(f => f.meal === meal);
+        node("structured", { className: "card food-log-totals" }, [
+          row("baseline", t(number(sum(foodLog, "kcal")), "large"), t("kcal", "label", "muted")),
+          metrics(...[["Protein", "p"], ["Carbs", "c"], ["Fat", "f"]].map(([label, key]) => [label, number(sum(foodLog, key)) + " g"]))
+        ]),
+        foodLog.length ? col(meals.map(meal => {
+          const entries = foodLog.filter(f => f.meal === meal).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
           if (!entries.length) return null;
-          const title = meal + " · " + number(sum(entries, "kcal")) + " kcal";
-          return node("section", { title, glyph: mealIcon(meal) }, entries.map(f => {
+          return node("structured", { className: "meal-group col" }, [
+            row("meal-heading", glyph(mealIcon(meal)), t(meal, "title"), t(number(sum(entries, "kcal")) + " kcal", "label", "muted")),
+            entries.map(f => {
             const drink = s.drinks.find(d => d.foodEntryId === f.id);
             const writing = ui.foodWrites?.includes(f.id);
-            const pcFat = ["P " + number(f.p) + " g", "C " + number(f.c) + " g", "F " + number(f.f) + " g"].join(" · ");
-            return col(node("logEntry", { name: f.name, edit: open("editItem", { id: f.id }), menu: open("logOptions", { id: f.id }), disabled: !!ui.busy }, [
-              row("nowrap", foodSourceIcon(f) && glyph(foodSourceIcon(f)), t(f.name + " · " + portion(f), "title")),
-              t([f.time, number(f.kcal) + " kcal", pcFat, drink && number(drink.amount) + " mL"].filter(Boolean).join(" · "), "label", "muted"),
-              writing ? statusLine("Saving to Health Connect", "running") : !f.synced && col(statusLine("Not in Health Connect", "failed"),
-                t(f.syncError || "Health Connect permission not granted", "label", "muted"))
-            ]), node("rule"));
-          }));
-        }) : t("No foods logged for this day.", "bodyMedium", "muted"),
+            const pcFat = ["P " + number(f.p) + " g", "C " + number(f.c) + " g", "F " + number(f.f) + " g"].join("  ");
+            return node("logEntry", { name: f.name, edit: open("editItem", { id: f.id }), menu: open("logOptions", { id: f.id }), disabled: !!ui.busy }, [
+              row("entry-heading", t(f.name, "bodyLarge"), t(number(f.kcal) + " kcal", "label")),
+              row("entry-meta", foodSourceIcon(f) && glyph(foodSourceIcon(f)),
+                t([portion(f), f.time, drink && number(drink.amount) + " mL"].filter(Boolean).join(" · "), "bodyMedium", "muted"),
+                writing ? statusLine("Saving to Health Connect", "running") : !f.synced && statusLine("Not in Health Connect", "failed")),
+              t(pcFat, "label", "muted")
+            ]);
+          })]);
+        })) : t("Nothing logged for this day.", "bodyMedium", "muted"),
         byDate(pending, s.date).length > 0 && section("Removal pending", byDate(pending, s.date).map(f => col(
           t(f.name + " · " + number(f.kcal) + " kcal"), t(f.syncError, "label", "warning"),
           f.syncError === "Health Connect permission not granted" && button("Allow Health Connect", open("welcome"), "text"),
@@ -467,7 +554,7 @@ const Ahaarly = (() => {
             row("", button("Add back to my log", ["addBackHealthRecord", food.id], "text"),
               button("Remove from Health Connect", open("removeHealthRecord", { id: food.id }), "text"))))),
         sx.otherNutrition && s.date === today && section("Also in Health Connect", t("165 kcal from other apps", "bodyMedium", "muted"), t("Banana · Health Connect · 11:05 · 165 kcal"))
-      ], { ...opts, subtitle: foodDayLabel(s.date), preBody: [ui.foodWrites?.length > 0 &&
+      ], { ...opts, band: foodDayLabel(s.date), actions: [icon("add", "Add food", ui.busy ? null : open("addFood"), true)], preBody: [ui.foodWrites?.length > 0 &&
         node("structured", { className: "fixed-date" }, [statusLine("Updating Health Connect…", "running")])] });
       }
       case "dashboard":
@@ -480,13 +567,15 @@ const Ahaarly = (() => {
           .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
         return screen("My Foods", [
           node("field", { label: "Search saved foods", key: "query", value: ui.query || "", input: "search", outlined: true }),
-          button("Add products", s.foodSession ? null : open("scanner", { origin: "foods", seed: true }), "text"),
           s.foodSession && card(t("Unfinished food", "title"), t(s.foodSession.draft?.name || "A food you were adding with AI", "bodyMedium", "muted"),
             row("", button("Resume", ["resumeFoodChat"], "text"), button("Discard", ["discardFoodSession"], "danger"))),
           node("filter", { key: "query" }, [
             foods.length ? foods.map(f => foodRow(f, go("foodDetail", { id: f.id }))) : t(search ? "No matching foods." : "No saved foods yet. Tap + to add one.", "bodyMedium", "muted")
           ])
-        ], { back, className: "my-foods", actions: [icon("packaged-food", "Barcode", open("scanner", { origin: "foods" })), icon("add", "Add food", ["draftFood"])] });
+        ], { back, className: "my-foods", band: "Find and manage your saved foods", actions: [
+          icon("packaged-food", "Barcode", s.canSeedCatalog === false ? open("scanner", { origin: "foods" }) : open("barcodeActions")),
+          icon("add", "Add food", ["draftFood"])
+        ] });
       }
       case "foodDetail": {
         const f = selectedFood;
@@ -524,9 +613,14 @@ const Ahaarly = (() => {
       }
       case "settings": return screen("Settings", [
         node("account", { name: demo.name, email: demo.email }, [button("Sign out", open("signOut"), "danger")]),
-        link("AI setup", "API key", go("ai")), link("Health Connect", "Permissions, sync, and sharing", go("health")),
-        link("Backup", "Google Drive and backup file", go("backup")), link("Usage", "", go("usage")), link("Privacy Policy", "", go("privacy")),
-        section("Photos", node("settingSelect", { label: "Keep photos", key: "retention", value: sx.retention, options: choices.retention[1] })),
+        node("structured", { className: "settings-tiles" }, [
+          link("AI setup", "Your Claude key and model", go("ai"), "", "key"),
+          link("Health Connect", "What Ahaarly reads and writes", go("health"), "", "link"),
+          link("Backup", "Google Drive and backup files", go("backup"), "", "backup"),
+          link("Usage", "Claude requests and token use", go("usage"), "", "dashboard"),
+          link("Privacy Policy", "How Ahaarly handles your data", go("privacy"), "", "privacy")
+        ]),
+        section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), setting: true }),
         section("Privacy", toggle("Share new products with Ahaarly", sx.shareCatalogProducts ?? true, ["toggle", "shareCatalogProducts"],
           "Send product details you confirm from a label for catalog review."),
           toggle("Diagnostics and usage", sx.diagnosticsEnabled ?? true, ["toggle", "diagnosticsEnabled"],
@@ -541,23 +635,28 @@ const Ahaarly = (() => {
           }),
           s.update === "available" && button("Download and install", open("installer"), "primary", true),
           S("updates", "Check for updates automatically", sx), link("Source code and licence", "", open("source")))
-      ], { ...opts, className: "settings-screen" });
+      ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
       case "ai": return screen("AI setup", [
-        section("Anthropic API key", sx.key ? card(row("between", col(t("Key saved", "title"), t("Ends in …demo", "label", "muted")), icon("edit", "Replace key", open("key"))),
-          row("", button(ui.busy?.operation === "keyTest" ? "Testing…" : "Test key", ui.busy ? null : ["testKey"], "text"),
-            button("Remove key", open("removeKey"), "danger"))) : col(t("Connect Claude to send meal descriptions and photos.", "bodyMedium", "muted"),
+        section("Anthropic API key", sx.key ? card(
+          row("between nowrap", col(t("Key saved", "title"), t("Ends in …demo", "label", "muted")),
+            row("nowrap", icon("edit", "Replace key", ui.busy ? null : open("key"), true),
+              { ...icon("delete", "Remove key", ui.busy ? null : open("removeKey"), true), tone: "danger" })),
+          row("", button(ui.busy?.operation === "keyTest" ? "Testing…" : "Test key", ui.busy ? null : ["testKey"], "text")))
+          : col(t("Connect Claude to send meal descriptions and photos.", "bodyMedium", "muted"),
           field("API key", "apiKey", ui.fields.apiKey || "", "password"), row("", button("Save key", ["saveKey"]), button("Use demo key", ["demoKey"], "text")))),
         sx.key && section("Models", t("Ahaarly picks the model for each message.", "bodyMedium"),
           t("Typed messages: Claude Haiku 5.5", "bodyMedium", "muted"), t("Messages with photos: Claude Sonnet 5.5", "bodyMedium", "muted"))
       ], opts);
       case "health": return screen("Health Connect", [
         section("Nutrition permissions", t(sx.nutrition ? "Ahaarly can save and read nutrition records." : "Nutrition read and write access is off.", "bodyMedium", "muted"),
-          !sx.nutrition && button("Allow nutrition access", open("permission", { key: "nutrition" })), link("Manage in Health Connect", "", open("manageHealth"))),
+          !sx.nutrition && button("Allow nutrition access", open("permission", { key: "nutrition" })), link("Manage in Health Connect", "", go("healthPermissions"))),
         section("Dashboard data", S("otherNutrition", "Nutrition from other apps", sx), S("otherDrinks", "Drinks from other apps", sx), S("steps", "Steps", sx)),
         section("Drink sync", S("syncDrinks", "Sync logged drinks", sx)),
         section("Claude access", t("Let Claude read these when a question needs them, such as planning meals around your activity.", "bodyMedium", "muted"),
           [["weight", "Weight"], ["height", "Height"], ["bodyFat", "Body fat"], ["shareSteps", "Steps"], ["activeCalories", "Active calories"], ["exercise", "Exercise"], ["history", "Older history"]].map(([key, label]) => S(key, label, sx)))
       ], opts);
+      case "healthPermissions": return screen("Health Connect permissions",
+        Object.entries(healthLabels).map(([key, label]) => toggle(label, !!sx[key], ["managePermission", key])), opts);
       case "profile": {
         const p = { ...s.profile, ...ui.fields };
         const fields = profileFields(p);
@@ -623,9 +722,6 @@ const Ahaarly = (() => {
     }
   }
 
-  const choices = {
-    retention: ["Keep photos", ["7 days", "30 days", "90 days", "Keep forever"]]
-  };
   const healthLabels = { nutrition: "Nutrition access", otherNutrition: "Read nutrition from other apps", otherDrinks: "Read drinks from other apps", steps: "Read steps", syncDrinks: "Write hydration records", weight: "Read weight", height: "Read height", bodyFat: "Read body fat", shareSteps: "Read steps for Claude", activeCalories: "Read active calories", exercise: "Read exercise", history: "Read older history" };
   const cancel = () => button("Cancel", ["close"], "text");
   const confirm = (title, description, label, action, variant = "primary") => modal(title, [t(description), row("end", cancel(), button(label, action, variant))]);
@@ -644,21 +740,24 @@ const Ahaarly = (() => {
       case "welcome": return modal("Connect nutrition", [t("Ahaarly uses Health Connect to save the food entries you approve and verify that they synced."),
         row("end", button("Not now", ["close"], "text"), button("Continue", open("permission", { key: "nutrition" })))]);
       case "menu": {
-        const query = draft.search ? (draft.query || "").trim().toLowerCase() : "";
-        const chats = s.chats.filter(c => !query || c.title.toLowerCase().includes(query));
+        const query = (draft.query || "").trim().toLowerCase();
+        const chats = s.chats.filter(c => !query || c.title.toLowerCase().includes(query) || chatDateMatches(chatDate(c), query));
         const matches = query ? s.chats.flatMap(c => c.messages.flatMap((m, index) => {
           const offset = m.text?.toLowerCase().indexOf(query) ?? -1;
           if (offset < 0) return [];
           return [link(c.title, m.text.slice(Math.max(0, offset - 28), offset + 112), ["selectChat", c.id, index])];
         })) : [];
         return modal("", [
-          link("New chat", "", ["newChat"], "", "new-chat"),
-          link("Search chats", "", ["formToggle", "search"], "", "search"), link("Dashboard", "", go("dashboard"), "", "dashboard"),
-          draft.search && node("field", { label: "Search titles and messages", key: "query", value: draft.query || "", input: "search", outlined: true }),
-          node("rule"),
+          node("drawerBrand"),
+          node("structured", { className: "drawer-actions col" }, [
+            node("drawerAction", { label: "Dashboard", name: "dashboard", action: go("dashboard") }),
+            node("chatSearch", { value: draft.query || "" }),
+            node("drawerAction", { label: "New chat", name: "new-chat", action: ["newChat"], outlined: true })
+          ]),
+          t("Chats", "label drawer-chats-label", "muted"),
           node("filter", { key: "query" }, [
             chats.map(c => {
-              const date = c.date || (D.validDate(c.created) ? c.created : today);
+              const date = chatDate(c);
               return node("history", { id: c.id, label: c.title, dayOfMonth: c.date && Number(c.date.slice(-2)), selected: s.dayChat === c.id,
                 detail: (date === today ? "Today · " : "") + historyDate(date), action: ["selectChat", c.id] });
             }),
@@ -758,6 +857,10 @@ const Ahaarly = (() => {
         return modal(f.name, [t("Saved per " + portion(f)), editAmount("Amount eaten", draft.amount ?? f.amount), field("Unit", "unit", draft.unit ?? f.unit),
           actionFooter("Review", ["reviewServing", data.id])]);
       }
+      case "addFood": return modal("Add food", [
+        link("Log manually", "", ["logManually"], "", "edit"),
+        link("Log saved food", "", open("pickFood", {}, true), "", "saved-food")
+      ], "sheet");
       case "logOptions": {
         const food = s.foodLog.find(item => item.id === data.id);
         if (!food) return null;
@@ -818,6 +921,11 @@ const Ahaarly = (() => {
           row("end", cancel(), !data.missing && button(blocked ? "Look up saved food" : data.problem ? "Try again" : "Look up", ["lookup"]))
         ]);
       }
+      case "barcodeActions": return modal("Barcode", [
+        link("Look up barcode", "", open("scanner", { origin: "foods" }, true), "", "packaged-food"),
+        s.canSeedCatalog !== false && link("Add to catalog", "", s.foodSession ? null
+          : open("scanner", { origin: "foods", seed: true }, true), "", "add")
+      ], "sheet");
       case "scanner": return modal("Scan barcode", [
         node("viewfinder"), button("Scan sample barcode", ["scanSample"], "primary", true),
         row("capture-actions", button("Type barcode number", open("barcode", data, true), "text"),
@@ -877,13 +985,8 @@ const Ahaarly = (() => {
         row("end", button("Keep editing", ["close"], "text"), button("Discard", ui.busy ? null : ["leaveFoodChat"], "danger"))]);
       case "permission": return modal("Health Connect", [t(healthLabels[data.key] || "Allow access", "title"), t("Allow Ahaarly to use this data in Health Connect?", "bodyMedium", "muted"),
         row("end", button("Don't allow", ["denyPermission"], "text"), button("Allow", ["allowPermission", data.key]))]);
-      case "manageHealth": return modal("Health Connect permissions", [Object.entries(healthLabels).map(([key, label]) => toggle(label, !!s.settings[key], ["managePermission", key])), button("Done", ["close"])]);
       case "key": return modal("Anthropic API key", [field("New API key", "apiKey", "", "password"), button("Use demo key", ["demoKey"], "text"), actionFooter("Save key", ["saveKey"])]);
       case "removeKey": return confirm("Remove API key?", "Add a key when you’re ready to use Claude again.", "Remove", ["removeKey"], "danger");
-      case "choices": {
-        const [title, items] = choices[data.key];
-        return modal(title, [items.map(label => link(label, "", ["choice", data.key, label], s.settings[data.key] === label ? "Selected" : "")), cancel()]);
-      }
       case "signOut": return confirm("Sign out of Ahaarly?", "Your food log, chats, and saved foods stay on this phone. Sign in with Google again anytime to continue.", "Sign out", ["signOut"], "danger");
       case "driveAuth": return confirm("Connect Google Drive", "Allow Ahaarly to store its backups in Google Drive for " + demo.email + "?", ui.busy?.operation === "drive" ? "Connecting…" : "Allow", ui.busy ? null : ["connectDrive"]);
       case "driveAccount": return confirm("Disconnect Google Drive?",

@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -26,12 +28,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +45,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
@@ -55,15 +60,20 @@ import com.piyushdoorwar.ahaarly.data.db.LogOrigin
 import com.piyushdoorwar.ahaarly.data.db.foodItem
 import com.piyushdoorwar.ahaarly.data.db.isLogged
 import com.piyushdoorwar.ahaarly.data.db.summary
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
 import com.piyushdoorwar.ahaarly.ui.components.FoodSourceIcon
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
-import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
+import com.piyushdoorwar.ahaarly.ui.components.StatusBadge
 import com.piyushdoorwar.ahaarly.ui.components.icon
-import com.piyushdoorwar.ahaarly.ui.foods.SectionHeader
+import com.piyushdoorwar.ahaarly.ui.components.PinnedPageBar
+import com.piyushdoorwar.ahaarly.ui.components.LocalHeaderIconColor
+import com.piyushdoorwar.ahaarly.ui.components.pageBand
+import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
 import com.piyushdoorwar.ahaarly.ui.foods.number
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -94,6 +104,7 @@ fun FoodLogScreen(
     val colors = LocalAhaarlyColors.current
     val logged = rows.filter(FoodEntry::isLogged)
     val pending = rows.filter { it.status == "pending_delete" }
+    var addOptions by rememberSaveable(day.toString()) { mutableStateOf(false) }
     var adding by remember(day) { mutableStateOf<FoodEntry?>(null) }
     var editing by remember(day) { mutableStateOf<FoodEntry?>(null) }
     var review by remember(day) { mutableStateOf<Pair<FoodEntry?, FoodEntry>?>(null) }
@@ -106,16 +117,24 @@ fun FoodLogScreen(
         vm.showDay(day)
         onPauseOrDispose { vm.hideDay(day) }
     }
+    val list = rememberLazyListState()
+    val dayLabel = foodLogDayLabel(day, today)
+    val addFood: @Composable () -> Unit = {
+        TooltipIconButton(AppIcons.add, "Add food",
+            tint = LocalHeaderIconColor.current ?: colors.ink, enabled = !action.busy) { addOptions = true }
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        SectionHeader("Food log", onBack, subtitle = foodLogDayLabel(day, today))
+        PinnedPageBar("Food log", list, onBack, subtitle = dayLabel, actions = addFood)
         (action.error ?: action.status)?.let { status ->
             ActivityStatusLine(status, if (action.error == null) ActivityStatus.RUNNING else ActivityStatus.FAILED,
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 16.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium)
         }
-        LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            pageBand("Food log", dayLabel, onBack, addFood)
             // HC-20: entries on any day that are not in Health Connect, with one retry for all of them.
             if (unsynced.isNotEmpty()) item {
                 val days = otherAffectedDays(unsynced.map(FoodEntry::date), day)
@@ -132,20 +151,24 @@ fun FoodLogScreen(
                     TextButton(enabled = !action.busy, onClick = vm::retryAll) { Text("Retry all") }
                 }
             }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DayTotals(logged)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        PrimaryButton({ adding = vm.newManualEntry(day) }, enabled = !action.busy) { Text("Log manually") }
-                        TextButton(onClick = { chooseFood = true }, enabled = !action.busy) { Text("Log saved food") }
-                    }
-                }
+            item { FoodLogTotals(logged) }
+            if (logged.isEmpty()) item { Text("Nothing logged for this day.", color = colors.muted) }
+            val meals = MealType.entries.mapNotNull { meal ->
+                val entries = logged.filter { it.meal_type == meal.key }.sortedBy { it.eaten_at }
+                entries.takeIf { it.isNotEmpty() }?.let { meal to it }
             }
-            if (logged.isEmpty()) item { Text("No foods logged for this day.", color = colors.muted) }
-            MealType.entries.forEach { meal ->
-                val entries = logged.filter { it.meal_type == meal.key }
-                if (entries.isNotEmpty()) item {
-                    LogGroupHeading(meal.label, "${displayAmount(entries.sumOf(FoodEntry::kcal), "kcal")} kcal", meal = meal)
+            meals.forEachIndexed { index, (meal, entries) ->
+                item(key = "meal:${meal.key}") {
+                    Column {
+                        if (index > 0) HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 16.dp), color = colors.border)
+                        Row(Modifier.fillMaxWidth().padding(end = 48.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(painterResource(meal.icon()), null, Modifier.size(20.dp), tint = colors.accent)
+                            Text(meal.label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                            Text("${displayAmount(entries.sumOf(FoodEntry::kcal), "kcal")} kcal", color = colors.muted,
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                        }
+                    }
                 }
                 items(entries, key = { it.id }) { entry ->
                     val linked = linkedDrinks.firstOrNull { it.foodEntryId == entry.id && it.status != DRINK_DELETING }
@@ -190,6 +213,16 @@ fun FoodLogScreen(
                 Text("${other.name} · ${other.source} · ${other.time.format(clock)}" +
                     (other.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
             }
+        }
+    }
+    if (addOptions) ActionSheet(onDismiss = { addOptions = false }, title = "Add food") {
+        ActionSheetRow("Log manually", enabled = !action.busy, icon = AppIcons.edit) {
+            addOptions = false
+            adding = vm.newManualEntry(day)
+        }
+        ActionSheetRow("Log saved food", enabled = !action.busy, icon = AppIcons.savedFood) {
+            addOptions = false
+            chooseFood = true
         }
     }
     removingOrphan?.let { orphan ->
@@ -259,24 +292,36 @@ internal fun otherAffectedDays(dates: List<String>, current: LocalDate): List<Lo
     dates.asSequence().distinct().map(LocalDate::parse).filter { it != current }.toList()
 
 @Composable
-private fun LogGroupHeading(title: String, detail: String? = null, meal: MealType? = null) {
+private fun FoodLogTotals(entries: List<FoodEntry>) {
     val colors = LocalAhaarlyColors.current
-    val label: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (meal != null) Icon(painterResource(meal.icon()), null, Modifier.size(20.dp), tint = colors.muted)
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    val macros = listOf("Protein" to entries.sumOf { it.protein_g }, "Carbs" to entries.sumOf { it.carbs_g },
+        "Fat" to entries.sumOf { it.fat_g })
+    Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, colors.border)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(displayAmount(entries.sumOf(FoodEntry::kcal), "kcal"), Modifier.alignByBaseline(),
+                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink)
+                Text("kcal", Modifier.alignByBaseline(), style = MaterialTheme.typography.labelMedium, color = colors.muted)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                macros.forEach { (label, value) ->
+                    Column(Modifier.weight(1f)) {
+                        Text(label, style = MaterialTheme.typography.labelMedium, color = colors.muted)
+                        Text("${displayAmount(value, "g")} g", color = colors.ink,
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                    }
+                }
+            }
         }
     }
-    if (meal != null && detail != null) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            label()
-            Text(detail, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-        }
-    } else {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            label()
-            if (detail != null) Text(detail, color = colors.muted)
-        }
+}
+
+@Composable
+private fun LogGroupHeading(title: String, detail: String? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        if (detail != null) Text(detail, color = LocalAhaarlyColors.current.muted)
     }
 }
 
@@ -290,32 +335,36 @@ private fun LogEntryRow(
     var menuOpen by remember { mutableStateOf(false) }
     val time = Instant.ofEpochMilli(entry.eaten_at).atOffset(ZoneOffset.ofTotalSeconds(entry.eaten_at_offset))
     val description = buildList {
+        add("${displayAmount(entry.quantity, entry.unit)} ${entry.unit}")
         add(time.format(clock))
-        add("${displayAmount(entry.kcal, "kcal")} kcal")
-        add("P ${displayAmount(entry.protein_g, "g")} g")
-        add("C ${displayAmount(entry.carbs_g, "g")} g")
-        add("F ${displayAmount(entry.fat_g, "g")} g")
-        if (drink != null) add("${displayAmount(drink.volumeMl, "mL")} mL")
+        if (drink != null) add("${displayAmount(drink.volumeMl, "mL")} mL fluid")
     }.joinToString(" · ")
+    val macros = "P ${displayAmount(entry.protein_g, "g")} g  C ${displayAmount(entry.carbs_g, "g")} g  F ${displayAmount(entry.fat_g, "g")} g"
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).heightIn(min = 48.dp).combinedClickable(enabled = !busy,
                 onClickLabel = "Edit", onClick = onEdit, onLongClickLabel = "Show entry options",
                 onLongClick = { menuOpen = true }).padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FoodSourceIcon(entry)
-                    Text("${entry.foodItem().recordName} · ${displayAmount(entry.quantity, entry.unit)} ${entry.unit}",
-                        style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(entry.foodItem().recordName, Modifier.weight(1f).alignByBaseline(), maxLines = 2,
+                        overflow = TextOverflow.Ellipsis, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
+                    Text("${displayAmount(entry.kcal, "kcal")} kcal", Modifier.alignByBaseline(), color = colors.ink,
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                 }
-                Text(description, color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                when (entry.status) {
-                    "confirmed" -> ActivityStatusLine("Saving to Health Connect", ActivityStatus.RUNNING)
-                    "sync_failed" -> {
-                        ActivityStatusLine("Not in Health Connect", ActivityStatus.FAILED)
-                        entry.sync_error?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FoodSourceIcon(entry)
+                        Text(description, color = colors.muted,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                    }
+                    when (entry.status) {
+                        "confirmed" -> ActivityStatusLine("Saving to Health Connect", ActivityStatus.RUNNING)
+                        "sync_failed" -> StatusBadge("Not in Health Connect", colors.danger)
                     }
                 }
+                Text(macros, color = colors.muted, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
+                entry.sync_error?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
             }
             Box {
                 HeaderIcon(AppIcons.more, "Options for ${entry.name}", Modifier, enabled = !busy, onClick = { menuOpen = true })
@@ -337,7 +386,6 @@ private fun LogEntryRow(
             Text(issue, color = colors.warning)
             TextButton(enabled = !busy, onClick = onReview) { Text("Review and re-save") }
         }
-        HorizontalDivider(color = colors.border)
     }
 }
 

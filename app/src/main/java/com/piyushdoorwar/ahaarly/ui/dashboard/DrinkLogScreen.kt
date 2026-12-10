@@ -52,6 +52,7 @@ import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
+import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
 import com.piyushdoorwar.ahaarly.ui.foods.SectionHeader
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -80,7 +81,7 @@ internal fun DrinkQuickAdd(
 ) {
     var add by rememberSaveable(date.toString()) { mutableStateOf(false) }
     val open = { vm.clearError(); add = true }
-    if (iconOnly) DashboardIconAction(AppIcons.add, "Add drink", onClick = open)
+    if (iconOnly) TooltipIconButton(AppIcons.add, "Add drink", onClick = open)
     else PrimaryButton(onClick = open) {
         Icon(painterResource(AppIcons.add), null, Modifier.size(18.dp))
         Text("Add drink", Modifier.padding(start = 6.dp))
@@ -106,8 +107,10 @@ internal fun DrinkLogScreen(
         LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                DashboardCard(date.format(dashboardDate), AppIcons.drink, DashboardMetric.FLUIDS.chartColor()) {
+                DashboardCard(date.format(dashboardDate), AppIcons.drink) {
                     if (shown.none { it.isLoggedDrink() } && external.isEmpty()) DashboardNote("No drinks logged")
+                    val water = shown.filter { it.isLoggedDrink() && it.plainWater }.sumOf { it.volumeMl }
+                    DashboardNote("${displayAmount(water, "mL")} mL plain water logged in Ahaarly")
                     DrinkQuickAdd(vm, date, today, zone, settings)
                     action.error?.let { Text(it, color = colors.warning) }
                 }
@@ -116,11 +119,11 @@ internal fun DrinkLogScreen(
                 DashboardCard(row.label, AppIcons.drink, headerActions = {
                     if (row.isLoggedDrink()) {
                         Row {
-                            DashboardIconAction(AppIcons.edit, "Edit ${row.label}", enabled = !action.busy) {
+                            TooltipIconButton(AppIcons.edit, "Edit ${row.label}", enabled = !action.busy) {
                                 vm.clearError()
                                 editing = row
                             }
-                            DashboardIconAction(AppIcons.delete, "Delete ${row.label}",
+                            TooltipIconButton(AppIcons.delete, "Delete ${row.label}",
                                 tint = colors.danger, enabled = !action.busy) { deleting = row }
                         }
                     }

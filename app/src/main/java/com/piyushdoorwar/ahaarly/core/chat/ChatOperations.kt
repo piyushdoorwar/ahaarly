@@ -19,7 +19,9 @@ data class RequestedAction(
 )
 
 @Serializable
-data class EntryTarget(val id: String, val label: String)
+data class EntryTarget(
+    val id: String, val label: String, val item: String? = null, val meal: String? = null, val energy: String? = null,
+)
 
 @Serializable
 data class ActionDetails(

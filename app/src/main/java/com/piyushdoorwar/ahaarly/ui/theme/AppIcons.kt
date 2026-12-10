@@ -6,6 +6,7 @@ import com.piyushdoorwar.ahaarly.R
 internal object AppIcons {
     val add = R.drawable.ic_add
     val back = R.drawable.ic_back
+    val backup = R.drawable.ic_backup
     val calendar = R.drawable.ic_calendar
     val camera = R.drawable.ic_camera
     val chat = R.drawable.ic_chat
@@ -18,8 +19,10 @@ internal object AppIcons {
     val edit = R.drawable.ic_edit
     val foodLog = R.drawable.ic_food_log
     val footsteps = R.drawable.ic_footsteps
+    val info = R.drawable.ic_info
     val key = R.drawable.ic_key
     val link = R.drawable.ic_link
+    val linkOff = R.drawable.ic_link_off
     val list = R.drawable.ic_list
     val mealBreakfast = R.drawable.ic_meal_breakfast
     val mealDinner = R.drawable.ic_meal_dinner
@@ -34,6 +37,7 @@ internal object AppIcons {
     val person = R.drawable.ic_person
     val photos = R.drawable.ic_photos
     val previous = R.drawable.ic_previous
+    val privacy = R.drawable.ic_privacy
     val refresh = R.drawable.ic_refresh
     val savedFood = R.drawable.ic_saved_food
     val search = R.drawable.ic_search
