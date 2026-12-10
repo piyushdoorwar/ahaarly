@@ -15,7 +15,7 @@ Ahaarly is built spec-first. `spec/` is the source of truth; start with
 - Once per clone: `git config core.hooksPath .githooks` (runs the public guard).
 
 ```bash
-./gradlew assembleDebug testDebugUnitTest lintDebug
+./gradlew assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest lintSiteDebug lintPlayDebug
 ```
 
 ## Never commit

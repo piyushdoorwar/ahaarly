@@ -34,87 +34,88 @@ internal static class UserAuthEndpoints
                 return Results.Json(new { error = "invalid_google_token" },
                     statusCode: StatusCodes.Status401Unauthorized);
 
-            var now = TruncateToMicroseconds(time.GetUtcNow());
-            await using var transaction = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellation);
-            var subjectHash = AccountDeletionEndpoints.HashSubject(identity.Sub);
-            var deletion = await database.Deletions.SingleOrDefaultAsync(row => row.SubjectHash == subjectHash, cancellation);
-            if (deletion?.DeletedAt is { } deletedAt && deletedAt <= now.AddDays(-90))
+            return await AccountDeletionEndpoints.RunSerializable<IResult>(database, async () =>
             {
-                database.Deletions.Remove(deletion);
-                deletion = null;
-            }
-            var user = await database.Users
-                .FirstOrDefaultAsync(entry => entry.GoogleSub == identity.Sub, cancellation);
-
-            if (deletion is { DeletedAt: null })
-            {
-                if (user is null || deletion.UserId != user.Id || user.DisabledAt != deletion.RequestedAt)
-                    return Results.Conflict(new { error = "deletion_state_conflict" });
-                if (!request.CancelDeletion || request.DeletionReference != deletion.Id)
-                    return AccountDeletionEndpoints.Pending(deletion);
-                user.DisabledAt = null;
-                database.Deletions.Remove(deletion);
-            }
-            else if (deletion?.DeletedAt is { } completed)
-            {
-                if (!request.StartNew || request.DeletionReference != deletion.Id)
-                    return Results.Json(new { error = "account_deleted", reference = deletion.Id,
-                        deletedAt = completed }, statusCode: 409);
-                if (user is not null)
-                    return Results.Conflict(new { error = "deletion_state_conflict" });
-                database.Deletions.Remove(deletion);
-            }
-            else if (request.CancelDeletion || request.StartNew)
-            {
-                return Results.Conflict(new { error = "deletion_state_changed" });
-            }
-
-            var isNewUser = false;
-            if (user is null)
-            {
-                isNewUser = true;
-                user = new UserAccount
+                var now = TruncateToMicroseconds(time.GetUtcNow());
+                var subjectHash = AccountDeletionEndpoints.HashSubject(identity.Sub);
+                var deletion = await database.Deletions.SingleOrDefaultAsync(row => row.SubjectHash == subjectHash, cancellation);
+                if (deletion?.DeletedAt is { } deletedAt && deletedAt <= now.AddDays(-90))
                 {
-                    GoogleSub = identity.Sub,
-                    Email = identity.Email,
-                    DisplayName = identity.DisplayName,
-                    PictureUrl = identity.PictureUrl,
-                    SignInCount = 1,
+                    database.Deletions.Remove(deletion);
+                    deletion = null;
+                }
+                var user = await database.Users
+                    .FirstOrDefaultAsync(entry => entry.GoogleSub == identity.Sub, cancellation);
+
+                if (deletion is { DeletedAt: null })
+                {
+                    if (user is null || deletion.UserId != user.Id || user.DisabledAt != deletion.RequestedAt)
+                        return Results.Conflict(new { error = "deletion_state_conflict" });
+                    if (!request.CancelDeletion || request.DeletionReference != deletion.Id)
+                        return AccountDeletionEndpoints.Pending(deletion);
+                    user.DisabledAt = null;
+                    database.Deletions.Remove(deletion);
+                }
+                else if (deletion?.DeletedAt is { } completed)
+                {
+                    if (!request.StartNew || request.DeletionReference != deletion.Id)
+                        return Results.Json(new { error = "account_deleted", reference = deletion.Id,
+                            deletedAt = completed }, statusCode: 409);
+                    if (user is not null)
+                        return Results.Conflict(new { error = "deletion_state_conflict" });
+                    database.Deletions.Remove(deletion);
+                }
+                else if (request.CancelDeletion || request.StartNew)
+                {
+                    return Results.Conflict(new { error = "deletion_state_changed" });
+                }
+
+                var isNewUser = false;
+                if (user is null)
+                {
+                    isNewUser = true;
+                    user = new UserAccount
+                    {
+                        GoogleSub = identity.Sub,
+                        Email = identity.Email,
+                        DisplayName = identity.DisplayName,
+                        PictureUrl = identity.PictureUrl,
+                        SignInCount = 1,
+                        LastSeenAt = now,
+                    };
+                    database.Users.Add(user);
+                }
+                else
+                {
+                    if (user.DisabledAt is not null)
+                        return Results.Json(new { error = "account_disabled" },
+                            statusCode: StatusCodes.Status403Forbidden);
+
+                    user.Email = identity.Email;
+                    if (string.IsNullOrWhiteSpace(user.DisplayName))
+                        user.DisplayName = identity.DisplayName;
+                    user.PictureUrl = identity.PictureUrl ?? user.PictureUrl;
+                    user.SignInCount += 1;
+                    user.LastSeenAt = now;
+                }
+
+                var rawToken = SessionTokens.Create();
+                var expiresAt = now + SessionAuthFilter.SessionLifetime;
+                database.Sessions.Add(new UserSession
+                {
+                    UserId = user.Id,
+                    TokenHash = SessionTokens.Hash(rawToken)!,
                     LastSeenAt = now,
-                };
-                database.Users.Add(user);
-            }
-            else
-            {
-                if (user.DisabledAt is not null)
-                    return Results.Json(new { error = "account_disabled" },
-                        statusCode: StatusCodes.Status403Forbidden);
+                    ExpiresAt = expiresAt,
+                });
+                await database.SaveChangesAsync(cancellation);
 
-                user.Email = identity.Email;
-                if (string.IsNullOrWhiteSpace(user.DisplayName))
-                    user.DisplayName = identity.DisplayName;
-                user.PictureUrl = identity.PictureUrl ?? user.PictureUrl;
-                user.SignInCount += 1;
-                user.LastSeenAt = now;
-            }
-
-            var rawToken = SessionTokens.Create();
-            var expiresAt = now + SessionAuthFilter.SessionLifetime;
-            database.Sessions.Add(new UserSession
-            {
-                UserId = user.Id,
-                TokenHash = SessionTokens.Hash(rawToken)!,
-                LastSeenAt = now,
-                ExpiresAt = expiresAt,
-            });
-            await database.SaveChangesAsync(cancellation);
-            await transaction.CommitAsync(cancellation);
-
-            return Results.Ok(new GoogleSignInResponse(
-                rawToken,
-                expiresAt,
-                isNewUser,
-                UserSerialization.ToSummary(user)));
+                return Results.Ok(new GoogleSignInResponse(
+                    rawToken,
+                    expiresAt,
+                    isNewUser,
+                    UserSerialization.ToSummary(user)));
+            }, cancellation);
         }).RequireRateLimiting("public-auth");
 
         var authenticated = app.MapGroup("/api/v1")

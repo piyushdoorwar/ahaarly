@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Ahaarly.Api.Catalog;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Ahaarly.Api.Identity;
 
@@ -28,17 +29,17 @@ internal static class AccountDeletionEndpoints
             var hash = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
                 ? SessionTokens.Hash(header[7..].Trim()) : null;
             if (hash is null) return Results.Unauthorized();
-            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            var now = db.Now();
-            var session = await db.Sessions.Include(s => s.User).SingleOrDefaultAsync(s => s.TokenHash == hash, ct);
-            if (session is null || session.ExpiresAt <= now) return Results.Unauthorized();
-            var existing = await db.Deletions.SingleOrDefaultAsync(d => d.UserId == session.UserId, ct);
-            if (existing is { DeletedAt: null } && session.RevokedAt == existing.RequestedAt)
-                return Receipt(existing);
-            if (session.RevokedAt is not null) return Results.Unauthorized();
-            var result = await Request(db, session.User, now, ct);
-            await tx.CommitAsync(ct);
-            return result;
+            return await RunSerializable<IResult>(db, async () =>
+            {
+                var now = db.Now();
+                var session = await db.Sessions.Include(s => s.User).SingleOrDefaultAsync(s => s.TokenHash == hash, ct);
+                if (session is null || session.ExpiresAt <= now) return Results.Unauthorized();
+                var existing = await db.Deletions.SingleOrDefaultAsync(d => d.UserId == session.UserId, ct);
+                if (existing is { DeletedAt: null } && session.RevokedAt == existing.RequestedAt)
+                    return Receipt(existing);
+                if (session.RevokedAt is not null) return Results.Unauthorized();
+                return await Request(db, session.User, now, ct);
+            }, ct);
         }).RequireRateLimiting("public-auth");
 
         // GA-L5: browser identity verification does not issue a session or create an account.
@@ -51,12 +52,12 @@ internal static class AccountDeletionEndpoints
             try { identity = await verifier.VerifyAsync(request.IdToken, ct); }
             catch (HttpRequestException) { return Results.Json(new { error = "auth_provider_unavailable" }, statusCode: 503); }
             if (identity is null) return Results.Json(new { error = "invalid_google_token" }, statusCode: 401);
-            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            var user = await db.Users.SingleOrDefaultAsync(u => u.GoogleSub == identity.Sub, ct);
-            if (user is null) return Results.NotFound(new { error = "account_not_found" });
-            var result = await Request(db, user, db.Now(), ct);
-            await tx.CommitAsync(ct);
-            return result;
+            return await RunSerializable<IResult>(db, async () =>
+            {
+                var user = await db.Users.SingleOrDefaultAsync(u => u.GoogleSub == identity.Sub, ct);
+                if (user is null) return Results.NotFound(new { error = "account_not_found" });
+                return await Request(db, user, db.Now(), ct);
+            }, ct);
         }).RequireRateLimiting("public-auth");
     }
 
@@ -76,23 +77,50 @@ internal static class AccountDeletionEndpoints
     }
 
     // GA-L3: invoked exclusively by the allowlisted operator's confirmed POST.
-    internal static async Task<string?> Complete(CatalogDb db, Guid reference, CancellationToken ct)
+    internal static Task<string?> Complete(CatalogDb db, Guid reference, CancellationToken ct) =>
+        RunSerializable<string?>(db, async () =>
+        {
+            var row = await db.Deletions.SingleOrDefaultAsync(d => d.Id == reference && d.DeletedAt == null, ct);
+            if (row?.UserId is not { } userId) return null;
+            var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId, ct);
+            if (user is null || user.DisabledAt != row.RequestedAt) return null;
+            var email = user.Email;
+            var now = db.Now();
+            row.UserId = null;
+            row.ReviewedAt = now;
+            row.DeletedAt = now;
+            // FK cascade removes sessions and draft quotas, SetNull unlinks catalog drafts.
+            db.Users.Remove(user);
+            await db.SaveChangesAsync(ct);
+            return email;
+        }, ct);
+
+    internal static async Task<T> RunSerializable<T>(CatalogDb db, Func<Task<T>> change, CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        var row = await db.Deletions.SingleOrDefaultAsync(d => d.Id == reference && d.DeletedAt == null, ct);
-        if (row?.UserId is not { } userId) return null;
-        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId, ct);
-        if (user is null || user.DisabledAt != row.RequestedAt) return null;
-        var email = user.Email;
-        var now = db.Now();
-        row.UserId = null;
-        row.ReviewedAt = now;
-        row.DeletedAt = now;
-        // FK cascade removes sessions and draft quotas, SetNull unlinks catalog drafts.
-        db.Users.Remove(user);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return email;
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                var result = await change();
+                await transaction.CommitAsync(ct);
+                return result;
+            }
+            catch (Exception error) when (attempt < 3 && IsAccountWriteConflict(error))
+            {
+                // Roll back and re-read the winning state before returning a receipt or creating a session.
+                db.ChangeTracker.Clear();
+                await Task.Delay(TimeSpan.FromMilliseconds(20 << attempt), ct);
+            }
+        }
+    }
+
+    private static bool IsAccountWriteConflict(Exception error)
+    {
+        var postgres = (error is DbUpdateException ? error.InnerException : error) as PostgresException;
+        return postgres?.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected ||
+            postgres is { SqlState: PostgresErrorCodes.UniqueViolation,
+                ConstraintName: "IX_users_GoogleSub" or "IX_account_deletions_UserId" or "IX_account_deletions_SubjectHash" };
     }
 }
 

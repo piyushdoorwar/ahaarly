@@ -21,8 +21,8 @@ npm --prefix telemetry test
 
 1. Deploy `ahaarly-telemetry` (`cloudflare.config.ts`) to the Cloudflare account hosting
    `piyushdoorwar.com`, routed on `ahaarly.piyushdoorwar.com/telemetry/*`. The deploy
-   tools are pinned in `package.json` (`cf` with Wrangler as its build tool), so use them
-   rather than a global install:
+   tools are pinned in `package.json` (`cf` with Wrangler as its build tool). Use
+   Node.js 24.22.0 or a newer release in the Node.js 24 series for these commands:
 
    ```bash
    cd telemetry

@@ -32,6 +32,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.DefaultNavTransitions
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.ui.foods.CatalogSeedScreen
@@ -210,7 +211,7 @@ class MainActivity : ComponentActivity() {
                             openFoodLogFor = { date -> nav.navigate("food_log/$date") },
                             openIntent = ::startActivity,
                             calorieTarget = { date -> preferences?.dashboard?.targetsOn(date)?.calories },
-                            retentionDays = preferences?.photoDays ?: 30,
+                            retentionDays = preferences?.photoDays ?: PhotoPolicy.DEFAULT_RETENTION_DAYS,
                             needsApiKey = !key.busy && key.ending == null,
                             profileName = preferences?.profileName.orEmpty(),
                             profilePhoto = preferences?.profilePhoto?.let(settings::profilePhoto),
