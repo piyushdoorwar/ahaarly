@@ -240,11 +240,15 @@ interface DayDao {
     @Query("SELECT * FROM usage_log ORDER BY created_at DESC, id DESC")
     fun observeUsage(): Flow<List<UsageRow>>
 
+    @Query("SELECT DISTINCT date, meal_type FROM food_entry WHERE status IN ('confirmed', 'synced', 'sync_failed') ORDER BY date")
+    fun observeLoggedMealGroups(): Flow<List<LoggedMealGroup>>
+
     @Query("DELETE FROM usage_log")
     suspend fun clearUsage()
 }
 
 data class LogOrigin(val id: String, val chat_id: String)
+data class LoggedMealGroup(val date: String, val meal_type: String)
 
 @Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
     StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 8)
