@@ -77,7 +77,8 @@ looks like a different product. This spec records what was found and how to fix 
   files when building), which removes the Google Fonts request from the site (SU-04) and lets
   `/admin` keep `style-src 'self'` and `font-src 'self'`. The admin header uses the site's
   header style with an "Admin" label and a link back to the site, and admin pages opt in to
-  the same view transitions (WS-02). `/admin` stays server-rendered by the API, with no
+  the same view transitions (WS-02); its layout, the header included, is WS-07's console
+  shell. `/admin` stays server-rendered by the API, with no
   scripts, behind Cloudflare Access, and is never linked from public pages, listed in
   `sitemap.xml` or `llms.txt`, or indexed (`X-Robots-Tag: noindex` on every admin
   response). Why: one product should look like one product, but the operator console should
@@ -123,6 +124,112 @@ looks like a different product. This spec records what was found and how to fix 
     own sake.
   - The web app at `/app` gets its own spec, with data sync between the phone and the web as
     its first open question. It is not part of the first Play release.
+
+- WS-07 **The admin is an operator console in Ahaarly's colours.** `/admin` is a tool for
+  working through data, so it has its own layout: a console shell. It does not reuse the public
+  site's marketing header. Every colour is a `DESIGN.md` token from `site/assets/tokens.css`
+  (WS-03). No colour value is written in the admin stylesheet except the derived band shades
+  below. Everything here is plain CSS, so it holds for the server-rendered admin (no scripts)
+  and carries over unchanged to the React app (WS-06).
+  - **Shell.** On a window 1024px or wider: a 256px sidebar on the left, and on the right a
+    header band above the page content. A status bar runs across the foot. The window itself
+    never scrolls: the content area scrolls on its own, so the sidebar, band and status bar stay
+    put. The canvas is `background`. Panels sit on it with 12px gaps (16px between sidebar and
+    content), and content is centred up to 1440px wide. On a narrower window the sidebar sits
+    above the band and its navigation becomes one row that scrolls sideways.
+  - **Sidebar.** A `surface` card with a 1px `border` and 12px radius. At the top: the Ahaarly
+    mark (34px), "Ahaarly" in 16px semibold `ink`, and "Admin" below it in 11px `muted`; this
+    block links to `/admin`. Then a small `muted` section label ("Catalog") and the navigation:
+    Overview, Product catalog, Review queue, each with its icon. Items are at least 40px high,
+    8px radius, 14px text. The current page has `aria-current="page"` and is filled with
+    `primary` in `onPrimary` medium text, with its icon in `primaryTint`. Other items are `ink`,
+    and on hover or focus take a `primaryTint` fill with `accent` text and icon. A pending-draft
+    count, when above zero, is a small pill after "Review queue". At the foot of the sidebar:
+    "Back to site" (to `/`), and "Sign out", which goes to Cloudflare Access's logout.
+  - **Header band.** A 16px-radius band with 24px horizontal padding, filled with a
+    120-degree gradient between two deep shades of `primary`
+    (`color-mix(in srgb, var(--primary) 60%, black)` to `color-mix(in srgb, var(--primary) 45%,
+    black)`; check browser support when building), dark enough that the green title words
+    below reach 4.5:1 and white text over 10:1.
+    It carries decorative shapes drawn as CSS background gradients in Ahaarly's greens only: a
+    ring in the dark-mode `accent` green near the bottom right, a soft `primaryTint` disc at
+    low opacity near the top, a thin white ring at about 20% opacity, and a faint glow at the
+    top left. The shapes never sit behind the text, are hidden from assistive technology, and
+    the band is the same in light and dark (`primary` does not change between modes). In it:
+    the page title in 26px semibold, tracking -0.015em, with its first word in `onPrimary` and
+    the rest in the dark-mode `accent` green ("Product **catalog**", "Review **queue**"), and
+    below it one line in `onPrimary` at 85% saying what the page is for (hidden on very narrow
+    windows). On the right, the signed-in operator's avatar: their initials from the Cloudflare
+    Access email in the profile-avatar style (`primaryTint` with `accent` initials), 36px, with
+    a thin ring of the `accent` green and the full email as its accessible name. The page's
+    main action ("Add product") sits at the top right of the content, not in the band.
+  - **Cards.** Content groups are `surface` cards with a 1px `border` and 12px radius, 20px
+    padding, and a 14px semibold `ink` title. There are no shadows except that a linked tile
+    gains a 3px inset `accent` underline on hover or focus.
+  - **Overview tiles.** Each metric (approved products, pending drafts, lookups by outcome,
+    accounts) is a tile: a 36px square of 8px radius in `primaryTint` with the `accent` icon,
+    then the label in 13px `body` and the value in 23px semibold `ink` with tabular figures.
+    Tiles sit in a grid of one, two or three columns by width. A tile that leads somewhere is a
+    link with the hover underline above.
+  - **Tables.** The product list, the review queue and version history are compact tables of
+    13px text. The head is a `primaryTint` band with a 1px `border` line under it, and labels
+    are 10.5px bold uppercase with 0.06em letter-spacing in `accent`. Rows have 10px vertical
+    padding, a 1px `border` line between them (none under the last), body cells in `body`,
+    and a `surfaceSubtle` hover. Short values (barcodes, dates, counts, status) stay on one
+    line. A table wider than its card scrolls sideways inside the card rather than wrapping
+    words. The first column has 12px left padding.
+  - **Detail lists.** Product details, nutrition and draft fields are label and value rows: a
+    144px label column in 13px `muted`, the value in `ink`, and a 1px `border` line between
+    rows. A changed field in a draft keeps its "Previously ..." line in `muted` and gets a
+    `primaryTint` row background.
+  - **Badges.** Status (approved, pending, rejected, hidden, source) is a pill: 999px radius,
+    11.5px medium text, 1px by 8px padding, with a small icon. Tones: neutral
+    (`surfaceRaised` with `muted`), good (`primaryTint` with `accent`), check
+    (`warning` text on a 10% `warning` fill), bad (`danger` text on a 10% `danger` fill).
+  - **Controls.** Buttons and fields are 36px high with an 8px radius and 13px text. Primary:
+    `primary` fill with `onPrimary` medium text, darkened on hover; one per page section at
+    most. Secondary: `surface` with a 1px `border` and `ink` text, taking a `primaryTint` fill
+    and an `accent` border and text on hover. Text button: no container, `muted` text, with a
+    `surfaceRaised` hover. Small: 30px high, 12.5px text, for row actions. Danger: `danger`
+    fill, only for actions that cannot be undone (permanent delete, reject group), and always
+    after a confirmation page. Disabled controls are at 45% opacity with a not-allowed cursor.
+    Fields have a 1px `border`, `borderStrong` on hover, and on focus an `accent` border with a
+    3px ring of `accent` at low opacity; placeholders are `muted`. The catalog search has a
+    search icon inside the field. Pagination is a row of secondary buttons around "Page N".
+  - **Tabs**, where a page has more than one panel: a row of 13px medium labels over a 1px
+    `border` line. The current tab has a 2px `accent` underline and `accent` text; the others
+    are `muted` and get a `borderStrong` underline on hover.
+  - **Notices.** Empty, success and error messages are one line in 13px with the IC-05 status
+    glyph: `muted` for empty and done, `danger` for errors, and `role="alert"` on an error.
+    A refusal or problem page (not on the allowlist, a failed catalog action) is a single
+    centred `surface` card, at most 448px wide, with the Ahaarly mark (52px), "Ahaarly Admin" in
+    12px `muted`, a 20px semibold title, one sentence in `body`, and one full-width primary
+    action.
+  - **Status bar.** 34px high, `surface` with a 1px `border` line on top, 12px `muted` text:
+    "Ahaarly Admin", a middle dot, and the API's running version in tabular figures.
+  - **Type.** DM Sans 400, 500 and 600 from `site/assets/fonts/` (WS-03). Base text is 14px;
+    barcodes, IDs and hashes use the monospace stack at 12px. Numbers in tables and tiles
+    use tabular figures.
+  - **Icons.** Material Symbols, outlined, weight 400, grade 0, fill 0, at 16 to 20px, taken
+    unchanged by name as IC-01 requires for the app. They are listed by role in a manifest
+    and served as one same-origin SVG sprite (no icon font, no CDN), so `img-src 'self'`
+    still holds. The candidate symbols are checked against the Material Symbols catalogue
+    when the manifest is written, and a name that does not exist is replaced there and here:
+    Overview `dashboard`, Product catalog `inventory_2`, Review queue `fact_check`, Add
+    product `add`, Search `search`, Back to site `arrow_back`, Sign out `logout`, approved
+    `check_circle`, pending `schedule`, rejected `block`, hidden `visibility_off`, label photo
+    source `photo_camera`, web page source `link`, lookups `barcode_scanner`, accounts
+    `group`.
+  - **Motion.** Hover and focus colour changes take 120ms. Page changes use the WS-02 view
+    transitions, with the sidebar, band and status bar named so they stay put while the content
+    cross-fades. `prefers-reduced-motion` turns off both.
+  - **Accessibility.** Text meets 4.5:1 against its background in both modes, the band text
+    included, and focus is always visible (the field ring, or a 2px `accent` outline on links
+    and buttons). The sidebar is a `nav` labelled "Admin", and the band's title is the page's
+    `h1`.
+  *(test: the admin stylesheet uses only token variables apart from the band shades; every
+  admin page renders the sidebar with exactly one `aria-current="page"` item; the icon
+  sprite holds every manifest role)*
 
 ## Not in scope
 

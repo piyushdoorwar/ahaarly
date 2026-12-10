@@ -2,6 +2,23 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 The admin becomes an operator console (WS-07)
+
+- **`/admin` gets a console shell (sidebar, header band, scrolling content, status bar)
+  instead of the public site's header.** Why: the admin is used to work through lists and
+  review drafts, not to read about the app. A fixed sidebar keeps the three sections one
+  click away, a band names the page clearly, and compact tables, badges and tiles fit more
+  rows on screen than the marketing layout. WS-03 still holds: the same tokens, DM Sans and
+  transitions, so it reads as Ahaarly. Alternatives: give the admin the public site's header
+  and page width (rejected: it wastes space on data pages and makes the admin look like a
+  marketing page); a component library theme (rejected: scripts and a build step the
+  server-rendered admin does not have, WS-06).
+- **The band is the one place with derived colours.** Why: white and green type on
+  `primary` itself fails contrast, so the band uses two deeper mixes of `primary`
+  computed in CSS rather than new hex values, and the shapes use only Ahaarly's greens.
+- **Admin icons follow IC-01** (Material Symbols by name, from a manifest), served as a
+  same-origin sprite, so the strict content security policy is unchanged.
+
 ## 2026-12-09 Ideas from reviewing another Claude chat assistant
 
 A review of a web-based Claude assistant (a tool loop over an MCP server, with
