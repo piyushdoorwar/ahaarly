@@ -50,7 +50,9 @@ data class DailyTargets(
 data class DashboardPreferences(
     val targets: Map<String, DailyTargets> = emptyMap(),
     val bottleMl: Double? = null,
+    val glassMl: Double = 250.0,
 ) {
+    val quickGlassMl: Double get() = glassMl.takeIf(::validDrinkMl) ?: 250.0
     fun targetsOn(date: LocalDate): DailyTargets =
         targets.entries.filter { it.key <= date.toString() }.maxByOrNull { it.key }?.value ?: DailyTargets()
 

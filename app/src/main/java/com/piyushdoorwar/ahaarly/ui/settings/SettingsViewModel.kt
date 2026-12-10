@@ -146,6 +146,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.settings.setOlderHistory(on) }
     }
 
+    fun setGlassSize(ml: Double) {
+        viewModelScope.launch { container.settings.setGlassSize(ml) }
+    }
+
+    fun markQuickNoticeSeen(onSaved: () -> Unit) {
+        viewModelScope.launch { container.settings.markQuickNoticeSeen(); onSaved() }
+    }
+
     fun setPhotoDays(days: Int) {
         viewModelScope.launch { container.settings.setPhotoDays(days) }
     }

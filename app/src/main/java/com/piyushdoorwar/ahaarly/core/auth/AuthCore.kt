@@ -11,6 +11,7 @@ object AuthConfig {
     const val ORIGIN_HOST = "ahaarly.piyushdoorwar.com"
     const val BASE_URL = "https://$ORIGIN_HOST"
     const val NOTICE_NUTRITION_PROMPT = "nutrition_prompt_v1"
+    const val NOTICE_QUICK_ENTRY = "quick_entry_v1"
     const val REFRESH_INTERVAL_MS = 6L * 60L * 60L * 1000L
 }
 
