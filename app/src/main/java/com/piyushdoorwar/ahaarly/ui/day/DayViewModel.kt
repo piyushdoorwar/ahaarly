@@ -104,6 +104,32 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val container = (app as AhaarlyApp).container
     private val dao = container.database.dayDao()
     val photos = container.photos
+    internal val reportAppVersion get() = container.versionName ?: "unknown"
+
+    /** RP-03/04: only explicit submit; mark locally after a successful server receipt. */
+    internal suspend fun submitReport(messageId: String, payload: com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload): String? {
+        return try {
+            val message = dao.message(messageId) ?: return "This reply is no longer available."
+            if (message.role != "assistant" || message.chat_id != _selected.value.id) return "This reply is no longer available."
+            if (!payload.valid()) return "Choose a reason and remove any credentials from the report."
+            val key = container.keys.useSaved()
+            if (!key.isNullOrBlank() && (payload.reply.contains(key) || payload.comment.orEmpty().contains(key))) {
+                return "This report contains your API key and cannot be sent."
+            }
+            val session = container.sessions.useSaved() ?: return "Sign in again before sending this report."
+            container.authClient.submitReplyReport(session, payload)
+            dao.insertAction(com.piyushdoorwar.ahaarly.data.db.ChatActionRow(
+                "reported:$messageId", messageId, REPORT_MARKER, "{}", "confirmed"))
+            null
+        } catch (e: CancellationException) { throw e }
+        catch (e: com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient.AuthHttpException) {
+            when (e.statusCode) {
+                429 -> "Too many reports. Wait a minute and try again."
+                401, 403 -> "Sign in again before sending this report."
+                else -> "Couldn't send the report. Your draft is still here; try again."
+            }
+        } catch (_: Exception) { "Couldn't connect. Your report is still here; retry when online." }
+    }
     private val _today = MutableStateFlow(actualToday())
     val today = _today.asStateFlow()
     private val _selected = MutableStateFlow(ChatSelection.today(_today.value))

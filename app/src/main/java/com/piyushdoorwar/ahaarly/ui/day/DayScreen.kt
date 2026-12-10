@@ -87,6 +87,7 @@ import com.piyushdoorwar.ahaarly.data.db.DRINK_PROPOSED
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.data.db.summary
+import com.piyushdoorwar.ahaarly.core.chat.reportText
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
@@ -216,6 +217,8 @@ fun DayScreen(
         else -> day.format(dateLabel)
     }
     val draft = drafts[chat.id] ?: ChatDraft()
+    var reporting by remember(chat.id) { mutableStateOf<ReportTarget?>(null) }
+    reporting?.let { target -> ReplyReportSheet(target, vm.reportAppVersion, onDismiss = { reporting = null }, submit = { vm.submitReport(target.messageId, it) }) }
     var reviewing by remember(chat.id) { mutableStateOf<String?>(null) }
     var editing by remember(chat.id) { mutableStateOf<String?>(null) }
     var editingDrink by remember(chat.id) { mutableStateOf<DrinkEntry?>(null) }
@@ -333,10 +336,22 @@ fun DayScreen(
                     val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
                     val messageActions = content.actions.filter { it.message_id == message.id }
                     val receipts = messageActions.filter {
-                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS) &&
+                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, REPORT_MARKER) &&
                             !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
                     }
                     val outcomes = loggedOutcomes(saved, edits, savedDrinks, receiptDrinks)
+                    val asked = choices[message.id]
+                    val reported = messageActions.any { it.type == REPORT_MARKER }
+                    var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
+                    val selectedReply = reportText(
+                        message.text?.let(::readableMarkdown),
+                        asked?.question?.readableText(),
+                        (proposal + saved + edits).map { it.summary() },
+                        (proposedDrinks + savedDrinks).map { "${it.label}: ${it.volumeMl} mL" },
+                    )
+                    val reportAction: (() -> Unit)? = if (message.role == "assistant" && !reported && selectedReply.isNotBlank()) {
+                        { reporting = ReportTarget(message.id, selectedReply, message.ai_model, message.prompt_version) }
+                    } else null
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val date = DayBoundary.dayOf(Instant.ofEpochMilli(message.created_at), ZoneId.systemDefault())
                         val prior = messages.getOrNull(index - 1)?.let {
@@ -344,16 +359,21 @@ fun DayScreen(
                         }
                         if (date != prior) Text(date.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
                             color = colors.muted, style = MaterialTheme.typography.labelMedium)
-                        val asked = choices[message.id]
+                        if (reported && !expanded) {
+                            Text("You reported this reply", color = colors.muted)
+                            TextButton(onClick = { expanded = true }) { Text("Show") }
+                            return@Column
+                        }
+                        if (reported) TextButton(onClick = { expanded = false }) { Text("Hide reported reply") }
                         if (message.role == "assistant") FinishedSteps(messageActions)
                         if (asked != null) {
                             val later = messages.asSequence().drop(index + 1).filter { it.role == "user" }
                                 .mapNotNull(ChatMessage::choiceBlocks)
                             ChoiceMessage(message.created_at, message.text, asked, choiceState(later, asked.toolId),
                                 enabled = !action.busy, onOther = { composerFocus.requestFocus(); keyboard?.show() },
-                                onSend = vm::answerChoice, showTime = false)
+                                onSend = vm::answerChoice, showTime = false, onReport = reportAction)
                         } else if (message.text != null || message.image_paths != null) {
-                            MessageBubble(message, retentionDays, vm.photos::file, showTime = false)
+                            MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
                         }
                         if (message.awaiting_reply && action.turnId != message.id) {
                             FailedReply(message.reply_failure, !action.busy, openAiSetup,
@@ -362,7 +382,7 @@ fun DayScreen(
                         }
                         val proposalSummary = proposal.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.summary() }
                         if (proposal.isNotEmpty() || proposedDrinks.isNotEmpty()) {
-                            MessageWithActions(message.created_at, proposalSummary, showTime = false) {
+                            MessageWithActions(message.created_at, proposalSummary, showTime = false, onReport = reportAction) {
                                 ProposalCard(
                                     rows = proposal, enabled = !action.busy && resolution(message) == null &&
                                         (proposal.none { it.edit_snapshot != null } || targets != null && linked != null),
@@ -395,8 +415,8 @@ fun DayScreen(
                                 }
                             }
                         }
-                        if (summary == null) renderedReceipts()
-                        else MessageWithActions(message.created_at, summary, showTime = false) { renderedReceipts() }
+                        if (summary == null && savedDrinks.isEmpty()) renderedReceipts()
+                        else MessageWithActions(message.created_at, summary, showTime = false, onReport = reportAction) { renderedReceipts() }
                         if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
                         Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
                             else Alignment.CenterStart) { MessageMeta(message.created_at) }
@@ -624,7 +644,8 @@ private fun ConversationPrompt(
 }
 
 @Composable
-internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (String) -> File, showTime: Boolean = true) {
+internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: (String) -> File, showTime: Boolean = true,
+    onReport: (() -> Unit)? = null) {
     val colors = LocalAhaarlyColors.current
     val photos = message.imagePaths().map(photoFile)
     val available = photos.filter(File::isFile)
@@ -652,7 +673,7 @@ internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: 
             }
         }
     } else {
-        MessageWithActions(message.created_at, message.text?.let(::readableMarkdown), showTime = showTime) {
+        MessageWithActions(message.created_at, message.text?.let(::readableMarkdown), showTime = showTime, onReport = onReport) {
             message.text?.let {
                 ChatMarkdown(it, Modifier.padding(end = 12.dp))
             }

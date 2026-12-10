@@ -81,6 +81,11 @@ class BackendAuthClient(
             request("POST", "/api/v1/catalog/drafts", sessionToken, draft, seeding)
         }
 
+    internal suspend fun submitReplyReport(sessionToken: String, payload: com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload) =
+        withContext(Dispatchers.IO) {
+            request("POST", "/api/v1/reports", sessionToken, Json.encodeToString(payload))
+        }
+
     suspend fun logout(sessionToken: String) = withContext(Dispatchers.IO) {
         request(
             method = "POST",
