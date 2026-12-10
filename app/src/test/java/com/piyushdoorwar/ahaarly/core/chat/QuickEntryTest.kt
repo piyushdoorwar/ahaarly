@@ -16,7 +16,7 @@ class QuickEntryTest {
         unit = "piece", nutrients = mapOf("kcal" to 100.0, "protein_g" to 3.0, "carbs_g" to 18.0, "fat_g" to 2.0)))
     private fun read(text: String, foods: List<FoodReference> = listOf(roti), bottle: Double? = 800.0) =
         QuickEntry.read(text, foods, 250.0, bottle)
-    @Test fun waterAndPresets() {
+    @Test fun `QE-02 water words, units, fractions and presets`() {
         for ((text, expected) in listOf("250 ml water" to 250.0, "1 L pani" to 1000.0,
             "one glass paani" to 250.0, "2 glasses of water" to 500.0, "my bottle" to 800.0, "half a bottle" to 400.0,
             "½ bottle" to 400.0, "1/2 bottle" to 400.0, "quarter bottle" to 200.0,
@@ -28,7 +28,7 @@ class QuickEntryTest {
         assertFalse(read("250 ml juice").complete)
         assertFalse(read("1 cup water").complete)
     }
-    @Test fun statedNumbersAndMixedMeal() {
+    @Test fun `QE-02 QE-03 stated numbers, meal words and a mixed meal`() {
         val item = read("dinner 550 cal, 30 g protein, 60 g carbs").items.single() as QuickItem.Food
         assertEquals(MealType.DINNER, item.meal)
         assertEquals(mapOf("kcal" to 550.0, "protein_g" to 30.0, "carbs_g" to 60.0), item.values)
@@ -78,7 +78,7 @@ class QuickEntryTest {
             library + second.copy(id = "duplicate")).complete)
     }
 
-    @Test fun ambiguousOrUnsupportedNeverCreatesCompleteRead() {
+    @Test fun `QE-03 ambiguous or unsupported text never creates a complete read`() {
         assertFalse(read("2 roti", listOf(roti, roti.copy(id = "second"))).complete)
         assertFalse(read("roti").complete)
         assertFalse(read("actually 3").complete)
@@ -87,5 +87,16 @@ class QuickEntryTest {
         assertFalse(read("100 g roti").complete)
         assertEquals(1, read("250 ml water and unknown").items.size)
         assertTrue(QuickEntry.examples(listOf(roti), 250.0, null).all { read(it).complete })
+    }
+
+    @Test fun `QE-04 help says nothing was logged, what was read and examples that read without AI`() {
+        val partial = read("250 ml water and unknown")
+        assertFalse(partial.complete)
+        val examples = QuickEntry.examples(listOf(roti), 250.0, null)
+        val help = QuickEntry.help(partial, examples)
+        assertTrue(help.contains("Nothing was logged"))
+        assertTrue(help.contains("I understood: Water"))
+        assertTrue(examples.isNotEmpty())
+        examples.forEach { assertTrue(help.contains(it)); assertTrue(read(it).complete) }
     }
 }

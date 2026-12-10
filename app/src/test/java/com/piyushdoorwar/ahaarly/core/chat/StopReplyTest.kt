@@ -19,7 +19,7 @@ class StopReplyTest {
         assertEquals("", active.stoppingReply().stoppedPartial)
     }
 
-    @Test fun `SR-02 partial text round trips as display metadata not a tool result`() {
+    @Test fun `SR-02 SR-03 partial text round trips as display metadata never sent as a tool result`() {
         val partial = "Invented partial reply\n"
         val row = ChatActionRow("stopped:fixture", "fixture", STOPPED_REPLY, Json.encodeToString(partial), "shown")
         assertEquals(partial, row.stoppedText())
