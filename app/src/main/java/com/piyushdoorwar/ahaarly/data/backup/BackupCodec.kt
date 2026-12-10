@@ -165,7 +165,10 @@ internal object BackupCodec {
         if (!fields.containsAll(setOf("format", "version", "food_entries", "messages", "my_foods", "usage_log")) ||
             (version >= 2 && "drink_entries" !in fields) || reader.nextToken() != null
         ) throw InvalidBackup("The backup file is incomplete or invalid.")
-        BackupSnapshot(entries, conversations, messages, foods, actions, usage, profile, settings, images, drinks)
+        // BK-22: a retention option from a newer/older app must not block restoring the log.
+        val restoredSettings = if (settings.photoDays in setOf(0, 7, 30, 90)) settings
+            else settings.copy(photoDays = BackupPreferences().photoDays)
+        BackupSnapshot(entries, conversations, messages, foods, actions, usage, profile, restoredSettings, images, drinks)
     }
 
     private inline fun <reified T> JsonGenerator.rows(name: String, rows: List<T>) {
