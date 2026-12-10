@@ -48,7 +48,7 @@ and [28 Label reading](28-label-reading.md).
   recognition (ML Kit, the BC-02 formats) beside the LR-01 text recognition, before
   anything is sent. Nothing leaves the phone for this step. Exactly one distinct valid
   code across the turn's photos becomes that turn's barcode (`photo_barcode`). Several
-  distinct codes are not linked automatically . Digits printed under the bars and
+  distinct codes are not linked automatically. Digits printed under the bars and
   read by OCR never replace a decoded barcode. *(test)*
 - PK-05 **Known product first.** Before the turn goes to Claude, the app looks up the
   turn's barcode as SC-04 steps 1 and 2: My Foods, then the Ahaarly catalog. On a hit,
