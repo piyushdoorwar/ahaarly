@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Health Connect sharing with Anthropic (HX-03, HX-04)
+
+- [Google Play's Android Health Permissions guidance](https://support.google.com/googleplay/android-developer/answer/12991134)
+  requires explicit, informed consent before sharing health data with a third party. Ahaarly
+  requests consent for each kind before allowing Claude lookups, even when Health Connect
+  read access was previously granted. The disclosure names Anthropic, the daily summaries
+  sent to it, and where the summaries are stored. Historical lookup results stay in the
+  local chat and its backups. Ahaarly replaces those results with an explanation before
+  sending the conversation in a later turn.
+
 ## 2026-12-10 Dashboard connection icon and compact cards (DH-17..DH-19)
 
 - **Health Connect state is a header icon, not a line in the card.** Why: the body kept
