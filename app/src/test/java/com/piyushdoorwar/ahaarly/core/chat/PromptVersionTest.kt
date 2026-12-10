@@ -14,10 +14,10 @@ class PromptVersionTest {
         "2026-12-10.1" to "e48b816e62cb2d772a579a33bfad258fac5d0a3888373b004cab5011e32cfe48",
         "2026-12-10.2" to "b4c6cfee482a91e95ba4f7ee539d72712ed9aea10afdc85283598127716fe6df",
         "2026-12-10.3" to "505f0624eb0e7386a23edc7d51e0bf552a8c18f6cca0b7fe98601642010071fe",
-        "2026-12-10.4" to "82a3b8a7ed8fb047b83c13bcf8d677cd2e4746764e006a4925ca5e2a0158ed8b",
+        "2026-12-10.4" to "86cdfbdd85818d6eeb359a436c56758194e8ef8307397fdb0186c80894d1e9a8",
     )
 
-    @Test fun `CL-18 static prompt and tool changes require a version bump`() {
+    @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {
         val assets = File("src/main/assets")
         val tools = (RequestPlan.logToolNames + RequestPlan.editorToolNames).distinct().sorted()
         assertEquals(tools.toSet(), assets.listFiles()!!.filter { it.extension == "json" }.map { it.nameWithoutExtension }.toSet())
@@ -28,6 +28,9 @@ class PromptVersionTest {
             add(RequestPlan.foodEditorSystem().toString())
             add("title")
             add(ChatTitle.instructions)
+            add("barcode web search")
+            add(com.piyushdoorwar.ahaarly.core.barcode.CitedProductSearch.instructions)
+            add(com.piyushdoorwar.ahaarly.core.barcode.CitedProductSearch.tool)
             add("log tools")
             addAll(RequestPlan.logToolNames)
             add("editor tools")
