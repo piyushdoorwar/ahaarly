@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Dashboard connection icon and compact cards (DH-17..DH-19)
+
+- **Health Connect state is a header icon, not a line in the card.** Why: the body kept
+  room for a message that might appear, which left large empty areas, and a message that
+  appears or goes away moves the layout. A fixed icon slot before the existing header icons
+  changes nothing else when it appears. Alternatives: keep the reserved space (rejected:
+  looks broken); show the message only when settled without reserving space (rejected:
+  layout shift, DH-07a).
+- **No "Logged" label on fiber and no plain-water line on the Hydration card.** Why: both
+  explained a detail most visits do not need; the detail pages already show sources,
+  partial reporting and the plain-water subtotal.
+
 ## 2026-12-10 One outcome card per turn and a coloured totals strip (OC, TS)
 
 - **Every outcome of a turn goes in one card, one row each, with Health Connect status
