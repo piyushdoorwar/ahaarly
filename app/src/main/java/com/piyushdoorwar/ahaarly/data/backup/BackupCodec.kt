@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonFactory
 import com.fasterxml.jackson.core.JsonGenerator
 import com.fasterxml.jackson.core.JsonParser
 import com.fasterxml.jackson.core.JsonToken
+import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardPreferences
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
@@ -35,7 +36,7 @@ internal data class BackupPreferences(
     val model: String? = null,
     @SerialName("summary_model") val summaryModel: String? = null,
     val effort: String = "medium",
-    @SerialName("photo_retention_days") val photoDays: Int = 30,
+    @SerialName("photo_retention_days") val photoDays: Int = PhotoPolicy.DEFAULT_RETENTION_DAYS,
     val dashboard: DashboardPreferences? = null,
 )
 
@@ -165,7 +166,10 @@ internal object BackupCodec {
         if (!fields.containsAll(setOf("format", "version", "food_entries", "messages", "my_foods", "usage_log")) ||
             (version >= 2 && "drink_entries" !in fields) || reader.nextToken() != null
         ) throw InvalidBackup("The backup file is incomplete or invalid.")
-        BackupSnapshot(entries, conversations, messages, foods, actions, usage, profile, settings, images, drinks)
+        // BK-22: a retention option from a newer/older app must not block restoring the log.
+        val restoredSettings = if (settings.photoDays in PhotoPolicy.retentionOptions) settings
+            else settings.copy(photoDays = PhotoPolicy.DEFAULT_RETENTION_DAYS)
+        BackupSnapshot(entries, conversations, messages, foods, actions, usage, profile, restoredSettings, images, drinks)
     }
 
     private inline fun <reified T> JsonGenerator.rows(name: String, rows: List<T>) {

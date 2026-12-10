@@ -138,7 +138,10 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
 - SR-02 Stop cancels the request at once. Text already shown stays, muted, under a
   **Stopped** label; no proposal, choice card or app action from that turn is shown or run,
   since those need a completed turn (Streaming replies). Lookups already done are
-  read-only, so nothing needs undoing. *(test)*
+  read-only, so nothing needs undoing.
+  Stopped text is local display-only, attached to the unanswered turn; remove it
+  on successful Retry or Discard. Stop is offered after the user turn is durable
+  and until the final proposal commit begins. *(test)*
 - SR-03 A stopped turn is handled like an interrupted one (FR-04 to FR-06): my message
   keeps Retry and Discard, the stopped text is never sent to Claude, and the composer is
   free at once. Usage rows for calls that completed before Stop stay (UL-01). *(test)*
@@ -350,7 +353,10 @@ from inside the app, and the developer to act on reports.
   and the app version.
   It never holds my other messages, photos, food logs, or the API key. It goes to
   `POST /api/v1/reports` with my session (GA-03), rate-limited per account (`429`).
-  Offline, the sheet says so and keeps the report to send when online. *(test)*
+  Offline, the sheet says so and keeps the report to send when online. The user retries
+  explicitly; the sheet never sends in the background. Use a random report ID (not a
+  chat or message ID) to make retries idempotent. Older replies without model/version
+  metadata show unknown; never substitute the current model or prompt version. *(test)*
 - RP-04 After sending, the reported reply is collapsed for me behind "You reported this
   reply", with **Show** to expand it. The stored turn is unchanged (append-only) and still
   replayed to Claude as before. *(test)*
@@ -410,7 +416,11 @@ instant, free answer for plain entries (HA-10).
 - QE-05 **Review as usual.** A quick entry opens the same proposal card and review table
   as a Claude proposal (CF-11), marked **Read without AI**. Nothing reaches Health Connect
   without confirmation. Corrections ("actually 3") are not understood by the rules; the
-  user edits the card instead, or Claude handles them when a key exists. *(test)*
+  user edits the card instead, or Claude handles them when a key exists. The local
+  proposal uses the existing review persistence and tool-result representation, but
+  does not make an API call or write Usage. Unstated required legacy macro columns
+  remain zero with a visible note that they were not supplied. Local help exchanges
+  are excluded from AI replay and title input. *(test)*
 - QE-06 **One-time note.** The first time a user without a key opens a chat, a single note
   explains: without an AI key, Ahaarly understands simple entries like "250 ml water",
   "lunch 600 kcal" or "2 roti" from My Foods; photos, descriptions and questions need AI.

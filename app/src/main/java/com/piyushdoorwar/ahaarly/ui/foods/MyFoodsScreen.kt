@@ -65,7 +65,11 @@ import com.piyushdoorwar.ahaarly.ui.day.FailedReply
 import com.piyushdoorwar.ahaarly.ui.day.MessageWithActions
 import com.piyushdoorwar.ahaarly.ui.day.PhotoThumbnail
 import com.piyushdoorwar.ahaarly.ui.day.PhotoViewer
+import com.piyushdoorwar.ahaarly.ui.day.ReplyReportSheet
+import com.piyushdoorwar.ahaarly.ui.day.ReportTarget
 import com.piyushdoorwar.ahaarly.ui.day.readableMarkdown
+import com.piyushdoorwar.ahaarly.core.chat.reportDraftSummary
+import com.piyushdoorwar.ahaarly.core.chat.reportText
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
@@ -76,6 +80,7 @@ fun MyFoodsScreen(
     openChat: (FoodReference?, MyFood?, Boolean) -> Unit,
     resumeChat: () -> Unit = {},
     openSeeding: () -> Unit = {},
+    needsApiKey: Boolean = false,
 ) {
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
     val pending by vm.pending.collectAsStateWithLifecycle()
@@ -85,6 +90,7 @@ fun MyFoodsScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var edit by rememberSaveable { mutableStateOf(false) }
+    var addManually by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var barcodeOpen by remember { mutableStateOf(false) }
@@ -97,7 +103,7 @@ fun MyFoodsScreen(
         .sortedBy { it.food.name?.lowercase() }
     val selected = foods.firstOrNull { it.id == selectedId }
     if (selected != null) FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
-        onDelete = { deleting = true }, onUpdate = { selectedId = null; openChat(selected, null, false) },
+        onDelete = { deleting = true }, onUpdate = { if (needsApiKey) edit = true else { selectedId = null; openChat(selected, null, false) } },
         barcodeMatch = selected.id == matchedSavedId,
         onRecheck = if (selected.food.barcode != null) {
             { recheck = selected; barcodeOpen = true }
@@ -109,7 +115,7 @@ fun MyFoodsScreen(
             HeaderIcon(AppIcons.packagedFood, "Barcode") {
                 if (canSeed) barcodeActions = true else barcodeOpen = true
             }
-            HeaderIcon(AppIcons.add, "Add food") { openChat(null, null, false) }
+            HeaderIcon(AppIcons.add, "Add food") { if (needsApiKey) addManually = true else openChat(null, null, false) }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
@@ -146,6 +152,8 @@ fun MyFoodsScreen(
             PinnedPageBar("My Foods", list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)
         }
     }
+    if (addManually) MyFoodEditor(MyFood(), title = "Add food manually", onDismiss = { addManually = false },
+        onSave = { vm.store(it, null, { addManually = false }, { error = "Couldn't save the food." }) })
     selected?.let { selected ->
         when {
             edit && match == null -> MyFoodEditor(
@@ -244,6 +252,8 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
 fun FoodEditorChatScreen(
     vm: MyFoodsViewModel, onBack: () -> Unit, openAiSetup: () -> Unit,
     onSeedSubmitted: (alreadyListed: Boolean) -> Unit = {},
+    needsApiKey: Boolean = false,
+    onAiForDraft: () -> Unit = openAiSetup,
 ) {
     val session by vm.session.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
@@ -261,6 +271,8 @@ fun FoodEditorChatScreen(
     var sharing by remember(session.id) { mutableStateOf<Pair<MyFood, CatalogDraftReview>?>(null) }
     var reviewedFood by remember(session.id) { mutableStateOf<MyFood?>(null) }
     var submittingSeed by remember(session.id) { mutableStateOf(false) }
+    var reporting by remember(session.id) { mutableStateOf<ReportTarget?>(null) }
+    var expandedReport by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
 
     fun saveFood(food: MyFood, draft: CatalogDraftSubmission? = null) {
         sharing = null
@@ -275,8 +287,18 @@ fun FoodEditorChatScreen(
     val list = rememberLazyListState()
     val hasStatus = session.action.sending || session.action.error != null
     val turns = session.turns.filter { !it.hidden || it.unanswered && session.action.turnId != it.id }
+    val proposalReports = remember(session.turns) {
+        session.turns.filter { !it.user && !it.hidden }
+            .mapNotNull { turn -> reportDraftSummary(turn.blocks)?.let { turn.id to it } }.toMap()
+    }
+    val activeDraftTurn = turns.lastOrNull { it.id in proposalReports }
     val showLabelGuidance = session.catalogBarcode != null && session.catalogLabelPhoto == null
     val count = turns.size + listOf(session.hasProposal, hasStatus, showLabelGuidance).count { it }
+    if (needsApiKey && session.action.needsKey) AlertDialog(
+        onDismissRequest = vm::dismissAiRequired, title = { Text("Add your API key to log with AI") },
+        text = { Text("Your text and photos will stay in the draft. You can also enter food details manually.") },
+        confirmButton = { TextButton(onClick = { vm.dismissAiRequired(); onAiForDraft() }) { Text("Set up AI") } },
+        dismissButton = { TextButton(onClick = vm::dismissAiRequired) { Text("Not now") } })
     val follow = !list.canScrollForward
 
     fun close() {
@@ -306,17 +328,28 @@ fun FoodEditorChatScreen(
         LazyColumn(Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(turns, key = { _, turn -> turn.id }) { index, turn ->
-                Column {
+                Column turnContent@ {
+                    if (turn.reported && expandedReport != turn.id) {
+                        Text("You reported this reply", color = colors.muted)
+                        TextButton(onClick = { expandedReport = turn.id }) { Text("Show") }
+                        return@turnContent
+                    }
+                    if (turn.reported) TextButton(onClick = { expandedReport = null }) { Text("Hide reported reply") }
                     val asked = if (turn.user) null else remember(turn.blocks) { ChoiceQuestion.fromBlocks(turn.blocks) }
+                    val report = if (!turn.user && !turn.hidden && !turn.reported) {
+                        val text = reportText(readableMarkdown(turn.text), asked?.question?.readableText(),
+                            listOfNotNull(proposalReports[turn.id]), emptyList())
+                        if (text.isBlank()) null else ({ reporting = ReportTarget(turn.id, text, turn.aiModel, turn.promptVersion) })
+                    } else null
                     if (asked != null) {
                         val later = turns.asSequence().drop(index + 1).filter(FoodTurn::user).map(FoodTurn::blocks)
                         ChoiceMessage(turn.sentAt, turn.text, asked, choiceState(later, asked.toolId),
                             enabled = !session.action.busy && !saving,
                             onOther = { composerFocus.requestFocus(); keyboard?.show() },
-                            onSend = { _, values -> vm.answerChoice(asked.toolId, values) })
+                            onSend = { _, values -> vm.answerChoice(asked.toolId, values) }, onReport = report)
                     } else if (!turn.hidden) {
                         MessageWithActions(turn.sentAt, if (turn.user) turn.text else readableMarkdown(turn.text), Modifier.fillMaxWidth(),
-                            if (turn.user) Alignment.End else Alignment.Start) {
+                            if (turn.user) Alignment.End else Alignment.Start, onReport = report) {
                             turn.photos.chunked(2).forEach { group ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     group.forEach { file -> PhotoThumbnail(file, Modifier.size(96.dp)) { viewing = turn.photos to turn.photos.indexOf(file) } }
@@ -332,7 +365,7 @@ fun FoodEditorChatScreen(
                     if (turn.unanswered && session.action.turnId != turn.id) {
                         FailedReply(turn.replyFailure, !session.action.busy && !saving, openAiSetup,
                             onRetry = { vm.retryReply(turn.id) }, onDiscard = { vm.discardReply(turn.id) },
-                            detail = turn.failureDetail)
+                            detail = turn.failureDetail, stoppedText = turn.stoppedText)
                     }
                 }
             }
@@ -341,14 +374,22 @@ fun FoodEditorChatScreen(
                     color = colors.muted)
             }
             if (session.hasProposal) item {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(session.food.label.ifBlank { "New food" }, style = MaterialTheme.typography.titleLarge)
-                    NutritionFactsLabel(session.food)
-                    FoodChangeSummary(saved, session.food)
-                    val issues = session.food.issues()
-                    if (issues.isNotEmpty()) Text("Check: ${issues.joinToString(", ")}", color = colors.warning)
-                    PrimaryButton({ review = true }, Modifier.fillMaxWidth(), enabled = !session.action.busy && !saving) {
-                        Text("Review draft")
+                val turn = activeDraftTurn
+                if (turn?.reported == true && expandedReport != turn.id) return@item
+                val report: (() -> Unit)? = turn?.takeUnless(FoodTurn::reported)?.let {
+                    val text = reportText(readableMarkdown(it.text), null, listOfNotNull(proposalReports[it.id]), emptyList())
+                    ({ reporting = ReportTarget(it.id, text, it.aiModel, it.promptVersion) })
+                }
+                MessageWithActions(turn?.sentAt ?: 0L, null, Modifier.fillMaxWidth(), showTime = false, onReport = report) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(session.food.label.ifBlank { "New food" }, style = MaterialTheme.typography.titleLarge)
+                        NutritionFactsLabel(session.food)
+                        FoodChangeSummary(saved, session.food)
+                        val issues = session.food.issues()
+                        if (issues.isNotEmpty()) Text("Check: ${issues.joinToString(", ")}", color = colors.warning)
+                        PrimaryButton({ review = true }, Modifier.fillMaxWidth(), enabled = !session.action.busy && !saving) {
+                            Text("Review draft")
+                        }
                     }
                 }
             }
@@ -358,12 +399,18 @@ fun FoodEditorChatScreen(
                     ?: "Share a label, food photo, or nutrition details.", color = colors.muted)
             }
         }
+        if (needsApiKey && !session.seeding && !session.hasProposal) TextButton(enabled = !session.action.busy && !saving,
+            onClick = { review = true }) { Text("Enter food details manually") }
         ChatComposer(session.draft, !session.action.busy && !saving, vm, session.id,
             Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 16.dp, vertical = 8.dp),
             requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest,
-            focusRequester = composerFocus)
+            focusRequester = composerFocus, canStopReply = session.action.canStopReply && !saving, needsApiKey = needsApiKey)
     }
     viewing?.let { (files, start) -> PhotoViewer(files, start) { viewing = null } }
+    reporting?.let { target ->
+        ReplyReportSheet(target, vm.reportAppVersion, onDismiss = { reporting = null },
+            submit = { vm.submitReport(target.messageId, it) })
+    }
     if (review && sharing == null) MyFoodEditor(reviewedFood ?: session.food, onDismiss = {
         if (!saving) {
             review = false

@@ -167,7 +167,9 @@ Status: Built 2026-12-10 (PB-13..PB-16, server and Android record IDs).
   and `system` for anything else. An account ID or a user's email is never an actor, so
   SC-10 holds. Bulk statements that bypass the context set the same columns in their SQL,
   except the served mark a public lookup sets (SC-23), which is not a change to the
-  product and leaves its metadata alone.
+  product and leaves its metadata alone. The minimal account deletion record (GA-L3,
+  GA-L7) is the privacy exception: it has domain dates and no actor columns; the user
+  link is cleared on completion and the record is purged after 90 days.
   `CreatedAt` replaces the older per-table creation and audit timestamps; domain times
   such as `LastSeenAt`, `ReviewedAt` and `ExpiresAt` stay. A product's `UpdatedAt` is the
   time of its current version (SC-14), since only a version change saves the row. *(test)*

@@ -5,6 +5,7 @@ import com.piyushdoorwar.ahaarly.core.telemetry.ClaudeErrorReason
 /** FR-04: persist only reason codes and derive safe copy on display. */
 object ReplyFailure {
     const val MISSING_KEY = "missing_key"
+    const val STOPPED = "stopped"
     const val REFUSED = "refused"
     const val CUT_OFF = "cut_off"
     const val LOOKUP_LIMIT = "lookup_limit"
@@ -33,6 +34,7 @@ object ReplyFailure {
         ClaudeErrorReason.GRAMMAR_TOO_LARGE, ClaudeErrorReason.PROMPT_TOO_LONG,
         ClaudeErrorReason.INVALID_TOOL_SCHEMA, ClaudeErrorReason.INVALID_REQUEST, ClaudeErrorReason.MODEL_NOT_FOUND ->
             "An app problem prevented the reply. Diagnostics can report it. You can retry or discard this message."
+        STOPPED -> "Stopped"
         null, ClaudeErrorReason.INTERRUPTED -> "The reply was interrupted. Try again."
         REFUSED -> "Claude couldn't help with that message."
         CUT_OFF -> "The reply was cut off. Try again."

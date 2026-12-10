@@ -15,10 +15,16 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.piyushdoorwar.ahaarly.core.auth.DeletionNotice
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -35,8 +41,11 @@ fun SignInScreen(
     onContinueWithGoogle: () -> Unit,
     onOpenPrivacy: () -> Unit,
     updateRequired: (@Composable () -> Unit)? = null,
+    deletion: DeletionNotice? = null, rebind: Boolean = false,
+    onDeletionAction: () -> Unit = {}, onDismissGate: () -> Unit = {},
 ) {
     val colors = LocalAhaarlyColors.current
+    var confirm by rememberSaveable { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -53,6 +62,34 @@ fun SignInScreen(
             AppMark(size = 64.dp, filled = true)
             if (updateRequired != null) {
                 updateRequired()
+            } else if (deletion != null || rebind) {
+                val pending = deletion?.error == "deletion_pending"
+                val heading = when {
+                    rebind -> "Keep this phone's data?"
+                    pending -> "Your account deletion is under review"
+                    else -> "We no longer have an Ahaarly account for you"
+                }
+                val action = when {
+                    rebind -> "Keep this phone's data"
+                    pending -> "Cancel request"
+                    else -> "Start a new account"
+                }
+                Text(heading, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                Text(if (rebind) "This is the same verified Google account. Reconnect your existing local data to your new Ahaarly account."
+                    else "Your data on this phone and in Google Drive remains yours.", color = colors.muted)
+                deletion?.reference?.let { Text("Reference: $it", style = MaterialTheme.typography.bodyMedium) }
+                deletion?.requestedAt?.let { Text("Requested: ${it.take(10)}") }
+                deletion?.deletedAt?.let { Text("Deleted: ${it.take(10)}") }
+                error?.let { Text(it, color = colors.warning) }
+                PrimaryButton(onClick = { confirm = true }, enabled = !busy) { Text(action) }
+                TextButton(onClick = onDismissGate, enabled = !busy) { Text("Sign out") }
+                if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+                    title = { Text("$action?") },
+                    text = { Text(if (pending) "Withdraw the deletion request and restore account access?"
+                        else if (rebind) "Reconnect this phone's data to the new account?"
+                        else "Create a fresh Ahaarly account with this Google identity?") },
+                    confirmButton = { TextButton(onClick = { confirm = false; onDeletionAction() }) { Text(action) } },
+                    dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
             } else {
                 Text(
                     text = "Sign in to Ahaarly",

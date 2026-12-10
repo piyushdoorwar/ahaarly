@@ -6,6 +6,10 @@ import com.piyushdoorwar.ahaarly.claude.ClaudeReply
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
+import com.piyushdoorwar.ahaarly.core.chat.QuickEntry
+import com.piyushdoorwar.ahaarly.core.chat.QuickItem
+import com.piyushdoorwar.ahaarly.core.chat.QuickRead
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
@@ -41,6 +45,8 @@ import java.time.ZoneOffset
 import java.util.Base64
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import com.piyushdoorwar.ahaarly.core.chat.FinishedStep
@@ -64,6 +70,86 @@ class DayChatRepository(
     private val actions = ChatActions(dao)
     private val lookups = ChatLookups(dao, health)
 
+    /** QE-03/05: local-only help, or an atomic user turn and reviewable proposal. */
+    internal suspend fun quickRead(text: String, settings: Settings, daily: LocalDate?, now: ZonedDateTime): QuickRead {
+        val result = QuickEntry.read(text, foods.usable(), settings.dashboard.quickGlassMl, settings.dashboard.bottleMl)
+        val day = daily ?: DayBoundary.dayOf(now.toInstant(), now.zone)
+        return if (result.items.any { it.loggedAt(day, now).isAfter(now) }) result.copy(complete = false) else result
+    }
+
+    internal suspend fun saveLocalTurn(chat: String, daily: LocalDate?, text: String, read: QuickRead,
+        settings: Settings, now: ZonedDateTime) {
+        val at = now.toInstant().toEpochMilli()
+        val day = DayBoundary.dayOf(now.toInstant(), now.zone)
+        val foodDay = daily ?: day
+        val assistant = RecordIds.new()
+        val library = if (read.complete) emptyList() else foods.usable()
+        val reply = if (read.complete) QUICK_REPLY else QuickEntry.help(read,
+            QuickEntry.examples(library, settings.dashboard.quickGlassMl, settings.dashboard.bottleMl))
+        val rows = if (read.complete) read.items.filterIsInstance<QuickItem.Food>().map { food ->
+            val values = food.values
+            val missing = listOf("protein_g", "carbs_g", "fat_g").filterNot { it in values }
+            val eatenAt = food.loggedAt(foodDay, now)
+            FoodEntry(id = RecordIds.new(), date = foodDay.toString(), eaten_at = eatenAt.toInstant().toEpochMilli(),
+                eaten_at_offset = eatenAt.offset.totalSeconds, meal_type = food.meal.key, name = food.name,
+                brand = food.saved?.food?.brand, quantity = food.amount, unit = food.unit,
+                kcal = values.getValue("kcal"), protein_g = values["protein_g"] ?: 0.0,
+                carbs_g = values["carbs_g"] ?: 0.0, fat_g = values["fat_g"] ?: 0.0,
+                fiber_g = values["fiber_g"], nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }),
+                confidence = "high", note = if (missing.isEmpty()) null else
+                    "Not supplied: " + missing.joinToString { NutrientCatalog[it]?.label ?: it } + ". Stored as zero.",
+                source = if (food.saved == null) "manual" else "my_food", my_food_id = food.saved?.id,
+                proposal_message_id = assistant, created_at = at, updated_at = at,
+                product_size = food.saved?.food?.size)
+        } else emptyList()
+        val drinks = if (read.complete) read.items.filterIsInstance<QuickItem.Water>().map {
+            val consumedAt = it.loggedAt(foodDay, now)
+            DrinkEntry(RecordIds.new(), foodDay.toString(), consumedAt.toInstant().toEpochMilli(), consumedAt.offset.totalSeconds,
+                "Water", true, it.ml, null, assistant, DRINK_PROPOSED)
+        } else emptyList()
+        db.withTransaction {
+            val history = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
+            val previous = history.lastOrNull()
+            val userBlocks = if (read.complete) JsonArray(resultsFor(previous) +
+                resolvedProposalContext(history, previous?.id) + RequestPlan.userText(day, now, text)) else JsonArray(emptyList())
+            val assistantBlocks = if (read.complete) JsonArray(listOf(RequestPlan.text(QUICK_REPLY), buildJsonObject {
+                put("type", "tool_use")
+                put("id", "toolu_local_" + assistant.replace("-", ""))
+                put("name", RequestPlan.PROPOSAL_TOOL)
+                put("input", buildJsonObject {
+                    put("items", JsonArray(rows.map { row ->
+                        buildJsonObject {
+                            put("name", row.name); put("quantity", row.quantity); put("unit", row.unit)
+                            put("meal_type", row.meal_type); put("kcal", row.kcal)
+                            put("protein_g", row.protein_g); put("carbs_g", row.carbs_g); put("fat_g", row.fat_g)
+                            row.fiber_g?.let { put("fiber_g", it) }
+                            put("confidence", "high"); put("food_date", row.date)
+                            row.my_food_id?.let { put("my_food_id", it) }
+                            row.note?.let { put("note", it) }
+                            put("extra_nutrients", JsonArray(Json.decodeFromString<Map<String, Double>>(row.nutrients).map { (key, value) ->
+                                buildJsonObject { put("nutrient", key); put("amount", value) }
+                            }))
+                        }
+                    }))
+                    put("drinks", JsonArray(drinks.map { row -> buildJsonObject {
+                        put("name", row.label); put("plain_water", true); put("volume_ml", row.volumeMl)
+                        put("food_date", row.date)
+                    } }))
+                })
+            })) else JsonArray(emptyList())
+            dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
+            dao.insert(ChatMessage(RecordIds.new(), day.toString(), "user", text,
+                api_content = userBlocks.toString(), created_at = at, chat_id = chat))
+            dao.insert(ChatMessage(assistant, day.toString(), "assistant", reply,
+                api_content = assistantBlocks.toString(), created_at = at + 1, chat_id = chat))
+            if (rows.isNotEmpty()) dao.insertEntries(rows)
+            if (drinks.isNotEmpty()) db.drinkDao().restore(drinks)
+            val title = rows.firstOrNull()?.name ?: drinks.firstOrNull()?.label ?: text.take(56)
+            dao.titleConversation(chat, title)
+            dao.touchConversation(chat, at + 1)
+        }
+    }
+
     suspend fun startTurn(
         chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime, choice: List<String>? = null,
     ): String {
@@ -72,7 +158,7 @@ class DayChatRepository(
         val paths = photos.retain(day, staged)
         try {
             db.withTransaction {
-                val history = dao.messages(chat).filterNot(ChatMessage::awaiting_reply)
+                val history = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
                 val previous = history.lastOrNull()
                 val at = now.toInstant().toEpochMilli()
                 dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
@@ -104,10 +190,20 @@ class DayChatRepository(
     suspend fun discardUnanswered(chat: String, id: String) = withContext(Dispatchers.IO) {
         photos.keepRetainedPhotos {
             val message = dao.message(id)
-            if (message != null && dao.deleteUnanswered(chat, id) == 1) {
-                message.imagePaths().forEach { photos.file(it).delete() }
+            val removed = db.withTransaction {
+                if (message == null || dao.deleteUnanswered(chat, id) != 1) false
+                else { dao.clearStoppedReply(id); true }
             }
+            if (removed) message?.imagePaths()?.forEach { photos.file(it).delete() }
         }
+    }
+
+    /** SR-02: display only; never added to API content or a completed assistant turn. */
+    suspend fun stopTurn(id: String, partial: String) = db.withTransaction {
+        if (dao.message(id)?.awaiting_reply != true) return@withTransaction
+        dao.failReply(id, ReplyFailure.STOPPED)
+        dao.clearStoppedReply(id)
+        dao.insertAction(ChatActionRow("stopped:$id", id, STOPPED_REPLY, Json.encodeToString(partial), "shown"))
     }
 
     suspend fun complete(
@@ -118,10 +214,11 @@ class DayChatRepository(
         now: ZonedDateTime,
         onText: (String) -> Unit,
         onStatus: (String) -> Unit = {},
+        onCommitting: () -> Unit = {},
     ): String? {
         val messages = dao.messages(chat)
         val unresolved = messages.first { it.id == turnId && it.awaiting_reply }
-        val completed = messages.filterNot(ChatMessage::awaiting_reply)
+        val completed = messages.filterNot { it.awaiting_reply || it.api_content == "[]" }
         val current = unresolved.withToolResults(resultsFor(completed.lastOrNull()))
         val transcript = completed + current
         // Hidden lookup results (LT-03) are not exchanges; count only the messages I sent.
@@ -158,7 +255,8 @@ class DayChatRepository(
         var stopSent = false
         var reply: ClaudeReply
         var outcome: TurnOutcome
-        fun answer(blocks: JsonArray, call: JsonObject, content: String, error: Boolean, text: String?) {
+        fun answer(reply: ClaudeReply, call: JsonObject, content: String, error: Boolean, text: String?) {
+            val blocks = reply.blocks
             val results = JsonArray(listOf(buildJsonObject {
                 put("type", "tool_result")
                 put("tool_use_id", requireNotNull(call.field("id")))
@@ -168,7 +266,8 @@ class DayChatRepository(
             extra += JsonObjectMessage(buildJsonObject { put("role", "assistant"); put("content", blocks) }.toString())
             extra += JsonObjectMessage(buildJsonObject { put("role", "user"); put("content", results) }.toString())
             hidden += ChatMessage(id = RecordIds.new(), date = day.toString(), role = "assistant", text = text,
-                api_content = blocks.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
+                api_content = blocks.toString(), created_at = System.currentTimeMillis(), chat_id = chat,
+                ai_model = reply.model, prompt_version = reply.promptVersion)
             hidden += ChatMessage(id = RecordIds.new(), date = day.toString(), role = "user", text = null,
                 api_content = results.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
         }
@@ -193,7 +292,7 @@ class DayChatRepository(
                 used++
                 val said = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "text" }.mapNotNull { it.field("text") }
                     .joinToString("\n\n").ifBlank { null }
-                answer(reply.blocks, lookup, result, error = false, text = said)
+                answer(reply, lookup, result, error = false, text = said)
                 continue
             }
             if (reply.stopReason !in setOf("end_turn", "tool_use")) {
@@ -212,7 +311,7 @@ class DayChatRepository(
             val allowed = SkillLimits.MAX_CORRECTIONS + if (route.reason == RouteReason.ESCALATION) 1 else 0
             stopSent = failures > allowed
             onStatus("Checking the details…")
-            answer(reply.blocks, call, SkillLimits.errorResult(outcome.errors, stop = stopSent), error = true, text = null)
+            answer(reply, call, SkillLimits.errorResult(outcome.errors, stop = stopSent), error = true, text = null)
         }
         val assistantId = outcome.assistantId
         val entries = outcome.entries
@@ -221,9 +320,12 @@ class DayChatRepository(
         val blocks = reply.blocks.map { it.jsonObject }
         val replyText = if (action == null || action.type in setOf("show_food", "show_log")) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
         val visibleText = replyText.joinToString("\n\n").ifBlank { null }
+        currentCoroutineContext().ensureActive()
+        onCommitting()
         db.withTransaction {
             // FR-05: save the retried exchange after any newer completed replies.
             check(dao.deleteUnanswered(chat, turnId) == 1)
+            dao.clearStoppedReply(turnId)
             dao.insert(waiting.copy(awaiting_reply = false, reply_failure = null))
             hidden.forEach { dao.insert(it) }
             outcome.superseded?.let { dao.resolveProposal(it, PROPOSAL_SUPERSEDED) }
@@ -236,6 +338,8 @@ class DayChatRepository(
                     api_content = reply.blocks.toString(),
                     created_at = System.currentTimeMillis(),
                     chat_id = chat,
+                    ai_model = reply.model,
+                    prompt_version = reply.promptVersion,
                 ),
             )
             if (entries.isNotEmpty()) dao.insertEntries(entries)
@@ -382,7 +486,7 @@ class DayChatRepository(
             eaten_at_offset = if (keepTime) original.eaten_at_offset else row.eaten_at_offset,
             brand = row.brand ?: original.brand, product_size = row.product_size ?: original.product_size,
             note = row.note ?: original.note,
-            source = if (item.myFoodId == null) original.source else row.source,
+            source = original.sourceAfterClaudeEdit(row),
             my_food_id = row.my_food_id ?: original.my_food_id,
             edit_snapshot = Json.encodeToString(original),
         )
@@ -438,7 +542,7 @@ class DayChatRepository(
 
     /** Spec 14: a title from the visible text of the chat; null when Claude gives nothing usable. */
     suspend fun suggestTitle(chat: String, key: String, settings: Settings): String? {
-        val messages = dao.messages(chat).filterNot(ChatMessage::awaiting_reply)
+        val messages = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
             .mapNotNull { message -> message.text?.let { (message.role == "user") to it } }
         if (messages.isEmpty()) return null
         val route = ModelRouting.title(settings.models)
@@ -540,9 +644,12 @@ class DayChatRepository(
     /** CL-09a: if a photo is gone, earlier messages replay as text. The active turn is intact. */
     private fun replay(history: List<ChatMessage>, retention: Int): List<JsonObjectMessage> {
         val hasMissing = history.any { turn -> turn.imagePaths().any { !photos.file(it).isFile } }
+        val replayBlocks = Lookups.redactHealthResultsForReplay(
+            history.map { Json.decodeFromString<JsonArray>(it.api_content) },
+        )
         return history.mapIndexedNotNull { index, turn ->
             val files = turn.imagePaths().map(photos::file)
-            val blocks = Json.decodeFromString<JsonArray>(turn.api_content)
+            val blocks = replayBlocks[index]
             val content = when {
                 hasMissing && index < history.lastIndex -> {
                     val description = buildList {
@@ -653,3 +760,13 @@ private data class TurnOutcome(
 /** Keep the original answer to any tool still awaiting its result (in particular a tapped choice). */
 internal fun ChatMessage.withToolResults(results: List<JsonObject>): ChatMessage =
     copy(api_content = RequestPlan.withToolResults(Json.decodeFromString(api_content), results).toString())
+
+internal const val STOPPED_REPLY = "stopped_reply"
+internal fun ChatActionRow.stoppedText(): String? = if (type == STOPPED_REPLY)
+    runCatching { Json.decodeFromString<String>(payload) }.getOrNull() else null
+
+/** QE-05/RP-01: local origins remain distinguishable after a backup/restore. */
+internal const val QUICK_REPLY = "Read without AI"
+internal fun ChatMessage.isQuickReply(): Boolean = role == "assistant" && text == QUICK_REPLY && api_content.contains("toolu_local_")
+internal fun ChatMessage.isLocalHelp(): Boolean = role == "assistant" && api_content == "[]"
+internal fun ChatMessage.isReportableAiReply(): Boolean = role == "assistant" && !isQuickReply() && !isLocalHelp()

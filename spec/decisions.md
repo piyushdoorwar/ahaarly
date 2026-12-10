@@ -13,6 +13,108 @@ Newest first. Each entry: date, decision, why, alternatives considered.
   with the pending prompt versioning PR. FU-02 saved-food buttons share the existing
   editor and composer; remaining follow-up actions belong to the next PR.
 
+
+## 2026-12-10 Stop reply (SR-01..03)
+
+- Cancel only an active, durable unanswered turn; never cancel review confirmation
+  or sync. Make blocking stream reads interruptible and guard the final commit.
+  Preserve displayed partial text in a local-only chat action on the unanswered
+  user turn (or saved My Foods turn); never include it in API blocks or diagnostics.
+  Remove it on successful Retry/Discard. Completed API usage rows remain.
+  Why: avoid late proposals and preserve retry semantics without a Room migration.
+
+## 2026-12-10 Optional AI onboarding (ST-16..ST-19)
+
+- Gate the first signed-in screen on a per-account ai_setup_v1 notice; use the existing
+  encrypted key entry and model refresh. Skip is valid without a key. Existing users
+  with a key see the disclosure once and Continue. Show the pricing-link fallback
+  from UL-08 until representative samples exist. API keys URL checked against
+  https://platform.claude.com/docs/en/get-api-key on 2026-12-10.
+- Resume an explicitly staged send only after a newly saved key verifies; no automatic
+  send on skip, back, failed verification or ordinary Settings visits. In My Foods, offer
+  manual entry independently of the AI chat. Preserve draft contents on setup navigation.
+
+## 2026-12-10 Deterministic quick entries (QE-01..07, ST-20)
+
+- Match the whole text against explicit local grammar and the unique saved-food
+  name/alias, scaling only supported units; unknown portions fall back to AI or
+  local help. Preserve review and confirmation and use no API calls or auto-title
+  for local entries. Use local-only empty API blocks for help pairs and an explicitly
+  marked local proposal with existing tool-result structure for later corrections.
+- Legacy required macro columns are zero when omitted; attach a note identifying
+  unprovided macros rather than estimating them. Glass size defaults to 250 mL,
+  is stored locally and included in backup; use existing DH-10 volume validation.
+- OCR and first-run AI setup remain separate requirements. No-key staged photos
+  stay in the draft instead of being discarded.
+
+## 2026-12-10 Own-key cost estimates (UL-06, UL-08)
+
+- Official USD list prices checked at https://platform.claude.com/docs/en/about-claude/pricing
+  and https://www.anthropic.com/claude-haiku-5-5. Use exact model IDs, five-minute
+  cache-write rates and model-specific cache-read rates, including the Haiku 5.5
+  100k input-token threshold. Never guess unknown prices.
+- A logged meal is a distinct confirmed food-day/meal-type group, not a food item or
+  an API call. All period spend divided by these groups is an approximate average.
+  Unknown prices suppress the average. Repeated snacks are grouped; label this.
+- Check prices for each release before tagging; the release workflow requires a
+  check date no earlier than the tagged commit's UTC date. No measured representative
+  day/photo sample is available yet, so AI setup uses the approved pricing-link fallback.
+  UL-07 credits remain outside this change.
+
+## 2026-12-10 AI reply reporting (RP-01..RP-06)
+
+- Play policy checked 2026-12-10: https://support.google.com/googleplay/android-developer/answer/13985936
+  requires in-app reporting and using reports to inform moderation. Re-check before submission.
+- Reports contain only the selected visible reply and readable proposal summary,
+  reason, optional comment, and actual model/prompt/app version. Unknown historical
+  provenance remains unknown. A random request ID makes retry safe without sending
+  chat identifiers. Five submissions per account per minute; explicit retry, never
+  background sending. Review removes the account link; audit retains only the report
+  reference and operator action, not reply text or reporter identity. Account deletion
+  unlinks reports via the user foreign key. Why: privacy, moderation and abuse control.
+
+## 2026-12-10 AI prompt policy and provenance (CL-16..CL-18)
+
+- One shared food-scope and untrusted-data policy for food chat and My Foods;
+  the title prompt treats the transcript as data only. Preserve user-requested
+  edits and existing tool validators.
+- Persist actual model/version on completed assistant messages as well as usage
+  rows so reports (RP-03) do not infer provenance from a clearable usage log or
+  the current app version. Historical metadata remains unknown.
+- Pin effective static prompts, tool lists and expanded schemas in a JVM test.
+  Live behavior checks use invented data and the existing opt-in Claude suite.
+
+## 2026-12-10 Explicit APK delivery cache and download checks (SU-08)
+
+- Preserve first-party signed versioned downloads; explicitly enable edge caching for
+  APK GET/HEAD only, respect origin TTL, and avoid caching missing files. Verify range
+  responses, checksum and transfer time independently of the app. Why: avoid repeated
+  origin transfers and detect regressions; cache eligibility alone does not prove a hit.
+  Alternatives: R2 migration (deferred pending measurements), reverting the custom
+  scanner (not part of a delivery fix). The APK grew from 8,937,533 bytes at v0.4.0
+  to 31,799,346 at v0.5.0, which introduced CameraX and bundled ML Kit recognition.
+  Investigate package contents separately before changing scanning behavior.
+
+## 2026-12-10 Account deletion record retention (GA-L3, GA-L7)
+
+- Keep pending requests only until resolved; cancellation removes the request. On deletion,
+  retain the minimal subject hash and dates for 90 days, then purge daily and on sign-in.
+  Why: support the requested re-registration window without retaining email or profile.
+  Alternatives: indefinite audit records (rejected: unnecessary account-linked data).
+- GA-L7 takes precedence over PB-15 for the minimal deletion record; no actor metadata
+  is kept. GA-L4 permits Google's Identity Services script only on the deletion page,
+  as an explicit exception to SU-04 for verified deletion without an app session.
+
+## 2026-12-10 Health Connect sharing with Anthropic (HX-03, HX-04)
+
+- [Google Play's Android Health Permissions guidance](https://support.google.com/googleplay/android-developer/answer/12991134)
+  requires explicit, informed consent before sharing health data with a third party. Ahaarly
+  requests consent for each kind before allowing Claude lookups, even when Health Connect
+  read access was previously granted. The disclosure names Anthropic, the daily summaries
+  sent to it, and where the summaries are stored. Historical lookup results stay in the
+  local chat and its backups. Ahaarly replaces those results with an explanation before
+  sending the conversation in a later turn.
+
 ## 2026-12-10 Dashboard connection icon and compact cards (DH-17..DH-19)
 
 - **Health Connect state is a header icon, not a line in the card.** Why: the body kept

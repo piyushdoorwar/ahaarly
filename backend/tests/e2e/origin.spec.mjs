@@ -211,3 +211,58 @@ test("PB-01..PB-04 / PB-09 / GA-01..GA-04: live container API contract for Googl
   expect(logout.status()).toBe(204);
   expect((await request.get("/api/v1/me", { headers })).status()).toBe(401);
 });
+
+test("GA-L2 and GA-L4–GA-L6: web confirmation and a concurrent retry share one deletion receipt", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const { unexpected, errors } = guardExternalRequests(page, baseURL);
+  const idToken = process.env.AHAARLY_TEST_DELETION_ID_TOKEN;
+  expect(idToken, "Deletion fixture token must be supplied by smoke.sh").toBeTruthy();
+  await page.route("https://accounts.google.com/gsi/client", (route) => route.fulfill({
+    contentType: "text/javascript",
+    body: `window.google = { accounts: { id: {
+      initialize(settings) { this.onToken = settings.callback; },
+      renderButton(target) {
+        const button = document.createElement("button");
+        button.textContent = "Sign in with Google";
+        button.onclick = () => this.onToken({ credential: ${JSON.stringify(idToken)} });
+        target.appendChild(button);
+      }
+    } } };`,
+  }));
+  const signIn = await request.post("/api/v1/auth/google", { data: { idToken } });
+  expect(signIn.ok()).toBe(true);
+  const { sessionToken } = await signIn.json();
+  const headers = { Authorization: `Bearer ${sessionToken}` };
+  await page.goto("/privacy/");
+  await page.getByRole("link", { name: /request account deletion/i }).click();
+  await page.getByRole("button", { name: "Sign in with Google" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("status")).toHaveText("Request cancelled. Nothing was submitted.");
+  expect((await request.get("/api/v1/me", { headers })).status()).toBe(200);
+
+  await page.getByRole("button", { name: "Sign in with Google" }).click();
+  const [web, app] = await Promise.all([
+    page.waitForResponse((res) => res.url().endsWith("/api/v1/account/deletion-request")),
+    request.post("/api/v1/me/deletion-request", { headers }),
+    page.getByRole("button", { name: "Request deletion" }).click(),
+  ]);
+  expect(web.status()).toBe(200);
+  expect(app.status()).toBe(200);
+  const receipt = await web.json();
+  expect(await app.json()).toEqual(receipt);
+  await expect(page.getByRole("status")).toContainText(receipt.reference);
+  expect((await request.get("/api/v1/me", { headers })).status()).toBe(401);
+  const pending = await request.post("/api/v1/auth/google", { data: { idToken } });
+  expect(pending.status()).toBe(403);
+  expect(await pending.json()).toMatchObject({ error: "deletion_pending", reference: receipt.reference });
+
+  const cancel = await request.post("/api/v1/auth/google", {
+    data: { idToken, cancelDeletion: true, deletionReference: receipt.reference },
+  });
+  expect(cancel.ok()).toBe(true);
+  expect(unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});

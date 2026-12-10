@@ -59,7 +59,7 @@ python3 ui-preview/serve.py
 The Android build needs JDK 21 and the Android SDK (platform 37.2). See [CONTRIBUTING.md](CONTRIBUTING.md) for setup.
 
 ```bash
-./gradlew assembleDebug testDebugUnitTest lintDebug
+./gradlew assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest lintSiteDebug lintPlayDebug
 ```
 
 ## Releases
@@ -80,7 +80,7 @@ For a manual run from `main`, use `gh workflow run release.yml --ref main -f "ta
 
 Release signs and publishes the APK and AAB while it builds and deploys the API. It updates the website and Android updater after both paths pass, then checks API readiness and the public APK checksum. Use **Re-run failed jobs** to retry a failed stage. A failed API readiness check restores the previous API and keeps the current site live.
 
-Keep the existing Android signing key for upgrades. Release reads `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`, `AHAARLY_KEY_ALIAS`, and `AHAARLY_KEY_PASSWORD` from [GitHub Actions secrets](https://github.com/piyushdoorwar/ahaarly/settings/secrets/actions). For initial setup, [`scripts/create_release_keystore.sh`](scripts/create_release_keystore.sh) creates the key at `~/.android-keys/ahaarly-release.jks` and sets those secrets. Back up the key and password offline. See the [release specification](spec/11-release-and-repo.md) for the version code and signing rules.
+Keep the existing Android signing key for upgrades. Release reads `AHAARLY_KEYSTORE_BASE64`, `AHAARLY_KEYSTORE_PASSWORD`, `AHAARLY_KEY_ALIAS`, and `AHAARLY_KEY_PASSWORD` from [GitHub Actions secrets](https://github.com/piyushdoorwar/ahaarly/settings/secrets/actions). For initial setup, [`scripts/create_release_keystore.sh`](scripts/create_release_keystore.sh) creates the key at `~/.android-keys/ahaarly-release.jks` and sets those secrets. Back up the key and password offline. UP-09/RL-14: enroll the existing release key as the Play app signing key, and configure a separate upload keystore using `AHAARLY_UPLOAD_KEYSTORE_BASE64`, `AHAARLY_UPLOAD_KEYSTORE_PASSWORD`, `AHAARLY_UPLOAD_KEY_ALIAS`, and `AHAARLY_UPLOAD_KEY_PASSWORD` before the next release tag. CI signs the site APK with the release key and the Play AAB with the upload key; Play re-signs installs with the app signing key. See the [release specification](spec/11-release-and-repo.md) for the version code and signing rules.
 
 ## Licence
 

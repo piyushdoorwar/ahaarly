@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.chat
 
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -18,6 +19,8 @@ object RequestPlan {
     const val EDIT_HINT = "To correct a saved item, send it again with replaces_entry_id set to its entry_id."
     const val APP_ACTION_TOOL = "request_app_action"
     const val MY_FOOD_TOOL = "draft_my_food"
+    val logToolNames: List<String> = listOf(PROPOSAL_TOOL, APP_ACTION_TOOL, ChoiceQuestion.TOOL) + Lookups.names.sorted()
+    val editorToolNames: List<String> = listOf(MY_FOOD_TOOL, ChoiceQuestion.TOOL)
     private val dateLabel = DateTimeFormatter.ofPattern("uuuu-MM-dd (EEE)", Locale.ENGLISH)
     private val timeLabel = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
@@ -59,8 +62,10 @@ object RequestPlan {
         For meal suggestions or plans, answer in text. A plan is never logged unless the user asks and reviews it.
         For unsaved foods, fill kcal, protein_g, carbs_g and fat_g. Include optional nutrients when supported
         by a nutrition label, a supplied saved food or a reasonable estimate for a familiar food.
+        Pass items, drinks and extra_nutrients as JSON arrays in tool calls. Use [] when an array is empty.
         An unknown optional value must be absent, not zero. Use the following units:
-    """.trimIndent() + "\n" + NutrientCatalog.all.joinToString("\n") { "${it.key}: ${it.unit.symbol}" }
+    """.trimIndent() + "\n" + NutrientCatalog.all.joinToString("\n") { "${it.key}: ${it.unit.symbol}" } +
+        "\n\n" + PromptPolicy.instructions
 
     fun system(profile: String = "", myFoods: String = "", stableFoods: Boolean = false): JsonArray = JsonArray(listOf(
         text(instructions),
@@ -86,7 +91,8 @@ object RequestPlan {
         If there are a few known answers (such as reference portions or package sizes visible on the label), use ask_choice
         and end the reply without also sending a draft. For an open-ended answer, ask in text.
         The app will show the draft and the user will confirm or edit it. Do not say that you saved it.
-    """.trimIndent() + "\n" + NutrientCatalog.all.joinToString("\n") { "${it.key}: ${it.unit.symbol}" })))
+    """.trimIndent() + "\n" + NutrientCatalog.all.joinToString("\n") { "${it.key}: ${it.unit.symbol}" } +
+        "\n\n" + PromptPolicy.instructions)))
 
     fun userText(day: LocalDate, now: ZonedDateTime, input: String): JsonObject =
         text("Food day: ${day.format(dateLabel)}; local time: ${now.toLocalDate()} ${now.format(timeLabel)} ${now.offset}\n$input".trimEnd())

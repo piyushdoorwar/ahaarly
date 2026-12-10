@@ -18,8 +18,7 @@ import com.anthropic.models.beta.messages.BetaToolUnion
 import com.anthropic.models.beta.messages.MessageCreateParams
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
-import com.piyushdoorwar.ahaarly.core.lookup.Lookups
-import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
+import com.piyushdoorwar.ahaarly.core.chat.PROMPT_VERSION
 import com.piyushdoorwar.ahaarly.core.chat.ClaudeModel
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.Route
@@ -28,6 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -43,6 +43,7 @@ data class ClaudeReply(
     val cacheWrite: Long,
     val cacheRead: Long,
     val requestId: String?,
+    val promptVersion: String = PROMPT_VERSION,
 )
 
 class ClaudeService internal constructor(
@@ -62,11 +63,8 @@ class ClaudeService internal constructor(
 
     private val mapper by lazy { jsonMapper() }
     private fun tool(name: String) = mapper.readValue(RequestPlan.toolSchema(loadTool(name)), BetaToolUnion::class.java)
-    private val logTools by lazy {
-        listOf(tool(RequestPlan.PROPOSAL_TOOL), tool(RequestPlan.APP_ACTION_TOOL), tool(ChoiceQuestion.TOOL)) +
-            Lookups.names.sorted().map(::tool)
-    }
-    private val editorTools by lazy { listOf(tool(RequestPlan.MY_FOOD_TOOL), tool(ChoiceQuestion.TOOL)) }
+    private val logTools by lazy { RequestPlan.logToolNames.map(::tool) }
+    private val editorTools by lazy { RequestPlan.editorToolNames.map(::tool) }
 
     suspend fun models(key: String): List<ClaudeModel> = withContext(Dispatchers.IO) {
         val client = connect(key)
@@ -161,15 +159,15 @@ class ClaudeService internal constructor(
                 .build()
             val client = connect(key)
             try {
-                client.beta().messages().withRawResponse().createStreaming(params).use { raw ->
+                runInterruptible { client.beta().messages().withRawResponse().createStreaming(params) }.use { raw ->
                     val accumulator = BetaMessageAccumulator.create()
                     var finished = false
                     var shownText = false
                     raw.parse().use { stream ->
                         val events = stream.stream().iterator()
-                        while (events.hasNext()) {
+                        while (runInterruptible { events.hasNext() }) {
                             coroutineContext.ensureActive()
-                            val event = events.next()
+                            val event = runInterruptible { events.next() }
                             accumulator.accumulate(event)
                             event.contentBlockStart().orElse(null)?.contentBlock()?.text()?.orElse(null)?.let {
                                 if (shownText) onText("\n\n")

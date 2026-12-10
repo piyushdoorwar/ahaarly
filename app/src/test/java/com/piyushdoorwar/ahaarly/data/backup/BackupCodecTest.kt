@@ -74,6 +74,24 @@ class BackupCodecTest {
         }
     }
 
+    @Test fun `BK-22 unsupported photo retention falls back to 30 days`() {
+        for (days in listOf(-1, 1, 365)) {
+            val original = snapshot().let { it.copy(settings = it.settings.copy(photoDays = days)) }
+            val restored = BackupCodec.read(encode(original).inputStream(), temporary.newFolder())
+            assertEquals(30, restored.settings.photoDays)
+            assertEquals(original.entries, restored.entries)
+            assertEquals(original.profile, restored.profile)
+        }
+    }
+
+    @Test fun `BK-22 supported photo retention survives restore`() {
+        for (days in listOf(0, 7, 30, 90)) {
+            val original = snapshot().let { it.copy(settings = it.settings.copy(photoDays = days)) }
+            val restored = BackupCodec.read(encode(original).inputStream(), temporary.newFolder())
+            assertEquals(days, restored.settings.photoDays)
+        }
+    }
+
     @Test fun `BK-07 rejects unsupported versions with a clear reason`() {
         val json = encode(snapshot()).decodeToString().replace("\"version\":${BackupMigrations.CURRENT}", "\"version\":${BackupMigrations.CURRENT + 1}")
         val error = assertThrows(InvalidBackup::class.java) {

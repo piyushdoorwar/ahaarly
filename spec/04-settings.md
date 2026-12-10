@@ -75,7 +75,11 @@ without it; only the features that call Claude ask for a key.
   directly, and what a typical day of logging costs (ST-18). It offers **Get a key**
   (opens the Anthropic Console's API keys page in the browser; check the current URL when
   building), a key field with **Save key** (as ST-01..ST-05a), and **Skip for now**. Seen
-  once per account, recorded in `seenNotices` (GA-02). *(test)*
+  once per account, recorded in `seenNotices` (GA-02). Existing accounts without the
+  notice see it once after upgrading, even if they already have a key. The notice
+  is persisted locally per account before syncing, so offline Skip is not repeated.
+  A staged send resumes only from the explicit Set up AI action after a verified
+  key save; backing out or a failed key check never sends it. *(test)*
 - ST-17 Without a key, everything that does not call Claude works: the food log, My Foods
   (adding and editing by hand, barcode lookup and catalog hits, SC-04), logging a saved
   food or a catalog product through the portion sheet, the dashboard, drinks with a stated
