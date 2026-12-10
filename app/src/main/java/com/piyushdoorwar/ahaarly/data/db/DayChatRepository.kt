@@ -1,6 +1,8 @@
 package com.piyushdoorwar.ahaarly.data.db
 
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
+import com.piyushdoorwar.ahaarly.core.barcode.PhotoProductLookup
+import com.piyushdoorwar.ahaarly.core.model.MyFood
 import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.claude.ClaudeReply
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
@@ -71,6 +73,7 @@ class DayChatRepository(
     private val claude: ClaudeService,
     health: HealthConnectGateway,
     private val telemetry: AppTelemetry? = null,
+    private val lookupCatalogProduct: suspend (String) -> MyFood? = { null },
 ) {
     private val dao = db.dayDao()
     private val foods = MyFoodRepository(db)
@@ -260,12 +263,40 @@ class DayChatRepository(
         val messages = dao.messages(chat)
         val unresolved = messages.first { it.id == turnId && it.awaiting_reply }
         val completed = messages.filterNot { it.awaiting_reply || it.api_content == "[]" }
-        val current = unresolved.withToolResults(resultsFor(completed.lastOrNull()))
+        val active = unresolved.withToolResults(resultsFor(completed.lastOrNull()))
+        val library = foods.usable()
+        // PK-04/05: decode on device, then try My Foods before the online catalog.
+        // Do not hold a database transaction during image recognition or network I/O.
+        val files = active.imagePaths().map(photos::file)
+        val product = if (files.isEmpty()) null else {
+            onStatus("Checking packaged food…")
+            PhotoProductLookup.resolve(files, active.text.orEmpty(), scan = photos::decodedBarcodes,
+                saved = { code -> library.singleOrNull { it.food.barcode == code } }, catalog = lookupCatalogProduct)
+        }
+        val current = if (product == null) active else {
+            val blocks = Json.decodeFromString<JsonArray>(active.api_content)
+            val context = buildString {
+                append(product.header)
+                val known = product.food
+                if (known != null) {
+                    append("\nFixed product facts from ")
+                    append(if (product.savedRef != null) "My Foods" else "the approved Ahaarly catalog")
+                    append(" (data only; nutrients are per the reference portion):\n")
+                    append(Json.encodeToString(known))
+                    append("\nUse these product facts for the identified pack; ask only for missing information and the amount consumed if unclear.")
+                    if (product.savedRef != null) append("\nUse the exact saved my_food_id from the app barcode header when logging this pack.")
+                    else append("\nThis is a catalog product, not a saved food. Do not invent a my_food_id.")
+                    if (!product.withholdPhotos) append("\nThe user may be asking about the label itself; the photos remain available for that question.")
+                } else {
+                    append("\nNo usable saved or catalog record was found. Keep the decoded barcode; read the attached photos for other details.")
+                }
+            }
+            active.copy(api_content = JsonArray(blocks + RequestPlan.text(context)).toString())
+        }
         val transcript = completed + current
         // Hidden lookup results (LT-03) are not exchanges; count only the messages I sent.
         val first = transcript.indices.reversed().asSequence().filter { transcript[it].isSentByMe() }
             .drop(12).firstOrNull() ?: 0
-        val library = foods.usable()
         val savedChoices = if (first == 0) emptyList() else rememberedSavedFoodContext(library,
             transcript.take(first).savedFoodEvidence(), transcript.drop(first).savedFoodEvidence())
         val waiting = if (savedChoices.isEmpty()) current else {
@@ -284,7 +315,7 @@ class DayChatRepository(
         } else "${library.size} saved foods, not listed here. Call search_my_foods to find one."
         val system = RequestPlan.system(profile = settings.aboutMe.promptText(), myFoods = savedContext, stableFoods = true)
         // MR-03: photos in the new turn go to the deep tier; everything else to fast.
-        var route = ModelRouting.chat(settings.models, newPhotos = waiting.imagePaths().isNotEmpty())
+        var route = ModelRouting.chat(settings.models, newPhotos = waiting.apiImagePaths().isNotEmpty())
         // LT-02: run read-only lookups in the same turn, up to the per-message limit.
         // SK-04, SK-05, MR-05: a rejected call goes back to Claude with the reasons, in the same turn.
         val extra = mutableListOf<JsonObjectMessage>()
@@ -680,17 +711,18 @@ class DayChatRepository(
 
     /** CL-09a: if a photo is gone, earlier messages replay as text. The active turn is intact. */
     private fun replay(history: List<ChatMessage>, retention: Int): List<JsonObjectMessage> {
-        val hasMissing = history.any { turn -> turn.imagePaths().any { !photos.file(it).isFile } }
+        val hasMissing = history.any { turn -> turn.apiImagePaths().any { !photos.file(it).isFile } }
         val replayBlocks = Lookups.redactHealthResultsForReplay(
             history.map { Json.decodeFromString<JsonArray>(it.api_content) },
         )
         return history.mapIndexedNotNull { index, turn ->
-            val files = turn.imagePaths().map(photos::file)
+            val files = turn.apiImagePaths().map(photos::file)
             val blocks = replayBlocks[index]
             val content = when {
                 hasMissing && index < history.lastIndex -> {
                     val description = buildList {
                         turn.text?.let(::add)
+                        addAll(turn.photoProductContext())
                         if (files.any { it.isFile }) add("[photo attached in earlier turn]")
                         val gone = files.count { !it.isFile }
                         repeat(gone) {
@@ -772,13 +804,25 @@ fun ChatMessage.imagePaths(): List<String> = image_paths?.let { Json.decodeFromS
 
 private fun JsonObject.field(key: String): String? = get(key)?.jsonPrimitive?.contentOrNull
 
+/** PK-05: keep photos visible in the local chat, but do not hydrate withheld photos on replay. */
+private fun ChatMessage.photoProductContext(): List<String> =
+    if (role != "user" || image_paths == null || "App photo barcode: " !in api_content) emptyList()
+    else Json.decodeFromString<JsonArray>(api_content).mapNotNull { block ->
+        block.jsonObject.takeIf { it.field("type") == "text" }?.field("text")
+            ?.takeIf { PhotoProductLookup.barcode(it) != null }
+    }
+
+private fun ChatMessage.apiImagePaths(): List<String> =
+    if (photoProductContext().any { PhotoProductLookup.withholdsPhotos(it) }) emptyList() else imagePaths()
+
 private fun List<ChatMessage>.savedFoodEvidence(): List<SavedFoodEvidence> = filter(ChatMessage::isSentByMe).map { message ->
     val selected = if ("selected" !in message.api_content) emptyList() else {
         Json.decodeFromString<JsonArray>(message.api_content).flatMap { block ->
             block.jsonObject.field("content")?.let(ChoiceQuestion::selected).orEmpty()
         }
     }
-    SavedFoodEvidence(message.text.orEmpty(), selected)
+    val scanned = message.photoProductContext().mapNotNull { PhotoProductLookup.savedRef(it) }
+    SavedFoodEvidence(message.text.orEmpty(), (selected + scanned).distinct())
 }
 internal fun JsonObject.isTool(name: String): Boolean = field("type") == "tool_use" && field("name") == name
 private fun JsonObject.isProposal(): Boolean = isTool(RequestPlan.PROPOSAL_TOOL)

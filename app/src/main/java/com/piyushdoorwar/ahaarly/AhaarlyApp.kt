@@ -58,7 +58,8 @@ class AppContainer(app: Application) {
     internal val backup = BackupRepository(app, database, settings, photos)
     internal val drive = DriveBackup(app, backup, settings, telemetry)
     val drinks = DrinkRepository(database, health, settings)
-    val chat = DayChatRepository(database, photos, claude, health, telemetry)
+    val chat = DayChatRepository(database, photos, claude, health, telemetry,
+        lookupCatalogProduct = { code -> sessions.useSaved()?.let { authClient.lookupBarcode(code, it).asFood() } })
     val sync = EntrySyncRepository(database.dayDao(), health, settings, drinks)
 
     internal fun reportLocalCatalogMatch() {

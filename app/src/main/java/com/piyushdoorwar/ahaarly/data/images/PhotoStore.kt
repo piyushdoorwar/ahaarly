@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.net.Uri
 import androidx.core.content.FileProvider
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
+import com.piyushdoorwar.ahaarly.data.catalog.labelPhotoBarcodes
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
@@ -21,6 +22,9 @@ import kotlinx.coroutines.withContext
 data class CameraTarget(val file: File, val uri: Uri)
 
 class PhotoStore(private val context: Context) {
+    /** PK-04: read the locally retained photo; only decoded GTINs leave the scanner. */
+    internal suspend fun decodedBarcodes(file: File): Set<String> = labelPhotoBarcodes(context, file)
+
     private val images = File(context.filesDir, "images")
     // DC-17: staged draft photos live in app files so a saved draft keeps them after the app is ended.
     private val drafts = File(context.filesDir, "draft-photos")
