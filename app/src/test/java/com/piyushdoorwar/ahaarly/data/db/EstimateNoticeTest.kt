@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.db
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,6 +27,16 @@ class EstimateNoticeTest {
             assertFalse(needsEstimateNotice(listOf(food(source))))
         }
         assertFalse(needsEstimateNotice(listOf(food("manual"), food("my_food"), food("barcode"))))
+    }
+
+    @Test fun `CF-14 Claude corrections disclose newly estimated nutrients`() {
+        for (source in listOf("manual", "my_food", "barcode")) {
+            val original = food(source)
+            val estimate = food("claude").copy(kcal = 160.0)
+            assertEquals("claude", original.sourceAfterClaudeEdit(estimate))
+            assertEquals(source, original.sourceAfterClaudeEdit(food("claude").copy(meal_type = "dinner")))
+            assertEquals("my_food", original.sourceAfterClaudeEdit(food("my_food").copy(kcal = 160.0)))
+        }
     }
 
     @Test fun `CF-14 distinguishes chat drinks from manual and linked saved-food drinks`() {
