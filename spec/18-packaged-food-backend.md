@@ -126,7 +126,7 @@ and the Open Food Facts rate limits at the expected number of users.
 
 ## Database layout
 
-Status: Approved 2026-12-10, not built.
+Status: Approved 2026-12-10. Built on the server; the Android record IDs of PB-14 are not built.
 
 - PB-13 **Schemas group tables by area.** PostgreSQL tables live in a schema named for their
   area, in the singular, with plural table names:

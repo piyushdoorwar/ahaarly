@@ -113,6 +113,7 @@ internal static class AdminAccess
             !SameOrigin(http.Request, configuration, required: !mcp && HttpMethods.IsPost(http.Request.Method)))
             return Results.StatusCode(403);
         http.Items[typeof(AdminAccess)] = email!.ToLowerInvariant();
+        http.RequestServices.GetRequiredService<Ahaarly.Api.Catalog.RowActor>().Name = email.ToLowerInvariant();
         return await next(context);
     }
 

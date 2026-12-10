@@ -174,7 +174,7 @@ internal static class AdminViews
         var action = active.Retired ? "Restore" : "Retire";
         var delete = canDelete ? $"""<a class="danger-link" href="/admin/catalog/{barcode}/delete">Permanently delete…</a>""" : "";
         var revisions = history.Select(row => $"""
-            <details><summary>Version {row.Version} · {Date(row.UpdatedAt)} · {(row.Retired ? "Retired" : "Active")}</summary>
+            <details><summary>Version {row.Version} · {Date(row.CreatedAt)} · {(row.Retired ? "Retired" : "Active")}</summary>
             {Facts(ProductRules.Read(row.Document), null)}</details>
             """);
         return $"""

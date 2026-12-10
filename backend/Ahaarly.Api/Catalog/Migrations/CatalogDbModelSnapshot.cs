@@ -25,22 +25,14 @@ namespace Ahaarly.Api.Catalog.Migrations
             modelBuilder.Entity("Ahaarly.Api.Catalog.CatalogAudit", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Action")
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("Actor")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<string>("After")
                         .HasColumnType("jsonb");
-
-                    b.Property<DateTimeOffset>("At")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Barcode")
                         .HasColumnType("text");
@@ -52,20 +44,35 @@ namespace Ahaarly.Api.Catalog.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
                     b.Property<string>("Reason")
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("Barcode", "At");
+                    b.HasIndex("Barcode", "CreatedAt");
 
-                    b.ToTable("catalog_audit", (string)null);
+                    b.ToTable("audit_entries", "catalog");
                 });
 
             modelBuilder.Entity("Ahaarly.Api.Catalog.CatalogDraft", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Action")
@@ -88,6 +95,11 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
                     b.Property<string>("Decision")
                         .HasColumnType("text");
 
@@ -107,6 +119,14 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.Property<Guid?>("SubmitterId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("SubmitterId");
@@ -115,7 +135,7 @@ namespace Ahaarly.Api.Catalog.Migrations
 
                     b.HasIndex("ReviewedAt", "CreatedAt");
 
-                    b.ToTable("catalog_drafts", (string)null);
+                    b.ToTable("drafts", "catalog");
                 });
 
             modelBuilder.Entity("Ahaarly.Api.Catalog.CatalogDraftQuota", b =>
@@ -129,16 +149,43 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.Property<int>("Count")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
                     b.HasKey("UserId", "Day");
 
-                    b.ToTable("catalog_draft_quota", (string)null);
+                    b.ToTable("draft_quotas", "catalog");
                 });
 
             modelBuilder.Entity("Ahaarly.Api.Catalog.CatalogProduct", b =>
                 {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Barcode")
                         .HasMaxLength(14)
                         .HasColumnType("character varying(14)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
 
                     b.Property<string>("Document")
                         .IsRequired()
@@ -162,24 +209,40 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("integer");
 
-                    b.HasKey("Barcode");
+                    b.HasKey("Id");
+
+                    b.HasIndex("Barcode")
+                        .IsUnique();
 
                     b.HasIndex("UpdatedAt", "Barcode");
 
-                    b.ToTable("catalog_products", (string)null);
+                    b.ToTable("products", "catalog");
                 });
 
             modelBuilder.Entity("Ahaarly.Api.Catalog.CatalogRevision", b =>
                 {
-                    b.Property<string>("Barcode")
-                        .HasColumnType("character varying(14)");
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("Version")
                         .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
 
                     b.Property<string>("Document")
                         .IsRequired()
@@ -191,19 +254,28 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("Barcode", "Version");
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
 
-                    b.ToTable("catalog_revisions", (string)null);
+                    b.HasKey("ProductId", "Version");
+
+                    b.ToTable("revisions", "catalog");
                 });
 
             modelBuilder.Entity("Ahaarly.Api.Catalog.UserAccount", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
 
                     b.Property<DateTimeOffset?>("DisabledAt")
                         .HasColumnType("timestamp with time zone");
@@ -240,6 +312,14 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.Property<int>("SignInCount")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email");
@@ -247,17 +327,21 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.HasIndex("GoogleSub")
                         .IsUnique();
 
-                    b.ToTable("users", (string)null);
+                    b.ToTable("users", "identity");
                 });
 
             modelBuilder.Entity("Ahaarly.Api.Catalog.UserSession", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
 
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
@@ -273,6 +357,14 @@ namespace Ahaarly.Api.Catalog.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
@@ -283,7 +375,7 @@ namespace Ahaarly.Api.Catalog.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("user_sessions", (string)null);
+                    b.ToTable("sessions", "identity");
                 });
 
             modelBuilder.Entity("Ahaarly.Api.Catalog.CatalogDraft", b =>
@@ -307,7 +399,7 @@ namespace Ahaarly.Api.Catalog.Migrations
                 {
                     b.HasOne("Ahaarly.Api.Catalog.CatalogProduct", null)
                         .WithMany()
-                        .HasForeignKey("Barcode")
+                        .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

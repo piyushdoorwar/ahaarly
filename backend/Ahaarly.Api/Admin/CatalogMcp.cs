@@ -107,7 +107,7 @@ internal static class CatalogMcp
                     var name = Text(args, "name");
                     if (name is null || !ToolFields.TryGetValue(name, out var fields))
                     {
-                        await catalog.LogToolAsync(AdminAccess.Actor(http), "unknown_tool", null, "invalid_tool", ct);
+                        await catalog.LogToolAsync("unknown_tool", null, "invalid_tool", ct);
                         return RpcError(id, -32602, "Unknown tool");
                     }
                     var result = await Call(name, fields, Property(args, "arguments"), catalog, AdminAccess.Actor(http), ct);
@@ -253,7 +253,7 @@ internal static class CatalogMcp
         finally
         {
             if (audit && outcome is not ("queued_for_review" or "deleted" or "published"))
-                await catalog.LogToolAsync(actor, name, barcode, errors.Count != 0 ? "invalid_fields" : outcome, ct);
+                await catalog.LogToolAsync(name, barcode, errors.Count != 0 ? "invalid_fields" : outcome, ct);
         }
 
         (object, bool) Error() => (new { fields = errors }, true);

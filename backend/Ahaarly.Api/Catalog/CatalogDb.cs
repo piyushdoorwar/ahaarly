@@ -3,8 +3,29 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace Ahaarly.Api.Catalog;
 
-internal sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext(options)
+/// <summary>PB-15: who a write is attributed to. Set once per request; never an account ID.</summary>
+internal sealed class RowActor
 {
+    internal const string App = "app";
+    internal const string System = "system";
+    public string Name { get; set; } = System;
+}
+
+/// <summary>PB-15: row metadata, set by <see cref="CatalogDb"/> on every save.</summary>
+internal abstract class TrackedRow
+{
+    public DateTimeOffset CreatedAt { get; set; }
+    public string CreatedBy { get; set; } = RowActor.System;
+    public DateTimeOffset UpdatedAt { get; set; }
+    public string UpdatedBy { get; set; } = RowActor.System;
+}
+
+internal sealed class CatalogDb(DbContextOptions<CatalogDb> options, TimeProvider? time = null, RowActor? actor = null)
+    : DbContext(options)
+{
+    internal const string CatalogSchema = "catalog";
+    internal const string IdentitySchema = "identity";
+
     internal DbSet<CatalogProduct> Products => Set<CatalogProduct>();
     internal DbSet<CatalogRevision> Revisions => Set<CatalogRevision>();
     internal DbSet<CatalogDraft> Drafts => Set<CatalogDraft>();
@@ -12,27 +33,73 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext
     internal DbSet<UserAccount> Users => Set<UserAccount>();
     internal DbSet<UserSession> Sessions => Set<UserSession>();
 
+    internal string Actor => actor?.Name ?? RowActor.System;
+
+    /// <summary>The current time at the precision PostgreSQL stores.</summary>
+    internal DateTimeOffset Now()
+    {
+        var now = (time ?? TimeProvider.System).GetUtcNow();
+        return now.AddTicks(-(now.Ticks % 10));
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        Stamp();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellation = default)
+    {
+        Stamp();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellation);
+    }
+
+    private void Stamp()
+    {
+        var now = Now();
+        foreach (var entry in ChangeTracker.Entries<TrackedRow>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.Entity.CreatedAt = now;
+                entry.Entity.CreatedBy = Actor;
+            }
+            else if (entry.State != EntityState.Modified)
+                continue;
+            else
+            {
+                entry.Property(row => row.CreatedAt).IsModified = false;
+                entry.Property(row => row.CreatedBy).IsModified = false;
+            }
+            entry.Entity.UpdatedAt = now;
+            entry.Entity.UpdatedBy = Actor;
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder model)
     {
         var products = model.Entity<CatalogProduct>();
-        products.ToTable("catalog_products");
-        products.HasKey(row => row.Barcode);
+        products.ToTable("products", CatalogSchema);
+        products.HasKey(row => row.Id);
+        products.Property(row => row.Id).ValueGeneratedNever();
         products.Property(row => row.Barcode).HasMaxLength(14);
+        products.HasIndex(row => row.Barcode).IsUnique();
         products.Property(row => row.Document).HasColumnType("jsonb");
         products.Property(row => row.Version).IsConcurrencyToken();
         products.Property(row => row.Served).IsConcurrencyToken();
         products.HasIndex(row => new { row.UpdatedAt, row.Barcode });
 
         var revisions = model.Entity<CatalogRevision>();
-        revisions.ToTable("catalog_revisions");
-        revisions.HasKey(row => new { row.Barcode, row.Version });
+        revisions.ToTable("revisions", CatalogSchema);
+        revisions.HasKey(row => new { row.ProductId, row.Version });
         revisions.Property(row => row.Document).HasColumnType("jsonb");
-        revisions.HasOne<CatalogProduct>().WithMany().HasForeignKey(row => row.Barcode)
+        revisions.HasOne<CatalogProduct>().WithMany().HasForeignKey(row => row.ProductId)
             .OnDelete(DeleteBehavior.Cascade);
 
         var drafts = model.Entity<CatalogDraft>();
-        drafts.ToTable("catalog_drafts");
+        drafts.ToTable("drafts", CatalogSchema);
         drafts.HasKey(row => row.Id);
+        drafts.Property(row => row.Id).ValueGeneratedNever();
         drafts.Property(row => row.Document).HasColumnType("jsonb");
         drafts.Property(row => row.Channel).HasDefaultValue("android");
         drafts.HasIndex(row => new { row.Barcode, row.ReviewedAt });
@@ -41,21 +108,23 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext
             .OnDelete(DeleteBehavior.SetNull);
 
         var audit = model.Entity<CatalogAudit>();
-        audit.ToTable("catalog_audit");
+        audit.ToTable("audit_entries", CatalogSchema);
         audit.HasKey(row => row.Id);
-        audit.HasIndex(row => new { row.Barcode, row.At });
+        audit.Property(row => row.Id).ValueGeneratedNever();
+        audit.HasIndex(row => new { row.Barcode, row.CreatedAt });
         audit.Property(row => row.Before).HasColumnType("jsonb");
         audit.Property(row => row.After).HasColumnType("jsonb");
 
         var quota = model.Entity<CatalogDraftQuota>();
-        quota.ToTable("catalog_draft_quota");
+        quota.ToTable("draft_quotas", CatalogSchema);
         quota.HasKey(row => new { row.UserId, row.Day });
         quota.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
         var users = model.Entity<UserAccount>();
-        users.ToTable("users");
+        users.ToTable("users", IdentitySchema);
         users.HasKey(user => user.Id);
+        users.Property(user => user.Id).ValueGeneratedNever();
         users.Property(user => user.GoogleSub).HasMaxLength(128);
         users.HasIndex(user => user.GoogleSub).IsUnique();
         users.Property(user => user.Email).HasMaxLength(320);
@@ -66,8 +135,9 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext
         users.Property(user => user.SeenNoticesJson).HasColumnType("jsonb");
 
         var sessions = model.Entity<UserSession>();
-        sessions.ToTable("user_sessions");
+        sessions.ToTable("sessions", IdentitySchema);
         sessions.HasKey(session => session.Id);
+        sessions.Property(session => session.Id).ValueGeneratedNever();
         sessions.Property(session => session.TokenHash).HasMaxLength(64);
         sessions.HasIndex(session => session.TokenHash).IsUnique();
         sessions.HasIndex(session => session.UserId);
@@ -75,6 +145,12 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext
             .WithMany()
             .HasForeignKey(session => session.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        foreach (var entity in model.Model.GetEntityTypes().Where(entity => typeof(TrackedRow).IsAssignableFrom(entity.ClrType)))
+        {
+            model.Entity(entity.ClrType).Property(nameof(TrackedRow.CreatedBy)).HasMaxLength(320);
+            model.Entity(entity.ClrType).Property(nameof(TrackedRow.UpdatedBy)).HasMaxLength(320);
+        }
 
         if (Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
         {
@@ -87,30 +163,29 @@ internal sealed class CatalogDb(DbContextOptions<CatalogDb> options) : DbContext
     }
 }
 
-internal sealed class CatalogProduct
+internal sealed class CatalogProduct : TrackedRow
 {
-    public required string Barcode { get; init; }
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public string? Barcode { get; init; }
     public required string Document { get; set; }
     public required string SearchName { get; set; }
     public required string SearchBrand { get; set; }
     public int Version { get; set; }
-    public DateTimeOffset UpdatedAt { get; set; }
     public bool Retired { get; set; }
     public bool Served { get; set; }
 }
 
-internal sealed class CatalogRevision
+internal sealed class CatalogRevision : TrackedRow
 {
-    public required string Barcode { get; init; }
+    public Guid ProductId { get; init; }
     public int Version { get; init; }
     public required string Document { get; init; }
-    public DateTimeOffset UpdatedAt { get; init; }
     public bool Retired { get; init; }
 }
 
-internal sealed class CatalogDraft
+internal sealed class CatalogDraft : TrackedRow
 {
-    public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid Id { get; init; } = Guid.CreateVersion7();
     public required string Barcode { get; init; }
     public required string Document { get; init; }
     public string Channel { get; init; } = "android";
@@ -119,34 +194,32 @@ internal sealed class CatalogDraft
     public Guid? SubmitterId { get; set; }
     public string? Operator { get; init; }
     public string? Reason { get; init; }
-    public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? ReviewedAt { get; set; }
     public string? Decision { get; set; }
 }
 
-internal sealed class CatalogDraftQuota
+internal sealed class CatalogDraftQuota : TrackedRow
 {
     public Guid UserId { get; init; }
     public DateOnly Day { get; init; }
     public int Count { get; set; }
 }
 
-internal sealed class CatalogAudit
+/// <summary>SC-12: one audit entry. <see cref="TrackedRow.CreatedBy"/> is the actor.</summary>
+internal sealed class CatalogAudit : TrackedRow
 {
-    public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid Id { get; init; } = Guid.CreateVersion7();
     public string? Barcode { get; init; }
-    public required string Actor { get; init; }
     public required string Action { get; init; }
     public required string Channel { get; init; }
     public string? Reason { get; init; }
     public string? Before { get; init; }
     public string? After { get; init; }
-    public DateTimeOffset At { get; init; }
 }
 
-internal sealed class UserAccount
+internal sealed class UserAccount : TrackedRow
 {
-    public Guid Id { get; init; }
+    public Guid Id { get; init; } = Guid.CreateVersion7();
     public string GoogleSub { get; init; } = "";
     public string Email { get; set; } = "";
     public string DisplayName { get; set; } = "";
@@ -154,18 +227,16 @@ internal sealed class UserAccount
     public string? ProfileJson { get; set; }
     public string SeenNoticesJson { get; set; } = "[]";
     public int SignInCount { get; set; }
-    public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset LastSeenAt { get; set; }
     public DateTimeOffset? DisabledAt { get; set; }
 }
 
-internal sealed class UserSession
+internal sealed class UserSession : TrackedRow
 {
-    public Guid Id { get; init; }
+    public Guid Id { get; init; } = Guid.CreateVersion7();
     public Guid UserId { get; init; }
     public UserAccount User { get; init; } = null!;
     public string TokenHash { get; init; } = "";
-    public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset LastSeenAt { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }

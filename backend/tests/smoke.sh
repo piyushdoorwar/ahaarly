@@ -129,24 +129,29 @@ compose run --rm migrate UserAccountsAndSessions
 compose exec -T postgres psql -U catalog_migrator -d ahaarly -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO products ("Barcode", "Document", "CheckedAt", "NextCheckAt")
 VALUES ('00000096385074', '{"name":"Legacy cache fixture"}', now(), now() + interval '1 day');
-SQL
-compose run --rm migrate OwnedProductCatalog
-compose exec -T postgres psql -U catalog_migrator -d ahaarly -v ON_ERROR_STOP=1 <<'SQL'
-INSERT INTO catalog_drafts ("Id", "Barcode", "Document", "Action", "BaseVersion", "Operator", "CreatedAt")
-VALUES ('f1c1bd5a-42d2-4c2f-8d95-6037abc00001', '00000096385074', '{"name":"MCP migration fixture"}',
-    'add', 0, 'operator@example.com', now());
+INSERT INTO users ("Id", "GoogleSub", "Email", "DisplayName", "SeenNoticesJson", "SignInCount", "CreatedAt", "LastSeenAt")
+VALUES ('2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60', 'smoke-legacy-sub', 'legacy@example.com', 'Legacy fixture', '[]', 1,
+    now() - interval '2 days', now() - interval '1 day');
 SQL
 compose run --rm migrate
-legacy_table=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly -tAc "SELECT to_regclass('public.products');")
-test -z "$legacy_table"
-channel=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly -tAc 'SELECT "Channel" FROM catalog_drafts;')
-[[ $channel == "via_mcp" ]]
+# PB-13 / PB-16: the cache table is gone, nothing is left in public, and live users moved with their data.
+legacy_tables=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly -tAc \
+    "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename <> '__EFMigrationsHistory';")
+[[ $legacy_tables == "0" ]] || { echo "PB-13 public schema still has $legacy_tables tables" >&2; exit 1; }
+moved=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly -tA <<'SQL'
+SET ROLE catalog_app;
+SELECT concat_ws('|', "Id", "CreatedBy", "UpdatedBy", "UpdatedAt" = "LastSeenAt")
+FROM identity.users WHERE "GoogleSub" = 'smoke-legacy-sub';
+SQL
+)
+[[ $moved == *"2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60|system|system|t" ]] || { echo "PB-16 user move failed: $moved" >&2; exit 1; }
 
 compose exec -T postgres psql -U catalog_migrator -d ahaarly -v ON_ERROR_STOP=1 <<'SQL'
-INSERT INTO catalog_products ("Barcode", "Document", "SearchName", "SearchBrand", "Version", "UpdatedAt", "Retired", "Served")
-VALUES ('01234567890128',
+INSERT INTO catalog.products ("Id", "Barcode", "Document", "SearchName", "SearchBrand", "Version", "Retired", "Served",
+    "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy")
+VALUES ('01900000-0000-7000-8000-000000000001', '01234567890128',
     '{"barcode":"01234567890128","name":"Test rice crackers","brand":"Example","basis":"g","source":"label_photo","nutrients":{"kcal":301,"protein_g":5,"carbs_g":59,"fat_g":5}}',
-    'test rice crackers','example',1,now(),false,false);
+    'test rice crackers','example',1,false,false,now(),'system',now(),'system');
 SQL
 compose up -d app
 for ((attempt = 1; attempt <= 25; attempt++)); do
@@ -240,7 +245,7 @@ if [[ $require_playwright == "--playwright" || -d "$source_dir/e2e/node_modules"
 fi
 
 served=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly -tA <<'SQL'
-SELECT "Served" FROM catalog_products WHERE "Barcode" = '01234567890128';
+SELECT "Served" FROM catalog.products WHERE "Barcode" = '01234567890128';
 SQL
 )
 [[ $served == "t" ]] || { echo "SC-23 served marker check failed" >&2; exit 1; }
@@ -252,10 +257,10 @@ compose exec -T postgres psql -U catalog_migrator -d postgres -v ON_ERROR_STOP=1
     'CREATE DATABASE ahaarly_restore_check;' >/dev/null
 compose exec -T postgres pg_restore -U catalog_migrator -d ahaarly_restore_check --no-owner --no-privileges < "$temporary/catalog.dump"
 restored=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly_restore_check -tAc \
-    'SELECT "Document"->>'\''name'\'' FROM catalog_products WHERE "Barcode" = '\''01234567890128'\'';')
+    'SELECT "Document"->>'\''name'\'' FROM catalog.products WHERE "Barcode" = '\''01234567890128'\'';')
 [[ $restored == "Test rice crackers" ]] || { echo "PB-06 restore check failed: $restored" >&2; exit 1; }
 restored_user=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly_restore_check -tAc \
-    'SELECT "DisplayName" FROM users WHERE "GoogleSub" = '\''smoke-google-sub-1'\'';')
+    'SELECT "DisplayName" FROM identity.users WHERE "GoogleSub" = '\''smoke-google-sub-1'\'';')
 [[ $restored_user == "Asha" ]] || { echo "GA-02 user restore check failed: $restored_user" >&2; exit 1; }
 
 # PB-07 / PB-09: publishing swaps the site and updater on the running API.

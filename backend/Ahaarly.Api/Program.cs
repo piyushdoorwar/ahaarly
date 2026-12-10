@@ -26,6 +26,7 @@ builder.Services.AddDbContext<CatalogDb>((provider, options) =>
     options.UseNpgsql(connection);
 });
 builder.Services.AddScoped<ProductCatalog>();
+builder.Services.AddScoped<RowActor>();
 builder.Services.AddSingleton<LookupSnapshot>();
 builder.Services.AddSingleton<HttpTelemetryBuffer>();
 builder.Services.AddSingleton<TelemetryReporter>();
@@ -68,6 +69,14 @@ using (var startup = app.Services.CreateScope())
     _ = startup.ServiceProvider.GetRequiredService<CatalogDb>();
 }
 var adminEnabled = AdminAccess.ReadSettings(app.Configuration) is not null;
+// PB-15: writes caused by a phone request are attributed to "app"; /admin and MCP override this
+// with the operator's email in AdminAccess.Filter, and everything else stays "system".
+app.Use((context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api"))
+        context.RequestServices.GetRequiredService<RowActor>().Name = RowActor.App;
+    return next(context);
+});
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/api/health"))

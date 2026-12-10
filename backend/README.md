@@ -56,9 +56,16 @@ Auth policy and configure `AHAARLY_MCP_SERVICE_CLIENT_ID` and
 route and maps to the allowlisted email in the audit log.
 [Cloudflare Access Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/)
 
-`OwnedProductCatalog` drops the old `products` cache and creates the reviewed catalog
-empty. Any rollback to the previous API needs a database restore from the pre-migration
-backup. Older installed apps get a catalog miss and can still use My Foods.
+`DatabaseSchemas` drops the old `products` cache, creates the reviewed catalog empty in
+the `catalog` schema, and moves `users` and `user_sessions` to `identity.users` and
+`identity.sessions` with their data (PB-13..PB-16). It also grants `catalog_app` table
+rights in the new schemas, since `database.sh` runs only on a new volume. Any rollback to
+the previous API needs a database restore from the pre-migration backup. Older installed
+apps get a catalog miss and can still use My Foods.
+
+New rows get UUIDv7 IDs and `CreatedAt`/`CreatedBy`/`UpdatedAt`/`UpdatedBy`, set by
+`CatalogDb` on save. The actor is the operator email for `/admin` and MCP, `app` for phone
+requests and `system` otherwise; it is never an account ID.
 
 ## AWS bootstrap
 

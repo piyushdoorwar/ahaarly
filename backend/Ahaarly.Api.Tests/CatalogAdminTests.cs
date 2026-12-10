@@ -92,7 +92,7 @@ public sealed class CatalogAdminTests
         var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
         Assert.Equal(4, await db.Revisions.CountAsync());
         var audit = await db.Audit.SingleAsync(row => row.Action == "update");
-        Assert.Equal(Operator, audit.Actor);
+        Assert.Equal(Operator, audit.CreatedBy);
         Assert.Contains("Makhana", audit.After!);
         Assert.DoesNotContain("Makhana", audit.Before!);
         Assert.Equal(1, await db.Audit.CountAsync(row => row.Action == "delete"));
@@ -238,7 +238,7 @@ public sealed class CatalogAdminTests
 
         using var scope = harness.Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
-        Assert.Equal(6, await db.Audit.CountAsync(row => row.Actor == Operator && row.Channel == "via_mcp"));
+        Assert.Equal(6, await db.Audit.CountAsync(row => row.CreatedBy == Operator && row.Channel == "via_mcp"));
         Assert.Equal(0, await db.Drafts.CountAsync(row => row.ReviewedAt == null));
     }
 
@@ -399,6 +399,58 @@ public sealed class CatalogAdminTests
         using var browser = Process.Start(process)!;
         await browser.WaitForExitAsync();
         Assert.Equal(0, browser.ExitCode);
+    }
+
+    [Fact]
+    public async Task PB_13_PB_14_PB_15_tables_use_area_schemas_UUIDv7_keys_and_context_row_metadata()
+    {
+        using (var design = new CatalogDb(new DbContextOptionsBuilder<CatalogDb>().UseNpgsql("Host=unused").Options))
+        {
+            var tables = design.Model.GetEntityTypes().Select(entity => $"{entity.GetSchema()}.{entity.GetTableName()}")
+                .Order().ToArray();
+            Assert.Equal(["catalog.audit_entries", "catalog.draft_quotas", "catalog.drafts", "catalog.products",
+                "catalog.revisions", "identity.sessions", "identity.users"], tables);
+            Assert.All(design.Model.GetEntityTypes(), entity =>
+                Assert.True(typeof(TrackedRow).IsAssignableFrom(entity.ClrType), entity.ClrType.Name));
+            Assert.Equal(["Id"], design.Model.FindEntityType(typeof(CatalogProduct))!
+                .FindPrimaryKey()!.Properties.Select(property => property.Name));
+        }
+
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+        var input = CatalogFixtures.Product with { LabelReader = "ocr_rules", AppVersion = "0.3.0" };
+        using var accepted = await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var draftId = (await accepted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(7, draftId.Version);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, ReviewUrl + "/approve/" + draftId, new())).StatusCode);
+
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var user = await db.Users.SingleAsync();
+        var session = await db.Sessions.SingleAsync();
+        var draft = await db.Drafts.SingleAsync();
+        var product = await db.Products.SingleAsync();
+        var revision = await db.Revisions.SingleAsync();
+        var quota = await db.Set<CatalogDraftQuota>().SingleAsync();
+        Assert.All(new[] { user.Id, session.Id, draft.Id, product.Id }, id => Assert.Equal(7, id.Version));
+        Assert.Equal(CatalogFixtures.Barcode, product.Barcode);
+        Assert.Equal(product.Id, revision.ProductId);
+
+        Assert.Equal((RowActor.App, RowActor.App), (user.CreatedBy, session.CreatedBy));
+        Assert.Equal((RowActor.App, RowActor.App), (draft.CreatedBy, quota.CreatedBy));
+        Assert.Equal((Operator, Operator), (draft.UpdatedBy, product.CreatedBy));
+        Assert.Equal(Operator, revision.CreatedBy);
+        Assert.True(await db.Audit.AllAsync(entry => entry.CreatedBy == Operator));
+        Assert.True(draft.UpdatedAt >= draft.CreatedAt);
+        Assert.Equal(product.CreatedAt, product.UpdatedAt);
+
+        TrackedRow[] rows = [user, session, draft, product, revision, quota, .. await db.Audit.ToArrayAsync()];
+        string[] forbidden = ["user@example.com", user.Id.ToString()];
+        Assert.All(rows.SelectMany(row => new[] { row.CreatedBy, row.UpdatedBy }), actor => Assert.DoesNotContain(actor, forbidden));
     }
 
     private static Task<TestOrigin> OriginAsync(AccessIssuer keys, TestGoogleIssuer google, bool browser = false) => TestOrigin.CreateAsync(
