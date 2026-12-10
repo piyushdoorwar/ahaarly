@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Account deletion record retention (GA-L3, GA-L7)
+
+- Keep pending requests only until resolved; cancellation removes the request. On deletion,
+  retain the minimal subject hash and dates for 90 days, then purge daily and on sign-in.
+  Why: support the requested re-registration window without retaining email or profile.
+  Alternatives: indefinite audit records (rejected: unnecessary account-linked data).
+
 ## 2026-12-10 Dashboard connection icon and compact cards (DH-17..DH-19)
 
 - **Health Connect state is a header icon, not a line in the card.** Why: the body kept
