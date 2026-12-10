@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Own-key cost estimates (UL-06, UL-08)
+
+- Official USD list prices checked at https://platform.claude.com/docs/en/about-claude/pricing
+  and https://www.anthropic.com/claude-haiku-5-5. Use exact model IDs, five-minute
+  cache-write rates and model-specific cache-read rates, including the Haiku 5.5
+  100k input-token threshold. Never guess unknown prices.
+- A logged meal is a distinct confirmed food-day/meal-type group, not a food item or
+  an API call. All period spend divided by these groups is an approximate average.
+  Unknown prices suppress the average. Repeated snacks are grouped; label this.
+- Check prices for each release before tagging; the release workflow requires a
+  check date no earlier than the tagged commit's UTC date. No measured representative
+  day/photo sample is available yet, so AI setup uses the approved pricing-link fallback.
+  UL-07 credits remain outside this change.
+
 ## 2026-12-10 Dashboard connection icon and compact cards (DH-17..DH-19)
 
 - **Health Connect state is a header icon, not a line in the card.** Why: the body kept
