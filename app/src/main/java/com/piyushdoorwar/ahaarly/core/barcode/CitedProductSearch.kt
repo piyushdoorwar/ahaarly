@@ -59,6 +59,10 @@ internal object CitedProductSearch {
         val evidence = citations.mapNotNull { it.string("cited_text") }
         if (evidence.none { quote -> Regex("(?<![0-9])[0-9]{8,14}(?![0-9])").findAll(quote)
                 .any { canonicalBarcode(it.value) == barcode } }) return null
+        // At minimum require cited nutrition evidence as well as the identity quote.
+        // Exact transcription remains a human review responsibility.
+        if (evidence.none { quote -> Regex("(?i)\\b(calories|energy|protein|carbohydrates?|fat|kcal)\\b").containsMatchIn(quote)
+                && quote.any(Char::isDigit) }) return null
         val food = MyFood(name = result.name.trim(), brand = result.brand.trim(), size = result.size.trim(),
             portion = 100.0, unit = result.basis, nutrients = result.nutrients,
             barcode = barcode, source = MyFoodSource.WEB_SEARCH, sourceUrl = result.sourceUrl)

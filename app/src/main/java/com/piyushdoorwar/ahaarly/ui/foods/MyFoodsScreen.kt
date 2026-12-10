@@ -226,6 +226,7 @@ fun MyFoodsScreen(
         recheck = recheck,
     )
     var webReview by remember { mutableStateOf<Pair<BarcodeMatch, MyFood>?>(null) }
+    var savingWeb by remember { mutableStateOf(false) }
     match?.let { result ->
         if (webReview == null) MyFoodEditor(result.food, onDismiss = { match = null }, onSave = { food ->
             if (result.webResult && food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
@@ -237,9 +238,12 @@ fun MyFoodsScreen(
     }
     webReview?.let { (result, food) ->
         com.piyushdoorwar.ahaarly.ui.barcode.WebContributionReview(food,
-            onBack = { webReview = null }, onSave = { draft ->
-                vm.store(food, result.savedId, { webReview = null; match = null },
-                    { webReview = null; error = "Couldn't save the food." }, catalogDraft = draft)
+            onBack = { if (!savingWeb) webReview = null }, busy = savingWeb, onSave = { draft ->
+                if (!savingWeb) {
+                    savingWeb = true
+                    vm.store(food, result.savedId, { savingWeb = false; webReview = null; match = null },
+                        { savingWeb = false; webReview = null; error = "Couldn't save the food." }, catalogDraft = draft)
+                }
             })
     }
     if (error != null) AlertDialog(onDismissRequest = { error = null },

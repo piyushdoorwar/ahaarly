@@ -27,7 +27,7 @@ internal fun WebSourceLink(url: String?) {
 
 /** SC-07/08: no sharing by default from a web result until explicitly confirmed. */
 @Composable
-internal fun WebContributionReview(food: MyFood, onBack: () -> Unit, onSave: (CatalogDraftSubmission?) -> Unit) {
+internal fun WebContributionReview(food: MyFood, onBack: () -> Unit, busy: Boolean = false, onSave: (CatalogDraftSubmission?) -> Unit) {
     val app = LocalContext.current.applicationContext as AhaarlyApp
     val settings by app.container.settings.values.collectAsStateWithLifecycle(initialValue = null)
     val draft = app.container.versionName?.let { CatalogDraftSubmission.fromWeb(food, it) }
@@ -39,12 +39,12 @@ internal fun WebContributionReview(food: MyFood, onBack: () -> Unit, onSave: (Ca
             if (canShare) Text("Save and share sends only the product details, barcode, nutrition and source URL for review. No photos or food log. You can turn sharing off in Settings.")
             else Text("Save locally. Sharing is unavailable or disabled.")
         } }, confirmButton = {
-            if (canShare) TextButton(onClick = { onSave(draft) }) { Text("Save and share") }
-            else TextButton(onClick = { onSave(null) }) { Text("Save locally") }
+            if (canShare) TextButton(enabled = !busy, onClick = { onSave(draft) }) { Text("Save and share") }
+            else TextButton(enabled = !busy, onClick = { onSave(null) }) { Text("Save locally") }
         }, dismissButton = {
             Column {
-                if (canShare) TextButton(onClick = { onSave(null) }) { Text("Save locally") }
-                TextButton(onClick = onBack) { Text("Back to review") }
+                if (canShare) TextButton(enabled = !busy, onClick = { onSave(null) }) { Text("Save locally") }
+                TextButton(enabled = !busy, onClick = onBack) { Text("Back to review") }
             }
         })
 }

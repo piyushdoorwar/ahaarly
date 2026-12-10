@@ -29,7 +29,8 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
 
         return try {
             // SC-07: do not contribute a web result if the catalog now has an approved row.
-            val submission = Json.decodeFromString<CatalogDraftSubmission>(draft)
+            val submission = runCatching { Json.decodeFromString<CatalogDraftSubmission>(draft) }.getOrNull()
+                ?: return Result.success()
             if (submission.source == "web_search") {
                 try {
                     app.authClient.lookupBarcode(submission.barcode, session)
