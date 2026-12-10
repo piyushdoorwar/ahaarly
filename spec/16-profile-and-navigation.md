@@ -38,7 +38,8 @@ and [14 Chat interaction](14-chat-interaction.md).
 ## Profile page
 
 - PR-05 **Profile** is a full page with a Back header. From the top: the photo (large
-  round avatar) with **Change photo** and, when a photo is set, **Remove photo**; then
+  round avatar) with the text actions **Change photo** and, when a photo is set,
+  **Remove photo**; then
   **Name**, a single-line optional field; **Email address**, a read-only and copyable
   field with the currently signed-in Google address; then the About me fields (HX-05).
   Derive the email from the authenticated session.
@@ -50,6 +51,13 @@ and [14 Chat interaction](14-chat-interaction.md).
   (spec 09). Name and photo are never sent to Claude, never logged, and never written to
   Health Connect. About me reaches Claude only as described in HX-05.
 - PR-08 Settings no longer has an About me row; About me lives on the Profile page.
+- PR-10 **Aligned dropdown fields.** Use the shared form dropdown for single-choice
+  Profile fields, including Sex and Goal (HX-05). The field is the touch target and is
+  at least 48dp high. A decorative 20dp down chevron is centered vertically, with 12dp
+  between its icon box and the field's trailing border. Reserve space for the chevron
+  so selected values stay clear of it at larger text sizes. Form dropdowns in the
+  preview use the same alignment, including Activity level. An optional field offers
+  **Optional** to clear its selected value.
 
 ## Acceptance
 
@@ -59,4 +67,6 @@ and [14 Chat interaction](14-chat-interaction.md).
   the photo and check the initials appear. Clear the name and check **Add your name**.
 - Copy the address from Profile, then save a different name and check the address
   still comes from the active session.
+- Open the Profile dropdowns. Check that their chevrons line up and that selecting
+  **Optional** clears a choice.
 - Send a chat message and confirm the request carries About me but not the name or photo.
