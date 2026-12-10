@@ -46,6 +46,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalContext
+import com.piyushdoorwar.ahaarly.core.auth.AiSetupPolicy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +92,7 @@ internal fun SettingsScreen(
     onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val key by vm.key.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     var confirmDeletion by rememberSaveable { mutableStateOf(false) }
@@ -141,7 +146,7 @@ internal fun SettingsScreen(
             FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = columns,
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val width = Modifier.fillMaxWidth(if (columns == 2) .48f else 1f)
-                SettingsTile("AI setup", "Your Claude key and model", AppIcons.key, width, onAiSetup)
+                SettingsTile("AI setup", if (key.ending == null) "Not set up" else "Key saved", AppIcons.key, width, onAiSetup)
                 SettingsTile("Health Connect", "What Ahaarly reads and writes", AppIcons.link, width, onHealthConnect)
                 SettingsTile("Backup", "Google Drive and backup files", AppIcons.backup, width, onBackup)
                 SettingsTile("Usage", "Claude requests and token use", AppIcons.dashboard, width, onUsage)
@@ -235,7 +240,8 @@ internal fun SettingsScreen(
 
 
 @Composable
-fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
+fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
+    onVerifiedSaved: (() -> Unit)? = null, onBack: () -> Unit) {
     val key by vm.key.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
@@ -243,18 +249,36 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val suffix = key.ending
     var replacing by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
+    var awaitingSaveId by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    var linkError by remember { mutableStateOf(false) }
+    LaunchedEffect(key.verifiedSaveId, awaitingSaveId) {
+        if (AiSetupPolicy.resumeAfterSave(awaitingSaveId, key.verifiedSaveId)) {
+            awaitingSaveId = null
+            onVerifiedSaved?.invoke()
+        }
+    }
+    BackHandler(enabled = firstRun) { if (!key.busy) onBack() }
 
-    SettingsPage("AI setup", onBack) {
+    SettingsPage(if (firstRun) "Set up AI" else "AI setup", { if (!key.busy) onBack() }) {
+        item {
+            SettingsSection("AI is optional", separated = false) {
+                Text("Ahaarly's nutrition figures are estimates, not medical advice.")
+                Text("Use your own Anthropic API key for descriptions, photos and questions. Anthropic bills you directly. You can still log simple entries, saved foods and water without AI.")
+                AiSetupCostNote()
+                TextButton(enabled = !key.busy, onClick = {
+                    linkError = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, AiSetupPolicy.API_KEYS_URL.toUri())) }.isFailure
+                }) { Text("Get a key") }
+                if (linkError) Text("Open the Claude Console in your browser to create a key.", color = colors.warning)
+            }
+        }
         item {
             SettingsSection("Anthropic API key", separated = false) {
                 val cannotRead = key.message == "Couldn't access the encrypted API key."
                 if (suffix == null || replacing) {
                     // ST-05a: the password field appears only when adding or replacing a key.
-                    if (suffix == null) {
-                        Text("Connect Claude to send meal descriptions and photos.", color = colors.muted,
-                            style = MaterialTheme.typography.bodyMedium)
-                        AiSetupCostNote()
-                    }
+                    if (suffix == null) Text("Not set up", color = colors.muted,
+                        style = MaterialTheme.typography.bodyMedium)
                     OutlinedSecureTextField(
                         state = input,
                         modifier = Modifier.fillMaxWidth(),
@@ -267,7 +291,7 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                         if (entered.isNotBlank()) {
                             input.edit { replace(0, length, "") }
                             replacing = false
-                            vm.saveKey(entered)
+                            awaitingSaveId = vm.saveKey(entered)
                         }
                     }) { Text("Save key") }
                     if (replacing) TextButton(enabled = !key.busy, modifier = Modifier.fillMaxWidth(), onClick = {
@@ -310,6 +334,11 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                         }
                     }
                 }
+            }
+        }
+        if (firstRun) item {
+            TextButton(enabled = !key.busy, modifier = Modifier.fillMaxWidth(), onClick = onBack) {
+                Text(if (suffix == null) "Skip for now" else "Continue")
             }
         }
         val value = settings

@@ -144,6 +144,20 @@ class MainActivity : ComponentActivity() {
                     dismissButton = { TextButton({ resumeFoodDraft = false }) { Text("Cancel") } },
                 )
                 val preferences by settings.settings.collectAsStateWithLifecycle()
+                val aiKey by settings.key.collectAsStateWithLifecycle()
+                var onboardingError by rememberSaveable(signedIn.account.id) { mutableStateOf(false) }
+                if (preferences?.account?.id != signedIn.account.id || preferences == null) {
+                    Box(Modifier.fillMaxSize().background(LocalAhaarlyColors.current.background))
+                    return@AhaarlyTheme
+                }
+                if (preferences?.aiSetupSeen == false) {
+                    val finish = { settings.markAiSetupSeen(signedIn.account.id, auth::syncLocalProfile) { onboardingError = true } }
+                    AiSetupScreen(settings, firstRun = true, onVerifiedSaved = finish, onBack = finish)
+                    if (onboardingError) AlertDialog(onDismissRequest = { onboardingError = false },
+                        title = { Text("Couldn't save your choice") }, text = { Text("Try again. Your API key and food data are unchanged.") },
+                        confirmButton = { TextButton(onClick = { onboardingError = false }) { Text("Close") } })
+                    return@AhaarlyTheme
+                }
                 val healthAvailable = settings.gateway.availability() == HealthConnectGateway.Availability.AVAILABLE
                 var askForNutrition by rememberSaveable { mutableStateOf(false) }
                 val permissionLauncher = rememberLauncherForActivityResult(settings.gateway.permissionContract()) {
@@ -206,6 +220,7 @@ class MainActivity : ComponentActivity() {
                             openProfile = { nav.navigate("profile") },
                             requestNutritionPermission = { askForNutrition = true },
                             openAiSetup = { nav.navigate("ai_setup") },
+                            onAiForDraft = { nav.navigate("ai_setup_day_draft") },
                             openFoods = { nav.navigate("my_foods") },
                             openDashboard = { nav.navigate("dashboard") },
                             openFoodLogFor = { date -> nav.navigate("food_log/$date") },
@@ -268,7 +283,8 @@ class MainActivity : ComponentActivity() {
                                 nav.navigate("food_editor_chat")
                             },
                             resumeChat = { nav.navigate("food_editor_chat") },
-                            openSeeding = { nav.navigate("catalog_seed") })
+                            openSeeding = { nav.navigate("catalog_seed") },
+                            needsApiKey = !aiKey.busy && aiKey.ending == null)
                     }
                     composable("catalog_seed") {
                         CatalogSeedScreen(updates, auth::rejectSession, onDone = { nav.popBackStack() }, onLabel = { code ->
@@ -278,6 +294,8 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("food_editor_chat") {
                         FoodEditorChatScreen(foods, { nav.popBackStack() }, { nav.navigate("ai_setup") },
+                            needsApiKey = !aiKey.busy && aiKey.ending == null,
+                            onAiForDraft = { nav.navigate("ai_setup_food_draft") },
                             onSeedSubmitted = { alreadyListed ->
                                 val message = if (alreadyListed) "Already in the catalog" else "Draft submitted for review"
                                 android.widget.Toast.makeText(this@MainActivity, message, android.widget.Toast.LENGTH_SHORT).show()
@@ -305,6 +323,16 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("ai_setup") {
                         AiSetupScreen(settings) { nav.popBackStack() }
+                    }
+                    composable("ai_setup_day_draft") {
+                        AiSetupScreen(settings, onVerifiedSaved = {
+                            if (nav.popBackStack()) day.send()
+                        }) { nav.popBackStack() }
+                    }
+                    composable("ai_setup_food_draft") {
+                        AiSetupScreen(settings, onVerifiedSaved = {
+                            if (nav.popBackStack()) foods.send()
+                        }) { nav.popBackStack() }
                     }
                     composable("health_connect") {
                         HealthConnectScreen(settings, dashboard, { nav.popBackStack() }, ::startActivity)
@@ -352,4 +380,4 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val settingsBackRoutes = setOf("settings", "ai_setup", "health_connect")
+private val settingsBackRoutes = setOf("settings", "ai_setup", "ai_setup_day_draft", "ai_setup_food_draft", "health_connect")
