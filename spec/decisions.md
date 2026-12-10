@@ -4,6 +4,8 @@ Newest first. Each entry: date, decision, why, alternatives considered.
 
 ## 2026-12-10 AI reply reporting (RP-01..RP-06)
 
+- Play policy checked 2026-12-10: https://support.google.com/googleplay/android-developer/answer/13985936
+  requires in-app reporting and using reports to inform moderation. Re-check before submission.
 - Reports contain only the selected visible reply and readable proposal summary,
   reason, optional comment, and actual model/prompt/app version. Unknown historical
   provenance remains unknown. A random request ID makes retry safe without sending

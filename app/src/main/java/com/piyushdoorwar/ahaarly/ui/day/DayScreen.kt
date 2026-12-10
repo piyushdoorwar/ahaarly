@@ -346,7 +346,10 @@ fun DayScreen(
                     val selectedReply = reportText(
                         message.text?.let(::readableMarkdown),
                         asked?.question?.readableText(),
-                        (proposal + saved + edits).map { it.summary() },
+                        (proposal + saved + edits).map { it.summary() } +
+                            receipts.filter { it.id == message.id }.mapNotNull { row ->
+                                runCatching { kotlinx.serialization.json.Json.decodeFromString<com.piyushdoorwar.ahaarly.core.chat.ActionDetails>(row.payload).title }.getOrNull()
+                            },
                         (proposedDrinks + savedDrinks).map { "${it.label}: ${it.volumeMl} mL" },
                     )
                     val reportAction: (() -> Unit)? = if (message.role == "assistant" && !reported && selectedReply.isNotBlank()) {
@@ -415,7 +418,7 @@ fun DayScreen(
                                 }
                             }
                         }
-                        if (summary == null && savedDrinks.isEmpty()) renderedReceipts()
+                        if (summary == null && savedDrinks.isEmpty() && (receipts.isEmpty() || reportAction == null)) renderedReceipts()
                         else MessageWithActions(message.created_at, summary, showTime = false, onReport = reportAction) { renderedReceipts() }
                         if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
                         Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
