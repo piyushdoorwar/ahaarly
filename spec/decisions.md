@@ -2,6 +2,23 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 The app takes the console look in its own greens (spec 30)
+
+- **The app borrows the Developer Tools website's structure (header band, filled current
+  item, icon tiles, tinted table heads, pills, meters), not its colours.** Why: the admin
+  already uses that structure in Ahaarly's greens (WS-07); giving the app the same band and
+  components makes the app, site and admin read as one product, and the patterns make
+  pages easier to tell apart and tables easier to scan. Alternatives: copy the website's
+  teal, lime and indigo (rejected: it is another product's look, and a second action colour
+  weakens the one green primary); leave the app as it is (rejected: top-level pages look
+  alike, and the chat menu does not show which chat is open at a glance).
+- **No band on the chat screen.** Why: the chat is where food is logged, with the keyboard
+  open; a band would take space from the conversation. Alternative: a smaller band on the
+  chat (rejected for the same reason).
+- **Band tokens are fixed shades of `primary`, the same as the admin's.** Why: one band
+  across the admin and the app, with contrast checked once. Alternative: separate light and
+  dark bands (rejected: `primary` already does not change between modes).
+
 ## 2026-12-10 The admin becomes an operator console (WS-07)
 
 - **`/admin` gets a console shell (sidebar, header band, scrolling content, status bar)

@@ -1,0 +1,164 @@
+# 30 App look refresh
+
+Status: Draft
+
+The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
+a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
+current item is filled, icon tiles on cards, a tinted table head with small capital labels,
+tinted status pills, and thin meters. The admin console already borrows this structure in
+Ahaarly's colours (spec 29, WS-07). This spec brings the same ideas to the Android app, sized
+for a phone, so the app, the site and the admin read as one product.
+
+It borrows structure, not colours. Everything stays in Ahaarly's green family, and the chat
+stays as quiet as it is now: logging food is the main job, and nothing here takes space from
+the conversation or the composer.
+
+These requirements govern the look where they overlap [DESIGN.md](../DESIGN.md),
+[07 Confirmation](07-confirmation.md), [14 Chat interaction](14-chat-interaction.md),
+[16 Profile and navigation](16-profile-and-navigation.md),
+[17 Dashboard](17-dashboard-and-hydration.md), [26 Food log](26-food-log.md) and
+[04 Settings](04-settings.md). When this spec is approved, its tokens and components move
+into DESIGN.md first, and each screen is tried in the [local UI preview](../ui-preview/README.md)
+before it is built in Compose.
+
+## Principles
+
+- LK-01 **Ahaarly's colours only.** The website's teal, lime, cyan, lilac and indigo are not
+  used. Primary actions stay `primary` green with `onPrimary` text: there is one action colour,
+  not a second one for buttons. Light and dark both follow the system setting, as now.
+- LK-02 **The chat stays quiet.** The chat header (PR-01), the totals strip, messages and the
+  composer keep their current layout. The band (LK-04) is for the other top-level pages,
+  where a clear page name helps and space is not tight.
+- LK-03 **New tokens, no raw colours.** The band adds four tokens to `AhaarlyColors`, the
+  same in light and dark (as `primary` is), derived exactly as the admin band (WS-07) so the
+  two match:
+
+  | Token | Value | Use |
+  |---|---|---|
+  | `bandStart` | `#084928` (`primary` 60%, black 40%) | Band gradient, top left |
+  | `bandEnd` | `#06371E` (`primary` 45%, black 55%) | Band gradient, bottom right |
+  | `onBand` | `#FFFFFF` | Band title's first word, description, icons |
+  | `bandHighlight` | `#3CC27A` (dark-mode `accent`) | Rest of the band title, band ring |
+
+  White on `bandStart` is about 10.5:1, and `bandHighlight` on `bandStart` about 4.6:1, so
+  both pass for text. Everything else uses the existing tokens. *(test: the band composable
+  and its shapes read only `AhaarlyColors`)*
+
+## Page band
+
+- LK-04 **A band names each top-level page.** Dashboard, Food log, My Foods and Settings
+  (and the Meal planner, spec 25, once built) open with a band instead of a plain top bar.
+  Detail pages (Profile, AI setup, Health Connect, Usage, the food label page), editors and
+  sheets keep the plain top bar with Back.
+  - **Shape.** The band sits 12dp in from the screen edges and 8dp below the status bar,
+    with a 20dp radius, 20dp horizontal and 16dp vertical padding, filled with a 120-degree
+    gradient from `bandStart` to `bandEnd`. No shadow.
+  - **Content.** A first row with Back (or the drawer button, where the page has one) on the
+    left and the page's actions on the right, as `onBand` icons with 48dp touch targets.
+    Below it, the title in `titleLarge`: the first word in `onBand`, the rest in
+    `bandHighlight` ("Food **log**", "My **Foods**"); a one-word title is all `onBand`. Under
+    the title, one line in `bodyMedium`, `onBand` at 85%, saying what the page is for or, on
+    the Food log, the fixed day label (FL-02). The title is the page's heading for TalkBack.
+  - **Shapes.** Drawn on a Canvas behind the content and clipped to the band: a 10dp-wide
+    ring in `bandHighlight` partly off the bottom right corner, a soft `primaryTint` disc at
+    about 15% opacity partly off the top edge, a thin `onBand` ring at about 20% opacity, and
+    a faint `bandHighlight` glow at about 10% in the top left. They never sit behind the
+    title or description, and TalkBack ignores them. They are decoration, not icons, so
+    IC-01 and IC-06 do not apply.
+  - **Scrolling.** The band scrolls away with the page. Once it is out of view, a plain top
+    bar (on `background`, `ink` title in one colour, the same Back and actions) fades in over
+    150ms and stays pinned. With animations removed in system settings, it appears at once.
+
+## Chat menu
+
+- LK-05 **The chat menu reads like the site's sidebar.** Its contents (spec 14) and footer
+  (PR-02 to PR-04) stay; their look changes:
+  - **Top.** The Ahaarly mark in a 36dp tile and "Ahaarly" in `titleMedium` `ink`. Tapping
+    it opens today's default chat and closes the menu.
+  - **New chat** is a full-width primary button under the top block.
+  - **Search chats** and **Dashboard** are navigation rows: 48dp high, 12dp radius, the
+    icon and `bodyLarge` label in `ink`. Pressed, a row takes a `primaryTint` fill with
+    `accent` text and icon.
+  - **Chats.** A small `labelMedium` `muted` section label "Chats" above the conversation
+    list. The open chat's row is filled `primary` with `onPrimary` medium text and its
+    calendar or chat icon in `primaryTint`; other rows look like the navigation rows.
+  - **Footer.** Unchanged (profile and gear). When hosted AI credits (spec 24) are built, a
+    meter (LK-11) of this month's credits sits above it, with "N% of this month's credits
+    used" in `labelMedium` `muted`. With my own key there is no meter.
+
+## Cards, tiles and starters
+
+- LK-06 **Icon tiles.** A card that names a thing leads with an icon tile: a 40dp square
+  with a 12dp radius in `primaryTint`, holding the role's icon (IC-03) at 20dp in `accent`.
+  A compact header (LK-09) uses a 32dp tile with an 18dp icon. The lettered tile (IC-07)
+  keeps its own look, since it stands for a food, not a kind.
+- LK-07 **Settings opens with tile cards.** Each place Settings leads to (AI setup, Health
+  Connect, Backup, Usage, Privacy Policy) is a card: icon tile, the name in `titleMedium`
+  `ink`, and one line in `bodyMedium` `muted` saying what is there ("Your Claude key and
+  model", "What Ahaarly reads and writes"), with a chevron at the trailing edge. Cards are
+  one column, two at 600dp and wider, 12dp apart. Controls that live on the main screen
+  (photo retention, release information) stay as rows, grouped in their own card. Pressed
+  or focused, a card shows a 3dp `accent` line along its bottom edge, as well as the ripple.
+- LK-08 **Starters are cards.** The empty conversation (EC-01) keeps the bowl mark and
+  prompt, adds one line under the prompt in `bodyMedium` `muted` ("Tell me what you ate, or
+  send a photo."), and shows its starters as full-width outlined cards instead of chips:
+  `surface`, 1dp `border`, 16dp radius, 16dp by 14dp padding, `bodyLarge` `ink` text, 8dp
+  apart, with the LK-07 pressed line. Under the composer, only while the chat has no
+  messages, one line in `labelSmall` `muted` with an info icon: "Estimates can be wrong.
+  Check them before you save." Follow-up buttons (FU-01) stay chips.
+
+## Tables, steps, badges and meters
+
+- LK-09 **Table cards.** The proposal card (CF-01), the review sheet's table (CF-11) and the
+  Food log's meal sections share one look:
+  - A header row: a 32dp icon tile (the meal's icon, IC-04, or `restaurant` for a mixed
+    proposal), the title in `titleSmall` `ink`, and the count at the trailing edge in
+    `labelMedium` `muted` ("3 items").
+  - A column head as a `primaryTint` band with a 1dp `border` line under it, labels in
+    `labelSmall` capitals with 0.06em letter spacing in `accent`.
+  - Rows with 12dp vertical padding and a 1dp `border` line between them (none under the
+    last). Numbers use tabular figures.
+- LK-10 **Finished steps are one quiet line.** While a turn runs, the status line stays as
+  it is (spec 14, spec 15). When the turn ends with lookups or app actions done, one line
+  above the reply in `labelMedium` `muted` with the IC-05 done glyph sums them up, grouping
+  repeats with a count ("Checked your saved foods, read 3 foods"). Tapping it expands the
+  list of steps, one per line, each with its status glyph; a failed step shows in `warning`.
+  The line is collapsed by default and nothing about it is sent to Claude. *(test: repeated
+  steps of the same kind group into one entry with their count)*
+- LK-11 **Badges and meters.**
+  - A badge is a pill: full radius, `labelSmall`, 2dp by 8dp padding, an optional 12dp icon.
+    Tones: neutral (`surfaceRaised` with `muted`), good (`primaryTint` with `accent`), check
+    (`warning` on a 10% `warning` fill), bad (`danger` on a 10% `danger` fill). The
+    low-confidence "check this" tag becomes a check badge, a failed sync a bad badge, and a
+    preview feature's "Beta" label a good badge.
+  - A meter is a 6dp bar with full radius: a `border` track with an `accent` fill, and its
+    figure as text beside or below it, never only in the bar. Dashboard target bars (DH-02)
+    take this shape; their colours stay as spec 17 says.
+
+## Motion and accessibility
+
+- LK-12 Pressed and focused colour changes take 120ms; the pinned top bar fades in 150ms
+  (LK-04). No bouncing. All of it follows the system "remove animations" setting.
+- LK-13 Text meets 4.5:1 against its background in both modes, band text included. Touch
+  targets stay at least 48dp. Focus is always visible on cards and rows (a 2dp `accent`
+  outline) for keyboard and switch access.
+
+## Not taken from the website
+
+- The teal, lime, cyan, lilac and indigo colours, and a second colour for buttons (LK-01).
+- A sidebar that is always on screen: on a phone the chat menu stays a drawer.
+- The right-hand panel with chat space used and calls; LK-10 covers steps inside the chat.
+- Card shadows: the app keeps no elevation shadows (DESIGN.md).
+
+## Acceptance
+
+- Open Dashboard, Food log, My Foods and Settings in light and dark mode: each opens with
+  the band and a two-tone title; scrolling hides the band and pins a plain top bar; the chat
+  screen and detail pages have no band.
+- Open the chat menu: the open chat's row is filled green; pressing another row tints it;
+  tapping the Ahaarly mark opens today's chat.
+- Open an empty daily chat: starters are cards, and the estimates line shows under the
+  composer until the first message is sent.
+- Get a proposal that needed two lookups: the finished-steps line sums them up and expands
+  to both; the proposal card has the header row and the tinted column head.
+- With TalkBack, the band's shapes are skipped and its title is read as a heading.
