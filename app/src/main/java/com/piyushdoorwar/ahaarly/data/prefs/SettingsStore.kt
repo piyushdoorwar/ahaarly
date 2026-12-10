@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.prefs
 
 import com.piyushdoorwar.ahaarly.core.chat.ClaudeModel
+import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
@@ -36,7 +37,6 @@ data class Settings(
     val photoDays: Int,
     val aboutMe: AboutMe = AboutMe(),
     val sharedKinds: Set<HealthKind> = emptySet(),
-    val olderHistory: Boolean = false,
     val profileName: String = "",
     val profilePhoto: String? = null,
     val nutritionPromptSeen: Boolean = false,
@@ -57,8 +57,8 @@ class SettingsStore(private val context: Context) {
     private val models = stringPreferencesKey("models")
     private val fetchedAt = longPreferencesKey("models_fetched_at")
     private val aboutMe = stringPreferencesKey("about_me")
-    private val shared = stringSetPreferencesKey("shared_health_kinds")
-    private val history = booleanPreferencesKey("older_health_history")
+    // Previous Health Connect grants or sharing switches do not record this disclosure.
+    private val shared = stringSetPreferencesKey("shared_health_kinds_anthropic")
     private val profileName = stringPreferencesKey("profile_name")
     private val profilePhoto = stringPreferencesKey("profile_photo")
     private val nutritionPromptSeen = booleanPreferencesKey("nutrition_prompt_seen")
@@ -84,10 +84,9 @@ class SettingsStore(private val context: Context) {
         Settings(
             models = it[models]?.let { saved -> Json.decodeFromString<List<ClaudeModel>>(saved) }.orEmpty(),
             fetchedAt = it[fetchedAt],
-            photoDays = it[photoDays] ?: 30,
+            photoDays = it[photoDays] ?: PhotoPolicy.DEFAULT_RETENTION_DAYS,
             aboutMe = it[aboutMe]?.let { saved -> runCatching { Json.decodeFromString<AboutMe>(saved) }.getOrNull() } ?: AboutMe(),
             sharedKinds = it[shared].orEmpty().mapNotNull(HealthKind::of).toSet(),
-            olderHistory = it[history] ?: false,
             profileName = it[profileName].orEmpty(),
             profilePhoto = it[profilePhoto],
             nutritionPromptSeen = it[nutritionPromptSeen] ?: false,
@@ -116,7 +115,6 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun setPhotoDays(value: Int) = context.settingsStore.edit { it[photoDays] = value }
-    suspend fun setOlderHistory(on: Boolean) = context.settingsStore.edit { it[history] = on }
     suspend fun markNutritionPromptSeen() = context.settingsStore.edit {
         if (it[nutritionPromptSeen] != true) {
             it[nutritionPromptSeen] = true

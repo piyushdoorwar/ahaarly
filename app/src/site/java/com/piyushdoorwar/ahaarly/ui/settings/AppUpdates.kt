@@ -130,4 +130,3 @@ internal fun AppUpdates(updates: UpdateViewModel, openIntent: (Intent) -> Unit) 
         }
     }
 }
-

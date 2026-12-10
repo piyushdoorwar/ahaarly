@@ -19,4 +19,3 @@ data class UpdateAbout(
     val checking: Boolean = false,
     val status: String = "No update checked yet",
 )
-
