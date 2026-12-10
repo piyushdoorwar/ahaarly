@@ -72,7 +72,7 @@ class SkillValidationTest {
 
     @Test fun `SK-02 SK-03 multiple calls are rejected before execution and each gets a result`() {
         val calls = listOf("one", "two").map { id ->
-            Json.decodeFromString<JsonObject>("""{"type":"tool_use","id":"§id","name":"propose_food_entries","input":{}}""")
+            Json.decodeFromString<JsonObject>("""{"type":"tool_use","id":"$id","name":"propose_food_entries","input":{}}""")
         }
         val issues = errors(validateTerminalCalls(calls, setOf(RequestPlan.PROPOSAL_TOOL)))
         assertEquals("multiple_calls", issues.single().code)
