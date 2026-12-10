@@ -3,6 +3,10 @@ package com.piyushdoorwar.ahaarly.data.db
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
 import com.piyushdoorwar.ahaarly.core.chat.EntryTarget
 import com.piyushdoorwar.ahaarly.core.chat.RequestedAction
+import com.piyushdoorwar.ahaarly.core.chat.SavedFoodCardMatch
+import com.piyushdoorwar.ahaarly.core.chat.matchSavedFoodCard
+import com.piyushdoorwar.ahaarly.core.model.SavedFoodEvidence
+import com.piyushdoorwar.ahaarly.core.model.savedFoodSelectionProblem
 import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
@@ -18,7 +22,22 @@ import java.util.UUID
 import kotlinx.serialization.json.Json
 
 class ChatActions(private val dao: DayDao) {
-    suspend fun resolve(request: RequestedAction, history: List<ChatMessage>, messageId: String, foodDay: LocalDate): ChatActionRow {
+    suspend fun resolve(request: RequestedAction, history: List<ChatMessage>, messageId: String, foodDay: LocalDate,
+        library: List<FoodReference> = emptyList(), evidence: List<SavedFoodEvidence> = emptyList()): ChatActionRow {
+        if (request.type == "show_food") {
+            val matched = matchSavedFoodCard(request.query, library)
+            val details = when (matched) {
+                is SavedFoodCardMatch.Found -> {
+                    val ref = matched.ref
+                    val problem = savedFoodSelectionProblem(ref.food.name.orEmpty(), ref.id, library, evidence)
+                    if (problem != null) ActionDetails("Which saved food?", problem)
+                    else ActionDetails("Saved food", targets = listOf(EntryTarget(ref.id, ref.food.label)), savedFood = ref.food)
+                }
+                is SavedFoodCardMatch.Rejected -> ActionDetails("Which saved food?", matched.reason)
+            }
+            return ChatActionRow(messageId, messageId, if (details.savedFood == null) "unresolved" else "show_food",
+                Json.encodeToString(details), if (details.savedFood == null) "unavailable" else "shown")
+        }
         val date = request.date?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: foodDay
         // SK-28: the tool call is the request; a copy action means copy.
         val explicitCopy = request.type.startsWith("copy")
