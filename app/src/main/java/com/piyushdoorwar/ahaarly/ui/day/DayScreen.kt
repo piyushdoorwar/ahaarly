@@ -220,6 +220,7 @@ fun DayScreen(
     var editing by remember(chat.id) { mutableStateOf<String?>(null) }
     var editingDrink by remember(chat.id) { mutableStateOf<DrinkEntry?>(null) }
     var editingEquivalent by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+    var editingCardFood by remember(chat.id) { mutableStateOf<com.piyushdoorwar.ahaarly.core.model.FoodReference?>(null) }
     val savedFoods by vm.foods.collectAsStateWithLifecycle(emptyList())
     val equivalentOffers = remember(content.actions, savedFoods, content.chatId, chat.id) {
         if (content.chatId != chat.id) emptyList() else content.actions.mapNotNull { row ->
@@ -381,7 +382,19 @@ fun DayScreen(
                             TurnOutcomes(outcomes, receiptFoods, receipts.size, action.busy, vm::retryTurnSync,
                                 requestNutritionPermission) { receiptIndex ->
                                 val row = receipts[receiptIndex]
-                                key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry) { details ->
+                                key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry,
+                                     cardFood = savedFoods.firstOrNull { ref ->
+                                         row.type == "show_food" && runCatching {
+                                             Json.decodeFromString<com.piyushdoorwar.ahaarly.core.chat.ActionDetails>(row.payload).targets.singleOrNull()?.id == ref.id
+                                         }.getOrDefault(false) && ref.food.issues().isEmpty()
+                                     },
+                                     followUpsEnabled = !action.busy && reviewing == null && editing == null &&
+                                         editingDrink == null && editingEquivalent == null && editingCardFood == null,
+                                     onLogPortion = { text ->
+                                         vm.type(text + if (draft.text.isBlank()) "" else "\n" + draft.text)
+                                         composerFocus.requestFocus(); keyboard?.show()
+                                     },
+                                     onEditFood = { editingCardFood = it }) { details ->
                                         // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
                                         when (details.screen) {
                                             "dashboard", "drinks" -> openDashboard()
@@ -471,6 +484,10 @@ fun DayScreen(
         editOriginals = reviewOriginals, revisedDrinks = changedDrinks, targetChanged = reviewResolved,
         equivalentActions = if (equivalentOffers.any { it.first.message_id == reviewing }) ({ equivalentButtons(reviewing) }) else null,
     )
+    editingCardFood?.let { ref ->
+        MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food,
+            onDismiss = { editingCardFood = null }, onSave = { vm.saveCardFood(ref, it) { editingCardFood = null } })
+    }
     selectedEquivalent?.let { (_, ref, offer) ->
         MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food, requestedEquivalent = offer.measure,
             onDismiss = { editingEquivalent = null }, onSave = { food ->

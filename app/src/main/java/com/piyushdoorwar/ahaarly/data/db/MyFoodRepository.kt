@@ -29,6 +29,12 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
 
     suspend fun delete(id: String) = dao.deleteFood(id)
 
+    suspend fun editFromCard(ref: FoodReference, edited: MyFood): Boolean = database.withTransaction {
+        if (snapshot().firstOrNull { it.id == ref.id }?.food != ref.food) return@withTransaction false
+        save(edited, ref.id)
+        true
+    }
+
     suspend fun saveEquivalent(ref: FoodReference, edited: MyFood, measure: ServingMeasure): Boolean = database.withTransaction {
         val current = snapshot().firstOrNull { it.id == ref.id } ?: return@withTransaction false
         if (current.food != ref.food) return@withTransaction false

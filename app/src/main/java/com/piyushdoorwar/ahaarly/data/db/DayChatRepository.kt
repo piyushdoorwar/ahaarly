@@ -219,7 +219,7 @@ class DayChatRepository(
         val drinks = outcome.drinks
         val action = outcome.action
         val blocks = reply.blocks.map { it.jsonObject }
-        val replyText = if (action == null) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
+        val replyText = if (action == null || action.type in setOf("show_food", "show_log")) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
         val visibleText = replyText.joinToString("\n\n").ifBlank { null }
         db.withTransaction {
             // FR-05: save the retried exchange after any newer completed replies.

@@ -22,7 +22,7 @@ import java.util.UUID
 import kotlinx.serialization.json.Json
 
 class ChatActions(private val dao: DayDao) {
-    suspend fun resolve(request: RequestedAction, history: List<ChatMessage>, messageId: String, foodDay: LocalDate,
+    internal suspend fun resolve(request: RequestedAction, history: List<ChatMessage>, messageId: String, foodDay: LocalDate,
         library: List<FoodReference> = emptyList(), evidence: List<SavedFoodEvidence> = emptyList()): ChatActionRow {
         if (request.type == "show_food") {
             val matched = matchSavedFoodCard(request.query, library)
