@@ -3,8 +3,9 @@
 Status: Approved (Built except ND-01 and ND-02 on the dashboard, which still has its own formatter, and the ND-02 grouping rule)
 
 Room database `ahaarly.db`, app-private. Times are stored as epoch millis (UTC) plus the zone
-offset in seconds where the local time matters. Dates are ISO `yyyy-MM-dd` strings. IDs
-are UUID v4 strings unless noted. Macros are `Double`, never negative.
+offset in seconds where the local time matters. Dates are ISO `yyyy-MM-dd` strings. New record
+IDs are UUIDv7 strings (PB-14); rows created before 2026-12-10 keep their UUID v4 IDs, and
+code never reads a time or an order from an ID. Photo file names stay random v4. Macros are `Double`, never negative.
 
 Refinements over the brief are marked **(new)**.
 

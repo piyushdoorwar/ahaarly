@@ -162,7 +162,8 @@ businesses only.
   state, and the approved version they were based on. Write actions are `POST` requests that need the
   Access token and a same-origin `Origin` header, and every action is written to an audit
   log (who, when, which barcode, the action, and the values before and after). *(test)*
-- SC-13 An approved product has one current row per barcode with a version number.
+- SC-13 An approved product has one current row in `catalog.products`, keyed by its own
+  UUIDv7 `Id`, with a unique barcode and a version number (PB-13, PB-14).
   Changing it creates a new version and keeps the history. Entries already logged and My
   Foods copies keep the values they were saved with. **Re-check catalog** (BC-03) shows
   the new version through the spec 13 comparison. *(test)*

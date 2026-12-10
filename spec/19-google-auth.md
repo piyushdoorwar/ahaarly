@@ -22,13 +22,14 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   non-empty `sub` and `email`, and `email_verified == true`. Invalid or unverified
   tokens return `401`; disabled users return `403`; malformed requests return `400`.
   Never log ID tokens, session tokens, or request/response bodies. *(test)*
-- GA-02 Store user accounts and sessions in PostgreSQL via EF Core migrations:
-  - `users`: `Id`, unique `GoogleSub`, `Email`, `DisplayName`, `PictureUrl`,
+- GA-02 Store user accounts and sessions in PostgreSQL via EF Core migrations, in the
+  `identity` schema with UUIDv7 IDs and row metadata (PB-13..PB-15):
+  - `identity.users`: `Id`, unique `GoogleSub`, `Email`, `DisplayName`, `PictureUrl`,
     `ProfileJson` (optional basic profile preferences: birth year, sex, goal,
     daily calorie/protein/fluid/step targets, and diet notes up to 500 characters),
     `SeenNoticesJson` (string keys recording onboarding or prompts already shown to
     the user), `SignInCount`, `CreatedAt`, `LastSeenAt`, and `DisabledAt`.
-  - `user_sessions`: `Id`, `UserId`, unique `TokenHash` (SHA-256 hex digest of a
+  - `identity.sessions`: `Id`, `UserId`, unique `TokenHash` (SHA-256 hex digest of a
     256-bit cryptographic bearer token; raw session tokens are never persisted in
     PostgreSQL), `CreatedAt`, `LastSeenAt`, `ExpiresAt` (90-day sliding window,
     extended when fewer than 60 days remain), and `RevokedAt`.

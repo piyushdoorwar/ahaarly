@@ -48,6 +48,29 @@ approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code
   makes the figure come from one place. `show_food` reuses `request_app_action`'s
   `query`, so no strict-schema budget is spent.
 
+## 2026-12-10 Database schemas, UUIDv7 IDs and row metadata (PB-13..PB-16)
+
+- **Tables live in per-area schemas** (`catalog.*`, `identity.*`), singular schema and
+  plural tables. Why: the flat `public` names (`catalog_products`, `user_sessions`) carried
+  the area in every name and mixed areas in one namespace. `identity` instead of `user`,
+  because `user` is reserved in PostgreSQL and would need quoting in every statement.
+- **Products are keyed by a UUIDv7 `Id`, with barcode a unique optional column.** Why:
+  foods without a barcode may enter the catalog later (SC-Q3). For now every entry path
+  still requires a barcode, so no behaviour changes. Alternative: keep barcode as the key
+  (rejected: a later change of key touches every reference).
+- **New record IDs are UUIDv7.** Why: time-ordered keys index better and sort by creation.
+  The anonymous telemetry install ID and sync nonces stay random v4, because a v7 ID
+  reveals when it was made.
+- **Revisions, drafts, audit entries and draft quotas stay as tables.** Why: revisions
+  serve `/admin` history; drafts hold proposals apart from approved rows; the audit keeps
+  before and after values, which last-writer metadata cannot; the quota survives the
+  account ID being cleared at review (SC-10).
+- **Row metadata is set by the database context**, with actors `app` and `system` instead
+  of account IDs, so SC-10 holds. Only the server tables get it; the phone's Room tables
+  are single-user and unchanged.
+- The two catalog migrations that were never released are replaced by one migration that
+  also moves the live user tables.
+
 ## 2026-12-10 Saved-food provenance and the seeding loop (SC-16, SC-17)
 
 - Store provenance inside the existing My Foods document, which is already backed up.

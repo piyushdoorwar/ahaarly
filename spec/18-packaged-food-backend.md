@@ -124,6 +124,52 @@ Options under consideration:
 Inputs that will decide it: barcode miss counts by source (OB-L5), the VM's disk budget,
 and the Open Food Facts rate limits at the expected number of users.
 
+## Database layout
+
+Status: Approved 2026-12-10, not built.
+
+- PB-13 **Schemas group tables by area.** PostgreSQL tables live in a schema named for their
+  area, in the singular, with plural table names:
+  - `catalog.products`: the current approved row per product (SC-13).
+  - `catalog.revisions`: every approved version of a product, for `/admin` history only.
+  - `catalog.drafts`: pending and resolved proposals (SC-07, SC-12, SC-26).
+  - `catalog.audit_entries`: who did what, with the reason and the values before and
+    after (SC-12, SC-26). Row metadata (PB-15) cannot replace it: it keeps only the last
+    writer, not the change.
+  - `catalog.draft_quotas`: one counter per account and UTC day for the daily draft limit
+    (SC-09). It cannot be derived from `catalog.drafts`, because reviewing a draft clears
+    its account ID (SC-10).
+  - `identity.users` and `identity.sessions` (GA-02). `user` is a reserved word in
+    PostgreSQL, so the schema is `identity`.
+  The migration that creates a schema also grants the application role the same table
+  rights it has in `public`, because the database init script runs only on a new volume.
+  Nothing new goes in `public`. *(test: the migrated model maps every table to these
+  names)*
+- PB-14 **Record IDs are UUIDv7.** Every new primary key that is a UUID is a version 7 UUID,
+  created in application code (PostgreSQL 17 has no generator). `catalog.products` is keyed
+  by its own `Id`; `Barcode` is a separate canonical GTIN column, unique when present and
+  nullable so a product without a barcode can be stored later (SC-Q3). Every entry path
+  (SC-07, SC-22, SC-25) still requires a barcode today. `catalog.revisions` is keyed by
+  product `Id` and `Version`; `catalog.draft_quotas` by account and day. IDs that already
+  exist keep their value. Values that must not reveal when they were made stay random v4:
+  the anonymous telemetry install ID (OB-02), sync nonces, and session tokens (which are
+  not UUIDs). Code never reads a time or an order from an ID. *(test)*
+- PB-15 **Every table carries row metadata.** `CreatedAt`, `CreatedBy`, `UpdatedAt` and
+  `UpdatedBy` are set by the database context on every save, never by the caller, so no
+  write path can forget them. A row's first save sets all four; later saves set the
+  `Updated` pair. The actor is the operator's email (lower case) for `/admin` and MCP
+  requests, `app` for anything a signed-in phone request causes (sign-in, profile, drafts),
+  and `system` for anything else. An account ID or a user's email is never an actor, so
+  SC-10 holds. Bulk statements that bypass the context set the same columns in their SQL,
+  except the served mark a public lookup sets (SC-23), which is not a change to the
+  product and leaves its metadata alone.
+  `CreatedAt` replaces the older per-table creation and audit timestamps; domain times
+  such as `LastSeenAt`, `ReviewedAt` and `ExpiresAt` stay. A product's `UpdatedAt` is the
+  time of its current version (SC-14), since only a version change saves the row. *(test)*
+- PB-16 Existing `public.users` and `public.user_sessions` rows move to `identity` with their
+  IDs and data unchanged; their metadata is filled from `CreatedAt` and `LastSeenAt` with
+  actor `system`. The release backup (PB-07) runs before this migration as for any other.
+
 ## Capacity and per-user limits (PL-Q11)
 
 - PB-10 Every authenticated endpoint is rate-limited per account, in addition to the per-IP
