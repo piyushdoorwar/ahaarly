@@ -280,8 +280,11 @@ fun AiSetupScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 val cannotRead = key.message == "Couldn't access the encrypted API key."
                 if (suffix == null || replacing) {
                     // ST-05a: the password field appears only when adding or replacing a key.
-                    if (suffix == null) Text("Connect Claude to send meal descriptions and photos.", color = colors.muted,
-                        style = MaterialTheme.typography.bodyMedium)
+                    if (suffix == null) {
+                        Text("Connect Claude to send meal descriptions and photos.", color = colors.muted,
+                            style = MaterialTheme.typography.bodyMedium)
+                        AiSetupCostNote()
+                    }
                     OutlinedSecureTextField(
                         state = input,
                         modifier = Modifier.fillMaxWidth(),

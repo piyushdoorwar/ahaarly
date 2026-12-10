@@ -40,6 +40,9 @@ import com.piyushdoorwar.ahaarly.core.usage.UsageBucket
 import com.piyushdoorwar.ahaarly.core.usage.UsageCall
 import com.piyushdoorwar.ahaarly.core.usage.UsagePeriod
 import com.piyushdoorwar.ahaarly.core.usage.UsageSummary
+import com.piyushdoorwar.ahaarly.core.usage.UsagePricing
+import com.piyushdoorwar.ahaarly.core.usage.MealGroup
+import java.time.LocalDate
 import com.piyushdoorwar.ahaarly.ui.components.SegmentedBar
 import com.piyushdoorwar.ahaarly.ui.components.SwatchRow
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -63,6 +66,7 @@ private fun purposeLabel(purpose: String) = when (purpose) {
 @Composable
 fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val rows by vm.usage.collectAsStateWithLifecycle()
+    val mealRows by vm.loggedMealGroups.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     var confirm by remember { mutableStateOf(false) }
     var period by rememberSaveable { mutableStateOf(UsagePeriod.WEEK) }
@@ -72,7 +76,13 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         rows.map { UsageCall(it.created_at, it.purpose, it.model, it.input_tokens, it.output_tokens,
             it.cache_creation_tokens, it.cache_read_tokens, it.id) }
     }
-    val summary = remember(all, period, today) { UsageSummary(all, period, today, zone) }
+    val summary = remember(all, period, today, zone) { UsageSummary(all, period, today, zone) }
+    val cost = remember(summary, mealRows, today) {
+        val groups = mealRows.mapNotNull { row ->
+            runCatching { MealGroup(LocalDate.parse(row.date), row.meal_type) }.getOrNull()
+        }
+        UsagePricing.estimate(summary.calls, groups, today.minusDays(period.days - 1), today)
+    }
     val time = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH) }
     val dayLabel = remember { DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH) }
 
@@ -89,6 +99,18 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Headline("Tokens", tokens(summary.mix.total))
                 Headline("Calls", summary.calls.size.toString())
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Estimated cost (USD)", style = MaterialTheme.typography.titleMedium)
+                Text(if (cost.unknownCalls == 0) UsagePricing.usd(cost.knownCost) else
+                    "Known subtotal: ${UsagePricing.usd(cost.knownCost)}", style = MaterialTheme.typography.headlineMedium)
+                if (cost.unknownCalls > 0) Text("Cost not known for ${cost.unknownCalls} call(s). Total and average unavailable.", color = colors.muted)
+                Text("Average per logged meal: ${cost.averagePerMeal?.let(UsagePricing::usd) ?: "—"}")
+                Text("${cost.mealCount} meal groups in this period (food day and meal type; repeated snacks grouped). Includes all API calls and non-AI meals.",
+                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                CostPricingNote()
             }
         }
         item { TokenBars(summary.buckets, period, zone) }
@@ -135,6 +157,8 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                         Text(tokens(call.total), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                     }
                     Text("${call.model} · in ${tokens(call.input)} · out ${tokens(call.output)} · cache ${tokens(call.cacheRead)}",
+                        color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                    Text(UsagePricing.cost(call)?.let(UsagePricing::usd) ?: "Cost not known",
                         color = colors.muted, style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider(Modifier.padding(top = 8.dp), color = colors.border)
                 }
