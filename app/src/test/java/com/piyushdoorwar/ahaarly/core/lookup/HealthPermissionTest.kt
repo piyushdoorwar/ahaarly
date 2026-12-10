@@ -4,6 +4,7 @@ import java.io.File
 import java.time.LocalDate
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -40,5 +41,21 @@ class HealthPermissionTest {
         assertNull(Lookups.legacyHistoryLimit(emptySet(), today))
         assertEquals(today.minusDays(30), Lookups.legacyHistoryLimit(
             setOf("android.permission.health.READ_HEALTH_DATA_HISTORY"), today))
+    }
+
+    @Test fun `HX-03 historical health results are kept out of requests for later turns`() {
+        val calls = Json.decodeFromString<JsonArray>(
+            """[{"type":"tool_use","name":"get_health_data","id":"health"},{"type":"tool_use","name":"get_food_log","id":"food"}]""",
+        )
+        val results = Json.decodeFromString<JsonArray>(
+            """[{"type":"tool_result","tool_use_id":"health","content":"75 kg"},{"type":"tool_result","tool_use_id":"food","content":"Lunch"}]""",
+        )
+        val (replayedCalls, replayedResults) = Lookups.redactHealthResultsForReplay(listOf(calls, results))
+        assertEquals(calls, replayedCalls)
+        assertEquals("health", Lookups.text(replayedResults[0].jsonObject, "tool_use_id"))
+        assertEquals("Health data is available only for the turn that requested it.",
+            Lookups.text(replayedResults[0].jsonObject, "content"))
+        assertEquals(results[1], replayedResults[1])
+        assertEquals("75 kg", Lookups.text(results[0].jsonObject, "content"))
     }
 }

@@ -56,7 +56,8 @@ class SettingsStore(private val context: Context) {
     private val models = stringPreferencesKey("models")
     private val fetchedAt = longPreferencesKey("models_fetched_at")
     private val aboutMe = stringPreferencesKey("about_me")
-    private val shared = stringSetPreferencesKey("shared_health_kinds")
+    // Previous Health Connect grants or sharing switches do not record this disclosure.
+    private val shared = stringSetPreferencesKey("shared_health_kinds_anthropic")
     private val profileName = stringPreferencesKey("profile_name")
     private val profilePhoto = stringPreferencesKey("profile_photo")
     private val nutritionPromptSeen = booleanPreferencesKey("nutrition_prompt_seen")

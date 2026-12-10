@@ -36,6 +36,22 @@ object Lookups {
         }
     }
 
+    /** HX-03: send Health Connect results only in the turn that requested them. */
+    fun redactHealthResultsForReplay(turns: List<JsonArray>): List<JsonArray> {
+        val healthCalls = turns.asSequence().flatten().filterIsInstance<JsonObject>()
+            .filter { text(it, "type") == "tool_use" && text(it, "name") == HEALTH_DATA }
+            .mapNotNull { text(it, "id") }.toSet()
+        if (healthCalls.isEmpty()) return turns
+        return turns.map { blocks ->
+            JsonArray(blocks.map { block ->
+                if (block is JsonObject && text(block, "type") == "tool_result" &&
+                    text(block, "tool_use_id") in healthCalls
+                ) JsonObject(block + ("content" to JsonPrimitive("Health data is available only for the turn that requested it.")))
+                else block
+            })
+        }
+    }
+
     /** LT-01: a valid range ending no later than today and spanning at most [maxDays]; null if unusable. */
     fun range(from: String?, to: String?, today: LocalDate, maxDays: Long): ClosedRange<LocalDate>? {
         val start = parse(from) ?: return null

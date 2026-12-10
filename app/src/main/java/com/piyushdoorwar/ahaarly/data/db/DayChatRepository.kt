@@ -538,9 +538,12 @@ class DayChatRepository(
     /** CL-09a: if a photo is gone, earlier messages replay as text. The active turn is intact. */
     private fun replay(history: List<ChatMessage>, retention: Int): List<JsonObjectMessage> {
         val hasMissing = history.any { turn -> turn.imagePaths().any { !photos.file(it).isFile } }
+        val replayBlocks = Lookups.redactHealthResultsForReplay(
+            history.map { Json.decodeFromString<JsonArray>(it.api_content) },
+        )
         return history.mapIndexedNotNull { index, turn ->
             val files = turn.imagePaths().map(photos::file)
-            val blocks = Json.decodeFromString<JsonArray>(turn.api_content)
+            val blocks = replayBlocks[index]
             val content = when {
                 hasMissing && index < history.lastIndex -> {
                     val description = buildList {

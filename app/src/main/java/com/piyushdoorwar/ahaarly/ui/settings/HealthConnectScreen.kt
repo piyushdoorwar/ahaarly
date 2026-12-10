@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -61,11 +62,33 @@ internal fun HealthConnectScreen(
         if (gateway.hydrationWritePermission in granted) dashboard.setSync(true)
         vm.refreshPermissions()
     }
+    var consentKind by rememberSaveable { mutableStateOf<HealthKind?>(null) }
     var pendingKind by rememberSaveable { mutableStateOf<HealthKind?>(null) }
     val kindLauncher = rememberLauncherForActivityResult(gateway.permissionContract()) { granted ->
         pendingKind?.let { kind -> if (gateway.permission(kind) in granted) vm.setShared(kind, true) }
         pendingKind = null
         vm.refreshPermissions()
+    }
+    consentKind?.let { kind ->
+        AlertDialog(
+            onDismissRequest = { consentKind = null },
+            title = { Text("Share ${kind.label.lowercase()} with Claude?") },
+            text = { Text("Ahaarly will read this data from Health Connect and send daily summaries to Anthropic " +
+                "(Claude) when a chat question needs them. The summaries are saved with that chat and can be " +
+                "included in its backups. You can turn off sharing in Health Connect settings in Ahaarly.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    consentKind = null
+                    val permission = gateway.permission(kind)
+                    if (permission in permissions) vm.setShared(kind, true)
+                    else {
+                        pendingKind = kind
+                        kindLauncher.launch(setOf(permission))
+                    }
+                }) { Text("Allow sharing") }
+            },
+            dismissButton = { TextButton(onClick = { consentKind = null }) { Text("Cancel") } },
+        )
     }
     SettingsPage("Health Connect", onBack) {
         if (!available) {
@@ -146,21 +169,13 @@ internal fun HealthConnectScreen(
                     val permission = gateway.permission(kind)
                     val on = settings?.sharedKinds?.contains(kind) == true && permission in permissions
                     HealthSwitch(kind.label, on, enabled = settings != null) { wanted ->
-                        when {
-                            !wanted -> vm.setShared(kind, false)
-                            permission in permissions -> vm.setShared(kind, true)
-                            else -> {
-                                pendingKind = kind
-                                kindLauncher.launch(setOf(permission))
-                            }
-                        }
+                        if (wanted) consentKind = kind else vm.setShared(kind, false)
                     }
                 }
                 if (settings?.sharedKinds.orEmpty().isNotEmpty()) Text(
-                    "Turning a kind off stops Claude reading it. To remove the permission itself, use Health Connect.",
+                    "Turning a kind off stops new lookups for Claude. Use Health Connect to remove the read permission.",
                     color = colors.muted, style = MaterialTheme.typography.bodySmall,
                 )
-
             }
         }
     }
