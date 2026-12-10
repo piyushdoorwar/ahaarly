@@ -19,6 +19,8 @@ on:
     secrets:
       TELEMETRY_BACKEND_SECRET:
         required: false
+      AHAARLY_ADMIN_ALLOWED_EMAILS:
+        required: false
 
 jobs:
   deploy:
@@ -69,4 +71,7 @@ jobs:
       - name: Run the stage through Systems Manager
         env:
           TELEMETRY_BACKEND_SECRET: ${{ inputs.stage == 'api' && secrets.TELEMETRY_BACKEND_SECRET || '' }}
+          AHAARLY_ADMIN_ALLOWED_EMAILS: ${{ inputs.stage == 'api' && secrets.AHAARLY_ADMIN_ALLOWED_EMAILS || '' }}
+          AHAARLY_ACCESS_ISSUER: ${{ inputs.stage == 'api' && vars.AHAARLY_ACCESS_ISSUER || '' }}
+          AHAARLY_ACCESS_AUDIENCE: ${{ inputs.stage == 'api' && vars.AHAARLY_ACCESS_AUDIENCE || '' }}
         run: bash .github/scripts/deploy_aws.sh

@@ -244,6 +244,7 @@ jobs:
       tag: ${{ needs.prepare.outputs.tag }}
     secrets:
       TELEMETRY_BACKEND_SECRET: ${{ secrets.TELEMETRY_BACKEND_SECRET }}
+      AHAARLY_ADMIN_ALLOWED_EMAILS: ${{ secrets.AHAARLY_ADMIN_ALLOWED_EMAILS }}
 
   prepare_site:
     name: Prepare website and in-app update

@@ -39,9 +39,13 @@ Submission uses `POST /api/v1/catalog/drafts`. Browser approval uses
 `POST /admin/review/{barcode}/approve/{draftId}`.
 
 Cover `/admin` and its descendants with the same Cloudflare Access application and
-limit access to the operator's Google email. In `runtime.env`, set
-`CLOUDFLARE_ACCESS_ISSUER`, `CLOUDFLARE_ACCESS_AUDIENCE` and
-`AHAARLY_ADMIN_ALLOWED_EMAILS` (comma-separated). Enable Managed OAuth on the existing
+limit access to the operator's Google email. In the GitHub `production` environment,
+set the secret `AHAARLY_ADMIN_ALLOWED_EMAILS` (comma-separated, no spaces) and the
+variables `AHAARLY_ACCESS_ISSUER` (`https://<team>.cloudflareaccess.com`) and
+`AHAARLY_ACCESS_AUDIENCE` (the application's AUD tag). The API deploy checks and
+delivers them with the release (PB-07); any left unset keeps its `runtime.env` value
+(`CLOUDFLARE_ACCESS_ISSUER`, `CLOUDFLARE_ACCESS_AUDIENCE`,
+`AHAARLY_ADMIN_ALLOWED_EMAILS`). Enable Managed OAuth on the existing
 Access application for compatible MCP clients. The origin validates the signed
 `Cf-Access-Jwt-Assertion` on each request.
 
