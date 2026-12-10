@@ -51,14 +51,15 @@ before it is built in Compose.
   Detail pages (Profile, AI setup, Health Connect, Usage, the food label page), editors and
   sheets keep the plain top bar with Back.
   - **Shape.** The band sits 12dp in from the screen edges and 8dp below the status bar,
-    with a 20dp radius, 20dp horizontal and 16dp vertical padding, filled with a 120-degree
+    with a 20dp radius and 8dp horizontal and vertical padding, filled with a 120-degree
     gradient from `bandStart` to `bandEnd`. No shadow.
-  - **Content.** A first row with Back (or the drawer button, where the page has one) on the
-    left and the page's actions on the right, as `onBand` icons with 48dp touch targets.
-    Below it, the title in `titleLarge`: the first word in `onBand`, the rest in
-    `bandHighlight` ("Food **log**", "My **Foods**"); a one-word title is all `onBand`. Under
-    the title, one line in `bodyMedium`, `onBand` at 85%, saying what the page is for or, on
-    the Food log, the fixed day label (FL-02). The title is the page's heading for TalkBack.
+  - **Content.** One compact row has Back (or the drawer button, where the page has one) on the
+    left, a text column next to it, and the page's actions on the right. Icons use `onBand`
+    and keep their 48dp touch targets. The text column has the title in `titleLarge`: the
+    first word in `onBand`, the rest in `bandHighlight` ("Food **log**", "My **Foods**"),
+    with one-word titles all in `onBand`. Below it, a `bodyMedium` line in `onBand` at 85%
+    says what the page is for or shows the fixed day label (FL-02). The row grows when text
+    wraps on a narrow screen or at a larger font size. TalkBack reads the title as a heading.
   - **Shapes.** Drawn on a Canvas behind the content and clipped to the band: a 10dp-wide
     ring in `bandHighlight` partly off the bottom right corner, a soft `primaryTint` disc at
     about 15% opacity partly off the top edge, a thin `onBand` ring at about 20% opacity, and
@@ -67,7 +68,8 @@ before it is built in Compose.
     IC-01 and IC-06 do not apply.
   - **Scrolling.** The band scrolls away with the page. Once it is out of view, a plain top
     bar (on `background`, `ink` title in one colour, the same Back and actions) fades in over
-    150ms and stays pinned. With animations removed in system settings, it appears at once.
+    150ms and stays pinned. It uses the same horizontal arrangement with 2dp vertical padding.
+    With animations removed in system settings, it appears at once.
 
 ## Chat menu
 
@@ -153,8 +155,9 @@ before it is built in Compose.
 ## Acceptance
 
 - Open Dashboard, Food log, My Foods and Settings in light and dark mode: each opens with
-  the band and a two-tone title; scrolling hides the band and pins a plain top bar; the chat
-  screen and detail pages have no band.
+  the band, with the title and description beside Back and any actions. Check at larger font
+  sizes that the text can wrap and the actions still have 48dp targets. Scrolling hides the
+  band and pins a plain top bar. The chat screen and detail pages have no band.
 - Open the chat menu: the open chat's row is filled green; pressing another row tints it;
   tapping the Ahaarly mark opens today's chat.
 - Open an empty daily chat: starters are cards, and the estimates line shows under the
