@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Account deletion record retention (GA-L3, GA-L7)
+
+- Keep pending requests only until resolved; cancellation removes the request. On deletion,
+  retain the minimal subject hash and dates for 90 days, then purge daily and on sign-in.
+  Why: support the requested re-registration window without retaining email or profile.
+  Alternatives: indefinite audit records (rejected: unnecessary account-linked data).
+- GA-L7 takes precedence over PB-15 for the minimal deletion record; no actor metadata
+  is kept. GA-L4 permits Google's Identity Services script only on the deletion page,
+  as an explicit exception to SU-04 for verified deletion without an app session.
+
 ## 2026-12-10 Health Connect sharing with Anthropic (HX-03, HX-04)
 
 - [Google Play's Android Health Permissions guidance](https://support.google.com/googleplay/android-developer/answer/12991134)

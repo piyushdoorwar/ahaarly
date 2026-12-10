@@ -1,5 +1,6 @@
 using System.Globalization;
 using Ahaarly.Api.Catalog;
+using Ahaarly.Api.Identity;
 using Ahaarly.Api.Operations;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +32,23 @@ internal static class AdminEndpoints
         admin.MapPost("/review/{barcode}/approve/{id:guid}", ApproveDraft);
         admin.MapPost("/review/{barcode}", RejectGroup);
         admin.MapPost("/review/bulk", BulkApprove);
+        admin.MapGet("/account-deletions", async (CatalogDb db, CancellationToken ct) =>
+            AdminViews.AccountDeletions(await (
+                from deletion in db.Deletions
+                join user in db.Users on deletion.UserId equals (Guid?)user.Id
+                where deletion.DeletedAt == null
+                orderby deletion.RequestedAt
+                select new AccountDeletionReview(deletion.Id, user.Email, deletion.RequestedAt)
+            ).Take(100).ToListAsync(ct)));
+        admin.MapPost("/account-deletions/{id:guid}", async (Guid id, CatalogDb db, HttpContext http, CancellationToken ct) =>
+        {
+            var form = await AdminForm.Read(http, ct);
+            if (form.Get("confirmReference") != id.ToString())
+                return AdminViews.Problem("Type the request reference to confirm account deletion.", 400);
+            var email = await AccountDeletionEndpoints.Complete(db, id, ct);
+            return email is null ? AdminViews.Problem("No pending deletion request found.", 409)
+                : AdminViews.AccountDeleted(email);
+        });
         admin.MapMcp();
     }
 

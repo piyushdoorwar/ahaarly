@@ -112,6 +112,9 @@ class MainActivity : ComponentActivity() {
                             busy = gate.busy,
                             error = gate.error,
                             onContinueWithGoogle = { auth.signInWithGoogle(this@MainActivity) },
+                            deletion = gate.deletion, rebind = gate.rebind,
+                            onDeletionAction = { if (gate.rebind) auth.confirmRebind() else auth.signInWithGoogle(this@MainActivity, gate.deletion) },
+                            onDismissGate = auth::dismissDeletionGate,
                             onOpenPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
                             updateRequired = updateRequired?.let { requirement ->
                                 { UpdateRequiredNotice(updates, requirement, "Install a newer version to sign in to Ahaarly.") }
@@ -286,6 +289,7 @@ class MainActivity : ComponentActivity() {
                             account = signedIn.account,
                             signingOut = signedIn.signingOut,
                             onSignOut = auth::signOut,
+                            onRequestDeletion = auth::requestDeletion, deletionError = signedIn.deletionError,
                             onBack = { nav.popBackStack() },
                             onAiSetup = { nav.navigate("ai_setup") },
                             onHealthConnect = { nav.navigate("health_connect") },
