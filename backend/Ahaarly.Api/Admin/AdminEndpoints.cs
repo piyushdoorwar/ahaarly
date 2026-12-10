@@ -32,6 +32,30 @@ internal static class AdminEndpoints
         admin.MapPost("/review/{barcode}/approve/{id:guid}", ApproveDraft);
         admin.MapPost("/review/{barcode}", RejectGroup);
         admin.MapPost("/review/bulk", BulkApprove);
+        admin.MapGet("/reports", async (HttpContext http, CatalogDb db, CancellationToken ct) =>
+        {
+            var page = Page(http);
+            var reports = await db.Reports.AsNoTracking().Where(row => row.ReviewedAt == null)
+                .OrderBy(row => row.CreatedAt).ThenBy(row => row.Id).Skip((page - 1) * 50).Take(51).ToArrayAsync(ct);
+            return AdminViews.Reports(reports, page);
+        });
+        admin.MapPost("/reports/{id:guid}", async (Guid id, HttpContext http, CatalogDb db, CancellationToken ct) =>
+        {
+            var form = await AdminForm.Read(http, ct);
+            var note = form.Get("note")?.Trim();
+            if (string.IsNullOrEmpty(note) || note.Length > 500 || ReportRules.HasCredential(note))
+                return AdminViews.Problem("Enter a review note of 1 to 500 characters without credentials.", 400);
+            var row = await db.Reports.SingleOrDefaultAsync(row => row.Id == id && row.ReviewedAt == null, ct);
+            if (row is null) return AdminViews.Problem("Report not pending.", 409);
+            row.ReporterId = null;
+            row.ReviewedAt = db.Now();
+            row.ReviewNote = note;
+            db.Audit.Add(new CatalogAudit { Action = "report_reviewed", Channel = "admin",
+                After = System.Text.Json.JsonSerializer.Serialize(new { report = id }) });
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateConcurrencyException) { return AdminViews.Problem("Report already reviewed.", 409); }
+            return Results.Redirect("/admin/reports");
+        });
         admin.MapGet("/account-deletions", async (CatalogDb db, CancellationToken ct) =>
             AdminViews.AccountDeletions(await (
                 from deletion in db.Deletions

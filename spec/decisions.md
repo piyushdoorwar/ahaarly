@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 AI reply reporting (RP-01..RP-06)
+
+- Play policy checked 2026-12-10: https://support.google.com/googleplay/android-developer/answer/13985936
+  requires in-app reporting and using reports to inform moderation. Re-check before submission.
+- Reports contain only the selected visible reply and readable proposal summary,
+  reason, optional comment, and actual model/prompt/app version. Unknown historical
+  provenance remains unknown. A random request ID makes retry safe without sending
+  chat identifiers. Five submissions per account per minute; explicit retry, never
+  background sending. Review removes the account link; audit retains only the report
+  reference and operator action, not reply text or reporter identity. Account deletion
+  unlinks reports via the user foreign key. Why: privacy, moderation and abuse control.
+
 ## 2026-12-10 AI prompt policy and provenance (CL-16..CL-18)
 
 - One shared food-scope and untrusted-data policy for food chat and My Foods;

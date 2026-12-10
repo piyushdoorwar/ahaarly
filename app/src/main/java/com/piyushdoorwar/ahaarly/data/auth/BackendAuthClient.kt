@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.data.auth
 
+import com.piyushdoorwar.ahaarly.AppContainer
 import com.piyushdoorwar.ahaarly.core.auth.AuthCodec
 import com.piyushdoorwar.ahaarly.core.auth.AuthConfig
 import com.piyushdoorwar.ahaarly.core.auth.AuthUrls
@@ -10,6 +11,7 @@ import com.piyushdoorwar.ahaarly.core.auth.RemoteUserSummary
 import com.piyushdoorwar.ahaarly.core.auth.UpdateProfilePayload
 import com.piyushdoorwar.ahaarly.core.barcode.BarcodeProduct
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
+import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
 import com.piyushdoorwar.ahaarly.core.update.AppVersion
 import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import java.io.ByteArrayOutputStream
@@ -17,11 +19,35 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+
+internal suspend fun AppContainer.sendReplyReport(payload: ReplyReportPayload): String? {
+    if (!payload.valid()) return "Choose a reason and remove any credentials from the report."
+    return try {
+        val key = keys.useSaved()
+        if (!key.isNullOrBlank() && (payload.reply.contains(key) || payload.comment.orEmpty().contains(key))) {
+            return "This report contains your API key and cannot be sent."
+        }
+        val session = sessions.useSaved() ?: return "Sign in again before sending this report."
+        authClient.submitReplyReport(session, payload)
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: BackendAuthClient.AuthHttpException) {
+        when (e.statusCode) {
+            429 -> "Too many reports. Wait a minute and try again."
+            401, 403 -> "Sign in again before sending this report."
+            else -> "Couldn't send the report. Your draft is still here; try again."
+        }
+    } catch (_: Exception) {
+        "Couldn't connect. Your report is still here; retry when online."
+    }
+}
 
 /** GA-05, GA-06: HTTPS client for Ahaarly auth and profile APIs. Never logs tokens or bodies. */
 class BackendAuthClient(
@@ -86,6 +112,11 @@ class BackendAuthClient(
     internal suspend fun submitCatalogDraft(draft: String, sessionToken: String, seeding: Boolean = false) =
         withContext(Dispatchers.IO) {
             request("POST", "/api/v1/catalog/drafts", sessionToken, draft, seeding)
+        }
+
+    internal suspend fun submitReplyReport(sessionToken: String, payload: com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload) =
+        withContext(Dispatchers.IO) {
+            request("POST", "/api/v1/reports", sessionToken, Json.encodeToString(payload))
         }
 
     suspend fun logout(sessionToken: String) = withContext(Dispatchers.IO) {

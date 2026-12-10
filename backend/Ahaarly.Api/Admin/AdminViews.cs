@@ -333,13 +333,27 @@ internal static class AdminViews
         <a href="/admin/catalog">Back to catalog</a>
         """, status);
 
+    internal static IResult Reports(AiReplyReport[] reports, int page)
+    {
+        var cards = reports.Take(50).Select(row => $"""
+            <article class="panel"><h2>{H(row.Reason)}</h2>
+            <p>Reference {row.Id} · {Date(row.CreatedAt)} · Model {Show(row.Model)} · Prompt {Show(row.PromptVersion)} · App {H(row.AppVersion)}</p>
+            <pre>{H(row.Reply)}</pre><p>{H(row.Comment)}</p>
+            <form method="post" action="/admin/reports/{row.Id}">
+                <label>Review note<textarea name="note" maxlength="500" required></textarea></label>
+                <button class="primary">Mark reviewed</button>
+            </form></article>
+            """);
+        return Page("Reports", $"<h1>AI reply reports</h1>{(reports.Length == 0 ? "<p>No pending reports.</p>" : string.Join("", cards))}{Pagination(page, reports.Length > 50, "/admin/reports")}");
+    }
+
     private static IResult Page(string title, string body, int code = 200) => Results.Content($"""
         <!doctype html>
         <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{H(title)} · Ahaarly Admin</title><link rel="stylesheet" href="/assets/catalog-admin.css"></head>
         <body><header class="bar"><div class="wrap">
             <a class="brand" href="/admin">Ahaarly <span>Admin</span></a>
-            <nav aria-label="Admin"><a href="/admin">Overview</a><a href="/admin/catalog">Catalog</a><a href="/admin/review">Review queue</a><a href="/admin/account-deletions">Account deletions</a></nav>
+            <nav aria-label="Admin"><a href="/admin">Overview</a><a href="/admin/catalog">Catalog</a><a href="/admin/review">Review queue</a><a href="/admin/reports">Reports</a><a href="/admin/account-deletions">Account deletions</a></nav>
         </div></header><main class="wrap">{body}</main></body></html>
         """, "text/html; charset=utf-8", statusCode: code);
 

@@ -433,7 +433,13 @@ internal sealed class TestOrigin : IAsyncDisposable
         IGoogleJwksRetriever? googleIssuer = null,
         TimeProvider? timeProvider = null, bool browser = false)
     {
-        var sqlite = new SqliteConnection("Data Source=:memory:");
+        var sqlite = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = $"test-{Guid.NewGuid():N}",
+            Mode = SqliteOpenMode.Memory,
+            Cache = SqliteCacheMode.Shared,
+            Pooling = false,
+        }.ToString());
         await sqlite.OpenAsync();
 
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -445,7 +451,8 @@ internal sealed class TestOrigin : IAsyncDisposable
             {
                 services.RemoveAll<DbContextOptions<CatalogDb>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<CatalogDb>>();
-                services.AddDbContext<CatalogDb>(options => options.UseSqlite(sqlite));
+                // The keeper keeps the database alive. Each scope owns its connection.
+                services.AddDbContext<CatalogDb>(options => options.UseSqlite(sqlite.ConnectionString));
                 if (documentRetriever is not null)
                     services.AddSingleton(documentRetriever);
                 if (googleIssuer is not null)

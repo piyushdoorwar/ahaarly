@@ -417,7 +417,7 @@ public sealed class CatalogAdminTests
             var tables = design.Model.GetEntityTypes().Select(entity => $"{entity.GetSchema()}.{entity.GetTableName()}")
                 .Order().ToArray();
             Assert.Equal(["catalog.audit_entries", "catalog.draft_quotas", "catalog.drafts", "catalog.products",
-                "catalog.revisions", "identity.account_deletions", "identity.sessions", "identity.users"], tables);
+                "catalog.revisions", "identity.account_deletions", "identity.ai_reply_reports", "identity.sessions", "identity.users"], tables);
             Assert.All(design.Model.GetEntityTypes().Where(entity => entity.ClrType != typeof(AccountDeletion)), entity =>
                 Assert.True(typeof(TrackedRow).IsAssignableFrom(entity.ClrType), entity.ClrType.Name));
             var deletion = design.Model.FindEntityType(typeof(AccountDeletion))!;
@@ -462,6 +462,45 @@ public sealed class CatalogAdminTests
         TrackedRow[] rows = [user, session, draft, product, revision, quota, .. await db.Audit.ToArrayAsync()];
         string[] forbidden = ["user@example.com", user.Id.ToString()];
         Assert.All(rows.SelectMany(row => new[] { row.CreatedBy, row.UpdatedBy }), actor => Assert.DoesNotContain(actor, forbidden));
+    }
+
+    [Fact]
+    public async Task RP_05_admin_review_is_allowlisted_origin_checked_anonymized_and_audited()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var phone = await PhoneAsync(harness, google);
+        using var admin = Admin(harness, keys.Token());
+        using var outsider = Admin(harness, keys.Token("outsider@example.com"));
+        var id = Guid.NewGuid();
+        var reply = "Invented reply <script>unsafe example</script>";
+        Assert.Equal(HttpStatusCode.NoContent, (await phone.PostAsJsonAsync("/api/v1/reports",
+            new { id, reply, reason = "unsafe_health", appVersion = "0.0.0-dev" })).StatusCode);
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var userId = (await db.Users.SingleAsync()).Id;
+        var html = await admin.GetStringAsync("/admin/reports");
+        Assert.Contains("&lt;script&gt;", html);
+        Assert.DoesNotContain("<script>unsafe example</script>", html);
+        Assert.DoesNotContain(userId.ToString(), html);
+        Assert.DoesNotContain("user@example.com", html);
+        Assert.Equal(HttpStatusCode.Forbidden, (await outsider.GetAsync("/admin/reports")).StatusCode);
+        var url = "/admin/reports/" + id;
+        var form = new Dictionary<string, string> { ["note"] = "Reviewed for prompt correction" };
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(admin, url, form, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, url, form)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, url, form)).StatusCode);
+        var report = await db.Reports.AsNoTracking().SingleAsync();
+        Assert.Null(report.ReporterId);
+        Assert.NotNull(report.ReviewedAt);
+        Assert.Equal(form["note"], report.ReviewNote);
+        var audit = await db.Audit.SingleAsync(row => row.Action == "report_reviewed");
+        Assert.Equal(Operator, audit.CreatedBy);
+        Assert.Contains(id.ToString(), audit.After!);
+        Assert.DoesNotContain(reply, audit.After!);
+        Assert.DoesNotContain(userId.ToString(), audit.After!);
+        Assert.DoesNotContain(id.ToString(), await admin.GetStringAsync("/admin/reports"));
     }
 
     private static Task<TestOrigin> OriginAsync(AccessIssuer keys, TestGoogleIssuer google, bool browser = false) => TestOrigin.CreateAsync(

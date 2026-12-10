@@ -37,6 +37,28 @@ namespace Ahaarly.Api.Catalog.Migrations
                     b.ToTable("account_deletions", "identity");
                 });
 
+            modelBuilder.Entity("Ahaarly.Api.Catalog.AiReplyReport", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uuid");
+                    b.Property<string>("AppVersion").IsRequired().HasColumnType("text");
+                    b.Property<string>("Comment").HasColumnType("text");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+                    b.Property<string>("CreatedBy").IsRequired().HasMaxLength(320).HasColumnType("character varying(320)");
+                    b.Property<string>("Model").HasColumnType("text");
+                    b.Property<string>("PromptVersion").HasColumnType("text");
+                    b.Property<string>("Reason").IsRequired().HasColumnType("text");
+                    b.Property<string>("Reply").IsRequired().HasColumnType("text");
+                    b.Property<Guid?>("ReporterId").HasColumnType("uuid");
+                    b.Property<string>("ReviewNote").HasColumnType("text");
+                    b.Property<DateTimeOffset?>("ReviewedAt").IsConcurrencyToken().HasColumnType("timestamp with time zone");
+                    b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+                    b.Property<string>("UpdatedBy").IsRequired().HasMaxLength(320).HasColumnType("character varying(320)");
+                    b.HasKey("Id");
+                    b.HasIndex("ReporterId");
+                    b.HasIndex("ReviewedAt", "CreatedAt");
+                    b.ToTable("ai_reply_reports", "identity");
+                });
+
             modelBuilder.Entity("Ahaarly.Api.Catalog.CatalogAudit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -397,6 +419,12 @@ namespace Ahaarly.Api.Catalog.Migrations
                 {
                     b.HasOne("Ahaarly.Api.Catalog.UserAccount", null)
                         .WithMany().HasForeignKey("UserId").OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Ahaarly.Api.Catalog.AiReplyReport", b =>
+                {
+                    b.HasOne("Ahaarly.Api.Catalog.UserAccount", null)
+                        .WithMany().HasForeignKey("ReporterId").OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Ahaarly.Api.Catalog.CatalogDraft", b =>

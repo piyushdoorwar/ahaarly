@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
+import com.piyushdoorwar.ahaarly.data.auth.sendReplyReport
 import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.claude.claudeError
@@ -104,6 +105,20 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val container = (app as AhaarlyApp).container
     private val dao = container.database.dayDao()
     val photos = container.photos
+    internal val reportAppVersion get() = container.versionName ?: "unknown"
+
+    /** RP-03/04: only explicit submit; mark locally after a successful server receipt. */
+    internal suspend fun submitReport(messageId: String, payload: com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload): String? {
+        return try {
+            val message = dao.message(messageId) ?: return "This reply is no longer available."
+            if (message.role != "assistant" || message.chat_id != _selected.value.id) return "This reply is no longer available."
+            container.sendReplyReport(payload)?.let { return it }
+            dao.insertAction(com.piyushdoorwar.ahaarly.data.db.ChatActionRow(
+                "reported:$messageId", messageId, REPORT_MARKER, "{}", "confirmed"))
+            null
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { "Couldn't save this report's status. Try again." }
+    }
     private val _today = MutableStateFlow(actualToday())
     val today = _today.asStateFlow()
     private val _selected = MutableStateFlow(ChatSelection.today(_today.value))
