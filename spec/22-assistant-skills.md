@@ -61,7 +61,10 @@ section, validator, and tests.
   *(test: schema check per skill)*
 - SK-02 Validators live in `core/` and return either `Valid(payload)` or
   `Invalid(errors)`, where each error has a stable code, the field path, and a one-line
-  reason written for Claude (`drinks[0].volume_ml: missing; give the consumed mL or ask
+  reason written for Claude (the wire error list retains readable field-path strings;
+  structured issue codes are also included for typed failures). Database lookups supply
+  facts to pure validators; persistence and stale-write checks stay in the repository.
+  Example: `drinks[0].volume_ml: missing; give the consumed mL or ask
   the user`). *(test)*
 - SK-03 A call with any invalid part is rejected whole. Nothing from it is shown, saved
   or executed, so a corrected call replaces it cleanly.
@@ -129,7 +132,7 @@ section, validator, and tests.
 - SK-12 Contract change: `drinks[].volume_ml` is required and nullable. `my_bottle_fraction`
   stays optional. The other drink fields keep their current optionality. *(test: schema)*
 - SK-13 Validator: exactly one of a positive `volume_ml` (at most the MAX_DRINK_ML limit)
-  or a `my_bottle_fraction` in 0..1 for plain water. A fraction without a saved bottle
+  or a `my_bottle_fraction` in (0,1] for plain water (zero cannot log a drink). A fraction without a saved bottle
   size is rejected with `ask the user for the bottle capacity or the mL drunk`. A
   `food_item_index` must point to an item in the same call; an `existing_food_id` must be
   a logged entry without a linked drink. *(test)*

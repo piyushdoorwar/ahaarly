@@ -6,6 +6,9 @@ import com.piyushdoorwar.ahaarly.data.prefs.SavedFoodSession
 import com.piyushdoorwar.ahaarly.data.prefs.FoodSessionStore
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.SkillLimits
+import com.piyushdoorwar.ahaarly.core.chat.SkillRejected
+import com.piyushdoorwar.ahaarly.core.chat.validateSavedUpdate
+import com.piyushdoorwar.ahaarly.core.chat.requireValid
 import com.piyushdoorwar.ahaarly.core.chat.RouteReason
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import android.app.Application
@@ -556,8 +559,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             // MR-03: a turn that adds photos goes to the deep tier.
             var route = ModelRouting.chat(container.settings.values.first().models, newPhotos = turn.photos.isNotEmpty())
             // SK-04, SK-05, SK-07a: a rejected draft goes back to Claude with the reasons.
-            var failures = 0
-            var stopSent = false
+            val correction = SkillLimits.CorrectionBudget()
             val requested = (completed + turn).toMutableList()
             while (true) {
                 val first = requested.indices.reversed().asSequence().filter { requested[it].user && !requested[it].hidden }
@@ -586,10 +588,19 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     return@work
                 }
                 val blocks = reply.blocks.map { it.jsonObject }
-                val calls = if (reply.stopReason == "tool_use") blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" } else emptyList()
+                val calls = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" }
+                if ((reply.stopReason == "tool_use") != calls.isNotEmpty()) {
+                    failReply(turn.id, ReplyFailure.CORRECTION_LIMIT)
+                    return@work
+                }
                 val text = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "text" }
                     .mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("\n\n")
-                val parsed = runCatching { ChatPayload.editorReply(calls)?.also { draft ->
+                val parsed = runCatching {
+                    ChatPayload.editorReply(calls)?.let { candidate ->
+                        if (before.foodId != null || before.hasProposal)
+                            validateSavedUpdate(before.food, candidate, turn.text, text).requireValid()
+                        else candidate
+                    }?.also { draft ->
                     val seed = before.loggedSeed ?: return@also
                     val errors = seed.problems(draft)
                     require(errors.isEmpty()) { errors.joinToString("; ") }
@@ -610,24 +621,17 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val problem = parsed.exceptionOrNull()
                 if (problem != null) {
                     if (problem !is IllegalArgumentException) throw problem
-                    failures++
-                    if (stopSent) {
+                    val decision = correction.reject(route)
+                    if (decision.fail || calls.isEmpty()) {
                         failReply(turn.id, ReplyFailure.CORRECTION_LIMIT)
                         return@work
                     }
-                    if (failures > SkillLimits.MAX_CORRECTIONS && route.tier == ModelTier.FAST) {
-                        route = ModelRouting.chat(container.settings.values.first().models, newPhotos = false, escalation = true)
-                    }
-                    val allowed = SkillLimits.MAX_CORRECTIONS + if (route.reason == RouteReason.ESCALATION) 1 else 0
-                    stopSent = failures > allowed
-                    val result = JsonArray(calls.map { call ->
-                        buildJsonObject {
-                            put("type", "tool_result")
-                            put("tool_use_id", call.getValue("id").jsonPrimitive.content)
-                            put("content", SkillLimits.errorResult(problem.message.orEmpty().split("; "), stop = stopSent))
-                            put("is_error", true)
-                        }
-                    })
+                    if (decision.escalate) route = ModelRouting.chat(container.settings.values.first().models, newPhotos = false, escalation = true)
+                    val issues = (problem as? SkillRejected)?.issues.orEmpty()
+                    val content = SkillLimits.errorResult(
+                        issues.takeIf { it.isNotEmpty() }?.map { it.readable() } ?: problem.message.orEmpty().split("; "),
+                        stop = decision.stop, issues = issues)
+                    val result = SkillLimits.results(calls, content, error = true)
                     val now = System.currentTimeMillis()
                     requested += FoodTurn(now, false, "", reply.blocks, hidden = true)
                     requested += FoodTurn(now, true, "", result, hidden = true)

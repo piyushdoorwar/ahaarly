@@ -16,11 +16,17 @@ import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
 import com.piyushdoorwar.ahaarly.core.chat.RouteReason
 import com.piyushdoorwar.ahaarly.core.chat.SkillLimits
+import com.piyushdoorwar.ahaarly.core.chat.SkillIssue
+import com.piyushdoorwar.ahaarly.core.chat.SkillValidation
+import com.piyushdoorwar.ahaarly.core.chat.DrinkLink
+import com.piyushdoorwar.ahaarly.core.chat.validateDrink
+import com.piyushdoorwar.ahaarly.core.chat.validateTerminalCalls
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.core.lookup.Lookups
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
 import com.piyushdoorwar.ahaarly.core.chat.RequestedAction
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
+import com.piyushdoorwar.ahaarly.core.chat.requireValid
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFoodMatcher
@@ -286,18 +292,12 @@ class DayChatRepository(
         val equivalentOffers = linkedSetOf<ServingEquivalentOffer>()
         val steps = mutableListOf<FinishedStep>()
         var used = 0
-        var failures = 0
-        var stopSent = false
+        val correction = SkillLimits.CorrectionBudget()
         var reply: ClaudeReply
         var outcome: TurnOutcome
-        fun answer(reply: ClaudeReply, call: JsonObject, content: String, error: Boolean, text: String?) {
+        fun answer(reply: ClaudeReply, calls: List<JsonObject>, content: String, error: Boolean, text: String?) {
             val blocks = reply.blocks
-            val results = JsonArray(listOf(buildJsonObject {
-                put("type", "tool_result")
-                put("tool_use_id", requireNotNull(call.field("id")))
-                put("content", content)
-                if (error) put("is_error", true)
-            }))
+            val results = SkillLimits.results(calls, content, error)
             extra += JsonObjectMessage(buildJsonObject { put("role", "assistant"); put("content", blocks) }.toString())
             extra += JsonObjectMessage(buildJsonObject { put("role", "user"); put("content", results) }.toString())
             hidden += ChatMessage(id = RecordIds.new(), date = day.toString(), role = "assistant", text = text,
@@ -308,8 +308,20 @@ class DayChatRepository(
         }
         while (true) {
             reply = claude.reply(key, route, plan + extra, onText, system, onComplete = dao.recordUsage("chat", route, day))
-            val calls = reply.blocks.map { it.jsonObject }.takeIf { reply.stopReason == "tool_use" }
-                ?.filter { it.field("type") == "tool_use" }.orEmpty()
+            val calls = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "tool_use" }
+            if (calls.isNotEmpty() && reply.stopReason != "tool_use") return ReplyFailure.CORRECTION_LIMIT
+            val contract = validateTerminalCalls(calls, Lookups.names.toSet() +
+                setOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL))
+            if (reply.stopReason == "tool_use" && calls.isEmpty()) return ReplyFailure.CORRECTION_LIMIT
+            if (contract is SkillValidation.Invalid) {
+                val decision = correction.reject(route)
+                if (decision.fail) return ReplyFailure.CORRECTION_LIMIT
+                if (decision.escalate) route = ModelRouting.chat(settings.models, newPhotos = false, escalation = true)
+                onStatus("Checking the details…")
+                answer(reply, calls, SkillLimits.errorResult(contract.errors.map { it.readable() },
+                    stop = decision.stop, issues = contract.errors), error = true, text = null)
+                continue
+            }
             val lookup = calls.firstOrNull { it.field("name") in Lookups.names }
             if (lookup != null) {
                 if (used > Lookups.MAX_PER_MESSAGE) {
@@ -327,26 +339,21 @@ class DayChatRepository(
                 used++
                 val said = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "text" }.mapNotNull { it.field("text") }
                     .joinToString("\n\n").ifBlank { null }
-                answer(reply, lookup, result, error = false, text = said)
+                answer(reply, listOf(lookup), result, error = false, text = said)
                 continue
             }
             if (reply.stopReason !in setOf("end_turn", "tool_use")) {
                 return ReplyFailure.fromStop(reply.stopReason)
             }
             outcome = evaluate(reply, history, day, sentAt, library, settings, equivalentOffers::add)
-            val call = calls.firstOrNull() ?: break
             if (outcome.errors.isEmpty()) break
-            failures++
-            if (stopSent) {
-                return ReplyFailure.CORRECTION_LIMIT
-            }
-            if (failures > SkillLimits.MAX_CORRECTIONS && route.tier == ModelTier.FAST) {
-                route = ModelRouting.chat(settings.models, newPhotos = false, escalation = true)
-            }
-            val allowed = SkillLimits.MAX_CORRECTIONS + if (route.reason == RouteReason.ESCALATION) 1 else 0
-            stopSent = failures > allowed
+            if (calls.isEmpty()) return ReplyFailure.CORRECTION_LIMIT
+            val decision = correction.reject(route)
+            if (decision.fail) return ReplyFailure.CORRECTION_LIMIT
+            if (decision.escalate) route = ModelRouting.chat(settings.models, newPhotos = false, escalation = true)
             onStatus("Checking the details…")
-            answer(reply, call, SkillLimits.errorResult(outcome.errors, stop = stopSent), error = true, text = null)
+            answer(reply, calls, SkillLimits.errorResult(outcome.errors, stop = decision.stop,
+                issues = outcome.issues), error = true, text = null)
         }
         val assistantId = outcome.assistantId
         val entries = outcome.entries
@@ -400,6 +407,7 @@ class DayChatRepository(
         val blocks = reply.blocks.map { it.jsonObject }
         val assistantId = RecordIds.new()
         val errors = mutableListOf<String>()
+        val issues = mutableListOf<SkillIssue>()
         val proposalInputs = blocks.filter { it.isProposal() }.map { requireNotNull(it["input"]).toString() }
         val items = try {
             proposalInputs.flatMap(ProposalParser::parse)
@@ -424,8 +432,8 @@ class DayChatRepository(
         }
         val action = requested?.let { actions.resolve(it, history, assistantId, day, library, history.savedFoodEvidence()) }
         if (action?.type == "unresolved") {
-            val reason = if (requested?.type == "show_food") Json.decodeFromString<ActionDetails>(action.payload).text else null
-            errors += "${RequestPlan.APP_ACTION_TOOL}: " + (reason ?: "no matching item for this request; ask the user which item, date or meal")
+            errors += "${RequestPlan.APP_ACTION_TOOL}: " + (Json.decodeFromString<ActionDetails>(action.payload).text
+                ?: "no matching item for this request; ask the user which item, date or meal")
         }
         val replacing = errors.isEmpty() && proposalInputs.any(ProposalParser::replacesOpenProposal)
         val superseded = if (replacing) latestOpenProposal(history) else null
@@ -445,7 +453,7 @@ class DayChatRepository(
             proposalInputs.flatMap(ProposalParser::drinks)
                 .mapIndexedNotNull { index, drink ->
                     val (entry, error) = resolveDrink(drink, index, assistantId, day, sentAt, settings.dashboard.bottleMl,
-                        resolved.map { it.first })
+                        resolved.map { it.first }, issues)
                     if (error != null) errors += error
                     if (entry?.foodEntryId != null && !linkedFoods.add(entry.foodEntryId)) {
                         errors += "drinks[$index]: links the same food entry as another drink; send one drink with the total volume"
@@ -457,7 +465,7 @@ class DayChatRepository(
             emptyList()
         }
         if (replacing) replacementProblem(superseded, items.size, drinks.size)?.let(errors::add)
-        return TurnOutcome(assistantId, resolved.mapNotNull { it.first }, drinks, action, errors, superseded)
+        return TurnOutcome(assistantId, resolved.mapNotNull { it.first }, drinks, action, errors, superseded, issues)
     }
 
     private suspend fun latestOpenProposal(history: List<ChatMessage>): String? = history.asReversed().firstOrNull { message ->
@@ -532,28 +540,22 @@ class DayChatRepository(
     /** SK-13: every rejection names the drink and what Claude should do next. */
     private suspend fun resolveDrink(
         drink: DrinkProposal, index: Int, message: String, day: LocalDate, sentAt: ZonedDateTime,
-        bottleMl: Double?, foodItems: List<FoodEntry?>,
+        bottleMl: Double?, foodItems: List<FoodEntry?>, issues: MutableList<SkillIssue>,
     ): Pair<DrinkEntry?, String?> {
         val name = drink.name.trim().take(80).ifBlank { "Drink" }
         val at = "drinks[$index]"
-        val volume = drink.volume(bottleMl) ?: return null to when {
-            drink.my_bottle_fraction != null && bottleMl == null ->
-                "$at.my_bottle_fraction: no saved bottle size; ask the user for the bottle capacity or the mL drunk"
-            drink.my_bottle_fraction != null && drink.volume_ml != null ->
-                "$at: send either volume_ml or my_bottle_fraction, not both"
-            drink.my_bottle_fraction != null -> "$at.my_bottle_fraction: only for plain water, between 0 and 1"
-            drink.volume_ml == null -> "$at.volume_ml: missing; give the consumed mL from the conversation or ask the user"
-            else -> "$at.volume_ml: must be above 0 and within a single drink"
+        val existing = drink.existing_food_id?.let { dao.entry(it)?.takeIf(FoodEntry::isLogged) }
+        suspend fun link(row: FoodEntry?): DrinkLink? = row?.let {
+            DrinkLink(it.id, db.drinkDao().linked(it.id) != null, it.edit_snapshot != null)
         }
-        val food = drink.food_item_index?.let { foodItems.getOrNull(it) }
-            ?: drink.existing_food_id?.let { dao.entry(it)?.takeIf(FoodEntry::isLogged) }
-        if ((drink.food_item_index != null || drink.existing_food_id != null) && food == null) {
-            return null to "$at: the linked food entry was not found; check food_item_index or existing_food_id"
+        val result = validateDrink(drink, index, bottleMl, foodItems.map { link(it) }, link(existing))
+        if (result is SkillValidation.Invalid) {
+            issues += result.errors
+            return null to result.errors.joinToString("\n") { it.readable() }
         }
-        if (food?.edit_snapshot != null) return null to "$at: the edited entry keeps its linked drink; do not add a second one"
-        if (food != null && db.drinkDao().linked(food.id) != null) {
-            return null to "$at: ${food.name} already has a linked drink; do not propose it again"
-        }
+        val checked = result.requireValid()
+        val volume = checked.volume
+        val food = checked.link?.let { linked -> foodItems.firstOrNull { it?.id == linked.id } ?: existing }
         val date = food?.date?.let(LocalDate::parse) ?: if (drink.food_date == null) day
             else runCatching { LocalDate.parse(drink.food_date) }.getOrNull()
                 ?: return null to "$at.food_date: use YYYY-MM-DD"
@@ -790,6 +792,7 @@ private data class TurnOutcome(
     val action: ChatActionRow?,
     val errors: List<String>,
     val superseded: String?,
+    val issues: List<SkillIssue> = emptyList(),
 )
 
 /** Keep the original answer to any tool still awaiting its result (in particular a tapped choice). */
