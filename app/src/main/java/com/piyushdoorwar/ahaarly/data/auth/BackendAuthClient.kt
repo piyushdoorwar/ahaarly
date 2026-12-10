@@ -40,7 +40,7 @@ internal suspend fun AppContainer.sendReplyReport(payload: ReplyReportPayload): 
         throw e
     } catch (e: BackendAuthClient.AuthHttpException) {
         when (e.statusCode) {
-            429 -> "Too many reports. Wait a minute and try again."
+            429 -> e.retryMessage()
             401, 403 -> "Sign in again before sending this report."
             else -> "Couldn't send the report. Your draft is still here; try again."
         }

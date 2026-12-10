@@ -28,11 +28,7 @@ internal sealed class ReportRateLimit : IDisposable
         {
             PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true,
         }));
-    internal bool Allow(Guid id)
-    {
-        using var lease = limiter.AttemptAcquire(id);
-        return lease.IsAcquired;
-    }
+    internal RateLimitLease Acquire(Guid id) => limiter.AttemptAcquire(id);
     public void Dispose() => limiter.Dispose();
 }
 
@@ -46,7 +42,13 @@ internal static class AiReportEndpoints
             http.Response.Headers.CacheControl = "no-store";
             var user = SessionAuthFilter.Require(http).User.Id;
             if (!ReportRules.Valid(request)) return Results.BadRequest(new { error = "invalid_report" });
-            if (!limit.Allow(user)) return Results.Json(new { error = "report_rate_limit" }, statusCode: 429);
+            using var lease = limit.Acquire(user);
+            if (!lease.IsAcquired)
+            {
+                // PB-10: every limit says when to retry.
+                AccountRateLimit.SetRetryHeaders(http.Response, lease);
+                return Results.Json(new { error = "report_rate_limit" }, statusCode: StatusCodes.Status429TooManyRequests);
+            }
             // Repeated request IDs return no report data, including after moderation.
             if (await db.Reports.AnyAsync(row => row.Id == request.Id, ct)) return Results.NoContent();
             db.Reports.Add(new AiReplyReport
@@ -62,7 +64,7 @@ internal static class AiReportEndpoints
                 if (!await db.Reports.AsNoTracking().AnyAsync(row => row.Id == request.Id, ct)) throw;
             }
             return Results.NoContent();
-        }).AddEndpointFilter<SessionAuthFilter>().RequireRateLimiting("public-auth");
+        }).AddEndpointFilter<SessionAuthFilter>(); // Account limits only; sign-in keeps its own IP bucket.
     }
 }
 
