@@ -334,6 +334,46 @@ public sealed class ApiIntegrationTests
                 Assert.Equal(HttpStatusCode.OK, apk.StatusCode);
                 Assert.Equal("application/vnd.android.package-archive", apk.Content.Headers.ContentType?.MediaType);
                 Assert.Contains("immutable", apk.Headers.CacheControl?.ToString() ?? "", StringComparison.Ordinal);
+                Assert.True(apk.Headers.CacheControl!.NoTransform);
+                Assert.Equal("attachment", apk.Content.Headers.ContentDisposition?.DispositionType);
+                Assert.Equal((long)"signed-apk-fixture"u8.Length, apk.Content.Headers.ContentLength);
+                Assert.Equal("signed-apk-fixture", await apk.Content.ReadAsStringAsync());
+                Assert.NotNull(apk.Headers.ETag);
+                Assert.Contains("bytes", apk.Headers.AcceptRanges);
+                using var conditional = new HttpRequestMessage(HttpMethod.Get, "/downloads/ahaarly-0.2.4.apk");
+                conditional.Headers.IfNoneMatch.Add(apk.Headers.ETag!);
+                using var unchanged = await client.SendAsync(conditional);
+                Assert.Equal(HttpStatusCode.NotModified, unchanged.StatusCode);
+            }
+
+            using (var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, "/downloads/ahaarly-0.2.4.apk")))
+            {
+                Assert.Equal(HttpStatusCode.OK, head.StatusCode);
+                Assert.Equal((long)"signed-apk-fixture"u8.Length, head.Content.Headers.ContentLength);
+                Assert.Empty(await head.Content.ReadAsByteArrayAsync());
+            }
+
+            using (var request = new HttpRequestMessage(HttpMethod.Get, "/downloads/ahaarly-0.2.4.apk"))
+            {
+                request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 5);
+                using var partial = await client.SendAsync(request);
+                Assert.Equal(HttpStatusCode.PartialContent, partial.StatusCode);
+                Assert.Equal("bytes 0-5/18", partial.Content.Headers.ContentRange?.ToString());
+                Assert.Equal("signed", await partial.Content.ReadAsStringAsync());
+            }
+
+            using (var request = new HttpRequestMessage(HttpMethod.Get, "/downloads/ahaarly-0.2.4.apk"))
+            {
+                request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(1000, null);
+                using var invalid = await client.SendAsync(request);
+                Assert.Equal(HttpStatusCode.RequestedRangeNotSatisfiable, invalid.StatusCode);
+                Assert.True(invalid.Headers.CacheControl?.NoStore);
+            }
+
+            using (var missing = await client.GetAsync("/downloads/ahaarly-99.99.99.apk"))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+                Assert.True(missing.Headers.CacheControl?.NoStore);
             }
         }
         finally
