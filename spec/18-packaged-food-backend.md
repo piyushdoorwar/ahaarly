@@ -56,9 +56,14 @@ Status: Approved (backend API, PostgreSQL schema, container stack, transition up
   production-environment-scoped GitHub OIDC role sends versioned bundles through
   private S3 and AWS Systems Manager. The release graph backs up and migrates
   PostgreSQL, deploys and checks the API, then switches the site and update manifests.
-  Keep a previously healthy API image for rollback. Database and Cloudflare Access
-  credentials live on the VM. The API deploy provisions the backend telemetry secret
-  from GitHub Actions (OB-03).
+  Keep a previously healthy API image for rollback. Database credentials live on the
+  VM. The API deploy provisions the backend telemetry secret from GitHub Actions
+  (OB-03), and also the `/admin` settings when they are set in the `production`
+  environment: the `AHAARLY_ADMIN_ALLOWED_EMAILS` secret (SC-11) and the
+  `AHAARLY_ACCESS_ISSUER` and `AHAARLY_ACCESS_AUDIENCE` variables. The runner checks
+  their format and never prints them. They are stored with the release on the VM
+  (mode `0600`), so a rollback keeps the settings it was deployed with, and they take
+  precedence over `runtime.env`. A setting left unset in GitHub keeps the VM's value.
   The initial role and node registration are one-time AWS bootstrap steps.
 - PB-08 Public traffic uses `https://ahaarly.piyushdoorwar.com`. Transfer DNS control
   for `piyushdoorwar.com` from GoDaddy nameservers to Cloudflare (importing and

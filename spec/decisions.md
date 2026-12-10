@@ -48,6 +48,18 @@ approval cards) found patterns Ahaarly lacked. Only the ideas are taken; no code
   makes the figure come from one place. `show_food` reuses `request_app_action`'s
   `query`, so no strict-schema budget is spent.
 
+## 2026-12-10 `/admin` settings come from GitHub (PB-07, SC-11)
+
+- **The admin allowlist is a `production` environment secret, and the Access issuer and
+  audience are environment variables, delivered by the API deploy.** Why: setting them
+  by hand on the VM is easy to forget, and the allowlist empty means even the operator
+  is locked out. Delivering them with each release, like the telemetry secret, keeps
+  one place to change them and lets a rollback keep the settings it was deployed with.
+  The email is a secret so it never appears in logs; the issuer and audience identify
+  the Access application and are not secret. Alternative: write them into
+  `runtime.env` from the workflow (rejected: it edits a hand-managed file and a
+  rollback would not restore the old values).
+
 ## 2026-12-10 Database schemas, UUIDv7 IDs and row metadata (PB-13..PB-16)
 
 - **Tables live in per-area schemas** (`catalog.*`, `identity.*`), singular schema and

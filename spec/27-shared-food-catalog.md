@@ -149,7 +149,8 @@ businesses only.
 - SC-11 `/admin` stays behind Cloudflare Access with Google as the identity provider and an
   Allow policy for the operator's email only. The backend also reads the `email` claim
   from the validated Access token (`Cf-Access-Jwt-Assertion`) and returns `403` unless it
-  matches `Admin:AllowedEmails` (configured on the VM, never in the repo). An empty or
+  matches `Admin:AllowedEmails` (a GitHub secret the API deploy delivers to the VM, PB-07;
+  never in the repo). An empty or
   missing list denies everyone. This applies to every `/admin` route. *(test)*
 - SC-12 `/admin` gains a review queue: drafts grouped by barcode, with every submitted
   version side by side, the source and its URL, and the barcode-match mark (SC-18). I can approve one version, edit it first,
