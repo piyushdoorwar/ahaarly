@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-10 Explicit APK delivery cache and download checks (SU-08)
+
+- Preserve first-party signed versioned downloads; explicitly enable edge caching for
+  APK GET/HEAD only, respect origin TTL, and avoid caching missing files. Verify range
+  responses, checksum and transfer time independently of the app. Why: avoid repeated
+  origin transfers and detect regressions; cache eligibility alone does not prove a hit.
+  Alternatives: R2 migration (deferred pending measurements), reverting the custom
+  scanner (not part of a delivery fix). The APK grew from 8,937,533 bytes at v0.4.0
+  to 31,799,346 at v0.5.0, which introduced CameraX and bundled ML Kit recognition.
+  Investigate package contents separately before changing scanning behavior.
+
 ## 2026-12-10 Dashboard connection icon and compact cards (DH-17..DH-19)
 
 - **Health Connect state is a header icon, not a line in the card.** Why: the body kept
