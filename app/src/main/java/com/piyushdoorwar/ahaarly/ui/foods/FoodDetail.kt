@@ -108,6 +108,8 @@ private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?) {
                 MyFoodSource.UNKNOWN -> null
             }
             capture?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.muted) }
+            if (food.source == MyFoodSource.WEB_SEARCH)
+                com.piyushdoorwar.ahaarly.ui.barcode.WebSourceLink(food.sourceUrl)
             food.issues().takeIf { it.isNotEmpty() }?.let {
                 Text("Needs review: add ${it.joinToString(", ")} before using this food.", color = colors.warning)
             }

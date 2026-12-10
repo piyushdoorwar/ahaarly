@@ -135,7 +135,7 @@ class ClaudeService internal constructor(
     ): ClaudeReply = tagged(route) { titleCall(key, route, transcript, onComplete) }
 
     /** OB-06a: failed calls carry the route's tier so telemetry can report it. */
-    private suspend fun tagged(route: Route, call: suspend () -> ClaudeReply): ClaudeReply = try {
+    private suspend fun <T> tagged(route: Route, call: suspend () -> T): T = try {
         call()
     } catch (e: CancellationException) {
         throw e

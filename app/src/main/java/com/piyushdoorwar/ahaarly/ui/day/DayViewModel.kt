@@ -551,7 +551,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun approveManual(row: FoodEntry, saveFood: MyFood? = null,
+    internal fun approveManual(row: FoodEntry, saveFood: MyFood? = null,
         catalogDraft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission? = null) = runAction(status = "Updating Health Connect…") {
         container.sync.approveNew(row, ZoneId.systemDefault(), ::canRead)
         container.telemetry.recordFeature("proposal_confirmed", "day_chat", detail = "food", secondary = 1.0)

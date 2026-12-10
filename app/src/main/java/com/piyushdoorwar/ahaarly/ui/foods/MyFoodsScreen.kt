@@ -238,8 +238,8 @@ fun MyFoodsScreen(
     webReview?.let { (result, food) ->
         com.piyushdoorwar.ahaarly.ui.barcode.WebContributionReview(food,
             onBack = { webReview = null }, onSave = { draft ->
-                webReview = null; match = null
-                vm.store(food, result.savedId, {}, { error = "Couldn't save the food." }, catalogDraft = draft)
+                vm.store(food, result.savedId, { webReview = null; match = null },
+                    { webReview = null; error = "Couldn't save the food." }, catalogDraft = draft)
             })
     }
     if (error != null) AlertDialog(onDismissRequest = { error = null },
