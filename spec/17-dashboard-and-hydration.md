@@ -21,8 +21,10 @@ against my own targets today and how those same measures changed over the past s
   language such as **150 kcal above target**. Protein, fluids and steps can show **Target
   reached**. Values above target remain visible even when the progress bar is full.
   Put calories and protein together at the top, with secondary nutrients below them. Group
-  drink logging and activity in separate cards. Put the **Add drink** plus icon beside
-  **View drinks** in the Hydration card header, with an accessible label and tooltip.
+  drink logging and activity in separate cards. The eye icon for details is the trailing
+  action on every Dashboard card that offers it. In the Hydration header, put the
+  **Add drink** plus immediately before the **View drinks** eye. Both have accessible
+  labels and tooltips.
   The period selector is the only header context above the overview cards.
 - DH-03 **Last 7 days** shows today and the previous six food days. Show seven daily bars
   per measure for calories, protein, fluids and steps.
@@ -90,8 +92,8 @@ against my own targets today and how those same measures changed over the past s
   built before the check finishes contains no Connect action)*
 - DH-17 **Connection state lives in the card header, as one icon.** On Today and Last 7
   days alike, a card that reads from Health Connect (DH-07) shows its source state as one
-  icon button in the header, placed before the card's other header icons (View details,
-  Add drink), so its appearing or going away moves nothing else. With a 48dp target and a
+  icon button in the header, placed before the card's other header icons (Add drink,
+  View details), so its appearing or going away moves nothing else. With a 48dp target and a
   content description and tooltip:
   - **Connect** (`link`, `accent`): the source is off or its permission was removed. Tapping
     it turns the source on and asks for that read permission (DH-07). Once granted, the icon
