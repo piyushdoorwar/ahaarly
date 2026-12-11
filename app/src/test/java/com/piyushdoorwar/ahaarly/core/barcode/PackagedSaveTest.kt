@@ -19,7 +19,7 @@ class PackagedSaveTest {
         assertEquals(1.0, draft.food.portion)
         assertEquals("serving", draft.food.unit)
         assertEquals(125.0, draft.food.equivalent_amount)
-        assertEquals(50.0, draft.food.nutrients.getValue("kcal"))
+        assertEquals(50.0, draft.food.nutrients.getValue("kcal"), 1e-9)
         assertEquals(MyFoodSource.LABEL_PHOTO, draft.food.source)
         assertEquals(code, draft.food.barcode)
     }
@@ -28,7 +28,7 @@ class PackagedSaveTest {
         val pack = PackagedSave.fromLabel(label.copy(serving_size = null), null)
         assertTrue(pack.complete)
         assertEquals("pack", pack.food.unit)
-        assertEquals(200.0, pack.food.nutrients.getValue("kcal"))
+        assertEquals(200.0, pack.food.nutrients.getValue("kcal"), 1e-9)
         val hundred = PackagedSave.fromLabel(label.copy(serving_size = null, pack_size = "6 bottles"), null)
         assertEquals(100.0, hundred.food.portion)
         assertEquals("ml", hundred.food.unit)
