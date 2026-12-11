@@ -183,9 +183,8 @@ fun DayScreen(
     var barcodeOpen by remember(chat.id) { mutableStateOf(false) }
     var labelPhoto by remember(chat.id) { mutableStateOf(false) }
     var barcodeMatch by remember(chat.id) { mutableStateOf<BarcodeMatch?>(null) }
-    var barcodeReview by remember(chat.id) { mutableStateOf<Pair<FoodEntry, MyFood?>?>(null) }
+    var barcodeReview by remember(chat.id) { mutableStateOf<BarcodeReviewDraft?>(null) }
     var editBarcodeEntry by remember(chat.id) { mutableStateOf(false) }
-    var barcodeWebResult by remember(chat.id) { mutableStateOf(false) }
     var webContributionReview by remember(chat.id) { mutableStateOf(false) }
     LifecycleResumeEffect(today) {
         vm.showDay(today)
@@ -695,33 +694,42 @@ fun DayScreen(
                 val entry = vm.manualEntry(match.food, match.savedId, date, amount, unit, meal, time)
                 if (entry != null) {
                     barcodeMatch = null
-                    barcodeReview = entry to if (save) match.food else null
-                    barcodeWebResult = match.webResult && save
+                    barcodeReview = BarcodeReviewDraft(entry, if (save) match.food else null, match.webResult)
+                    webContributionReview = false
+                    editBarcodeEntry = false
                 }
             },
         )
     }
-    barcodeReview?.let { (entry, saveFood) ->
+    barcodeReview?.let { review ->
+        val (entry, saveFood) = review
+        // LK-19 / BC-05: only a committed local save may dismiss the reviewed input.
+        val onLocalSaved = {
+            if (barcodeReview?.entry?.id == entry.id) {
+                webContributionReview = false
+                editBarcodeEntry = false
+            }
+            barcodeReview = barcodeReview?.afterLocalSave(entry.id)
+        }
         if (webContributionReview && saveFood != null) {
             com.piyushdoorwar.ahaarly.ui.barcode.WebContributionReview(saveFood,
-                onBack = { webContributionReview = false }, onSave = { draft ->
-                    webContributionReview = false; barcodeReview = null
-                    vm.approveManual(entry, saveFood, draft)
+                onBack = { webContributionReview = false }, busy = action.busy,
+                saveError = action.error, onSave = { draft ->
+                    vm.approveManual(entry, saveFood, draft, onLocalSaved = onLocalSaved)
                 })
         } else if (editBarcodeEntry) {
             FoodEditor(entry, onDismiss = { editBarcodeEntry = false }, onSave = {
-                barcodeReview = it to saveFood
+                barcodeReview = review.edited(it)
                 editBarcodeEntry = false
             })
         } else {
             ReviewSheet(listOf(entry), onDismiss = { barcodeReview = null },
                 onEdit = { _ -> editBarcodeEntry = true },
                 onApprove = {
-                    if (barcodeWebResult && saveFood?.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
-                        webContributionReview = true
-                    else { barcodeReview = null; vm.approveManual(entry, saveFood) }
+                    if (review.needsWebConfirmation) webContributionReview = true
+                    else vm.approveManual(entry, saveFood, onLocalSaved = onLocalSaved)
                 },
-                enabled = !action.busy)
+                enabled = !action.busy, saving = action.savingLocally, saveError = action.error)
         }
     }
     if (reviewRows.isNotEmpty() || reviewDrinks.isNotEmpty()) ReviewSheet(
