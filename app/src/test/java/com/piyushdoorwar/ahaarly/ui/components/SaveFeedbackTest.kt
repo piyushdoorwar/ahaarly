@@ -24,4 +24,24 @@ class SaveFeedbackTest {
         assertEquals(1.03f, savePulse(.5f), 0.00001f)
         assertEquals(1f, savePulse(1f), 0.00001f)
     }
+    @org.junit.Test fun committed_confirmation_replaces_old_event_without_stale_dismissal() {
+        var now = 100L
+        val feedback = SavedFoodFeedback { now }
+        org.junit.Assert.assertNull(feedback.event.value)
+        feedback.committed()
+        val first = requireNotNull(feedback.event.value)
+        org.junit.Assert.assertEquals("Saved to My Foods", first.text)
+        org.junit.Assert.assertTrue(first.claim(now))
+        now += 20
+        feedback.committed(edit = true)
+        val second = requireNotNull(feedback.event.value)
+        org.junit.Assert.assertEquals("Saved changes to My Foods", second.text)
+        feedback.dismiss(first)
+        org.junit.Assert.assertSame(second, feedback.event.value)
+        org.junit.Assert.assertTrue(second.claim(now))
+        org.junit.Assert.assertFalse(second.claim(now))
+        org.junit.Assert.assertFalse(second.isFresh(now + 2001))
+        feedback.dismiss(second)
+        org.junit.Assert.assertNull(feedback.event.value)
+    }
 }

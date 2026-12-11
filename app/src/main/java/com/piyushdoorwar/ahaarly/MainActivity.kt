@@ -381,17 +381,18 @@ class MainActivity : ComponentActivity() {
                 }
                 val saveFeedback by foods.saveFeedback.collectAsStateWithLifecycle()
                 saveFeedback?.let { event ->
+                    val fresh = event.isFresh(android.os.SystemClock.elapsedRealtime())
                     LaunchedEffect(event) {
-                        delay(2_000)
+                        if (fresh) delay(2_000)
                         foods.dismissSaveFeedback(event)
                     }
-                    Surface(
+                    if (fresh) Surface(
                         modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp),
                         shape = MaterialTheme.shapes.large,
                         color = LocalAhaarlyColors.current.surface,
                         border = androidx.compose.foundation.BorderStroke(1.dp, LocalAhaarlyColors.current.border),
                     ) {
-                        SaveConfirmationRow("Saved to My Foods", event, Modifier.padding(16.dp))
+                        SaveConfirmationRow(event.text, event, Modifier.padding(16.dp))
                     }
                 }
                 }

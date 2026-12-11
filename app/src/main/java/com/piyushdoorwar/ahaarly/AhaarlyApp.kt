@@ -57,6 +57,7 @@ class AppContainer(app: Application) {
     val versionName = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull()
     val backendVersion = BackendVersionGate(versionName)
     val authClient = BackendAuthClient(versionName, backendVersion)
+    internal val savedFoodFeedback = com.piyushdoorwar.ahaarly.ui.components.SavedFoodFeedback()
     val settings = SettingsStore(app)
     internal val syncSettings = SyncSettingsTracker(database, settings)
     internal val syncSource = RoomSyncSource(database, syncSettings, photos, app.cacheDir)

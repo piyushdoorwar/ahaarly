@@ -549,10 +549,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     internal fun undoPackagedSave(entryId: String) = runAction { container.packaged.undo(entryId) }
 
-    internal fun addPackagedDetails(entryId: String, food: MyFood, onSaved: () -> Unit) = runAction {
+    internal fun addPackagedDetails(entryId: String, food: MyFood, onSaved: () -> Unit) = runAction(status = "Saving on this device…") {
         if (container.packaged.details(entryId, food)) {
-            flushPackagedShares()
             onSaved()
+            flushPackagedShares()
         }
         else showError("Complete the brand, pack size and nutrition before saving, or reopen the current proposal.")
     }
@@ -642,6 +642,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 foodRepository.save(saveFood); true
             } else false
         } else false
+        if (newlySaved) container.savedFoodFeedback.committed()
         if (newlySaved && catalogDraft != null) {
             try {
                 val settings = container.settings.values.first()
@@ -740,14 +741,18 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         return text.takeIf { resolveAction(row.id, "confirmed") }
     }
 
-    internal fun saveCardFood(ref: FoodReference, food: MyFood, onSaved: () -> Unit) = runAction {
-        if (foodRepository.editFromCard(ref, food)) onSaved()
-        else showError("The saved food changed. Open its card again before editing.")
+    internal fun saveCardFood(ref: FoodReference, food: MyFood, onSaved: () -> Unit) = runAction(status = "Saving on this device…") {
+        if (foodRepository.editFromCard(ref, food)) {
+            container.savedFoodFeedback.committed(edit = true)
+            onSaved()
+        } else showError("The saved food changed. Open its card again before editing.")
     }
 
-    internal fun saveEquivalent(ref: FoodReference, food: MyFood, measure: ServingMeasure, onSaved: () -> Unit) = runAction {
-        if (foodRepository.saveEquivalent(ref, food, measure)) onSaved()
-        else showError("The saved food changed. Open it again to add the equivalent.")
+    internal fun saveEquivalent(ref: FoodReference, food: MyFood, measure: ServingMeasure, onSaved: () -> Unit) = runAction(status = "Saving on this device…") {
+        if (foodRepository.saveEquivalent(ref, food, measure)) {
+            container.savedFoodFeedback.committed(edit = true)
+            onSaved()
+        } else showError("The saved food changed. Open it again to add the equivalent.")
     }
 
     private suspend fun resolveAction(id: String, result: String): Boolean {

@@ -27,15 +27,33 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import kotlin.math.abs
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** LK-14: ephemeral, single-use feedback for an actual local save, never a historical receipt. */
-internal class SaveFeedbackEvent(private val createdAt: Long) {
+internal class SaveFeedbackEvent(private val createdAt: Long, val text: String = "Saved to My Foods") {
     private var played = false
 
+    fun isFresh(now: Long): Boolean = now - createdAt in 0L..2_000L
+
     fun claim(now: Long): Boolean {
-        if (played || now - createdAt !in 0L..2_000L) return false
+        if (played || !isFresh(now)) return false
         played = true
         return true
+    }
+}
+
+/** A single transient confirmation host across the navigation routes. */
+internal class SavedFoodFeedback(private val now: () -> Long = { SystemClock.elapsedRealtime() }) {
+    private val _event = MutableStateFlow<SaveFeedbackEvent?>(null)
+    val event = _event.asStateFlow()
+
+    fun committed(edit: Boolean = false) {
+        _event.value = SaveFeedbackEvent(now(), if (edit) "Saved changes to My Foods" else "Saved to My Foods")
+    }
+
+    fun dismiss(event: SaveFeedbackEvent) {
+        _event.compareAndSet(event, null)
     }
 }
 
@@ -50,10 +68,11 @@ internal fun SaveFeedback(event: SaveFeedbackEvent?, content: @Composable (Float
     val view = LocalView.current
     val progress = remember(event) { Animatable(1f) }
     val motion = appMotionEnabled()
-    LaunchedEffect(event, motion) {
+    val focused = motionSurfaceFocused()
+    LaunchedEffect(event, motion, focused) {
         // Settle a pulse when a modal opens; never replay a consumed save event.
         progress.snapTo(1f)
-        if (event?.claim(SystemClock.elapsedRealtime()) != true) return@LaunchedEffect
+        if (!focused || event?.claim(SystemClock.elapsedRealtime()) != true) return@LaunchedEffect
         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
         if (!motion) return@LaunchedEffect
         progress.snapTo(0f)

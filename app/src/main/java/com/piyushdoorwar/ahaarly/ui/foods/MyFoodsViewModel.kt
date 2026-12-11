@@ -151,10 +151,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     val foods = repository.foods
     private val _storing = MutableStateFlow(false)
     internal val storing = _storing.asStateFlow()
-    private val _saveFeedback = MutableStateFlow<com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent?>(null)
-    internal val saveFeedback = _saveFeedback.asStateFlow()
+    internal val saveFeedback = container.savedFoodFeedback.event
     internal fun dismissSaveFeedback(event: com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent) {
-        _saveFeedback.compareAndSet(event, null)
+        container.savedFoodFeedback.dismiss(event)
     }
     val barcodeNudgeDismissals = container.settings.values.map { it.dismissedBarcodeNudges }
     internal fun dismissBarcodeNudge(key: String) {
@@ -165,7 +164,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     internal fun attachSavedBarcode(ref: FoodReference, code: String, done: (Boolean) -> Unit) {
         viewModelScope.launch {
-            try { done(repository.attachBarcode(ref, code)) }
+            try {
+                val saved = repository.attachBarcode(ref, code)
+                if (saved) container.savedFoodFeedback.committed(edit = true)
+                done(saved)
+            }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { done(false) }
         }
@@ -533,6 +536,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         if (!_storing.compareAndSet(false, true)) return
         val hadAiTurns = _session.value.turns.any { !it.localOnly }
         viewModelScope.launch {
+            var committed = false
             try {
                 if (turnOffSharing) {
                     container.settings.setShareCatalogProducts(false)
@@ -553,14 +557,21 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     !food.barcode.isNullOrBlank() -> "barcode"
                     else -> "manual_edit"
                 }
+                committed = true
+                container.savedFoodFeedback.committed(edit = id != null)
                 onSaved()
-                _saveFeedback.value = com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
-                container.telemetry.recordFeature("my_food_saved", "my_foods", detail = mode)
+                // Optional diagnostics and catalog delivery must never turn a committed save into a failure.
+                viewModelScope.launch {
+                    try { container.telemetry.recordFeature("my_food_saved", "my_foods", detail = mode) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { }
+                }
                 if (catalogDraft != null) viewModelScope.launch { queueCatalogDraft(catalogDraft) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                onError()
+                if (!committed) onError()
+                else showError("Food saved. Reopen My Foods to see it.")
             } finally {
                 _storing.value = false
             }
