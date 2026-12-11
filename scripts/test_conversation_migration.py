@@ -56,6 +56,51 @@ class ConversationMigrationTest(unittest.TestCase):
             db.execute("UPDATE sync_setting SET data='{}' WHERE id='profile'")
             self.assertEqual(db.execute("SELECT last_change FROM sync_clock").fetchone()[0], before)
 
+    def test_ds_01_every_table_insert_update_delete_and_rollback(self):
+        with sqlite3.connect(":memory:") as db:
+            create(db, 8)
+            db.executescript((ROOT / "app/src/main/assets/migration_8_9.sql").read_text())
+            db.executescript((ROOT / "app/src/main/assets/sync_triggers.sql").read_text())
+            cases = [
+                ("conversation", "id", "title", ("chat", None, 100, 100, "Before", 0), "After"),
+                ("message", "id", "text", ("message", "2026-01-01", "user", "Before", None, "[]", 0, 100, "chat", None, None, None, None), "After"),
+                ("chat_action", "id", "state", ("action", "message", "fixture", "{}", "ready"), "confirmed"),
+                ("my_food", "id", "data", ("saved", "{}", 100), '{"name":"Fixture"}'),
+                ("drink_entry", "id", "volumeMl", ("drink", "2026-01-01", 100, 0, "Water", 1, 200.0, None, None, "local", 1, 0, None), 300.0),
+                ("usage_log", "uid", "output_tokens", (1, 100, "chat", None, "fixture", 1, 2, 0, 0, None, None, None, None, "uid-fixture"), 3),
+                ("sync_setting", "id", "data", ("preferences", "{}"), '{"photoDays":7}'),
+            ]
+            for table, key, field, row, value in cases:
+                logical = "settings" if table == "sync_setting" else table
+                record_id = row[-1] if key == "uid" else row[0]
+                db.execute(f"INSERT INTO {table} VALUES ({','.join('?' for _ in row)})", row)
+                inserted = db.execute("SELECT operation,changed_at FROM sync_outbox WHERE table_name=? AND row_id=?", (logical, record_id)).fetchone()
+                self.assertEqual(inserted[0], "upsert", table)
+                db.execute(f"UPDATE {table} SET {field}=? WHERE {key}=?", (value, record_id))
+                changed = db.execute("SELECT operation,changed_at FROM sync_outbox WHERE table_name=? AND row_id=?", (logical, record_id)).fetchone()
+                self.assertGreater(changed[1], inserted[1], table)
+                db.execute("SAVEPOINT undo")
+                db.execute(f"DELETE FROM {table} WHERE {key}=?", (record_id,))
+                self.assertEqual(db.execute("SELECT operation FROM sync_outbox WHERE table_name=? AND row_id=?", (logical, record_id)).fetchone()[0], "delete")
+                db.execute("ROLLBACK TO undo")
+                db.execute("RELEASE undo")
+                self.assertEqual(db.execute("SELECT operation,changed_at FROM sync_outbox WHERE table_name=? AND row_id=?", (logical, record_id)).fetchone(), changed)
+                db.execute(f"DELETE FROM {table} WHERE {key}=?", (record_id,))
+                self.assertEqual(db.execute("SELECT operation FROM sync_outbox WHERE table_name=? AND row_id=?", (logical, record_id)).fetchone()[0], "delete")
+
+    def test_ds_04_drink_sync_metadata_does_not_enqueue(self):
+        with sqlite3.connect(":memory:") as db:
+            create(db, 8)
+            db.executescript((ROOT / "app/src/main/assets/migration_8_9.sql").read_text())
+            db.executescript((ROOT / "app/src/main/assets/sync_triggers.sql").read_text())
+            db.execute("INSERT INTO drink_entry VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       ("drink", "2026-01-01", 100, 0, "Water", 1, 200.0, None, None, "pending", 1, 0, None))
+            db.execute("DELETE FROM sync_outbox")
+            db.execute("UPDATE drink_entry SET status='synced', mayBeSynced=1, syncVersion=2, syncError='fixture' WHERE id='drink'")
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM sync_outbox").fetchone()[0], 0)
+            db.execute("UPDATE drink_entry SET status='pending_delete' WHERE id='drink'")
+            self.assertEqual(db.execute("SELECT operation FROM sync_outbox WHERE row_id='drink'").fetchone()[0], "upsert")
+
     def test_cl_18_schema_8_retains_existing_data_without_inventing_provenance(self):
         with sqlite3.connect(":memory:") as database, sqlite3.connect(":memory:") as expected:
             create(database, 7)

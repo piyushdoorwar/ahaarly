@@ -60,7 +60,7 @@ its row in the index below; a release review checks that every status matches th
 | 29 | [29-site-refresh.md](29-site-refresh.md) | Site content refresh, one release on the home page, seamless navigation, one look with `/admin` | Draft |
 | 30 | [30-app-look.md](30-app-look.md) | App look: page band, chat menu, tile cards, table cards, step summary, badges and meters | Approved (Built except LK-19, partly built) |
 | 31 | [31-packaged-food-capture.md](31-packaged-food-capture.md) | One-pass pack capture from photos or a scan, save to My Foods on confirm, ask only for gaps, automatic catalog sharing | Built |
-| 32 | [32-drive-sync.md](32-drive-sync.md) | Incremental, continuous Drive backup; later sync with a second device and `/app` | Approved phase 1, Draft phase 2 (not built) |
+| 32 | [32-drive-sync.md](32-drive-sync.md) | Incremental, continuous Drive backup; later sync with a second device and `/app` | Approved phase 1 (DS-01..DS-04 implemented), Draft phase 2 |
 | -- | [open-questions.md](open-questions.md) | Questions waiting on an answer | -- |
 | -- | [decisions.md](decisions.md) | Decision log | -- |
 

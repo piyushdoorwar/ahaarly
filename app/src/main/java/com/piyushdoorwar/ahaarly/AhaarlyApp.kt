@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.room.Room
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.data.backup.BackupRepository
+import com.piyushdoorwar.ahaarly.data.backup.SyncSettingsTracker
 import com.piyushdoorwar.ahaarly.data.drive.DriveBackup
 import com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase
 import com.piyushdoorwar.ahaarly.data.db.conversationMigration
@@ -55,6 +56,7 @@ class AppContainer(app: Application) {
     val backendVersion = BackendVersionGate(versionName)
     val authClient = BackendAuthClient(versionName, backendVersion)
     val settings = SettingsStore(app)
+    internal val syncSettings = SyncSettingsTracker(database, settings)
     val telemetry = AppTelemetry(app, settings)
     val claude = ClaudeService(app)
     val health = HealthConnectGateway(app, telemetry)
@@ -65,6 +67,10 @@ class AppContainer(app: Application) {
         lookupCatalogProduct = { code -> sessions.useSaved()?.let { authClient.lookupBarcode(code, it).asFood() } })
     internal val packaged = com.piyushdoorwar.ahaarly.data.db.PackagedSaveRepository(database, settings, versionName)
     val sync = EntrySyncRepository(database.dayDao(), health, settings, drinks, packaged::approve)
+
+    init {
+        background.launch { syncSettings.observe() }
+    }
 
     internal fun reportLocalCatalogMatch() {
         background.launch {

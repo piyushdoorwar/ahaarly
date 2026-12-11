@@ -2,6 +2,8 @@ package com.piyushdoorwar.ahaarly.data.db
 
 import androidx.room.Dao
 import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
@@ -44,7 +46,9 @@ internal interface SyncOutboxDao {
     @Query("SELECT * FROM sync_setting ORDER BY id")
     suspend fun settings(): List<SyncSetting>
 
-    @Query("""INSERT INTO sync_setting (id, data) VALUES (:id, :data)
-        ON CONFLICT(id) DO UPDATE SET data = excluded.data WHERE data IS NOT excluded.data""")
-    suspend fun recordSetting(id: String, data: String)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSetting(setting: SyncSetting): Long
+
+    @Query("UPDATE sync_setting SET data = :data WHERE id = :id AND data IS NOT :data")
+    suspend fun updateSetting(id: String, data: String): Int
 }

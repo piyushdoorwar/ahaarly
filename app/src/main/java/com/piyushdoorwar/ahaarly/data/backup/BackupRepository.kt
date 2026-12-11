@@ -199,7 +199,8 @@ internal class BackupRepository(
         ) throw InvalidBackup("The backup contains inconsistent data.")
         if (chats.size != data.conversations.size || messages.size != data.messages.size ||
             data.entries.distinctBy { it.id }.size != data.entries.size || data.foods.distinctBy { it.id }.size != data.foods.size ||
-            data.actions.distinctBy { it.id }.size != data.actions.size || data.usage.distinctBy { it.id }.size != data.usage.size
+            data.actions.distinctBy { it.id }.size != data.actions.size || data.usage.distinctBy { it.id }.size != data.usage.size ||
+            data.usage.any { it.uid.isBlank() } || data.usage.distinctBy { it.uid }.size != data.usage.size
         ) throw InvalidBackup("The backup contains repeated records.")
         data.conversations.forEach { it.daily_date?.let(LocalDate::parse) }
         data.messages.forEach {
