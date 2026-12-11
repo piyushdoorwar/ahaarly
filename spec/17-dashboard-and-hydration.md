@@ -173,6 +173,7 @@ against my own targets today and how those same measures changed over the past s
   The review shows the drink, consumed volume and date/time before anything is logged.
   Every drink in a proposal states its volume or `null`; a drink without a usable volume
   goes back to Claude to ask, never to an app-written question (SK-12, SK-13, SK-06).
+- DH-12a Proposal drink editing and removal follows CF-04a: compare the opened snapshot and unresolved proposal in the local transaction, keep input on failure, and never sync an unconfirmed drink. Linked food edits/removals are atomic with their proposed drink.
 - DH-13 A drink with nutrition to log, such as a milk coffee, can have a nutrition row and a
   linked hydration row in the same review. Save the pair in one local transaction. The
   nutrition row contributes nutrients and the hydration row contributes volume once. Record
