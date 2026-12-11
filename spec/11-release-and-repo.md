@@ -9,17 +9,16 @@ Status: Approved (Built except RL-14 Play app signing, PL-Q9, and the RL-16 word
 - RL-02 Version name comes from the git tag (`v0.1.0` -> `0.1.0`); version code is derived
   as `major*10000 + minor*100 + patch`. Local builds use `0.0.0-dev` / 1.
 
-## CI (`ci.yml`, branch pushes and pull requests)
+## CI (`ci.yml`, called by the release workflow; manual dispatch only)
 
 - RL-03 Gradle wrapper validation, public guard (`--history`), `assembleDebug`,
   `testDebugUnitTest`, `lintDebug`. Upload the debug APK as an artifact (14 days).
   Run the backend, telemetry Worker, and website checks in the same CI run (PB-05, OB-01).
-- RL-03a The public guard runs on every push and pull request. The Android job runs only
-  when Android sources or build files change; the backend and website job only when
-  `backend/`, `site/`, `telemetry/` or the CI scripts change. A change limited to `spec/`,
-  Markdown files, `ui-preview/`, the Git hooks, or repository templates runs neither.
-  Any path the rules do not know runs both, and so does a push whose previous commit is
-  unknown (a new branch). *(test: changed-area rules)*
+- RL-03a No workflow runs on branch pushes, merges or pull requests; GitHub Actions minutes
+  are spent only on releases. `ci.yml` runs every check in full on the exact tagged commit
+  as the first stage of `release.yml`, and can also be started by hand from the Actions
+  tab. Between releases, the local Git hooks (public guard) and local Gradle runs are the
+  checks.
 - RL-03b Every release stage that deploys to AWS runs in the GitHub `production`
   environment, so the repository records each release as a production deployment. Its
   deployment policy allows `main` for manual dispatch and tags matching `v*.*.*` for
@@ -37,9 +36,9 @@ Status: Approved (Built except RL-14 Play app signing, PL-Q9, and the RL-16 word
   are marked pre-release.
 - RL-05a Tags are `vMAJOR.MINOR.PATCH` only; any other tag fails the workflow. Pushing a
   version tag automatically triggers `release.yml`. Manual dispatch from `main` remains
-  available and accepts the tag as input. A separate `main` CI run need not finish first:
-  the release workflow tests and builds the exact tagged commit, and gates publication and
-  production changes on those checks. All builds and publication files come from the
+  available and accepts the tag as input. The release runs in order: validate the tag,
+  run the full CI (RL-03) on the tagged commit, then build, publish and deploy. No release
+  build, publication or production change starts unless CI passes. All builds and publication files come from the
   tagged commit. The Android build feeds GitHub publication and website preparation. The
   backend build feeds the database backup, migration, and API rollout independently. Once
   the APK is published and the API is ready, switch the website and updater live and verify

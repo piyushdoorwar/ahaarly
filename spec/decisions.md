@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-11 Run CI only on release tags (RL-03a)
+
+- **No workflow runs on branch pushes, merges or pull requests; the full CI runs as the
+  first stage of each tagged release.** Why: CI on every push to `main` used up the free
+  GitHub Actions minutes for the month, and most pushes are small changes that ship only
+  at the next tag. The release now validates the tag, runs every CI check on the tagged
+  commit, and only then builds, publishes and deploys, so nothing reaches users untested.
+  The changed-area rules are dropped because a release always runs everything. Checks the
+  CI stage already covers are not repeated in the release build jobs. Cost: a broken
+  `main` is found at tag time or by a local run, not at push time; a manual CI dispatch
+  remains for when a check is wanted before tagging.
+
 ## 2026-12-10 PK-06 strict label wire encoding
 
 - Keep the proposal tool strict. Unknown label fields are absent on the wire and null in
