@@ -5,7 +5,7 @@ import java.nio.file.Files
 
 /** DS-05: only hidden appDataFolder objects tagged as incremental sync are visible here. */
 internal class DriveSyncObjectStore(
-    private val files: DriveFiles, private val device: String, private val cache: File,
+    private val files: DriveSyncFiles, private val device: String, private val cache: File,
     private val checkAccount: suspend () -> Unit,
 ) : SyncObjectStore {
     var uploadedBytes: Long = 0

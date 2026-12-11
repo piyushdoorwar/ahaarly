@@ -47,17 +47,28 @@ private data class DriveError(val error: Detail) {
     @Serializable data class Reason(val reason: String)
 }
 
+/** Narrow boundary for the real Drive adapter and deterministic integration fixtures. */
+internal interface DriveSyncFiles {
+    fun backups(): List<DriveBackupFile>
+    fun syncObjects(): List<DriveBackupFile>
+    fun syncObject(name: String): DriveBackupFile?
+    suspend fun uploadSync(name: String, file: File, fingerprint: String, mime: String,
+        device: String, existing: DriveBackupFile?): DriveBackupFile
+    suspend fun download(file: DriveBackupFile, destination: File, maxBytes: Long = Long.MAX_VALUE)
+    fun delete(id: String)
+}
+
 /** BK-10..BK-17: Drive v3 requests are limited to the app's hidden backup files. */
-internal class DriveFiles(private val accessToken: String) {
+internal class DriveFiles(private val accessToken: String) : DriveSyncFiles {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun backups(): List<DriveBackupFile> =
+    override fun backups(): List<DriveBackupFile> =
         list("appProperties has { key='kind' and value='$BACKUP_KIND' }")
 
-    fun syncObjects(): List<DriveBackupFile> =
+    override fun syncObjects(): List<DriveBackupFile> =
         list("appProperties has { key='kind' and value='$SYNC_KIND' }")
 
-    fun syncObject(name: String): DriveBackupFile? {
+    override fun syncObject(name: String): DriveBackupFile? {
         require(name.matches(Regex("[a-z0-9.-]{1,150}")))
         val matches = list("appProperties has { key='kind' and value='$SYNC_KIND' } and name='$name'")
         if (matches.size > 1) throw DriveFailure.UNAVAILABLE
@@ -82,7 +93,7 @@ internal class DriveFiles(private val accessToken: String) {
     suspend fun upload(name: String, file: File, fingerprint: String): DriveBackupFile =
         uploadObject(name, file, fingerprint, "application/json", BACKUP_KIND)
 
-    suspend fun uploadSync(
+    override suspend fun uploadSync(
         name: String, file: File, fingerprint: String, mime: String,
         device: String, existing: DriveBackupFile?,
     ): DriveBackupFile = uploadObject(name, file, fingerprint, mime, SYNC_KIND, device, existing)
@@ -137,7 +148,7 @@ internal class DriveFiles(private val accessToken: String) {
             }
         }
 
-    suspend fun download(file: DriveBackupFile, destination: File, maxBytes: Long = Long.MAX_VALUE) {
+    override suspend fun download(file: DriveBackupFile, destination: File, maxBytes: Long) {
         val job = currentCoroutineContext()
         call("GET", "$FILES/${encoded(file.id)}?alt=media") { reply ->
             reply.inputStream.use { source ->
@@ -157,7 +168,7 @@ internal class DriveFiles(private val accessToken: String) {
         }
     }
 
-    fun delete(id: String) = call("DELETE", "$FILES/${encoded(id)}", allowMissing = true) {}
+    override fun delete(id: String) = call("DELETE", "$FILES/${encoded(id)}", allowMissing = true) {}
 
     private inline fun <T> call(
         method: String, url: String, body: ByteArray? = null, headers: Map<String, String> = emptyMap(),

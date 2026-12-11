@@ -19,7 +19,7 @@ internal fun unreferencedPhotos(files: List<DriveBackupFile>, referenced: Set<St
 
 /** Mark before sweep. If any retained object cannot be verified, do not delete photos. */
 internal class DriveSyncMaintenance(
-    private val drive: DriveFiles, private val reader: DriveSyncReader,
+    private val drive: DriveSyncFiles, private val reader: DriveSyncReader,
     private val source: SyncSource, private val checkAccount: suspend () -> Unit,
 ) {
     suspend fun clean(head: SyncHead, firstSnapshot: Instant?, now: Instant = Instant.now()) {

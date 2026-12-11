@@ -15,7 +15,7 @@ internal data class DriveRestorePoint(
 }
 
 internal class DriveSyncReader(
-    private val drive: DriveFiles, private val cache: File,
+    private val drive: DriveSyncFiles, private val cache: File,
     private val checkAccount: suspend () -> Unit,
 ) {
     suspend fun list(): List<DriveRestorePoint> {
@@ -34,7 +34,9 @@ internal class DriveSyncReader(
                 DriveRestorePoint(file, RestoreKind.SNAPSHOT, head.device, n, head.label)
             }
         }.sortedByDescending { it.file.created }
-        return latest + snapshots + drive.backups().map { DriveRestorePoint(it, RestoreKind.LEGACY) }
+        val legacy = drive.backups().map { DriveRestorePoint(it, RestoreKind.LEGACY) }
+        checkAccount()
+        return latest + snapshots + legacy
     }
 
     suspend fun readHead(file: DriveBackupFile, device: String): SyncHead =
