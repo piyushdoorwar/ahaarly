@@ -103,7 +103,24 @@ Engine slice: build and test the read-only digest adapter, plan schema, determin
   - No item name contains a **Foods I avoid** entry (case-insensitive).
   - With a calorie target set, the planned day (for `rest_of_day`: logged so far plus
     planned) is not below the calorie floor (MP-31).
-  A rejected call follows SK-03 to SK-05. *(test: one case per rule)*
+  - MP-21a Safeguards (approved 2026-12-11): unknown allergy, diet or add-on IDs are
+    retained in Profile but block planning until reviewed; unknown focus/cuisine IDs
+    do not block it. Cross-check declared animal products against selected allergens,
+    and check obvious name contradictions using short, conservative word lists. Halal
+    rejects obvious pork and alcoholic ingredients; meat and poultry suggestions must
+    explicitly identify a halal option (not a claim of certification). Ambiguous
+    gelatin and explicitly non-halal items are rejected. Jain/no-beef/no-pork checks
+    remain conservative name checks (MP-Q4). These checks cannot establish actual
+    ingredients, preparation, certification or cross-contact; users must verify them.
+    All per-item values and aggregate nutrient/day totals must remain finite.
+  - MP-10a If the other-app nutrition source is enabled but permission/read fails,
+    show reported local amounts as partial; do not use them as complete consumed
+    energy, protein, weekly averages or three-day balance. An explicitly disabled
+    source is out of scope and does not invalidate complete local records. Missing
+    days remain unknown. MP-30 is guidance only; never infer a surplus from partial
+    data. The calorie floor (MP-31/32) is unchanged and still applies without a target.
+  A rejected call follows SK-03 to SK-05. *(test: one case per rule, including partial
+  source data and conflicting ingredient declarations)*
 - MP-22 Guide: `propose_meal_plan` is the last call of its turn, like `ask_choice`.
   Claude explains the plan in at most three sentences of text and leaves the numbers to the
   card. To change a plan, Claude sends a new complete `propose_meal_plan`; there is no
