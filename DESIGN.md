@@ -140,7 +140,12 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   conversation fills the full row, including the space for its options. Search
   rests as an outlined, accessible activation control; it becomes an editable
   field only on intentional activation (MN-02). Opening the drawer dismisses
-  composer focus and the keyboard; closing ends search editing.
+  composer focus and the keyboard; closing ends search editing. A 40dp leading
+  slot and 12dp label gap align the brand, history, navigation and profile rows.
+  The calendar number is fitted to actual ink bounds within the icon body, with
+  2dp clearance; it is an icon annotation, while the full date text scales normally.
+  The 64dp-minimum footer grows if accessibility text needs space, and its
+  navigation-bar inset stays below the row. The settings glyph is optically end-aligned.
 - **Icon tile**: 40dp square, 12dp corners, primaryTint fill and a 20dp accent glyph.
   Table headers use a 32dp tile and an 18dp glyph.
 - **Table cards**: a compact title and count, tinted uppercase column labels and tabular

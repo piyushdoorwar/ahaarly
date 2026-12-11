@@ -1,6 +1,6 @@
 # 16 Profile and navigation
 
-Status: Approved (Built except PR-09)
+Status: Approved (PR-09 implementation updated; device visual acceptance pending)
 
 A small profile (name and photo) sits at the bottom of the chat menu, next to the way into
 Settings. The chat header keeps only what I use while logging. These requirements govern
@@ -28,7 +28,8 @@ and [14 Chat interaction](14-chat-interaction.md).
   uses one 16dp start and end inset for everything: the menu actions, the chat rows and
   the footer. In the footer, the avatar's left edge lines up with the leading icons of
   the rows above, and the gear's glyph (not only its touch target) ends at the same
-  right edge as the rest of the menu's content. The footer row is 64dp high, with the
+  right edge as the rest of the menu's content. The footer row is at least 64dp high
+  (64dp at the default font size, grows if accessibility text requires it), with the
   avatar, the name and the gear all centred on one horizontal line; the name is one line
   in `labelLarge`, ellipsized, with 12dp between the avatar and the name. The system
   navigation bar inset is added below the row, never inside it, so the row does not sit

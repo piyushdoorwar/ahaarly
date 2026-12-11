@@ -73,7 +73,7 @@ fun HeaderIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) = Hea
 @Composable
 fun HeaderIcon(
     @DrawableRes icon: Int, label: String, modifier: Modifier, tint: Color? = null, enabled: Boolean = true,
-    alignEnd: Boolean = false, onClick: () -> Unit,
+    alignEnd: Boolean = false, endGlyphInset: Dp = 0.dp, onClick: () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     val bandTint = LocalHeaderIconColor.current
@@ -90,7 +90,7 @@ fun HeaderIcon(
     ) {
         Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(23.dp).then(if (alignEnd) Modifier.layout { measurable, constraints ->
                 val glyph = measurable.measure(constraints)
-                val shift = ((48.dp - 23.dp) / 2).roundToPx()
+                val shift = ((48.dp - 23.dp) / 2 + endGlyphInset).roundToPx()
                 layout(glyph.width, glyph.height) { glyph.placeRelative(shift, 0) }
             } else Modifier))
     }

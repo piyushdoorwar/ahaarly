@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved (Built except MN-01 and TS-01..TS-02; OC-01..OC-07
+Status: Approved (Built except TS-01..TS-02; MN-01/02 and OC-01..07
 implementation updated, pending CI and device visual/accessibility acceptance)
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
@@ -73,7 +73,9 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   space between the top of the digits and the top bar, and between the digits and the
   bottom edge, for one and two digits at the default and largest font sizes. The number is
   measured without font padding so the text box does not push it up or down.
-  *(Observed: the number touches the calendar's top bar.)*
+  The calendar number is an icon annotation fitted using measured ink bounds at
+  the fixed icon size; the adjacent full date label follows system font scaling.
+  *(Device acceptance: verify days 1, 9, 10 and 31 at default and largest font size.)*
 - MN-02 **Search in the chat menu.** **Search chats** is a single text field in the
   menu, with a search icon and a clear action when it contains text. Opening or
   reopening the drawer never focuses the editable search field or opens the soft

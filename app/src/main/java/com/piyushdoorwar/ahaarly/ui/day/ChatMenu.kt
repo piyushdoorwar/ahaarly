@@ -7,16 +7,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
 import androidx.compose.foundation.combinedClickable
@@ -106,7 +102,7 @@ internal fun ChatMenu(
     val action by vm.action.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     // A new drawer session always starts with a non-editable search activation control.
-    var searchActive by remember(drawerOpen) { mutableStateOf(false) }
+    var searchSession by remember(drawerOpen) { mutableStateOf(DrawerSearchSession(drawerOpen)) }
     var renaming by remember { mutableStateOf<Conversation?>(null) }
     val colors = LocalAhaarlyColors.current
     val search = query.trim()
@@ -131,19 +127,21 @@ internal fun ChatMenu(
         LazyColumn(Modifier.weight(1f)) {
             item {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AppMark(36.dp, filled = true)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.CenterStart) {
+                        AppMark(36.dp, filled = true)
+                    }
                     Text("Ahaarly", Modifier.semantics { heading() },
                         style = MaterialTheme.typography.titleMedium, color = colors.ink)
                 }
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     MenuButton("Dashboard", AppIcons.dashboard, !action.busy) { close(); openDashboard() }
-                    if (drawerOpen && searchActive) ChatSearchField(query, onQueryChange = { query = it })
-                    else ChatSearchActivation(query, onActivate = { if (drawerOpen) searchActive = true },
+                    if (searchSession.editing) ChatSearchField(query, onQueryChange = { query = it })
+                    else ChatSearchActivation(query, onActivate = { searchSession = searchSession.activate() },
                         onClear = { query = "" })
                     MenuButton("New chat", AppIcons.newChat, !action.busy, outlined = true) { vm.newChat(); close() }
                 }
-                Text("Chats", Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp), color = colors.muted,
+                Text("Chats", Modifier.padding(top = 16.dp, bottom = 4.dp), color = colors.muted,
                     style = MaterialTheme.typography.labelMedium)
             }
             items(shownChats, key = { it.first.id }) { (chat, date) ->
@@ -193,21 +191,12 @@ internal fun ChatMenu(
                             .combinedClickable(interactionSource = pointer, enabled = !action.busy, role = Role.Button, onLongClickLabel = "Chat options",
                                 onLongClick = { options = true }, onClick = { vm.openChat(chat.id); close() })
                             .semantics { this.selected = current }
-                            .heightIn(min = 48.dp).padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
+                            .heightIn(min = 48.dp).padding(top = 6.dp, bottom = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(if (day == null) AppIcons.chat else AppIcons.calendar),
-                                null, Modifier.size(if (day == null) 22.dp else 32.dp), tint = iconColor)
-                            if (day != null) {
-                                // The drawable body spans y=400..800 in its 960-unit viewport.
-                                val density = LocalDensity.current
-                                Text(day.dayOfMonth.toString(), Modifier.offset(y = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = with(density) { 9.dp.toSp() }, lineHeight = with(density) { 9.dp.toSp() },
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ), color = iconColor, maxLines = 1)
-                            }
+                        Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.CenterStart) {
+                            if (day == null) Icon(painterResource(AppIcons.chat), null, Modifier.size(24.dp), tint = iconColor)
+                            else CalendarDayIcon(day.dayOfMonth, iconColor)
                         }
                         Column(Modifier.weight(1f)) {
                             Text(chat.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -246,7 +235,7 @@ internal fun ChatMenu(
             }
         }
         HorizontalDivider(color = colors.border)
-        Row(Modifier.fillMaxWidth().height(64.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open Profile") {
                 close()
@@ -254,10 +243,10 @@ internal fun ChatMenu(
             }, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 ProfileAvatar(profileName, profilePhoto, 40.dp)
-                Text(profileName.ifBlank { "Add your name" }, style = MaterialTheme.typography.labelLarge,
+                Text(profileName.ifBlank { "Add your name" }, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            HeaderIcon(AppIcons.settings, "Settings", Modifier, alignEnd = true) { close(); openSettings() }
+            HeaderIcon(AppIcons.settings, "Settings", Modifier, alignEnd = true, endGlyphInset = 2.dp) { close(); openSettings() }
         }
     }
     renaming?.let { chat ->
@@ -299,9 +288,11 @@ private fun ChatSearchActivation(query: String, onActivate: () -> Unit, onClear:
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).heightIn(min = 56.dp).clickable(
             interactionSource = interaction, role = Role.Button, onClickLabel = "Edit search", onClick = onActivate,
-        ).semantics { contentDescription = "Search chats" }.padding(start = 12.dp, end = 8.dp),
+        ).semantics { contentDescription = "Search chats" }.padding(end = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(AppIcons.search), null, Modifier.size(20.dp), tint = colors.muted)
+            Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.CenterStart) {
+                Icon(painterResource(AppIcons.search), null, Modifier.size(24.dp), tint = colors.muted)
+            }
             Text(query.ifBlank { "Search chats" }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (query.isBlank()) colors.muted else colors.ink, style = MaterialTheme.typography.bodyLarge)
         }
@@ -363,9 +354,11 @@ private fun MenuButton(label: String, icon: Int, enabled: Boolean, outlined: Boo
             else -> Modifier
         })
         .clickable(interactionSource = interactions, enabled = enabled, role = Role.Button, onClick = onClick)
-        .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), null, Modifier.size(24.dp), tint = tint)
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = tint)
+        .padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.CenterStart) {
+            Icon(painterResource(icon), null, Modifier.size(24.dp), tint = tint)
+        }
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = tint)
     }
 }
