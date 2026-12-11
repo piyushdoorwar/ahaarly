@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (ND-01 and DH-17..19 implemented; latest regression CI and device visual acceptance pending)
+Status: Approved (ND-01 and DH-17..19 implemented; MP-38 Today's plan panel approved 2026-12-11; latest regression CI and device visual acceptance pending)
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -238,3 +238,8 @@ of premature Connect prompts, disconnected-step placeholders and preservation of
 local totals. Inspect Today and Last 7 days on a device for header alignment,
 content-driven card height, empty meter, and absence of redundant notes. The
 plain-water subtotal stays on View drinks.
+
+
+## Today's plan (MP-38)
+
+On Today only, show a read-only panel for the active meal plan, its meal titles, planned calories and derived Logged marks. Display planned day total against the current calorie target, with logged-at-planning plus planned total labelled for rest-of-day plans. Open in chat navigates to the stored plan message. Hide the panel when no active plan exists.

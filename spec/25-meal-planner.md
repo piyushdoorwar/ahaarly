@@ -1,6 +1,6 @@
 # 25 Meal planner
 
-Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. MP-23..27, MP-35..36, MP-45 and MP-50 approved for chat activation on 2026-12-11; dashboard, nudge and telemetry remain Draft. Open planning questions are in
+Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. MP-23..27, MP-35..36, MP-45 and MP-50 approved for chat activation on 2026-12-11; MP-12, MP-38, MP-40..42 approved 2026-12-11 for dashboard and daily suggestions; MP-51 telemetry is optional and deferred. Open planning questions are in
 [open-questions.md](open-questions.md) (MP-Q1 to MP-Q4).
 
 Ahaarly already knows what I ate, my targets and my goal. The meal planner uses that to
@@ -164,6 +164,8 @@ Approved chat implementation: only today's active plan exposes Log this. Sending
   card. The panel is read-only. With no plan for today it is hidden.
 
 ## Nudge
+
+Approved slice: show only in the current default daily chat once the plan projection and settings are loaded, before or after the first confirmed food log (including available other-app nutrition). A chip tap sends a normal user turn without replacing the composer draft. Mark a planning request by a typed message-linked action; manual planning lookup also suppresses the nudge for that food day, even for a tomorrow plan. Dismissal is device-local for the food day; the persistent suggestion toggle is backed up with Settings, defaults on for older backups, and does not change any AI or Health Connect permissions. The preloaded digest is computed only on explicit send/retry and supplied to the active API request, not persisted as a text block in replay. No extra AI call on display or dismiss. Dashboard navigation opens the plan's original conversation at its message (which may be a manually named chat). Optional aggregate telemetry is deferred; no plan or dietary content is emitted.
 
 - MP-40 Today's day chat shows a suggestion chip above the composer when today has no
   active plan and the nudge has not been dismissed today: **Plan today's meals** before

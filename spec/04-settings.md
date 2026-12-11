@@ -99,6 +99,10 @@ without it; only the features that call Claude ask for a key.
   users who skipped ST-16. AI setup and the Settings row show "Not set up" until a key is
   saved.
 
+## Meal planning
+
+- MP-42 Settings includes **Meal plan suggestion**, on by default. Turning it off hides the daily chat suggestion only; existing plans and manual planning remain available. The toggle is included in backups (spec 25).
+
 ## Model and effort
 
 - ST-06 There is no model or effort choice in the app. Ahaarly picks the model and effort
