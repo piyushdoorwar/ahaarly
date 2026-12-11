@@ -45,16 +45,11 @@ internal fun ChatActionCard(
     row: ChatActionRow, vm: DayViewModel, latest: Boolean, busy: Boolean,
     onOpenFoodEditor: (String, String?) -> Unit,
     cardFood: com.piyushdoorwar.ahaarly.core.model.FoodReference? = null,
-    followUpsEnabled: Boolean = !busy,
-    onLogPortion: (String) -> Unit = {},
-    onEditFood: (com.piyushdoorwar.ahaarly.core.model.FoodReference) -> Unit = {},
-    onChangeEntry: (com.piyushdoorwar.ahaarly.core.chat.EntryTarget) -> Unit = {},
-    onRepeatEntry: (String) -> Unit = {},
     onOpenScreen: (ActionDetails) -> Unit = {},
 ) {
     val details = remember(row.payload) { Json.decodeFromString<ActionDetails>(row.payload) }
     if (row.type == "show_food") {
-        SavedFoodInfoCard(details.savedFood, cardFood, followUpsEnabled, onLogPortion, onEditFood)
+        SavedFoodInfoCard(details.savedFood, cardFood)
         return
     }
     val colors = LocalAhaarlyColors.current
@@ -133,7 +128,6 @@ internal fun ChatActionCard(
         if (row.type == "show_log" && details.targets.isNotEmpty()) {
             details.targets.forEach { target ->
                 OutcomeItem(target.label)
-                ReceiptFollowUps(followUpsEnabled, { onChangeEntry(target) }, { onRepeatEntry(target.id) })
             }
             details.logTotal?.let { Text(it, color = colors.body) }
         } else details.text?.let { Text(it, color = colors.body) }

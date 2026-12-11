@@ -126,7 +126,6 @@ import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent
-import com.piyushdoorwar.ahaarly.ui.components.SaveConfirmationRow
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateBanner
@@ -504,23 +503,33 @@ fun DayScreen(
                         }
                         val summary = (saved + edits).takeIf { message.text == null && it.isNotEmpty() }
                             ?.joinToString("\n") { it.summary() } ?: savedCardSummary
+                        val currentRows = (saved + edits.mapNotNull { row ->
+                            row.editOriginal()?.id?.let(receiptFoods::get)?.takeIf(FoodEntry::isLogged)
+                        }).distinctBy(FoodEntry::id)
+                        val packagedOutcomes = packagedReceiptRows(currentRows, messageActions)
                         val renderedReceipts: @Composable () -> Unit = {
-                            TurnOutcomes(outcomes, receiptFoods, receipts.size, action.busy, vm::retryTurnSync,
+                            TurnOutcomes(outcomes, receiptFoods, receipts.size + packagedOutcomes.size, action.busy, vm::retryTurnSync,
                                 requestNutritionPermission, saveFeedback = saveFeedback?.takeIf { it.first == message.id }?.second) { receiptIndex ->
+                                if (receiptIndex >= receipts.size) {
+                                    val product = packagedOutcomes[receiptIndex - receipts.size]
+                                    val row = product.entry
+                                    val ref = savedFoods.firstOrNull { it.id == row.my_food_id }
+                                    key("packaged:${row.id}") {
+                                        PackagedOutcomeRow(product, followUpsEnabled, ref != null,
+                                            saveFeedback = foodSaveFeedback?.takeIf { it.first == row.id }?.second,
+                                            onView = { ref?.let { editingCardFood = it } },
+                                            onUndo = { vm.undoPackagedSave(row.id) },
+                                            onUpdate = { ref?.let { packagedComparison = it to product.capture.food } },
+                                            onSave = { packagedDetails = row.id to product.capture.food })
+                                    }
+                                } else {
                                 val row = receipts[receiptIndex]
                                 key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry,
                                      cardFood = receiptDetails[row]?.takeIf { row.type == "show_food" }
                                          ?.targets?.singleOrNull()?.let { target ->
                                              savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
                                          },
-                                     followUpsEnabled = followUpsEnabled,
-                                     onChangeEntry = { target -> changeFromCard(listOf(target.id), target.item ?: target.label) },
-                                     onRepeatEntry = { id -> vm.logAgain(listOf(id)) },
-                                     onLogPortion = { text ->
-                                         vm.type(text + if (draft.text.isBlank()) "" else "\n" + draft.text)
-                                         composerFocus.requestFocus(); keyboard?.show()
-                                     },
-                                     onEditFood = { editingCardFood = it }) { details ->
+                                     ) { details ->
                                         // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
                                         when (details.screen) {
                                             "dashboard", "drinks" -> openDashboard()
@@ -532,49 +541,32 @@ fun DayScreen(
                                         }
                                     }
                                 }
+                                }
                             }
                         }
                         val receiptContent: @Composable () -> Unit = {
                             if (summary == null && savedDrinks.isEmpty() && (receipts.isEmpty() || reportAction == null)) renderedReceipts()
                             else MessageWithActions(message.created_at, summary, showTime = false, onReport = reportAction) { renderedReceipts() }
-                            val currentRows = (saved + edits.mapNotNull { row ->
-                                row.editOriginal()?.id?.let(receiptFoods::get)?.takeIf(FoodEntry::isLogged)
-                            }).distinctBy(FoodEntry::id)
-                            currentRows.forEach { row ->
-                                val marker = messageActions.firstOrNull { it.id == packagedSaveId(row.id) }
-                                val capture = marker?.packagedSave()
-                                val ref = savedFoods.firstOrNull { it.id == row.my_food_id }
-                                if (marker != null && capture != null) {
-                                    when (marker.state) {
-                                        "created", "matched" -> {
-                                            if (marker.state == "created") SaveConfirmationRow("Saved to My Foods",
-                                                foodSaveFeedback?.takeIf { it.first == row.id }?.second)
-                                            else Text("Already in My Foods", color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                                            if (ref != null) TextButton(enabled = followUpsEnabled, onClick = { editingCardFood = ref }) { Text("View") }
-                                            if (marker.state == "created") TextButton(enabled = followUpsEnabled,
-                                                onClick = { vm.undoPackagedSave(row.id) }) { Text("Undo") }
+                            // FU-02: actions that operate on a shown log or saved food are outside the receipt.
+                            receipts.forEach { row ->
+                                val details = receiptDetails[row]
+                                when (row.type) {
+                                    "show_food" -> {
+                                        val ref = details?.targets?.singleOrNull()?.let { target ->
+                                            savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
                                         }
-                                        "different" -> if (ref != null) TextButton(enabled = followUpsEnabled, onClick = {
-                                            packagedComparison = ref to capture.food
-                                        }) { Text("Update saved food") }
-                                        "ready" -> if (row.my_food_id == null) {
-                                            val gaps = capture.missing.joinToString(", ") { it.replace("per_100.", "").replace('_', ' ') }
-                                            Text(if (gaps.isBlank()) "Product details ready to save" else "To save it, add: $gaps",
-                                                color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                                            TextButton(enabled = followUpsEnabled, onClick = {
-                                                packagedDetails = row.id to capture.food
-                                            }) { Text("Save to My Foods") }
-                                        }
-                                        "ambiguous" -> Text("Several saved foods match; review them in My Foods",
-                                            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                                        SavedFoodInfoFollowUps(ref, followUpsEnabled, onLogPortion = { text ->
+                                            vm.type(text + if (draft.text.isBlank()) "" else "\n" + draft.text)
+                                            composerFocus.requestFocus(); keyboard?.show()
+                                        }, onEdit = { editingCardFood = it })
                                     }
-                                    val shareStatus = when (messageActions.firstOrNull { it.id == packagedShareId(row.id) }?.state) {
-                                        "shared" -> "Shared with Ahaarly"
-                                        "queued", "ready" -> "Catalog sharing queued"
-                                        "already_listed" -> "Already in the Ahaarly catalog"
-                                        else -> null
+                                    "show_log" -> details?.targets?.forEach { target ->
+                                        if (details.targets.size > 1) Text(target.item ?: target.label, color = colors.muted,
+                                            style = MaterialTheme.typography.labelMedium)
+                                        ReceiptFollowUps(followUpsEnabled,
+                                            { changeFromCard(listOf(target.id), target.item ?: target.label) },
+                                            { vm.logAgain(listOf(target.id)) })
                                     }
-                                    shareStatus?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                                 }
                             }
                             val standaloneDrinks = savedDrinks.filter { it.foodEntryId == null }
@@ -590,7 +582,7 @@ fun DayScreen(
                             }
                         }
                         val presentation = ReceiptPresentation(proposal, proposedDrinks,
-                            saved.isNotEmpty() || edits.isNotEmpty() || savedDrinks.isNotEmpty(), receipts.isNotEmpty())
+                            saved.isNotEmpty() || edits.isNotEmpty() || savedDrinks.isNotEmpty(), receipts.isNotEmpty() || packagedOutcomes.isNotEmpty())
                         if (presentation.hasContent) {
                             ReceiptTransition(presentation) { presentation, active ->
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

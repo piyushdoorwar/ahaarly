@@ -5,6 +5,13 @@ import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import com.piyushdoorwar.ahaarly.core.barcode.PackagedSave
+import com.piyushdoorwar.ahaarly.data.db.packagedSaveAction
+import com.piyushdoorwar.ahaarly.data.db.packagedShareId
+import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE
+import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
+import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import org.junit.Test
 
 class TurnOutcomesTest {
@@ -27,5 +34,26 @@ class TurnOutcomesTest {
         assertEquals(fluid, foodRow.items.first().fluid)
         assertNull(foodRow.items.last().fluid)
         assertEquals(listOf(water), outcomes.drinks)
+        val capture = PackagedSave(chaach.asMyFood(), listOf("brand"))
+        val marker = packagedSaveAction(chaach.id, "turn", capture)
+        val share = ChatActionRow(packagedShareId(chaach.id), "turn", PACKAGED_SHARE, "{}", "queued")
+        val packaged = packagedReceiptRows(listOf(chaach, chaach), listOf(marker.copy(state = "created"), share))
+        assertEquals(1, packaged.size)
+        assertEquals("Saved to My Foods", packaged.single().title)
+        assertEquals("Catalog sharing queued", packaged.single().shareStatus)
+        assertEquals("Save to My Foods?", packagedReceiptRows(listOf(chaach), listOf(marker)).single().title)
+        assertEquals("Already in My Foods", packagedReceiptRows(listOf(chaach), listOf(marker.copy(state = "matched"))).single().title)
+        assertTrue(packagedReceiptRows(listOf(chaach), listOf(marker.copy(state = "undone"))).isEmpty())
+        assertTrue(packagedReceiptRows(listOf(chaach), listOf(marker.copy(state = "skipped"))).isEmpty())
+        assertEquals("Shared with Ahaarly", packagedReceiptRows(listOf(chaach),
+            listOf(marker.copy(state = "undone"), share.copy(state = "shared"))).single().title)
+        assertTrue(packagedReceiptRows(listOf(chaach.copy(my_food_id = "saved")), listOf(marker)).isEmpty())
+    }
+
+    @Test fun `PK-18 catalog status never presents consent or failed attempts as shared`() {
+        assertNull(catalogReceiptStatus("consent"))
+        assertNull(catalogReceiptStatus("not_shared"))
+        assertEquals("Shared with Ahaarly", catalogReceiptStatus("shared"))
+        assertEquals("Already in the Ahaarly catalog", catalogReceiptStatus("already_listed"))
     }
 }
