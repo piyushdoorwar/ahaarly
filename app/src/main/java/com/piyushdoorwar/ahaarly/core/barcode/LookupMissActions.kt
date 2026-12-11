@@ -19,9 +19,9 @@ internal fun missActions(
     if (!hasCode || seeding) return emptyList()
     val noAnswer = missing || unavailable
     return buildList {
-        if (!recheck && (noAnswer || updateBlocked)) {
+        if (noAnswer || updateBlocked && !recheck) {
             add(MissAction.PHOTOGRAPH_LABEL)
-            if (!updateBlocked && noAnswer) add(MissAction.SEARCH_WEB)
+            if (!recheck && !updateBlocked && noAnswer) add(MissAction.SEARCH_WEB)
         }
         if (noAnswer || updateBlocked && !recheck) add(MissAction.ENTER_MANUALLY)
     }

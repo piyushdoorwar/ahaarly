@@ -24,7 +24,8 @@ class LookupMissActionsTest {
     @Test fun `SC-04 update-blocked, seeding and recheck lookups never offer web search`() {
         assertEquals(listOf(PHOTOGRAPH_LABEL, ENTER_MANUALLY), offered(updateBlocked = true))
         assertEquals(emptyList<MissAction>(), offered(missing = true, seeding = true))
-        assertEquals(listOf(ENTER_MANUALLY), offered(missing = true, recheck = true))
+        assertEquals(listOf(PHOTOGRAPH_LABEL, ENTER_MANUALLY), offered(missing = true, recheck = true))
+        assertEquals(listOf(PHOTOGRAPH_LABEL, ENTER_MANUALLY), offered(unavailable = true, recheck = true))
         assertEquals(emptyList<MissAction>(), offered(updateBlocked = true, recheck = true))
     }
 }

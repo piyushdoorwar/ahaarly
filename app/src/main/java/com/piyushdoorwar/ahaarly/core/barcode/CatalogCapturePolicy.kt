@@ -1,0 +1,69 @@
+package com.piyushdoorwar.ahaarly.core.barcode
+
+import com.piyushdoorwar.ahaarly.core.model.FoodReference
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
+import com.piyushdoorwar.ahaarly.core.model.folded
+import kotlin.math.abs
+
+/** PK-16: rechecks keep the original linked food; seeding never has a local save target. */
+internal object CatalogCapturePolicy {
+    fun initialFood(saved: FoodReference?, seed: MyFood?, labelPhoto: Boolean, seeding: Boolean): MyFood {
+        require(!seeding || saved == null) { "Seeding cannot update a saved food" }
+        val code = seed?.barcode?.let(::canonicalBarcode)
+        if (seeding) require(code != null) { "Seeding requires a valid scanned barcode" }
+        if (labelPhoto && saved != null && code != null && saved.food.barcode == code) return saved.food
+        return seed ?: saved?.food ?: MyFood()
+    }
+
+    // LR-10: until rule accuracy has been calibrated, seed drafts must use the Claude label path.
+    fun localRulesOnlyAllowed(seeding: Boolean): Boolean = !seeding
+
+    /** PK-02/16: a recheck of a saved pack can fill gaps but cannot overwrite known values. */
+    fun preserveSaved(old: MyFood, candidate: MyFood): MyFood {
+        fun keep(previous: String?, next: String?, field: String): String? {
+            if (previous.isNullOrBlank()) return next
+            require(next.isNullOrBlank() || folded(previous) == folded(next) ||
+                field == "pack_size" && parsePackMeasure(previous)?.let { it == parsePackMeasure(next) } == true) {
+                "$field: differs from the saved product; review the saved values"
+            }
+            return previous
+        }
+        require(old.barcode == null || candidate.barcode == null || old.barcode == candidate.barcode) {
+            "Barcode differs from the saved product"
+        }
+        val values = candidate.nutrients.toMutableMap()
+        if (old.nutrients.isNotEmpty()) {
+            val basis = CaptureQuestions.basis(old)
+            val portion = if (basis != null) 100.0 else requireNotNull(old.portion) { "Saved reference portion is missing" }
+            val unit = basis ?: requireNotNull(old.unit) { "Saved reference unit is missing" }
+            val ratio = requireNotNull(candidate.portionRatio(portion, unit, allowNamedServing = false)) {
+                "Reference portion differs from the saved product"
+            }
+            val known = if (basis != null) requireNotNull(old.scale(100.0, basis)) else old.nutrients
+            known.forEach { (key, amount) ->
+                val proposed = values[key]
+                require(proposed == null || abs(proposed * ratio - amount) <= 1e-6) {
+                    "$key: differs from the saved product; review the saved values"
+                }
+                values[key] = amount / ratio
+            }
+        }
+        return candidate.copy(name = keep(old.name, candidate.name, "name"),
+            brand = keep(old.brand, candidate.brand, "brand"),
+            size = keep(old.size, candidate.size, "pack_size"),
+            barcode = old.barcode ?: candidate.barcode,
+            aliases = (old.aliases + candidate.aliases).distinct(), nutrients = values,
+            source = if (old.nutrients.isEmpty()) candidate.source else old.source,
+            sourceUrl = if (old.nutrients.isEmpty()) candidate.sourceUrl else old.sourceUrl)
+    }
+
+    /** Recheck is a local review. Only a new capture with independently read label nutrition may seed. */
+    fun seedReady(food: MyFood, expected: String?, reader: String?, userFacts: Set<String>): Boolean =
+        expected != null && canonicalBarcode(expected) == expected && food.barcode == expected &&
+            CaptureQuestions.complete(food) && food.source == MyFoodSource.LABEL_PHOTO &&
+            reader in setOf("claude_text", "claude_image") && !CaptureQuestions.hasManualNutrition(userFacts)
+
+    fun confirmedMiss(status: Int, errorCode: String?): Boolean =
+        status == 404 && errorCode == "product_not_found"
+}

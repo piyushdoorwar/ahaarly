@@ -223,7 +223,9 @@ fun MyFoodsScreen(
         onCamera = {},
         onLabelCapture = { code, confirmedMiss ->
             barcodeOpen = false
-            openChat(recheck ?: selected?.takeIf { edit }, MyFood(barcode = code), true, confirmedMiss)
+            val target = recheck ?: selected?.takeIf { edit }
+            openChat(target, MyFood(barcode = code), true, confirmedMiss)
+            edit = false
             recheck = null
         },
         onUnauthorized = onUnauthorized,
@@ -303,7 +305,8 @@ fun FoodEditorChatScreen(
     val saved = foods.firstOrNull { it.id == session.foodId }?.food
     val colors = LocalAhaarlyColors.current
     var review by remember(session.id) { mutableStateOf(false) }
-    val captureComplete = session.captureMode && session.hasProposal && CaptureQuestions.complete(session.food)
+    val captureComplete = session.captureMode && session.hasProposal && CaptureQuestions.complete(session.food) &&
+        (!session.recheckCapture || session.turns.isNotEmpty())
     LaunchedEffect(session.id, captureComplete) {
         if (captureComplete && !session.action.busy) review = true
     }
@@ -419,6 +422,7 @@ fun FoodEditorChatScreen(
                 CaptureGapCard(session, enabled = !session.action.busy && !saving, onAnswer = { key, value ->
                     vm.answerCaptureGap(key, value)
                 }, onPhoto = vm::requestCapturePhoto)
+ 
             }
             if (session.hasProposal) item {
                 val turn = activeDraftTurn
@@ -441,6 +445,11 @@ fun FoodEditorChatScreen(
                         }
                         if (session.captureMode) CaptureGapCard(session, enabled = !session.action.busy && !saving && !review,
                             onAnswer = { key, value -> vm.answerCaptureGap(key, value) }, onPhoto = vm::requestCapturePhoto)
+                        if (session.recheckCapture && CaptureQuestions.complete(session.food) &&
+                            session.catalogLabelPhoto == null && session.turns.isEmpty()) {
+                            Text("Your saved product is intact. Photograph the label to check it, or return to My Foods.", color = colors.muted)
+                            TextButton(enabled = !session.action.busy && !saving, onClick = vm::retakeLabelPhoto) { Text("Photograph the label") }
+                        }
                         val issues = session.food.issues()
                         if (issues.isNotEmpty() && !session.captureMode) Text("Check: ${issues.joinToString(", ")}", color = colors.warning)
                         PrimaryButton({ review = true }, Modifier.fillMaxWidth(), enabled = !session.action.busy && !saving) {
