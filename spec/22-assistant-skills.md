@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Approved (Built except the `label` block on `propose_food_entries` items, spec 31 PK-06)
+Status: Built
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the

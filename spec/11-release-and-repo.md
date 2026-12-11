@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved (Built except RL-14 Play app signing, PL-Q9, and the RL-16 wording for spec 31 PK-20)
+Status: Approved (Built except RL-14 Play app signing, PL-Q9, and the RL-16 wording for spec 31 automatic sharing, PK-17 to PK-20)
 
 ## Identity
 

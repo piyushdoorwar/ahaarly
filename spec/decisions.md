@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-11 Incremental, continuous Drive sync (spec 32)
+
+- **Replace the daily full-file Drive backup with per-device change segments, daily
+  snapshots, and photos stored once by hash.** Why: every change re-uploaded the whole
+  library (one new chat on 12 MB sent 13 MB), photos as base64 made up most of it, and a
+  once-a-day Wi-Fi job could lose a day of logging. Segments are a few KB, so they can go
+  up within a minute on any network. Each device writes only its own files, so a second
+  phone or the future `/app` website can read and merge without Drive write conflicts.
+  Snapshots keep the 5 daily restore points users have today, so an accidental delete,
+  which sync would otherwise carry forward, can still be undone.
+- Alternatives: keep full files and only upload more often (still sends the whole library
+  each time); one shared database file in Drive (two writers overwrite each other);
+  storing data on the Ahaarly server (spec 19 keeps chats and photos off PostgreSQL);
+  Drive's own revision history (one file per library still re-uploads everything).
+- Cost: a change log table with SQL triggers, a string id for `usage_log`, and a second
+  format beside the manual export file. Phase 2 (merge, other devices, website) stays
+  Draft until DS-Q1 is tested.
+
 ## 2026-12-11 Motion and feedback rules from a UI tips review (LK-14 to LK-19, WS-07)
 
 - **Take seven of ten common UI tips into the app spec, and three into the admin.** Pulse

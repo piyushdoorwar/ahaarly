@@ -16,6 +16,10 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | RP-Q1 | Should Claude's replies have thumbs up and down (with an optional note) for answer quality, beside Report (RP-01)? Any rating that leaves the phone carries the reply text, which is my food data. | Not in v1. If added: local only, counted per skill and prompt version (CL-18) in telemetry with no text; text is sent only when I tap a separate Send with a preview, as RP-02 | 14 RP-01..RP-06, 21, 22 SK-32 |
 | LK-Q1 | Should the band also be on the detail pages (Profile, Usage, AI setup), or only on the top-level pages? | Top-level pages only (LK-04) | 30 LK-04 |
 | LK-Q2 | Should the finished-steps line (LK-10) show for every turn with a lookup, or only when there are two or more steps? | Every turn with at least one step | 30 LK-10 |
+| DS-Q1 | Can the website's Web OAuth client read the files the Android client wrote to `appDataFolder`? Google's docs say only "the application that created" them can, without saying whether that means one Cloud project or one client id. | Test with both clients of project `362336860135` before phase 2 is approved. If not shared, the website cannot use Drive sync as designed. | 32 DS-30 |
+| DS-Q2 | Should photos wait for Wi-Fi while rows go up on any network? | No; one photo is a few hundred KB and is sent once. Revisit if users ask. | 32 DS-07, DS-09 |
+| DS-Q3 | Phase 2: with two Android phones, should both write web or other-device entries to their own Health Connect? | Yes; each phone's Health Connect is separate and client record ids prevent duplicates within it | 32 DS-33 |
+| DS-Q4 | Phase 2: should chatting on the website send each turn to Drive right away so the phone sees it within seconds, or on the same 30-second debounce? | Same debounce as the app (DS-07) | 32 DS-07, DS-32 |
 
 ## Pending: token cost per chat message (raised 2026-12-09)
 

@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Approved (Built except the spec 31 changes: PK-08..PK-10 replace MF-11 and MF-12 for label-read packaged items, and PK-12..PK-15 change the barcode label session)
+Status: Approved (Built except the spec 31 PK-14 and PK-15 changes to the label session)
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.

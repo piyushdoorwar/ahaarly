@@ -1,6 +1,8 @@
 # 31 Packaged food capture
 
-Status: Approved 2026-12-10. Not built. PK-Q1..PK-Q5 answered 2026-12-10 with the
+Status: Approved 2026-12-10. Built PK-01 to PK-13 (food chat capture, save on confirm, gaps
+in the editor, scan-first My Foods capture). Not built: PK-14 to PK-19, and the PK-20
+privacy wording for automatic sharing. PK-Q1..PK-Q5 answered 2026-12-10 with the
 proposed defaults ([open questions](open-questions.md)).
 
 Observed 2026-12-10: in the food chat I send photos of a pack (the nutrition table, the
