@@ -150,6 +150,18 @@ class ConversationMigrationTest(unittest.TestCase):
             self.assertEqual(database.execute("PRAGMA table_info('message')").fetchall(),
                              expected.execute("PRAGMA table_info('message')").fetchall())
 
+    def test_DS_15_restore_watermark_preserves_later_changes(self):
+        with sqlite3.connect(":memory:") as database:
+            create(database, 9)
+            database.executescript((ROOT / "app/src/main/assets/sync_triggers.sql").read_text())
+            database.execute("INSERT INTO conversation VALUES ('restored',NULL,100,100,'Fixture',0)")
+            watermark = database.execute("SELECT last_change FROM sync_clock WHERE id=1").fetchone()[0]
+            database.execute("UPDATE conversation SET title='New edit' WHERE id='restored'")
+            database.execute("INSERT INTO conversation VALUES ('later',NULL,100,100,'Fixture',0)")
+            database.execute("DELETE FROM sync_outbox WHERE changed_at <= ?", (watermark,))
+            pending = database.execute("SELECT row_id FROM sync_outbox ORDER BY row_id").fetchall()
+            self.assertEqual(pending, [("later",), ("restored",)])
+
     def test_schema_3_preserves_data_and_starts_without_a_pending_restore(self):
         with sqlite3.connect(":memory:") as database, sqlite3.connect(":memory:") as expected:
             create(database, 2)

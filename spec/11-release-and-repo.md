@@ -71,8 +71,12 @@ Status: Approved (Built except RL-14 Play app signing, PL-Q9)
      `gh secret list`, compared with the names parsed from the workflow, so the list
      cannot drift);
   3. the pricing review date (UL-06) is today, after the pricing page was checked;
-  4. unit tests for both flavors, lint, `public_guard.py --history`, the SQLite upgrade test
-     and the release generator tests pass;
+  4. unit tests for both flavors, lint, `public_guard.py --history`, the SQLite upgrade and
+     sync-schema tests, release generator tests and DS-24 acceptance evidence check pass.
+     `scripts/check_drive_acceptance.py` verifies the recorded device acceptance against
+     a fingerprint of the tested sync implementation; the tagged release prepare job
+     independently applies the same guard before any deployment. Missing or stale
+     evidence blocks promotion;
   5. the CL-05f live Claude check passes on this exact commit.
   It prints what it checked, never secret values. *(test: secret names parsed from the
   workflow)*

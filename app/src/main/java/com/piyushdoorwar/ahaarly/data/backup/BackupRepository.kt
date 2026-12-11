@@ -58,6 +58,7 @@ private data class RestorePreferences(
     val previousPhoto: String?,
     val previousChatPhotos: List<String>,
     val syncThrough: Long? = null,
+    val restoreWatermark: Long? = null,
 )
 
 internal class BackupRepository(
@@ -163,8 +164,6 @@ internal class BackupRepository(
                     val previousProfilePhoto = settings.values.first().profilePhoto
                     database.withTransaction {
                         val previousChatPhotos = backup.messages().flatMap { it.imagePaths() }.distinct().filter(::isChatImagePath)
-                        val restore = RestorePreferences(data.settings, data.profile, profilePhoto,
-                            previousProfilePhoto, previousChatPhotos, preview.syncThrough)
                         backup.clearActions()
                         backup.clearMessages()
                         backup.clearConversations()
@@ -179,6 +178,11 @@ internal class BackupRepository(
                         backup.insertFoods(data.foods)
                         backup.insertActions(data.actions)
                         backup.insertUsage(data.usage)
+                        // Capture the restore watermark in the same transaction as the row replacement.
+                        // Recovery must not acknowledge a later user edit.
+                        val restore = RestorePreferences(data.settings, data.profile, profilePhoto,
+                            previousProfilePhoto, previousChatPhotos, preview.syncThrough,
+                            database.syncOutbox().lastChangeTime())
                         backup.insertRestore(PendingBackupRestore(data = Json.encodeToString(restore)))
                     }
                 } catch (e: Exception) {
@@ -204,11 +208,16 @@ internal class BackupRepository(
         database.withTransaction {
             value.syncThrough?.let { through ->
                 val outbox = database.syncOutbox()
+                // Clear only the changes produced by the restore transaction; preserve subsequent writes.
+                value.restoreWatermark?.let { outbox.acknowledgeThrough(it) }
                 backedUpSettings(settings.values.first()).forEach { row ->
                     if (outbox.insertSetting(row) == -1L) outbox.updateSetting(row.id, row.data)
+                    // Settings restoration is explicit and transactional; acknowledge only this exact record.
+                    outbox.pending().firstOrNull { it.table_name == "settings" && it.row_id == row.id }?.let {
+                        outbox.acknowledge(it.table_name, it.row_id, it.changed_at)
+                    }
                 }
                 outbox.observeAppliedTime(through)
-                outbox.acknowledgeThrough(outbox.lastChangeTime())
             }
             backup.finishRestore()
         }

@@ -150,6 +150,16 @@ local storage, offline included. Drive holds the user's data; PostgreSQL never d
   Automated tests cover row reconstruction, delete replay, publication order, failed
   upload retry, retention boundaries, backup status and scheduling decisions. They do
   not replace the live OAuth, Drive transport, Android WorkManager or Health Connect checks.
+  `DriveIntegrationTest` exercises the production object-store adapter, restore reader
+  and maintenance code against an in-memory Drive; `IncrementalUploaderTest` checks
+  the account guard before outbox acknowledgement. Real-device evidence is recorded
+  in `spec/drive-sync-acceptance.json` (initially all pending). Run
+  `python3 scripts/check_drive_acceptance.py --fingerprint` on the clean tested
+  checkout, record that fingerprint, test date, device model and Android version
+  (no account names, IDs, tokens or backup contents), and mark each check passed
+  only after observing its result. Commit the evidence. RL-21 preflight and the
+  tagged release's prepare job refuse missing, incomplete or stale evidence.
+  Changes to the covered sync implementation require a new acceptance run.
   - Connect Drive on a library with photos. Check the first upload sends every photo once.
     Log one meal with a photo and check the next upload is that photo plus one small
     segment, not the whole library.
@@ -163,6 +173,10 @@ local storage, offline included. Drive holds the user's data; PostgreSQL never d
     numbers and nothing duplicated after restore.
   - Upgrade a phone with old full backups in Drive. Check they stay restorable and are
     cleaned up after 30 days.
+  - Change the signed-in account while inspecting a backup and during an upload;
+    check that the old preview cannot replace the library and unsent changes
+    remain queued. Delete backups from Drive and verify local data is untouched,
+    all backup objects are gone and the next connected backup starts a fresh history.
 
 ## Phase 2 (Draft): a second device and the `/app` website
 
