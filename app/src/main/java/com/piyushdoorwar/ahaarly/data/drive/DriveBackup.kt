@@ -30,6 +30,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -76,6 +78,8 @@ internal class DriveBackup(
 ) {
     val authorization = DriveAuthorization(context)
     private val operation = Mutex()
+    private val _uploading = MutableStateFlow(false)
+    val uploading = _uploading.asStateFlow()
     val status = context.drivePrefs.data.map { prefs ->
         prefs[STATUS]?.let { Json.decodeFromString<DriveStatus>(it) } ?: DriveStatus()
     }
@@ -195,6 +199,7 @@ internal class DriveBackup(
             enqueueIncrementalTrigger(context, immediate = true, unmetered = true)
             return@locked false
         }
+        _uploading.value = true
         try {
             val device = current.deviceId ?: java.util.UUID.randomUUID().toString().also {
                 save(current.copy(deviceId = it))
@@ -234,6 +239,8 @@ internal class DriveBackup(
             // DS-21: never send exceptions which may contain serialized private rows.
             save(status.first().copy(error = DriveFailure.UNAVAILABLE.message))
             throw DriveFailure.UNAVAILABLE
+        } finally {
+            _uploading.value = false
         }
     }
 

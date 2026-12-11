@@ -44,6 +44,12 @@ import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.data.drive.REVOKE_FAILED
 import com.piyushdoorwar.ahaarly.data.drive.RestoreKind
+import com.piyushdoorwar.ahaarly.data.drive.INCREMENTAL_BACKUP_ENABLED
+import com.piyushdoorwar.ahaarly.data.drive.incrementalOverdueSince
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.delay
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
@@ -66,9 +72,17 @@ fun BackupScreen(
     val drive by vm.driveStatus.collectAsStateWithLifecycle(initialValue = null)
     val authorization by vm.authorization.collectAsStateWithLifecycle()
     val driveFiles by vm.files.collectAsStateWithLifecycle()
+    val pending by vm.pendingChanges.collectAsStateWithLifecycle(initialValue = null)
+    val uploading by vm.uploading.collectAsStateWithLifecycle()
     val connected = drive?.owner == account.id && drive?.error != REVOKE_FAILED
     val disconnectPending = drive?.owner == account.id && drive?.error == REVOKE_FAILED
     var now by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = Instant.now()
+            delay(30_000)
+        }
+    }
     LifecycleResumeEffect(account.id, connected) {
         now = Instant.now()
         if (connected && vm.driveAvailable) vm.recordConnectedBackupSeen(account)
@@ -118,19 +132,38 @@ fun BackupScreen(
                             }
                             Icon(painterResource(AppIcons.next), null, Modifier.size(20.dp), tint = colors.muted)
                         }
-                        Text(drive?.lastTime?.let { time ->
-                            "Last backup ${formatDriveTime(Instant.parse(time))} · ${Formatter.formatFileSize(context, drive?.lastSize ?: 0)}"
-                        } ?: "No backups yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                        drive?.error?.let { Text(it, color = colors.warning) }
-                        drive?.overdueSince(now)?.let { since ->
-                            val date = since.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-                            Text("No backup since $date", color = colors.warning, style = MaterialTheme.typography.bodyMedium)
+                        val current = drive
+                        if (current != null && INCREMENTAL_BACKUP_ENABLED) {
+                            val statusText = backupStatusText(current, pending, uploading, now)
+                            Text(statusText, color = if (current.error != null) colors.warning else colors.muted,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                            if (current.error == null) incrementalOverdueSince(pending?.oldest, now)?.let { since ->
+                                val date = since.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                                Text("No backup since $date", color = colors.warning, style = MaterialTheme.typography.bodyMedium)
+                            }
+                            if (current.error == "Drive is full.") Text("Free space in your Google Drive, then tap Back up now.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                            if (current.error == "No connection. Try again.") Text("Changes stay on your phone until you reconnect.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Changes back up automatically, including on mobile data after the first backup.", color = colors.muted,
+                                style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            Text(current?.lastTime?.let { time ->
+                                "Last backup ${formatDriveTime(Instant.parse(time))} · ${Formatter.formatFileSize(context, current.lastSize)}"
+                            } ?: "No backups yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                            current?.error?.let { Text(it, color = colors.warning) }
+                            current?.overdueSince(now)?.let { since ->
+                                val date = since.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                                Text("No backup since $date", color = colors.warning, style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
-                        if (drive?.error == "Access was removed; connect again.") {
-                            TextButton(onClick = { vm.connectDrive(account) }, enabled = !state.busy) { Text("Connect again") }
-                        }
-                        PrimaryButton(onClick = vm::backUpNow, modifier = Modifier.fillMaxWidth(), enabled = !state.busy) {
-                            Text("Back up now")
+                        val accessRemoved = current?.error == "Access was removed; connect again."
+                        PrimaryButton(onClick = { if (accessRemoved) vm.connectDrive(account) else vm.backUpNow() },
+                            modifier = Modifier.fillMaxWidth(), enabled = !state.busy && !uploading) {
+                            Text(when {
+                                uploading -> "Backing up…"
+                                accessRemoved -> "Connect again"
+                                else -> "Back up now"
+                            })
                         }
                         TextButton(onClick = { driveOptions = true }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                             Text("More options")
@@ -141,7 +174,9 @@ fun BackupScreen(
                         TextButton(onClick = { vm.disconnectDrive(account) }, enabled = !state.busy) { Text("Disconnect") }
                     }
                     else -> {
-                        Text("Keep up to five backups in hidden storage in your Google account. Restore them here.",
+                        Text(if (INCREMENTAL_BACKUP_ENABLED)
+                            "Back up changes to hidden storage in your Google account within minutes when online. After the first backup, mobile data may be used. Keep up to five restore points. Ahaarly adds no encryption."
+                            else "Keep up to five backups in hidden storage in your Google account. Restore them here.",
                             color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                         PrimaryButton(onClick = { vm.connectDrive(account) }, modifier = Modifier.fillMaxWidth(),
                             enabled = !state.busy) { Text("Connect Google Drive") }
@@ -218,7 +253,7 @@ fun BackupScreen(
     }
     if (deleteDrive) AlertDialog(
         onDismissRequest = { deleteDrive = false }, title = { Text("Delete backups from Drive?") },
-        text = { Text("This permanently deletes Ahaarly's backup copies from Google Drive.") },
+        text = { Text("This permanently deletes Ahaarly's backup copies from Google Drive. Your local data is unchanged. If Drive stays connected, the next backup starts again from this phone.") },
         confirmButton = { TextButton(onClick = { deleteDrive = false; vm.deleteDriveBackups(account) }) {
             Text("Delete backups", color = colors.danger)
         } }, dismissButton = { TextButton(onClick = { deleteDrive = false }) { Text("Cancel") } },

@@ -36,6 +36,8 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = container.backup
     private val drive = container.drive
     internal val driveStatus = drive.status
+    internal val pendingChanges = container.database.syncOutbox().observePending()
+    internal val uploading = drive.uploading
     internal val driveAvailable get() = drive.authorization.available()
     private val _authorization = MutableStateFlow<PendingIntent?>(null)
     internal val authorization = _authorization.asStateFlow()
