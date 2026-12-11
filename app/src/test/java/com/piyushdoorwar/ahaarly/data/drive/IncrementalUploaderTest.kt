@@ -125,6 +125,29 @@ class IncrementalUploaderTest {
         assertEquals(writes, store.writes)
     }
 
+    @Test fun DS_08_account_change_after_head_does_not_clear_outbox() = runBlocking {
+        val source = Source()
+        val store = Store()
+        var active = true
+        store.beforeHeadWrite = { active = false }
+        val engine = IncrementalUploader(source, store, device, "Phone", "test",
+            { "2026-12-11T00:00:00Z" }, checkActive = { if (!active) throw DriveFailure.ACCESS })
+        try { engine.upload(); fail("Expected account guard") } catch (_: DriveFailure) { }
+        assertTrue(source.pending)
+        assertTrue(source.acknowledgements.isEmpty())
+        active = true
+        store.beforeHeadWrite = null
+        assertNull(engine.upload())
+        assertFalse(source.pending)
+    }
+
+    @Test fun DS_15_restore_preview_is_bound_to_original_account() {
+        assertTrue(restoreOwnerMatches("first", "first"))
+        assertFalse(restoreOwnerMatches("first", "second"))
+        assertFalse(restoreOwnerMatches("first", null))
+        assertTrue(restoreOwnerMatches(null, "second"))
+    }
+
     @Test fun DS_06_missing_format_or_version_is_rejected() {
         val text = """{"device":"$device","segment":0,"snapshot":0,"through":0,"label":"Phone","appVersion":"test","writtenAt":"now"}"""
         try { syncJson.decodeFromString<SyncHead>(text); fail("Missing format and version") }

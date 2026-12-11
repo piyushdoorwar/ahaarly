@@ -46,6 +46,8 @@ import kotlinx.serialization.json.JsonArray
 internal data class BackupPreview(
     val data: BackupSnapshot, val staging: File, val missingLogEntries: Int,
     val syncThrough: Long? = null,
+    // Transient UI context; never serialized into backup files.
+    val driveOwner: String? = null,
 )
 
 @Serializable

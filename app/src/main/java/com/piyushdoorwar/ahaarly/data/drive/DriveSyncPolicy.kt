@@ -21,3 +21,7 @@ internal fun initialSyncNeedsUnmetered(initialComplete: Boolean, automatic: Bool
 
 internal fun incrementalOverdueSince(oldestPending: Long?, now: Instant): Instant? =
     oldestPending?.let(Instant::ofEpochMilli)?.takeIf { Duration.between(it, now) >= Duration.ofDays(3) }
+
+/** A Drive preview is bound to the account that supplied its bytes. Local imports are not. */
+internal fun restoreOwnerMatches(previewOwner: String?, activeOwner: String?): Boolean =
+    previewOwner == null || previewOwner == activeOwner

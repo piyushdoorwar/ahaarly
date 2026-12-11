@@ -24,9 +24,9 @@ internal class DriveSyncObjectStore(
         if (version != SYNC_VERSION) throw InvalidSyncFile("Invalid backup head.")
         val local = Files.createTempFile(cache.toPath(), "sync-head-", ".json").toFile()
         try {
-            files.download(existing, local)
+            files.download(existing, local, maxBytes = existing.bytes)
             checkAccount()
-            if (local.length() > 64 * 1024 || local.sha256() != existing.fingerprint)
+            if (local.length() != existing.bytes || local.sha256() != existing.fingerprint)
                 throw InvalidSyncFile("Invalid backup head.")
             return local.readText()
         } finally {
@@ -47,7 +47,10 @@ internal class DriveSyncObjectStore(
         checkAccount()
         val existing = files.syncObject(name)
         if (existing != null) {
-            if (existing.fingerprint == fingerprint && existing.bytes == file.length()) return
+            if (existing.fingerprint == fingerprint && existing.bytes == file.length()) {
+                checkAccount()
+                return
+            }
             if (!replace) throw InvalidSyncFile("A backup photo does not match its hash.")
         }
         val uploaded = files.uploadSync(name, file, fingerprint, mime, device, existing)

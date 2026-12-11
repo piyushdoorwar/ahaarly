@@ -30,6 +30,7 @@ internal class IncrementalUploader(
     private val source: SyncSource, private val store: SyncObjectStore,
     private val device: String, private val label: String, private val appVersion: String,
     private val now: () -> String = { Instant.now().toString() },
+    private val checkActive: suspend () -> Unit = {},
 ) {
     private val mutex = Mutex()
 
@@ -38,6 +39,7 @@ internal class IncrementalUploader(
             syncJson.decodeFromString<SyncHead>(it).also { head -> head.validate(device) }
         }
         // Covers a successful head write followed by process death or a lost response.
+        checkActive()
         if (previous != null) source.acknowledge(previous.through)
         source.capture(full = previous == null).use { batch ->
             if (previous != null && batch.rows.isEmpty()) return@withLock null
@@ -65,6 +67,7 @@ internal class IncrementalUploader(
             next.validate(device)
             payload.writeText(syncJson.encodeToString(next))
             store.put(SyncNames.head(device), payload, "application/json", replace = true)
+            checkActive()
             source.acknowledge(next.through)
             next
         }
@@ -75,6 +78,7 @@ internal class IncrementalUploader(
         val previous = store.head(SyncNames.head(device))?.let {
             syncJson.decodeFromString<SyncHead>(it).also { head -> head.validate(device) }
         } ?: return@withLock null
+        checkActive()
         source.acknowledge(previous.through)
         val remote = readRows(previous)
         source.capture(full = true).use { batch ->
@@ -104,6 +108,7 @@ internal class IncrementalUploader(
             next.validate(device)
             payload.writeText(syncJson.encodeToString(next))
             store.put(SyncNames.head(device), payload, "application/json", replace = true)
+            checkActive()
             source.acknowledge(through)
             next
         }

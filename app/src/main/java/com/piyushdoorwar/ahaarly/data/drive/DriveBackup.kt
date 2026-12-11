@@ -98,6 +98,7 @@ internal class DriveBackup(
     suspend fun connect(account: SignedInAccount, accessToken: String) = locked {
         requireAccount(account)
         DriveFiles(accessToken).backups()
+        requireAccount(account)
         val previous = status.first()
         val now = Instant.now().toString()
         save(if (previous.owner == account.id) previous.copy(email = account.email, error = null,
@@ -213,7 +214,8 @@ internal class DriveBackup(
             val drive = files(account)
             val store = DriveSyncObjectStore(drive, device, context.cacheDir) { requireAccount(account) }
             val reader = DriveSyncReader(drive, context.cacheDir) { requireAccount(account) }
-            val uploader = IncrementalUploader(syncSource, store, device, Build.MODEL, appVersion)
+            val uploader = IncrementalUploader(syncSource, store, device, Build.MODEL, appVersion,
+                checkActive = { requireAccount(account) })
             val result = uploader.upload()
             val uploadedHead = result ?: store.head(SyncNames.head(device))?.let {
                 syncJson.decodeFromString<SyncHead>(it).also { value -> value.validate(device) }
@@ -228,7 +230,11 @@ internal class DriveBackup(
                 error = null, lastVerifiedAt = Instant.now().toString()))
             if (daily) DriveSyncMaintenance(drive, reader, syncSource) { requireAccount(account) }
                 .clean(head, Instant.parse(first))
-            if (changed) telemetry?.recordFeature("backup_completed", "backup", detail = "drive_incremental")
+            if (changed) try {
+                telemetry?.recordFeature("backup_completed", "backup", detail = "drive_incremental")
+            } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                // Diagnostics cannot invalidate an already committed backup.
+            }
             changed
         } catch (e: CancellationException) {
             throw e
@@ -261,14 +267,15 @@ internal class DriveBackup(
             try {
                 drive.download(point.file, local)
                 requireAccount(account)
-                backup.inspect(local).copy(syncThrough = 0L)
+                backup.inspect(local).copy(syncThrough = 0L, driveOwner = account.id)
             } finally { local.delete() }
         } else {
             val staging = Files.createTempDirectory(context.cacheDir.toPath(), "sync-restore-").toFile()
             try {
                 val (data, through) = DriveSyncReader(drive, context.cacheDir) { requireAccount(account) }
                     .rebuild(point, staging)
-                backup.inspectIncremental(data, staging, through)
+                requireAccount(account)
+                backup.inspectIncremental(data, staging, through).copy(driveOwner = account.id)
             } catch (error: Throwable) {
                 staging.deleteRecursively()
                 throw error
@@ -279,7 +286,12 @@ internal class DriveBackup(
     /** A restored library starts a new history; never append to a head for a different state. */
     suspend fun restore(preview: com.piyushdoorwar.ahaarly.data.backup.BackupPreview) = locked {
         val current = status.first()
-        val account = settings.values.first().account?.takeIf { it.id == current.owner }
+        val signedIn = settings.values.first().account
+        if (!restoreOwnerMatches(preview.driveOwner, signedIn?.id)) {
+            backup.discard(preview)
+            throw DriveFailure.ACCESS
+        }
+        val account = signedIn?.takeIf { it.id == current.owner }
         if (account != null) {
             requireAccount(account)
             save(current.copy(deviceId = java.util.UUID.randomUUID().toString(), initialSnapshotComplete = false, firstSnapshotAt = null,
@@ -297,7 +309,10 @@ internal class DriveBackup(
             requireAccount(account)
             drive.delete(it.id)
         }
-        save(status.first().copy(lastTime = null, lastSize = 0, error = null, lastVerifiedAt = null,
+        requireAccount(account)
+        // Delete while disconnected must not silently enable backup for a different account.
+        val current = status.first()
+        if (current.owner == account.id) save(current.copy(lastTime = null, lastSize = 0, error = null, lastVerifiedAt = null,
             deviceId = java.util.UUID.randomUUID().toString(), initialSnapshotComplete = false, firstSnapshotAt = null,
             backupExpectedSince = Instant.now().toString()))
     }
