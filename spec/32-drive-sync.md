@@ -1,6 +1,6 @@
 # 32 Drive sync: incremental, continuous backup
 
-Status: Approved 2026-12-11 for phase 1 (DS-01 to DS-24). Phase 2 (DS-30 to DS-36,
+Status: Approved 2026-12-11 for phase 1 (DS-01 to DS-24). Phase 2 (DS-30 to DS-37,
 other devices and the `/app` website) is Draft. Not built.
 
 Today a Drive backup re-uploads the whole file (chats, entries, My Foods, and every photo
@@ -180,3 +180,10 @@ Not built until phase 1 is Built and the open questions below are answered.
 - DS-36 Each device writes only its own files (DS-05), so heads never conflict. The one
   exception: a device not seen for 90 days is folded into the next snapshot of an active
   device, and only then may that device delete the stale device's files.
+- DS-37 The app comes first. Only the Android app creates an Ahaarly account (GA-05), because
+  the phone is what writes to Health Connect. Signing in on `/app` with Google never creates
+  an account: it verifies the ID token as GA-01 and opens only for an existing, admitted
+  account (not waitlisted, GA-10, nor disabled). A Google account with no Ahaarly account
+  sees "Sign up in the Ahaarly app first" with the download link, and nothing is created
+  (as GA-L5). An account with no Drive sync data (no head in `appDataFolder`, DS-30) sees
+  "Connect Google Drive in the app first". *(test)*
