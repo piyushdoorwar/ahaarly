@@ -9,6 +9,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase
 import com.piyushdoorwar.ahaarly.data.db.PendingSyncChanges
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
@@ -44,6 +45,7 @@ class DriveSyncTriggerWorker(context: Context, parameters: WorkerParameters) : C
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         if (!INCREMENTAL_BACKUP_ENABLED) return@withContext Result.success()
         val request = OneTimeWorkRequestBuilder<DriveBackupWorker>()
+            .setInputData(workDataOf("incremental_trigger" to true))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30L, TimeUnit.SECONDS)
             .build()

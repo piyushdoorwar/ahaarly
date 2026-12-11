@@ -53,6 +53,7 @@ internal data class DriveStatus(
     /** DS-05: belongs to this Drive connection, never the exported library. */
     val deviceId: String? = null,
     val initialSnapshotComplete: Boolean = false,
+    val firstSnapshotAt: String? = null,
 ) {
     val automaticBlocked get() = driveAutomaticBlocked(error)
 
@@ -134,8 +135,8 @@ internal class DriveBackup(
     }
 
     /** True when a new file was uploaded, false when nothing changed or Drive is disconnected. */
-    suspend fun backUp(automatic: Boolean = false): Boolean =
-        if (INCREMENTAL_BACKUP_ENABLED) incrementalBackUp(automatic) else fullBackUp()
+    suspend fun backUp(automatic: Boolean = false, daily: Boolean = false): Boolean =
+        if (INCREMENTAL_BACKUP_ENABLED) incrementalBackUp(automatic, daily) else fullBackUp()
 
     private suspend fun fullBackUp(): Boolean = locked {
         val current = status.first()
@@ -179,7 +180,7 @@ internal class DriveBackup(
     }
 
     /** DS-07/16/19..22: first snapshot requires unmetered data unless explicitly requested. */
-    private suspend fun incrementalBackUp(automatic: Boolean): Boolean = locked {
+    private suspend fun incrementalBackUp(automatic: Boolean, daily: Boolean): Boolean = locked {
         val current = status.first()
         val account = settings.values.first().account?.takeIf { it.id == current.owner } ?: return@locked false
         if (current.error == REVOKE_FAILED || automatic && current.automaticBlocked) return@locked false
@@ -198,18 +199,26 @@ internal class DriveBackup(
             val device = current.deviceId ?: java.util.UUID.randomUUID().toString().also {
                 save(current.copy(deviceId = it))
             }
-            val store = DriveSyncObjectStore(files(account), device, context.cacheDir) { requireAccount(account) }
-            val result = IncrementalUploader(syncSource, store, device, Build.MODEL, appVersion).upload()
-            // Recover status even when the last head succeeded but its response was lost.
-            val head = result ?: store.head(SyncNames.head(device))?.let {
+            val drive = files(account)
+            val store = DriveSyncObjectStore(drive, device, context.cacheDir) { requireAccount(account) }
+            val reader = DriveSyncReader(drive, context.cacheDir) { requireAccount(account) }
+            val uploader = IncrementalUploader(syncSource, store, device, Build.MODEL, appVersion)
+            val result = uploader.upload()
+            val uploadedHead = result ?: store.head(SyncNames.head(device))?.let {
                 syncJson.decodeFromString<SyncHead>(it).also { value -> value.validate(device) }
             } ?: throw DriveFailure.UNAVAILABLE
+            val first = current.firstSnapshotAt ?: uploadedHead.writtenAt
+            val compacted = if (daily) uploader.compact(reader::rowsForHead) else null
+            val head = compacted ?: uploadedHead
+            val changed = result != null || compacted != null
             requireAccount(account)
-            save(status.first().copy(initialSnapshotComplete = true, lastTime = head.writtenAt,
-                lastSize = if (result != null) store.uploadedBytes else status.first().lastSize,
+            save(status.first().copy(initialSnapshotComplete = true, firstSnapshotAt = first, lastTime = head.writtenAt,
+                lastSize = if (changed) store.uploadedBytes else status.first().lastSize,
                 error = null, lastVerifiedAt = Instant.now().toString()))
-            if (result != null) telemetry?.recordFeature("backup_completed", "backup", detail = "drive_incremental")
-            result != null
+            if (daily) DriveSyncMaintenance(drive, reader, syncSource) { requireAccount(account) }
+                .clean(head, Instant.parse(first))
+            if (changed) telemetry?.recordFeature("backup_completed", "backup", detail = "drive_incremental")
+            changed
         } catch (e: CancellationException) {
             throw e
         } catch (e: DriveFailure) {
@@ -261,7 +270,7 @@ internal class DriveBackup(
             val account = settings.values.first().account?.takeIf { it.id == current.owner }
                 ?: throw DriveFailure.ACCESS
             requireAccount(account)
-            save(current.copy(deviceId = java.util.UUID.randomUUID().toString(), initialSnapshotComplete = false,
+            save(current.copy(deviceId = java.util.UUID.randomUUID().toString(), initialSnapshotComplete = false, firstSnapshotAt = null,
                 lastTime = null, lastSize = 0, lastVerifiedAt = null, backupExpectedSince = Instant.now().toString()))
         }
         backup.restore(preview)
@@ -277,7 +286,7 @@ internal class DriveBackup(
             drive.delete(it.id)
         }
         save(status.first().copy(lastTime = null, lastSize = 0, error = null, lastVerifiedAt = null,
-            deviceId = java.util.UUID.randomUUID().toString(), initialSnapshotComplete = false,
+            deviceId = java.util.UUID.randomUUID().toString(), initialSnapshotComplete = false, firstSnapshotAt = null,
             backupExpectedSince = Instant.now().toString()))
     }
 
@@ -318,7 +327,7 @@ internal class DriveBackup(
 
 class DriveBackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = try {
-        (applicationContext as AhaarlyApp).container.drive.backUp(automatic = true)
+        (applicationContext as AhaarlyApp).container.drive.backUp(automatic = true, daily = !inputData.getBoolean("incremental_trigger", false))
         Result.success()
     } catch (e: CancellationException) {
         throw e

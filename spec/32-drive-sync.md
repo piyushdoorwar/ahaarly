@@ -3,9 +3,10 @@
 Status: Approved 2026-12-11 for phase 1 (DS-01 to DS-24). Phase 2 (DS-30 to DS-37,
 other devices and the `/app` website) is Draft. Phase 1 in progress: DS-01 to DS-04 local change tracking and DS-05/06/08/09
 incremental storage engine and DS-07/16/19–22 scheduling and migration policy implemented
-behind a rollout gate. Restore, cleanup, status UI and privacy updates remain to be built.
-Keep existing full backups active until the new format can be restored and its privacy
-disclosures are updated (DS-14/15/18/23).
+behind a rollout gate. DS-11–15/17/18 restore, daily compaction and cleanup implemented.
+Status UI and privacy updates remain; keep existing full backups active until DS-23.
+Shared-photo cleanup is conservative when multiple device histories exist; cross-device
+garbage collection is deferred to phase 2.
 
 Today a Drive backup re-uploads the whole file (chats, entries, My Foods, and every photo
 as base64) whenever anything changes (BK-11, BK-12). One new chat on a 12 MB library
