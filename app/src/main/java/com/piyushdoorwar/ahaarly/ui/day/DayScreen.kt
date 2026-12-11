@@ -730,8 +730,8 @@ fun DayScreen(
         onEdit = { editing = it.id },
         onApprove = {
             val messageId = reviewing
-            reviewing = null
             vm.approve(reviewRows, reviewDrinks, reviewLinked) {
+                reviewing = null
                 if (messageId != null) saveFeedback = messageId to SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
             }
         },
@@ -739,26 +739,27 @@ fun DayScreen(
             (reviewOriginals.isEmpty() || targets != null && linked != null),
         drinks = reviewDrinks, hydrationSync = hydrationSync, onEditDrink = { editingDrink = it },
         editOriginals = reviewOriginals, revisedDrinks = changedDrinks, targetChanged = reviewResolved,
+        saving = action.busy && action.status == "Saving on this device…", saveError = action.error,
         readWithoutAi = thread.firstOrNull { it.id == reviewing }?.isQuickReply() == true,
         equivalentActions = if (equivalentOffers.any { it.first.message_id == reviewing }) ({ equivalentButtons(reviewing) }) else null,
     )
     packagedDetails?.let { (entryId, food) ->
         MyFoodEditor(food, title = "Add product details", onDismiss = { packagedDetails = null },
-            captureDetails = true, busy = action.busy, onSave = { vm.addPackagedDetails(entryId, it) {
+            captureDetails = true, busy = action.busy, saveError = action.error, onSave = { vm.addPackagedDetails(entryId, it) { created ->
                 packagedDetails = null
-                foodSaveFeedback = entryId to SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
+                if (created) foodSaveFeedback = entryId to SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
             } })
     }
     packagedComparison?.let { (ref, food) ->
-        MyFoodEditor(food, title = "Update saved food", saved = ref.food, busy = action.busy, onDismiss = { packagedComparison = null },
+        MyFoodEditor(food, title = "Update saved food", saved = ref.food, busy = action.busy, saveError = action.error, onDismiss = { packagedComparison = null },
             onSave = { vm.saveCardFood(ref, it) { packagedComparison = null } })
     }
     editingCardFood?.let { ref ->
-        MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food, busy = action.busy,
+        MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food, busy = action.busy, saveError = action.error,
             onDismiss = { editingCardFood = null }, onSave = { vm.saveCardFood(ref, it) { editingCardFood = null } })
     }
     selectedEquivalent?.let { (_, ref, offer) ->
-        MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food, busy = action.busy, requestedEquivalent = offer.measure,
+        MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food, busy = action.busy, saveError = action.error, requestedEquivalent = offer.measure,
             onDismiss = { editingEquivalent = null }, onSave = { food ->
                 vm.saveEquivalent(ref, food, offer.measure) { editingEquivalent = null }
             })

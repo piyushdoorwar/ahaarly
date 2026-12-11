@@ -249,3 +249,9 @@ named in data, so the same thing always has the same icon.
   image shows a 40dp tile with the first letter of its name in `accent` on `primaryTint`,
   6dp radius, as the profile avatar does with initials. Never a generic placeholder
   picture.
+
+- **Save feedback (LK-14/19)**: use one transient confirmation for a committed My Foods
+  write, including edits, barcode association and serving equivalents. An existing receipt
+  can animate its own row instead. A capture-only edit or matched product is not a new save;
+  optional telemetry and catalog delivery cannot invalidate a local commit. While the
+  review is saving, show Saving… and keep the review until the local write completes.

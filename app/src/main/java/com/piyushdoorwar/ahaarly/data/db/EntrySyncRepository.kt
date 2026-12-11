@@ -66,10 +66,12 @@ class EntrySyncRepository(
         true
     }
 
-    suspend fun approveNew(row: FoodEntry, zone: ZoneId, canRead: (LocalDate) -> Boolean) = mutex.withLock {
+    suspend fun approveNew(row: FoodEntry, zone: ZoneId, canRead: (LocalDate) -> Boolean,
+        onLocalSaved: suspend () -> Unit = {}) = mutex.withLock {
         check(NutritionRules.violations(row.foodItem()).isEmpty())
         val confirmed = row.copy(status = "confirmed")
         dao.insertEntries(listOf(confirmed))
+        onLocalSaved()
         sync(listOf(confirmed), zone, canRead)
     }
 

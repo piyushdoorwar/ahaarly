@@ -272,14 +272,17 @@ fun ReviewSheet(
     targetChanged: Boolean = false,
     equivalentActions: (@Composable () -> Unit)? = null,
     readWithoutAi: Boolean = false,
+    saving: Boolean = false,
+    saveError: String? = null,
 ) {
+    var attemptedSave by remember { mutableStateOf(false) }
     val colors = LocalAhaarlyColors.current
     val records = remember(rows) { rows.map { NutritionRecordMapper.review(it.foodItem()) } }
     val issues = remember(rows) { rows.map { NutritionRules.violations(it.foodItem()) } }
     val totals = remember(records) {
         NutrientCatalog.all.associateWith { nutrient -> records.mapNotNull { it.nutrients[nutrient.key] }.takeIf { it.isNotEmpty() }?.sum() }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface, contentColor = colors.ink, tonalElevation = 0.dp,
+    ModalBottomSheet(onDismissRequest = { if (!saving) onDismiss() }, containerColor = colors.surface, contentColor = colors.ink, tonalElevation = 0.dp,
         sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val title = when {
@@ -376,10 +379,12 @@ fun ReviewSheet(
                     }
                 }
             }
+            if (attemptedSave && !saving && saveError != null)
+                Text(saveError, color = colors.danger, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(onClick = onApprove, enabled = enabled && issues.all { it.isEmpty() } &&
-                    (drinks + revisedDrinks).all { validDrinkMl(it.volumeMl) }) { Text("Save") }
-                TextButton(onClick = onDismiss) { Text("Back") }
+                PrimaryButton(onClick = { attemptedSave = true; onApprove() }, enabled = !saving && enabled && issues.all { it.isEmpty() } &&
+                    (drinks + revisedDrinks).all { validDrinkMl(it.volumeMl) }) { Text(if (saving) "Saving…" else "Save") }
+                TextButton(onClick = onDismiss, enabled = !saving) { Text("Back") }
             }
         }
     }

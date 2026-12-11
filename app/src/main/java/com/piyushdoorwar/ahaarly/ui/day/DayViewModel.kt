@@ -549,9 +549,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     internal fun undoPackagedSave(entryId: String) = runAction { container.packaged.undo(entryId) }
 
-    internal fun addPackagedDetails(entryId: String, food: MyFood, onSaved: () -> Unit) = runAction(status = "Saving on this device…") {
+    internal fun addPackagedDetails(entryId: String, food: MyFood, onSaved: (Boolean) -> Unit) = runAction(status = "Saving on this device…") {
         if (container.packaged.details(entryId, food)) {
-            onSaved()
+            // A successful capture edit or an existing-food match is not a new library save.
+            onSaved(dao.action(packagedSaveId(entryId))?.state == "created")
             flushPackagedShares()
         }
         else showError("Complete the brand, pack size and nutrition before saving, or reopen the current proposal.")
@@ -610,7 +611,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             if (!container.sync.approve(entries, drinkRows, ZoneId.systemDefault(), ::canRead, linked) {
                 _action.value = _action.value.copy(status = "Syncing…")
                 onLocalSaved()
-            }) return@runAction
+            }) {
+                showError("This proposal changed. Review the current entries before saving.")
+                return@runAction
+            }
             flushPackagedShares()
             if (entries.isNotEmpty()) {
                 container.telemetry.recordFeature(
@@ -628,21 +632,34 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     internal fun approveManual(row: FoodEntry, saveFood: MyFood? = null,
-        catalogDraft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission? = null) = runAction(status = "Updating Health Connect…") {
-        container.sync.approveNew(row, ZoneId.systemDefault(), ::canRead)
-        container.telemetry.recordFeature("proposal_confirmed", "day_chat", detail = "food", secondary = 1.0)
-        if (saveFood != null) {
-            container.telemetry.recordFeature(
-                "my_food_saved", "barcode", detail = if (saveFood.barcode != null) "barcode" else "manual_edit",
-            )
+        catalogDraft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission? = null) = runAction(status = "Saving on this device…") {
+        var newlySaved = false
+        var libraryFailed = false
+        container.sync.approveNew(row, ZoneId.systemDefault(), ::canRead) {
+            if (saveFood != null) {
+                try {
+                    newlySaved = container.database.withTransaction {
+                        if (saveFood.barcode?.let { foodRepository.findByBarcode(it) } == null) {
+                            foodRepository.save(saveFood); true
+                        } else false
+                    }
+                    if (newlySaved) container.savedFoodFeedback.committed()
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { libraryFailed = true }
+            }
+            _action.value = _action.value.copy(status = "Syncing…")
         }
         visibleDay?.let(::refreshOtherNutrition)
-        val newlySaved = if (saveFood != null) container.database.withTransaction {
-            if (saveFood.barcode?.let { foodRepository.findByBarcode(it) } == null) {
-                foodRepository.save(saveFood); true
-            } else false
-        } else false
-        if (newlySaved) container.savedFoodFeedback.committed()
+        // Diagnostics do not gate or redefine a local save.
+        viewModelScope.launch {
+            try {
+                container.telemetry.recordFeature("proposal_confirmed", "day_chat", detail = "food", secondary = 1.0)
+                if (newlySaved && saveFood != null) container.telemetry.recordFeature(
+                    "my_food_saved", "barcode", detail = if (saveFood.barcode != null) "barcode" else "manual_edit")
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { }
+        }
+        if (libraryFailed) showError("Food logged. Couldn't save it to My Foods.")
         if (newlySaved && catalogDraft != null) {
             try {
                 val settings = container.settings.values.first()

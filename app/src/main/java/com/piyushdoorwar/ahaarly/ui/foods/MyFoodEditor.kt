@@ -44,7 +44,9 @@ fun MyFoodEditor(
     reviewingCapture: Boolean = false,
     captureDetails: Boolean = false,
     busy: Boolean = false,
+    saveError: String? = null,
 ) {
+    var attemptedSave by remember(initial) { mutableStateOf(false) }
     var barcode by remember(initial) { mutableStateOf(initial.barcode) }
     var scanningBarcode by remember(initial) { mutableStateOf(false) }
     var name by remember(initial) { mutableStateOf(initial.name.orEmpty()) }
@@ -161,8 +163,10 @@ fun MyFoodEditor(
                         TextButton(onClick = { more = !more }) { Text(if (more) "Show fewer fields" else "More nutrients") }
                     }
                 }
+                if (attemptedSave && !busy && saveError != null) Text(saveError, color = colors.danger,
+                    modifier = Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall)
                 PrimaryButton(enabled = !busy && problems.isEmpty() && (requestedEquivalent == null || food.supportsEquivalent(requestedEquivalent)),
-                    onClick = { onSave(food) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                    onClick = { attemptedSave = true; onSave(food) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                     Text(if (busy) "Saving…" else "Save")
                 }
             }
