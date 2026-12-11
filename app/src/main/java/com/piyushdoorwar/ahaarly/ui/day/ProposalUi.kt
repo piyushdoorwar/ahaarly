@@ -92,15 +92,16 @@ private fun d(value: Double, unit: String?): String =
 @Composable
 fun DayTotals(rows: List<FoodEntry>, calorieTarget: Int?, modifier: Modifier = Modifier) {
     val colors = LocalAhaarlyColors.current
-    val amounts = listOf(rows.sumOf { it.protein_g }, rows.sumOf { it.carbs_g }, rows.sumOf { it.fat_g })
+    val summary = remember(rows) { dayNutritionSummary(rows) }
+    val amounts = summary.grams
     val series = listOf(colors.series1, colors.series2, colors.series3)
-    val energy = amounts.zip(listOf(4, 4, 9)) { grams, factor -> (grams * factor).coerceAtLeast(0.0) }
+    val shares = summary.macroShares
     Column(modifier.fillMaxWidth().background(colors.background)) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FlowRow(Modifier.weight(1.35f), horizontalArrangement = Arrangement.spacedBy(3.dp),
                     itemVerticalAlignment = Alignment.CenterVertically) {
-                    Text(Numbers.text(rows.sumOf(FoodEntry::kcal), "kcal"),
+                    Text(Numbers.text(summary.kcal, "kcal"),
                         style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = colors.ink)
                     Text("kcal", style = MaterialTheme.typography.labelMedium, color = colors.muted)
                     if (calorieTarget != null) Text("of ${Numbers.text(calorieTarget.toDouble(), "kcal")}",
@@ -117,13 +118,12 @@ fun DayTotals(rows: List<FoodEntry>, calorieTarget: Int?, modifier: Modifier = M
                     }
                 }
             }
-            val totalEnergy = energy.sum()
-            val present = energy.indices.filter { energy[it] > 0 }
+            val present = shares.indices.filter { shares[it] > 0 }
             Row(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
                 .then(if (present.isEmpty()) Modifier.background(colors.border) else Modifier)
                 .clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 present.forEach { index ->
-                    val share = (energy[index] / totalEnergy).toFloat().coerceAtLeast(Float.MIN_VALUE)
+                    val share = shares[index].toFloat().coerceAtLeast(Float.MIN_VALUE)
                     Box(Modifier.weight(share).height(4.dp).background(series[index]))
                 }
             }

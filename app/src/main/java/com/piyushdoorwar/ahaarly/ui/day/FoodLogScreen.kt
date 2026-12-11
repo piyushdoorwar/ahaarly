@@ -49,7 +49,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
-import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
@@ -153,10 +152,7 @@ fun FoodLogScreen(
                 }
                 item { FoodLogTotals(logged) }
                 if (logged.isEmpty()) item { Text("Nothing logged for this day.", color = colors.muted) }
-                val meals = MealType.entries.mapNotNull { meal ->
-                    val entries = logged.filter { it.meal_type == meal.key }.sortedBy { it.eaten_at }
-                    entries.takeIf { it.isNotEmpty() }?.let { meal to it }
-                }
+                val meals = foodLogMeals(logged)
                 meals.forEachIndexed { index, (meal, entries) ->
                     item(key = "meal:${meal.key}") {
                         Column {
@@ -296,13 +292,13 @@ internal fun otherAffectedDays(dates: List<String>, current: LocalDate): List<Lo
 @Composable
 private fun FoodLogTotals(entries: List<FoodEntry>) {
     val colors = LocalAhaarlyColors.current
-    val macros = listOf("Protein" to entries.sumOf { it.protein_g }, "Carbs" to entries.sumOf { it.carbs_g },
-        "Fat" to entries.sumOf { it.fat_g })
+    val summary = remember(entries) { dayNutritionSummary(entries) }
+    val macros = listOf("Protein", "Carbs", "Fat").zip(summary.grams)
     Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = MaterialTheme.shapes.large,
         border = BorderStroke(1.dp, colors.border)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(displayAmount(entries.sumOf(FoodEntry::kcal), "kcal"), Modifier.alignByBaseline(),
+                Text(displayAmount(summary.kcal, "kcal"), Modifier.alignByBaseline(),
                     style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink)
                 Text("kcal", Modifier.alignByBaseline(), style = MaterialTheme.typography.labelMedium, color = colors.muted)
             }

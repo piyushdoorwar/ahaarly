@@ -37,6 +37,16 @@ class NumbersTest {
     }
 
     @Test
+    fun `ND-02 grouping and rounding at unit boundaries`() {
+        assertEquals("1,000", Numbers.text(999.5, "kcal", Locale.US))
+        assertEquals("1.000", Numbers.text(999.5, "mL", Locale.GERMANY))
+        assertEquals("1,234.6", Numbers.text(1234.55, "mg", Locale.US))
+        assertEquals("0.01", Numbers.text(.005, "cup", Locale.US))
+        assertEquals("—", Numbers.text(Double.NaN, "g", Locale.US))
+        assertEquals("—", Numbers.text(Double.POSITIVE_INFINITY, "mL", Locale.US))
+    }
+
+    @Test
     fun `ND-04 editable text never carries a marker`() {
         assertEquals("0", Numbers.editable(0.04, "g"))
         assertEquals("65.4", Numbers.editable(65.39999999999999, "g"))
