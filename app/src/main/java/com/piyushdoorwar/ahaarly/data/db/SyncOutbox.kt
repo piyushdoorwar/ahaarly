@@ -25,8 +25,13 @@ internal data class SyncClock(@PrimaryKey val id: Int = 1, val last_change: Long
 @Entity(tableName = "sync_setting")
 internal data class SyncSetting(@PrimaryKey val id: String, val data: String)
 
+internal data class PendingSyncChanges(val count: Int, val latest: Long?, val oldest: Long?)
+
 @Dao
 internal interface SyncOutboxDao {
+    @Query("SELECT COUNT(*) AS count, MAX(changed_at) AS latest, MIN(changed_at) AS oldest FROM sync_outbox")
+    fun observePending(): Flow<PendingSyncChanges>
+
     @Query("SELECT * FROM sync_outbox ORDER BY changed_at, table_name, row_id")
     suspend fun pending(): List<SyncChange>
 

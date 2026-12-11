@@ -399,6 +399,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as AhaarlyApp).container.driveScheduler.foreground(true)
+    }
+
+    override fun onStop() {
+        (application as AhaarlyApp).container.driveScheduler.foreground(false)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch { dashboard.checkConnection() }

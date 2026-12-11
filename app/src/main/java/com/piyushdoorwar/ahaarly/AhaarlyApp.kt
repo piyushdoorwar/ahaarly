@@ -6,6 +6,7 @@ import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.data.backup.BackupRepository
 import com.piyushdoorwar.ahaarly.data.backup.SyncSettingsTracker
 import com.piyushdoorwar.ahaarly.data.drive.DriveBackup
+import com.piyushdoorwar.ahaarly.data.drive.DriveSyncScheduler
 import com.piyushdoorwar.ahaarly.data.drive.RoomSyncSource
 import com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase
 import com.piyushdoorwar.ahaarly.data.db.conversationMigration
@@ -64,6 +65,7 @@ class AppContainer(app: Application) {
     val health = HealthConnectGateway(app, telemetry)
     internal val backup = BackupRepository(app, database, settings, photos)
     internal val drive = DriveBackup(app, backup, settings, syncSource, versionName.orEmpty(), telemetry)
+    internal val driveScheduler = DriveSyncScheduler(app, drive, database, settings)
     val drinks = DrinkRepository(database, health, settings)
     val chat = DayChatRepository(database, photos, claude, health, telemetry,
         lookupCatalogProduct = { code -> sessions.useSaved()?.let { authClient.lookupBarcode(code, it).asFood() } })
@@ -72,6 +74,7 @@ class AppContainer(app: Application) {
 
     init {
         background.launch { syncSettings.observe() }
+        background.launch { driveScheduler.observe() }
     }
 
     internal fun reportLocalCatalogMatch() {
