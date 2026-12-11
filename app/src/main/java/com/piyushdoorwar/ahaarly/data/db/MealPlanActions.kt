@@ -32,8 +32,7 @@ internal data class PlanMealLink(val planId: String, val mealIndex: Int)
 
 internal fun storedPlanAction(id: String, chat: String, at: Long, plan: MealPlan,
     targets: DailyTargets, digest: WeekDigest): ChatActionRow {
-    val today = digest.days.singleOrNull { it.date == digest.today }
-    val stored = StoredMealPlan(id, chat, at, plan, targets, digest.todayEnergy, today?.completeTotal("protein_g"))
+    val stored = StoredMealPlan(id, chat, at, plan, targets, digest.todayEnergy, digest.todayProtein)
     return ChatActionRow(id, id, MEAL_PLAN, Json.encodeToString(stored), "shown")
 }
 

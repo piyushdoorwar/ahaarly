@@ -65,7 +65,7 @@ internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection
             Text(if (protein == null) "Protein total unknown · planned ${displayAmount(plan.protein, "g")} g"
                 else "$protein g protein" + (stored.targets.protein?.let { " / $it target" } ?: ""))
             if (plan.note.isNotBlank()) Text(plan.note, style = MaterialTheme.typography.bodyMedium)
-            Text("Estimates, not medical advice. Check ingredients and allergens.",
+            Text("Estimates, not medical advice. Check ingredients, allergens and dietary suitability.",
                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
         }
     }

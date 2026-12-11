@@ -14,12 +14,13 @@ internal data class DigestFood(val date: LocalDate, val name: String, val nutrie
 
 internal data class DigestDay(
     val date: LocalDate, val targets: DailyTargets, val food: List<DigestFood>,
+    val sourceComplete: Boolean = true,
 ) {
     fun total(key: String): Double? = food.mapNotNull { it.nutrients[key]?.takeIf { n -> n.isFinite() && n >= 0 } }
         .takeIf { it.isNotEmpty() }?.sum()?.takeIf(Double::isFinite)
 
     fun completeTotal(key: String): Double? =
-        total(key)?.takeIf { food.all { row -> row.nutrients[key]?.let { it.isFinite() && it >= 0 } == true } }
+        total(key)?.takeIf { sourceComplete && food.all { row -> row.nutrients[key]?.let { it.isFinite() && it >= 0 } == true } }
 
     val dishes: List<String> get() = food.map { it.name.trim().replace(Regex("\\s+"), " ").take(60) }
         .filter(String::isNotBlank).distinctBy { it.lowercase(Locale.ROOT) }.take(8)
@@ -28,9 +29,15 @@ internal data class DigestDay(
 internal data class WeekDigest(val today: LocalDate, val days: List<DigestDay>, val includeFiber: Boolean,
     val externalNote: String? = null) {
     val todayEnergy: Double? get() = days.singleOrNull { it.date == today }?.completeTotal("kcal")
+    val todayProtein: Double? get() = days.singleOrNull { it.date == today }?.completeTotal("protein_g")
     private val completed get() = days.filter { it.date < today }
-    fun average(key: String): Double? = completed.mapNotNull { it.completeTotal(key) }
-        .takeIf { it.isNotEmpty() }?.average()
+    fun average(key: String): Double? {
+        if (completed.any { !it.sourceComplete }) return null
+        val values = completed.mapNotNull { it.completeTotal(key) }
+        return values.takeIf { it.isNotEmpty() }?.let { known ->
+            known.sumOf { it / known.size }.takeIf(Double::isFinite)
+        }
+    }
     val threeDayNet: Double? get() {
         val last = completed.takeLast(3)
         if (last.size != 3) return null
@@ -39,19 +46,23 @@ internal data class WeekDigest(val today: LocalDate, val days: List<DigestDay>, 
             val target = day.targets.calories?.takeIf { it > 0 } ?: return null
             actual - target
         }
-        return differences.sum()
+        return differences.sum().takeIf(Double::isFinite)
     }
 
     /** MP-10: all eight dates and summary survive trimming; shorten dish names before dropping lines. */
     fun text(): String {
-        fun amount(value: Double?) = value?.let { "%.1f".format(Locale.ROOT, it).removeSuffix(".0") } ?: "unknown"
+        fun amount(value: Double?) = value?.let {
+            // Bound even corrupted historical magnitudes so all dates and the footer survive.
+            if (kotlin.math.abs(it) >= 1e9) "%.2e".format(Locale.ROOT, it)
+            else "%.1f".format(Locale.ROOT, it).removeSuffix(".0")
+        } ?: "unknown"
         fun value(day: DigestDay, key: String, target: Int? = null): String {
             val n = day.total(key)
             return amount(n) + (if (n != null && day.completeTotal(key) == null) " partial" else "") +
                 (target?.let { "/$it" } ?: "")
         }
         val headers = days.map { day ->
-            if (day.food.isEmpty()) "${day.date}: no data"
+            if (day.food.isEmpty()) "${day.date}: no data" + if (!day.sourceComplete) " (source incomplete)" else ""
             else "${day.date}: kcal ${value(day, "kcal", day.targets.calories)}, protein ${value(day, "protein_g", day.targets.protein)} g" +
                 if (includeFiber) ", fiber ${value(day, "fiber_g")} g" else ""
         }
@@ -73,11 +84,11 @@ internal data class WeekDigest(val today: LocalDate, val days: List<DigestDay>, 
 }
 
 internal fun weekDigest(today: LocalDate, foods: List<DigestFood>, targets: (LocalDate) -> DailyTargets,
-    includeFiber: Boolean, externalNote: String? = null): WeekDigest {
+    includeFiber: Boolean, externalNote: String? = null, sourceComplete: Boolean = true): WeekDigest {
     val grouped = foods.groupBy(DigestFood::date)
     return WeekDigest(today, (7L downTo 0L).map { offset ->
         val day = today.minusDays(offset)
-        DigestDay(day, targets(day), grouped[day].orEmpty())
+        DigestDay(day, targets(day), grouped[day].orEmpty(), sourceComplete)
     }, includeFiber, externalNote)
 }
 
@@ -114,16 +125,12 @@ internal object MealPlanning {
     val animalProducts = setOf("meat", "poultry", "fish", "shellfish", "egg", "dairy", "honey")
     val mealSlots = setOf("breakfast", "lunch", "snack", "dinner")
     private val flesh = setOf("meat", "poultry", "fish", "shellfish")
-    private val terms = mapOf(
-        "no_beef" to setOf("beef", "veal", "steak"),
-        "no_pork" to setOf("pork", "bacon", "ham", "lard"),
-        "no_alcohol" to setOf("beer", "wine", "rum", "vodka", "whisky", "whiskey", "brandy", "liqueur"),
-        "jain" to setOf("onion", "onions", "garlic", "potato", "potatoes", "carrot", "carrots",
-            "beetroot", "radish", "ginger", "turnip", "yam"),
-    )
+    private fun normalized(name: String): String =
+        java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC)
+            .lowercase(Locale.ROOT).trim().replace(Regex("\\s+"), " ")
     private fun words(name: String): Set<String> =
-        name.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+")).filter(String::isNotBlank).toSet()
-    fun floor(target: Int?): Double = maxOf(1200, (target ?: 1200) - 500).toDouble()
+        normalized(name).split(Regex("[^\\p{L}\\p{N}]+")).filter(String::isNotBlank).toSet()
+    fun floor(target: Int?): Double = maxOf(1200.0, (target?.takeIf { it > 0 }?.toDouble() ?: 1200.0) - 500.0)
 
     fun parse(input: String): SkillValidation<MealPlan> = try {
         SkillValidation.Valid(Json.decodeFromString<MealPlan>(input))
@@ -156,6 +163,8 @@ internal object MealPlanning {
         }
         if (preferences.diet != null && preferences.diet !in PreferenceCatalog.diets)
             reject("diet", "review the unrecognized dietary restriction in Profile")
+        if (preferences.addOns.any { it !in PreferenceCatalog.addOns })
+            reject("add_ons", "review the unrecognized dietary restriction in Profile")
         if (preferences.allergies.any { it !in PreferenceCatalog.allergies })
             reject("allergies", "review the unrecognized allergy in Profile")
         if ("other" in preferences.allergies && preferences.otherAllergy.isBlank())
@@ -172,41 +181,49 @@ internal object MealPlanning {
                     "carbohydrate_g" to item.carbohydrate, "fat_g" to item.fat, "fiber_g" to item.fiber).forEach { (key, n) ->
                     if (!n.isFinite() || n < 0) reject("$itemPath.$key", "use a finite nonnegative estimate")
                 }
-                if (item.animalProducts.any { it !in animalProducts || it in forbiddenAnimals })
-                    reject("$itemPath.animal_products", "animal products conflict with the selected diet or are unknown")
-                if (item.allergens.any { it !in PreferenceCatalog.allergies || it in preferences.allergies })
-                    reject("$itemPath.allergens", "allergen conflicts with Profile or is unknown")
-                if (preferences.avoidedFoods.any { it.isNotBlank() && item.name.contains(it.trim(), ignoreCase = true) })
+                // MP-21a: never let missing or contradictory model tags bypass obvious restrictions.
+                val description = normalized(item.name + " " + item.portion)
+                val names = words(description)
+                val namedAnimals = PreferenceCatalog.planningAnimalWords.filterValues { matches ->
+                    names.any { it in matches }
+                }.keys
+                val animals = item.animalProducts.toSet() + namedAnimals
+                if (animals.any { it !in animalProducts || it in forbiddenAnimals })
+                    reject("$itemPath.animal_products", "animal products or item description conflict with the selected diet or are unknown")
+                val inferredAllergens = PreferenceCatalog.planningAnimalAllergens.filterKeys { it in animals }
+                    .values.flatten().toSet()
+                val namedAllergens = PreferenceCatalog.planningAllergenWords.filterValues { matches ->
+                    names.any { it in matches }
+                }.keys
+                val allergens = item.allergens.toSet() + inferredAllergens + namedAllergens
+                if (allergens.any { it !in PreferenceCatalog.allergies || it in preferences.allergies })
+                    reject("$itemPath.allergens", "allergen declaration, animal product or item description conflicts with Profile or is unknown")
+                if (preferences.avoidedFoods.any { it.isNotBlank() && description.contains(normalized(it)) })
                     reject("$itemPath.name", "contains a food the user avoids")
                 if ("other" in preferences.allergies && preferences.otherAllergy.isNotBlank() &&
-                    item.name.contains(preferences.otherAllergy.trim(), ignoreCase = true))
+                    description.contains(normalized(preferences.otherAllergy)))
                     reject("$itemPath.name", "contains the user's other allergy")
-                val names = words(item.name)
-                (preferences.addOns + listOfNotNull(preferences.diet)).forEach { rule ->
-                    if (terms[rule].orEmpty().any { it in names }) reject("$itemPath.name", "conflicts with the selected dietary restriction")
+                val rules = preferences.addOns + listOfNotNull(preferences.diet) +
+                    if ("halal" in preferences.addOns) setOf("no_pork", "no_alcohol") else emptySet()
+                if (rules.any { rule -> PreferenceCatalog.planningRestrictionWords[rule].orEmpty().any { it in names } })
+                    reject("$itemPath.name", "conflicts with the selected dietary restriction")
+                if ("halal" in preferences.addOns) {
+                    val explicitlyNonHalal = Regex("\\b(?:non|not)\\s*[-–—]?\\s*halal\\b").containsMatchIn(description)
+                    if (explicitlyNonHalal || names.any { it in setOf("gelatin", "gelatine") })
+                        reject("$itemPath.name", "use a clearly halal option without ambiguous gelatin; ask if uncertain")
+                    if (animals.any { it in setOf("meat", "poultry") } && "halal" !in names)
+                        reject("$itemPath.name", "identify an explicitly halal meat or poultry option, or choose a compatible alternative; do not claim certification")
                 }
-                // Check obvious contradictions even when the model forgets to tag them.
-                val obvious = mapOf("egg" to setOf("egg", "eggs"), "dairy" to setOf("milk", "paneer", "cheese", "butter", "ghee", "yogurt", "curd"),
-                    "meat" to setOf("beef", "pork", "mutton", "lamb", "bacon", "ham"),
-                    "poultry" to setOf("chicken", "turkey"), "fish" to setOf("fish", "salmon", "tuna"),
-                    "shellfish" to setOf("shrimp", "prawn", "prawns", "crab", "lobster"), "honey" to setOf("honey"))
-                val declaredOrNamed = item.animalProducts.toSet() + obvious.filterValues { matches -> names.any { it in matches } }.keys
-                if (declaredOrNamed.any { it in forbiddenAnimals } && item.animalProducts.none { it in forbiddenAnimals })
-                    reject("$itemPath.name", "name suggests a food prohibited by the selected diet")
-                val obviousAllergens = mapOf("peanuts" to setOf("peanut", "peanuts", "groundnut", "groundnuts"),
-                    "tree_nuts" to setOf("almond", "almonds", "cashew", "cashews", "walnut", "walnuts"),
-                    "milk" to obvious.getValue("dairy"), "egg" to obvious.getValue("egg"),
-                    "fish" to obvious.getValue("fish"), "shellfish" to obvious.getValue("shellfish"),
-                    "soy" to setOf("soy", "soya", "tofu"), "sesame" to setOf("sesame", "tahini"),
-                    "gluten" to setOf("wheat", "gluten", "barley", "rye"))
-                if (preferences.allergies.any { allergen -> obviousAllergens[allergen].orEmpty().any { it in names } })
-                    reject("$itemPath.name", "name suggests a selected allergen; do not guess ingredients")
             }
         }
         val consumed = if (plan.scope == "rest_of_day") loggedTodayKcal?.takeIf { it.isFinite() && it >= 0 } else 0.0
         if (consumed == null) reject("scope", "today's consumed calories are unknown; ask or provide a full-day plan")
-        else if (!plan.calories.isFinite() || plan.calories + consumed < floor(calorieTarget))
-            reject("meals", "planned day must meet the calorie floor of ${floor(calorieTarget).toInt()} kcal")
+        else if (!(plan.calories + consumed).isFinite() || plan.calories + consumed < floor(calorieTarget))
+            reject("meals", "planned day must meet the calorie floor of ${floor(calorieTarget).toInt()} kcal with a finite total")
+        val items = plan.meals.flatMap { it.items }
+        if (listOf(plan.protein, items.sumOf { it.carbohydrate }, items.sumOf { it.fat },
+                items.sumOf { it.fiber }).any { !it.isFinite() })
+            reject("meals", "aggregate nutrient totals must be finite")
         return if (issues.isEmpty()) SkillValidation.Valid(plan.copy(foodDate = requireNotNull(date).toString()))
         else SkillValidation.Invalid(issues)
     }

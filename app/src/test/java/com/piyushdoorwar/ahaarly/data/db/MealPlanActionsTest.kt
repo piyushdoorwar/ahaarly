@@ -52,6 +52,16 @@ class MealPlanActionsTest {
         assertEquals(row, restored)
     }
 
+    @Test fun MP_10a_MP_50_partial_source_does_not_persist_complete_consumed_totals() {
+        val partial = weekDigest(today, listOf(DigestFood(today, "Breakfast",
+            mapOf("kcal" to 1100.0, "protein_g" to 55.0))), { target }, false, sourceComplete = false)
+        val row = storedPlanAction("partial", "chat", 1L, MealPlan(today.toString(), "full_day", listOf(meal), ""), target, partial)
+        val restored = requireNotNull(row.storedMealPlan())
+        assertNull(restored.loggedCalories)
+        assertNull(restored.loggedProtein)
+        assertEquals(500.0, restored.dayCalories, 0.01)
+    }
+
     @Test fun MP_26_MP_27_meal_status_follows_request_proposal_confirmation_and_deletion() {
         val link = PlanMealLink("p", 0)
         val request = planMealRequest("user", link)

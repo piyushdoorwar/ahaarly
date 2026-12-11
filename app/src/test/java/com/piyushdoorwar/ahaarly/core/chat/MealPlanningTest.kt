@@ -98,6 +98,98 @@ class MealPlanningTest {
         bad(checked(rest.copy(foodDate = today.plusDays(1).toString()), consumed = 1000.0))
     }
 
+    @Test fun MP_21a_unknown_hard_restrictions_block_but_unknown_soft_preferences_do_not() {
+        bad(checked(preferences = FoodPreferences(addOns = setOf("future_restriction"))))
+        bad(checked(preferences = FoodPreferences(diet = "future_diet")))
+        bad(checked(preferences = FoodPreferences(allergies = setOf("other"))))
+        assertTrue(checked(preferences = FoodPreferences(focus = setOf("future_focus"),
+            cuisines = setOf("future_cuisine"))) is SkillValidation.Valid)
+    }
+
+    @Test fun MP_21a_cross_checks_animal_tags_and_missing_allergen_tags() {
+        val cases = mapOf("dairy" to "milk", "egg" to "egg", "fish" to "fish", "shellfish" to "shellfish")
+        cases.forEach { (animal, allergen) ->
+            bad(checked(changed(item.copy(animalProducts = listOf(animal))), FoodPreferences(allergies = setOf(allergen))))
+        }
+        bad(checked(changed(item.copy(animalProducts = listOf("shellfish"))),
+            FoodPreferences(allergies = setOf("molluscs"))))
+        listOf("Whey shake" to "milk", "Pistachio rice" to "tree_nuts", "Mustard dressing" to "mustard",
+            "Celery soup" to "celery", "Lupin flour" to "lupin", "Maida bread" to "gluten",
+            "Tofu stir-fry" to "soy", "Tahini dip" to "sesame", "Sulphites" to "sulphites",
+            "Oyster soup" to "molluscs").forEach { (name, allergen) ->
+            bad(checked(changed(item.copy(name = name)), FoodPreferences(allergies = setOf(allergen))))
+        }
+        bad(checked(changed(item.copy(portion = "1 bowl with peanuts")), FoodPreferences(allergies = setOf("peanuts"))))
+        bad(checked(changed(item.copy(name = "ＰＥＡＮＵＴ chutney")), FoodPreferences(allergies = setOf("peanuts"))))
+        bad(checked(changed(item.copy(name = "Kiwi bowl")), FoodPreferences(allergies = setOf("other"), otherAllergy = "kiwi")))
+        assertTrue(checked(changed(item.copy(name = "Plain rice")), FoodPreferences(allergies = setOf("milk"))) is SkillValidation.Valid)
+    }
+
+    @Test fun MP_21a_halal_rejects_obvious_conflicts_and_requires_explicit_meat_option() {
+        val halal = FoodPreferences(addOns = setOf("halal"))
+        listOf("Pork rice", "Halal bacon", "Wine sauce", "Gelatin dessert", "Chicken curry",
+            "Non-halal chicken", "Not halal beef").forEach { name ->
+            bad(checked(changed(item.copy(name = name)), halal))
+        }
+        bad(checked(changed(item.copy(animalProducts = listOf("meat"))), halal))
+        assertTrue(checked(changed(item.copy(name = "Halal chicken curry", animalProducts = listOf("poultry"))), halal)
+            is SkillValidation.Valid)
+        assertTrue(checked(preferences = halal) is SkillValidation.Valid)
+        bad(checked(changed(item.copy(name = "Halal chicken curry")), halal.copy(diet = "vegan")))
+        bad(checked(changed(item.copy(name = "Halal beef curry")), halal.copy(addOns = setOf("halal", "no_beef"))))
+    }
+
+    @Test fun MP_10a_unreadable_enabled_source_is_partial_even_when_local_values_are_present() {
+        val rows = (0L..3L).map { offset ->
+            DigestFood(today.minusDays(offset), "Dal", mapOf("kcal" to 2400.0, "protein_g" to 100.0))
+        }
+        val partial = weekDigest(today, rows, { targets }, false, "Permission unavailable", sourceComplete = false)
+        assertEquals(2400.0, requireNotNull(partial.days.last().total("kcal")), 0.01)
+        assertNull(partial.todayEnergy)
+        assertNull(partial.todayProtein)
+        assertNull(partial.average("kcal"))
+        assertNull(partial.average("protein_g"))
+        assertNull(partial.threeDayNet)
+        assertTrue(partial.text().contains("2400 partial"))
+        assertTrue(partial.text().contains("Today so far: unknown"))
+        assertTrue(partial.text().contains("Permission unavailable"))
+        val intentionallyLocal = weekDigest(today, rows, { targets }, false, "Other-app source disabled")
+        assertEquals(2400.0, requireNotNull(intentionallyLocal.todayEnergy), 0.01)
+        assertEquals(100.0, requireNotNull(intentionallyLocal.todayProtein), 0.01)
+        assertEquals(1200.0, requireNotNull(intentionallyLocal.threeDayNet), 0.01)
+    }
+
+    @Test fun MP_10_MP_30_missing_recent_day_or_target_prevents_three_day_surplus() {
+        val rows = listOf(1L, 3L, 4L).map {
+            DigestFood(today.minusDays(it), "Dal", mapOf("kcal" to 2600.0))
+        }
+        assertNull(weekDigest(today, rows, { targets }, false).threeDayNet)
+        val consecutive = (1L..3L).map { DigestFood(today.minusDays(it), "Dal", mapOf("kcal" to 2600.0)) }
+        assertNull(weekDigest(today, consecutive, { if (it == today.minusDays(2)) DailyTargets() else targets }, false).threeDayNet)
+    }
+
+    @Test fun MP_21a_MP_31_rejects_nonfinite_aggregates_and_keeps_floor_for_invalid_targets() {
+        val hugeProtein = item.copy(protein = Double.MAX_VALUE)
+        val hugeEnergy = item.copy(calories = Double.MAX_VALUE)
+        fun two(value: PlannedItem) = plan.copy(meals = listOf(plan.meals.single().copy(items = listOf(value, value))))
+        bad(checked(two(hugeProtein)))
+        bad(checked(two(hugeEnergy)))
+        bad(checked(changed(hugeEnergy).copy(scope = "rest_of_day"), consumed = Double.MAX_VALUE))
+        assertEquals(1200.0, MealPlanning.floor(Int.MIN_VALUE), 0.01)
+        bad(checked(changed(item.copy(calories = 1199.0)), target = Int.MIN_VALUE))
+    }
+
+    @Test fun MP_10a_corrupt_large_history_does_not_truncate_dates_or_footer() {
+        val rows = (0L..7L).map { DigestFood(today.minusDays(it), "Dish " + "x".repeat(90),
+            mapOf("kcal" to Double.MAX_VALUE, "protein_g" to Double.MAX_VALUE, "fiber_g" to Double.MAX_VALUE)) }
+        val digest = weekDigest(today, rows, { targets }, true)
+        assertNull(digest.threeDayNet)
+        assertTrue(digest.text().length <= 2000)
+        (0L..7L).forEach { assertTrue(digest.text().contains(today.minusDays(it).toString())) }
+        assertTrue(digest.text().contains("Today so far:"))
+        assertFalse(digest.text().contains("Infinity"))
+    }
+
     @Test fun MP_20_schema_is_complete_non_strict_and_matches_catalog() {
         val schema = Json.parseToJsonElement(File("src/main/assets/propose_meal_plan.json").readText()).jsonObject
         assertEquals("false", schema.getValue("strict").jsonPrimitive.content)

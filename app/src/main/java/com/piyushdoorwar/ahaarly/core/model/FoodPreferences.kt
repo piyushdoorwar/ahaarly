@@ -29,6 +29,41 @@ object PreferenceCatalog {
         "thai" to "Thai", "japanese" to "Japanese", "western" to "Western", "other" to "Other",
     )
 
+    // MP-Q4/MP-21a: short conservative name lists, not a food composition database.
+    internal val planningRestrictionWords = mapOf(
+        "no_beef" to setOf("beef", "veal", "steak"),
+        "no_pork" to setOf("pork", "bacon", "ham", "lard", "prosciutto", "salami", "pancetta"),
+        "no_alcohol" to setOf("alcohol", "alcoholic", "beer", "wine", "rum", "vodka", "whisky", "whiskey", "brandy",
+            "liqueur", "sake", "gin", "tequila", "sherry", "mirin", "cider"),
+        "jain" to setOf("onion", "onions", "garlic", "potato", "potatoes", "carrot", "carrots",
+            "beetroot", "beet", "radish", "ginger", "turnip", "yam", "shallot", "shallots", "leek", "leeks"),
+    )
+    internal val planningAnimalWords = mapOf(
+        "egg" to setOf("egg", "eggs"),
+        "dairy" to setOf("milk", "paneer", "cheese", "butter", "ghee", "yogurt", "yoghurt", "curd", "whey", "casein", "khoya", "mawa"),
+        "meat" to setOf("beef", "veal", "pork", "mutton", "lamb", "bacon", "ham", "lard", "prosciutto", "pancetta", "venison"),
+        "poultry" to setOf("chicken", "turkey", "duck"),
+        "fish" to setOf("fish", "salmon", "tuna", "cod", "sardine", "sardines", "anchovy", "anchovies"),
+        "shellfish" to setOf("shrimp", "prawn", "prawns", "crab", "lobster", "mussel", "mussels", "oyster", "oysters",
+            "clam", "clams", "squid", "octopus", "scallop", "scallops"),
+        "honey" to setOf("honey"),
+    )
+    internal val planningAnimalAllergens = mapOf(
+        "dairy" to setOf("milk"), "egg" to setOf("egg"), "fish" to setOf("fish"),
+        // The coarse shellfish tag cannot distinguish crustaceans from molluscs.
+        "shellfish" to setOf("shellfish", "molluscs"),
+    )
+    internal val planningAllergenWords = mapOf(
+        "peanuts" to setOf("peanut", "peanuts", "groundnut", "groundnuts"),
+        "tree_nuts" to setOf("almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "pistachio", "pistachios",
+            "hazelnut", "hazelnuts", "pecan", "pecans", "macadamia"),
+        "soy" to setOf("soy", "soya", "tofu", "edamame", "tempeh"),
+        "sesame" to setOf("sesame", "tahini", "til"),
+        "gluten" to setOf("wheat", "gluten", "barley", "rye", "seitan", "maida", "semolina"),
+        "mustard" to setOf("mustard"), "celery" to setOf("celery", "celeriac"),
+        "lupin" to setOf("lupin", "lupine"), "sulphites" to setOf("sulphite", "sulphites", "sulfite", "sulfites"),
+    )
+
     fun countries(locale: Locale = Locale.getDefault()): List<Pair<String, String>> =
         Locale.getISOCountries().map { it to Locale.Builder().setRegion(it).build().getDisplayCountry(locale) }
             .sortedBy { it.second.lowercase(locale) }

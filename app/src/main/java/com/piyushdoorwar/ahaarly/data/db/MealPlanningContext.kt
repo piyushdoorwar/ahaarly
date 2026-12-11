@@ -27,12 +27,14 @@ internal class MealPlanningContext(private val dao: DayDao, private val health: 
                 .map { DigestFood(day, it.foodItem().recordName, it.foodItem().allValues()) }
         }
         var externalNote: String? = null
+        var sourceComplete = true
         val external = if (DashboardSource.NUTRITION !in settings.dashboardSources) {
             externalNote = "Other-app nutrition not enabled; digest uses local food log."
             emptyList()
         } else try {
             if (health.readPermission !in health.grantedPermissions()) {
-                externalNote = "Other-app nutrition permission unavailable; digest uses local food log."
+                sourceComplete = false
+                externalNote = "Other-app nutrition permission unavailable; local amounts are partial."
                 emptyList()
             } else otherRecords(health.readRange(DayBoundary.startOf(first, zone).toInstant(), now).map { record ->
                 ExternalRecord(record.metadata.dataOrigin.packageName, record.metadata.id,
@@ -43,10 +45,11 @@ internal class MealPlanningContext(private val dao: DayDao, private val health: 
             throw e
         } catch (_: Exception) {
             onFailure()
-            externalNote = "Other-app nutrition could not be read; digest uses local food log."
+            sourceComplete = false
+            externalNote = "Other-app nutrition could not be read; local amounts are partial."
             emptyList()
         }
         return weekDigest(today, local + external, settings.dashboard::targetsOn,
-            "high_fiber" in settings.aboutMe.foodPreferences.focus, externalNote)
+            "high_fiber" in settings.aboutMe.foodPreferences.focus, externalNote, sourceComplete)
     }
 }
