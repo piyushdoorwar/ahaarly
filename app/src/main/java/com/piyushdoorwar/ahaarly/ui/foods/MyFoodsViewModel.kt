@@ -20,6 +20,8 @@ import com.piyushdoorwar.ahaarly.data.images.CameraTarget
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
 import com.piyushdoorwar.ahaarly.core.barcode.LabelBarcodeMatch
+import com.piyushdoorwar.ahaarly.core.barcode.ScanFirstCapture
+import com.piyushdoorwar.ahaarly.core.barcode.CaptureSource
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker
 import com.piyushdoorwar.ahaarly.data.catalog.labelPhotoBarcodes
@@ -113,7 +115,12 @@ data class FoodSession(
     val catalogLabelPhoto: String? = null,
     val catalogLabelReady: Boolean = false,
     val seeding: Boolean = false,
-)
+    val catalogMiss: Boolean = false,
+) {
+    /** PK-12: restore the app-owned barcode even before the first draft is returned. */
+    internal fun fixedBarcode() = ScanFirstCapture.from(catalogBarcode ?: food.barcode, catalogMiss,
+        if (catalogBarcode != null) CaptureSource.SCAN else CaptureSource.MY_FOODS)
+}
 
 internal sealed interface CatalogDraftReview {
     data class Ready(val draft: CatalogDraftSubmission, val firstShare: Boolean) : CatalogDraftReview
@@ -153,7 +160,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 if (_session.value.id != snapshot.id || _session.value.food != expected ||
                     _session.value.action.busy) return@launch done(false)
                 update { state -> state.copy(food = attached, catalogBarcode = code,
-                    catalogLabelPhoto = null, catalogLabelReady = false) }
+                    catalogLabelPhoto = null, catalogLabelReady = false, catalogMiss = false) }
                 done(true)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { done(false) }
@@ -243,7 +250,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             hasProposal = saved.hasProposal,
             loggedSeed = saved.loggedSeed, rejectedScaledDraft = saved.rejectedScaledDraft,
             catalogBarcode = saved.catalogBarcode, catalogLabelPhoto = saved.catalogLabelPhoto,
-            catalogLabelReady = saved.catalogLabelReady, seeding = saved.seeding,
+            catalogLabelReady = saved.catalogLabelReady, seeding = saved.seeding, catalogMiss = saved.catalogMiss,
             draft = ChatDraft(saved.draftText, saved.draftPhotos.map(photos::draftPhoto).filter(File::isFile)),
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
@@ -273,7 +280,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             food = session.food, hasProposal = session.hasProposal,
             loggedSeed = session.loggedSeed, rejectedScaledDraft = session.rejectedScaledDraft,
             catalogBarcode = session.catalogBarcode, catalogLabelPhoto = session.catalogLabelPhoto,
-            catalogLabelReady = session.catalogLabelReady, seeding = session.seeding,
+            catalogLabelReady = session.catalogLabelReady, seeding = session.seeding, catalogMiss = session.catalogMiss,
         )
         viewModelScope.launch(sessionWrites) {
             try {
@@ -284,13 +291,20 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun start(food: FoodReference? = null, seed: MyFood? = null, labelPhoto: Boolean = false, seeding: Boolean = false) {
+    fun start(food: FoodReference? = null, seed: MyFood? = null, labelPhoto: Boolean = false, seeding: Boolean = false,
+        catalogMiss: Boolean = false) {
         end()
-        _session.value = FoodSession(
-            foodId = food?.id, food = seed ?: food?.food ?: MyFood(),
+        val initial = seed ?: food?.food ?: MyFood()
+        val fixed = ScanFirstCapture.from(initial.barcode, catalogMiss && labelPhoto)
+        val session = FoodSession(
+            foodId = food?.id, food = fixed.applyTo(initial),
             hasProposal = food != null || seed?.name != null, labelPhotoRequested = labelPhoto,
-            catalogBarcode = seed?.barcode?.takeIf { labelPhoto }, seeding = seeding,
+            catalogBarcode = fixed.barcode?.value?.takeIf { labelPhoto }, seeding = seeding,
+            catalogMiss = fixed.catalogMiss,
         )
+        _session.value = session
+        // MF-Q11 / PK-12: a barcode-only capture is already unfinished work.
+        if (session.catalogBarcode != null) persist(session)
     }
 
     internal fun startFromEntry(entryId: String, actionId: String?, onReady: () -> Unit, onError: () -> Unit) {
@@ -603,7 +617,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 } else "",
                 original.text.trim(),
             ))
-            val requestBlocks = RequestPlan.withToolResults(input, prefix)
+            val barcodeContext = RequestPlan.text(before.fixedBarcode().context())
+            // Retry keeps the original turn; add the app's fixed fact if this is a legacy draft.
+            val withBarcode = if (barcodeContext in input) input else JsonArray(input + barcodeContext)
+            val requestBlocks = RequestPlan.withToolResults(withBarcode, prefix)
             val turn = retry?.copy(blocks = requestBlocks)
                 ?: FoodTurn(System.currentTimeMillis(), true, original.text.trim(), requestBlocks, original.photos, unanswered = true)
             update { state ->
@@ -708,8 +725,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                                 MyFoodSource.AI_ESTIMATE
                             else -> candidate.source
                         }
-                        candidate.copy(barcode = state.food.barcode, source = source,
-                            sourceUrl = state.food.sourceUrl.takeIf { source == MyFoodSource.WEB_SEARCH })
+                        state.fixedBarcode().applyTo(candidate.copy(source = source,
+                            sourceUrl = state.food.sourceUrl.takeIf { source == MyFoodSource.WEB_SEARCH }))
                     }
                     state.copy(
                         food = reviewed ?: state.food,
@@ -783,7 +800,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         if (after.turns != before.turns || after.draft != before.draft || after.food != before.food ||
             after.hasProposal != before.hasProposal || after.id != before.id ||
             after.rejectedScaledDraft != before.rejectedScaledDraft || after.catalogLabelPhoto != before.catalogLabelPhoto ||
-            after.catalogLabelReady != before.catalogLabelReady || after.catalogBarcode != before.catalogBarcode) persist(after)
+            after.catalogLabelReady != before.catalogLabelReady || after.catalogBarcode != before.catalogBarcode ||
+            after.catalogMiss != before.catalogMiss) persist(after)
     }
 }
 

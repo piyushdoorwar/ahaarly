@@ -60,6 +60,7 @@ internal fun BarcodeLookup(
     onUnauthorized: (Int, String) -> Unit,
     recheck: FoodReference? = null,
     onSeedMiss: ((String) -> Unit)? = null,
+    onLabelCapture: ((String, Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as AhaarlyApp
@@ -216,7 +217,11 @@ internal fun BarcodeLookup(
                         updateBlocked = updateBlocked, seeding = onSeedMiss != null, recheck = recheck != null)
                     if (code != null) offered.forEach { offer ->
                         when (offer) {
-                            MissAction.PHOTOGRAPH_LABEL -> TextButton(onClick = { onCamera(code) }) { Text("Photograph the label") }
+                            MissAction.PHOTOGRAPH_LABEL -> TextButton(onClick = {
+                                // A failed/blocked lookup is not proof that the product is absent.
+                                if (onLabelCapture != null) onLabelCapture(code, missing && !updateBlocked)
+                                else onCamera(code)
+                            }) { Text("Photograph the label") }
                             MissAction.SEARCH_WEB -> TextButton(onClick = { confirmSearch = true }) { Text("Search the web") }
                             MissAction.ENTER_MANUALLY -> TextButton(onClick = {
                                 val food = recheck?.food ?: MyFood(barcode = code)

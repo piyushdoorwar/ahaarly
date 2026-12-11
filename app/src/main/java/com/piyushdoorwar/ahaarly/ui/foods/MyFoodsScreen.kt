@@ -81,7 +81,7 @@ import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
 @Composable
 fun MyFoodsScreen(
     vm: MyFoodsViewModel, updates: UpdateViewModel, onBack: () -> Unit, onUnauthorized: (Int, String) -> Unit,
-    openChat: (FoodReference?, MyFood?, Boolean) -> Unit,
+    openChat: (FoodReference?, MyFood?, Boolean, Boolean) -> Unit,
     resumeChat: () -> Unit = {},
     openSeeding: () -> Unit = {},
     needsApiKey: Boolean = false,
@@ -109,7 +109,7 @@ fun MyFoodsScreen(
         .sortedBy { it.food.name?.lowercase() }
     val selected = foods.firstOrNull { it.id == selectedId }
     if (selected != null) FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
-        onDelete = { deleting = true }, onUpdate = { if (needsApiKey) edit = true else { selectedId = null; openChat(selected, null, false) } },
+        onDelete = { deleting = true }, onUpdate = { if (needsApiKey) edit = true else { selectedId = null; openChat(selected, null, false, false) } },
         barcodeMatch = selected.id == matchedSavedId,
         onAddBarcode = if (selected.food.barcode == null && selected.food.source == MyFoodSource.LABEL_PHOTO) {
             { attachBarcodeTo = selected }
@@ -127,7 +127,7 @@ fun MyFoodsScreen(
             HeaderIcon(AppIcons.packagedFood, "Barcode") {
                 if (canSeed) barcodeActions = true else barcodeOpen = true
             }
-            HeaderIcon(AppIcons.add, "Add food") { if (needsApiKey) addManually = true else openChat(null, null, false) }
+            HeaderIcon(AppIcons.add, "Add food") { if (needsApiKey) addManually = true else openChat(null, null, false, false) }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
@@ -217,9 +217,10 @@ fun MyFoodsScreen(
             }
             recheck = null
         },
-        onCamera = { code ->
+        onCamera = {},
+        onLabelCapture = { code, confirmedMiss ->
             barcodeOpen = false
-            openChat(recheck ?: selected?.takeIf { edit }, MyFood(barcode = code), true)
+            openChat(recheck ?: selected?.takeIf { edit }, MyFood(barcode = code), true, confirmedMiss)
             recheck = null
         },
         onUnauthorized = onUnauthorized,
@@ -233,7 +234,7 @@ fun MyFoodsScreen(
                 webReview = result to food
             else vm.store(food, result.savedId, { match = null }, { error = "Couldn't save the food."; match = null })
         }, catalogNote = result.catalogNote(), onBarcode = { match = null; barcodeOpen = true },
-            onEstimate = { match = null; openChat(selected?.takeIf { it.id == result.savedId }, result.food, true) },
+            onEstimate = { match = null; openChat(selected?.takeIf { it.id == result.savedId }, result.food, true, false) },
             saved = foods.firstOrNull { it.id == result.savedId }?.food)
     }
     webReview?.let { (result, food) ->
@@ -338,7 +339,7 @@ fun FoodEditorChatScreen(
 
     fun close() {
         if (session.turns.isEmpty() && session.draft.text.isBlank() && session.draft.photos.isEmpty() &&
-            !(session.catalogBarcode != null && session.hasProposal)) {
+            session.catalogBarcode == null) {
             vm.end()
             onBack()
         } else discard = true
@@ -406,9 +407,10 @@ fun FoodEditorChatScreen(
                 }
             }
             if (showLabelGuidance) item {
-                Text("Photograph the back of the pack so the nutrition table and barcode are visible.",
+                Text(if (session.catalogMiss) "Barcode captured. Not in Ahaarly yet." else "Barcode captured.",
                     color = colors.muted)
-                TextButton(enabled = !session.action.busy && !saving, onClick = vm::retakeLabelPhoto) { Text("Photograph label for sharing") }
+                Text("Photograph the nutrition table on the back of the same pack.", color = colors.muted)
+                TextButton(enabled = !session.action.busy && !saving, onClick = vm::retakeLabelPhoto) { Text("Photograph the label") }
             }
             if (session.hasProposal) item {
                 val turn = activeDraftTurn
@@ -439,7 +441,7 @@ fun FoodEditorChatScreen(
             if (hasStatus) item { ChatStatus(session.action, openAiSetup) }
             if (count == 0) item {
                 Text(session.loggedSeed?.let { "Using ${it.eaten.label} from your log." }
-                    ?: "Share a label, food photo, or nutrition details.", color = colors.muted)
+                    ?: "Share a label, food photo, or nutrition details. A barcode is optional.", color = colors.muted)
             }
         }
         if (needsApiKey && !session.seeding && !session.hasProposal) TextButton(enabled = !session.action.busy && !saving,

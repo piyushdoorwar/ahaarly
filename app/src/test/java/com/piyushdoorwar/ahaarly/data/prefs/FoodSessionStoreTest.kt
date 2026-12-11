@@ -75,4 +75,33 @@ class FoodSessionStoreTest {
         assertFalse(MyFood(name = "Invented bar", portion = 1.0, unit = "piece", equivalent_amount = 30.0, equivalent_unit = "g").needsEquivalent)
         assertFalse(MyFood(name = "Invented oats", portion = 100.0, unit = "g").needsEquivalent)
     }
+
+    @Test
+    fun `PK-12 a confirmed scan-only miss survives before the first photo or reply`() {
+        val dir = Files.createTempDirectory("scan-first-session").toFile()
+        try {
+            val code = "04006381333931"
+            val session = SavedFoodSession("scanned-pack", food = MyFood(barcode = code),
+                catalogBarcode = code, catalogMiss = true)
+            assertTrue(session.unfinished)
+            assertFalse(session.hasProposal)
+            val store = FoodSessionStore(dir)
+            store.save(session)
+            assertEquals(session, store.load())
+            assertTrue(requireNotNull(store.load()).catalogMiss)
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test
+    fun `PK-12 an offline scan is resumable but does not become a catalog miss`() {
+        val dir = Files.createTempDirectory("offline-scan-session").toFile()
+        try {
+            val code = "04006381333931"
+            val session = SavedFoodSession("offline-pack", food = MyFood(barcode = code), catalogBarcode = code)
+            FoodSessionStore(dir).save(session)
+            val loaded = requireNotNull(FoodSessionStore(dir).load())
+            assertEquals(code, loaded.catalogBarcode)
+            assertFalse(loaded.catalogMiss)
+        } finally { dir.deleteRecursively() }
+    }
 }

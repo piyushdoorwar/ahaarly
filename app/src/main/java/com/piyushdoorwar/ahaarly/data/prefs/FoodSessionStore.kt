@@ -41,10 +41,11 @@ data class SavedFoodSession(
     val catalogLabelPhoto: String? = null,
     val catalogLabelReady: Boolean = catalogLabelPhoto != null,
     val seeding: Boolean = false,
+    val catalogMiss: Boolean = false,
 ) {
     val photoNames: Set<String> get() = (draftPhotos + turns.flatMap { it.photos }).toSet()
     val unfinished: Boolean get() = turns.isNotEmpty() || draftText.isNotBlank() || draftPhotos.isNotEmpty() || loggedSeed != null ||
-        (catalogBarcode != null && hasProposal)
+        catalogBarcode != null
 }
 
 class FoodSessionStore(directory: File) {

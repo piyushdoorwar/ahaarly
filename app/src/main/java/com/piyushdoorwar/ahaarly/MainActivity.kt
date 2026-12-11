@@ -287,8 +287,8 @@ class MainActivity : ComponentActivity() {
                             (application as AhaarlyApp).container.telemetry.setActiveScreen("my_foods")
                         }
                         MyFoodsScreen(foods, updates, { nav.popBackStack() }, auth::rejectSession,
-                            openChat = { ref, seed, labelPhoto ->
-                                foods.start(ref, seed, labelPhoto)
+                            openChat = { ref, seed, labelPhoto, confirmedMiss ->
+                                foods.start(ref, seed, labelPhoto, catalogMiss = confirmedMiss)
                                 nav.navigate("food_editor_chat")
                             },
                             resumeChat = { nav.navigate("food_editor_chat") },
@@ -297,7 +297,7 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("catalog_seed") {
                         CatalogSeedScreen(updates, auth::rejectSession, onDone = { nav.popBackStack() }, onLabel = { code ->
-                            foods.start(seed = MyFood(barcode = code), labelPhoto = true, seeding = true)
+                            foods.start(seed = MyFood(barcode = code), labelPhoto = true, seeding = true, catalogMiss = true)
                             nav.navigate("food_editor_chat")
                         })
                     }
