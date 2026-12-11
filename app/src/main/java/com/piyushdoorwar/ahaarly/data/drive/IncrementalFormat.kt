@@ -34,7 +34,8 @@ internal data class SyncHead(
 ) {
     fun validate(expected: String) {
         validateEnvelope(format, version, device, expected)
-        if (snapshot < 0 || segment < snapshot || through < 0) throw InvalidSyncFile("Invalid backup head.")
+        if (snapshot < 0 || segment < snapshot || segment == Long.MAX_VALUE || through < 0 ||
+            runCatching { java.time.Instant.parse(writtenAt) }.isFailure) throw InvalidSyncFile("Invalid backup head.")
     }
 }
 

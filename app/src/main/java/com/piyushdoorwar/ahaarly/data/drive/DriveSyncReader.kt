@@ -9,6 +9,7 @@ internal enum class RestoreKind { LATEST, SNAPSHOT, LEGACY }
 internal data class DriveRestorePoint(
     val file: DriveBackupFile, val kind: RestoreKind, val device: String? = null,
     val number: Long? = null, val label: String? = null,
+    val date: java.time.Instant = file.created,
 ) {
     val older get() = kind != RestoreKind.LATEST
 }
@@ -23,7 +24,7 @@ internal class DriveSyncReader(
         val heads = objects.filter { it.name.startsWith("head-") }.map { file ->
             val device = file.name.removePrefix("head-").removeSuffix(".json")
             val head = readHead(file, device)
-            DriveRestorePoint(file, RestoreKind.LATEST, device, head.segment, head.label) to head
+            DriveRestorePoint(file, RestoreKind.LATEST, device, head.segment, head.label, java.time.Instant.parse(head.writtenAt)) to head
         }.sortedByDescending { java.time.Instant.parse(it.second.writtenAt) }
         val latest = heads.map { it.first }
         val snapshots = heads.flatMap { (_, head) ->
@@ -106,7 +107,7 @@ internal class DriveSyncReader(
         val version = file.appProperties["version"]?.toIntOrNull()
         if (version != null && version > SYNC_VERSION) throw InvalidSyncFile("This backup needs a newer version of Ahaarly.")
         if (version != SYNC_VERSION) throw InvalidSyncFile("Invalid backup file.")
-        drive.download(file, local)
+        drive.download(file, local, maxBytes = file.bytes)
         checkAccount()
         if (local.length() != file.bytes || local.sha256() != file.fingerprint)
             throw InvalidSyncFile("A backup file is incomplete or damaged.")

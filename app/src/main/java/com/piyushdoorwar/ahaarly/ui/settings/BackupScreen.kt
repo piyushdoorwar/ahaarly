@@ -207,7 +207,7 @@ fun BackupScreen(
                         }, style = MaterialTheme.typography.titleSmall, color = colors.muted)
                         points.forEach { point ->
                             TextButton(onClick = { vm.inspectDrive(account, point) }, enabled = canRestore && !state.busy) {
-                                Text(listOfNotNull(point.label, formatDriveTime(point.file.created),
+                                Text(listOfNotNull(point.label, formatDriveTime(point.date),
                                     if (kind == RestoreKind.LEGACY) Formatter.formatFileSize(context, point.file.bytes) else null)
                                     .joinToString(" · "))
                             }

@@ -248,7 +248,7 @@ internal class DriveBackup(
             try {
                 drive.download(point.file, local)
                 requireAccount(account)
-                backup.inspect(local)
+                backup.inspect(local).copy(syncThrough = 0L)
             } finally { local.delete() }
         } else {
             val staging = Files.createTempDirectory(context.cacheDir.toPath(), "sync-restore-").toFile()
@@ -266,9 +266,8 @@ internal class DriveBackup(
     /** A restored library starts a new history; never append to a head for a different state. */
     suspend fun restore(preview: com.piyushdoorwar.ahaarly.data.backup.BackupPreview) = locked {
         val current = status.first()
-        if (current.owner != null) {
-            val account = settings.values.first().account?.takeIf { it.id == current.owner }
-                ?: throw DriveFailure.ACCESS
+        val account = settings.values.first().account?.takeIf { it.id == current.owner }
+        if (account != null) {
             requireAccount(account)
             save(current.copy(deviceId = java.util.UUID.randomUUID().toString(), initialSnapshotComplete = false, firstSnapshotAt = null,
                 lastTime = null, lastSize = 0, lastVerifiedAt = null, backupExpectedSince = Instant.now().toString()))

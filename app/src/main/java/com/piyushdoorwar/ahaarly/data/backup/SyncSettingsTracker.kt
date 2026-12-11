@@ -35,9 +35,9 @@ internal class SyncSettingsTracker(private val database: AhaarlyDatabase, privat
     private val outbox = database.syncOutbox()
 
     suspend fun reconcile() = mutex.withLock {
-        val records = backedUpSettings(settings.values.first())
         database.withTransaction {
-            records.forEach { row ->
+            // Read inside the transaction so a concurrent restore cannot apply an older projection afterwards.
+            backedUpSettings(settings.values.first()).forEach { row ->
                 if (outbox.insertSetting(row) == -1L) outbox.updateSetting(row.id, row.data)
             }
         }

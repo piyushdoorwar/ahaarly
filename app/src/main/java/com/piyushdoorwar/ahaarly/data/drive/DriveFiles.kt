@@ -137,16 +137,19 @@ internal class DriveFiles(private val accessToken: String) {
             }
         }
 
-    suspend fun download(file: DriveBackupFile, destination: File) {
+    suspend fun download(file: DriveBackupFile, destination: File, maxBytes: Long = Long.MAX_VALUE) {
         val job = currentCoroutineContext()
         call("GET", "$FILES/${encoded(file.id)}?alt=media") { reply ->
             reply.inputStream.use { source ->
                 destination.outputStream().buffered().use { output ->
                     val bytes = ByteArray(64 * 1024)
+                    var written = 0L
                     while (true) {
                         job.ensureActive()
                         val count = source.read(bytes)
                         if (count == -1) break
+                        written += count
+                        if (written > maxBytes) throw InvalidSyncFile("A backup file is too large.")
                         output.write(bytes, 0, count)
                     }
                 }

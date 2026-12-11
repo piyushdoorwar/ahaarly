@@ -105,6 +105,25 @@ class IncrementalUploaderTest {
         assertFalse(source.pending)
     }
 
+    @Test fun DS_11_daily_snapshot_is_published_before_head_and_never_rewrites_a_committed_snapshot() = runBlocking {
+        val source = Source()
+        val store = Store()
+        val uploader = uploader(source, store)
+        uploader.upload()
+        source.time = 11; source.pending = true
+        uploader.upload()
+        source.time = 12
+        val compacted = uploader.compact { listOf(row(11)) }!!
+        assertEquals(1L, compacted.segment)
+        assertEquals(1L, compacted.snapshot)
+        assertEquals(11L, compacted.through)
+        assertEquals(SyncNames.snapshot(device,1),store.writes[store.writes.lastIndex-1])
+        assertEquals(SyncNames.head(device),store.writes.last())
+        val writes = store.writes.toList()
+        assertNull(uploader.compact { listOf(row(11)) })
+        assertEquals(writes, store.writes)
+    }
+
     @Test fun DS_06_missing_format_or_version_is_rejected() {
         val text = """{"device":"$device","segment":0,"snapshot":0,"through":0,"label":"Phone","appVersion":"test","writtenAt":"now"}"""
         try { syncJson.decodeFromString<SyncHead>(text); fail("Missing format and version") }
