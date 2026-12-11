@@ -21,7 +21,7 @@ internal sealed record ProductData(
     string? BarcodeMatch,
     string? LabelReader,
     string? AppVersion,
-    string? Capture = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Capture = null);
 
 internal sealed record ProductVersion(ProductData Product, int Version, DateTimeOffset UpdatedAt, bool Retired)
 {
