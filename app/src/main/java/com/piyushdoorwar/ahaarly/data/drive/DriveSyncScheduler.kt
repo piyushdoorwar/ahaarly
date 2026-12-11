@@ -58,6 +58,7 @@ class DriveSyncTriggerWorker(context: Context, parameters: WorkerParameters) : C
 internal data class SyncScheduleState(
     val owner: String?, val connected: Boolean, val blocked: Boolean, val initialComplete: Boolean,
     val changes: PendingSyncChanges, val foreground: Boolean, val started: Boolean,
+    val deviceId: String? = null,
 ) {
     val eligible: Boolean get() = connected && !blocked && (!initialComplete || changes.count > 0)
 }
@@ -68,7 +69,8 @@ internal fun syncSchedulePlan(previous: SyncScheduleState?, next: SyncScheduleSt
     if (!next.started || !next.eligible) return null
     val reopened = next.foreground && previous?.foreground != true
     val backgrounded = !next.foreground && previous?.foreground == true
-    val newlyConnected = previous == null || previous.owner != next.owner || !previous.connected || previous.blocked
+    val newlyConnected = previous == null || previous.owner != next.owner || !previous.connected || previous.blocked ||
+        previous.deviceId != next.deviceId || previous.initialComplete && !next.initialComplete
     val changed = (next.changes.latest ?: Long.MIN_VALUE) > (previous?.changes?.latest ?: Long.MIN_VALUE) ||
         next.changes.count > (previous?.changes?.count ?: 0)
     if (!reopened && !backgrounded && !newlyConnected && !changed) return null
@@ -95,7 +97,7 @@ internal class DriveSyncScheduler(
         combine(drive.status, settings.values, database.syncOutbox().observePending(), activity) { status, prefs, changes, lifecycle ->
             val connected = status.owner != null && status.owner == prefs.account?.id && drive.authorization.available()
             SyncScheduleState(status.owner, connected, status.automaticBlocked, status.initialSnapshotComplete,
-                changes, lifecycle.foreground, lifecycle.started)
+                changes, lifecycle.foreground, lifecycle.started, status.deviceId)
         }.distinctUntilChanged().collect { next ->
             if (next.connected && (previous?.connected != true || previous?.owner != next.owner)) drive.ensureDailyWork()
             if (!next.connected || next.blocked) {

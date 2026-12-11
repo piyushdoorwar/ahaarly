@@ -87,6 +87,12 @@ internal class DriveBackup(
 
     suspend fun dismissRestoreOffer() {
         context.drivePrefs.edit { it[RESTORE_OFFERED] = "yes" }
+        if (INCREMENTAL_BACKUP_ENABLED) {
+            val current = status.first()
+            if (current.owner != null && !current.automaticBlocked &&
+                settings.values.first().account?.id == current.owner)
+                enqueueIncrementalTrigger(context, immediate = true, unmetered = !current.initialSnapshotComplete)
+        }
     }
 
     suspend fun connect(account: SignedInAccount, accessToken: String) = locked {

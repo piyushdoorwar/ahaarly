@@ -27,8 +27,9 @@ internal class DriveSyncMaintenance(
         val inventory = drive.syncObjects()
         // Only compact the current device's committed history, never another device's files.
         val snapshotFiles = inventory.filter { snapshotNumber(it.name, head.device) != null }
-        val keep = snapshotsToKeep(snapshotFiles.mapNotNull { snapshotNumber(it.name, head.device) }, head.snapshot)
-        if (head.snapshot !in keep) throw InvalidSyncFile("Backup snapshot missing.")
+        val keep = head.restorePoints.toSet()
+        if (!snapshotFiles.mapNotNull { snapshotNumber(it.name, head.device) }.containsAll(keep))
+            throw InvalidSyncFile("Backup snapshot missing.")
         reader.rowsForHead(head) // verify the committed chain before pruning anything
         val expired = snapshotFiles.filter {
             val n = snapshotNumber(it.name, head.device)!!

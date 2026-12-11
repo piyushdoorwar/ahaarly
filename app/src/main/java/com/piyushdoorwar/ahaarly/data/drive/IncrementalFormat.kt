@@ -31,10 +31,14 @@ internal data class SyncHead(
     val device: String, val segment: Long, val snapshot: Long, val through: Long,
     val label: String, val appVersion: String, val writtenAt: String,
     @Required val format: String = SYNC_FORMAT, @Required val version: Int = SYNC_VERSION,
+    // A file becomes a restore point only when explicitly published by the head.
+    val restorePoints: List<Long> = listOf(snapshot),
 ) {
     fun validate(expected: String) {
         validateEnvelope(format, version, device, expected)
         if (snapshot < 0 || segment < snapshot || segment == Long.MAX_VALUE || through < 0 ||
+            restorePoints.size !in 1..5 || restorePoints.firstOrNull() != snapshot ||
+            restorePoints.any { it !in 0..snapshot } || restorePoints != restorePoints.distinct().sortedDescending() ||
             runCatching { java.time.Instant.parse(writtenAt) }.isFailure) throw InvalidSyncFile("Invalid backup head.")
     }
 }

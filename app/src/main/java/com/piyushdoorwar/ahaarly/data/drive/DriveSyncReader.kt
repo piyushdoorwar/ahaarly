@@ -30,7 +30,7 @@ internal class DriveSyncReader(
         val snapshots = heads.flatMap { (_, head) ->
             objects.mapNotNull { file ->
                 val n = snapshotNumber(file.name, head.device) ?: return@mapNotNull null
-                if (n > head.snapshot) return@mapNotNull null
+                if (n !in head.restorePoints) return@mapNotNull null
                 DriveRestorePoint(file, RestoreKind.SNAPSHOT, head.device, n, head.label)
             }
         }.sortedByDescending { it.file.created }
@@ -62,6 +62,8 @@ internal class DriveSyncReader(
             through = head.through
         } else {
             val n = point.number ?: throw InvalidSyncFile("Invalid backup snapshot.")
+            val head = readHead(required(SyncNames.head(device)), device)
+            if (n !in head.restorePoints) throw InvalidSyncFile("This restore point is no longer available.")
             val snapshot = readSnapshot(required(SyncNames.snapshot(device, n)), device)
             rows = snapshot.rows
             through = snapshot.through

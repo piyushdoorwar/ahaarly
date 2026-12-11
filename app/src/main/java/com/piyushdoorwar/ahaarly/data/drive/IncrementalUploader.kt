@@ -61,7 +61,7 @@ internal class IncrementalUploader(
                 store.put(SyncNames.segment(device, number), payload, "application/json", replace = true)
             }
             val next = SyncHead(device, number, previous?.snapshot ?: number, batch.through,
-                label, appVersion, now())
+                label, appVersion, now(), restorePoints = previous?.restorePoints ?: listOf(number))
             next.validate(device)
             payload.writeText(syncJson.encodeToString(next))
             store.put(SyncNames.head(device), payload, "application/json", replace = true)
@@ -99,7 +99,9 @@ internal class IncrementalUploader(
             snapshot.validate(device)
             payload.writeText(syncJson.encodeToString(snapshot))
             store.put(SyncNames.snapshot(device, number), payload, "application/json", replace = true)
-            val next = SyncHead(device, number, number, through, label, appVersion, now())
+            val next = SyncHead(device, number, number, through, label, appVersion, now(),
+                restorePoints = (listOf(number) + previous.restorePoints).distinct().sortedDescending().take(5))
+            next.validate(device)
             payload.writeText(syncJson.encodeToString(next))
             store.put(SyncNames.head(device), payload, "application/json", replace = true)
             source.acknowledge(through)
