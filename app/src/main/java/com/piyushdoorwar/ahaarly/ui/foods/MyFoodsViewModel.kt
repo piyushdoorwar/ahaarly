@@ -899,7 +899,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         CaptureQuestions.protect(before.food, validated, before.userFacts)
                     }?.also { draft ->
                     val seed = before.loggedSeed ?: return@also
-                    val errors = seed.problems(draft)
+                    // MF-15a: label nutrition has its own reference basis. A conversion
+                    // of the old eaten portion is needed only when scaling the old estimate.
+                    val hasPhotoEvidence = requested.any { it.user && it.apiPhotos().any(File::isFile) }
+                    val independentLabel = seed.permitsIndependentLabel(draft, text, hasPhotoEvidence)
+                    val errors = seed.problems(draft, independentLabel)
                     require(errors.isEmpty()) { errors.joinToString("; ") }
                     val differences = seed.differences(draft)
                     val hasLabelEvidence = seed.sourceText.any(::mentionsNutritionLabel) || requested.any {

@@ -43,6 +43,37 @@ class LoggedFoodSeedTest {
         assertEquals(listOf("values.sodium: carry the logged value, scaled"), seed.problems(bowl.copy(nutrients = bowl.nutrients - "sodium")))
     }
 
+    @Test fun `MF-15a SK-59a independent label can save 100g or 20g without original tablespoon weight`() {
+        val cheese = dal.copy(name = "Amul Jalapeno cheese spread", brand = "Amul",
+            quantity = 1.0, unit = "tbsp", kcal = 40.0, protein_g = 1.5, carbs_g = 1.0,
+            fat_g = 3.3, fiber_g = 0.0, nutrients = """{"sodium":130,"saturated_fat":2.2}""")
+        val seed = cheese.loggedFoodSeed(emptyList())
+        val label = MyFood("Cheese Sauce (Jalapeno)", brand = "Amul", size = "200 g",
+            portion = 100.0, unit = "g", source = com.piyushdoorwar.ahaarly.core.model.MyFoodSource.LABEL_PHOTO,
+            nutrients = mapOf("kcal" to 196.0, "protein_g" to 12.0, "carbs_g" to 1.1, "fat_g" to 16.0,
+                "sodium" to 500.0, "saturated_fat" to 9.6, "sugar" to 1.1, "trans_fat" to 0.0, "cholesterol" to 48.0))
+        val reply = "Values from the product label per 100 g; the logged tablespoon weight is unknown."
+        assertEquals(null, seed.expectedValues(label))
+        assertTrue(label.issues().isEmpty())
+        assertTrue(seed.permitsIndependentLabel(label, reply, true))
+        assertTrue(seed.problems(label, independentLabel = true).isEmpty())
+        assertTrue(seed.independentLabelReview(label))
+        assertFalse(label.nutrients.containsKey("fiber_g"))
+        assertEquals(0.0, seed.eaten.nutrients.getValue("fiber_g"), 0.0)
+        val serving = label.copy(portion = 20.0, nutrients = label.nutrients.mapValues { it.value / 5 })
+        assertTrue(seed.permitsIndependentLabel(serving, reply, true))
+        assertTrue(seed.problems(serving, independentLabel = true).isEmpty())
+        assertEquals(39.2, serving.nutrients.getValue("kcal"), 1e-9)
+        assertFalse(seed.permitsIndependentLabel(label, reply, false))
+        assertFalse(seed.permitsIndependentLabel(label, "Estimated values.", true))
+        assertFalse(seed.permitsIndependentLabel(label.copy(source = com.piyushdoorwar.ahaarly.core.model.MyFoodSource.AI_ESTIMATE), reply, true))
+        assertFalse(seed.permitsIndependentLabel(label.copy(nutrients = label.nutrients - "protein_g"), reply, true))
+        assertFalse(seed.permitsIndependentLabel(label.copy(unit = "tbsp"), reply, true))
+        assertFalse(seed.permitsIndependentLabel(label.copy(size = null), reply, true))
+        assertTrue(seed.problems(label).any { it.contains("original logged 1 tbsp") })
+        assertFalse(seed.problems(label).any { it.startsWith("ask the user for the weight or volume of the reference") })
+    }
+
     @Test fun `MF-15 SK-59 repeated differences need a reason naming the changed nutrients and a source`() {
         val seed = dal.loggedFoodSeed(listOf("The label has different calories"))
         val fromLabel = bowl.copy(nutrients = bowl.nutrients + ("kcal" to 130.0))

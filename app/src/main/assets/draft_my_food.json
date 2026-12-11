@@ -1,6 +1,6 @@
 {
   "name": "draft_my_food",
-  "description": "Propose the current single editable My Foods item. Calories, protein, carbohydrate and fat are required for the reference portion; a packaged product also needs brand and size. Read them from the label or ask the user; never invent them for a packaged food. Put other nutrients in values and omit unknown ones. Preserve existing values the user did not ask to change. If the app answers with an error, fix the named fields or ask the user.",
+  "description": "Propose the current single editable My Foods item. Calories, protein, carbohydrate and fat are required for the reference portion; a packaged product also needs brand and size. Read them from the label or ask the user; never invent them for a packaged food. Put other nutrients in values and omit unknown ones. Preserve existing values the user did not ask to change. If the app answers with an error, fix the named fields or ask the user. For a complete label with a known g/mL basis, draft directly from that label even if the earlier eaten portion cannot be converted; describe the independent label source in the reply and leave unknown optional values out. Pack size is separate from reference portion.",
   "strict": true,
   "input_schema": {
     "type": "object",
@@ -25,7 +25,11 @@
     "properties": {
       "capture_source": {
         "type": "string",
-        "enum": ["label_photo", "manual", "ai_estimate"],
+        "enum": [
+          "label_photo",
+          "manual",
+          "ai_estimate"
+        ],
         "description": "Use label_photo only for nutrition transcribed from a legible package label in an attached photo, manual for product values supplied by the user, and ai_estimate for estimates."
       },
       "name": {
@@ -51,7 +55,7 @@
       },
       "portion": {
         "type": "number",
-        "description": "Reference portion amount, above 0."
+        "description": "Reference portion amount, above 0. For per-100 g nutrition, use 100 here and g as unit; do not use total pack weight unless the values are for that entire pack."
       },
       "unit": {
         "type": "string",
@@ -61,7 +65,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "description": "Weight or volume of the reference portion, not the original eaten amount. Null if reference unit is already g or ml, or if unknown."
       },
       "equivalent_unit": {
         "anyOf": [

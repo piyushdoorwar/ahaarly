@@ -80,7 +80,10 @@ fun MyFoodEditor(
         raw.isNotBlank() && (!Numbers.validNutrientInput(raw, NutrientCatalog[key]?.unit?.symbol) ||
             raw.number()?.let { value -> NutrientCatalog[key]?.let { value in 0.0..it.max } } != true)
     }
-    val problems = (food.issues() + loggedSeed?.problems(food).orEmpty() + invalid.keys.map { NutrientCatalog[it]?.label ?: it } +
+    // Only the already accepted label draft can enter this review branch; ordinary
+    // estimate drafts still have to scale from the original logged portion.
+    val independentLabel = loggedSeed?.independentLabelReview(initial) == true
+    val problems = (food.issues() + loggedSeed?.problems(food, independentLabel).orEmpty() + invalid.keys.map { NutrientCatalog[it]?.label ?: it } +
         listOfNotNull("Equivalent weight or volume".takeIf { equivalent.isNotBlank() && equivalent.number() == null },
             "Brand".takeIf { captureDetails && food.brand.isNullOrBlank() },
             "Pack size".takeIf { captureDetails && food.size.isNullOrBlank() })).distinct()
@@ -181,7 +184,13 @@ fun MyFoodEditor(
 @Composable
 private fun LoggedPortionSummary(seed: LoggedFoodSeed, food: MyFood) {
     val colors = LocalAhaarlyColors.current
-    val expected = seed.expectedValues(food) ?: return
+    val expected = seed.expectedValues(food)
+    if (expected == null) {
+        if (seed.independentLabelReview(food)) Text(
+            "From the product label. Your logged ${seed.eaten.serving} cannot be compared without its weight or volume. The original log is unchanged.",
+            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+        return
+    }
     val unitText = food.equivalent_amount?.let { " (${displayAmount(it, food.equivalent_unit)} ${food.equivalent_unit})" }.orEmpty()
     Text("From your log: ${seed.eaten.serving} = ${displayAmount(seed.eaten.nutrients.getValue("kcal"), "kcal")} kcal, " +
         "so ${food.serving}$unitText = ${displayAmount(expected.getValue("kcal"), "kcal")} kcal", color = colors.muted)

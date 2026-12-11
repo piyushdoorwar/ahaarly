@@ -29,14 +29,31 @@ data class LoggedFoodSeed(val eaten: MyFood, val sourceText: List<String> = empt
         if (expected == 0.0) actual != 0.0 else abs(actual - expected) > maxOf(expected * 0.02, 0.5)
     }
 
-    fun problems(draft: MyFood): List<String> = buildList {
-        for (key in eaten.nutrients.keys - draft.nutrients.keys) add("values.$key: carry the logged value, scaled")
-        if (expectedValues(draft) == null || draft.needsEquivalent) {
-            add("ask the user for the weight or volume of ${draft.claudeServing}")
+    /** MF-15a: a complete label basis does not depend on the amount previously eaten.
+     * The caller may opt in only after validating label provenance, or when reviewing
+     * that already accepted draft. Required nutrients and identity remain validated.
+     */
+    fun problems(draft: MyFood, independentLabel: Boolean = false): List<String> = buildList {
+        val comparable = expectedValues(draft) != null
+        val independent = independentLabel && !comparable && !draft.needsEquivalent
+        if (!independent) {
+            for (key in eaten.nutrients.keys - draft.nutrients.keys) add("values.$key: carry the logged value, scaled")
+            if (!comparable) add("ask the user for the weight or volume of the original logged ${eaten.claudeServing} to compare with ${draft.claudeServing}; or use independent label values if available")
         }
+        if (draft.needsEquivalent) add("ask the user for the weight or volume of the reference ${draft.claudeServing}")
         if (!eaten.brand.isNullOrBlank() && draft.brand.isNullOrBlank()) add("brand: keep the logged brand or ask what was on the label")
         if (!eaten.size.isNullOrBlank() && draft.size.isNullOrBlank()) add("size: keep the logged size or ask what was on the label")
     }
+
+    internal fun permitsIndependentLabel(draft: MyFood, reply: String, hasPhotoEvidence: Boolean): Boolean =
+        expectedValues(draft) == null &&
+            draft.source == MyFoodSource.LABEL_PHOTO &&
+            hasPhotoEvidence && mentionsNutritionLabel(reply) &&
+            draft.issues().isEmpty() && !draft.needsEquivalent &&
+            !draft.brand.isNullOrBlank() && !draft.size.isNullOrBlank()
+
+    internal fun independentLabelReview(draft: MyFood): Boolean =
+        draft.source == MyFoodSource.LABEL_PHOTO && expectedValues(draft) == null && !draft.needsEquivalent
 }
 
 internal fun permitsLabelValues(
