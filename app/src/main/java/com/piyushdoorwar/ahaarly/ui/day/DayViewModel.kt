@@ -606,8 +606,11 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun approve(entries: List<FoodEntry>, drinkRows: List<DrinkEntry>, linked: List<DrinkEntry>, onLocalSaved: () -> Unit = {}) {
         val chat = _selected.value.id
-        runAction(status = "Updating Health Connect…") {
-            if (!container.sync.approve(entries, drinkRows, ZoneId.systemDefault(), ::canRead, linked, onLocalSaved)) return@runAction
+        runAction(status = "Saving on this device…") {
+            if (!container.sync.approve(entries, drinkRows, ZoneId.systemDefault(), ::canRead, linked) {
+                _action.value = _action.value.copy(status = "Syncing…")
+                onLocalSaved()
+            }) return@runAction
             flushPackagedShares()
             if (entries.isNotEmpty()) {
                 container.telemetry.recordFeature(
@@ -783,7 +786,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     private fun runAction(sending: Boolean = false, status: String? = null, pendingSend: PendingSend? = null, block: suspend () -> Unit) {
         if (_action.value.busy) return
-        _action.value = ChatAction(busy = true, sending = sending, status = status, pendingSend = pendingSend)
+        _action.value = ChatAction(busy = true, sending = sending, status = status ?: if (sending) null else "Working…", pendingSend = pendingSend)
         actionJob = viewModelScope.launch {
             try {
                 block()

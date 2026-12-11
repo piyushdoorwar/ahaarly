@@ -191,7 +191,7 @@ private fun ReceiptStatus(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         ActivityStatusLine(when (status) {
             ActivityStatus.FAILED -> (listOf("Not in Health Connect") + reasons).joinToString(" · ")
-            ActivityStatus.RUNNING -> "Saving to Health Connect"
+            ActivityStatus.RUNNING -> "Syncing with Health Connect…"
             else -> "In Health Connect"
         }, status)
         if (failures.isNotEmpty()) {

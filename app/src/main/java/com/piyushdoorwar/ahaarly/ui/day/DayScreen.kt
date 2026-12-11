@@ -733,21 +733,21 @@ fun DayScreen(
     )
     packagedDetails?.let { (entryId, food) ->
         MyFoodEditor(food, title = "Add product details", onDismiss = { packagedDetails = null },
-            captureDetails = true, onSave = { vm.addPackagedDetails(entryId, it) {
+            captureDetails = true, busy = action.busy, onSave = { vm.addPackagedDetails(entryId, it) {
                 packagedDetails = null
                 foodSaveFeedback = entryId to SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
             } })
     }
     packagedComparison?.let { (ref, food) ->
-        MyFoodEditor(food, title = "Update saved food", saved = ref.food, onDismiss = { packagedComparison = null },
+        MyFoodEditor(food, title = "Update saved food", saved = ref.food, busy = action.busy, onDismiss = { packagedComparison = null },
             onSave = { vm.saveCardFood(ref, it) { packagedComparison = null } })
     }
     editingCardFood?.let { ref ->
-        MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food,
+        MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food, busy = action.busy,
             onDismiss = { editingCardFood = null }, onSave = { vm.saveCardFood(ref, it) { editingCardFood = null } })
     }
     selectedEquivalent?.let { (_, ref, offer) ->
-        MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food, requestedEquivalent = offer.measure,
+        MyFoodEditor(ref.food, title = "Edit saved food", saved = ref.food, busy = action.busy, requestedEquivalent = offer.measure,
             onDismiss = { editingEquivalent = null }, onSave = { food ->
                 vm.saveEquivalent(ref, food, offer.measure) { editingEquivalent = null }
             })

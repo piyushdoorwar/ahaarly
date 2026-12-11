@@ -43,6 +43,7 @@ fun MyFoodEditor(
     loggedSeed: LoggedFoodSeed? = null,
     reviewingCapture: Boolean = false,
     captureDetails: Boolean = false,
+    busy: Boolean = false,
 ) {
     var barcode by remember(initial) { mutableStateOf(initial.barcode) }
     var scanningBarcode by remember(initial) { mutableStateOf(false) }
@@ -114,10 +115,11 @@ fun MyFoodEditor(
                 singleLine = true, isError = captureDetails && unit.isBlank())
         }
     }
-    Dialog(onDismissRequest = onDismiss) {
+    val close = { if (!busy) onDismiss() }
+    Dialog(onDismissRequest = close) {
         Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
             Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                DialogHeader(title, onDismiss)
+                DialogHeader(title, close)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 530.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     catalogNote?.let { Text(it, color = colors.muted) }
@@ -159,9 +161,9 @@ fun MyFoodEditor(
                         TextButton(onClick = { more = !more }) { Text(if (more) "Show fewer fields" else "More nutrients") }
                     }
                 }
-                PrimaryButton(enabled = problems.isEmpty() && (requestedEquivalent == null || food.supportsEquivalent(requestedEquivalent)),
+                PrimaryButton(enabled = !busy && problems.isEmpty() && (requestedEquivalent == null || food.supportsEquivalent(requestedEquivalent)),
                     onClick = { onSave(food) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-                    Text("Save")
+                    Text(if (busy) "Saving…" else "Save")
                 }
             }
         }

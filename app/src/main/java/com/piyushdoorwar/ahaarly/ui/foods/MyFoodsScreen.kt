@@ -94,6 +94,7 @@ fun MyFoodsScreen(
 ) {
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
     val pending by vm.pending.collectAsStateWithLifecycle()
+    val storing by vm.storing.collectAsStateWithLifecycle()
     val canSeed by vm.canSeed.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.refreshSeederAccess() }
     val colors = LocalAhaarlyColors.current
@@ -170,14 +171,14 @@ fun MyFoodsScreen(
             PinnedPageBar("My Foods", list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)
         }
     }
-    if (addManually) MyFoodEditor(MyFood(), title = "Add food manually", onDismiss = { addManually = false },
+    if (addManually) MyFoodEditor(MyFood(), title = "Add food manually", busy = storing, onDismiss = { addManually = false },
         onSave = { vm.store(it, null, { addManually = false }, { error = "Couldn't save the food." }) })
     selected?.let { selected ->
         when {
             edit && match == null -> MyFoodEditor(
                 selected.food, onDismiss = { edit = false },
                 onSave = { vm.store(it, selected.id, { edit = false }, { error = "Couldn't save the food." }) },
-                title = "Edit saved food", onBarcode = { barcodeOpen = true }, saved = selected.food,
+                title = "Edit saved food", onBarcode = { barcodeOpen = true }, saved = selected.food, busy = storing,
             )
             deleting -> AlertDialog(onDismissRequest = { deleting = false }, title = { Text("Delete saved food?") },
                 text = { Text("${selected.food.label}. Past food log entries keep their saved values.") },
@@ -237,7 +238,7 @@ fun MyFoodsScreen(
     var webReview by remember { mutableStateOf<Pair<BarcodeMatch, MyFood>?>(null) }
     var savingWeb by remember { mutableStateOf(false) }
     match?.let { result ->
-        if (webReview == null) MyFoodEditor(result.food, onDismiss = { match = null }, onSave = { food ->
+        if (webReview == null) MyFoodEditor(result.food, busy = storing, onDismiss = { match = null }, onSave = { food ->
             if (result.webResult && food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
                 webReview = result to food
             else vm.store(food, result.savedId, { match = null }, { error = "Couldn't save the food."; match = null })
@@ -507,7 +508,7 @@ fun FoodEditorChatScreen(
             }
         }
     }, saved = saved, loggedSeed = session.loggedSeed, reviewingCapture = !session.captureMode,
-        captureDetails = session.captureMode)
+        captureDetails = session.captureMode, busy = saving)
     sharing?.let { (food, result) ->
         fun returnToReview() {
             if (submittingSeed) return

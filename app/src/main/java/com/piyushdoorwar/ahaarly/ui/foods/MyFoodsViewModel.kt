@@ -149,6 +149,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val dao = container.database.dayDao()
     private val repository = MyFoodRepository(container.database)
     val foods = repository.foods
+    private val _storing = MutableStateFlow(false)
+    internal val storing = _storing.asStateFlow()
     private val _saveFeedback = MutableStateFlow<com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent?>(null)
     internal val saveFeedback = _saveFeedback.asStateFlow()
     internal fun dismissSaveFeedback(event: com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent) {
@@ -528,6 +530,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             onError()
             return
         }
+        if (!_storing.compareAndSet(false, true)) return
         val hadAiTurns = _session.value.turns.any { !it.localOnly }
         viewModelScope.launch {
             try {
@@ -550,14 +553,16 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     !food.barcode.isNullOrBlank() -> "barcode"
                     else -> "manual_edit"
                 }
-                container.telemetry.recordFeature("my_food_saved", "my_foods", detail = mode)
-                if (catalogDraft != null) queueCatalogDraft(catalogDraft)
                 onSaved()
                 _saveFeedback.value = com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
+                container.telemetry.recordFeature("my_food_saved", "my_foods", detail = mode)
+                if (catalogDraft != null) viewModelScope.launch { queueCatalogDraft(catalogDraft) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 onError()
+            } finally {
+                _storing.value = false
             }
         }
     }
