@@ -72,9 +72,18 @@ jobs:
             echo "revision=$revision"
           } >> "$GITHUB_OUTPUT"
 
+  ci:
+    name: CI
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+    with:
+      revision: ${{ needs.prepare.outputs.revision }}
+
   android:
     name: Build and sign Android
-    needs: prepare
+    needs: [prepare, ci]
     runs-on: ubuntu-latest
     env:
       AHAARLY_VERSION: ${{ needs.prepare.outputs.version }}
@@ -97,10 +106,7 @@ jobs:
           ref: ${{ needs.prepare.outputs.revision }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Public guard (full history)
-        run: python3 scripts/public_guard.py --history
-      - name: SQLite upgrade test
-        run: python3 scripts/test_conversation_migration.py
+      # Public guard, SQLite upgrade and unit tests already ran in the CI stage (RL-03a).
       - name: Verify pricing was checked for this release
         run: python3 scripts/check_pricing_review.py
       - uses: actions/setup-java@v6
@@ -118,8 +124,8 @@ jobs:
           echo "AHAARLY_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           echo "$AHAARLY_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           echo "AHAARLY_UPLOAD_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
-      - name: Test and build signed APK and AAB
-        run: ./gradlew --no-daemon testSiteDebugUnitTest testPlayDebugUnitTest assembleSiteRelease bundlePlayRelease
+      - name: Build signed APK and AAB
+        run: ./gradlew --no-daemon assembleSiteRelease bundlePlayRelease
       - name: Verify signature and collect files
         run: |
           apksigner=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1)
@@ -143,8 +149,8 @@ jobs:
         run: rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/upload.jks"
 
   image:
-    name: Build, test and push backend image
-    needs: prepare
+    name: Build, check and push backend image
+    needs: [prepare, ci]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -157,13 +163,7 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.revision }}
           persist-credentials: false
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
-      - name: Test API and release manifests
-        run: |
-          dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj
-          python3 .github/scripts/test_release_generator.py
+      # API and release manifest tests already ran in the CI stage (RL-03a).
       - name: Build the backend and check migrations
         run: |
           # Publish a single image manifest to GHCR for Lightsail.
