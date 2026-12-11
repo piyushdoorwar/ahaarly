@@ -225,6 +225,7 @@ internal fun DashboardScreen(
                                     DashboardSource.STEPS -> null
                                 }
                                 WeeklyCard(metric, metrics.getValue(metric), selectedDay, today, { selected = it.toString() },
+                                    state = health.statuses[metric.source] ?: SourceStatus.UNCHECKED,
                                     headerActions = {
                                         connectionIcon(metric.source)
                                         if (viewLabel != null) {

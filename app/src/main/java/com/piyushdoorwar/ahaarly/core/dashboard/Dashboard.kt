@@ -15,6 +15,11 @@ internal enum class SourceStatus(val connectionAction: String? = null) {
 
 internal enum class SourceHeaderAction { CONNECT, RETRY, UNAVAILABLE }
 
+/** DH-18: unchecked/loading figures, and unavailable steps, use the same muted placeholder. */
+internal fun usesMetricPlaceholder(source: DashboardSource, state: SourceStatus, actual: Double?): Boolean =
+    actual == null && (state == SourceStatus.UNCHECKED || state == SourceStatus.LOADING ||
+        source == DashboardSource.STEPS && state != SourceStatus.READY)
+
 internal val SourceStatus?.headerAction: SourceHeaderAction?
     get() = when (this) {
         SourceStatus.DISABLED, SourceStatus.REVOKED -> SourceHeaderAction.CONNECT

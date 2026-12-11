@@ -38,6 +38,18 @@ class DashboardTest {
         }
     }
 
+    @Test fun `DH-18 disconnected steps use dash but local data remains visible`() {
+        for (status in SourceStatus.entries) {
+            assertFalse(usesMetricPlaceholder(DashboardSource.NUTRITION, status, 0.0))
+            assertFalse(usesMetricPlaceholder(DashboardSource.HYDRATION, status, 1450.4))
+            assertFalse(usesMetricPlaceholder(DashboardSource.STEPS, status, 2000.0))
+            assertEquals(status != SourceStatus.READY, usesMetricPlaceholder(DashboardSource.STEPS, status, null))
+        }
+        assertTrue(usesMetricPlaceholder(DashboardSource.NUTRITION, SourceStatus.UNCHECKED, null))
+        assertTrue(usesMetricPlaceholder(DashboardSource.HYDRATION, SourceStatus.LOADING, null))
+        assertFalse(usesMetricPlaceholder(DashboardSource.HYDRATION, SourceStatus.READY, null))
+    }
+
     @Test fun `DH-04 uses seven dates and excludes today and gaps from weekly denominators`() {
         val dates = dashboardDates(today)
         assertEquals((1..7).toList(), dates.map { it.dayOfMonth })

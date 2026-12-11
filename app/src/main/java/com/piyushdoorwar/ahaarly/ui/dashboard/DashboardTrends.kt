@@ -50,7 +50,8 @@ import java.time.LocalDate
 @Composable
 internal fun WeeklyCard(
     metric: DashboardMetric, points: List<MetricDay>, date: LocalDate, today: LocalDate,
-    select: (LocalDate) -> Unit, headerActions: @Composable () -> Unit, actions: @Composable () -> Unit,
+    select: (LocalDate) -> Unit, state: com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus,
+    headerActions: @Composable () -> Unit, actions: @Composable () -> Unit,
 ) {
     val insight = weeklyInsight(points, today)
     val colors = LocalAhaarlyColors.current
@@ -70,7 +71,7 @@ internal fun WeeklyCard(
         }
 
         WeekChart(metric, points, date, today, select)
-        SelectedDay(metric, selected, today)
+        SelectedDay(metric, selected, today, state)
 
         actions()
         HorizontalDivider(color = colors.border)
@@ -118,7 +119,8 @@ internal fun WeeklyCard(
 }
 
 @Composable
-private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalDate) {
+private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalDate,
+    state: com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus) {
     val colors = LocalAhaarlyColors.current
     val actual = point.actual
     val target = point.target
@@ -128,7 +130,8 @@ private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalD
     ) {
         Text(point.dayLabel(today), color = colors.accent, style = MaterialTheme.typography.titleSmall)
         Text(
-            point.actualLabel(metric), color = colors.ink,
+            if (com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder(metric.source, state, actual)) "—" else point.actualLabel(metric),
+            color = if (com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder(metric.source, state, actual)) colors.muted else colors.ink,
             style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
         )
         DashboardNote(point.targetLabel(metric))

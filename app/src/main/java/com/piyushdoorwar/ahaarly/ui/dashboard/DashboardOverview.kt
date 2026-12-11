@@ -53,6 +53,7 @@ import com.piyushdoorwar.ahaarly.core.dashboard.ReportedNutrient
 import com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus
 import com.piyushdoorwar.ahaarly.core.dashboard.SourceHeaderAction
 import com.piyushdoorwar.ahaarly.core.dashboard.headerAction
+import com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder
 import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.ui.components.IconTile
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
@@ -204,7 +205,7 @@ internal fun DashboardSourceIcon(
     val kind = source.kind
     Box(Modifier.size(48.dp)) {
         when (status.headerAction) {
-            SourceHeaderAction.CONNECT -> TooltipIconButton(AppIcons.link, "Connect $kind", onClick = onConnect)
+            SourceHeaderAction.CONNECT -> TooltipIconButton(AppIcons.link, "Connect $kind", colors.accent, onClick = onConnect)
             SourceHeaderAction.RETRY -> TooltipIconButton(AppIcons.statusFailed, "Retry $kind read", colors.warning, onClick = onRetry)
             SourceHeaderAction.UNAVAILABLE -> TooltipIconButton(AppIcons.linkOff, "Health Connect unavailable for $kind",
                 colors.muted, onClick = onUnavailable)
@@ -266,8 +267,7 @@ private fun TodayMetric(
                     style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink,
                 )
             } else {
-                val waiting = state == SourceStatus.UNCHECKED || state == SourceStatus.LOADING ||
-                    (metric == DashboardMetric.STEPS && state != SourceStatus.READY)
+                val waiting = usesMetricPlaceholder(metric.source, state, actual)
                 val placeholder = if (waiting) "—" else emptyLabel
                 Text(placeholder, Modifier.align(Alignment.CenterStart),
                     style = if (waiting) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleMedium,
