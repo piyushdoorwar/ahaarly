@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-11 Meal-plan logging lifecycle (MP-26a, MP-27a)
+
+- Inherit a linked proposal's meal reference on explicit replacement and validate its date/slot and new food rows. Pending derives from unresolved proposals and awaiting requests, not retained historical rows. Invalidate stale unanswered requests on plan replacement or retry, check again at commit. Preserve open reviews and confirmed history rather than deleting food when a plan changes. Moving a confirmed entry out of its planned date/slot clears its Logged contribution. No schema migration.
+
 ## 2026-12-11 Explicit Activity refresh (DH-20)
 
 - Add a trailing refresh icon on the Today Activity card. Read only today's Health Connect steps, immediately, rather than trigger the whole dashboard or poll faster. Preserve the existing automatic minute/foreground refresh and source-permission controls. Guard overlapping results and show progress/errors; do not promise a wearable sync.

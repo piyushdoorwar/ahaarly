@@ -147,6 +147,29 @@ Approved chat implementation: only today's active plan exposes Log this. Sending
   meal. Claude answers with an SK-A proposal for the full nutrient set, and I edit and
   confirm it in the review table as usual (CF-11). If I ate something different, I type it
   instead.
+- MP-26a **Linked logging lifecycle** (approved 2026-12-11). Before a retry and
+  again in the commit transaction, require today's active plan, its original chat
+  and meal, a still-pending request, and no other pending or confirmed linked
+  meal. If stale, mark that request obsolete and show a non-retryable explanation;
+  the user can discard it or log explicitly through ordinary chat. Never call
+  Claude for an already obsolete request. Replacing a plan invalidates its
+  unanswered Log this requests but does not silently discard open food reviews.
+  A correction replacing an open linked proposal inherits its exact plan/meal
+  reference, even if the plan is historical; it must propose new food entries for
+  that date/slot and may include same-day drinks only (linked drinks must refer
+  to newly proposed food). Reject drink-only, edit-existing, wrong-day/slot or
+  unrelated replacement calls for linked requests. A plain clarification reply
+  ends the request without logging; the user can start another explicit Log this.
+- MP-27a Pending is derived only from a still-awaiting linked request or a
+  proposed food row on an unresolved assistant message. Superseded/resolved
+  rows remain in history but never keep a meal pending. A surviving confirmed
+  linked food row counts as Logged only while its saved food date and meal slot
+  match the plan meal; moving/deleting all such rows clears the mark. Explicit
+  review of an already open proposal remains possible after plan replacement.
+  Keep typed actions in existing backups; filter orphan links and resolved
+  proposals on read, including after restore, with no schema migration.
+  *(tests: retry/replacement, drink-only, resolved/deleted/moved food,
+  backup-compatible projections and stale duplicate requests)*
 - MP-27 A plan meal counts as **Logged** once entries from a proposal answering its
   **Log this** message are confirmed. Deleting those entries clears it.
   *(test: logged state follows confirm and delete)*
