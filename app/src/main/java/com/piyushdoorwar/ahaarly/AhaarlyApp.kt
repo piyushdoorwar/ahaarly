@@ -63,7 +63,7 @@ class AppContainer(app: Application) {
     val claude = ClaudeService(app)
     val health = HealthConnectGateway(app, telemetry)
     internal val backup = BackupRepository(app, database, settings, photos)
-    internal val drive = DriveBackup(app, backup, settings, telemetry)
+    internal val drive = DriveBackup(app, backup, settings, syncSource, versionName.orEmpty(), telemetry)
     val drinks = DrinkRepository(database, health, settings)
     val chat = DayChatRepository(database, photos, claude, health, telemetry,
         lookupCatalogProduct = { code -> sessions.useSaved()?.let { authClient.lookupBarcode(code, it).asFood() } })

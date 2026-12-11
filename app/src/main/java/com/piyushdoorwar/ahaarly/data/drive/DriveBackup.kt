@@ -1,6 +1,8 @@
 package com.piyushdoorwar.ahaarly.data.drive
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.os.Build
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -50,10 +52,13 @@ internal data class DriveStatus(
     val backupExpectedSince: String? = null,
     /** DS-05: belongs to this Drive connection, never the exported library. */
     val deviceId: String? = null,
+    val initialSnapshotComplete: Boolean = false,
 ) {
+    val automaticBlocked get() = driveAutomaticBlocked(error)
+
     /** BK-14: a matching existing backup is verified without uploading a duplicate. */
     fun overdueSince(now: Instant): Instant? {
-        if (owner == null || error != null) return null
+        if (owner == null || error != null || initialSnapshotComplete) return null
         val anchor = listOfNotNull(lastVerifiedAt, lastTime, backupExpectedSince)
             .mapNotNull { runCatching { Instant.parse(it) }.getOrNull() }.maxOrNull() ?: return null
         return anchor.takeIf { Duration.between(it, now) >= Duration.ofDays(3) }
@@ -64,6 +69,8 @@ internal class DriveBackup(
     private val context: Context,
     private val backup: BackupRepository,
     private val settings: SettingsStore,
+    private val syncSource: SyncSource,
+    private val appVersion: String,
     private val telemetry: AppTelemetry? = null,
 ) {
     val authorization = DriveAuthorization(context)
@@ -87,12 +94,7 @@ internal class DriveBackup(
             deviceId = previous.deviceId ?: java.util.UUID.randomUUID().toString())
             else DriveStatus(owner = account.id, email = account.email, backupExpectedSince = now,
                 deviceId = java.util.UUID.randomUUID().toString()))
-        val request = PeriodicWorkRequestBuilder<DriveBackupWorker>(1, TimeUnit.DAYS)
-            .setInitialDelay(1, TimeUnit.DAYS)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED)
-                .setRequiresBatteryNotLow(true).build())
-            .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+        ensureDailyWork()
     }
 
     suspend fun recordConnectedBackupSeen(account: SignedInAccount) = locked {
@@ -109,6 +111,7 @@ internal class DriveBackup(
         val previous = status.first().takeIf { it.owner == account.id } ?: return@locked
         requireAccount(account)
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
+        cancelIncrementalWork(context)
         save(DriveStatus())
         try {
             authorization.revoke(account.email)
@@ -120,8 +123,21 @@ internal class DriveBackup(
         }
     }
 
+    internal fun ensureDailyWork() {
+        val request = PeriodicWorkRequestBuilder<DriveBackupWorker>(1, TimeUnit.DAYS)
+            .setInitialDelay(1, TimeUnit.DAYS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(
+                if (INCREMENTAL_BACKUP_ENABLED) NetworkType.CONNECTED else NetworkType.UNMETERED)
+                .setRequiresBatteryNotLow(!INCREMENTAL_BACKUP_ENABLED).build())
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
+    }
+
     /** True when a new file was uploaded, false when nothing changed or Drive is disconnected. */
-    suspend fun backUp(): Boolean = locked {
+    suspend fun backUp(automatic: Boolean = false): Boolean =
+        if (INCREMENTAL_BACKUP_ENABLED) incrementalBackUp(automatic) else fullBackUp()
+
+    private suspend fun fullBackUp(): Boolean = locked {
         val current = status.first()
         if (current.error == REVOKE_FAILED) return@locked false
         val account = settings.values.first().account?.takeIf { it.id == current.owner } ?: return@locked false
@@ -162,19 +178,54 @@ internal class DriveBackup(
         }
     }
 
-    /** Storage engine entry point; scheduling and migration policy are added in DS-07/16. */
-    internal suspend fun incrementalBackUp(
-        source: SyncSource, deviceLabel: String, appVersion: String,
-    ): SyncHead? = locked {
+    /** DS-07/16/19..22: first snapshot requires unmetered data unless explicitly requested. */
+    private suspend fun incrementalBackUp(automatic: Boolean): Boolean = locked {
         val current = status.first()
-        if (current.error == REVOKE_FAILED) return@locked null
-        val account = settings.values.first().account?.takeIf { it.id == current.owner } ?: return@locked null
-        val device = current.deviceId ?: java.util.UUID.randomUUID().toString().also {
-            save(current.copy(deviceId = it))
+        val account = settings.values.first().account?.takeIf { it.id == current.owner } ?: return@locked false
+        if (current.error == REVOKE_FAILED || automatic && current.automaticBlocked) return@locked false
+        if (backup.hasPendingRestore()) {
+            if (automatic) return@locked false
+            throw DriveFailure.UNAVAILABLE
         }
-        val drive = files(account)
-        val store = DriveSyncObjectStore(drive, device, context.cacheDir) { requireAccount(account) }
-        IncrementalUploader(source, store, device, deviceLabel, appVersion).upload()
+        if (automatic && !backup.hasLocalData() && !restoreOffered.first()) return@locked false
+        if (!authorization.available()) return@locked false
+        val network = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        if (automatic && !current.initialSnapshotComplete && network.isActiveNetworkMetered) {
+            enqueueIncrementalTrigger(context, immediate = true, unmetered = true)
+            return@locked false
+        }
+        try {
+            val device = current.deviceId ?: java.util.UUID.randomUUID().toString().also {
+                save(current.copy(deviceId = it))
+            }
+            val store = DriveSyncObjectStore(files(account), device, context.cacheDir) { requireAccount(account) }
+            val result = IncrementalUploader(syncSource, store, device, Build.MODEL, appVersion).upload()
+            // Recover status even when the last head succeeded but its response was lost.
+            val head = result ?: store.head(SyncNames.head(device))?.let {
+                syncJson.decodeFromString<SyncHead>(it).also { value -> value.validate(device) }
+            } ?: throw DriveFailure.UNAVAILABLE
+            requireAccount(account)
+            save(status.first().copy(initialSnapshotComplete = true, lastTime = head.writtenAt,
+                lastSize = if (result != null) store.uploadedBytes else status.first().lastSize,
+                error = null, lastVerifiedAt = Instant.now().toString()))
+            if (result != null) telemetry?.recordFeature("backup_completed", "backup", detail = "drive_incremental")
+            result != null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: DriveFailure) {
+            save(status.first().copy(error = e.message))
+            throw e
+        } catch (e: IOException) {
+            save(status.first().copy(error = "No connection. Try again."))
+            throw e
+        } catch (e: InvalidSyncFile) {
+            save(status.first().copy(error = e.message))
+            throw DriveFailure.UNAVAILABLE
+        } catch (_: Exception) {
+            // DS-21: never send exceptions which may contain serialized private rows.
+            save(status.first().copy(error = DriveFailure.UNAVAILABLE.message))
+            throw DriveFailure.UNAVAILABLE
+        }
     }
 
     suspend fun list(account: SignedInAccount) = locked {
@@ -240,12 +291,12 @@ internal class DriveBackup(
 
 class DriveBackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = try {
-        (applicationContext as AhaarlyApp).container.drive.backUp()
+        (applicationContext as AhaarlyApp).container.drive.backUp(automatic = true)
         Result.success()
     } catch (e: CancellationException) {
         throw e
-    } catch (_: DriveFailure) {
-        Result.success() // A grant or quota change needs user action. The next daily run checks again.
+    } catch (e: DriveFailure) {
+        if (INCREMENTAL_BACKUP_ENABLED && e.retryable && runAttemptCount < SYNC_MAX_RETRIES) Result.retry() else Result.success()
     } catch (_: IOException) {
         if (runAttemptCount < 3) Result.retry() else Result.success()
     }

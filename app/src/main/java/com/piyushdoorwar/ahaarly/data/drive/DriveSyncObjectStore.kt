@@ -8,6 +8,9 @@ internal class DriveSyncObjectStore(
     private val files: DriveFiles, private val device: String, private val cache: File,
     private val checkAccount: suspend () -> Unit,
 ) : SyncObjectStore {
+    var uploadedBytes: Long = 0
+        private set
+
     override suspend fun head(name: String): String? {
         require(name == SyncNames.head(device))
         checkAccount()
@@ -51,5 +54,6 @@ internal class DriveSyncObjectStore(
         checkAccount()
         if (uploaded.name != name || uploaded.fingerprint != fingerprint || uploaded.bytes != file.length())
             throw DriveFailure.UNAVAILABLE
+        uploadedBytes += file.length()
     }
 }
