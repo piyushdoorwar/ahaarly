@@ -9,7 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.data.backup.BackupPreview
-import com.piyushdoorwar.ahaarly.data.drive.DriveBackupFile
+import com.piyushdoorwar.ahaarly.data.drive.DriveRestorePoint
+import com.piyushdoorwar.ahaarly.data.drive.InvalidSyncFile
 import com.piyushdoorwar.ahaarly.data.drive.DriveFailure
 import com.piyushdoorwar.ahaarly.data.backup.InvalidBackup
 import kotlinx.coroutines.CancellationException
@@ -27,6 +28,7 @@ data class BackupUiState(
     val counts: BackupCounts? = null,
     val message: String? = null,
     val failed: Boolean = false,
+    val olderDrivePoint: Boolean = false,
 )
 
 class BackupViewModel(app: Application) : AndroidViewModel(app) {
@@ -37,7 +39,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     internal val driveAvailable get() = drive.authorization.available()
     private val _authorization = MutableStateFlow<PendingIntent?>(null)
     internal val authorization = _authorization.asStateFlow()
-    private val _files = MutableStateFlow<List<DriveBackupFile>?>(null)
+    private val _files = MutableStateFlow<List<DriveRestorePoint>?>(null)
     internal val files = _files.asStateFlow()
     private val _offerDriveRestore = MutableStateFlow(false)
     val offerDriveRestore = _offerDriveRestore.asStateFlow()
@@ -79,12 +81,13 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         showPreview(repository.inspect(uri))
     }
 
-    private fun showPreview(inspected: BackupPreview) {
+    private fun showPreview(inspected: BackupPreview, olderDrivePoint: Boolean = false) {
         preview = inspected
         val data = inspected.data
         val days = (data.entries.map { it.date } + data.drinks.map { it.date } + data.messages.map { it.date }).toSet().size
         _state.value = BackupUiState(counts = BackupCounts(data.entries.size + data.drinks.size,
-            days, data.foods.size, data.conversations.size, inspected.missingLogEntries))
+            days, data.foods.size, data.conversations.size, inspected.missingLogEntries),
+            olderDrivePoint = olderDrivePoint)
     }
 
     fun dismissDriveRestoreOffer() {
@@ -142,10 +145,10 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     internal fun hideDriveBackups() { _files.value = null }
 
-    internal fun inspectDrive(account: SignedInAccount, file: DriveBackupFile) = runBackup("Couldn't read this Drive backup.") {
+    internal fun inspectDrive(account: SignedInAccount, file: DriveRestorePoint) = runBackup("Couldn't read this Drive backup.") {
         hideDriveBackups()
         previewFromDrive = true
-        showPreview(drive.inspect(account, file))
+        showPreview(drive.inspect(account, file), olderDrivePoint = file.older && drive.status.first().owner == account.id)
     }
 
     internal fun disconnectDrive(account: SignedInAccount) = runBackup("Couldn't revoke Drive access. Try Disconnect again.") {
@@ -171,7 +174,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         runBackup("Couldn't restore the backup.") {
             preview = null
             try {
-                repository.restore(inspected)
+                drive.restore(inspected)
             } catch (e: Exception) {
                 if (repository.hasPendingRestore()) {
                     _startup.value = BackupStartup.FAILED
@@ -196,6 +199,8 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: InvalidBackup) {
+                _state.value = BackupUiState(message = e.message, failed = true)
+            } catch (e: InvalidSyncFile) {
                 _state.value = BackupUiState(message = e.message, failed = true)
             } catch (e: DriveFailure) {
                 _state.value = BackupUiState(message = e.message, failed = true)

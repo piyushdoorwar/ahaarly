@@ -229,28 +229,55 @@ internal class DriveBackup(
     }
 
     suspend fun list(account: SignedInAccount) = locked {
-        files(account).backups()
+        DriveSyncReader(files(account), context.cacheDir) { requireAccount(account) }.list()
     }
 
-    suspend fun inspect(account: SignedInAccount, file: DriveBackupFile) = locked {
+    suspend fun inspect(account: SignedInAccount, point: DriveRestorePoint) = locked {
         val drive = files(account)
-        val local = Files.createTempFile(context.cacheDir.toPath(), "drive-import-", ".json").toFile()
-        try {
-            drive.download(file, local)
-            requireAccount(account)
-            backup.inspect(local)
-        } finally {
-            local.delete()
+        if (point.kind == RestoreKind.LEGACY) {
+            val local = Files.createTempFile(context.cacheDir.toPath(), "drive-import-", ".json").toFile()
+            try {
+                drive.download(point.file, local)
+                requireAccount(account)
+                backup.inspect(local)
+            } finally { local.delete() }
+        } else {
+            val staging = Files.createTempDirectory(context.cacheDir.toPath(), "sync-restore-").toFile()
+            try {
+                val (data, through) = DriveSyncReader(drive, context.cacheDir) { requireAccount(account) }
+                    .rebuild(point, staging)
+                backup.inspectIncremental(data, staging, through)
+            } catch (error: Throwable) {
+                staging.deleteRecursively()
+                throw error
+            }
         }
+    }
+
+    /** A restored library starts a new history; never append to a head for a different state. */
+    suspend fun restore(preview: com.piyushdoorwar.ahaarly.data.backup.BackupPreview) = locked {
+        val current = status.first()
+        if (current.owner != null) {
+            val account = settings.values.first().account?.takeIf { it.id == current.owner }
+                ?: throw DriveFailure.ACCESS
+            requireAccount(account)
+            save(current.copy(deviceId = java.util.UUID.randomUUID().toString(), initialSnapshotComplete = false,
+                lastTime = null, lastSize = 0, lastVerifiedAt = null, backupExpectedSince = Instant.now().toString()))
+        }
+        backup.restore(preview)
+        dismissRestoreOffer()
     }
 
     suspend fun deleteAll(account: SignedInAccount) = locked {
         val drive = files(account)
-        drive.backups().forEach {
+        // Remove heads first so a partially completed deletion cannot advertise a broken chain.
+        val all = drive.syncObjects().sortedBy { if (it.name.startsWith("head-")) 0 else 1 } + drive.backups()
+        all.forEach {
             requireAccount(account)
             drive.delete(it.id)
         }
         save(status.first().copy(lastTime = null, lastSize = 0, error = null, lastVerifiedAt = null,
+            deviceId = java.util.UUID.randomUUID().toString(), initialSnapshotComplete = false,
             backupExpectedSince = Instant.now().toString()))
     }
 

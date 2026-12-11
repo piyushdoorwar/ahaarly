@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.data.drive.REVOKE_FAILED
+import com.piyushdoorwar.ahaarly.data.drive.RestoreKind
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
@@ -197,9 +198,19 @@ fun BackupScreen(
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     if (files.isEmpty()) Text("No Ahaarly backups found for this Google account.")
-                    files.forEach { file ->
-                        TextButton(onClick = { vm.inspectDrive(account, file) }, enabled = canRestore && !state.busy) {
-                            Text("${formatDriveTime(file.created)} · ${Formatter.formatFileSize(context, file.bytes)}")
+                    for (kind in listOf(RestoreKind.LATEST, RestoreKind.SNAPSHOT, RestoreKind.LEGACY)) {
+                        val points = files.filter { it.kind == kind }
+                        if (points.isNotEmpty()) Text(when (kind) {
+                            RestoreKind.LATEST -> "Latest"
+                            RestoreKind.SNAPSHOT -> "Restore points"
+                            RestoreKind.LEGACY -> "Older full backups"
+                        }, style = MaterialTheme.typography.titleSmall, color = colors.muted)
+                        points.forEach { point ->
+                            TextButton(onClick = { vm.inspectDrive(account, point) }, enabled = canRestore && !state.busy) {
+                                Text(listOfNotNull(point.label, formatDriveTime(point.file.created),
+                                    if (kind == RestoreKind.LEGACY) Formatter.formatFileSize(context, point.file.bytes) else null)
+                                    .joinToString(" · "))
+                            }
                         }
                     }
                 }
@@ -222,6 +233,7 @@ fun BackupScreen(
                         pluralStringResource(R.plurals.backup_saved_foods, counts.foods, counts.foods),
                         pluralStringResource(R.plurals.backup_chats, counts.chats, counts.chats)))
                     Text("This replaces the data currently on this device with the contents of the backup.")
+                    if (state.olderDrivePoint) Text("Later changes in Drive will stay there but this phone will not show them. Back up from this phone from now on?", color = colors.warning)
                     val missing = counts.missingLogEntries
                     if (missing > 0) {
                         Text(pluralStringResource(R.plurals.backup_missing_log_entries, missing, missing), color = colors.warning)

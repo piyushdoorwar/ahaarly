@@ -43,7 +43,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 
-internal data class BackupPreview(val data: BackupSnapshot, val staging: File, val missingLogEntries: Int)
+internal data class BackupPreview(
+    val data: BackupSnapshot, val staging: File, val missingLogEntries: Int,
+    val syncThrough: Long? = null,
+)
 
 @Serializable
 private data class RestorePreferences(
@@ -52,6 +55,7 @@ private data class RestorePreferences(
     val photo: String?,
     val previousPhoto: String?,
     val previousChatPhotos: List<String>,
+    val syncThrough: Long? = null,
 )
 
 internal class BackupRepository(
@@ -116,6 +120,14 @@ internal class BackupRepository(
         }
     }
 
+    internal suspend fun inspectIncremental(data: BackupSnapshot, staging: File, through: Long): BackupPreview {
+        validate(data)
+        val missing = database.withTransaction {
+            data.missingLogEntries(backup.loggedFoodIds(), database.drinkDao().loggedIds())
+        }
+        return BackupPreview(data, staging, missing, through)
+    }
+
     suspend fun discard(preview: BackupPreview) = withContext(Dispatchers.IO) { preview.staging.deleteRecursively() }
 
     /** BK-05/BK-06: install new files at unique paths, then commit their references with the Room rows. */
@@ -150,7 +162,7 @@ internal class BackupRepository(
                     database.withTransaction {
                         val previousChatPhotos = backup.messages().flatMap { it.imagePaths() }.distinct().filter(::isChatImagePath)
                         val restore = RestorePreferences(data.settings, data.profile, profilePhoto,
-                            previousProfilePhoto, previousChatPhotos)
+                            previousProfilePhoto, previousChatPhotos, preview.syncThrough)
                         backup.clearActions()
                         backup.clearMessages()
                         backup.clearConversations()
@@ -187,7 +199,17 @@ internal class BackupRepository(
         settings.restoreBackup(value.settings, value.profile, value.photo)
         value.previousPhoto?.let(photos::profilePhoto)?.delete()
         value.previousChatPhotos.forEach { photos.file(it).delete() }
-        backup.finishRestore()
+        database.withTransaction {
+            value.syncThrough?.let { through ->
+                val outbox = database.syncOutbox()
+                backedUpSettings(settings.values.first()).forEach { row ->
+                    if (outbox.insertSetting(row) == -1L) outbox.updateSetting(row.id, row.data)
+                }
+                outbox.observeAppliedTime(through)
+                outbox.acknowledgeThrough(outbox.lastChangeTime())
+            }
+            backup.finishRestore()
+        }
     }
 
     private fun validate(data: BackupSnapshot) {
