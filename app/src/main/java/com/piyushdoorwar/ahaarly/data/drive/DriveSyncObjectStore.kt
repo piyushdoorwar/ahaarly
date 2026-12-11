@@ -1,0 +1,49 @@
+package com.piyushdoorwar.ahaarly.data.drive
+
+import java.io.File
+import java.nio.file.Files
+
+/** DS-05: only hidden appDataFolder objects tagged as incremental sync are visible here. */
+internal class DriveSyncObjectStore(
+    private val files: DriveFiles, private val device: String, private val cache: File,
+    private val checkAccount: suspend () -> Unit,
+) : SyncObjectStore {
+    override suspend fun head(name: String): String? {
+        require(name == SyncNames.head(device))
+        checkAccount()
+        val existing = files.syncObject(name) ?: return null
+        if (existing.bytes > 64 * 1024) throw InvalidSyncFile("Invalid backup head.")
+        val local = Files.createTempFile(cache.toPath(), "sync-head-", ".json").toFile()
+        try {
+            files.download(existing, local)
+            checkAccount()
+            if (local.length() > 64 * 1024 || local.sha256() != existing.fingerprint)
+                throw InvalidSyncFile("Invalid backup head.")
+            return local.readText()
+        } finally {
+            local.delete()
+        }
+    }
+
+    override suspend fun put(name: String, file: File, mime: String, replace: Boolean) {
+        val photo = mime == "image/jpeg"
+        val fingerprint = file.sha256()
+        if (photo) {
+            require(name == SyncNames.photo(fingerprint) && !replace)
+        } else {
+            require(mime == "application/json" && replace)
+            require(name == SyncNames.head(device) ||
+                name.matches(Regex("(seg|snap)-$device-[0-9]+[.]json")))
+        }
+        checkAccount()
+        val existing = files.syncObject(name)
+        if (existing != null) {
+            if (existing.fingerprint == fingerprint && existing.bytes == file.length()) return
+            if (!replace) throw InvalidSyncFile("A backup photo does not match its hash.")
+        }
+        val uploaded = files.uploadSync(name, file, fingerprint, mime, device, existing)
+        checkAccount()
+        if (uploaded.name != name || uploaded.fingerprint != fingerprint || uploaded.bytes != file.length())
+            throw DriveFailure.UNAVAILABLE
+    }
+}

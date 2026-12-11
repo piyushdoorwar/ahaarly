@@ -51,8 +51,21 @@ private data class DriveError(val error: Detail) {
 internal class DriveFiles(private val accessToken: String) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun backups(): List<DriveBackupFile> {
-        val query = encoded("appProperties has { key='kind' and value='$BACKUP_KIND' }")
+    fun backups(): List<DriveBackupFile> =
+        list("appProperties has { key='kind' and value='$BACKUP_KIND' }")
+
+    fun syncObjects(): List<DriveBackupFile> =
+        list("appProperties has { key='kind' and value='$SYNC_KIND' }")
+
+    fun syncObject(name: String): DriveBackupFile? {
+        require(name.matches(Regex("[a-z0-9.-]{1,150}")))
+        val matches = list("appProperties has { key='kind' and value='$SYNC_KIND' } and name='$name'")
+        if (matches.size > 1) throw DriveFailure.UNAVAILABLE
+        return matches.singleOrNull()
+    }
+
+    private fun list(filter: String): List<DriveBackupFile> {
+        val query = encoded("trashed = false and ($filter)")
         return buildList {
             var pageToken: String? = null
             do {
@@ -66,14 +79,27 @@ internal class DriveFiles(private val accessToken: String) {
             .sortedWith(compareByDescending(DriveBackupFile::created).thenByDescending(DriveBackupFile::id))
     }
 
-    suspend fun upload(name: String, file: File, fingerprint: String): DriveBackupFile {
+    suspend fun upload(name: String, file: File, fingerprint: String): DriveBackupFile =
+        uploadObject(name, file, fingerprint, "application/json", BACKUP_KIND)
+
+    suspend fun uploadSync(
+        name: String, file: File, fingerprint: String, mime: String,
+        device: String, existing: DriveBackupFile?,
+    ): DriveBackupFile = uploadObject(name, file, fingerprint, mime, SYNC_KIND, device, existing)
+
+    private suspend fun uploadObject(
+        name: String, file: File, fingerprint: String, mime: String, kind: String,
+        device: String? = null, existing: DriveBackupFile? = null,
+    ): DriveBackupFile {
         val length = file.length()
-        val location = call("POST", "$ORIGIN/upload/drive/v3/files?uploadType=resumable&fields=$METADATA",
-            metadata(name, fingerprint),
-            headers = mapOf("X-Upload-Content-Type" to "application/json", "X-Upload-Content-Length" to length.toString())) {
+        val path = "/upload/drive/v3/files" + (existing?.let { "/${encoded(it.id)}" } ?: "")
+        val location = call(if (existing == null) "POST" else "PATCH",
+            "$ORIGIN$path?uploadType=resumable&fields=$METADATA",
+            metadata(name, fingerprint, mime, kind, device, existing == null),
+            headers = mapOf("X-Upload-Content-Type" to mime, "X-Upload-Content-Length" to length.toString())) {
             it.getHeaderField("Location") ?: throw DriveFailure.UNAVAILABLE
         }
-        if (URI(location).path != "/upload/drive/v3/files") throw DriveFailure.UNAVAILABLE
+        if (URI(location).path !in setOf("/upload/drive/v3/files", path)) throw DriveFailure.UNAVAILABLE
 
         RandomAccessFile(file, "r").use { input ->
             var offset = 0L
@@ -85,10 +111,10 @@ internal class DriveFiles(private val accessToken: String) {
                 input.seek(offset)
                 input.readFully(bytes)
                 val progress = try {
-                    progress(location, "bytes $offset-${end - 1}/$length", bytes)
+                    progress(location, "bytes $offset-${end - 1}/$length", bytes, mime)
                 } catch (e: IOException) {
                     if (e is DriveFailure || ++disruptions > 2) throw e
-                    progress(location, "bytes */$length", ByteArray(0))
+                    progress(location, "bytes */$length", ByteArray(0), mime)
                 }
                 progress.file?.let { return it }
                 if (progress.offset !in offset until length || progress.offset > end) throw DriveFailure.UNAVAILABLE
@@ -101,8 +127,8 @@ internal class DriveFiles(private val accessToken: String) {
 
     private data class UploadProgress(val file: DriveBackupFile? = null, val offset: Long = 0)
 
-    private fun progress(location: String, range: String, bytes: ByteArray): UploadProgress =
-        call("PUT", location, bytes, mapOf("Content-Range" to range), allowIncomplete = true) { response ->
+    private fun progress(location: String, range: String, bytes: ByteArray, mime: String): UploadProgress =
+        call("PUT", location, bytes, mapOf("Content-Range" to range, "Content-Type" to mime), allowIncomplete = true) { response ->
             if (response.responseCode == 308) {
                 val rangeEnd = response.getHeaderField("Range")?.removePrefix("bytes=0-")?.toLongOrNull()
                 UploadProgress(offset = rangeEnd?.plus(1) ?: 0)
@@ -147,7 +173,7 @@ internal class DriveFiles(private val accessToken: String) {
             headers.forEach(::setRequestProperty)
             if (body != null) {
                 doOutput = true
-                setRequestProperty("Content-Type", "application/json")
+                if ("Content-Type" !in headers) setRequestProperty("Content-Type", "application/json")
                 setFixedLengthStreamingMode(body.size)
             }
         }
@@ -174,14 +200,20 @@ internal class DriveFiles(private val accessToken: String) {
         bytes.decodeToString()
     }
 
-    private fun metadata(name: String, fingerprint: String) =
-        buildJsonObject {
+    private fun metadata(
+        name: String, fingerprint: String, mime: String, kind: String, device: String?, creating: Boolean,
+    ) = buildJsonObject {
             put("name", name)
-            put("mimeType", "application/json")
-            put("parents", buildJsonArray { add(APP_DATA_FOLDER) })
+            put("mimeType", mime)
+            if (creating) put("parents", buildJsonArray { add(APP_DATA_FOLDER) })
             put("appProperties", buildJsonObject {
-                put("kind", BACKUP_KIND)
+                put("kind", kind)
                 put("fingerprint", fingerprint)
+                if (device != null) {
+                    put("format", SYNC_FORMAT)
+                    put("version", SYNC_VERSION.toString())
+                    put("device", device)
+                }
             })
         }.let { Json.encodeToString(JsonObject.serializer(), it).encodeToByteArray() }
 
@@ -193,6 +225,7 @@ internal class DriveFiles(private val accessToken: String) {
         const val METADATA = "id,name,createdTime,size,appProperties"
         const val APP_DATA_FOLDER = "appDataFolder"
         const val BACKUP_KIND = "ahaarly-backup"
+        const val SYNC_KIND = "ahaarly-drive-sync"
         const val CHUNK_BYTES = 1024 * 1024L
         const val MAX_METADATA = 128 * 1024
     }

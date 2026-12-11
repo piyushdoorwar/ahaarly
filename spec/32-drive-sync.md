@@ -1,8 +1,8 @@
 # 32 Drive sync: incremental, continuous backup
 
 Status: Approved 2026-12-11 for phase 1 (DS-01 to DS-24). Phase 2 (DS-30 to DS-37,
-other devices and the `/app` website) is Draft. Phase 1 in progress: DS-01 to DS-04
-local change tracking implemented; storage, upload, restore and UI are not built.
+other devices and the `/app` website) is Draft. Phase 1 in progress: DS-01 to DS-04 local change tracking and DS-05/06/08/09
+incremental storage engine implemented; scheduling, restore, cleanup and UI are not built.
 
 Today a Drive backup re-uploads the whole file (chats, entries, My Foods, and every photo
 as base64) whenever anything changes (BK-11, BK-12). One new chat on a 12 MB library

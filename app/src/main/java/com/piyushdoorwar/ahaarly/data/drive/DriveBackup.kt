@@ -48,6 +48,8 @@ internal data class DriveStatus(
     val error: String? = null,
     val lastVerifiedAt: String? = null,
     val backupExpectedSince: String? = null,
+    /** DS-05: belongs to this Drive connection, never the exported library. */
+    val deviceId: String? = null,
 ) {
     /** BK-14: a matching existing backup is verified without uploading a duplicate. */
     fun overdueSince(now: Instant): Instant? {
@@ -81,8 +83,10 @@ internal class DriveBackup(
         val previous = status.first()
         val now = Instant.now().toString()
         save(if (previous.owner == account.id) previous.copy(email = account.email, error = null,
-            backupExpectedSince = previous.backupExpectedSince ?: previous.lastTime ?: now)
-            else DriveStatus(owner = account.id, email = account.email, backupExpectedSince = now))
+            backupExpectedSince = previous.backupExpectedSince ?: previous.lastTime ?: now,
+            deviceId = previous.deviceId ?: java.util.UUID.randomUUID().toString())
+            else DriveStatus(owner = account.id, email = account.email, backupExpectedSince = now,
+                deviceId = java.util.UUID.randomUUID().toString()))
         val request = PeriodicWorkRequestBuilder<DriveBackupWorker>(1, TimeUnit.DAYS)
             .setInitialDelay(1, TimeUnit.DAYS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED)
@@ -156,6 +160,21 @@ internal class DriveBackup(
             save(status.first().copy(error = DriveFailure.UNAVAILABLE.message))
             throw DriveFailure.UNAVAILABLE
         }
+    }
+
+    /** Storage engine entry point; scheduling and migration policy are added in DS-07/16. */
+    internal suspend fun incrementalBackUp(
+        source: SyncSource, deviceLabel: String, appVersion: String,
+    ): SyncHead? = locked {
+        val current = status.first()
+        if (current.error == REVOKE_FAILED) return@locked null
+        val account = settings.values.first().account?.takeIf { it.id == current.owner } ?: return@locked null
+        val device = current.deviceId ?: java.util.UUID.randomUUID().toString().also {
+            save(current.copy(deviceId = it))
+        }
+        val drive = files(account)
+        val store = DriveSyncObjectStore(drive, device, context.cacheDir) { requireAccount(account) }
+        IncrementalUploader(source, store, device, deviceLabel, appVersion).upload()
     }
 
     suspend fun list(account: SignedInAccount) = locked {
