@@ -12,6 +12,8 @@ import com.piyushdoorwar.ahaarly.data.db.usageRouteMigration
 import com.piyushdoorwar.ahaarly.data.db.replyFailureMigration
 import com.piyushdoorwar.ahaarly.data.db.foodEditMigration
 import com.piyushdoorwar.ahaarly.data.db.promptVersionMigration
+import com.piyushdoorwar.ahaarly.data.db.syncOutboxMigration
+import com.piyushdoorwar.ahaarly.data.db.syncOutboxCallback
 import com.piyushdoorwar.ahaarly.data.db.DrinkRepository
 import com.piyushdoorwar.ahaarly.data.db.backupRestoreMigration
 import com.piyushdoorwar.ahaarly.data.db.DayChatRepository
@@ -44,7 +46,8 @@ class AppContainer(app: Application) {
 
     val database = Room.databaseBuilder(app, AhaarlyDatabase::class.java, "ahaarly.db")
         .addMigrations(conversationMigration(app), backupRestoreMigration(app), drinkMigration(app),
-            usageRouteMigration(app), replyFailureMigration(app), foodEditMigration(app), promptVersionMigration(app)).build()
+            usageRouteMigration(app), replyFailureMigration(app), foodEditMigration(app), promptVersionMigration(app),
+            syncOutboxMigration(app)).addCallback(syncOutboxCallback(app)).build()
     val photos = PhotoStore(app)
     val keys = ApiKeyStore(app)
     val sessions = SessionStore(app)

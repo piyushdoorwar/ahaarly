@@ -92,7 +92,7 @@ data class FoodEntry(
     val edit_snapshot: String? = null,
 )
 
-@Entity(tableName = "usage_log")
+@Entity(tableName = "usage_log", indices = [Index("uid", unique = true)])
 @Serializable
 data class UsageRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -109,6 +109,8 @@ data class UsageRow(
     /** MR-08: routing reason (`text`, `photo`, `escalation`, `title`); null on older rows. */
     val route: String? = null,
     val prompt_version: String? = null,
+    /** DS-02: independent of the device-local auto-incrementing primary key. */
+    @ColumnInfo(defaultValue = "''") val uid: String = java.util.UUID.randomUUID().toString(),
 )
 
 @Entity(tableName = "backup_restore")
@@ -263,9 +265,11 @@ data class LogOrigin(val id: String, val chat_id: String)
 data class LoggedMealGroup(val date: String, val meal_type: String)
 
 @Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
-    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class], version = 8)
+    StoredFood::class, ChatActionRow::class, PendingBackupRestore::class,
+    SyncChange::class, SyncClock::class, SyncSetting::class], version = 9)
 abstract class AhaarlyDatabase : RoomDatabase() {
     abstract fun dayDao(): DayDao
     abstract fun drinkDao(): DrinkDao
     abstract fun backupDao(): BackupDao
+    internal abstract fun syncOutbox(): SyncOutboxDao
 }

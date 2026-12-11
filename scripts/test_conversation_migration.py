@@ -21,6 +21,41 @@ def create(db, version):
 
 
 class ConversationMigrationTest(unittest.TestCase):
+    def test_ds_01_to_04_outbox_upgrade_clock_and_health_connect_exclusion(self):
+        with sqlite3.connect(":memory:") as db:
+            create(db, 8)
+            db.execute("INSERT INTO usage_log (created_at,purpose,model,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens) VALUES (100,'chat','fixture',1,2,0,0)")
+            db.executescript((ROOT / "app/src/main/assets/migration_8_9.sql").read_text())
+            db.executescript((ROOT / "app/src/main/assets/sync_triggers.sql").read_text())
+            uid = db.execute("SELECT uid FROM usage_log").fetchone()[0]
+            import uuid
+            self.assertEqual(str(uuid.UUID(uid)), uid)
+            self.assertEqual(uuid.UUID(uid).version, 4)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM sync_outbox").fetchone()[0], 0)
+            db.execute("UPDATE sync_clock SET last_change=9999999999999 WHERE id=1")
+            food = ("food", "2026-01-01", 150, 0, "lunch", "Fixture", None, 1.0, "cup", 100.0,
+                    5.0, 15.0, 2.0, None, "{}", "high", None, "claude", None, None, "confirmed",
+                    None, 1, None, None, 100, 100, None, None)
+            db.execute("INSERT INTO food_entry VALUES (" + ",".join("?" for _ in food) + ")", food)
+            before = db.execute("SELECT operation,changed_at FROM sync_outbox WHERE row_id='food'").fetchone()
+            self.assertEqual(before, ("upsert", 10000000000000))
+            db.execute("UPDATE food_entry SET status='synced', hc_record_id='local', synced_at=500, updated_at=500 WHERE id='food'")
+            self.assertEqual(db.execute("SELECT operation,changed_at FROM sync_outbox WHERE row_id='food'").fetchone(), before)
+            db.execute("UPDATE food_entry SET quantity=2, updated_at=600 WHERE id='food'")
+            after = db.execute("SELECT operation,changed_at FROM sync_outbox WHERE row_id='food'").fetchone()
+            self.assertEqual(after, ("upsert", before[1] + 1))
+            db.execute("DELETE FROM sync_outbox WHERE row_id='food' AND changed_at=?", (before[1],))
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM sync_outbox WHERE row_id='food'").fetchone()[0], 1)
+            db.execute("DELETE FROM food_entry WHERE id='food'")
+            self.assertEqual(db.execute("SELECT operation,changed_at FROM sync_outbox WHERE row_id='food'").fetchone(), ("delete", after[1] + 1))
+            db.execute("DELETE FROM usage_log WHERE uid=?", (uid,))
+            self.assertEqual(db.execute("SELECT row_id,operation FROM sync_outbox WHERE table_name='usage_log'").fetchone(), (uid, "delete"))
+            db.execute("INSERT INTO sync_setting VALUES ('profile','{}')")
+            self.assertEqual(db.execute("SELECT operation FROM sync_outbox WHERE table_name='settings' AND row_id='profile'").fetchone(), ("upsert",))
+            before = db.execute("SELECT last_change FROM sync_clock").fetchone()[0]
+            db.execute("UPDATE sync_setting SET data='{}' WHERE id='profile'")
+            self.assertEqual(db.execute("SELECT last_change FROM sync_clock").fetchone()[0], before)
+
     def test_cl_18_schema_8_retains_existing_data_without_inventing_provenance(self):
         with sqlite3.connect(":memory:") as database, sqlite3.connect(":memory:") as expected:
             create(database, 7)

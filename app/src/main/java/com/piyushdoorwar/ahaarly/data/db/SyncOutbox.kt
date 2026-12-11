@@ -1,0 +1,50 @@
+package com.piyushdoorwar.ahaarly.data.db
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+/** DS-01: a durable, coalesced queue. No nutrition, messages, credentials or images in it. */
+@Entity(tableName = "sync_outbox", primaryKeys = ["table_name", "row_id"])
+internal data class SyncChange(
+    val table_name: String,
+    val row_id: String,
+    val operation: String,
+    val changed_at: Long,
+)
+
+/** DS-03: persists beyond outbox acknowledgement and process restart. */
+@Entity(tableName = "sync_clock")
+internal data class SyncClock(@PrimaryKey val id: Int = 1, val last_change: Long)
+
+/** Projection of only BK-08's backed-up settings, reconciled from DataStore. */
+@Entity(tableName = "sync_setting")
+internal data class SyncSetting(@PrimaryKey val id: String, val data: String)
+
+@Dao
+internal interface SyncOutboxDao {
+    @Query("SELECT * FROM sync_outbox ORDER BY changed_at, table_name, row_id")
+    suspend fun pending(): List<SyncChange>
+
+    @Query("SELECT COUNT(*) FROM sync_outbox")
+    fun observePendingCount(): Flow<Int>
+
+    // Acknowledge exactly the version uploaded; never erase a newer write to that row.
+    @Query("DELETE FROM sync_outbox WHERE table_name = :table AND row_id = :rowId AND changed_at = :changeTime")
+    suspend fun acknowledge(table: String, rowId: String, changeTime: Long): Int
+
+    @Query("UPDATE sync_clock SET last_change = max(last_change, :applied) WHERE id = 1")
+    suspend fun observeAppliedTime(applied: Long)
+
+    @Query("SELECT last_change FROM sync_clock WHERE id = 1")
+    suspend fun lastChangeTime(): Long
+
+    @Query("SELECT * FROM sync_setting ORDER BY id")
+    suspend fun settings(): List<SyncSetting>
+
+    @Query("""INSERT INTO sync_setting (id, data) VALUES (:id, :data)
+        ON CONFLICT(id) DO UPDATE SET data = excluded.data WHERE data IS NOT excluded.data""")
+    suspend fun recordSetting(id: String, data: String)
+}
