@@ -88,10 +88,13 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   vertically with a 12dp trailing inset. Keep the selected text clear of the chevron
   and the field at least 48dp high. An optional choice can be cleared with **Optional**.
 - **Composer**: a single rounded panel with a border and one row of controls: a plus on
-  the left, a multiline field without an inner outline, then the mic and a filled up-arrow
-  Send on the right. Photo previews sit above the row. Send appears only when there is
-  something to send and uses a muted fill while disabled. While a reply runs, Send becomes
-  a Stop button in the same place (SR-01). The panel sits above the
+  the left, a multiline field without an inner outline, and a stable 48dp primary control
+  on the right: mic when empty, filled up-arrow Send when there is content, Stop while a
+  reply runs (SR-01). A secondary mic remains available beside Send for appending dictation.
+  Photo previews sit above the row. Disabled Send uses a muted fill. The primary glyph
+  cross-fades over 150ms (LK-16), shrinking to 0.8 on exit and growing from 0.8 on entry,
+  with a light blur on Android 12+; older platforms use a plain fade. System reduced motion
+  removes the transition. The panel sits above the
   keyboard and system navigation bar.
 - **Message actions**: long press opens a bottom sheet (Copy, Share) with icon rows; no
   inline action buttons under messages.

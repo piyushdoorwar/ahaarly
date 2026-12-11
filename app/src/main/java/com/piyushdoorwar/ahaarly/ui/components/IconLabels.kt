@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
 import androidx.annotation.DrawableRes
+import android.animation.ValueAnimator
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -81,8 +82,11 @@ internal fun ActivityStatusLine(
     val colors = LocalAhaarlyColors.current
     val tint = if (status == ActivityStatus.FAILED) colors.warning else colors.muted
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (status == ActivityStatus.RUNNING) ActivityProgress(Modifier.size(16.dp), tint)
-        else Icon(painterResource(status.icon), null, Modifier.size(16.dp), tint = tint)
+        StateIcon(status, Modifier.size(16.dp)) { state ->
+            val glyphTint = if (state == ActivityStatus.FAILED) colors.warning else colors.muted
+            if (state == ActivityStatus.RUNNING) ActivityProgress(Modifier.size(16.dp), glyphTint)
+            else Icon(painterResource(state.icon), null, Modifier.size(16.dp), tint = glyphTint)
+        }
         Text(text, color = tint, style = style)
     }
 }
@@ -92,12 +96,15 @@ internal fun ActivityProgress(
     modifier: Modifier = Modifier,
     tint: Color = LocalAhaarlyColors.current.muted,
 ) {
-    val rotation by rememberInfiniteTransition(label = "Activity progress").animateFloat(
+    val rotation = if (ValueAnimator.areAnimatorsEnabled()) {
+        val angle by rememberInfiniteTransition(label = "Activity progress").animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(tween(durationMillis = 900, easing = LinearEasing)),
         label = "Rotation",
-    )
+        )
+        angle
+    } else 0f
     Icon(painterResource(ActivityStatus.RUNNING.icon), null,
         modifier.size(24.dp).graphicsLayer { rotationZ = rotation }
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate },

@@ -64,6 +64,8 @@ import com.piyushdoorwar.ahaarly.ui.components.CameraCaptureSheet
 import com.piyushdoorwar.ahaarly.ui.components.CaptureSheet
 import com.piyushdoorwar.ahaarly.ui.components.PhotoSelectionSheet
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.components.StateIcon
+import androidx.compose.ui.graphics.Color
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
@@ -71,6 +73,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private enum class AttachmentSheet { Actions, Camera, Photos }
+
+internal enum class ComposerControl(val drawable: Int, val label: String) {
+    MIC(AppIcons.voice, "Dictate"),
+    SEND(AppIcons.send, "Send"),
+    STOP(AppIcons.stop, "Stop reply"),
+}
+
+internal fun composerControl(hasContent: Boolean, canStopReply: Boolean): ComposerControl = when {
+    canStopReply -> ComposerControl.STOP
+    hasContent -> ComposerControl.SEND
+    else -> ComposerControl.MIC
+}
 
 @Composable
 fun ChatComposer(
@@ -173,26 +187,45 @@ fun ChatComposer(
                     },
                 )
                 key(draftId) {
-                    DictationControls(
-                        enabled, dictation, onTranscript = { vm.appendDictation(draftId, it) },
-                        modifier = Modifier.size(48.dp),
-                    )
-                }
-                if (hasContent || canStopReply) FilledIconButton(
-                    onClick = { if (canStopReply) vm.stopReply() else vm.send() },
-                    enabled = canStopReply || canSend,
-                    modifier = Modifier.size(48.dp).semantics { contentDescription = if (canStopReply) "Stop reply" else "Send" }.then(
-                        if (canStopReply || canSend) Modifier else Modifier.border(1.dp, colors.borderStrong, CircleShape),
-                    ),
-                    shape = CircleShape,
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = colors.primary,
-                        contentColor = colors.onPrimary,
-                        disabledContainerColor = colors.surfaceRaised,
-                        disabledContentColor = colors.muted,
-                    ),
-                ) {
-                    Icon(painterResource(if (canStopReply) AppIcons.stop else AppIcons.send), null, Modifier.size(24.dp))
+                    DictationControls(enabled, dictation, onTranscript = { vm.appendDictation(draftId, it) }) { canDictate, dictate ->
+                        val control = composerControl(hasContent, canStopReply)
+                        val microphone = control == ComposerControl.MIC
+                        // Keep dictation available when text is already present, without moving the primary action.
+                        if (!microphone && !dictation.listening) IconButton(
+                            enabled = canDictate, onClick = dictate, modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(painterResource(AppIcons.voice), "Dictate", Modifier.size(22.dp), tint = colors.muted)
+                        }
+                        if (!microphone || !dictation.listening) FilledIconButton(
+                            onClick = {
+                                when (control) {
+                                    ComposerControl.MIC -> dictate()
+                                    ComposerControl.SEND -> vm.send()
+                                    ComposerControl.STOP -> vm.stopReply()
+                                }
+                            },
+                            enabled = when (control) {
+                                ComposerControl.MIC -> canDictate
+                                ComposerControl.SEND -> canSend
+                                ComposerControl.STOP -> true
+                            },
+                            modifier = Modifier.size(48.dp).semantics { contentDescription = control.label }.then(
+                                if (microphone || canStopReply || canSend) Modifier
+                                else Modifier.border(1.dp, colors.borderStrong, CircleShape),
+                            ),
+                            shape = CircleShape,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = if (microphone) Color.Transparent else colors.primary,
+                                contentColor = if (microphone) colors.muted else colors.onPrimary,
+                                disabledContainerColor = if (microphone) Color.Transparent else colors.surfaceRaised,
+                                disabledContentColor = colors.muted,
+                            ),
+                        ) {
+                            StateIcon(control, Modifier.size(24.dp)) { icon ->
+                                Icon(painterResource(icon.drawable), null, Modifier.size(24.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
