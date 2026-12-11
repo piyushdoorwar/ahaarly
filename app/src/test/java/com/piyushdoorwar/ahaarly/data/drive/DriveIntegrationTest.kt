@@ -55,7 +55,8 @@ class DriveIntegrationTest {
         val pending = linkedMapOf<String, SyncRow>()
         fun put(id: String) {
             val row = SyncRow("conversation", id, ++clock, buildJsonObject {
-                put("id", id); put("title", "fixture"); put("created_at", 1L); put("last_used_at", 1L)
+                put("id", id); put("daily_date", kotlinx.serialization.json.JsonNull)
+                put("title", "fixture"); put("created_at", 1L); put("last_used_at", 1L)
             })
             live[id] = row; pending[id] = row
         }

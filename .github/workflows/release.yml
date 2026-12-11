@@ -71,6 +71,12 @@ jobs:
             echo "version=${RELEASE_TAG#v}"
             echo "revision=$revision"
           } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.tag.outputs.revision }}
+          persist-credentials: false
+      - name: Verify DS-24 device acceptance before release
+        run: python3 scripts/check_drive_acceptance.py
 
   android:
     name: Build and sign Android
@@ -100,7 +106,9 @@ jobs:
       - name: Public guard (full history)
         run: python3 scripts/public_guard.py --history
       - name: SQLite upgrade test
-        run: python3 scripts/test_conversation_migration.py
+        run: |
+          python3 scripts/test_conversation_migration.py
+          python3 scripts/test_sync_schema.py
       - name: Verify pricing was checked for this release
         run: python3 scripts/check_pricing_review.py
       - uses: actions/setup-java@v6

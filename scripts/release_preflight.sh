@@ -40,6 +40,9 @@ today=$(date -u +%F)
 python3 scripts/check_pricing_review.py
 
 step "4/5 Tests, lint and guards"
+python3 scripts/check_drive_acceptance.py
+python3 scripts/test_drive_acceptance.py
+python3 scripts/test_sync_schema.py
 python3 scripts/public_guard.py --history
 python3 scripts/test_conversation_migration.py
 python3 scripts/test_release_secrets.py

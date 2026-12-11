@@ -1,0 +1,15 @@
+{
+  "source_sha256": null,
+  "tested_on": null,
+  "device": null,
+  "android_version": null,
+  "checks": {
+    "initial_snapshot_and_incremental_photo": "pending",
+    "offline_reconnect": "pending",
+    "latest_restore_deleted_entry_no_hc_duplicates": "pending",
+    "older_restore_point": "pending",
+    "interrupted_upload_no_gap": "pending",
+    "legacy_upgrade_and_retention": "pending",
+    "account_switch_and_delete_all": "pending"
+  }
+}

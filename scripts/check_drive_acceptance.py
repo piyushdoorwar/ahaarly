@@ -1,0 +1,79 @@
+"""DS-24 / RL-21: refuse release until real device acceptance is recorded for the current sync code."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+from datetime import date
+
+ROOT = Path(__file__).resolve().parents[1]
+EVIDENCE = ROOT / "spec/drive-sync-acceptance.json"
+BASE = "app/src/main/java/com/piyushdoorwar/ahaarly/"
+PATHS = [
+    BASE + "data/drive", BASE + "data/backup", BASE + "data/db",
+    BASE + "data/images", BASE + "data/prefs", BASE + "data/health",
+    BASE + "ui/settings/BackupScreen.kt", BASE + "ui/settings/BackupViewModel.kt",
+    BASE + "AhaarlyApp.kt", BASE + "MainActivity.kt", "app/src/main/assets",
+    "app/schemas", "app/src/main/AndroidManifest.xml", "app/build.gradle.kts",
+    "gradle/libs.versions.toml",
+]
+CHECKS = (
+    "initial_snapshot_and_incremental_photo", "offline_reconnect",
+    "latest_restore_deleted_entry_no_hc_duplicates", "older_restore_point",
+    "interrupted_upload_no_gap", "legacy_upgrade_and_retention",
+    "account_switch_and_delete_all",
+)
+
+def fingerprint(root=ROOT):
+    files = subprocess.check_output(["git", "ls-files", "-z", "--", *PATHS], cwd=root).split(b"\0")
+    digest = hashlib.sha256()
+    for raw in sorted(set(files) - {b""}):
+        digest.update(raw + b"\0")
+        digest.update(hashlib.sha256((root / raw.decode()).read_bytes()).digest())
+    return digest.hexdigest()
+
+def problems(evidence, expected):
+    errors = []
+    if evidence.get("source_sha256") != expected:
+        errors.append("acceptance fingerprint is missing or differs from the current sync code")
+    try:
+        tested = date.fromisoformat(evidence.get("tested_on") or "")
+        if tested > date.today():
+            errors.append("test date is in the future")
+    except (ValueError, TypeError):
+        errors.append("valid tested_on date required")
+    for field in ("device", "android_version"):
+        if not isinstance(evidence.get(field), str) or not evidence[field].strip():
+            errors.append(field + " required (no identifiers or account details)")
+    checks = evidence.get("checks")
+    if not isinstance(checks, dict):
+        checks = {}
+    for name in CHECKS:
+        if checks.get(name) != "passed":
+            errors.append(name + " not passed")
+    return errors
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fingerprint", action="store_true", help="print current code fingerprint for the device checklist")
+    args = parser.parse_args()
+    expected = fingerprint()
+    if args.fingerprint:
+        print(expected)
+        return 0
+    try:
+        evidence = json.loads(EVIDENCE.read_text())
+        errors = problems(evidence, expected)
+    except (OSError, ValueError, AttributeError, TypeError):
+        errors = ["acceptance evidence missing or invalid"]
+    if errors:
+        print("DS-24 release blocked. Complete the real-device checklist in spec/32-drive-sync.md:")
+        for error in errors:
+            print(" - " + error)
+        return 1
+    print("DS-24: recorded device acceptance matches the current sync code.")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
