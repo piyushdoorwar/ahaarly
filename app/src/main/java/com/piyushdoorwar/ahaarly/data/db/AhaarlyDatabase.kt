@@ -195,13 +195,13 @@ interface DayDao {
 
     @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE m.chat_id = :chat ORDER BY m.rowid, a.id")
     fun observeActions(chat: String): Flow<List<ChatActionRow>>
-    @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE a.type IN ('meal_plan', 'plan_meal_request', 'plan_meal_response', 'plan_nudge') ORDER BY m.created_at, a.id")
+    @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE a.type IN ('meal_plan', 'plan_meal_request', 'plan_meal_response', 'plan_nudge') AND (a.type != 'plan_meal_request' OR a.state != 'pending' OR m.awaiting_reply = 1) ORDER BY m.created_at, a.id")
     suspend fun mealPlanActions(): List<ChatActionRow>
-    @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE a.type IN ('meal_plan', 'plan_meal_request', 'plan_meal_response', 'plan_nudge') ORDER BY m.created_at, a.id")
+    @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE a.type IN ('meal_plan', 'plan_meal_request', 'plan_meal_response', 'plan_nudge') AND (a.type != 'plan_meal_request' OR a.state != 'pending' OR m.awaiting_reply = 1) ORDER BY m.created_at, a.id")
     fun observeMealPlanActions(): Flow<List<ChatActionRow>>
-    @Query("SELECT f.* FROM food_entry f JOIN chat_action a ON a.message_id = f.proposal_message_id WHERE a.type = 'plan_meal_response'")
+    @Query("SELECT DISTINCT f.* FROM food_entry f JOIN chat_action a ON a.message_id = f.proposal_message_id JOIN message m ON m.id = a.message_id WHERE a.type = 'plan_meal_response' AND (f.status != 'proposed' OR m.proposal_resolution IS NULL)")
     suspend fun mealPlanEntries(): List<FoodEntry>
-    @Query("SELECT f.* FROM food_entry f JOIN chat_action a ON a.message_id = f.proposal_message_id WHERE a.type = 'plan_meal_response'")
+    @Query("SELECT DISTINCT f.* FROM food_entry f JOIN chat_action a ON a.message_id = f.proposal_message_id JOIN message m ON m.id = a.message_id WHERE a.type = 'plan_meal_response' AND (f.status != 'proposed' OR m.proposal_resolution IS NULL)")
     fun observeMealPlanEntries(): Flow<List<FoodEntry>>
     @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'plan_meal_request'")
     suspend fun clearPlanMealRequest(message: String)

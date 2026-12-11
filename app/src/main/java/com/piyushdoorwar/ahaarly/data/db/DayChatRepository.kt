@@ -219,11 +219,8 @@ class DayChatRepository(
                 }
                 val planContext = plannedMeal?.let { link ->
                     val projection = MealPlanProjection(dao.mealPlanActions(), dao.mealPlanEntries())
-                    val plan = projection.plans.singleOrNull { it.id == link.planId }
-                    check(plan != null && projection.active(day.toString())?.id == plan.id &&
-                        plan.chatId == chat && link.mealIndex in plan.plan.meals.indices &&
-                        projection.state(link) == PlanMealState.AVAILABLE) { "This meal is no longer available to log." }
-                    plan.plan.meals[link.mealIndex]
+                    check(projection.canStart(link, chat, day.toString())) { "This meal is no longer available to log." }
+                    requireNotNull(projection.active(day.toString())).plan.meals[link.mealIndex]
                 }
                 val results = resultsFor(previous, choice)
                 val context = planContext?.let {
@@ -274,6 +271,14 @@ class DayChatRepository(
         dao.insertAction(ChatActionRow("stopped:$id", id, STOPPED_REPLY, Json.encodeToString(partial), "shown"))
     }
 
+    private suspend fun pendingPlanRequestIsCurrent(request: ChatActionRow, chat: String, today: LocalDate): Boolean =
+        MealPlanProjection(dao.mealPlanActions(), dao.mealPlanEntries()).canRetry(request, chat, today.toString())
+
+    private suspend fun obsoletePlanRequest(request: ChatActionRow) {
+        dao.transitionAction(request.id, "pending", "obsolete")
+        dao.failReply(request.message_id, ReplyFailure.PLAN_MEAL_OBSOLETE)
+    }
+
     suspend fun complete(
         chat: String,
         turnId: String,
@@ -286,9 +291,16 @@ class DayChatRepository(
     ): String? {
         val messages = dao.messages(chat)
         val unresolved = messages.first { it.id == turnId && it.awaiting_reply }
-        val mealLink = dao.actionsForMessage(turnId).firstNotNullOfOrNull { it.mealLink(PLAN_MEAL_REQUEST) }
-        val linkedPlan = mealLink?.let { link -> dao.action(link.planId)?.storedMealPlan() }
-        val linkedSlot = linkedPlan?.plan?.meals?.getOrNull(mealLink?.mealIndex ?: -1)?.slot
+        val mealRequest = dao.actionsForMessage(turnId).firstOrNull { it.type == PLAN_MEAL_REQUEST }
+        val mealLink = mealRequest?.mealLink(PLAN_MEAL_REQUEST)
+        if (mealRequest != null) {
+            val current = db.withTransaction {
+                val valid = pendingPlanRequestIsCurrent(mealRequest, chat, DayBoundary.dayOf(now.toInstant(), now.zone))
+                if (!valid) obsoletePlanRequest(mealRequest)
+                valid
+            }
+            if (!current) return ReplyFailure.PLAN_MEAL_OBSOLETE
+        }
         val completed = messages.filterNot { it.awaiting_reply || it.api_content == "[]" }
         val active = unresolved.withToolResults(resultsFor(completed.lastOrNull()))
         val library = foods.usable()
@@ -454,15 +466,21 @@ class DayChatRepository(
                     }
                 }
             }
-            if (mealLink != null && outcome.entries.isNotEmpty()) {
-                val linkedDate = linkedPlan?.plan?.foodDate
-                if (linkedDate == null || linkedSlot == null || outcome.entries.any {
-                        it.date != linkedDate || it.meal_type != linkedSlot || it.edit_snapshot != null
-                    } || outcome.superseded != null || outcome.drinks.any { it.date != linkedDate }) {
-                    val issue = SkillIssue("wrong_planned_meal", RequestPlan.PROPOSAL_TOOL,
-                        "propose only new entries for the selected plan meal and food day")
-                    outcome = outcome.copy(errors = outcome.errors + issue.readable(), issues = outcome.issues + issue)
-                }
+            val inherited = outcome.superseded?.let { previous ->
+                dao.actionsForMessage(previous).firstNotNullOfOrNull { it.mealLink(PLAN_MEAL_RESPONSE) }
+            }
+            val link = mealLink ?: inherited
+            val proposalCall = calls.any { it.isProposal() }
+            val problem = when {
+                mealLink != null && outcome.superseded != null -> "do not replace another proposal when logging this planned meal"
+                mealLink != null && outcome.action != null -> "answer this request with a food review or a plain clarification, not another action"
+                link != null && proposalCall -> linkedMealProblem(dao.action(link.planId)?.storedMealPlan(), link,
+                    outcome.entries, outcome.drinks)
+                else -> null
+            }
+            if (problem != null) {
+                val issue = SkillIssue("wrong_planned_meal", RequestPlan.PROPOSAL_TOOL, problem)
+                outcome = outcome.copy(errors = outcome.errors + issue.readable(), issues = outcome.issues + issue)
             }
             if (outcome.errors.isEmpty()) break
             if (calls.isEmpty()) return ReplyFailure.CORRECTION_LIMIT
@@ -482,7 +500,23 @@ class DayChatRepository(
         val visibleText = replyText.joinToString("\n\n").ifBlank { null }
         currentCoroutineContext().ensureActive()
         onCommitting()
-        db.withTransaction {
+        val committed = db.withTransaction {
+            // MP-26a: recheck after the network call. No stale reply may create food.
+            val commitZone = java.time.ZoneId.systemDefault()
+            val commitDay = DayBoundary.dayOf(Instant.now(), commitZone)
+            if (mealRequest != null && !pendingPlanRequestIsCurrent(mealRequest, chat, commitDay)) {
+                obsoletePlanRequest(mealRequest)
+                return@withTransaction false
+            }
+            val inherited = outcome.superseded?.let { previous ->
+                dao.actionsForMessage(previous).firstNotNullOfOrNull { it.mealLink(PLAN_MEAL_RESPONSE) }
+            }
+            if (inherited != null) {
+                val previous = requireNotNull(outcome.superseded)
+                check(dao.message(previous)?.proposal_resolution == null &&
+                    dao.proposalEntries(previous).any { it.status == "proposed" }) { "The previous meal review has already changed." }
+                check(linkedMealProblem(dao.action(inherited.planId)?.storedMealPlan(), inherited, entries, drinks) == null)
+            }
             // FR-05: save the retried exchange after any newer completed replies.
             check(dao.deleteUnanswered(chat, turnId) == 1)
             dao.clearStoppedReply(turnId)
@@ -511,13 +545,14 @@ class DayChatRepository(
                     val replaced = requireNotNull(old.storedMealPlan()).copy(replacedBy = action.id)
                     dao.updateActionPayload(old.id, "shown", Json.encodeToString(replaced))
                     dao.transitionAction(old.id, "shown", "replaced")
+                    dao.mealPlanActions().filter { request -> request.state == "pending" &&
+                        request.mealLink(PLAN_MEAL_REQUEST)?.planId == old.id }.forEach { obsoletePlanRequest(it) }
                 }
             }
             if (action != null) dao.insertAction(action)
-            if (mealLink != null) {
-                dao.transitionAction(planMealRequestId(turnId), "pending", "answered")
-                if (entries.isNotEmpty()) dao.insertAction(planMealResponse(assistantId, mealLink))
-            }
+            if (mealRequest != null) dao.transitionAction(mealRequest.id, "pending", "answered")
+            val responseLink = mealLink ?: inherited
+            if (responseLink != null && entries.isNotEmpty()) dao.insertAction(planMealResponse(assistantId, responseLink))
             if (steps.isNotEmpty()) dao.insertAction(ChatActionRow("steps:$assistantId", assistantId, TURN_STEPS,
                 Json.encodeToString(steps), "shown"))
             equivalentOffers.forEach { dao.insertAction(it.action(assistantId)) }
@@ -527,8 +562,9 @@ class DayChatRepository(
             }
             if (title != null) dao.titleConversation(chat, title)
             dao.touchConversation(chat, System.currentTimeMillis())
+            true
         }
-        return null
+        return if (committed) null else ReplyFailure.PLAN_MEAL_OBSOLETE
     }
 
     /** SK-02..SK-03: read the reply's calls and collect every reason to reject them, without saving anything. */

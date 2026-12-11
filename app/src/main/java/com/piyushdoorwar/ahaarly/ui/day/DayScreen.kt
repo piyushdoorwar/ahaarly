@@ -1007,7 +1007,7 @@ internal fun FailedReply(
         // CL-12: shown until the app restarts, never stored.
         detail?.let { Text(it, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodySmall) }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(enabled = enabled, onClick = onRetry) { Text("Retry") }
+            if (ReplyFailure.canRetry(reason)) TextButton(enabled = enabled, onClick = onRetry) { Text("Retry") }
             TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard") }
             if (ReplyFailure.needsKey(reason)) TextButton(enabled = enabled, onClick = openAiSetup) { Text("Open Settings") }
         }

@@ -18,6 +18,13 @@ class ReplyFailureTest {
         assertTrue(ReplyFailure.needsKey(ReplyFailure.MISSING_KEY))
     }
 
+    @Test fun MP_26a_obsolete_meal_requests_cannot_retry() {
+        assertFalse(ReplyFailure.canRetry(ReplyFailure.PLAN_MEAL_OBSOLETE))
+        assertTrue(ReplyFailure.message(ReplyFailure.PLAN_MEAL_OBSOLETE).contains("Discard"))
+        assertTrue(ReplyFailure.canRetry(ClaudeErrorReason.NETWORK))
+        assertTrue(ReplyFailure.canRetry(null))
+    }
+
     @Test
     fun `CL-12 request problems and app failures keep the detail line, transient failures do not`() {
         listOf(

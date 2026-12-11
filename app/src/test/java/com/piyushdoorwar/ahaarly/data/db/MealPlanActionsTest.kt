@@ -67,13 +67,95 @@ class MealPlanActionsTest {
         val request = planMealRequest("user", link)
         val response = planMealResponse("answer", link)
         val rows = listOf(planRow("p", 1), request.copy(state = "answered"), response)
-        assertEquals(PlanMealState.PENDING, MealPlanProjection(listOf(request)).state(link))
+        assertEquals(PlanMealState.PENDING, MealPlanProjection(listOf(planRow("p", 1), request)).state(link))
         assertEquals(PlanMealState.PENDING, MealPlanProjection(rows, listOf(entry)).state(link))
         assertEquals(PlanMealState.LOGGED, MealPlanProjection(rows, listOf(entry.copy(status = "confirmed"))).state(link))
         assertEquals(PlanMealState.LOGGED, MealPlanProjection(rows, listOf(entry.copy(status = "sync_failed"))).state(link))
         assertEquals(PlanMealState.AVAILABLE, MealPlanProjection(rows, emptyList()).state(link))
         assertEquals(PlanMealState.AVAILABLE, MealPlanProjection(rows, listOf(entry.copy(status = "pending_delete"))).state(link))
         assertEquals(PlanMealState.AVAILABLE, MealPlanProjection(rows, listOf(entry.copy(status = "confirmed"))).state(link.copy(mealIndex = 1)))
+    }
+
+    @Test fun MP_26a_retry_excludes_own_request_but_rejects_duplicate_or_obsolete_requests() {
+        val link = PlanMealLink("p", 0)
+        val request = planMealRequest("user", link)
+        val plan = planRow("p", 1)
+        val projection = MealPlanProjection(listOf(plan, request))
+        assertFalse(projection.canStart(link, "chat", today.toString()))
+        assertTrue(projection.canRetry(request, "chat", today.toString()))
+        assertFalse(projection.canRetry(request, "other-chat", today.toString()))
+        assertFalse(projection.canRetry(request, "chat", today.plusDays(1).toString()))
+        assertFalse(projection.copy(actions = listOf(plan, request.copy(state = "obsolete")))
+            .canRetry(request, "chat", today.toString()))
+        assertFalse(projection.copy(actions = projection.actions + planMealRequest("duplicate", link))
+            .canRetry(request, "chat", today.toString()))
+        assertFalse(projection.copy(actions = projection.actions + planRow("new", 2))
+            .canRetry(request, "chat", today.toString()))
+        assertFalse(projection.copy(actions = projection.actions + planMealResponse("answer", link),
+            entries = listOf(entry.copy(status = "confirmed"))).canRetry(request, "chat", today.toString()))
+    }
+
+    @Test fun MP_26a_new_log_requires_active_today_plan_and_available_meal() {
+        val plan = planRow("p", 1)
+        val link = PlanMealLink("p", 0)
+        val projection = MealPlanProjection(listOf(plan))
+        assertTrue(projection.canStart(link, "chat", today.toString()))
+        assertFalse(projection.canStart(link.copy(mealIndex = -1), "chat", today.toString()))
+        assertFalse(projection.canStart(link.copy(mealIndex = 1), "chat", today.toString()))
+        assertFalse(projection.canStart(link, "chat", today.plusDays(1).toString()))
+        assertFalse(projection.canStart(link, "other", today.toString()))
+        assertFalse(projection.copy(actions = listOf(plan.copy(state = "replaced"))).canStart(link, "chat", today.toString()))
+    }
+
+    @Test fun MP_26a_linked_proposal_requires_food_in_selected_day_slot_and_only_new_drink_links() {
+        val link = PlanMealLink("p", 0)
+        val plan = requireNotNull(planRow("p", 1).storedMealPlan())
+        val drink = DrinkEntry("drink", today.toString(), 1, 0, "Water", true, 250.0,
+            null, "answer", DRINK_PROPOSED)
+        assertNull(linkedMealProblem(plan, link, listOf(entry), emptyList()))
+        assertNull(linkedMealProblem(plan, link, listOf(entry), listOf(drink)))
+        assertNull(linkedMealProblem(plan, link, listOf(entry), listOf(drink.copy(foodEntryId = entry.id))))
+        assertNotNull(linkedMealProblem(plan, link, emptyList(), listOf(drink)))
+        assertNotNull(linkedMealProblem(plan, link, listOf(entry.copy(date = today.minusDays(1).toString())), emptyList()))
+        assertNotNull(linkedMealProblem(plan, link, listOf(entry.copy(meal_type = "dinner")), emptyList()))
+        assertNotNull(linkedMealProblem(plan, link, listOf(entry.copy(edit_snapshot = "{}")), emptyList()))
+        assertNotNull(linkedMealProblem(plan, link, listOf(entry.copy(status = "confirmed")), emptyList()))
+        assertNotNull(linkedMealProblem(plan, link, listOf(entry), listOf(drink.copy(foodEntryId = "old-food"))))
+        assertNotNull(linkedMealProblem(plan, link, listOf(entry), listOf(drink.copy(date = today.plusDays(1).toString()))))
+        assertNotNull(linkedMealProblem(null, link, listOf(entry), emptyList()))
+    }
+
+    @Test fun MP_27a_moving_or_deleting_last_matching_food_clears_logged() {
+        val link = PlanMealLink("p", 0)
+        val actions = listOf(planRow("p", 1), planMealResponse("answer", link))
+        val saved = entry.copy(status = "confirmed")
+        val another = saved.copy(id = "another")
+        val moved = saved.copy(meal_type = "dinner")
+        assertEquals(PlanMealState.LOGGED, MealPlanProjection(actions, listOf(moved, another)).state(link))
+        assertEquals(PlanMealState.AVAILABLE, MealPlanProjection(actions, listOf(moved)).state(link))
+        assertEquals(PlanMealState.AVAILABLE, MealPlanProjection(actions, listOf(saved.copy(date = today.plusDays(1).toString()))).state(link))
+        assertEquals(PlanMealState.AVAILABLE, MealPlanProjection(actions, listOf(saved.copy(status = "pending_delete"))).state(link))
+    }
+
+    @Test fun MP_27a_restored_replacement_keeps_link_and_obsolete_requests_do_not_block() {
+        val link = PlanMealLink("p", 0)
+        val actions = listOf(planRow("p", 1), planMealRequest("user", link).copy(state = "obsolete"),
+            planMealResponse("answer", link), planMealResponse("correction", link))
+        val restored = Json.decodeFromString<List<ChatActionRow>>(Json.encodeToString(actions))
+        // DAO excludes resolved proposed rows; confirmed history survives.
+        val corrected = entry.copy(id = "corrected", proposal_message_id = "correction")
+        assertEquals(PlanMealState.PENDING, MealPlanProjection(restored, listOf(corrected)).state(link))
+        assertEquals(PlanMealState.LOGGED, MealPlanProjection(restored, listOf(corrected.copy(status = "confirmed"))).state(link))
+        assertEquals(PlanMealState.AVAILABLE, MealPlanProjection(restored).state(link))
+        assertTrue(MealPlanProjection(restored).canStart(link, "chat", today.toString()))
+    }
+
+    @Test fun MP_27a_orphan_link_cannot_create_meal_state() {
+        val link = PlanMealLink("missing", 0)
+        val projection = MealPlanProjection(listOf(planMealRequest("user", link),
+            planMealResponse("answer", link)), listOf(entry.copy(status = "confirmed")))
+        assertEquals(PlanMealState.AVAILABLE, projection.state(link))
+        assertFalse(projection.canStart(link, "chat", today.toString()))
     }
 
     @Test fun MP_38_MP_40_active_plan_today_and_started_request_are_independent_of_other_dates() {
