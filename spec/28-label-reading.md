@@ -56,6 +56,8 @@ are unchanged: they go to Claude as photos.
   the OCR text, not the photo, in the user turn: a plain marker that it is OCR text from a
   food label photo, the text itself (line order kept), and what the rules did find. The
   photo stays on the phone. This turn is a text turn and uses the fast tier (MR-03).
+  Withholding applies only to this turn's photos: photos already sent in earlier turns of
+  the same session stay in the request, which is append-only (spec 14).
   *(test: request contains no image block)*
 - LR-07 Claude reads the OCR text into the usual proposal or My Foods draft. If the text is
   not enough (garbled, columns unclear, values missing), Claude calls a new

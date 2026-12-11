@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved (Built except RL-14 Play app signing, PL-Q9)
+Status: Approved (Built except RL-14 Play app signing, PL-Q9, and the RL-21 preflight script)
 
 ## Identity
 
@@ -45,13 +45,58 @@ Status: Approved (Built except RL-14 Play app signing, PL-Q9)
   the APK is published and the API is ready, switch the website and updater live and verify
   the release: `latest.json` names the tag and the GitHub `apk_url` (SU-05a), and both the
   site copy and the GitHub asset match its SHA-256 and size (PB-07, PB-09).
-- RL-06 Without the secrets (forks), the release job fails early with a clear message.
+- RL-06 Without the secrets (forks), the release job fails early with a clear message. The
+  release reads eight secrets: the four release-key secrets (RL-04) and the four Play
+  upload-key secrets (`AHAARLY_UPLOAD_KEYSTORE_BASE64`, `AHAARLY_UPLOAD_KEYSTORE_PASSWORD`,
+  `AHAARLY_UPLOAD_KEY_ALIAS`, `AHAARLY_UPLOAD_KEY_PASSWORD`, RL-14).
 - RL-07 README documents creating the keystore and adding the four secrets, and backing the
   keystore up offline (losing it means uninstalling to upgrade).
   `scripts/create_release_keystore.sh` does it interactively: `keytool` prompts for the
   passwords, the keystore is written outside the repo, and the secrets are set with
   `gh secret set` reading from stdin, so no secret lands in a file in the repo or in shell
-  history.
+  history. `scripts/create_upload_keystore.sh` does the same for the Play upload key
+  (`~/.android-keys/ahaarly-upload.jks`). Both find `keytool` from `JAVA_HOME` or the
+  local JDK when it is not on `PATH`, and must be run in a real terminal (hidden prompts).
+- RL-07a A change that makes a workflow read a new secret ships with the script or README
+  step that creates it, and the secret is set before that change is merged. Why: the Play
+  upload key (RL-14) was required by `release.yml` from 2026-12-10, but its secrets were
+  never created, and the first release after it (v0.12.0) failed at the secret check.
+
+## Before and after a release tag
+
+- RL-21 **Preflight before tagging.** `scripts/release_preflight.sh` runs on the developer
+  machine before a tag is pushed and stops at the first failure:
+  1. the working tree is clean and the local branch equals `origin/main` after a fetch;
+  2. every secret `release.yml` reads exists in the repository (names only, from
+     `gh secret list`, compared with the names parsed from the workflow, so the list
+     cannot drift);
+  3. the pricing review date (UL-06) is today, after the pricing page was checked;
+  4. unit tests for both flavors, lint, `public_guard.py --history`, the SQLite upgrade test
+     and the release generator tests pass;
+  5. the CL-05f live Claude check passes on this exact commit.
+  It prints what it checked, never secret values. *(test: secret names parsed from the
+  workflow)*
+- RL-22 **A release is finished only when its run is green.** After pushing a tag, watch the
+  run until the Verify job passes. A run that fails or never starts (a billing hold, a
+  missing secret) is reported at once, not left. Why: v0.11.0's jobs never started
+  (Actions billing hold while the repo was private) and it was not noticed, so v0.12.0
+  was the next release users could have received.
+- RL-23 **Fix a failed release with a new patch tag.** A pushed tag is never moved or
+  deleted. A failure that only needs a missing secret or an outage is fixed by re-running
+  the failed jobs. A failure in a check that reads the tagged commit (pricing date, tests,
+  schema) needs a new commit, so it is released as the next patch version (v0.12.0 failed
+  the pricing guard and shipped as v0.12.1). A tag without a GitHub Release is left as it
+  is; the next release's notes cover its commits.
+- RL-24 **The backend may ship before the app.** RL-05a deploys the backend even when the
+  Android build fails, so every backend change keeps working with the latest published
+  app: API changes are additive (new fields optional), and migrations do not break the
+  previous API version.
+- RL-25 **Release work in a shared checkout.** Other sessions may edit and commit in the
+  same working copy. Stage files by name, never a directory or `git add -A`, and check
+  `git status` right before each commit. Prepare a release on a branch cut from
+  `origin/main` and fast-forward `main` to it; do not rewrite commits that are already
+  pushed. Why: on 2026-12-11 a spec commit staged with `git add spec/` swept in another
+  session's unfinished Drive sync spec, and that commit was pushed before it could be split.
 
 ## Google Play readiness (later, but not blocked now)
 

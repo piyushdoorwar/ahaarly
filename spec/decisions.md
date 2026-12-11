@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-11 Release review of v0.11.0..v0.12.1: lessons kept as requirements
+
+- **Each failure from this release now has a requirement, so the next one is caught before
+  the tag.** What happened: v0.11.0 never started (Actions billing hold) and nobody
+  noticed (RL-22). The live check found that the PK-06 label block made every food-chat
+  request fail with `grammar_too_large`, after the code was merged (CL-05f now runs on
+  schema changes). The v0.12.0 run stopped at missing Play upload secrets (RL-07a), then
+  at a pricing date older than the tag (UL-06), and was released as v0.12.1 (RL-23). A
+  spec commit staged a whole directory and pushed another session's work (RL-25). Spec
+  status lines lagged the code (spec README). The My Foods OCR path dropped earlier turns'
+  photos (LR-06). The RL-21 preflight script runs the pre-tag checks in one command.
+- Alternatives: rely on the release workflow alone (finds these only after the tag, one at
+  a time, as here); a written checklist without a script (easy to skip a step).
+
 ## 2026-12-11 Make room for the PK-06 label block: app actions and choices go non-strict (CL-05e, CL-05f)
 
 - **`request_app_action` and `ask_choice` become non-strict; `propose_food_entries` stays

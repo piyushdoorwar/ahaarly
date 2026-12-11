@@ -24,7 +24,9 @@ Status: Approved (Built except UL-07, which waits for spec 24)
   output, cache write and cache read tokens by that model's prices from a price table
   shipped with the app (`core/`, pure Kotlin, with tests). The table is copied from
   Anthropic's pricing page when a release is built and refreshed every release, never
-  written from memory, and records the date it was checked. A model missing from the
+  written from memory, and records the date it was checked. The release fails when that
+  date is older than the tagged commit, so the pricing page is reviewed on the day of
+  tagging, as part of the RL-21 preflight. A model missing from the
   table shows "cost not known" for its rows rather than a guess. The figure is labelled
   "Estimate. Anthropic's console shows what you are billed", with a link. No other
   currency is shown. A meal is one distinct food-day/meal-type group of confirmed

@@ -108,7 +108,11 @@ phone. No proxy.
   Models API. It also checks that a stated drink volume comes back as a valid proposal.
   It runs only on a developer machine, opted in with `AHAARLY_LIVE_CLAUDE_KEY`; without it
   the check is skipped, and CI never sets it. It prints only stop reasons and error
-  messages, never request or response bodies (CL-15). Run it before every release tag.
+  messages, never request or response bodies (CL-15). Run it before every release tag
+  (RL-21), and before committing any change to a tool schema, a chat's tool set, or which
+  tools are strict (CL-05e). The SK-24 counts are a floor, not the limit: the food chat
+  sits close to the API's compiled grammar limit (decision 2026-12-11), so a new field in
+  a strict food-chat tool must be checked live before its spec is approved.
 - CL-05b The system prompt tells Claude to always fill the five core values, and to add
   extras only when it can estimate them sensibly: from a nutrition label in a photo, a my
   food that has them, or well-known values (sugar, saturated fat, sodium, cholesterol for
