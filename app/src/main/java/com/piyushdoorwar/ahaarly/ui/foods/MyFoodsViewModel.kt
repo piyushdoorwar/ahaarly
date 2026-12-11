@@ -803,10 +803,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val first = requested.indices.reversed().asSequence().filter { requested[it].user && !requested[it].hidden }
                     .drop(12).firstOrNull() ?: 0
                 // Spec 13: photos from turns outside the window stay with the session's first request turn.
-                val includeImages = !withhold || releasedThisAttempt
-                val earlierPhotos = if (includeImages) requested.take(first).flatMap(FoodTurn::apiPhotos).distinct() else emptyList()
+                // LR-06/08: withholding is per turn (FoodTurn.apiPhotos); completed turns keep their
+                // images so the request window stays append-only (spec 14).
+                val earlierPhotos = requested.take(first).flatMap(FoodTurn::apiPhotos).distinct()
                 val plan = withContext(Dispatchers.IO) {
-                    requested.drop(first).mapIndexed { i, turn -> toRequest(i, turn, if (i == 0) earlierPhotos else emptyList(), includeImages) }
+                    requested.drop(first).mapIndexed { i, turn -> toRequest(i, turn, if (i == 0) earlierPhotos else emptyList()) }
                 }
                 val reply = try {
                     val partial = StringBuilder()
@@ -974,11 +975,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    private fun toRequest(index: Int, turn: FoodTurn, earlier: List<File> = emptyList(), includeImages: Boolean = true): JsonObjectMessage {
+    private fun toRequest(index: Int, turn: FoodTurn, earlier: List<File> = emptyList()): JsonObjectMessage {
         val blocks = if (index == 0 && turn.user) {
             turn.blocks.filter { it.jsonObject["type"]?.jsonPrimitive?.contentOrNull != "tool_result" }
         } else turn.blocks
-        val images = (if (includeImages) earlier + turn.apiPhotos() else emptyList()).distinct().map { file -> buildJsonObject {
+        val images = (earlier + turn.apiPhotos()).distinct().map { file -> buildJsonObject {
             put("type", "image")
             put("source", buildJsonObject {
                 put("type", "base64")
