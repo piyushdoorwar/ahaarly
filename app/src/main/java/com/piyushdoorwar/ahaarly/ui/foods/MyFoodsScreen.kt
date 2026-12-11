@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.piyushdoorwar.ahaarly.ui.components.motionSurfaceFocused
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -356,8 +357,9 @@ fun FoodEditorChatScreen(
     }
 
     BackHandler { close() }
-    LaunchedEffect(count, session.action.replyText) {
-        if (count > 0 && follow) {
+    val surfaceFocused = motionSurfaceFocused()
+    LaunchedEffect(count, session.action.replyText, surfaceFocused) {
+        if (surfaceFocused && count > 0 && follow) {
             withFrameNanos { }
             list.scrollToItem(count - 1)
             val layout = list.layoutInfo

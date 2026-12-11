@@ -373,14 +373,18 @@ private fun LogEntryRow(
                 DropdownMenu(expanded = menuOpen && !busy, onDismissRequest = { menuOpen = false }) {
                     fun select(action: () -> Unit): () -> Unit = { menuOpen = false; action() }
                     DropdownMenuItem(text = { Text("Edit") }, onClick = select(onEdit))
-                    DropdownMenuItem(text = { Text("Remove") }, onClick = select(onRemove))
                     if (entry.source != "my_food") DropdownMenuItem(text = { Text("Save to My Foods") },
                         leadingIcon = { Icon(painterResource(AppIcons.savedFood), null) }, onClick = select(onSaveFood))
                     if (onOpenChat != null) DropdownMenuItem(text = { Text("Open in chat") }, onClick = select(onOpenChat))
-                    if (entry.status == "sync_failed") DropdownMenuItem(text = { Text("Retry sync") }, onClick = select(onRetry))
-                    if (entry.sync_error == "Health Connect permission not granted") {
-                        DropdownMenuItem(text = { Text("Allow Health Connect") }, onClick = select(onAllow))
-                    }
+                    DropdownMenuItem(text = { Text("Remove", color = colors.danger) }, onClick = select(onRemove))
+                }
+            }
+        }
+        if (entry.status == "sync_failed" || entry.sync_error == "Health Connect permission not granted") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (entry.status == "sync_failed") TextButton(enabled = !busy, onClick = onRetry) { Text("Retry sync") }
+                if (entry.sync_error == "Health Connect permission not granted") {
+                    TextButton(enabled = !busy, onClick = onAllow) { Text("Allow Health Connect") }
                 }
             }
         }

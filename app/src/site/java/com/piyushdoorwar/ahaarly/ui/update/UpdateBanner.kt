@@ -1,6 +1,12 @@
 package com.piyushdoorwar.ahaarly.ui.update
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import com.piyushdoorwar.ahaarly.ui.components.appMotionDuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +40,10 @@ fun UpdateBanner(
     requiredFor: String? = null,
 ) {
     val colors = LocalAhaarlyColors.current
-    AnimatedVisibility(visible = state !is UpdateUiState.Hidden, modifier = modifier) {
+    val duration = appMotionDuration(150)
+    AnimatedVisibility(visible = state !is UpdateUiState.Hidden, modifier = modifier,
+        enter = if (duration == 0) EnterTransition.None else fadeIn(tween(duration)),
+        exit = if (duration == 0) ExitTransition.None else fadeOut(tween(duration))) {
         Surface(
             shape = MaterialTheme.shapes.medium,
             color = colors.surface,

@@ -164,6 +164,11 @@ added by the app (Android's own stretch overscroll stays). Respect the system "r
 animations" setting. Spec 30 LK-14 to LK-19 set the few deliberate effects: one pulse and
 haptic on a save, elements that resize in place, icon cross-fades, dimmed backgrounds
 behind sheets, less motion for everyday actions, and feedback within 400ms.
+App-owned motion uses the foreground window's focus and system animator setting; the
+chat drawer also suppresses motion in the same-window chat behind it. Progress status
+remains readable while its spinner is still. Material owns modal scrims and list overscroll.
+Item action menus contain at most five actions, with destructive actions last; sync
+recovery controls sit beside their status, not in the food-entry menu.
 
 From Settings, AI setup, and Health Connect, the predictive back gesture slides the current page left
 at full size and reveals the previous page in place.

@@ -62,6 +62,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.piyushdoorwar.ahaarly.ui.components.appMotionDuration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -152,7 +153,7 @@ internal fun ChatMenu(
                     current -> colors.primary
                     pressed -> colors.primaryTint
                     else -> Color.Transparent
-                }, tween(120), label = "Chat row")
+                }, tween(appMotionDuration(120)), label = "Chat row")
                 val iconColor = when {
                     current -> com.piyushdoorwar.ahaarly.ui.theme.LightAhaarlyColors.primaryTint
                     pressed -> colors.accent
@@ -320,7 +321,7 @@ private fun MenuButton(label: String, icon: Int, enabled: Boolean, outlined: Boo
         pressed -> colors.primaryTint
         outlined -> colors.surface
         else -> Color.Transparent
-    }, tween(120), label = "Menu row")
+    }, tween(appMotionDuration(120)), label = "Menu row")
     val tint = if (!enabled) colors.muted else if (pressed) colors.accent else colors.ink
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(fill)
         .then(when {

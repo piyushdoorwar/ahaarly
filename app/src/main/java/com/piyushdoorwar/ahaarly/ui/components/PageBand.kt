@@ -105,7 +105,8 @@ internal fun PinnedPageBar(
     val pinned by remember(state) { derivedStateOf { state.firstVisibleItemIndex > 0 } }
     // LK-04: drawn over the list (callers put it in a Box after the list), so it takes no layout space
     // and the content does not jump when it fades in.
-    AnimatedVisibility(pinned, modifier, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
+    val duration = appMotionDuration(150)
+    AnimatedVisibility(pinned, modifier, enter = fadeIn(tween(duration)), exit = fadeOut(tween(duration))) {
         Row(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().background(colors.background)
             .padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -138,7 +139,7 @@ internal fun InteractiveCard(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
-    val underline by animateFloatAsState(if (pressed || focused) 1f else 0f, tween(120), label = "Card highlight")
+    val underline by animateFloatAsState(if (pressed || focused) 1f else 0f, tween(appMotionDuration(120)), label = "Card highlight")
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(colors.surface)
         .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.border, shape)
         .clickable(interactionSource = interaction, enabled = enabled, role = Role.Button, onClick = onClick)

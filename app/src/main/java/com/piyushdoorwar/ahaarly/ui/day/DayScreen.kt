@@ -62,6 +62,9 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.piyushdoorwar.ahaarly.ui.components.LocalBackgroundMotionBlocked
+import com.piyushdoorwar.ahaarly.ui.components.motionSurfaceFocused
 import com.piyushdoorwar.ahaarly.data.db.STOPPED_REPLY
 import com.piyushdoorwar.ahaarly.data.db.stoppedText
 import androidx.compose.runtime.LaunchedEffect
@@ -337,6 +340,8 @@ fun DayScreen(
                 profileName = profileName, profilePhoto = profilePhoto, openProfile = openProfile, openSettings = openSettings)
         }
     }) {
+        CompositionLocalProvider(LocalBackgroundMotionBlocked provides (drawer.currentValue != DrawerValue.Closed ||
+            drawer.targetValue != DrawerValue.Closed)) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             ChatHeader(subtitle, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods, onFoodLog = openFoodLog,
                 onBackToFoodLog = onBackToFoodLog)
@@ -357,7 +362,9 @@ fun DayScreen(
             var seenMessageId by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
             var firstScrollEffect by remember(chat.id) { mutableStateOf(true) }
             val wasAtBottom = !list.canScrollForward
-            LaunchedEffect(chat.id, chat.jump, messages.size) {
+            val surfaceFocused = motionSurfaceFocused()
+            LaunchedEffect(chat.id, chat.jump, messages.size, surfaceFocused) {
+                if (!surfaceFocused) return@LaunchedEffect
                 val target = chat.jump ?: return@LaunchedEffect
                 val index = messages.indexOfFirst { it.id == target }
                 if (index >= 0) {
@@ -366,8 +373,8 @@ fun DayScreen(
                     vm.clearJump()
                 }
             }
-            LaunchedEffect(chat.id, latestMessage?.id, showStatus, action.replyText) {
-                if (latestMessage == null && !showStatus) return@LaunchedEffect
+            LaunchedEffect(chat.id, latestMessage?.id, showStatus, action.replyText, surfaceFocused) {
+                if (!surfaceFocused || latestMessage == null && !showStatus) return@LaunchedEffect
                 val restoring = firstScrollEffect && seenMessageId != null && latestMessage?.id == seenMessageId
                 firstScrollEffect = false
                 if (chat.jump != null) return@LaunchedEffect
@@ -649,6 +656,7 @@ fun DayScreen(
                     style = MaterialTheme.typography.labelSmall)
             }
         }
+    }
     }
     barcodeNudgeEntry?.let { row ->
         BarcodeAssociationSheet(row.asMyFood().label, onClose = { barcodeNudgeEntry = null },
