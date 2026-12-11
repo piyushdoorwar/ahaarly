@@ -26,7 +26,9 @@ internal static class AdminEndpoints
         admin.MapGet("/review", Queue);
         admin.MapGet("/review/new", () => AdminViews.Form(new Dictionary<string, string> { ["basis"] = "g" }, newDraft: true));
         admin.MapPost("/review/new", AddDraft);
+        admin.MapGet("/review/{barcode}/delete/{id:guid}", ConfirmDeleteDraft);
         admin.MapPost("/review/{barcode}/delete/{id:guid}", DeleteDraft);
+        admin.MapGet("/review/{barcode}/reject", ConfirmRejectGroup);
         admin.MapGet("/review/{barcode}", ReviewGroup);
         admin.MapGet("/review/{barcode}/edit/{id:guid}", EditDraft);
         admin.MapPost("/review/{barcode}/edit/{id:guid}", SaveDraft);
@@ -55,7 +57,7 @@ internal static class AdminEndpoints
                 After = System.Text.Json.JsonSerializer.Serialize(new { report = id }) });
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateConcurrencyException) { return AdminViews.Problem("Report already reviewed.", 409); }
-            return Results.Redirect("/admin/reports");
+            return AdminViews.RedirectNotice("/admin/reports", "report-reviewed");
         });
         admin.MapGet("/account-deletions", async (CatalogDb db, CancellationToken ct) =>
             AdminViews.AccountDeletions(await (
@@ -88,7 +90,7 @@ internal static class AdminEndpoints
             count is < 1 or > 100_000 || form.Get("confirm") != "yes")
             return AdminViews.Problem("Enter a positive number and confirm admission.", 400);
         await admission.RunAsync(db, () => admission.AdmitAvailableAsync(db, count, ct), ct);
-        return Results.Redirect("/admin");
+        return AdminViews.RedirectNotice("/admin", "admission-completed");
     }
 
     private static async Task<AdminStats> Stats(CatalogDb db, LookupSnapshot snapshots, TimeProvider time,
@@ -131,7 +133,7 @@ internal static class AdminEndpoints
         var form = await AdminForm.Read(http, ct);
         var code = new ProductLookupRequest(form.Get("barcode")?.Trim() ?? "").CanonicalBarcode();
         if (code is not null && await catalog.GetAsync(code, ct) is not null)
-            return Results.Redirect("/admin/catalog/" + code);
+            return AdminViews.RedirectNotice("/admin/catalog/" + code, "already-exists");
         var product = form.Product();
         if (form.Errors.Count != 0)
             return AdminViews.Form(form.Fields, form.Errors);
@@ -142,10 +144,10 @@ internal static class AdminEndpoints
         catch (CatalogConflict)
         {
             if (await catalog.GetAsync(product.Barcode!, ct) is not null)
-                return Results.Redirect("/admin/catalog/" + product.Barcode);
+                return AdminViews.RedirectNotice("/admin/catalog/" + product.Barcode, "already-exists");
             throw;
         }
-        return Results.Redirect("/admin/catalog/" + product.Barcode);
+        return AdminViews.RedirectNotice("/admin/catalog/" + product.Barcode, "product-published");
     }
 
     private static async Task<IResult> SaveEdit(string barcode, HttpContext http, ProductCatalog catalog,
@@ -163,7 +165,7 @@ internal static class AdminEndpoints
         return await Change(async () =>
         {
             await catalog.PublishAsync(new("update", product, form.Version, reason), AdminAccess.Actor(http), ct);
-            return Results.Redirect("/admin/catalog/" + barcode);
+            return AdminViews.RedirectNotice("/admin/catalog/" + barcode, "version-saved");
         });
     }
 
@@ -181,7 +183,7 @@ internal static class AdminEndpoints
         return await Change(async () =>
         {
             await catalog.PublishAsync(new(action, current.Product, form.Version, reason), AdminAccess.Actor(http), ct);
-            return Results.Redirect("/admin/catalog/" + barcode);
+            return AdminViews.RedirectNotice("/admin/catalog/" + barcode, action == "retire" ? "product-retired" : "product-restored");
         });
     }
 
@@ -202,7 +204,7 @@ internal static class AdminEndpoints
         return await Change(async () =>
         {
             await catalog.DeleteAsync(barcode, form.Version, reason, AdminAccess.Actor(http), ct);
-            return Results.Redirect("/admin/catalog");
+            return AdminViews.RedirectNotice("/admin/catalog", "product-deleted");
         });
     }
 
@@ -225,8 +227,22 @@ internal static class AdminEndpoints
         return await Change(async () =>
         {
             await catalog.AddDraftAsync(product, AdminAccess.Actor(http), ct);
-            return Results.Redirect("/admin/review/" + product.Barcode);
+            return AdminViews.RedirectNotice("/admin/review/" + product.Barcode, "draft-added");
         });
+    }
+
+    private static async Task<IResult> ConfirmDeleteDraft(string barcode, Guid id, ProductCatalog catalog, CancellationToken ct)
+    {
+        var draft = (await catalog.DraftsAsync(barcode, ct)).FirstOrDefault(row => row.Id == id);
+        return draft is null ? AdminViews.Problem("No pending draft found.", 404) :
+            AdminViews.DeleteDraftConfirmation(draft);
+    }
+
+    private static async Task<IResult> ConfirmRejectGroup(string barcode, ProductCatalog catalog, CancellationToken ct)
+    {
+        var drafts = await catalog.DraftsAsync(barcode, ct);
+        return drafts.Length == 0 ? AdminViews.Problem("No pending drafts for this barcode.", 404) :
+            AdminViews.RejectConfirmation(barcode, drafts.Length);
     }
 
     private static async Task<IResult> DeleteDraft(string barcode, Guid id, HttpContext http,
@@ -239,7 +255,7 @@ internal static class AdminEndpoints
         return await Change(async () =>
         {
             await catalog.DeleteDraftAsync(barcode, id, reason, AdminAccess.Actor(http), "admin", ct);
-            return Results.Redirect("/admin/review");
+            return AdminViews.RedirectNotice("/admin/review", "draft-deleted");
         });
     }
 
@@ -264,7 +280,7 @@ internal static class AdminEndpoints
         return await Change(async () =>
         {
             await catalog.ReviseDraftAsync(barcode, id, product, reason!, AdminAccess.Actor(http), "admin", ct);
-            return Results.Redirect("/admin/review/" + barcode);
+            return AdminViews.RedirectNotice("/admin/review/" + barcode, "draft-saved");
         });
     }
 
@@ -287,7 +303,7 @@ internal static class AdminEndpoints
         return await Change(async () =>
         {
             await catalog.ApproveDraftAsync(barcode, id, product, reason, AdminAccess.Actor(http), "admin", ct);
-            return Results.Redirect("/admin/review");
+            return AdminViews.RedirectNotice("/admin/review", "draft-approved");
         });
     }
 
@@ -301,7 +317,7 @@ internal static class AdminEndpoints
         return await Change(async () =>
         {
             await catalog.RejectDraftGroupAsync(barcode, reason, AdminAccess.Actor(http), ct);
-            return Results.Redirect("/admin/review");
+            return AdminViews.RedirectNotice("/admin/review", "group-rejected");
         });
     }
 
@@ -317,7 +333,7 @@ internal static class AdminEndpoints
         return await Change(async () =>
         {
             await catalog.BulkApproveAsync(ids, AdminAccess.Actor(http), ct);
-            return Results.Redirect("/admin/review");
+            return AdminViews.RedirectNotice("/admin/review", "drafts-approved");
         });
     }
 

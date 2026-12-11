@@ -52,6 +52,11 @@ try {
   assert.equal(published.status(), 302, await page.locator("body").innerText());
   await page.getByRole("heading", { name: "Edit product" }).waitFor();
   assert.equal(await page.locator('[name="name"]').inputValue(), "Masala Chana");
+  await page.getByRole("status").filter({ hasText: "Product published." }).waitFor();
+  assert.equal(await page.locator(".result-notice.success").evaluate(node => getComputedStyle(node).animationName), "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  assert.equal(await page.locator(".result-notice.success").evaluate(node => getComputedStyle(node).animationName), "notice-pulse");
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const queued = await context.request.post("/admin/mcp", {
     data: {
       jsonrpc: "2.0", id: 1, method: "tools/call",
@@ -68,6 +73,7 @@ try {
   await page.screenshot({ path: join(output, "admin-review.png"), fullPage: true });
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await page.getByText("No drafts waiting for review.").waitFor();
+  await page.getByRole("status").filter({ hasText: "Draft approved." }).waitFor();
 
   await page.getByRole("link", { name: "Add draft", exact: true }).click();
   for (const [name, value] of Object.entries({
@@ -77,22 +83,27 @@ try {
   await page.screenshot({ path: join(output, "admin-add-draft.png"), fullPage: true });
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await page.getByText("Admin draft", { exact: false }).waitFor();
+  await page.getByRole("status").filter({ hasText: "Draft saved to the review queue." }).waitFor();
   await page.getByRole("link", { name: "Edit before approving" }).click();
   await page.locator('[name="name"]').fill("Rice and sesame crackers");
   await page.locator('[name="reason"]').fill("Corrected the product name");
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await page.getByRole("heading", { name: "Rice and sesame crackers" }).waitFor();
-  await page.getByText("Delete draft", { exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Revised draft saved." }).waitFor();
+  await page.getByRole("link", { name: "Delete draft", exact: true }).click();
+  await page.getByRole("heading", { name: "Delete draft", exact: true }).waitFor();
   const deleteForm = page.locator('form[action*="/delete/"]');
   await deleteForm.locator('[name="reason"]').fill("Pending draft fixture complete");
   await deleteForm.getByRole("checkbox", { name: "Confirm deletion" }).check();
   await deleteForm.getByRole("button", { name: "Delete this draft" }).click();
   await page.getByText("No drafts waiting for review.").waitFor();
+  await page.getByRole("status").filter({ hasText: "Draft deleted." }).waitFor();
 
   await page.getByRole("link", { name: "Product catalog", exact: true }).click();
   await page.getByRole("searchbox").fill("kafi");
   await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("link", { name: "Masala Chana" }).waitFor();
+  await page.getByText("Approved", { exact: true }).waitFor();
   await page.screenshot({ path: join(output, "admin-catalog.png"), fullPage: true });
   await page.setViewportSize({ width: 393, height: 852 });
   await page.getByRole("link", { name: "Add product" }).click();

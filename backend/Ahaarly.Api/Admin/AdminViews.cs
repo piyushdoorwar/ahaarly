@@ -71,13 +71,14 @@ internal static class AdminViews
                 <p>Deletion is irreversible. Copy the verified email for the confirmation message.</p>
                 <form action="/admin/account-deletions/{row.Id}" method="post">
                     <label>Type the request reference<input name="confirmReference" required></label>
-                    <button class="button" type="submit">Delete account</button>
+                    <button class="danger" type="submit">Delete account</button>
                 </form></section>
                 """);
-        return Page("Account deletion requests", rows.Length == 0 ? "<p class=\"empty\">No pending requests.</p>" : rows.ToString());
+        return Page("Account deletion requests", rows.Length == 0 ? Notice("No pending requests.", "empty") : rows.ToString());
     }
 
     internal static IResult AccountDeleted(string email) => Page("Account deleted", $"""
+        {Notice("Account deleted.", "success")}
         <section class="panel"><p>Send the deletion confirmation to the verified address now:
         {H(email)}. The address is not retained in the deletion record.</p>
         <a href="/admin/account-deletions">Return to requests</a></section>
@@ -89,18 +90,18 @@ internal static class AdminViews
         foreach (var version in result.Products)
         {
             var product = version.Product;
-            var status = version.Retired ? """ <small class="tag neutral">Retired</small>""" : "";
+            var status = AvailabilityBadge(version.Retired);
             rows.Append($"""
-                <tr><td><a href="/admin/catalog/{product.Barcode}">{H(product.Name)}</a>{status}</td>
+                <tr><td><a href="/admin/catalog/{product.Barcode}">{H(product.Name)}</a></td><td>{status}</td>
                 <td class="mono">{H(product.Barcode)}</td><td>{Show(product.Brand)}</td><td>{Show(product.Quantity)}</td>
                 <td>{product.Nutrients?.GetValueOrDefault("kcal"):0.###} / 100 {H(product.Basis)}</td>
                 <td>{Source(product.Source)}</td><td>{version.Version}</td><td>{Date(version.UpdatedAt)}</td></tr>
                 """);
         }
         var checkedValue = retired ? "checked" : "";
-        var table = rows.Length == 0 ? """<p class="empty">No products match this search.</p>""" : $"""
+        var table = rows.Length == 0 ? Notice("No products match this search.", "empty") : $"""
             <div class="scroll"><table>
-            <thead><tr><th>Product</th><th>Barcode</th><th>Brand</th><th>Pack</th><th>Energy (kcal)</th>
+            <thead><tr><th>Product</th><th>Status</th><th>Barcode</th><th>Brand</th><th>Pack</th><th>Energy (kcal)</th>
             <th>Source</th><th>Version</th><th>Last change</th></tr></thead><tbody>{rows}</tbody></table></div>
             """;
         return Page("Product catalog", $"""
@@ -164,10 +165,10 @@ internal static class AdminViews
         var match = Choice("barcodeMatch", "Barcode in photo", ("", "Unspecified"), ("matched", "Matched"), ("not_seen", "Not seen"));
         var reader = Choice("labelReader", "Label reading method", ("", "Unspecified"), ("ocr_rules", "On-device OCR"),
             ("claude_text", "Claude (OCR text)"), ("claude_image", "Claude (photo)"));
-        var messages = errors?.Count > 0 ? """<p class="alert" role="alert">Check the highlighted fields and try again.</p>""" : "";
+        var messages = errors?.Count > 0 ? Notice("Check the highlighted fields and try again.", "error") : "";
         return Page(title, $"""
             <a class="back" href="{back}">Back to {(draft is not null ? "review group" : newDraft ? "review queue" : "catalog")}</a>
-            {(active is null ? "<p class=\"notice\">Enter values as printed on the product label or cited page.</p>" : $"<p class=\"notice\">Version {active.Version} · {(active.Retired ? "Retired" : "Active")} · {Date(active.UpdatedAt)}</p>")}
+            {(active is null ? "<p class=\"notice\">Enter values as printed on the product label or cited page.</p>" : $"""<p class="notice">Version {active.Version} · {AvailabilityBadge(active.Retired)} · {Date(active.UpdatedAt)}</p>""")}
             {messages}{Error("form")}
             <form method="post" action="{action}">
                 {version}
@@ -197,7 +198,7 @@ internal static class AdminViews
                     </details>
                 </section>
                 {reason}
-                <div class="actions"><button class="primary">{save}</button>{approve}<a href="{back}">Cancel</a></div>
+                <div class="actions"><button class="primary">{save}</button>{approve}<a class="button text-button" href="{back}">Cancel</a></div>
             </form>
             {Status(active, history, canDelete)}
             """, errors?.Count > 0 ? 400 : 200);
@@ -209,10 +210,10 @@ internal static class AdminViews
             return "";
         var barcode = active.Product.Barcode;
         var action = active.Retired ? "Restore" : "Retire";
-        var delete = canDelete ? $"""<a class="danger-link" href="/admin/catalog/{barcode}/delete">Permanently delete…</a>""" : "";
+        var delete = canDelete ? $"""<a class="button text-button danger-link" href="/admin/catalog/{barcode}/delete">Permanently delete…</a>""" : "";
         var revisions = history.Select(row => $"""
-            <details><summary>Version {row.Version} · {Date(row.CreatedAt)} · {(row.Retired ? "Retired" : "Active")}</summary>
-            {Facts(ProductRules.Read(row.Document), null)}</details>
+            <tr><td>Version {row.Version}</td><td>{AvailabilityBadge(row.Retired)}</td><td>{Date(row.CreatedAt)}</td>
+            <td><details><summary>View version {row.Version}</summary>{Facts(ProductRules.Read(row.Document), null)}</details></td></tr>
             """);
         return $"""
             <section class="panel"><h2>Catalog availability</h2>
@@ -224,7 +225,7 @@ internal static class AdminViews
                     <div class="actions"><button>{action} product</button>{delete}</div>
                 </form>
             </section>
-            <section class="panel"><h2>Version history</h2>{string.Join("", revisions)}</section>
+            <section class="panel"><h2>Version history</h2><div class="scroll history"><table><thead><tr><th>Version</th><th>Status</th><th>Created</th><th>Details</th></tr></thead><tbody>{string.Join("", revisions)}</tbody></table></div></section>
             """;
     }
 
@@ -254,9 +255,9 @@ internal static class AdminViews
                     </select>
                     """,
             };
-            return $"""<tr><td>{check}</td><td class="mono"><a href="/admin/review/{group.Barcode}">{group.Barcode}</a></td><td><span class="tag pending">{Icon("schedule")}{group.Count}</span></td><td>{Date(group.Latest)}</td></tr>""";
+            return $"""<tr><td>{check}</td><td class="mono"><a href="/admin/review/{group.Barcode}">{group.Barcode}</a></td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td></tr>""";
         });
-        var items = groups.Length == 0 ? """<p class="empty">No drafts waiting for review.</p>""" : $"""
+        var items = groups.Length == 0 ? Notice("No drafts waiting for review.", "empty") : $"""
             <form method="post" action="/admin/review/bulk">
                 <div class="scroll"><table><thead><tr><th>Bulk approval</th><th>Barcode</th><th>Drafts</th>
                     <th>Latest submission</th></tr></thead><tbody>{string.Join("", rows)}</tbody></table></div>
@@ -275,7 +276,7 @@ internal static class AdminViews
         {
             var product = ProductRules.Read(draft.Document);
             var edit = draft.Action == "retire" ? "" :
-                $"""<a href="/admin/review/{barcode}/edit/{draft.Id}">Edit before approving</a>""";
+                $"""<a class="button" href="/admin/review/{barcode}/edit/{draft.Id}">Edit before approving</a>""";
             var changed = draft.BaseVersion != (current?.Version ?? 0);
             var origin = draft.Channel switch
             {
@@ -285,39 +286,51 @@ internal static class AdminViews
             };
             return $"""
                 <article class="panel comparison"><h2>{H(product.Name)}</h2>
-                    <p>{H(origin)} · {H(draft.Action)} · {Date(draft.CreatedAt)}</p>
+                    <p>{Badge("check", "schedule", "Pending")} {Badge("neutral", draft.Channel == "via_mcp" ? "link" : "fact_check", origin)} · {H(draft.Action)} · {Date(draft.CreatedAt)}</p>
                     {(draft.Reason is null ? "" : $"<p>{H(draft.Reason)}</p>")}
-                    {(changed ? """<p class="alert">The current version changed after this draft was submitted.</p>""" : "")}
+                    {(changed ? Notice("The current version changed after this draft was submitted.", "error") : "")}
                     {Facts(product, current?.Product)}
                     <form class="actions" method="post" action="/admin/review/{barcode}/approve/{draft.Id}">
                         <button class="primary" {(changed ? "disabled" : "")}>Approve</button>
                         {edit}
+                        <a class="button text-button danger-link" href="/admin/review/{barcode}/delete/{draft.Id}">Delete draft</a>
                     </form>
-                    <details><summary>Delete draft</summary>
-                        <form method="post" action="/admin/review/{barcode}/delete/{draft.Id}">
-                            <label>Reason<input name="reason" required maxlength="300"></label>
-                            <label class="check"><input name="confirm" type="checkbox" value="yes" required> Confirm deletion</label>
-                            <div class="actions"><button class="danger">Delete this draft</button></div>
-                        </form>
-                    </details>
                 </article>
                 """;
         });
         var active = current is null ? "" : $"""
             <article class="panel comparison"><h2>Current version {current.Version}</h2>
-            <p>{(current.Retired ? "Retired" : "Active")}</p>{Facts(current.Product, null)}</article>
+            <p>{AvailabilityBadge(current.Retired)}</p>{Facts(current.Product, null)}</article>
             """;
         return Page($"Review {barcode}", $"""
             <a class="back" href="/admin/review">Back to review queue</a><p class="notice">Changed values are highlighted against the current version.</p>
             <div class="comparisons">{active}{string.Join("", cards)}</div>
             <section class="panel"><h2>Reject group</h2>
-                <form method="post" action="/admin/review/{barcode}">
-                    <label>Reason<input name="reason" maxlength="300" required></label>
-                    <div class="actions"><button class="danger" name="reject" value="yes">Reject all drafts for this barcode</button></div>
-                </form>
+                <p>Reject every pending draft for this barcode without changing the current product.</p>
+                <div class="actions"><a class="button text-button danger-link" href="/admin/review/{barcode}/reject">Reject all drafts for this barcode…</a></div>
             </section>
             """);
     }
+
+    internal static IResult DeleteDraftConfirmation(CatalogDraft draft) => Page("Delete draft", $"""
+        <form class="panel" method="post" action="/admin/review/{H(draft.Barcode)}/delete/{draft.Id}">
+            <h2>{H(ProductRules.Read(draft.Document).Name)}</h2>
+            <p>Delete this pending draft for {H(draft.Barcode)}. The approved catalog is not changed.</p>
+            <label>Reason<input name="reason" required maxlength="300"></label>
+            <label class="check"><input name="confirm" type="checkbox" value="yes" required> Confirm deletion</label>
+            <div class="actions"><button class="danger">Delete this draft</button><a class="button text-button" href="/admin/review/{H(draft.Barcode)}">Cancel</a></div>
+        </form>
+        """);
+
+    internal static IResult RejectConfirmation(string barcode, int count) => Page("Reject group", $"""
+        <form class="panel" method="post" action="/admin/review/{H(barcode)}">
+            <h2>{H(barcode)} · {count} pending</h2>
+            <p>Reject all pending drafts for this barcode. The approved catalog is not changed.</p>
+            <label>Reason<input name="reason" maxlength="300" required></label>
+            <label class="check"><input name="reject" type="checkbox" value="yes" required> Confirm rejection of all pending drafts</label>
+            <div class="actions"><button class="danger">Reject all drafts for this barcode</button><a class="button text-button" href="/admin/review/{H(barcode)}">Cancel</a></div>
+        </form>
+        """);
 
     private static string Facts(ProductData product, ProductData? baseline)
     {
@@ -340,11 +353,22 @@ internal static class AdminViews
         return $"""<dl class="facts">{string.Join("", values)}</dl>""";
     }
 
-    internal static IResult Problem(string message, int status) => Page("Catalog action", $"""
-        <section class="panel problem"><img src="/assets/ahaarly.svg" alt="" width="52" height="52"><p>Ahaarly Admin</p>
-        <p class="alert" role="alert">{H(message)}</p>
-        <a class="button primary" href="/admin/catalog">Back to catalog</a></section>
-        """, status);
+    internal static IResult Problem(string message, int status) =>
+        ProblemPage("Catalog action could not complete", message, status, "/admin", "Back to overview");
+
+    internal static IResult AccessProblem(int status) => status == 401
+        ? ProblemPage("Sign-in required", "Sign in through Cloudflare Access to open the operator console.", status, "/admin", "Return to admin")
+        : ProblemPage("Access denied", "This account or request is not authorized for the operator console.", status, "/", "Back to site");
+
+    private static IResult ProblemPage(string title, string message, int status, string href, string label) =>
+        Results.Content($"""
+            <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="robots" content="noindex"><title>{H(title)} · Ahaarly Admin</title>
+            <link rel="stylesheet" href="/assets/catalog-admin.css"></head>
+            <body class="problem-page"><main class="panel problem"><img src="/assets/ahaarly.svg" alt="" width="52" height="52">
+            <p>Ahaarly Admin</p><h1>{H(title)}</h1>{Notice(message, "error")}
+            <a class="button primary" href="{H(href)}">{H(label)}</a></main></body></html>
+            """, "text/html; charset=utf-8", statusCode: status);
 
     internal static IResult Reports(AiReplyReport[] reports, int page)
     {
@@ -357,7 +381,7 @@ internal static class AdminViews
                 <button class="primary">Mark reviewed</button>
             </form></article>
             """);
-        return Page("AI reply reports", $"{(reports.Length == 0 ? "<p class=\"empty\">No pending reports.</p>" : string.Join("", cards))}{Pagination(page, reports.Length > 50, "/admin/reports")}");
+        return Page("AI reply reports", $"{(reports.Length == 0 ? Notice("No pending reports.", "empty") : string.Join("", cards))}{Pagination(page, reports.Length > 50, "/admin/reports")}");
     }
 
     // WS-03/07: render shared chrome only after the existing access filter authorizes the request.
@@ -413,7 +437,7 @@ internal static class AdminViews
                 </aside>
                 <header class="band"><div><h1>{heading}</h1><p>{H(description)}</p></div>
                     <span class="avatar" role="img" aria-label="{H(email)}" title="{H(email)}">{H(initials)}</span></header>
-                <main id="content" tabindex="-1"><div class="content">{body}</div></main>
+                <main id="content" tabindex="-1"><div class="content">{ResultNotice(http)}{body}</div></main>
                 <footer class="status-bar">Ahaarly Admin <span aria-hidden="true">·</span> API {H(version)}</footer>
                 </div></body></html>
                 """;
@@ -437,9 +461,59 @@ internal static class AdminViews
     private static string H(string? value) => WebUtility.HtmlEncode(value ?? "");
     private static string Show(string? value) => string.IsNullOrEmpty(value) ? "—" : H(value);
     private static string Date(DateTimeOffset value) => value.ToString("dd MMM yyyy HH:mm 'UTC'", CultureInfo.InvariantCulture);
-    private static string Source(string? source) => source == "label_photo"
-        ? $"""<span class="tag neutral">{Icon("photo_camera")}Label photo</span>"""
-        : $"""<span class="tag neutral">{Icon("link")}Cited web page</span>""";
+    private static string Badge(string tone, string icon, string label) =>
+        $"""<span class="tag {tone}">{Icon(icon)}{H(label)}</span>""";
+
+    private static string AvailabilityBadge(bool retired) => retired
+        ? Badge("neutral", "visibility_off", "Retired · hidden")
+        : Badge("good", "check_circle", "Approved");
+
+    private static string Source(string? source) => source switch
+    {
+        "label_photo" => Badge("neutral", "photo_camera", "Label photo"),
+        "web_search" => Badge("neutral", "link", "Cited web page"),
+        _ => Badge("neutral", "report", "Source unspecified"),
+    };
+
+    private static string Notice(string message, string kind, string? icon = null)
+    {
+        var glyph = icon ?? (kind == "error" ? "report" : kind == "empty" ? "inventory_2" : "check_circle");
+        var role = kind == "error" ? "alert" : "status";
+        return $"""<p class="result-notice {kind}" role="{role}">{Icon(glyph)}<span>{H(message)}</span></p>""";
+    }
+
+    // Fixed allowlisted messages only. No user text or authorization decisions from query parameters.
+    internal static IResult RedirectNotice(string path, string code) =>
+        Results.Redirect(path + "?notice=" + Uri.EscapeDataString(code));
+
+    private static string ResultNotice(HttpContext http)
+    {
+        if (!HttpMethods.IsGet(http.Request.Method) || http.Request.Query["notice"].Count != 1) return "";
+        var path = http.Request.Path.Value?.TrimEnd('/') ?? "";
+        var code = http.Request.Query["notice"].ToString();
+        var product = path.StartsWith("/admin/catalog/", StringComparison.Ordinal) &&
+            path["/admin/catalog/".Length..].Length == 14 && path["/admin/catalog/".Length..].All(char.IsAsciiDigit);
+        var group = path.StartsWith("/admin/review/", StringComparison.Ordinal) &&
+            path["/admin/review/".Length..].Length == 14 && path["/admin/review/".Length..].All(char.IsAsciiDigit);
+        return code switch
+        {
+            "admission-completed" when path == "/admin" => Notice("Admission request completed. See current account counts.", "success"),
+            "already-exists" when product => Notice("This product already exists. No new product was published.", "info", "inventory_2"),
+            "product-published" when product => Notice("Product published.", "success"),
+            "version-saved" when product => Notice("New product version saved.", "success"),
+            "product-retired" when product => Notice("Product retired and hidden from lookups.", "success"),
+            "product-restored" when product => Notice("Product restored.", "success"),
+            "product-deleted" when path == "/admin/catalog" => Notice("Product permanently deleted.", "success"),
+            "draft-added" when group => Notice("Draft saved to the review queue.", "success"),
+            "draft-saved" when group => Notice("Revised draft saved.", "success"),
+            "draft-deleted" when path == "/admin/review" => Notice("Draft deleted.", "success"),
+            "draft-approved" when path == "/admin/review" => Notice("Draft approved.", "success"),
+            "drafts-approved" when path == "/admin/review" => Notice("Selected drafts approved.", "success"),
+            "group-rejected" when path == "/admin/review" => Notice("Group rejected.", "success", "block"),
+            "report-reviewed" when path == "/admin/reports" => Notice("Report marked reviewed.", "success"),
+            _ => "",
+        };
+    }
 }
 
 internal sealed record AccountDeletionReview(Guid Id, string Email, DateTimeOffset RequestedAt);

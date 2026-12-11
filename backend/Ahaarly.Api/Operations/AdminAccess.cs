@@ -1,3 +1,4 @@
+using Ahaarly.Api.Admin;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Protocols;
@@ -100,9 +101,10 @@ internal static class AdminAccess
         http.Response.Headers.XContentTypeOptions = "nosniff";
         http.Response.Headers["Referrer-Policy"] = "same-origin";
 
+        var api = mcp || http.Request.Path.Equals("/admin/stats", StringComparison.OrdinalIgnoreCase);
         var auth = await http.AuthenticateAsync(JwtBearerDefaults.AuthenticationScheme);
         if (!auth.Succeeded || auth.Principal is null)
-            return Results.StatusCode(mcp ? 403 : 401);
+            return api ? Results.StatusCode(mcp ? 403 : 401) : AdminViews.AccessProblem(401);
 
         var email = auth.Principal.FindFirst("email")?.Value;
         var service = auth.Principal.FindFirst("common_name")?.Value;
@@ -111,7 +113,7 @@ internal static class AdminAccess
                 .FirstOrDefault(entry => string.Equals(entry["ClientId"], service, StringComparison.Ordinal))?["Email"];
         if (!IsAllowed(configuration, "Admin:AllowedEmails", email) ||
             !SameOrigin(http.Request, configuration, required: !mcp && HttpMethods.IsPost(http.Request.Method)))
-            return Results.StatusCode(403);
+            return api ? Results.StatusCode(403) : AdminViews.AccessProblem(403);
         http.Items[typeof(AdminAccess)] = email!.ToLowerInvariant();
         http.RequestServices.GetRequiredService<Ahaarly.Api.Catalog.RowActor>().Name = email.ToLowerInvariant();
         return await next(context);

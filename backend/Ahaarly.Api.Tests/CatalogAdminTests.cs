@@ -61,6 +61,59 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task WS_07a_write_notices_badges_and_confirmation_pages_preserve_security()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var anonymous = harness.Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var denied = await anonymous.GetAsync("/admin");
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        var refusal = await denied.Content.ReadAsStringAsync();
+        Assert.Contains("problem-page", refusal);
+        Assert.Contains("Sign-in required", refusal);
+        Assert.DoesNotContain("aria-label=\"Admin\"", refusal);
+        Assert.Contains("noindex", denied.Headers.GetValues("X-Robots-Tag"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await anonymous.PostAsJsonAsync("/admin/mcp", new { })).StatusCode);
+
+        var published = await PostForm(admin, "/admin/catalog/new", ProductForm());
+        Assert.Equal(EditUrl + "?notice=product-published", published.Headers.Location?.ToString());
+        var detail = await admin.GetStringAsync(published.Headers.Location!);
+        Assert.Contains("result-notice success", detail);
+        Assert.Contains("Product published.", detail);
+        Assert.Contains("tag good", detail);
+        Assert.Contains("Version history", detail);
+        Assert.Contains("tag good", await admin.GetStringAsync("/admin/catalog"));
+        Assert.DoesNotContain("Product published.", await admin.GetStringAsync("/admin/review?notice=product-published"));
+        Assert.DoesNotContain("result-notice success", await admin.GetStringAsync(EditUrl + "?notice=unknown"));
+        var duplicate = await PostForm(admin, "/admin/catalog/new", ProductForm());
+        Assert.Contains("No new product was published.", await admin.GetStringAsync(duplicate.Headers.Location!));
+
+        var draft = await PostForm(admin, "/admin/review/new", ProductForm());
+        Assert.Equal(HttpStatusCode.Found, draft.StatusCode);
+        Assert.Contains("Draft saved to the review queue.", await admin.GetStringAsync(draft.Headers.Location!));
+        var listed = await Tool(admin, "list_drafts", new { barcode = "1234567890128" });
+        var id = Assert.Single(listed.GetProperty("drafts").EnumerateArray()).GetProperty("id").GetString()!;
+        var review = await admin.GetStringAsync(ReviewUrl);
+        Assert.Contains("tag check", review);
+        Assert.Contains(ReviewUrl + "/reject", review);
+        Assert.Contains(ReviewUrl + "/delete/" + id, review);
+        Assert.DoesNotContain("class=\"danger\"", review);
+        var delete = await admin.GetStringAsync(ReviewUrl + "/delete/" + id);
+        Assert.Contains("Confirm deletion", delete);
+        Assert.Contains("class=\"danger\"", delete);
+        var reject = await admin.GetStringAsync(ReviewUrl + "/reject");
+        Assert.Contains("Confirm rejection of all pending drafts", reject);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostForm(admin, ReviewUrl, new() { ["reason"] = "Not confirmed" })).StatusCode);
+        var rejected = await PostForm(admin, ReviewUrl, new() { ["reason"] = "Review fixture", ["reject"] = "yes" });
+        Assert.Equal(HttpStatusCode.Found, rejected.StatusCode);
+        Assert.Contains("Group rejected.", await admin.GetStringAsync(rejected.Headers.Location!));
+        Assert.Contains("No drafts waiting for review.", await admin.GetStringAsync("/admin/review"));
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(ReviewUrl + "/reject")).StatusCode);
+    }
+
+    [Fact]
     public async Task SC_21_SC_22_SC_23_admin_can_add_search_edit_retire_restore_and_guard_deletion()
     {
         using var keys = new AccessIssuer();
@@ -76,7 +129,7 @@ public sealed class CatalogAdminTests
         Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(admin, "/admin/catalog/new", form, "https://other.example")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(admin, "/admin/catalog/new", form, null)).StatusCode);
         Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/catalog/new", form)).StatusCode);
-        Assert.Equal(EditUrl, (await PostForm(admin, "/admin/catalog/new", form)).Headers.Location?.ToString());
+        Assert.Equal(EditUrl + "?notice=already-exists", (await PostForm(admin, "/admin/catalog/new", form)).Headers.Location?.ToString());
 
         var search = await admin.GetStringAsync("/admin/catalog?q=mas+kafi");
         Assert.Contains(EditUrl, search);
