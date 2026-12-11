@@ -56,6 +56,7 @@ import com.piyushdoorwar.ahaarly.core.dashboard.headerAction
 import com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder
 import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.ui.components.IconTile
+import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
@@ -187,9 +188,17 @@ internal fun HydrationCard(
 
 @Composable
 internal fun ActivityCard(
-    point: MetricDay, state: SourceStatus, openProfile: () -> Unit, source: @Composable () -> Unit,
+    point: MetricDay, state: SourceStatus, openProfile: () -> Unit,
+    refreshing: Boolean, canRefresh: Boolean, onRefresh: () -> Unit, source: @Composable () -> Unit,
 ) {
-    DashboardCard("Activity", AppIcons.footsteps, headerActions = source) {
+    DashboardCard("Activity", AppIcons.footsteps, headerActions = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            source()
+            if (refreshing) Box(Modifier.size(48.dp).semantics { contentDescription = "Refreshing steps" },
+                contentAlignment = Alignment.Center) { ActivityProgress() }
+            else TooltipIconButton(AppIcons.refresh, "Refresh steps", enabled = canRefresh, onClick = onRefresh)
+        }
+    }) {
         TodayMetric(
             DashboardMetric.STEPS, point, state, openProfile,
             emptyLabel = "No step data",

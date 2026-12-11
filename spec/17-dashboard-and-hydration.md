@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (ND-01 and DH-17..19 implemented; MP-38 Today's plan panel implemented; DH-20 Activity refresh approved 2026-12-11; device visual acceptance pending)
+Status: Approved (ND-01 and DH-17..19 implemented; MP-38 Today's plan panel implemented; DH-20 Activity refresh implemented 2026-12-11; regression CI and device visual acceptance pending)
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress

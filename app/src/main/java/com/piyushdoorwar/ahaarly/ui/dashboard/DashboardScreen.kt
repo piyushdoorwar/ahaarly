@@ -37,6 +37,7 @@ import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
 import com.piyushdoorwar.ahaarly.core.dashboard.SourceStatus
 import com.piyushdoorwar.ahaarly.core.dashboard.dashboardDates
+import com.piyushdoorwar.ahaarly.core.dashboard.dashboardSourceStatus
 import com.piyushdoorwar.ahaarly.core.dashboard.sumNutrients
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
@@ -162,6 +163,9 @@ internal fun DashboardScreen(
         val error = action.error
         if (error != null && detail == null) snackbar.showSnackbar(error)
     }
+    LaunchedEffect(health.stepsRefreshError) {
+        health.stepsRefreshError?.let { snackbar.showSnackbar(it) }
+    }
     val scope = rememberCoroutineScope()
     val connectionIcon: @Composable (DashboardSource) -> Unit = { source ->
         DashboardSourceIcon(source, health.statuses[source], { connect(source) }, { revision++ }) {
@@ -266,7 +270,18 @@ internal fun DashboardScreen(
                         }
                         item(key = "activity") {
                             val status = health.statuses[DashboardSource.STEPS] ?: SourceStatus.UNCHECKED
-                            ActivityCard(metrics.getValue(DashboardMetric.STEPS).last(), status, openProfile) {
+                            ActivityCard(metrics.getValue(DashboardMetric.STEPS).last(), status, openProfile,
+                                refreshing = health.stepsRefreshing,
+                                canRefresh = dashboardSourceStatus(DashboardSource.STEPS, sourceChoices, connection) == SourceStatus.LOADING &&
+                                    status in setOf(SourceStatus.READY, SourceStatus.FAILED),
+                                onRefresh = {
+                                    val now = Instant.now()
+                                    val currentZone = ZoneId.systemDefault()
+                                    val currentDay = DayBoundary.dayOf(now, currentZone)
+                                    zone = currentZone
+                                    today = currentDay
+                                    scope.launch { vm.refreshTodaySteps(currentDay, currentZone, now) }
+                                }) {
                                 connectionIcon(DashboardSource.STEPS)
                             }
                         }

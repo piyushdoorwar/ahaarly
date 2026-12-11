@@ -48,6 +48,8 @@ internal data class DashboardHealth(
     val nutrition: List<ExternalNutrition> = emptyList(),
     val drinks: List<ExternalDrink> = emptyList(),
     val steps: Map<LocalDate, Long?> = emptyMap(),
+    val stepsRefreshing: Boolean = false,
+    val stepsRefreshError: String? = null,
 )
 
 internal data class DrinkAction(val busy: Boolean = false, val error: String? = null,
@@ -72,7 +74,11 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     val connection = _connection.asStateFlow()
     private val _health = MutableStateFlow(DashboardHealth())
     private var lastRange: Pair<LocalDate, ZoneId>? = null
-    val health = _health.asStateFlow()
+    private val _steps = MutableStateFlow(StepsReadState())
+    val health = combine(_health, _steps) { health, steps ->
+        health.copy(statuses = health.statuses + (DashboardSource.STEPS to steps.status),
+            steps = steps.counts, stepsRefreshing = steps.manual, stepsRefreshError = steps.manualError)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, DashboardHealth())
     private val _action = MutableStateFlow(DrinkAction())
     val action = _action.asStateFlow()
 
@@ -109,7 +115,7 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun refresh(
         sources: Set<DashboardSource>?, connection: DashboardConnection?, today: LocalDate, zone: ZoneId, now: Instant,
-    ) = withContext(Dispatchers.IO) {
+    ) = withContext(Dispatchers.Main.immediate) {
         val dates = dashboardDates(today)
         val start = DayBoundary.startOf(dates.first(), zone).toInstant()
         val status = DashboardSource.entries.associateWith { dashboardSourceStatus(it, sources, connection) }
@@ -122,9 +128,9 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
             status.mapValues { (source, state) -> if (keep(source)) SourceStatus.READY else state },
             previous.nutrition.takeIf { keep(DashboardSource.NUTRITION) }.orEmpty(),
             previous.drinks.takeIf { keep(DashboardSource.HYDRATION) }.orEmpty(),
-            previous.steps.takeIf { keep(DashboardSource.STEPS) }.orEmpty(),
         )
-        val meals = async {
+        val steps = async { refreshStepRange(StepsRange(today, zone), now, status.getValue(DashboardSource.STEPS), manual = false) }
+        val meals = async(Dispatchers.IO) {
             if (status[DashboardSource.NUTRITION] != SourceStatus.LOADING) return@async null
             read {
                 otherRecords(gateway.readRange(start, now).map {
@@ -137,7 +143,7 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
                 }, gateway.ownPackageName).filter { it.date in dates }
             }
         }
-        val hydration = async {
+        val hydration = async(Dispatchers.IO) {
             if (status[DashboardSource.HYDRATION] != SourceStatus.LOADING) return@async null
             read {
                 otherRecords(gateway.readHydration(start, now).map {
@@ -149,27 +155,69 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
                 }, gateway.ownPackageName).filter { it.date in dates }
             }
         }
-        val steps = async {
-            if (status[DashboardSource.STEPS] != SourceStatus.LOADING) return@async null
-            read {
-                dates.associateWith { day ->
-                    gateway.steps(DayBoundary.startOf(day, zone).toInstant(),
-                        minOf(now, DayBoundary.endExclusive(day, zone).toInstant()))
-                }
-            }
-        }
         val externalMeals = meals.await()
         val externalDrinks = hydration.await()
-        val externalSteps = steps.await()
         val success = mapOf(
             DashboardSource.NUTRITION to (externalMeals != null),
             DashboardSource.HYDRATION to (externalDrinks != null),
-            DashboardSource.STEPS to (externalSteps != null),
         )
-        _health.value = DashboardHealth(status.mapValues { (source, state) ->
+        _health.value = DashboardHealth(status.filterKeys { it != DashboardSource.STEPS }.mapValues { (source, state) ->
             if (state != SourceStatus.LOADING) state
             else if (success.getValue(source)) SourceStatus.READY else SourceStatus.FAILED
-        }, externalMeals.orEmpty(), externalDrinks.orEmpty(), externalSteps.orEmpty())
+        }, externalMeals.orEmpty(), externalDrinks.orEmpty())
+        steps.await()
+    }
+
+    /** DH-20: do not wait on the nutrition/hydration requests, or trigger another one. */
+    suspend fun refreshTodaySteps(today: LocalDate, zone: ZoneId, now: Instant) = withContext(Dispatchers.Main.immediate) {
+        val access = dashboardSourceStatus(DashboardSource.STEPS, settings.value?.dashboardSources, connection.value)
+        refreshStepRange(StepsRange(today, zone), now, access, manual = true)
+    }
+
+    private suspend fun refreshStepRange(range: StepsRange, now: Instant, access: SourceStatus, manual: Boolean) {
+        val previous = _steps.value
+        val started = previous.begin(range, access, manual)
+        if (started == previous) return
+        _steps.value = started
+        if (access != SourceStatus.LOADING) return
+        try {
+            val result = withContext(Dispatchers.IO) {
+                val availability = read { gateway.availability() }
+                val checked = when {
+                    availability == null -> SourceStatus.FAILED
+                    availability != Availability.AVAILABLE -> SourceStatus.UNAVAILABLE
+                    else -> {
+                        val granted = read { gateway.grantedPermissions() }
+                        when {
+                            granted == null -> SourceStatus.FAILED
+                            gateway.dashboardPermission(DashboardSource.STEPS) !in granted -> SourceStatus.REVOKED
+                            else -> SourceStatus.LOADING
+                        }
+                    }
+                }
+                if (checked != SourceStatus.LOADING) StepsReadResult(checked)
+                else {
+                    val dates = if (manual) listOf(range.today) else dashboardDates(range.today)
+                    val counts = read { readStepCounts(range, now, dates, gateway::steps) }
+                    if (counts != null) StepsReadResult(SourceStatus.READY, counts)
+                    else {
+                        // A permission may have been revoked while the aggregate was in flight.
+                        val stillGranted = read { gateway.grantedPermissions() }
+                        StepsReadResult(if (stillGranted != null &&
+                            gateway.dashboardPermission(DashboardSource.STEPS) !in stillGranted) SourceStatus.REVOKED
+                            else SourceStatus.FAILED)
+                    }
+                }
+            }
+            val currentZone = ZoneId.systemDefault()
+            val currentDay = DayBoundary.dayOf(Instant.now(), currentZone)
+            val currentAccess = dashboardSourceStatus(DashboardSource.STEPS, settings.value?.dashboardSources, connection.value)
+            _steps.value = _steps.value.finish(started.generation, range, result, manual,
+                StepsRange(currentDay, currentZone), currentAccess)
+        } catch (error: CancellationException) {
+            _steps.value = _steps.value.cancel(started.generation, previous)
+            throw error
+        }
     }
 
     fun saveDrink(entry: DrinkEntry, bottle: Double?, done: () -> Unit) = act(savingLocally = true) {
