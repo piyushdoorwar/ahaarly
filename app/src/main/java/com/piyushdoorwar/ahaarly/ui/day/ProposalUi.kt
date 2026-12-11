@@ -440,6 +440,7 @@ fun FoodEditor(
     onRemove: (() -> Unit)? = null, creating: Boolean = false,
     packagedReview: Boolean = false,
     onReviewSave: ((FoodEntry, Set<String>) -> Unit)? = null,
+    busy: Boolean = false, canSubmit: Boolean = true, progress: String? = null, saveError: String? = null,
 ) {
     val item = remember(row) { row.foodItem() }
     val initialTime = remember(item) { item.eatenAt.atOffset(item.eatenAtOffset).format(clockFormat) }
@@ -473,31 +474,31 @@ fun FoodEditor(
     }
     val valid = name.isNotBlank() && unit.isNotBlank() && currentQuantity != null && currentTime != null && currentDate != null &&
         NutrientCatalog.all.all { n -> fields[n.key] != null || (n !in NutrientCatalog.required && values[n.key].isNullOrBlank()) }
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (creating) "Log food manually" else "Edit item", style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 525.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
+                    OutlinedTextField(name, { name = it }, enabled = !busy, label = { Text("Name") }, singleLine = true)
                     if (packagedReview) {
-                        OutlinedTextField(brand, { brand = it }, label = { Text("Brand") }, singleLine = true)
-                        OutlinedTextField(packSize, { packSize = it }, label = { Text("Pack size") }, singleLine = true)
+                        OutlinedTextField(brand, { brand = it }, enabled = !busy, label = { Text("Brand") }, singleLine = true)
+                        OutlinedTextField(packSize, { packSize = it }, enabled = !busy, label = { Text("Pack size") }, singleLine = true)
                     }
-                    OutlinedTextField(date, { date = it }, label = { Text("Food date (YYYY-MM-DD)") }, isError = currentDate == null)
+                    OutlinedTextField(date, { date = it }, enabled = !busy, label = { Text("Food date (YYYY-MM-DD)") }, isError = currentDate == null)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(quantity, { quantity = it }, Modifier.weight(1f), label = { Text("Quantity") },
+                        OutlinedTextField(quantity, { quantity = it }, Modifier.weight(1f), label = { Text("Quantity") }, enabled = !busy,
                             isError = currentQuantity == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Unit") }, singleLine = true)
+                        OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Unit") }, enabled = !busy, singleLine = true)
                     }
                     if (!creating) Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Scale nutrients with quantity", Modifier.weight(1f))
-                        Switch(checked = scale, onCheckedChange = { scale = it })
+                        Switch(checked = scale, onCheckedChange = { scale = it }, enabled = !busy)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
-                            TextButton(onClick = { mealsOpen = true }) { Text(meal.label) }
-                            DropdownMenu(expanded = mealsOpen, onDismissRequest = { mealsOpen = false }) {
+                            TextButton(enabled = !busy, onClick = { mealsOpen = true }) { Text(meal.label) }
+                            DropdownMenu(expanded = mealsOpen && !busy, onDismissRequest = { mealsOpen = false }) {
                                 MealType.entries.forEach { type ->
                                     DropdownMenuItem(text = { Text(type.label) },
                                         leadingIcon = { Icon(painterResource(type.icon()), null) },
@@ -505,23 +506,25 @@ fun FoodEditor(
                                 }
                             }
                         }
-                        OutlinedTextField(time, { time = it }, Modifier.weight(1f), label = { Text("Time (HH:mm)") }, isError = currentTime == null)
+                        OutlinedTextField(time, { time = it }, Modifier.weight(1f), label = { Text("Time (HH:mm)") }, enabled = !busy, isError = currentTime == null)
                     }
                     val nutrients = NutrientCatalog.all.filter { it.core } + if (showExtras) ordered else emptyList()
                     nutrients.forEach { nutrient ->
                         val raw = values[nutrient.key].orEmpty()
                         OutlinedTextField(
                             raw, { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
-                            label = { Text("${nutrient.label} (${nutrient.unit.symbol})") },
+                            label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, enabled = !busy,
                             isError = (nutrient in NutrientCatalog.required || raw.isNotBlank()) && fields[nutrient.key] == null,
                             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         )
                     }
-                    TextButton(onClick = { showExtras = !showExtras }) { Text(if (showExtras) "Hide extra nutrients" else "More nutrients") }
-                    if (onRemove != null) TextButton(onClick = onRemove) { Text("Remove item", color = MaterialTheme.colorScheme.error) }
+                    TextButton(enabled = !busy, onClick = { showExtras = !showExtras }) { Text(if (showExtras) "Hide extra nutrients" else "More nutrients") }
+                    if (onRemove != null) TextButton(enabled = !busy && canSubmit, onClick = onRemove) { Text("Remove item", color = MaterialTheme.colorScheme.error) }
                 }
+                if (busy && progress != null) Text(progress, style = MaterialTheme.typography.bodySmall)
+                if (!busy && saveError != null) Text(saveError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(enabled = valid, onClick = {
+                    PrimaryButton(enabled = valid && !busy && canSubmit, onClick = {
                         val newQuantity = requireNotNull(currentQuantity)
                         val result = scaleValues(item.allValues(), fields.mapNotNull { (key, value) ->
                             value?.let { key to it }
@@ -549,8 +552,8 @@ fun FoodEditor(
                             raw != initial && raw.nonNegative() != initial.nonNegative()
                         }
                         if (onReviewSave != null) onReviewSave(edited, changed) else onSave(edited)
-                    }) { Text(if (creating) "Review and save" else "Apply") }
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    }) { Text(if (busy) progress ?: "Working…" else if (creating) "Review and save" else "Apply") }
+                    TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") }
                 }
             }
         }

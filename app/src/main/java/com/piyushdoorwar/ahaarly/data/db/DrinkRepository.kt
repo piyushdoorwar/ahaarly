@@ -134,14 +134,48 @@ class DrinkRepository(
         result
     }
 
+    /** CF-04a: only the opened pending snapshot may be changed; never sync a proposal. */
+    internal suspend fun editProposalFood(original: FoodEntry, updated: FoodEntry?,
+        commitFood: suspend () -> Unit) = mutex.withLock {
+        database.withTransaction {
+            val day = database.dayDao()
+            requireCurrentProposal(original, day.entry(original.id), original.proposal_message_id?.let { day.message(it) })
+            val linked = dao.linked(original.id)
+            if (linked != null && (linked.status != DRINK_PROPOSED || linked.proposalMessageId != original.proposal_message_id))
+                throw StaleProposalEdit()
+            if (updated != null) {
+                check(updated.id == original.id && updated.status == "proposed" &&
+                    updated.proposal_message_id == original.proposal_message_id)
+                val revised = linked?.withFoodEdit(original, updated)
+                if (linked != null && revised != null && revised != linked)
+                    dao.update(editedDrink(linked, revised, false))
+            } else if (linked != null) dao.delete(linked.id)
+            commitFood()
+        }
+    }
+
     suspend fun updateProposalDrink(original: DrinkEntry, updated: DrinkEntry) = mutex.withLock {
-        check(dao.entry(original.id) == original && original.status == DRINK_PROPOSED)
-        check(updated.id == original.id && updated.foodEntryId == original.foodEntryId && validDrinkMl(updated.volumeMl))
-        dao.update(updated)
+        database.withTransaction {
+            requireCurrentProposal(original, dao.entry(original.id),
+                original.proposalMessageId?.let { database.dayDao().message(it) })
+            check(updated.id == original.id && updated.foodEntryId == original.foodEntryId &&
+                updated.proposalMessageId == original.proposalMessageId && updated.status == DRINK_PROPOSED &&
+                validDrinkMl(updated.volumeMl) && updated.consumedAt <= Instant.now().toEpochMilli())
+            // A linked drink inherits the food's time and day, not editable independent values.
+            if (original.foodEntryId != null) {
+                val food = database.dayDao().entry(original.foodEntryId)
+                if (food == null || food.date != updated.date || food.eaten_at != updated.consumedAt ||
+                    food.eaten_at_offset != updated.offsetSeconds) throw StaleProposalEdit()
+            }
+            dao.update(updated)
+        }
     }
 
     suspend fun removeProposalDrink(row: DrinkEntry) = mutex.withLock {
-        if (dao.entry(row.id) == row && row.status == DRINK_PROPOSED) dao.delete(row.id)
+        database.withTransaction {
+            requireCurrentProposal(row, dao.entry(row.id), row.proposalMessageId?.let { database.dayDao().message(it) })
+            dao.delete(row.id)
+        }
     }
 
     suspend fun retry(id: String): Unit = mutex.withLock {

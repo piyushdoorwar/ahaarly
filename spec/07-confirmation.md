@@ -1,6 +1,6 @@
 # 07 Confirmation card
 
-Status: Built; CF-04a proposal editor persistence feedback approved 2026-12-12
+Status: Built; CF-04a proposal editor persistence feedback implemented 2026-12-12 (regression CI and device acceptance pending)
 
 - CF-01 A proposal renders as a table card in the thread, one row per item. Columns: item
   (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small

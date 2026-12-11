@@ -274,8 +274,29 @@ fun DayScreen(
     var reviewing by remember(chat.id) { mutableStateOf<String?>(null) }
     var saveFeedback by remember(chat.id) { mutableStateOf<Pair<String, SaveFeedbackEvent>?>(null) }
     var foodSaveFeedback by remember(chat.id) { mutableStateOf<Pair<String, SaveFeedbackEvent>?>(null) }
-    var editing by remember(chat.id) { mutableStateOf<String?>(null) }
+    var editing by remember(chat.id) { mutableStateOf<FoodEntry?>(null) }
     var editingDrink by remember(chat.id) { mutableStateOf<DrinkEntry?>(null) }
+    var editFeedback by remember(chat.id) { mutableStateOf(ProposalEditFeedback()) }
+    fun openFoodEditor(row: FoodEntry) {
+        if (action.busy || editing != null || editingDrink != null) return
+        editFeedback = ProposalEditFeedback()
+        editing = row
+    }
+    fun openDrinkEditor(row: DrinkEntry) {
+        if (action.busy || editing != null || editingDrink != null) return
+        editFeedback = ProposalEditFeedback()
+        editingDrink = row
+    }
+    fun submitProposalEdit(operation: ProposalEditOperation,
+        submit: (() -> Unit, (ProposalEditFailure) -> Unit) -> Unit) {
+        if (action.busy || !editFeedback.canSubmit) return
+        editFeedback = editFeedback.begin(operation)
+        submit({
+            editFeedback = ProposalEditFeedback()
+            editing = null
+            editingDrink = null
+        }, { failure -> editFeedback = editFeedback.failed(failure) })
+    }
     var editingEquivalent by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     var editingCardFood by remember(chat.id) { mutableStateOf<com.piyushdoorwar.ahaarly.core.model.FoodReference?>(null) }
     val savedFoods by vm.foods.collectAsStateWithLifecycle(emptyList())
@@ -351,6 +372,10 @@ fun DayScreen(
         drink.withFoodEdit(original, row).takeUnless { it == drink }
     }
     val reviewResolved = thread.firstOrNull { it.id == reviewing }?.let(::resolution) != null
+    LaunchedEffect(reviewing, reviewRows.size, reviewDrinks.size, editing, editingDrink, content.chatId) {
+        if (content.chatId == chat.id && reviewing != null && reviewRows.isEmpty() && reviewDrinks.isEmpty() &&
+            editing == null && editingDrink == null) reviewing = null
+    }
 
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
         ModalDrawerSheet(drawerState = drawer, windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)) {
@@ -603,11 +628,11 @@ fun DayScreen(
                                             ProposalCard(
                                                 rows = presentation.foods, enabled = active && !action.busy && resolution(message) == null &&
                                                     (presentation.foods.none { it.edit_snapshot != null } || targets != null && linked != null),
-                                                onEdit = { editing = it.id },
+                                                onEdit = { openFoodEditor(it) },
                                                 onReview = { reviewing = message.id },
                                                 readWithoutAi = message.isQuickReply(),
                                                 onDiscard = { vm.discard(message.id) },
-                                                drinks = presentation.drinks, onEditDrink = { editingDrink = it },
+                                                drinks = presentation.drinks, onEditDrink = { openDrinkEditor(it) },
                                                 resolution = resolution(message),
                                                 onSaveFood = { openFoodFromEntry(it.id, null) },
                                                 copiedLocally = message.isCopiedReply(),
@@ -754,8 +779,8 @@ fun DayScreen(
     }
     if (reviewRows.isNotEmpty() || reviewDrinks.isNotEmpty()) ReviewSheet(
         rows = reviewRows,
-        onDismiss = { reviewing = null },
-        onEdit = { editing = it.id },
+        onDismiss = { if (editing == null && editingDrink == null && !editFeedback.busy) reviewing = null },
+        onEdit = { openFoodEditor(it) },
         onApprove = {
             val messageId = reviewing
             vm.approve(reviewRows, reviewDrinks, reviewLinked) {
@@ -765,7 +790,7 @@ fun DayScreen(
         },
         enabled = !action.busy && !reviewResolved && editing == null && editingDrink == null && selectedEquivalent == null &&
             (reviewOriginals.isEmpty() || targets != null && linked != null),
-        drinks = reviewDrinks, hydrationSync = hydrationSync, onEditDrink = { editingDrink = it },
+        drinks = reviewDrinks, hydrationSync = hydrationSync, onEditDrink = { openDrinkEditor(it) },
         editOriginals = reviewOriginals, revisedDrinks = changedDrinks, targetChanged = reviewResolved,
         saving = action.savingLocally, saveError = action.error,
         readWithoutAi = thread.firstOrNull { it.id == reviewing }?.isQuickReply() == true,
@@ -793,19 +818,31 @@ fun DayScreen(
             })
     }
     editingDrink?.let { row ->
-        DrinkProposalEditor(row, onDismiss = { editingDrink = null }, onSave = {
-            vm.editDrink(row, it)
-            editingDrink = null
-        }, onRemove = { vm.removeDrink(row); editingDrink = null })
+        DrinkProposalEditor(row, onDismiss = { if (!editFeedback.busy) editingDrink = null },
+            busy = editFeedback.busy, canSubmit = !action.busy && editFeedback.canSubmit,
+            progress = editFeedback.operation?.progress, saveError = editFeedback.error?.message,
+            onSave = { updated -> submitProposalEdit(ProposalEditOperation.APPLY) { saved, failed ->
+                vm.editDrink(row, updated, saved, failed)
+            } }, onRemove = { submitProposalEdit(ProposalEditOperation.REMOVE) { saved, failed ->
+                vm.removeDrink(row, saved, failed)
+            } })
     }
-    entries.firstOrNull { it.id == editing && it.status == "proposed" }?.let { row ->
+    editing?.let { row ->
         FoodEditor(
             row = row,
-            onDismiss = { editing = null },
-            onSave = { vm.edit(it); editing = null },
-            onRemove = { vm.removeItem(row.id); editing = null },
+            onDismiss = { if (!editFeedback.busy) editing = null },
+            busy = editFeedback.busy, canSubmit = !action.busy && editFeedback.canSubmit,
+            progress = editFeedback.operation?.progress, saveError = editFeedback.error?.message,
+            onSave = { updated -> submitProposalEdit(ProposalEditOperation.APPLY) { saved, failed ->
+                vm.edit(row, updated, emptySet(), saved, failed)
+            } },
+            onRemove = { submitProposalEdit(ProposalEditOperation.REMOVE) { saved, failed ->
+                vm.removeItem(row, saved, failed)
+            } },
             packagedReview = content.actions.any { it.id == packagedSaveId(row.id) },
-            onReviewSave = { edited, changed -> vm.edit(edited, changed); editing = null },
+            onReviewSave = { edited, changed -> submitProposalEdit(ProposalEditOperation.APPLY) { saved, failed ->
+                vm.edit(row, edited, changed, saved, failed)
+            } },
         )
     }
 }

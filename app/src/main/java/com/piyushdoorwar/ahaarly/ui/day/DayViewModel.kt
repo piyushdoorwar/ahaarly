@@ -42,6 +42,7 @@ import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
 import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
+import com.piyushdoorwar.ahaarly.data.db.StaleProposalEdit
 import java.io.File
 import java.time.Instant
 import java.time.LocalTime
@@ -568,20 +569,19 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun edit(row: FoodEntry, changedNutrients: Set<String> = emptySet()) = runAction {
-        val stored = dao.entry(row.id)
-        if (stored?.status == "proposed") {
-            val linked = container.database.drinkDao().linked(row.id)
-            container.drinks.editWithFood(stored, row, linked) {
-                container.packaged.editReview(stored, row, changedNutrients)
-                dao.updateEntries(listOf(row))
+    internal fun edit(original: FoodEntry, row: FoodEntry, changedNutrients: Set<String>,
+        onSaved: () -> Unit, onFailed: (ProposalEditFailure) -> Unit) =
+        mutateProposal(ProposalEditOperation.APPLY, onSaved, onFailed) {
+            container.drinks.editProposalFood(original, row) {
+                container.packaged.editReview(original, row, changedNutrients)
+                dao.updateEntries(listOf(row.copy(updated_at = System.currentTimeMillis())))
             }
         }
-    }
 
-    fun removeItem(id: String) = runAction {
-        container.drinks.removeProposalFood(id) { dao.removeProposalItem(id) }
-    }
+    internal fun removeItem(original: FoodEntry, onSaved: () -> Unit, onFailed: (ProposalEditFailure) -> Unit) =
+        mutateProposal(ProposalEditOperation.REMOVE, onSaved, onFailed) {
+            container.drinks.editProposalFood(original, null) { dao.removeProposalItem(original.id) }
+        }
 
     fun discard(messageId: String) = runAction {
         container.database.withTransaction {
@@ -647,8 +647,34 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun editDrink(original: DrinkEntry, edited: DrinkEntry) = runAction { container.drinks.updateProposalDrink(original, edited) }
-    fun removeDrink(row: DrinkEntry) = runAction { container.drinks.removeProposalDrink(row) }
+    internal fun editDrink(original: DrinkEntry, edited: DrinkEntry, onSaved: () -> Unit,
+        onFailed: (ProposalEditFailure) -> Unit) = mutateProposal(ProposalEditOperation.APPLY, onSaved, onFailed) {
+        container.drinks.updateProposalDrink(original, edited)
+    }
+    internal fun removeDrink(row: DrinkEntry, onSaved: () -> Unit,
+        onFailed: (ProposalEditFailure) -> Unit) = mutateProposal(ProposalEditOperation.REMOVE, onSaved, onFailed) {
+        container.drinks.removeProposalDrink(row)
+    }
+
+    private fun mutateProposal(operation: ProposalEditOperation, onSaved: () -> Unit,
+        onFailed: (ProposalEditFailure) -> Unit, mutate: suspend () -> Unit) {
+        if (_action.value.busy) { onFailed(ProposalEditFailure("Another action is in progress. Try again.")); return }
+        runAction(status = operation.progress) {
+            try {
+                mutate()
+            } catch (e: CancellationException) {
+                onFailed(ProposalEditFailure("Action interrupted. Reopen the proposal to check its current state.", stale = true))
+                throw e
+            } catch (_: StaleProposalEdit) {
+                onFailed(ProposalEditFailure("This proposal has changed. Cancel and reopen the current item.", stale = true))
+                return@runAction
+            } catch (_: Exception) {
+                onFailed(ProposalEditFailure(operation.failure))
+                return@runAction
+            }
+            onSaved()
+        }
+    }
 
     fun approve(entries: List<FoodEntry>, drinkRows: List<DrinkEntry>, linked: List<DrinkEntry>, onLocalSaved: () -> Unit = {}) {
         val chat = _selected.value.id

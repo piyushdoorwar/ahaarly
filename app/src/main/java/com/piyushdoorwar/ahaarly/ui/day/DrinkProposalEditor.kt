@@ -26,7 +26,8 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @Composable
-internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave: (DrinkEntry) -> Unit, onRemove: () -> Unit) {
+internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave: (DrinkEntry) -> Unit, onRemove: () -> Unit,
+    busy: Boolean = false, canSubmit: Boolean = true, progress: String? = null, saveError: String? = null) {
     val clock = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val stored = remember(row) { Instant.ofEpochMilli(row.consumedAt).atOffset(ZoneOffset.ofTotalSeconds(row.offsetSeconds)) }
     val originalTime = stored.format(clock)
@@ -41,23 +42,25 @@ internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave:
     }.getOrNull()
     val validTime = dateTime != null && !dateTime.toInstant().isAfter(now)
     AlertDialog(
-        onDismissRequest = onDismiss, title = { Text("Edit ${row.label}") },
+        onDismissRequest = { if (!busy) onDismiss() }, title = { Text("Edit ${row.label}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(amount, { amount = it }, label = { Text("Amount drunk in mL") }, singleLine = true,
+                OutlinedTextField(amount, { amount = it }, label = { Text("Amount drunk in mL") }, enabled = !busy, singleLine = true,
                     isError = !validDrinkMl(parsed), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 if (row.foodEntryId == null) {
-                    OutlinedTextField(date, { date = it }, label = { Text("Food day (YYYY-MM-DD)") }, singleLine = true)
-                    OutlinedTextField(time, { time = it }, label = { Text("Time (HH:mm)") }, singleLine = true, isError = !validTime)
+                    OutlinedTextField(date, { date = it }, label = { Text("Food day (YYYY-MM-DD)") }, enabled = !busy, singleLine = true)
+                    OutlinedTextField(time, { time = it }, label = { Text("Time (HH:mm)") }, enabled = !busy, singleLine = true, isError = !validTime)
                 } else Text("The drink uses the linked food entry's date and time.")
-                TextButton(onClick = onRemove) { Text("Remove drink") }
+                TextButton(enabled = !busy && canSubmit, onClick = onRemove) { Text("Remove drink") }
+                if (busy && progress != null) Text(progress)
+                if (!busy && saveError != null) Text(saveError, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { TextButton(enabled = validDrinkMl(parsed) && validTime, onClick = {
+        confirmButton = { TextButton(enabled = validDrinkMl(parsed) && validTime && !busy && canSubmit, onClick = {
             val at = requireNotNull(dateTime)
             onSave(row.copy(volumeMl = requireNotNull(parsed), date = date, consumedAt = at.toInstant().toEpochMilli(),
                 offsetSeconds = at.offset.totalSeconds))
-        }) { Text("Apply") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        }) { Text(if (busy) progress ?: "Working…" else "Apply") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") } },
     )
 }
