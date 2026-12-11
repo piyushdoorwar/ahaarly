@@ -43,7 +43,8 @@ Status: Approved (Built except RL-14 Play app signing, PL-Q9, and the RL-16 word
   tagged commit. The Android build feeds GitHub publication and website preparation. The
   backend build feeds the database backup, migration, and API rollout independently. Once
   the APK is published and the API is ready, switch the website and updater live and verify
-  the release (PB-07, PB-09).
+  the release: `latest.json` names the tag and the GitHub `apk_url` (SU-05a), and both the
+  site copy and the GitHub asset match its SHA-256 and size (PB-07, PB-09).
 - RL-06 Without the secrets (forks), the release job fails early with a clear message.
 - RL-07 README documents creating the keystore and adding the four secrets, and backing the
   keystore up offline (losing it means uninstalling to upgrade).

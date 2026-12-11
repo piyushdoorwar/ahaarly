@@ -54,8 +54,8 @@ looks like a different product. This spec records what was found and how to fix 
     `notes_url` becomes `https://ahaarly.piyushdoorwar.com/#install`.
   - Header, footer, privacy page, 404 page, `sitemap.xml` and `llms.txt` drop the link.
   - The Download button's fallback when `latest.json` cannot be loaded is
-    `/downloads/latest`, which the server answers with a `302` to the APK in the active
-    manifest (the API already reads it for UP-10). With no active manifest it answers `404`
+    `/downloads/latest`, which the server answers with a `302` to the site's own APK for
+    the active manifest's version (SU-03; the manifest's `apk_url` points at GitHub, SU-05a) (the API already reads it for UP-10). With no active manifest it answers `404`
     and the button shows "Download unavailable. Try again later." *(test: e2e for the
     redirect, the fallback, and no remaining `/releases/` links)*
 - WS-02 **Moving between pages feels seamless, without a framework.** The site stays static

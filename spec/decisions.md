@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-11 In-app updates download the APK from GitHub (SU-05a)
+
+- **`latest.json` points `apk_url` at the GitHub release asset; the website keeps its own
+  `/downloads/` copy.** Why: on Cloudflare's free plan the site's APK path is served from
+  Paris for Indian users and crawls at 10-30 KB/s, while the GitHub release CDN is fast,
+  and the repo is now public so release assets need no sign-in. The manifest's size and
+  SHA-256 still gate the install, and the app's allow-list (UP-08) already accepted GitHub,
+  so no app change is needed and installed versions follow it from the next tag.
+  Alternatives: an S3 bucket in `ap-south-1` behind CloudFront for `/downloads/` (the
+  longer-term fix, more setup), or a paid Cloudflare plan. Cost: in-app downloads leave
+  the OB-L16 counts. Revisit before the Play release.
+
 ## 2026-12-11 Make the repo public and run CI on every push again (RL-03a, RL-18)
 
 - **The repo is public, and CI runs on every push and pull request again, with the

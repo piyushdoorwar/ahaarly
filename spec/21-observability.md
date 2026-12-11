@@ -312,7 +312,8 @@ has the Android version and app version but no country or device model.
   every field. *(test)*
 - OB-L16 **Downloads by country and version.** The backend counts responses to
   `/downloads/*.apk` per interval by app version and by the country Cloudflare passes to
-  the origin (`CF-IPCountry`), and the heartbeat reports the totals. No per-download row,
+  the origin (`CF-IPCountry`), and the heartbeat reports the totals. In-app updates download
+  from GitHub (SU-05a), so these counts cover website downloads only. No per-download row,
   IP address or user agent is kept. *(test: the heartbeat payload holds only counts by
   version and country)*
 - OB-L17 **Audience dashboard.** Commit `telemetry/grafana/ahaarly-audience.json`: site

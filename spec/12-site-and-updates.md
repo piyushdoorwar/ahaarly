@@ -4,7 +4,9 @@ Status: Built
 
 Ahaarly is distributed from its own site, not an app store (for now). The site serves the
 latest signed APK from its own `/downloads/` path (PB-09), and the app checks the site for
-newer versions and can update itself.
+newer versions and can update itself. While the repo is public (RL-18) and until the Play
+release, the in-app update downloads the APK from the GitHub release instead of the site
+(SU-05a); the website's Download button keeps the site copy.
 
 ## Site
 
@@ -37,8 +39,10 @@ newer versions and can update itself.
   - `robots.txt`, `sitemap.xml`, `llms.txt` (plain-text summary for language models),
     Open Graph and Twitter meta with a 1200x630 social card (`assets/social-card.svg`,
     rendered once to `social-card.png`, pinned in the public guard, RL-10).
-- SU-03 The Download button and version label come from `latest.json` (SU-05). If it
-  cannot be loaded, the button falls back to the Releases page (`/releases/`).
+- SU-03 The Download button and version label come from `latest.json` (SU-05). The button
+  links to the site's own copy, `/downloads/ahaarly-<version>.apk`, built from the
+  manifest's version, not to `apk_url`. If the manifest cannot be loaded, the button falls
+  back to the Releases page (`/releases/`).
 - SU-04 The site sets no cookies and collects nothing about visitors beyond Cloudflare Web
   Analytics: the cookieless beacon (`static.cloudflareinsights.com`) on every page except
   the 404, which counts page views, referrers, country and browser in aggregate, with no
@@ -52,9 +56,19 @@ newer versions and can update itself.
 - SU-05 `site/latest.json` and `site/releases.json` are generated at deploy time by
   `.github/scripts/generate_site_releases.py` from the GitHub Releases API (they are not
   committed; the repo holds placeholders). The newest non-draft release with a signed APK
-  wins, pre-releases included. Publish download and notes URLs on Ahaarly’s domain. Keep
-  the public release descriptions and strip GitHub repository links and generated
-  repository metadata before publishing either manifest. *(test)*
+  wins, pre-releases included. The notes URL is on Ahaarly’s domain; the APK URL follows
+  SU-05a. Keep the public release descriptions and strip GitHub repository links and
+  generated repository metadata before publishing either manifest; `apk_url` is the only
+  GitHub link. *(test)*
+- SU-05a `apk_url` is the GitHub release asset,
+  `https://github.com/piyushdoorwar/ahaarly/releases/download/v<version>/ahaarly-<version>.apk`.
+  Why: the site's APK path is slow from India on Cloudflare's free plan, and GitHub's
+  release CDN is fast; the APK's size and SHA-256 in the manifest still gate the install
+  (UP-04), so the host adds no trust. The generator checks the asset's URL matches that
+  form, and still verifies the asset and publishes the same file to `/downloads/` for the
+  website. Applies from the first release tagged after this change; already installed
+  apps accept the URL because UP-08 allows GitHub. Revisit before the Play release.
+  *(test)*
 
 ```json
 {
@@ -62,7 +76,7 @@ newer versions and can update itself.
   "version": "0.0.2",
   "tag": "v0.0.2",
   "published_at": "2026-12-08T10:00:00Z",
-  "apk_url": "https://ahaarly.piyushdoorwar.com/downloads/ahaarly-0.0.2.apk",
+  "apk_url": "https://github.com/piyushdoorwar/ahaarly/releases/download/v0.0.2/ahaarly-0.0.2.apk",
   "apk_sha256": "<64 hex>",
   "apk_size": 1254439,
   "notes_url": "https://ahaarly.piyushdoorwar.com/releases/",
@@ -79,7 +93,7 @@ newer versions and can update itself.
   Do not cache failed download responses. Cloudflare has an explicit cache rule limited
   to GET/HEAD on `ahaarly.piyushdoorwar.com/downloads/ahaarly-*.apk`, respecting origin
   edge and browser TTL; manifests, API and admin paths are excluded. Verify full-file
-  SHA-256, HTTP 206 byte ranges and warm-cache throughput with
+  SHA-256, HTTP 206 byte ranges and warm-cache throughput of the site copy with
   `scripts/check_apk_download.sh`. Cache hits are not guaranteed across all edge locations.
   *(test)*
 
