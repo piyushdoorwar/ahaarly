@@ -23,6 +23,13 @@ import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
 import com.piyushdoorwar.ahaarly.data.db.packagedSaveId
+import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE
+import com.piyushdoorwar.ahaarly.data.db.packagedShare
+import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogShareDecision
+import com.piyushdoorwar.ahaarly.core.barcode.catalogShareDecision
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.piyushdoorwar.ahaarly.data.db.ChatActions
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
@@ -138,6 +145,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val chatActions = ChatActions(dao)
     val foods = foodRepository.foods
     val barcodeNudgeDismissals = container.settings.values.map { it.dismissedBarcodeNudges }
+    internal val savePackagedFoods = container.settings.values.map { it.savePackagedFoods }
+    internal val catalogSharePolicy = container.settings.values.map { it.shareCatalogProducts to it.catalogSharingNoticeSeen }
+    private val shareMutex = Mutex()
     internal fun dismissBarcodeNudge(key: String) {
         viewModelScope.launch { try { container.settings.dismissBarcodeNudge(key) }
             catch (e: CancellationException) { throw e }
@@ -538,8 +548,55 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun undoPackagedSave(entryId: String) = runAction { container.packaged.undo(entryId) }
 
     internal fun addPackagedDetails(entryId: String, food: MyFood, onSaved: () -> Unit) = runAction {
-        if (container.packaged.details(entryId, food)) onSaved()
+        if (container.packaged.details(entryId, food)) {
+            flushPackagedShares()
+            onSaved()
+        }
         else showError("Complete the brand, pack size and nutrition before saving, or reopen the current proposal.")
+    }
+
+    /** PK-17/18: the local outbox is recovered on chat open as well as after a save. */
+    internal fun flushPackagedShares() {
+        viewModelScope.launch {
+            shareMutex.withLock {
+                try {
+                    val settings = container.settings.values.first()
+                    val owner = settings.account?.id
+                    for (row in dao.actions().filter { it.type == PACKAGED_SHARE && it.state in setOf("consent", "ready") }) {
+                        val pending = row.packagedShare()
+                        val decision = catalogShareDecision(settings.shareCatalogProducts, settings.catalogSharingNoticeSeen,
+                            pending?.owner, owner)
+                        if (decision == CatalogShareDecision.BLOCKED || pending == null) {
+                            dao.transitionAction(row.id, row.state, "not_shared")
+                            continue
+                        }
+                        if (decision == CatalogShareDecision.CONSENT) continue
+                        if (row.state == "consent" && dao.transitionAction(row.id, "consent", "ready") != 1) continue
+                        CatalogDraftWorker.enqueueTracked(getApplication(), pending.owner, pending.draft, row.id)
+                        dao.transitionAction(row.id, "ready", "queued")
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { showError("Food saved. Sharing couldn't be queued; reopen the chat to retry.") }
+            }
+        }
+    }
+
+    internal fun decideCatalogShare(allow: Boolean) {
+        viewModelScope.launch {
+            try {
+                if (allow) {
+                    if (container.settings.values.first().shareCatalogProducts)
+                        container.settings.markCatalogSharingNoticeSeen()
+                    flushPackagedShares()
+                } else {
+                    container.settings.setShareCatalogProducts(false)
+                    CatalogDraftWorker.cancelPending(getApplication())
+                    dao.actions().filter { it.type == PACKAGED_SHARE && it.state in setOf("consent", "ready", "queued") }
+                        .forEach { dao.transitionAction(it.id, it.state, "not_shared") }
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { showError("Couldn't save your sharing preference. Try again.") }
+        }
     }
 
     fun editDrink(original: DrinkEntry, edited: DrinkEntry) = runAction { container.drinks.updateProposalDrink(original, edited) }
@@ -549,6 +606,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val chat = _selected.value.id
         runAction(status = "Updating Health Connect…") {
             if (!container.sync.approve(entries, drinkRows, ZoneId.systemDefault(), ::canRead, linked)) return@runAction
+            flushPackagedShares()
             if (entries.isNotEmpty()) {
                 container.telemetry.recordFeature(
                     "proposal_confirmed", "day_chat", detail = "food", secondary = entries.size.toDouble(),

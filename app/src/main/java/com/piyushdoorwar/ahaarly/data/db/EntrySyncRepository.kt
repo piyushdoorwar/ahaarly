@@ -33,6 +33,7 @@ class EntrySyncRepository(
         val edits = reviewed.mapNotNull { row -> row.editOriginal()?.let { original ->
             ReviewedFoodEdit(original, row, linkedDrinks.firstOrNull { it.foodEntryId == original.id })
         } }.associateBy { it.proposed.id }
+        val autoSave = settings.values.first().savePackagedFoods
         val approved = try {
             drinks.approveWithFood(drinkRows, edits.values.toList()) {
                 if (dao.message(messageId)?.proposal_resolution != null) throw StaleFoodEdit()
@@ -42,7 +43,10 @@ class EntrySyncRepository(
                     check(dao.entry(row.id) == row && row.status == "proposed")
                     check(NutritionRules.violations(row.foodItem()).isEmpty())
                     val edit = edits[row.id]
-                    if (edit == null) packagedApproval(row.copy(status = "confirmed", updated_at = now))
+                    if (edit == null) {
+                        val confirmed = row.copy(status = "confirmed", updated_at = now)
+                        if (autoSave) packagedApproval(confirmed) else confirmed
+                    }
                     else {
                         val current = dao.entry(edit.original.id)
                         if (!edit.original.matchesEditTarget(current)) throw StaleFoodEdit()

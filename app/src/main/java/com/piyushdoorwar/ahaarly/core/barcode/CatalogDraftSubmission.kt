@@ -33,8 +33,19 @@ internal data class CatalogDraftSubmission(
     val labelReader: String? = null,
     val appVersion: String,
     val sourceUrl: String? = null,
+    val capture: String? = null,
 ) {
     companion object {
+        /** PK-17: only complete label-derived product facts qualify for automatic contribution. */
+        fun automaticLabel(food: MyFood, barcode: String, match: LabelBarcodeMatch,
+            version: String, reader: String?, capture: String): CatalogDraftSubmission? {
+            if (capture !in setOf("chat", "my_foods", "seeding") ||
+                reader !in setOf("claude_text", "claude_image") || !CaptureQuestions.complete(food)) return null
+            val checked = fromLabel(food, barcode, match, version) ?: return null
+            if (checked.brand == null || checked.quantity == null) return null
+            return checked.copy(labelReader = reader, capture = capture)
+        }
+
         fun fromWeb(food: MyFood, version: String): CatalogDraftSubmission? {
             val code = food.barcode ?: return null
             if (food.source != MyFoodSource.WEB_SEARCH || !isHttpsFoodSource(food.sourceUrl) ||

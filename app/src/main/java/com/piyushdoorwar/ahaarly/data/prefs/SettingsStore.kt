@@ -54,6 +54,7 @@ data class Settings(
     val quickNoticeSeen: Boolean = false,
     val aiSetupSeen: Boolean = false,
     val dismissedBarcodeNudges: Set<String> = emptySet(),
+    val savePackagedFoods: Boolean = true,
 ) {
 }
 
@@ -79,6 +80,7 @@ class SettingsStore(private val context: Context) {
     private val profileSyncVersion = stringPreferencesKey("pending_profile_sync")
     private val diagnosticsAndUsage = booleanPreferencesKey("diagnostics_and_usage")
     private val shareCatalogProducts = booleanPreferencesKey("share_catalog_products")
+    private val savePackagedFoods = booleanPreferencesKey("save_packaged_foods")
     private val catalogSharingNoticeSeen = booleanPreferencesKey("catalog_sharing_notice_seen")
     private val dismissedBarcodeNudges = stringSetPreferencesKey("dismissed_barcode_nudges")
     private val telemetryInstallId = stringPreferencesKey("telemetry_install_id")
@@ -113,6 +115,7 @@ class SettingsStore(private val context: Context) {
             profileSyncVersion = it[profileSyncVersion],
             diagnosticsEnabled = it[diagnosticsAndUsage] ?: true,
             shareCatalogProducts = it[shareCatalogProducts] ?: true,
+            savePackagedFoods = it[savePackagedFoods] ?: true,
             catalogSharingNoticeSeen = it[catalogSharingNoticeSeen] ?: false,
             aiSetupSeen = it[signedInAccount]?.let { encoded ->
                 runCatching { Json.decodeFromString<SignedInAccount>(encoded) }.getOrNull()?.let { account ->
@@ -282,6 +285,10 @@ class SettingsStore(private val context: Context) {
             }
         }
         return resolved
+    }
+
+    suspend fun setSavePackagedFoods(enabled: Boolean) = context.settingsStore.edit {
+        it[savePackagedFoods] = enabled
     }
 
     suspend fun setShareCatalogProducts(enabled: Boolean) = context.settingsStore.edit {

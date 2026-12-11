@@ -264,7 +264,11 @@ public sealed class CatalogAdminTests
         Assert.Equal(HttpStatusCode.BadRequest, (await phone.PostAsJsonAsync("/api/v1/catalog/drafts", forbiddenSource)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await phone.PostAsJsonAsync("/api/v1/catalog/drafts",
             input with { BarcodeMatch = "mismatch" })).StatusCode);
-        var accepted = await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input);
+        Assert.Equal(HttpStatusCode.BadRequest, (await phone.PostAsJsonAsync("/api/v1/catalog/drafts",
+            input with { Capture = "private_chat" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await phone.PostAsJsonAsync("/api/v1/catalog/drafts",
+            input with { Capture = "seeding" })).StatusCode);
+        var accepted = await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input with { Capture = "chat" });
         Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
         var html = await admin.GetStringAsync(ReviewUrl);

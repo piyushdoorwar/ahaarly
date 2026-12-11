@@ -320,13 +320,13 @@ fun FoodEditorChatScreen(
     var attachDraftBarcode by remember(session.id) { mutableStateOf<MyFood?>(null) }
     val barcodeDismissals by vm.barcodeNudgeDismissals.collectAsStateWithLifecycle(initialValue = null)
 
-    fun saveFood(food: MyFood, draft: CatalogDraftSubmission? = null) {
+    fun saveFood(food: MyFood, draft: CatalogDraftSubmission? = null, turnOffSharing: Boolean = false) {
         sharing = null
         vm.store(food, session.foodId, { vm.end(); onBack() }, {
             saving = false
             review = false
             vm.showError("Couldn't save the food.")
-        }, sourceAction = session.loggedSeed?.actionId, catalogDraft = draft)
+        }, sourceAction = session.loggedSeed?.actionId, catalogDraft = draft, turnOffSharing = turnOffSharing)
     }
 
     var viewing by remember(session.id) { mutableStateOf<Pair<List<java.io.File>, Int>?>(null) }
@@ -493,7 +493,11 @@ fun FoodEditorChatScreen(
             saving = true
             reviewedFood = food
             vm.reviewCatalogSubmission(food) { draft ->
-                if (draft == null) saveFood(food) else sharing = food to draft
+                when {
+                    draft == null -> saveFood(food)
+                    draft is CatalogDraftReview.Ready && !session.seeding && !draft.firstShare -> saveFood(food, draft.draft)
+                    else -> sharing = food to draft
+                }
             }
         }
     }, saved = saved, loggedSeed = session.loggedSeed, reviewingCapture = !session.captureMode,
@@ -509,7 +513,7 @@ fun FoodEditorChatScreen(
             title = { Text(when {
                 result !is CatalogDraftReview.Ready -> "Check the label before sharing"
                 session.seeding -> "Submit this product for review?"
-                else -> "Share this product for review?"
+                else -> "Share new products with Ahaarly?"
             }) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -517,8 +521,8 @@ fun FoodEditorChatScreen(
                         is CatalogDraftReview.Ready -> {
                             Text("Share if the product details and nutrition values match the photographed label.")
                             if (result.firstShare) Text(
-                                "Ahaarly receives product details only. Your photo and food log stay out of the catalog. " +
-                                    "An operator reviews the draft before it appears in scans. You can turn this off in Settings.",
+                                "When you save a new packaged product read from its label, Ahaarly automatically sends its barcode, name, brand, pack size and label nutrition for review. " +
+                                    "Your photos and what you ate are never sent to the catalog. Turn this off in Settings at any time.",
                             )
                             if (session.seeding) session.action.error?.let { Text(it, color = colors.warning) }
                         }
@@ -539,7 +543,7 @@ fun FoodEditorChatScreen(
                     Text(when {
                         submittingSeed -> "Submitting…"
                         session.seeding -> "Submit draft"
-                        else -> "Save and share"
+                        else -> "OK"
                     })
                 } else if (result is CatalogDraftReview.Blocked && result.retake) TextButton(onClick = {
                     returnToReview()
@@ -551,6 +555,8 @@ fun FoodEditorChatScreen(
             },
             dismissButton = {
                 if (session.seeding) TextButton(onClick = ::returnToReview, enabled = !submittingSeed) { Text("Back to review") }
+                else if (result is CatalogDraftReview.Ready && result.firstShare)
+                    TextButton(onClick = { saveFood(food, turnOffSharing = true) }) { Text("Turn off") }
                 else TextButton(onClick = { saveFood(food) }) { Text("Save to My Foods only") }
             },
         )

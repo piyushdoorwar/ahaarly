@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import com.piyushdoorwar.ahaarly.ui.components.InteractiveCard
 import com.piyushdoorwar.ahaarly.data.db.TURN_STEPS
 import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SAVE
+import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE
+import com.piyushdoorwar.ahaarly.data.db.packagedShareId
 import com.piyushdoorwar.ahaarly.data.db.packagedSave
 import com.piyushdoorwar.ahaarly.data.db.packagedSaveId
 import com.piyushdoorwar.ahaarly.core.barcode.match
@@ -252,6 +254,18 @@ fun DayScreen(
     var editingEquivalent by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     var editingCardFood by remember(chat.id) { mutableStateOf<com.piyushdoorwar.ahaarly.core.model.FoodReference?>(null) }
     val savedFoods by vm.foods.collectAsStateWithLifecycle(emptyList())
+    val autoSavePackaged by vm.savePackagedFoods.collectAsStateWithLifecycle(initialValue = true)
+    val catalogSharePolicy by vm.catalogSharePolicy.collectAsStateWithLifecycle(initialValue = null)
+    val firstShare = catalogSharePolicy?.let { (enabled, seen) -> enabled && !seen } == true &&
+        content.actions.any { it.type == PACKAGED_SHARE && it.state == "consent" }
+    LaunchedEffect(chat.id, catalogSharePolicy, content.actions.map { it.id to it.state }) {
+        if (catalogSharePolicy != null && content.actions.any { it.type == PACKAGED_SHARE && it.state in setOf("ready", "consent") })
+            vm.flushPackagedShares()
+    }
+    if (firstShare) AlertDialog(onDismissRequest = {}, title = { Text("Share new products with Ahaarly?") },
+        text = { Text("When you save a new packaged product read from its label, Ahaarly automatically sends its barcode, name, brand, pack size and label nutrition for review. Never your photos or what you ate. You can turn this off in Settings.") },
+        confirmButton = { TextButton(onClick = { vm.decideCatalogShare(true) }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = { vm.decideCatalogShare(false) }) { Text("Turn off") } })
     var packagedDetails by remember(chat.id) { mutableStateOf<Pair<String, MyFood>?>(null) }
     var packagedComparison by remember(chat.id) { mutableStateOf<Pair<com.piyushdoorwar.ahaarly.core.model.FoodReference, MyFood>?>(null) }
     // EC-01: refresh local time while the screen is composed; Room invalidation covers edits.
@@ -398,7 +412,7 @@ fun DayScreen(
                     val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
                     val messageActions = content.actions.filter { it.message_id == message.id }
                     val receipts = messageActions.filter {
-                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER, PACKAGED_SAVE) &&
+                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER, PACKAGED_SAVE, PACKAGED_SHARE) &&
                             !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
                     }
                     val receiptDetails = remember(receipts) {
@@ -480,6 +494,7 @@ fun DayScreen(
                                             val matched = if (capture.complete) capture.match(savedFoods) else null
                                             val status = when {
                                                 marker.state == "skipped" -> "Will not save to My Foods"
+                                                !autoSavePackaged -> "Automatic My Foods saving is off; save from the receipt if needed"
                                                 !capture.complete -> "To save it, add: " + capture.missing.joinToString(", ") { it.replace("per_100.", "").replace('_', ' ') }
                                                 matched?.kind == PackagedMatchKind.AMBIGUOUS -> "Several saved foods match; review before saving"
                                                 matched?.existing != null -> "Already in My Foods"
@@ -491,7 +506,7 @@ fun DayScreen(
                                                 if (!capture.complete) TextButton(enabled = enabled, onClick = {
                                                     packagedDetails = row.id to capture.food
                                                 }) { Text("Add details") }
-                                                TextButton(enabled = enabled, onClick = { vm.skipPackagedSave(row.id) }) { Text("Don't save") }
+                                                if (autoSavePackaged) TextButton(enabled = enabled, onClick = { vm.skipPackagedSave(row.id) }) { Text("Don't save") }
                                             }
                                             true
                                         } else false
@@ -573,6 +588,13 @@ fun DayScreen(
                                     "ambiguous" -> Text("Several saved foods match; review them in My Foods",
                                         color = colors.muted, style = MaterialTheme.typography.bodySmall)
                                 }
+                                val shareStatus = when (messageActions.firstOrNull { it.id == packagedShareId(row.id) }?.state) {
+                                    "shared" -> "Shared with Ahaarly"
+                                    "queued", "ready" -> "Catalog sharing queued"
+                                    "already_listed" -> "Already in the Ahaarly catalog"
+                                    else -> null
+                                }
+                                shareStatus?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                             }
                         }
                         val standaloneDrinks = savedDrinks.filter { it.foodEntryId == null }

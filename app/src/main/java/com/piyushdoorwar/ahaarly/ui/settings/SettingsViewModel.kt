@@ -176,10 +176,21 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.telemetry.setDiagnosticsEnabled(enabled) }
     }
 
+    fun setSavePackagedFoods(enabled: Boolean) {
+        viewModelScope.launch { container.settings.setSavePackagedFoods(enabled) }
+    }
+
     fun setShareCatalogProducts(enabled: Boolean) {
         viewModelScope.launch {
             container.settings.setShareCatalogProducts(enabled)
-            if (!enabled) CatalogDraftWorker.cancelPending(getApplication())
+            if (!enabled) {
+                CatalogDraftWorker.cancelPending(getApplication())
+                val dao = container.database.dayDao()
+                dao.actions().filter { it.type == com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE &&
+                    it.state in setOf("consent", "ready", "queued") }.forEach {
+                    dao.transitionAction(it.id, it.state, "not_shared")
+                }
+            }
         }
     }
 

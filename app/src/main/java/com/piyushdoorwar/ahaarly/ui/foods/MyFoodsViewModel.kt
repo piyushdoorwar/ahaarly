@@ -398,8 +398,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val snapshot = _session.value
         viewModelScope.launch {
             // A recheck can combine saved values and label gaps. It is a local review, not new label evidence.
-            if (snapshot.recheckCapture) {
-                onReady(null)
+            if (snapshot.recheckCapture || !food.sameProductValues(snapshot.food) ||
+                food.equivalent_amount != snapshot.food.equivalent_amount || food.equivalent_unit != snapshot.food.equivalent_unit) {
+                onReady(if (snapshot.seeding) CatalogDraftReview.Blocked("Use the verified label reference portion before submitting.", retake = false) else null)
                 return@launch
             }
             // Local OCR is not yet eligible for catalog submission; LR-10 calibration is pending.
@@ -436,9 +437,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                             "Sign in and turn on Share new products with Ahaarly in Settings to submit.", retake = false,
                         ) else null
                     }
-                    else -> CatalogDraftSubmission.fromLabel(food, barcode, match, version)?.let {
-                        CatalogDraftReview.Ready(it.copy(labelReader = snapshot.labelReader ?: it.labelReader),
-                            firstShare = !settings.catalogSharingNoticeSeen)
+                    else -> CatalogDraftSubmission.automaticLabel(food, barcode, match, version,
+                        snapshot.labelReader, if (snapshot.seeding) "seeding" else "my_foods")?.let {
+                        CatalogDraftReview.Ready(it, firstShare = !settings.catalogSharingNoticeSeen)
                     } ?: CatalogDraftReview.Blocked(
                         "Check the label values and enter a weight or volume to share this product.", retake = false,
                     )
@@ -515,6 +516,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun store(
         food: MyFood, id: String?, onSaved: () -> Unit, onError: () -> Unit, sourceAction: String? = null,
         catalogDraft: CatalogDraftSubmission? = null,
+        turnOffSharing: Boolean = false,
     ) {
         if (_session.value.seeding) {
             onError()
@@ -523,6 +525,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val hadAiTurns = _session.value.turns.any { !it.localOnly }
         viewModelScope.launch {
             try {
+                if (turnOffSharing) {
+                    container.settings.setShareCatalogProducts(false)
+                    CatalogDraftWorker.cancelPending(getApplication())
+                    dao.actions().filter { it.type == com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE && it.state in setOf("consent", "ready", "queued") }
+                        .forEach { dao.transitionAction(it.id, it.state, "not_shared") }
+                }
                 container.database.withTransaction {
                     if (sourceAction != null) {
                         val state = dao.action(sourceAction)?.state
@@ -552,8 +560,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val settings = container.settings.values.first()
             val owner = settings.account?.id
             if (settings.shareCatalogProducts && owner != null) {
-                CatalogDraftWorker.enqueue(getApplication(), owner, draft)
                 if (!settings.catalogSharingNoticeSeen) container.settings.markCatalogSharingNoticeSeen()
+                CatalogDraftWorker.enqueue(getApplication(), owner, draft)
             }
         } catch (error: CancellationException) {
             throw error
@@ -917,16 +925,33 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         state.fixedBarcode().applyTo(candidate.copy(source = source,
                             sourceUrl = state.food.sourceUrl.takeIf { source == MyFoodSource.WEB_SEARCH }))
                     }
+                    // PK-17: a later identity-only photo or typed answer must not upgrade uncalibrated OCR
+                    // or turn unverified nutrition into label evidence.
+                    val originalBasis = CaptureQuestions.basis(state.food)
+                    val sameNutrition = originalBasis != null && reviewed != null &&
+                        state.food.scale(100.0, originalBasis) == reviewed.scale(100.0, originalBasis)
+                    val nutritionPhoto = evidence.zip(newPhotos).firstOrNull { (read, _) -> read.reading.isLabel }?.second?.name
+                        ?: turn.photos.singleOrNull()?.name?.takeIf {
+                            (releasedThisAttempt || !withhold) &&
+                                CaptureQuestions.gaps(before.food, false).firstOrNull()?.key?.let { key ->
+                                    key == "basis" || key.startsWith("per_100.")
+                                } == true
+                        }
+                    val freshLabel = reviewed?.source == MyFoodSource.LABEL_PHOTO && nutritionPhoto != null
+                    val readyToShare = when {
+                        CaptureQuestions.hasManualNutrition(state.userFacts) || state.labelReader == "ocr_rules" -> false
+                        proposed == null -> state.catalogLabelReady
+                        reviewed?.source != MyFoodSource.LABEL_PHOTO -> false
+                        else -> freshLabel || state.catalogLabelReady && sameNutrition
+                    }
                     state.copy(
                         food = reviewed ?: state.food,
                         hasProposal = state.hasProposal || proposed != null,
-                        catalogLabelReady = if (CaptureQuestions.hasManualNutrition(state.userFacts)) false
-                            else if (withhold && proposed != null)
-                            reviewed?.source == MyFoodSource.LABEL_PHOTO && state.catalogLabelPhoto != null
-                            else state.catalogLabelReady || proposed != null && state.catalogLabelPhoto != null,
+                        catalogLabelPhoto = if (freshLabel) nutritionPhoto else state.catalogLabelPhoto,
+                        catalogLabelReady = readyToShare,
                         labelReader = when {
-                            proposed != null && withhold -> if (releasedThisAttempt) "claude_image" else "claude_text"
-                            proposed != null && turn.photos.isNotEmpty() -> "claude_image"
+                            state.labelReader == "ocr_rules" -> state.labelReader
+                            freshLabel -> if (withhold && !releasedThisAttempt) "claude_text" else "claude_image"
                             else -> state.labelReader
                         },
                         rejectedScaledDraft = if (proposed == null) state.rejectedScaledDraft else null,

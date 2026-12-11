@@ -165,6 +165,15 @@ internal fun SettingsScreen(
             item {
                 SettingsControlCard("Quick logging") {
                     GlassSizeField(value.dashboard.quickGlassMl, vm::setGlassSize)
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Save packaged foods to My Foods", style = MaterialTheme.typography.labelLarge)
+                            Text("Save complete packaged products when you confirm a food log. When off, you can save them from the receipt.",
+                                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                        }
+                        Switch(checked = value.savePackagedFoods, onCheckedChange = vm::setSavePackagedFoods)
+                    }
                 }
             }
             item {
@@ -176,7 +185,7 @@ internal fun SettingsScreen(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text("Share new products with Ahaarly", style = MaterialTheme.typography.labelLarge)
-                            Text("Send product details you confirm from a label for catalog review.",
+                            Text("When you photograph or scan a packaged food Ahaarly does not know yet, its barcode, name, brand, pack size and label nutrition are sent for review. Never your photos or what you ate.",
                                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                         }
                         Switch(checked = value.shareCatalogProducts, onCheckedChange = vm::setShareCatalogProducts)

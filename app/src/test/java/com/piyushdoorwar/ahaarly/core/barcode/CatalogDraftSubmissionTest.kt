@@ -36,4 +36,32 @@ class CatalogDraftSubmissionTest {
         assertEquals(LabelBarcodeMatch.MISMATCH, LabelBarcodeMatch.check(code, setOf(other, code)))
         assertNull(CatalogDraftSubmission.fromLabel(food, code, LabelBarcodeMatch.MISMATCH, "0.3.0"))
     }
+
+    @Test fun `PK-17 complete automatic label contributions contain product data and capture channel only`() {
+        val complete = food.copy(brand = "Invented brand", size = "100 g")
+        val draft = requireNotNull(CatalogDraftSubmission.automaticLabel(complete, code,
+            LabelBarcodeMatch.MATCHED, "0.3.0", "claude_image", "chat"))
+        assertEquals("chat", draft.capture)
+        assertEquals(400.0, requireNotNull(draft.nutrients["kcal"]), 1e-9)
+        val fields = Json.parseToJsonElement(Json.encodeToString(draft)).jsonObject.keys
+        assertTrue(fields.all { it in setOf("barcode", "name", "brand", "quantity", "basis", "nutrients",
+            "source", "barcodeMatch", "labelReader", "appVersion", "capture") })
+        assertEquals("my_foods", CatalogDraftSubmission.automaticLabel(complete, code,
+            LabelBarcodeMatch.NOT_SEEN, "0.3.0", "claude_text", "my_foods")?.capture)
+    }
+
+    @Test fun `PK-17 edited incomplete ambiguous and uncalibrated label products never automatically share`() {
+        val complete = food.copy(brand = "Invented brand", size = "100 g")
+        fun draft(candidate: MyFood, match: LabelBarcodeMatch = LabelBarcodeMatch.MATCHED,
+            reader: String = "claude_image", channel: String = "chat") =
+            CatalogDraftSubmission.automaticLabel(candidate, code, match, "0.3.0", reader, channel)
+        assertNull(draft(complete.copy(source = MyFoodSource.MANUAL)))
+        assertNull(draft(complete.copy(brand = null)))
+        assertNull(draft(complete.copy(size = null)))
+        assertNull(draft(complete.copy(barcode = null)))
+        assertNull(draft(complete.copy(nutrients = complete.nutrients - "fat_g")))
+        assertNull(draft(complete, LabelBarcodeMatch.MISMATCH))
+        assertNull(draft(complete, reader = "ocr_rules"))
+        assertNull(draft(complete, channel = "other"))
+    }
 }

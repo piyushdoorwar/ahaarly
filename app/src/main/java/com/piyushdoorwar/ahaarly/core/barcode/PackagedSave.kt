@@ -9,7 +9,7 @@ import kotlin.math.abs
 
 /** PK-07..09: validated label data, independent of the amount eaten. */
 @Serializable
-internal data class PackagedSave(val food: MyFood, val missing: List<String>) {
+internal data class PackagedSave(val food: MyFood, val missing: List<String>, val barcodeFromPhoto: Boolean = false) {
     val complete: Boolean get() = missing.isEmpty() && food.issues().isEmpty()
 
     companion object {
@@ -29,7 +29,7 @@ internal data class PackagedSave(val food: MyFood, val missing: List<String>) {
                 portion = ref?.amount, unit = ref?.unit, equivalent_amount = ref?.equivalent?.amount,
                 equivalent_unit = ref?.equivalent?.basis?.unit, nutrients = label.values().mapValues { it.value * factor },
                 barcode = capture.barcode?.value, source = MyFoodSource.LABEL_PHOTO)
-            return PackagedSave(food, capture.missingToSave())
+            return PackagedSave(food, capture.missingToSave(), barcodeFromPhoto = capture.barcode != null)
         }
     }
 }

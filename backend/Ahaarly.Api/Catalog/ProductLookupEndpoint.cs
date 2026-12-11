@@ -100,8 +100,11 @@ internal static class ProductLookupEndpoint
             var admin = AdminAccess.IsAllowed(configuration, "Admin:AllowedEmails", user.Email);
             var seeder = CanSeed(configuration, user.Email);
             var seedingHeader = http.Request.Headers["X-Ahaarly-Catalog-Seeding"];
-            if (seedingHeader.Count != 0 && (seedingHeader.Count != 1 || seedingHeader[0] != "1" || !seeder))
+            if (seedingHeader.Count != 0 && (seedingHeader.Count != 1 || seedingHeader[0] != "1" || !seeder) ||
+                product.Capture == "seeding" && seedingHeader.Count == 0)
                 return Results.Json(new { error = "catalog_seeding_forbidden" }, statusCode: 403);
+            if (seedingHeader.Count != 0 && product.Capture is not (null or "seeding"))
+                return Results.BadRequest(new { error = "invalid_product_fields" });
             var limit = Math.Clamp(configuration.GetValue("Catalog:DailyDraftLimit", 20), 1, 500);
             try
             {

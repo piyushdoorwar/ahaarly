@@ -2,6 +2,13 @@ package com.piyushdoorwar.ahaarly.data.db
 
 import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.core.barcode.PackagedMatchKind
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogShareDecision
+import com.piyushdoorwar.ahaarly.core.barcode.catalogShareDecision
+import com.piyushdoorwar.ahaarly.core.barcode.LabelBarcodeMatch
+import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.Serializable
 import com.piyushdoorwar.ahaarly.core.barcode.PackagedSave
 import com.piyushdoorwar.ahaarly.core.barcode.match
 import com.piyushdoorwar.ahaarly.core.barcode.afterReview
@@ -12,6 +19,12 @@ import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import kotlinx.serialization.json.Json
 
 internal const val PACKAGED_SAVE = "packaged_save"
+internal const val PACKAGED_SHARE = "packaged_share"
+internal fun packagedShareId(entryId: String) = "packaged-share:$entryId"
+@Serializable
+internal data class PendingPackagedShare(val owner: String, val draft: CatalogDraftSubmission)
+internal fun ChatActionRow.packagedShare(): PendingPackagedShare? =
+    if (type == PACKAGED_SHARE) runCatching { Json.decodeFromString<PendingPackagedShare>(payload) }.getOrNull() else null
 internal fun packagedSaveId(entryId: String) = "packaged:$entryId"
 internal fun packagedSaveAction(entryId: String, messageId: String, capture: PackagedSave) =
     ChatActionRow(packagedSaveId(entryId), messageId, PACKAGED_SAVE, Json.encodeToString(capture))
@@ -19,7 +32,8 @@ internal fun ChatActionRow.packagedSave(): PackagedSave? =
     if (type == PACKAGED_SAVE) runCatching { Json.decodeFromString<PackagedSave>(payload) }.getOrNull() else null
 
 /** PK-07..09: all changes in approve run inside DrinkRepository.approveWithFood's transaction. */
-internal class PackagedSaveRepository(private val database: AhaarlyDatabase) {
+internal class PackagedSaveRepository(private val database: AhaarlyDatabase,
+    private val settings: SettingsStore? = null, private val appVersion: String? = null) {
     private val dao = database.dayDao()
     private val foods = MyFoodRepository(database)
 
@@ -94,6 +108,24 @@ internal class PackagedSaveRepository(private val database: AhaarlyDatabase) {
             }
         }
         check(dao.transitionAction(marker.id, "ready", state) == 1)
+        // PK-17/18: persist the product-only outbox with the local save, never upload inside a Room transaction.
+        if (state == "created" || state == "matched" && match.attachBarcode) {
+            val preferences = try { settings?.values?.first() }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { null }
+            val owner = preferences?.account?.id
+            val code = capture.food.barcode
+            val decision = catalogShareDecision(preferences?.shareCatalogProducts == true,
+                preferences?.catalogSharingNoticeSeen == true, owner, owner)
+            if (decision != CatalogShareDecision.BLOCKED && owner != null && code != null && appVersion != null) {
+                val draft = CatalogDraftSubmission.automaticLabel(capture.food, code,
+                    if (capture.barcodeFromPhoto) LabelBarcodeMatch.MATCHED else LabelBarcodeMatch.NOT_SEEN,
+                    appVersion, "claude_image", "chat")
+                if (draft != null) dao.insertAction(ChatActionRow(packagedShareId(row.id), marker.message_id,
+                    PACKAGED_SHARE, Json.encodeToString(PendingPackagedShare(owner, draft)),
+                    if (decision == CatalogShareDecision.READY) "ready" else "consent"))
+            }
+        }
         return row.copy(my_food_id = id)
     }
 
@@ -108,5 +140,6 @@ internal class PackagedSaveRepository(private val database: AhaarlyDatabase) {
         if (saved?.food == capture.food && dao.otherFoodLinks(id, entryId) == 0) foods.delete(id)
         dao.updateEntries(listOf(entry.copy(my_food_id = null)))
         check(dao.transitionAction(marker.id, "created", "undone") == 1)
+        listOf("consent", "ready", "queued").forEach { dao.transitionAction(packagedShareId(entryId), it, "not_shared") }
     }
 }

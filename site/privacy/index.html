@@ -114,7 +114,8 @@
           <section class="prose-card">
             <h2>Camera and barcode lookups</h2>
             <p>The camera is active while its photo or scanner panel is open. Barcode frames
-            are processed on your phone.</p>
+            are processed on your phone. Barcodes decoded from chat photos can also be checked
+            against My Foods and the online catalog.</p>
             <p>When the app needs to check the catalog, it sends the barcode and your Ahaarly
             session token to the server. The server checks Ahaarly’s reviewed product catalog. Ahaarly keeps aggregate lookup counts
             without building a history of the products you look up. A match in My Foods
@@ -124,11 +125,16 @@
           <section class="prose-card">
             <h2>Catalog contributions</h2>
             <p>If you explicitly choose Search the web after a barcode catalog miss or outage, only the barcode and product research instructions are sent to Anthropic using your API key. Search and token charges may apply. A cited source URL is included when you choose to share a web result.</p>
-            <p>When you confirm a product from a label photo or cited web result and select Save and share,
-            Ahaarly sends the barcode, product details and nutrition values for review.
-            The submission excludes the photo and your food log. The server removes
+            <p>After you confirm a food log, a complete packaged product read from its label is saved
+            to My Foods automatically. Turn off Save packaged foods to My Foods in Settings
+            if you prefer to save products manually from the receipt.</p>
+            <p>With Share new products with Ahaarly on, after a one-time notice and your OK,
+            eligible new label products saved to My Foods automatically send the barcode,
+            name, brand, pack size, label nutrition, reading and capture method for review.
+            Cited web results are shared only after explicit review. Catalog submissions never
+            include photos, the amount eaten, meal, time or your notes. The server removes
             your account ID from the draft after review. Turn off sharing in Settings
-            under Share new products with Ahaarly.</p>
+            under Share new products with Ahaarly at any time.</p>
           </section>
 
           <section class="prose-card">

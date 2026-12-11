@@ -20,7 +20,8 @@ internal sealed record ProductData(
     string? SourceUrl,
     string? BarcodeMatch,
     string? LabelReader,
-    string? AppVersion);
+    string? AppVersion,
+    string? Capture = null);
 
 internal sealed record ProductVersion(ProductData Product, int Version, DateTimeOffset UpdatedAt, bool Retired)
 {
@@ -76,6 +77,9 @@ internal static class ProductRules
         if (product.LabelReader is not (null or "ocr_rules" or "claude_text" or "claude_image") ||
             product.Source == "web_search" && product.LabelReader is not null)
             errors["labelReader"] = "Choose a label reading method for a label photo.";
+        if (product.Capture is not (null or "chat" or "my_foods" or "seeding") ||
+            product.Capture is not null && product.Source != "label_photo")
+            errors["capture"] = "Choose a supported label capture channel.";
 
         var values = product.Nutrients ?? [];
         foreach (var key in values.Keys)
