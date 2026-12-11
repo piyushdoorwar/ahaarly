@@ -73,10 +73,10 @@ class ClaudeServiceTest {
             assertTrue("cache_control" in body.getValue("system").jsonArray[1].jsonObject)
             val tools = body.getValue("tools").jsonArray.map { it.jsonObject }
             assertTrue(tools.filter { it.getValue("name").jsonPrimitive.content in setOf(
-                "propose_food_entries", "request_app_action", "ask_choice",
+                "propose_food_entries",
             ) }.all { it.getValue("strict").jsonPrimitive.content == "true" })
             assertTrue(tools.filter { it.getValue("name").jsonPrimitive.content in setOf(
-                "search_my_foods", "get_food_log", "get_health_data",
+                "request_app_action", "ask_choice", "search_my_foods", "get_food_log", "get_health_data",
             ) }.all { it.getValue("strict").jsonPrimitive.content == "false" })
             assertEquals(Json.parseToJsonElement(turns[1].json), body.getValue("messages").jsonArray[1])
             assertEquals(Json.parseToJsonElement(turns[2].json), body.getValue("messages").jsonArray[2])
@@ -114,7 +114,9 @@ class ClaudeServiceTest {
             val tools = Json.parseToJsonElement(requireNotNull(request.poll(5, TimeUnit.SECONDS))).jsonObject
                 .getValue("tools").jsonArray.map { it.jsonObject }
             assertEquals(listOf("draft_my_food", "ask_choice", "request_label_photo"), tools.map { it.getValue("name").jsonPrimitive.content })
-            assertTrue(tools.all { it.getValue("strict").jsonPrimitive.content == "true" })
+            // CL-05e: ask_choice shares its non-strict schema with the food chat.
+            assertEquals(mapOf("draft_my_food" to "true", "ask_choice" to "false", "request_label_photo" to "true"),
+                tools.associate { it.getValue("name").jsonPrimitive.content to it.getValue("strict").jsonPrimitive.content })
             val draft = ChatPayload.editorDraft(result.blocks[1].jsonObject.getValue("input").toString())
             assertEquals(0.0, requireNotNull(draft.nutrients["protein_g"]), 0.0)
             assertTrue("fiber_g" !in draft.nutrients)

@@ -51,11 +51,14 @@ class SkillContractTest {
     }
 
     @Test
-    fun `CL-05e only read-only lookup tools are non-strict`() {
-        val strict = setOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL)
+    fun `CL-05e only the food proposal is strict in the food chat`() {
+        // CL-05f: the API's compiled grammar limit leaves room for one strict food-chat tool with the PK-06 label.
+        val strict = setOf(RequestPlan.PROPOSAL_TOOL)
         val lookups = setOf("search_my_foods", "get_food_log", "get_health_data")
+        val validatedByApp = setOf(RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL)
         assertTrue(strict.all { schema(it)["strict"]?.jsonPrimitive?.content == "true" })
-        assertTrue(lookups.all { schema(it)["strict"]?.jsonPrimitive?.content == "false" })
+        assertTrue((lookups + validatedByApp).all { schema(it)["strict"]?.jsonPrimitive?.content == "false" })
+        assertEquals(strict, RequestPlan.logToolNames.filter { schema(it)["strict"]?.jsonPrimitive?.content == "true" }.toSet())
         assertTrue(lookups.all { schema(it)["input_schema"] is JsonObject })
     }
 
@@ -153,8 +156,6 @@ class SkillContractTest {
             "propose_food_entries:drinks.[].my_bottle_fraction", "propose_food_entries:drinks.[].food_item_index",
             "propose_food_entries:drinks.[].existing_food_id", "propose_food_entries:drinks.[].food_date",
             "propose_food_entries:drinks.[].consumed_at_local",
-            "request_app_action:date", "request_app_action:entry_id", "request_app_action:message_id",
-            "request_app_action:query", "request_app_action:screen",
             "propose_food_entries:items.[].label",
             "propose_food_entries:items.[].label.name", "propose_food_entries:items.[].label.brand",
             "propose_food_entries:items.[].label.pack_size", "propose_food_entries:items.[].label.serving_size",
@@ -199,7 +200,7 @@ class SkillContractTest {
         assertEquals(listOf("boolean"), types(fields.getValue("multi")))
         val option = fields.getValue("options").jsonObject.getValue("items").jsonObject
         assertEquals(setOf("label", "value"), option.getValue("required").jsonArray.map { it.jsonPrimitive.content }.toSet())
-        assertEquals("true", schema(ChoiceQuestion.TOOL).getValue("strict").jsonPrimitive.content)
+        assertEquals("false", schema(ChoiceQuestion.TOOL).getValue("strict").jsonPrimitive.content)
     }
 
     @Test fun `PK-06 label schema remains optional nullable with app-checked nutrient keys`() {

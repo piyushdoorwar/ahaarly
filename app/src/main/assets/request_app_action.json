@@ -1,7 +1,7 @@
 {
   "name": "request_app_action",
   "description": "Handle an explicit request to show a dated food log or saved food's nutrition (show_food with query set to saved ref or exact name), copy a message or food summary, delete a logged entry after review, save a logged or proposed item to My Foods after review, or open an app screen (open_screen with screen). Ask when the target is ambiguous. Do not report that a write has happened.",
-  "strict": true,
+  "strict": false,
   "input_schema": {
     "type": "object",
     "additionalProperties": false,
