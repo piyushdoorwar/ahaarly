@@ -300,6 +300,9 @@ fun FoodEditorChatScreen(
     val saved = foods.firstOrNull { it.id == session.foodId }?.food
     val colors = LocalAhaarlyColors.current
     var review by remember(session.id) { mutableStateOf(false) }
+    LaunchedEffect(session.id, session.turns.lastOrNull()?.id) {
+        if (session.turns.lastOrNull()?.localOnly == true && session.hasProposal) review = true
+    }
     var discard by remember(session.id) { mutableStateOf(false) }
     var saving by remember(session.id) { mutableStateOf(false) }
     var sharing by remember(session.id) { mutableStateOf<Pair<MyFood, CatalogDraftReview>?>(null) }
@@ -422,6 +425,7 @@ fun FoodEditorChatScreen(
                 MessageWithActions(turn?.sentAt ?: 0L, null, Modifier.fillMaxWidth(), showTime = false, onReport = report) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(session.food.label.ifBlank { "New food" }, style = MaterialTheme.typography.titleLarge)
+                        if (session.labelReader == "ocr_rules") Text("Read from label", color = colors.muted)
                         NutritionFactsLabel(session.food)
                         FoodChangeSummary(saved, session.food)
                         if (!session.seeding && barcodeDismissals?.let { BarcodeNudges.eligible(session.food, false, it,
@@ -476,7 +480,8 @@ fun FoodEditorChatScreen(
                 if (draft == null) saveFood(food) else sharing = food to draft
             }
         }
-    }, saved = saved, loggedSeed = session.loggedSeed, reviewingCapture = true)
+    }, saved = saved, loggedSeed = session.loggedSeed, reviewingCapture = session.labelReader != "ocr_rules",
+        captureDetails = session.labelReader == "ocr_rules")
     sharing?.let { (food, result) ->
         fun returnToReview() {
             if (submittingSeed) return

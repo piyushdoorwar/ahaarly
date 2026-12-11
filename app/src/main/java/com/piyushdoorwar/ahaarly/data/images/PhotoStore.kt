@@ -25,6 +25,8 @@ class PhotoStore(private val context: Context) {
     /** PK-04: read the locally retained photo; only decoded GTINs leave the scanner. */
     internal suspend fun decodedBarcodes(file: File): Set<String> = labelPhotoBarcodes(context, file)
 
+    internal suspend fun readLabel(file: File) = readLabelPhoto(context, file)
+
     private val images = File(context.filesDir, "images")
     // DC-17: staged draft photos live in app files so a saved draft keeps them after the app is ended.
     private val drafts = File(context.filesDir, "draft-photos")

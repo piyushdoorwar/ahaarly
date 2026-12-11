@@ -23,6 +23,7 @@ data class SavedFoodTurn(
     val aiModel: String? = null,
     val promptVersion: String? = null,
     val reported: Boolean = false,
+    val localOnly: Boolean = false,
 )
 
 /** Spec 13 (MF-Q11): an unfinished My Foods session, kept until Save or Discard. */
@@ -42,6 +43,7 @@ data class SavedFoodSession(
     val catalogLabelReady: Boolean = catalogLabelPhoto != null,
     val seeding: Boolean = false,
     val catalogMiss: Boolean = false,
+    val labelReader: String? = null,
 ) {
     val photoNames: Set<String> get() = (draftPhotos + turns.flatMap { it.photos }).toSet()
     val unfinished: Boolean get() = turns.isNotEmpty() || draftText.isNotBlank() || draftPhotos.isNotEmpty() || loggedSeed != null ||

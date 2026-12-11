@@ -136,6 +136,8 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
     implementation(libs.mlkit.barcode.scanning)
+    implementation(libs.mlkit.text.latin)
+    implementation(libs.mlkit.text.devanagari)
     implementation(libs.google.play.auth)
     implementation(libs.work.runtime)
 

@@ -22,6 +22,7 @@ import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
 import com.piyushdoorwar.ahaarly.core.barcode.LabelBarcodeMatch
 import com.piyushdoorwar.ahaarly.core.barcode.ScanFirstCapture
 import com.piyushdoorwar.ahaarly.core.barcode.CaptureSource
+import com.piyushdoorwar.ahaarly.core.barcode.prefillFood
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker
 import com.piyushdoorwar.ahaarly.data.catalog.labelPhotoBarcodes
@@ -98,6 +99,7 @@ data class FoodTurn(
     val aiModel: String? = null,
     val promptVersion: String? = null,
     val reported: Boolean = false,
+    val localOnly: Boolean = false,
 )
 
 data class FoodSession(
@@ -116,6 +118,7 @@ data class FoodSession(
     val catalogLabelReady: Boolean = false,
     val seeding: Boolean = false,
     val catalogMiss: Boolean = false,
+    val labelReader: String? = null,
 ) {
     /** PK-12: restore the app-owned barcode even before the first draft is returned. */
     internal fun fixedBarcode() = ScanFirstCapture.from(catalogBarcode ?: food.barcode, catalogMiss,
@@ -251,12 +254,14 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             loggedSeed = saved.loggedSeed, rejectedScaledDraft = saved.rejectedScaledDraft,
             catalogBarcode = saved.catalogBarcode, catalogLabelPhoto = saved.catalogLabelPhoto,
             catalogLabelReady = saved.catalogLabelReady, seeding = saved.seeding, catalogMiss = saved.catalogMiss,
+            labelReader = saved.labelReader,
             draft = ChatDraft(saved.draftText, saved.draftPhotos.map(photos::draftPhoto).filter(File::isFile)),
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
                     turn.photos.map(photos::draftPhoto).filter(File::isFile), turn.hidden,
                     turn.id ?: RecordIds.new(), turn.unanswered, turn.replyFailure,
-                    stoppedText = turn.stoppedText, aiModel = turn.aiModel, promptVersion = turn.promptVersion, reported = turn.reported)
+                    stoppedText = turn.stoppedText, aiModel = turn.aiModel, promptVersion = turn.promptVersion, reported = turn.reported,
+                    localOnly = turn.localOnly)
             },
         )
         _pending.value = null
@@ -275,12 +280,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             draftPhotos = session.draft.photos.map(File::getName),
             turns = session.turns.map {
                 SavedFoodTurn(it.sentAt, it.user, it.text, it.blocks.toString(), it.photos.map(File::getName), it.hidden,
-                    it.id, it.unanswered, it.replyFailure, it.stoppedText, it.aiModel, it.promptVersion, it.reported)
+                    it.id, it.unanswered, it.replyFailure, it.stoppedText, it.aiModel, it.promptVersion, it.reported, it.localOnly)
             },
             food = session.food, hasProposal = session.hasProposal,
             loggedSeed = session.loggedSeed, rejectedScaledDraft = session.rejectedScaledDraft,
             catalogBarcode = session.catalogBarcode, catalogLabelPhoto = session.catalogLabelPhoto,
             catalogLabelReady = session.catalogLabelReady, seeding = session.seeding, catalogMiss = session.catalogMiss,
+            labelReader = session.labelReader,
         )
         viewModelScope.launch(sessionWrites) {
             try {
@@ -358,6 +364,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun reviewCatalogSubmission(food: MyFood, onReady: (CatalogDraftReview?) -> Unit) {
         val snapshot = _session.value
         viewModelScope.launch {
+            // Local OCR is not yet eligible for catalog submission; LR-10 calibration is pending.
+            if (snapshot.labelReader == "ocr_rules") {
+                onReady(if (snapshot.seeding) CatalogDraftReview.Blocked("OCR capture is not yet enabled for seeding.") else null)
+                return@launch
+            }
             val barcode = snapshot.catalogBarcode
             val photo = snapshot.catalogLabelPhoto?.takeIf { snapshot.catalogLabelReady }
                 ?.let(container.photos::draftPhoto)
@@ -441,7 +452,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         food: MyFood, id: String?, onSaved: () -> Unit, onError: () -> Unit, sourceAction: String? = null,
         catalogDraft: CatalogDraftSubmission? = null,
     ) {
-        val hadAiTurns = _session.value.turns.isNotEmpty()
+        val hadAiTurns = _session.value.turns.any { !it.localOnly }
         viewModelScope.launch {
             try {
                 container.database.withTransaction {
@@ -587,13 +598,40 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val original = picked?.let { ChatDraft(text = it.joinToString(", ", transform = ChoiceOption::label)) } ?: before.draft
         if (retry == null && original.text.isBlank() && original.photos.isEmpty()) return
         work(sending = true) {
+            // PK-13 / LR-01: inspect staged photographs before any remote request, even without an API key.
+            val newPhotos = retry?.photos ?: original.photos
+            val evidence = newPhotos.map { photo -> container.photos.readLabel(photo) }
+            val expected = before.fixedBarcode().barcode?.value
+            if (expected != null && evidence.any { read -> read.barcodes.any { it != expected } }) {
+                showError("The photo shows a different barcode. Photograph the same pack or scan again.")
+                return@work
+            }
+            // LR-05: only use a single unambiguous label, never silently ignore a typed instruction.
+            val local = evidence.singleOrNull()
+            val capture = local?.reading?.capture
+            if (retry == null && picked == null && original.text.isBlank() && before.loggedSeed == null &&
+                !before.seeding && capture != null && before.turns.none { it.unanswered }) {
+                val decoded = local.barcodes.singleOrNull()
+                if (local.barcodes.size <= 1) {
+                    val food = capture.prefillFood(before.food.copy(barcode = expected ?: decoded))
+                    if (food != null) {
+                        val turn = FoodTurn(System.currentTimeMillis(), true, "", JsonArray(emptyList()),
+                            original.photos, localOnly = true)
+                        update { state -> state.copy(food = food, hasProposal = true, draft = ChatDraft(),
+                            turns = state.turns + turn, catalogBarcode = expected ?: decoded,
+                            catalogLabelPhoto = original.photos.single().name, catalogLabelReady = false,
+                            labelReader = "ocr_rules", action = ChatAction()) }
+                        return@work
+                    }
+                }
+            }
             val key = container.keys.useSaved()
             if (key == null) {
                 if (retry != null) failReply(retry.id, ReplyFailure.MISSING_KEY)
                 else update { it.copy(action = ChatAction(needsKey = true, error = "Add an Anthropic API key to chat.")) }
                 return@work
             }
-            val completed = before.turns.filterNot(FoodTurn::unanswered)
+            val completed = before.turns.filterNot { it.unanswered || it.localOnly }
             val prefix = completed.lastOrNull()?.takeUnless(FoodTurn::user)?.blocks.orEmpty()
                 .map { it.jsonObject }.filter { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" }
                 .map { tool ->
@@ -732,6 +770,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         food = reviewed ?: state.food,
                         hasProposal = state.hasProposal || proposed != null,
                         catalogLabelReady = state.catalogLabelReady || proposed != null && state.catalogLabelPhoto != null,
+                        labelReader = if (proposed != null && turn.photos.isNotEmpty()) "claude_image" else state.labelReader,
                         rejectedScaledDraft = if (proposed == null) state.rejectedScaledDraft else null,
                         turns = state.turns.filterNot { it.id == turn.id } +
                             turn.copy(unanswered = false, replyFailure = null, failureDetail = null, stoppedText = null) +
@@ -801,7 +840,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             after.hasProposal != before.hasProposal || after.id != before.id ||
             after.rejectedScaledDraft != before.rejectedScaledDraft || after.catalogLabelPhoto != before.catalogLabelPhoto ||
             after.catalogLabelReady != before.catalogLabelReady || after.catalogBarcode != before.catalogBarcode ||
-            after.catalogMiss != before.catalogMiss) persist(after)
+            after.catalogMiss != before.catalogMiss || after.labelReader != before.labelReader) persist(after)
     }
 }
 
