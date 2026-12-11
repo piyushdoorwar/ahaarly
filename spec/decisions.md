@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-11 PK-06 label nutrient keys are strings, checked by the app (CL-05c, CL-05f)
+
+- **`label.per_100[].nutrient` in `propose_food_entries` is a plain string, not the
+  `NutrientCatalog` enum; the validator rejects unknown or repeated keys with an SK-02
+  error.** Why: the pre-release live check (CL-05f) for v0.12.0 failed every food-chat
+  request with `grammar_too_large`; a second full nutrient enum nested in an optional
+  object inside each item grew the compiled grammar past the API's limit, while the
+  local CL-05c counts still passed. The tool stays strict, and the key check moves to the
+  app, which already did it. Alternatives: making the tool non-strict (loses structural
+  validation of every proposal) or dropping the label block (loses PK-06 to PK-08).
+
 ## 2026-12-11 Incremental, continuous Drive sync (spec 32)
 
 - **Replace the daily full-file Drive backup with per-device change segments, daily
