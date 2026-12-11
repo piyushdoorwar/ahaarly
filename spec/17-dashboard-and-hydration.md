@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (ND-01 and DH-17..19 implemented; MP-38 Today's plan panel approved 2026-12-11; latest regression CI and device visual acceptance pending)
+Status: Approved (ND-01 and DH-17..19 implemented; MP-38 Today's plan panel implemented; DH-20 Activity refresh approved 2026-12-11; device visual acceptance pending)
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -119,6 +119,25 @@ against my own targets today and how those same measures changed over the past s
   under them: the "N mL plain water logged in Ahaarly" line moves to **View drinks**. The
   same applies to the matching Last 7 days cards. Source names and partial reporting stay
   on the detail pages (DH-07, DH-06).
+- DH-20 **Refresh today's steps.** The Activity card on Today has a trailing refresh
+  icon (the same 48dp action target, tooltip and accessible label as View nutrition /
+  View drinks). Keep the existing source-state icon before it. Refresh is enabled when
+  step reading is connected (including a recoverable read failure), disabled while
+  checking/refreshing or disconnected. On tap immediately show in-place progress and
+  read only Health Connect's aggregate steps for the current food day (04:00 through
+  the current instant, current zone; DH-05). Do not request nutrition, hydration, AI or
+  Health Connect writes. Preserve the last displayed count during a same-day refresh,
+  update it and its target meter as soon as the read completes, and preserve previous
+  days' step values. A successful empty result is no data, not zero. Recheck availability,
+  permissions and source opt-in; clear cached counts if access is lost. On a transient
+  read failure show retry feedback and retain the last known count (clearly marked by
+  the error state). Prevent duplicate taps and stale periodic reads from overwriting the
+  manual result; do not apply results for a different food day/zone. Existing automatic
+  refresh and Last 7 days behavior remain. The action reads what Health Connect has
+  received, not a forced wearable sync. *(test: today-only bounds, empty/failure,
+  permission changes, duplicate and overlapping refreshes; device acceptance: icon,
+  progress and current count)*
+
 - DH-08 Keep all four optional targets editable in **Profile** and link to them from the
   dashboard. Keep the user's existing calorie and protein targets and their validation. Accept
   positive whole numbers for fluids and steps. Let the user clear any target. The targets for

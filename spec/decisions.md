@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-11 Explicit Activity refresh (DH-20)
+
+- Add a trailing refresh icon on the Today Activity card. Read only today's Health Connect steps, immediately, rather than trigger the whole dashboard or poll faster. Preserve the existing automatic minute/foreground refresh and source-permission controls. Guard overlapping results and show progress/errors; do not promise a wearable sync.
+
 ## 2026-12-11 Meal planner safeguards (MP-10a, MP-21a)
 
 - Treat unreadable enabled nutrition sources as incomplete, not as a complete local day. A disabled source is intentionally excluded. Reject unknown hard restriction IDs and cross-check model tags with obvious ingredient names; for halal, require explicitly halal meat/poultry suggestions and reject obvious pork, alcohol and ambiguous gelatin. This is conservative screening, not verification of halal status or allergen safety. Keep the existing schema and calorie floor; MP-30 remains guidance because a below-target plan is not necessarily a compensatory adjustment. Alternatives: rely only on model instructions (misses contradictions), add certification claims to the schema (cannot verify them), or silently ignore an unknown restriction (unsafe).
