@@ -1,7 +1,9 @@
 # 28 Label reading: OCR first, Claude as fallback
 
 Status: Approved 2026-12-09. Agreed in discussion; the thresholds in LR-04 are tuned with
-the measurement in LR-10 before release.
+the measurement in LR-10 before release. Built in My Foods (LR-01 to LR-09) with a
+provisional LR-04 tolerance. Not built: OCR for food chat photos, and the LR-10
+calibration; until it is done, OCR-read products are never shared or seeded.
 
 Photos of nutrition labels carry printed text, so the phone can read them without AI. The
 app reads the label with on-device OCR, accepts the result when fixed rules find enough

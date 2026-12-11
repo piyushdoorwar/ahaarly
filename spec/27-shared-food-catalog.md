@@ -3,10 +3,10 @@
 Status: Approved 2026-12-09. Operator catalog management, MCP, server draft intake
 and the reviewed barcode lookup are built. My Foods can share a reviewed barcode
 label-photo draft, with on-device barcode matching and background retry. Cited web
-search and barcode nudges are built. The structured label fields and on-device text
-reading in spec 28 are still to build, and so is automatic capture and sharing from
+search and barcode nudges are built, and so is automatic capture and sharing from
 [31 Packaged food capture](31-packaged-food-capture.md) (PK-17 to PK-20), which changes
-SC-06, SC-07, SC-08 and SC-19. My Foods provenance and the allowlisted seeding loop are
+SC-06, SC-07, SC-08 and SC-19. On-device text reading (spec 28) is built in My Foods;
+its products are not shared until the LR-10 calibration is done. My Foods provenance and the allowlisted seeding loop are
 implemented with the existing label-photo reader. "Label insight, later" stays an idea
 for a separate spec. See [open questions](open-questions.md) (SC-Q3 and SC-Q4).
 

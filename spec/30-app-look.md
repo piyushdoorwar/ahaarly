@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved
+Status: Approved (Built except LK-19, the 400 ms response rule, which is only partly built)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose

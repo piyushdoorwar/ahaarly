@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Approved (Built except the spec 31 PK-14 and PK-15 changes to the label session)
+Status: Built
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
