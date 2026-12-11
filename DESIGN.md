@@ -134,7 +134,10 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   are Material tooltips on long-press, drawn above the band so it never clips them.
 - **Chat menu**: align the brand, navigation, search, New chat, and conversation labels
   on the same start edge. New chat uses the outlined secondary button. The selected
-  conversation fills the full row, including the space for its options.
+  conversation fills the full row, including the space for its options. Search
+  rests as an outlined, accessible activation control; it becomes an editable
+  field only on intentional activation (MN-02). Opening the drawer dismisses
+  composer focus and the keyboard; closing ends search editing.
 - **Icon tile**: 40dp square, 12dp corners, primaryTint fill and a 20dp accent glyph.
   Table headers use a 32dp tile and an 18dp glyph.
 - **Table cards**: a compact title and count, tinted uppercase column labels and tabular

@@ -74,8 +74,18 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   measured without font padding so the text box does not push it up or down.
   *(Observed: the number touches the calendar's top bar.)*
 - MN-02 **Search in the chat menu.** **Search chats** is a single text field in the
-  menu, with a search icon and a clear action when it contains text. The chat list
-  filters as I type and shows all conversations again when I clear the field.
+  menu, with a search icon and a clear action when it contains text. Opening or
+  reopening the drawer never focuses the editable search field or opens the soft
+  keyboard, including when the composer was previously focused. Search starts
+  editing only when I explicitly tap or activate Search chats with keyboard or
+  accessibility controls. Closing the drawer ends search editing and dismisses
+  the keyboard; reopening it leaves search inactive, even if a query is retained.
+  Clearing an inactive search must not open the keyboard. The chat list filters
+  as I type and shows all conversations again when I clear the field.
+  *(acceptance: open the drawer by button or swipe with the keyboard hidden or
+  visible; the drawer opens with the keyboard closed. Activate Search, type,
+  close by Back/scrim/swipe or selecting a chat, and reopen; the keyboard stays
+  closed until Search is activated again.)*
   Match chat titles, the dates shown on chat rows, and saved message text on the
   device. A full date can use a month name or abbreviation, ISO year-month-day
   (`2026-12-10`), or numeric day/month/year (`10/12/2026`). A daily chat matches

@@ -81,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -199,6 +200,17 @@ fun DayScreen(
         .collectAsStateWithLifecycle(emptyList())
     val conversations by vm.conversations.collectAsStateWithLifecycle()
     val drawer = rememberDrawerState(DrawerValue.Closed)
+    val focusManager = LocalFocusManager.current
+    val drawerOpen = drawer.targetValue == DrawerValue.Open
+    var drawerWasOpened by remember { mutableStateOf(false) }
+    // Also covers swipe, Back and scrim dismissal, not just the header button.
+    LaunchedEffect(drawerOpen) {
+        if (drawerOpen || drawerWasOpened) {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+        }
+        drawerWasOpened = drawerOpen
+    }
     val scope = rememberCoroutineScope()
     val drafts by vm.drafts.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
@@ -338,13 +350,18 @@ fun DayScreen(
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
         ModalDrawerSheet(drawerState = drawer, windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)) {
             ChatMenu(vm, close = { scope.launch { drawer.close() } }, openDashboard = openDashboard,
-                profileName = profileName, profilePhoto = profilePhoto, openProfile = openProfile, openSettings = openSettings)
+                profileName = profileName, profilePhoto = profilePhoto, openProfile = openProfile, openSettings = openSettings,
+                drawerOpen = drawerOpen)
         }
     }) {
         CompositionLocalProvider(LocalBackgroundMotionBlocked provides (drawer.currentValue != DrawerValue.Closed ||
             drawer.targetValue != DrawerValue.Closed)) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            ChatHeader(subtitle, onMenu = { scope.launch { drawer.open() } }, onFoods = openFoods, onFoodLog = openFoodLog,
+            ChatHeader(subtitle, onMenu = {
+                focusManager.clearFocus(force = true)
+                keyboard?.hide()
+                scope.launch { drawer.open() }
+            }, onFoods = openFoods, onFoodLog = openFoodLog,
                 onBackToFoodLog = onBackToFoodLog)
             if (!healthAvailable) Text("Health Connect is unavailable. Food logs stay on this device.",
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),

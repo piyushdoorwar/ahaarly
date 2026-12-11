@@ -62,6 +62,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import com.piyushdoorwar.ahaarly.ui.components.appMotionDuration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -97,12 +98,15 @@ import kotlinx.coroutines.flow.flowOf
 internal fun ChatMenu(
     vm: DayViewModel, close: () -> Unit, openDashboard: () -> Unit,
     profileName: String, profilePhoto: File?, openProfile: () -> Unit, openSettings: () -> Unit,
+    drawerOpen: Boolean,
 ) {
     val chats by vm.conversations.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
+    // A new drawer session always starts with a non-editable search activation control.
+    var searchActive by remember(drawerOpen) { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Conversation?>(null) }
     val colors = LocalAhaarlyColors.current
     val search = query.trim()
@@ -134,7 +138,9 @@ internal fun ChatMenu(
                 }
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     MenuButton("Dashboard", AppIcons.dashboard, !action.busy) { close(); openDashboard() }
-                    ChatSearchField(query, onQueryChange = { query = it })
+                    if (drawerOpen && searchActive) ChatSearchField(query, onQueryChange = { query = it })
+                    else ChatSearchActivation(query, onActivate = { if (drawerOpen) searchActive = true },
+                        onClear = { query = "" })
                     MenuButton("New chat", AppIcons.newChat, !action.busy, outlined = true) { vm.newChat(); close() }
                 }
                 Text("Chats", Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp), color = colors.muted,
@@ -281,11 +287,38 @@ internal fun ChatMenu(
     }
 }
 
+/** Resting search is a button, not a text editor: automatic focus cannot start the IME. */
+@Composable
+private fun ChatSearchActivation(query: String, onActivate: () -> Unit, onClear: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    val shape = MaterialTheme.shapes.medium
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(colors.surfaceRaised)
+        .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.border, shape),
+        verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).heightIn(min = 56.dp).clickable(
+            interactionSource = interaction, role = Role.Button, onClickLabel = "Edit search", onClick = onActivate,
+        ).semantics { contentDescription = "Search chats" }.padding(start = 12.dp, end = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(AppIcons.search), null, Modifier.size(20.dp), tint = colors.muted)
+            Text(query.ifBlank { "Search chats" }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (query.isBlank()) colors.muted else colors.ink, style = MaterialTheme.typography.bodyLarge)
+        }
+        if (query.isNotEmpty()) HeaderIcon(AppIcons.close, "Clear search", Modifier, onClick = onClear)
+    }
+}
+
 @Composable
 private fun ChatSearchField(query: String, onQueryChange: (String) -> Unit) {
     val colors = LocalAhaarlyColors.current
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    // This composable exists only after an explicit activation in this drawer session.
+    LaunchedEffect(Unit) {
+        focus.requestFocus()
+        keyboard?.show()
+    }
     OutlinedTextField(
         value = query, onValueChange = onQueryChange, singleLine = true,
         modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Search chats" },
