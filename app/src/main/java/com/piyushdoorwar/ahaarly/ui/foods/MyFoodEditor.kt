@@ -45,6 +45,7 @@ fun MyFoodEditor(
     captureDetails: Boolean = false,
     busy: Boolean = false,
     saveError: String? = null,
+    showSaveErrorOnOpen: Boolean = false,
 ) {
     var attemptedSave by remember(initial) { mutableStateOf(false) }
     var barcode by remember(initial) { mutableStateOf(initial.barcode) }
@@ -99,26 +100,26 @@ fun MyFoodEditor(
     val missingReference = captureDetails && (initial.portion == null || initial.unit.isNullOrBlank())
     val nutrientField: @Composable (com.piyushdoorwar.ahaarly.core.model.Nutrient) -> Unit = { nutrient ->
         OutlinedTextField(values[nutrient.key].orEmpty(), { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
-            label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, keyboardOptions = decimals,
+            label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, keyboardOptions = decimals, enabled = !busy,
             isError = nutrient.key in invalid || ((catalogNote != null || captureDetails) &&
                 nutrient in NutrientCatalog.required && nutrient.key !in food.nutrients), singleLine = true)
     }
     val identityField: @Composable (String) -> Unit = { key ->
         when (key) {
             "name" -> OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Food name") },
-                singleLine = true, isError = captureDetails && name.isBlank())
+                singleLine = true, enabled = !busy, isError = captureDetails && name.isBlank())
             "brand" -> OutlinedTextField(brand, { brand = it }, Modifier.fillMaxWidth(), label = { Text("Brand") },
-                singleLine = true, isError = captureDetails && brand.isBlank())
+                singleLine = true, enabled = !busy, isError = captureDetails && brand.isBlank())
             "size" -> OutlinedTextField(size, { size = it }, Modifier.fillMaxWidth(), label = { Text("Product size") },
-                singleLine = true, isError = captureDetails && size.isBlank())
+                singleLine = true, enabled = !busy, isError = captureDetails && size.isBlank())
         }
     }
     val referenceFields: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(portion, { portion = it }, Modifier.weight(1f), label = { Text("Portion") }, keyboardOptions = decimals,
+            OutlinedTextField(portion, { portion = it }, Modifier.weight(1f), label = { Text("Portion") }, keyboardOptions = decimals, enabled = !busy,
                 isError = captureDetails && (portion.number() ?: 0.0) <= 0)
             OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Unit") },
-                singleLine = true, isError = captureDetails && unit.isBlank())
+                singleLine = true, enabled = !busy, isError = captureDetails && unit.isBlank())
         }
     }
     val close = { if (!busy) onDismiss() }
@@ -132,13 +133,13 @@ fun MyFoodEditor(
                     if (initial.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
                         com.piyushdoorwar.ahaarly.ui.barcode.WebSourceLink(initial.sourceUrl)
                     barcode?.let { Text("Barcode $it", color = colors.muted) }
-                    if (captureDetails && barcode == null) TextButton(onClick = { scanningBarcode = true }) {
+                    if (captureDetails && barcode == null) TextButton(enabled = !busy, onClick = { scanningBarcode = true }) {
                         Text("Scan barcode (optional)")
                     }
                     FoodChangeSummary(saved, food)
                     if (food.needsEquivalent) Text("Add a weight or volume so other amounts can be logged.", color = colors.muted)
-                    if (onBarcode != null) TextButton(onClick = onBarcode) { Text("Scan barcode") }
-                    if (onEstimate != null) TextButton(onClick = onEstimate) { Text("Estimate from label photo with AI") }
+                    if (onBarcode != null) TextButton(enabled = !busy, onClick = onBarcode) { Text("Scan barcode") }
+                    if (onEstimate != null) TextButton(enabled = !busy, onClick = onEstimate) { Text("Estimate from label photo with AI") }
                     if (problems.isNotEmpty()) Text("Check: ${problems.joinToString(", ")}", color = colors.warning)
                     if (requestedEquivalent != null) {
                         Text(initial.label, style = MaterialTheme.typography.titleSmall)
@@ -153,12 +154,12 @@ fun MyFoodEditor(
                             Text("Existing details (editable)", style = MaterialTheme.typography.titleSmall)
                         }
                         listOf("name", "brand", "size").filterNot { it in missingIdentity }.forEach { identityField(it) }
-                        OutlinedTextField(aliases, { aliases = it }, Modifier.fillMaxWidth(), label = { Text("Aliases, separated by commas") })
+                        OutlinedTextField(aliases, { aliases = it }, Modifier.fillMaxWidth(), label = { Text("Aliases, separated by commas") }, enabled = !busy)
                         if (!missingReference) referenceFields()
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(equivalent, { equivalent = it }, Modifier.weight(1f), label = { Text("Equivalent") }, keyboardOptions = decimals)
-                        OutlinedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), label = { Text("g or ml") }, singleLine = true)
+                        OutlinedTextField(equivalent, { equivalent = it }, Modifier.weight(1f), label = { Text("Equivalent") }, keyboardOptions = decimals, enabled = !busy)
+                        OutlinedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), label = { Text("g or ml") }, singleLine = true, enabled = !busy)
                     }
                     if (requestedEquivalent == null) {
                         if (loggedSeed != null) LoggedPortionSummary(loggedSeed, food)
@@ -167,7 +168,7 @@ fun MyFoodEditor(
                         TextButton(onClick = { more = !more }) { Text(if (more) "Show fewer fields" else "More nutrients") }
                     }
                 }
-                if (attemptedSave && !busy && saveError != null) Text(saveError, color = colors.danger,
+                if ((attemptedSave || showSaveErrorOnOpen) && !busy && saveError != null) Text(saveError, color = colors.danger,
                     modifier = Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall)
                 PrimaryButton(enabled = !busy && problems.isEmpty() && (requestedEquivalent == null || food.supportsEquivalent(requestedEquivalent)),
                     onClick = { attemptedSave = true; onSave(food) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {

@@ -533,7 +533,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             onError()
             return
         }
-        if (!_storing.compareAndSet(false, true)) return
+        if (!_storing.compareAndSet(false, true)) {
+            onError()
+            return
+        }
         val hadAiTurns = _session.value.turns.any { !it.localOnly }
         viewModelScope.launch {
             var committed = false

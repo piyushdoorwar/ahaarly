@@ -111,6 +111,15 @@ fun MyFoodsScreen(
     var recheck by remember { mutableStateOf<FoodReference?>(null) }
     var match by remember { mutableStateOf<BarcodeMatch?>(null) }
     var matchedSavedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editorAttempt by remember(addManually, selectedId, edit, match) { mutableStateOf(FoodSaveAttempt()) }
+    fun saveEditor(food: MyFood, id: String?, onSaved: () -> Unit) {
+        if (storing || editorAttempt.saving) return
+        editorAttempt = editorAttempt.begin(food)
+        vm.store(food, id, { editorAttempt = FoodSaveAttempt(); onSaved() }, {
+            editorAttempt = editorAttempt.failed()
+        })
+    }
+    val editorBusy = storing || editorAttempt.saving
     val q = folded(query)
     val visible = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(q) }
         .sortedBy { it.food.name?.lowercase() }
@@ -171,14 +180,15 @@ fun MyFoodsScreen(
             PinnedPageBar("My Foods", list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)
         }
     }
-    if (addManually) MyFoodEditor(MyFood(), title = "Add food manually", busy = storing, onDismiss = { addManually = false },
-        onSave = { vm.store(it, null, { addManually = false }, { error = "Couldn't save the food." }) })
+    if (addManually) MyFoodEditor(MyFood(), title = "Add food manually", busy = editorBusy, onDismiss = { addManually = false },
+        saveError = editorAttempt.error, onSave = { saveEditor(it, null) { addManually = false } })
     selected?.let { selected ->
         when {
             edit && match == null -> MyFoodEditor(
                 selected.food, onDismiss = { edit = false },
-                onSave = { vm.store(it, selected.id, { edit = false }, { error = "Couldn't save the food." }) },
-                title = "Edit saved food", onBarcode = { barcodeOpen = true }, saved = selected.food, busy = storing,
+                onSave = { saveEditor(it, selected.id) { edit = false } },
+                title = "Edit saved food", onBarcode = { barcodeOpen = true }, saved = selected.food,
+                busy = editorBusy, saveError = editorAttempt.error,
             )
             deleting -> AlertDialog(onDismissRequest = { deleting = false }, title = { Text("Delete saved food?") },
                 text = { Text("${selected.food.label}. Past food log entries keep their saved values.") },
@@ -238,10 +248,11 @@ fun MyFoodsScreen(
     var webReview by remember { mutableStateOf<Pair<BarcodeMatch, MyFood>?>(null) }
     var savingWeb by remember { mutableStateOf(false) }
     match?.let { result ->
-        if (webReview == null) MyFoodEditor(result.food, busy = storing, onDismiss = { match = null }, onSave = { food ->
+        if (webReview == null) MyFoodEditor(result.food, busy = editorBusy, saveError = editorAttempt.error,
+            onDismiss = { match = null }, onSave = { food ->
             if (result.webResult && food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
                 webReview = result to food
-            else vm.store(food, result.savedId, { match = null }, { error = "Couldn't save the food."; match = null })
+            else saveEditor(food, result.savedId) { match = null }
         }, catalogNote = result.catalogNote(), onBarcode = { match = null; barcodeOpen = true },
             onEstimate = { match = null; openChat(selected?.takeIf { it.id == result.savedId }, result.food, true, false) },
             saved = foods.firstOrNull { it.id == result.savedId }?.food)
@@ -315,7 +326,9 @@ fun FoodEditorChatScreen(
         if (captureComplete && !session.action.busy) review = true
     }
     var discard by remember(session.id) { mutableStateOf(false) }
-    var saving by remember(session.id) { mutableStateOf(false) }
+    var saveAttempt by remember(session.id) { mutableStateOf(FoodSaveAttempt()) }
+    val storing by vm.storing.collectAsStateWithLifecycle()
+    val saving = saveAttempt.saving || storing
     var sharing by remember(session.id) { mutableStateOf<Pair<MyFood, CatalogDraftReview>?>(null) }
     var reviewedFood by remember(session.id) { mutableStateOf<MyFood?>(null) }
     var submittingSeed by remember(session.id) { mutableStateOf(false) }
@@ -327,9 +340,8 @@ fun FoodEditorChatScreen(
     fun saveFood(food: MyFood, draft: CatalogDraftSubmission? = null, turnOffSharing: Boolean = false) {
         sharing = null
         vm.store(food, session.foodId, { vm.end(); onBack() }, {
-            saving = false
-            review = false
-            vm.showError("Couldn't save the food.")
+            // Keep the same review and its input; the session and photos are still intact.
+            saveAttempt = saveAttempt.failed()
         }, sourceAction = session.loggedSeed?.actionId, catalogDraft = draft, turnOffSharing = turnOffSharing)
     }
 
@@ -353,6 +365,7 @@ fun FoodEditorChatScreen(
     val follow = !list.canScrollForward
 
     fun close() {
+        if (saving || submittingSeed) return
         if (session.turns.isEmpty() && session.draft.text.isBlank() && session.draft.photos.isEmpty() &&
             session.catalogBarcode == null) {
             vm.end()
@@ -494,26 +507,31 @@ fun FoodEditorChatScreen(
         if (!saving) {
             review = false
             reviewedFood = null
+            saveAttempt = FoodSaveAttempt()
         }
     }, onSave = { food ->
         if (!saving) {
-            saving = true
-            reviewedFood = food
+            saveAttempt = saveAttempt.begin(food)
             vm.reviewCatalogSubmission(food) { draft ->
                 when {
                     draft == null -> saveFood(food)
                     draft is CatalogDraftReview.Ready && !session.seeding && !draft.firstShare -> saveFood(food, draft.draft)
-                    else -> sharing = food to draft
+                    else -> {
+                        // Reopening after a consent dialog restores the exact reviewed values.
+                        reviewedFood = food
+                        sharing = food to draft
+                    }
                 }
             }
         }
     }, saved = saved, loggedSeed = session.loggedSeed, reviewingCapture = !session.captureMode,
-        captureDetails = session.captureMode, busy = saving)
+        captureDetails = session.captureMode, busy = saving, saveError = saveAttempt.error,
+        showSaveErrorOnOpen = true)
     sharing?.let { (food, result) ->
         fun returnToReview() {
             if (submittingSeed) return
             sharing = null
-            saving = false
+            saveAttempt = saveAttempt.returnedToReview()
         }
         AlertDialog(
             onDismissRequest = ::returnToReview,
@@ -556,6 +574,7 @@ fun FoodEditorChatScreen(
                     returnToReview()
                     review = false
                     reviewedFood = null
+                    saveAttempt = FoodSaveAttempt()
                     vm.retakeLabelPhoto()
                 }) { Text("Retake photo") }
                 else TextButton(onClick = ::returnToReview) { Text("Edit details") }
