@@ -268,6 +268,13 @@ const Ahaarly = (() => {
         !suggestion.done && row("", chip("Save", busy ? null : ["reviewSuggestedFood", index, suggestion.id]),
           chip("Not now", busy ? null : ["dismissSuggestedFood", index, suggestion.id]))));
     }
+    // PK-08..10/18: packaged confirmations belong to this receipt, not a second card.
+    for (const product of m.packagedOutcomes || []) {
+      const titles = {created: "Saved to My Foods", matched: "Already in My Foods", different: "Update saved food", ready: "Save to My Foods?", ambiguous: "Saved food match needs review"};
+      const title = titles[product.state];
+      const share = {shared: "Shared with Ahaarly", queued: "Catalog sharing queued", ready: "Catalog sharing queued", already_listed: "Already in the Ahaarly catalog"}[product.share];
+      if (title || share) rows.push(receiptRow("saved-food", title || share, null, col(receiptItem(product.name), title && share && t(share, "label", "muted"), product.missing && t(product.missing, "label", "muted"))));
+    }
     if (m.opened) rows.push(receiptRow("visibility", "Opened " + m.opened.label, null, null, button("Open again", ["openScreen", index], "text")));
     const a = m.action;
     if (a) rows.push(receiptRow(a.type === "copy" ? "copy" : a.type === "delete" ? "delete" : "food-log", a.done || a.title,

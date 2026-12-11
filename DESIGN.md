@@ -124,7 +124,10 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - **Day totals**: four aligned figures above a 4dp macro energy bar. Protein, carbs and
   fat use the chart series colours on their dots and bar segments. Figures use ink.
 - **Turn outcomes**: one outlined card with icon-led rows and a shared Health Connect
-  status where applicable. A linked drink appears under its food.
+  status where applicable. A linked drink appears under its food. Packaged saves,
+  matches, incomplete captures and catalog contribution status use icon-led rows
+  in the same card; saved-food snapshots have no nested border. Keep general
+  follow-ups below the card and row-specific actions next to their outcome.
 - **Page band**: Dashboard, Food log, My Foods and Settings open with an inset, 20dp
   rounded green gradient. One row holds Back, the two-tone title with its description
   below, and the actions. Icons keep 48dp targets. Actions repeat in a plain pinned bar

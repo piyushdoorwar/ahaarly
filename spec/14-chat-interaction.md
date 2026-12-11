@@ -245,6 +245,13 @@ one had a border.)*
   those rows carry the failed line themselves and the foot speaks for the rest. Rows that
   never go to Health Connect (My Foods) add nothing to the foot; a card with only such rows
   has no foot. Rows never repeat "Synced to Health Connect" under each item.
+  Packaged-food outcomes (PK-08..10, PK-18) use the same card: a bookmark row
+  names the product and its save state, with catalog status as secondary text.
+  View, Undo, Update saved food and Save to My Foods remain available for their
+  respective states. A skipped or undone save has no success row. A still-valid
+  catalog contribution may have its own status row. A shown saved-food snapshot
+  uses an unbordered bookmark row inside the card, with its stored nutrition
+  values; its Log a portion and Edit actions sit beneath the card (FU-02).
 - OC-05 **An offer is a row with buttons, then becomes an outcome.** The Save to My Foods
   offer (MF-11) is a row in the same card, with the `bookmark` icon, the title "Save to My
   Foods?" and the item name under it, and **Save** and **Not now** as chips (FU-01) under

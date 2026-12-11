@@ -82,7 +82,8 @@ and [28 Label reading](28-label-reading.md).
   MF-13 (the printed serving when there is one, otherwise `1 pack` with its weight or
   volume, otherwise `100 g` or `100 ml`), nutrients scaled from the per-100 values, and
   `label_photo` provenance with how it was read (SC-16, LR-10). No AI call is made. The
-  receipt shows "Saved to My Foods" with **View** and **Undo**. **Undo** deletes the saved
+  receipt shows "Saved to My Foods" with **View** and **Undo**, in the shared
+  outcome card (OC-01..07), not a separate confirmation. **Undo** deletes the saved
   food when nothing else links to it and unlinks the entry; the logged entry and Health
   Connect are never changed. *(test)*
 - PK-09 **Already in My Foods.** Match by barcode first, then by the local product identity
