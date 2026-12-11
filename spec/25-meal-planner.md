@@ -1,6 +1,6 @@
 # 25 Meal planner
 
-Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. Other requirements remain Draft until their implementation slice is approved. Open planning questions are in
+Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. MP-23..27, MP-35..36, MP-45 and MP-50 approved for chat activation on 2026-12-11; dashboard, nudge and telemetry remain Draft. Open planning questions are in
 [open-questions.md](open-questions.md) (MP-Q1 to MP-Q4).
 
 Ahaarly already knows what I ate, my targets and my goal. The meal planner uses that to
@@ -123,6 +123,8 @@ Engine slice: build and test the read-only digest adapter, plan schema, determin
 
 ## Logging a planned meal
 
+Approved chat implementation: only today's active plan exposes Log this. Sending it preserves unrelated composer drafts, bypasses local quick-read, and rechecks the active plan and pending/logged state before inserting the turn. Retrying the same user turn retains the link. Reject a linked proposal targeting a different date, meal slot or existing entry; nothing is logged until the ordinary review is confirmed. Deleting all linked confirmed entries clears Logged. A replaced plan retains history but cannot initiate logging. Avoided-food confirmation adds only that food; it never changes allergy or other profile fields.
+
 - MP-26 On the active plan for today, each meal has **Log this**. Tapping it sends a normal
   user message ("Had lunch as planned: dal, 2 rotis, salad") with a reference to that plan
   meal. Claude answers with an SK-A proposal for the full nutrient set, and I edit and
@@ -181,11 +183,7 @@ Engine slice: build and test the read-only digest adapter, plan schema, determin
 
 ## Data and backup
 
-- MP-50 Preferences are stored with About me (MP-03). Each accepted `propose_meal_plan`
-  call also writes a `meal_plans` row (`id`, `food_date`, `conversation_id`, `message_id`,
-  `created_at`, `replaced_by`) pointing at the stored turn, so the dashboard and nudge can
-  find the active plan without parsing chats. The link from a **Log this** message to its
-  plan meal is stored on that message. All of it is included in backups (spec 09).
+- MP-50 Preferences are stored with About me (MP-03). Each accepted `propose_meal_plan` call writes a typed `chat_action` row (`meal_plan`, id = message id), with its resolved food date, conversation, creation time, target snapshot and plan payload. Use this existing indexed message-linked table rather than a new `meal_plans` table: it is already backed up and synchronized by the outbox. Within the same transaction mark older plans for that date replaced and record the replacing id in their payload. The `plan_meal_request` action stores the source plan id and meal index on the user's Log this message; the corresponding assistant proposal has a `plan_meal_response` action with the same link. Derive Logged from surviving confirmed entries of linked proposals, and Pending from an unanswered request or an open proposal. All these rows are included in backups (spec 09). The dashboard queries typed actions, not raw chat transcripts. No database migration is needed.
 - MP-51 Telemetry (spec 21) may count plans created, replaced and meals logged from a
   plan. It never carries plan content, preferences or dish names.
 

@@ -107,7 +107,7 @@ Dashboard access to step totals is covered separately in
 ## Planning
 
 - HX-06 For "what should I eat tomorrow?" or "how am I doing this week?", Claude may use
-  the lookups and answers in chat. A suggested plan is text only; nothing is logged or
+  the lookups and answers in chat. A structured plan uses `get_week_digest` and `propose_meal_plan` (MP-11, MP-20..27); nothing is logged or
   written to Health Connect from a plan. Logging still goes through the review.
 
 ## Release checks
