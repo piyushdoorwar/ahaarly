@@ -1,0 +1,98 @@
+package com.piyushdoorwar.ahaarly.data.drive
+
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+
+class IncrementalUploaderTest {
+    @get:Rule val temp = TemporaryFolder()
+    private val device = "d165bcef-9f14-4b86-93e4-14194aa8c95c"
+    private fun row(time: Long) = SyncRow("message", "a", time, buildJsonObject { put("text", "fixture") })
+    private inner class Source : SyncSource {
+        var time = 10L
+        var pending = true
+        val acknowledgements = mutableListOf<Long>()
+        override suspend fun capture(full: Boolean): SyncCapture {
+            val stage = temp.newFolder()
+            val photo = File(stage, "photo").apply { writeText("fixture") }
+            return SyncCapture(time, if (full || pending) listOf(row(time)) else emptyList(),
+                mapOf(photo.sha256() to photo), stage)
+        }
+        override suspend fun acknowledge(through: Long) {
+            acknowledgements += through
+            if (through >= time) pending = false
+        }
+    }
+    private class Store : SyncObjectStore {
+        val files = mutableMapOf<String, String>()
+        val writes = mutableListOf<String>()
+        var failHead = false
+        var loseHeadResponse = false
+        override suspend fun head(name: String) = files[name]
+        override suspend fun put(name: String, file: File, mime: String, replace: Boolean) {
+            if (!replace && name in files) return
+            if (name.startsWith("head-") && failHead) throw IOException("fixture")
+            writes += name
+            files[name] = file.readText()
+            if (name.startsWith("head-") && loseHeadResponse) throw IOException("fixture")
+        }
+    }
+    private fun uploader(source: Source, store: Store) =
+        IncrementalUploader(source, store, device, "Phone", "test", { "2026-12-11T00:00:00Z" })
+
+    @Test fun DS_08_photos_then_snapshot_then_head_then_acknowledgement() = runBlocking {
+        val source = Source()
+        val store = Store()
+        val result = uploader(source, store).upload()!!
+        assertEquals(0L, result.segment)
+        assertTrue(store.writes[0].startsWith("img-"))
+        assertEquals(SyncNames.snapshot(device, 0), store.writes[1])
+        assertEquals(SyncNames.head(device), store.writes[2])
+        assertEquals(listOf(10L), source.acknowledgements)
+        source.time = 11; source.pending = true
+        assertEquals(1L, uploader(source, store).upload()!!.segment)
+        assertEquals(1, store.writes.count { it.startsWith("img-") })
+        assertEquals(SyncNames.segment(device, 1), store.writes[3])
+    }
+
+    @Test fun DS_08_interrupted_segment_reuses_number_and_keeps_pending() = runBlocking {
+        val source = Source()
+        val store = Store()
+        uploader(source, store).upload()
+        source.time = 11; source.pending = true; store.failHead = true
+        try { uploader(source, store).upload(); fail("Expected failure") } catch (_: IOException) { }
+        assertTrue(source.pending)
+        assertTrue(11L !in source.acknowledgements)
+        source.time = 12
+        store.failHead = false
+        val next = uploader(source, store).upload()!!
+        assertEquals(1L, next.segment)
+        assertEquals(12L, next.through)
+        assertFalse(source.pending)
+    }
+
+    @Test fun DS_08_lost_head_response_does_not_publish_duplicate_segment() = runBlocking {
+        val source = Source()
+        val store = Store()
+        uploader(source, store).upload()
+        source.time = 11; source.pending = true; store.loseHeadResponse = true
+        try { uploader(source, store).upload(); fail("Expected failure") } catch (_: IOException) { }
+        assertTrue(source.pending)
+        store.loseHeadResponse = false
+        assertNull(uploader(source, store).upload())
+        assertFalse(source.pending)
+        assertEquals(1, store.writes.count { it.startsWith("seg-") })
+    }
+
+    @Test fun DS_06_newer_version_is_rejected() {
+        val head = SyncHead(device, 1, 0, 10, "Phone", "test", "now", version = 2)
+        try { head.validate(device); fail("Expected version refusal") }
+        catch (e: InvalidSyncFile) { assertTrue(e.message!!.contains("newer")) }
+    }
+}
