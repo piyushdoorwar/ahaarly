@@ -468,7 +468,9 @@ fun FoodEditor(
     val currentDate = runCatching { LocalDate.parse(date) }.getOrNull()?.takeIf {
         it <= com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(Instant.now(), zone)
     }
-    val fields = values.mapValues { it.value.nonNegative() }
+    val fields = values.mapValues { (key, raw) ->
+        raw.nonNegative()?.takeIf { Numbers.validNutrientInput(raw, NutrientCatalog[key]?.unit?.symbol) }
+    }
     val valid = name.isNotBlank() && unit.isNotBlank() && currentQuantity != null && currentTime != null && currentDate != null &&
         NutrientCatalog.all.all { n -> fields[n.key] != null || (n !in NutrientCatalog.required && values[n.key].isNullOrBlank()) }
     Dialog(onDismissRequest = onDismiss) {
@@ -511,7 +513,7 @@ fun FoodEditor(
                         OutlinedTextField(
                             raw, { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
                             label = { Text("${nutrient.label} (${nutrient.unit.symbol})") },
-                            isError = (nutrient in NutrientCatalog.required || raw.isNotBlank()) && raw.nonNegative() == null,
+                            isError = (nutrient in NutrientCatalog.required || raw.isNotBlank()) && fields[nutrient.key] == null,
                             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         )
                     }

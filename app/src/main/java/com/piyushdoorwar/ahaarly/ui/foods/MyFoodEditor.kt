@@ -77,7 +77,8 @@ fun MyFoodEditor(
         if (reviewingCapture) edited else edited.afterManualEdit(initial)
     }
     val invalid = if (requestedEquivalent != null) emptyMap() else values.filter { (key, raw) ->
-        raw.isNotBlank() && raw.number()?.let { value -> NutrientCatalog[key]?.let { value in 0.0..it.max } } != true
+        raw.isNotBlank() && (!Numbers.validNutrientInput(raw, NutrientCatalog[key]?.unit?.symbol) ||
+            raw.number()?.let { value -> NutrientCatalog[key]?.let { value in 0.0..it.max } } != true)
     }
     val problems = (food.issues() + loggedSeed?.problems(food).orEmpty() + invalid.keys.map { NutrientCatalog[it]?.label ?: it } +
         listOfNotNull("Equivalent weight or volume".takeIf { equivalent.isNotBlank() && equivalent.number() == null },

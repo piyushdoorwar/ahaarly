@@ -47,6 +47,19 @@ class NumbersTest {
     }
 
     @Test
+    fun `ND-04 nutrient editor accepts one decimal and rejects extra precision`() {
+        for (unit in listOf("g", "mg", "mcg", "µg")) {
+            for (input in listOf("12", "12.3", "12,3", ".3", "0", "")) {
+                org.junit.Assert.assertTrue("$input $unit", Numbers.validNutrientInput(input, unit))
+            }
+            for (input in listOf("12.34", "12,34", "-2.0", "1e2")) {
+                org.junit.Assert.assertFalse("$input $unit", Numbers.validNutrientInput(input, unit))
+            }
+        }
+        org.junit.Assert.assertTrue(Numbers.validNutrientInput("1.25", "cup"))
+    }
+
+    @Test
     fun `ND-04 editable text never carries a marker`() {
         assertEquals("0", Numbers.editable(0.04, "g"))
         assertEquals("65.4", Numbers.editable(65.39999999999999, "g"))

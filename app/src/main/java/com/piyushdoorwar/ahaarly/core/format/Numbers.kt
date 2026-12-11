@@ -46,6 +46,14 @@ object Numbers {
     fun editable(value: Double, unit: String?): String =
         if (value.isFinite()) plain(round(value, decimalsFor(unit))) else ""
 
+    /** ND-04: accept at most one decimal for edited g/mg/mcg values, with either decimal mark.
+     * Other units retain their existing validation rules. Reject scientific notation for these units.
+     */
+    fun validNutrientInput(raw: String, unit: String?): Boolean {
+        if (decimalsFor(unit) != 1 || raw.isBlank()) return true
+        return raw.trim().matches(Regex("[+]?(?:[0-9]+(?:[.,][0-9]?)?|[.,][0-9])"))
+    }
+
     private fun round(value: Double, decimals: Int): BigDecimal =
         BigDecimal.valueOf(value).setScale(decimals, RoundingMode.HALF_UP)
 
