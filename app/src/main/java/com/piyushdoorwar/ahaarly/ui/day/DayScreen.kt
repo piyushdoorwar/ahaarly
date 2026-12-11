@@ -12,6 +12,8 @@ import com.piyushdoorwar.ahaarly.data.db.TURN_STEPS
 import com.piyushdoorwar.ahaarly.data.db.MEAL_PLAN
 import com.piyushdoorwar.ahaarly.data.db.PLAN_MEAL_REQUEST
 import com.piyushdoorwar.ahaarly.data.db.PLAN_MEAL_RESPONSE
+import com.piyushdoorwar.ahaarly.data.db.PLAN_NUDGE
+import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
 import com.piyushdoorwar.ahaarly.data.db.storedMealPlan
 import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SAVE
 import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE
@@ -196,6 +198,8 @@ fun DayScreen(
     }
     val content by vm.content.collectAsStateWithLifecycle()
     val mealPlans by vm.mealPlans.collectAsStateWithLifecycle()
+    val suggestionSettings by vm.mealSuggestionSettings.collectAsStateWithLifecycle()
+    val otherMealNutrition by vm.otherNutrition.collectAsStateWithLifecycle()
     // Spec 14: the totals strip follows the open default chat's day; a manual chat has none.
     val dayLog by remember(chat.daily) { chat.daily?.let(vm::log) ?: flowOf(emptyList()) }
         .collectAsStateWithLifecycle(emptyList())
@@ -443,7 +447,7 @@ fun DayScreen(
                     val messageActions = content.actions.filter { it.message_id == message.id }
                     val receipts = messageActions.filter {
                         it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER, PACKAGED_SAVE, PACKAGED_SHARE,
-                            MEAL_PLAN, PLAN_MEAL_REQUEST, PLAN_MEAL_RESPONSE) &&
+                            MEAL_PLAN, PLAN_MEAL_REQUEST, PLAN_MEAL_RESPONSE, PLAN_NUDGE) &&
                             !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
                     }
                     val receiptDetails = remember(receipts) {
@@ -649,7 +653,7 @@ fun DayScreen(
                             }
                         }
                         messageActions.firstNotNullOfOrNull { it.storedMealPlan() }?.let { plan ->
-                            MealPlanCard(plan, mealPlans, today, !action.busy) { index -> vm.logPlannedMeal(plan.id, index) }
+                            MealPlanCard(plan, mealPlans ?: MealPlanProjection(), today, !action.busy) { index -> vm.logPlannedMeal(plan.id, index) }
                         }
                         if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
                         Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd
@@ -661,6 +665,13 @@ fun DayScreen(
                     ChatStatus(action, openAiSetup)
                 }
             }
+            val hasLoggedForPlan = logged.isNotEmpty() || otherMealNutrition.any { DayBoundary.dayOf(it.time.toInstant(), it.time.zone) == today }
+            val suggestion = suggestionSettings?.let { (enabled, dismissed) ->
+                mealPlans?.let { mealPlanSuggestionText(today, chat.daily, enabled, dismissed, it, hasLoggedForPlan) }
+            }
+            if (suggestion != null && !action.busy) MealPlanSuggestion(suggestion,
+                onSend = { vm.sendPlanSuggestion(today, hasLoggedForPlan) },
+                onDismiss = { vm.dismissPlanSuggestion(today) })
             ChatComposer(
                 draft = if (pendingSend?.fromComposer == true) ChatDraft() else draft, enabled = !action.busy, vm = vm, draftId = chat.id,
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),

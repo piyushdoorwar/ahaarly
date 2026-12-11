@@ -12,6 +12,10 @@ import kotlinx.serialization.json.put
 internal const val MEAL_PLAN = "meal_plan"
 internal const val PLAN_MEAL_REQUEST = "plan_meal_request"
 internal const val PLAN_MEAL_RESPONSE = "plan_meal_response"
+internal const val PLAN_NUDGE = "plan_nudge"
+
+internal fun planNudgeAction(messageId: String, day: String, fromChip: Boolean) =
+    ChatActionRow("plan-nudge:$messageId", messageId, PLAN_NUDGE, day, if (fromChip) "requested" else "shown")
 
 @Serializable
 internal data class StoredMealPlan(
@@ -53,6 +57,7 @@ internal data class MealPlanProjection(val actions: List<ChatActionRow> = emptyL
     fun active(date: String): StoredMealPlan? = actions.asSequence().filter { it.type == MEAL_PLAN && it.state == "shown" }
         .mapNotNull { it.storedMealPlan() }.filter { it.plan.foodDate == date && it.replacedBy == null }
         .maxWithOrNull(compareBy<StoredMealPlan> { it.createdAt }.thenBy { it.id })
+    fun planningStarted(day: String): Boolean = actions.any { it.type == PLAN_NUDGE && it.payload == day }
     fun state(link: PlanMealLink): PlanMealState {
         val responses = actions.filter { it.mealLink(PLAN_MEAL_RESPONSE) == link }.map { it.message_id }.toSet()
         val rows = entries.filter { it.proposal_message_id in responses }

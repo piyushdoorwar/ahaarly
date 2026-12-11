@@ -18,6 +18,7 @@ import com.piyushdoorwar.ahaarly.core.dashboard.DashboardPreferences
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
@@ -55,6 +56,8 @@ data class Settings(
     val aiSetupSeen: Boolean = false,
     val dismissedBarcodeNudges: Set<String> = emptySet(),
     val savePackagedFoods: Boolean = true,
+    val mealPlanSuggestion: Boolean = true,
+    val mealPlanDismissedDay: String? = null,
 ) {
 }
 
@@ -81,6 +84,8 @@ class SettingsStore(private val context: Context) {
     private val diagnosticsAndUsage = booleanPreferencesKey("diagnostics_and_usage")
     private val shareCatalogProducts = booleanPreferencesKey("share_catalog_products")
     private val savePackagedFoods = booleanPreferencesKey("save_packaged_foods")
+    private val mealPlanSuggestion = booleanPreferencesKey("meal_plan_suggestion")
+    private val mealPlanDismissedDay = stringPreferencesKey("meal_plan_dismissed_day")
     private val catalogSharingNoticeSeen = booleanPreferencesKey("catalog_sharing_notice_seen")
     private val dismissedBarcodeNudges = stringSetPreferencesKey("dismissed_barcode_nudges")
     private val telemetryInstallId = stringPreferencesKey("telemetry_install_id")
@@ -116,6 +121,8 @@ class SettingsStore(private val context: Context) {
             diagnosticsEnabled = it[diagnosticsAndUsage] ?: true,
             shareCatalogProducts = it[shareCatalogProducts] ?: true,
             savePackagedFoods = it[savePackagedFoods] ?: true,
+            mealPlanSuggestion = it[mealPlanSuggestion] ?: true,
+            mealPlanDismissedDay = it[mealPlanDismissedDay],
             catalogSharingNoticeSeen = it[catalogSharingNoticeSeen] ?: false,
             aiSetupSeen = it[signedInAccount]?.let { encoded ->
                 runCatching { Json.decodeFromString<SignedInAccount>(encoded) }.getOrNull()?.let { account ->
@@ -228,6 +235,8 @@ class SettingsStore(private val context: Context) {
         context.settingsStore.edit {
             // BK-22, ST-06: model and effort from older backups are ignored.
             it[photoDays] = value.photoDays
+            it[mealPlanSuggestion] = value.mealPlanSuggestion
+            it.remove(mealPlanDismissedDay)
             it[profileName] = profile.name
             it[aboutMe] = Json.encodeToString(profile.about_me)
             it[profileSyncVersion] = UUID.randomUUID().toString()
@@ -299,6 +308,12 @@ class SettingsStore(private val context: Context) {
             }
         }
         return resolved
+    }
+
+    suspend fun setMealPlanSuggestion(enabled: Boolean) = context.settingsStore.edit { it[mealPlanSuggestion] = enabled }
+
+    internal suspend fun dismissMealPlanSuggestion(day: LocalDate) = context.settingsStore.edit {
+        it[mealPlanDismissedDay] = day.toString()
     }
 
     suspend fun setSavePackagedFoods(enabled: Boolean) = context.settingsStore.edit {

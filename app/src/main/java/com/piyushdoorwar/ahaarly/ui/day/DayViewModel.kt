@@ -209,7 +209,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     internal val mealPlans = combine(dao.observeMealPlanActions(), dao.observeMealPlanEntries()) { actions, entries ->
         MealPlanProjection(actions, entries)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MealPlanProjection())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    internal val mealSuggestionSettings = container.settings.values.map {
+        it.mealPlanSuggestion to it.mealPlanDismissedDay
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val content = _selected.flatMapLatest { chat ->
         combine(dao.observeMessages(chat.id), dao.observeChatEntries(chat.id), dao.observeActions(chat.id),
@@ -461,7 +464,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     internal fun logPlannedMeal(planId: String, index: Int) {
         if (_action.value.busy) return
-        val projection = mealPlans.value
+        val projection = mealPlans.value ?: return
         val plan = projection.active(actualToday().toString())?.takeIf { it.id == planId && it.chatId == _selected.value.id } ?: return
         val meal = plan.plan.meals.getOrNull(index) ?: return
         val link = PlanMealLink(planId, index)
@@ -470,18 +473,32 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         send(turnId = null, choice = null, plannedMeal = link, plannedText = text)
     }
 
-    private fun send(turnId: String?, choice: ChoiceAnswer?, plannedMeal: PlanMealLink? = null, plannedText: String? = null) {
+    internal fun dismissPlanSuggestion(day: LocalDate) = runAction {
+        if (day == actualToday()) container.settings.dismissMealPlanSuggestion(day)
+    }
+
+    internal fun sendPlanSuggestion(day: LocalDate, hasLogged: Boolean) {
+        if (_action.value.busy || day != actualToday() || _selected.value.daily != day) return
+        val (enabled, dismissed) = mealSuggestionSettings.value ?: return
+        val projection = mealPlans.value ?: return
+        val text = mealPlanSuggestionText(day, day, enabled, dismissed, projection, hasLogged) ?: return
+        send(turnId = null, choice = null, plannedText = text, nudge = true)
+    }
+
+    private fun send(turnId: String?, choice: ChoiceAnswer?, plannedMeal: PlanMealLink? = null, plannedText: String? = null, nudge: Boolean = false) {
         val chat = _selected.value
         val draft = plannedText?.let { ChatDraft(text = it) } ?: choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
         if (turnId == null && draft.text.isBlank() && draft.photos.isEmpty()) return
-        val pending = if (turnId == null) PendingSend(RecordIds.new(), chat.id, draft, choice == null && plannedMeal == null) else null
+        val pending = if (turnId == null) PendingSend(RecordIds.new(), chat.id, draft, choice == null && plannedMeal == null && !nudge) else null
         runAction(sending = true, pendingSend = pending) {
             if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply } != true) {
                 return@runAction
             }
             val settings = container.settings.values.first()
             val now = ZonedDateTime.now()
-            val quick = if (turnId == null && choice == null && plannedMeal == null && draft.photos.isEmpty())
+            if (nudge && (!settings.mealPlanSuggestion ||
+                    settings.mealPlanDismissedDay == DayBoundary.dayOf(now.toInstant(), now.zone).toString())) return@runAction
+            val quick = if (turnId == null && choice == null && plannedMeal == null && !nudge && draft.photos.isEmpty())
                 container.chat.quickRead(draft.text.trim(), settings, chat.daily, now) else null
             if (quick?.complete == true) {
                 container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now, requireNotNull(pending).id)
@@ -499,8 +516,17 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 else _action.value = ChatAction(error = "Add an Anthropic API key to chat.", needsKey = true)
                 return@runAction
             }
-            val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values, requireNotNull(pending).id, plannedMeal)
+            val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values, requireNotNull(pending).id, plannedMeal, nudge)
             _action.value = _action.value.copy(turnId = requestId)
+            if (nudge) {
+                try {
+                    container.settings.dismissMealPlanSuggestion(DayBoundary.dayOf(now.toInstant(), now.zone))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The durable request marker already suppresses the suggestion.
+                }
+            }
             if (turnId == null) {
                 val inputMode = when {
                     draft.photos.isNotEmpty() && draft.dictated -> "photo_and_dictation"
@@ -509,7 +535,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     else -> "text_only"
                 }
                 container.telemetry.recordFeature("chat_message_sent", "day_chat", detail = inputMode)
-                if (choice == null && plannedMeal == null) setDrafts(_drafts.value - chat.id)
+                if (choice == null && plannedMeal == null && !nudge) setDrafts(_drafts.value - chat.id)
             }
             val error = try {
                 val text = StringBuilder()

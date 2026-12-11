@@ -286,7 +286,13 @@ class MainActivity : ComponentActivity() {
                             telemetry.setActiveScreen("dashboard")
                             telemetry.recordFeature("dashboard_opened", "dashboard")
                         }
-                        DashboardScreen(dashboard, { nav.popBackStack() }, { nav.navigate("profile") }) { date ->
+                        DashboardScreen(dashboard, { nav.popBackStack() }, { nav.navigate("profile") },
+                            openPlan = { chatId, messageId ->
+                                if (!day.action.value.busy) {
+                                    day.openChat(chatId, messageId)
+                                    nav.popBackStack("day", inclusive = false)
+                                }
+                            }) { date ->
                             nav.navigate("food_log/$date")
                         }
                     }

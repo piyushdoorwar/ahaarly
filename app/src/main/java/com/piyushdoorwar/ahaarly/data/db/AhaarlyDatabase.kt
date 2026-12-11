@@ -195,9 +195,9 @@ interface DayDao {
 
     @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE m.chat_id = :chat ORDER BY m.rowid, a.id")
     fun observeActions(chat: String): Flow<List<ChatActionRow>>
-    @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE a.type IN ('meal_plan', 'plan_meal_request', 'plan_meal_response') ORDER BY m.created_at, a.id")
+    @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE a.type IN ('meal_plan', 'plan_meal_request', 'plan_meal_response', 'plan_nudge') ORDER BY m.created_at, a.id")
     suspend fun mealPlanActions(): List<ChatActionRow>
-    @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE a.type IN ('meal_plan', 'plan_meal_request', 'plan_meal_response') ORDER BY m.created_at, a.id")
+    @Query("SELECT a.* FROM chat_action a JOIN message m ON a.message_id = m.id WHERE a.type IN ('meal_plan', 'plan_meal_request', 'plan_meal_response', 'plan_nudge') ORDER BY m.created_at, a.id")
     fun observeMealPlanActions(): Flow<List<ChatActionRow>>
     @Query("SELECT f.* FROM food_entry f JOIN chat_action a ON a.message_id = f.proposal_message_id WHERE a.type = 'plan_meal_response'")
     suspend fun mealPlanEntries(): List<FoodEntry>
@@ -205,6 +205,8 @@ interface DayDao {
     fun observeMealPlanEntries(): Flow<List<FoodEntry>>
     @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'plan_meal_request'")
     suspend fun clearPlanMealRequest(message: String)
+    @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'plan_nudge'")
+    suspend fun clearPlanNudge(message: String)
     @Query("SELECT * FROM chat_action ORDER BY rowid") suspend fun actions(): List<ChatActionRow>
     @Query("SELECT * FROM chat_action WHERE message_id = :message") suspend fun actionsForMessage(message: String): List<ChatActionRow>
     @Query("SELECT * FROM chat_action WHERE id = :id") suspend fun action(id: String): ChatActionRow?

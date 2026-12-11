@@ -66,6 +66,17 @@ class MealPlanActionsTest {
         assertEquals(PlanMealState.AVAILABLE, MealPlanProjection(rows, listOf(entry.copy(status = "confirmed"))).state(link.copy(mealIndex = 1)))
     }
 
+    @Test fun MP_38_MP_40_active_plan_today_and_started_request_are_independent_of_other_dates() {
+        val tomorrow = planRow("tomorrow", 3, today.plusDays(1).toString())
+        val request = planNudgeAction("user", today.toString(), true)
+        val projection = MealPlanProjection(listOf(tomorrow, request))
+        assertNull(projection.active(today.toString()))
+        assertTrue(projection.planningStarted(today.toString()))
+        assertFalse(projection.planningStarted(today.plusDays(1).toString()))
+        assertEquals("requested", request.state)
+        assertEquals("shown", planNudgeAction("manual", today.toString(), false).state)
+    }
+
     @Test fun MP_25_terminal_result_is_not_a_log_and_digest_is_redacted_in_replay() {
         val result = mealPlanToolResult("toolu_plan", planRow("p", 1))
         assertEquals("toolu_plan", result.getValue("tool_use_id").jsonPrimitive.content)

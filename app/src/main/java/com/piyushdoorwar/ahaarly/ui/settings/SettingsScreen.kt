@@ -177,6 +177,19 @@ internal fun SettingsScreen(
                 }
             }
             item {
+                SettingsControlCard("Meal planning") {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Meal plan suggestion", style = MaterialTheme.typography.labelLarge)
+                            Text("Suggest a meal plan in today's chat. Manual planning is always available.",
+                                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                        }
+                        Switch(checked = value.mealPlanSuggestion, onCheckedChange = vm::setMealPlanSuggestion)
+                    }
+                }
+            }
+            item {
                 SettingsSection("Privacy") {
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 56.dp),

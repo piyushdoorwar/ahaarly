@@ -96,7 +96,7 @@ internal class BackupRepository(
                     }
                     BackupSnapshot(backup.entries(), backup.conversations(), messages, day.foods(),
                         backup.actions(), backup.usage(), BackupProfile(preferences.profileName, preferences.aboutMe),
-                        BackupPreferences(photoDays = preferences.photoDays, dashboard = preferences.dashboard), images, database.drinkDao().all())
+                        BackupPreferences(photoDays = preferences.photoDays, dashboard = preferences.dashboard, mealPlanSuggestion = preferences.mealPlanSuggestion), images, database.drinkDao().all())
                 }
                 val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
                 outputStream().buffered().use { BackupCodec.write(it, snapshot, OffsetDateTime.now().toString(), version, digest) }

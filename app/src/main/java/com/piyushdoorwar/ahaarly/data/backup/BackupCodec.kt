@@ -38,6 +38,7 @@ internal data class BackupPreferences(
     val effort: String = "medium",
     @SerialName("photo_retention_days") val photoDays: Int = PhotoPolicy.DEFAULT_RETENTION_DAYS,
     val dashboard: DashboardPreferences? = null,
+    @SerialName("meal_plan_suggestion") val mealPlanSuggestion: Boolean = true,
 )
 
 internal data class BackupSnapshot(

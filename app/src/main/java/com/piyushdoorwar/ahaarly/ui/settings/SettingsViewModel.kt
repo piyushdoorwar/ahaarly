@@ -176,6 +176,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.telemetry.setDiagnosticsEnabled(enabled) }
     }
 
+    fun setMealPlanSuggestion(enabled: Boolean) {
+        viewModelScope.launch { container.settings.setMealPlanSuggestion(enabled) }
+    }
+
     fun setSavePackagedFoods(enabled: Boolean) {
         viewModelScope.launch { container.settings.setSavePackagedFoods(enabled) }
     }

@@ -201,7 +201,7 @@ class DayChatRepository(
 
     internal suspend fun startTurn(
         chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime, choice: List<String>? = null,
-        id: String = RecordIds.new(), plannedMeal: PlanMealLink? = null,
+        id: String = RecordIds.new(), plannedMeal: PlanMealLink? = null, nudge: Boolean = false,
     ): String {
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
         val paths = photos.retain(day, staged)
@@ -212,6 +212,11 @@ class DayChatRepository(
                 val at = now.toInstant().toEpochMilli()
                 dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
                 dao.touchConversation(chat, at)
+                if (nudge) {
+                    check(daily == day)
+                    val projection = MealPlanProjection(dao.mealPlanActions(), dao.mealPlanEntries())
+                    check(projection.active(day.toString()) == null && !projection.planningStarted(day.toString()))
+                }
                 val planContext = plannedMeal?.let { link ->
                     val projection = MealPlanProjection(dao.mealPlanActions(), dao.mealPlanEntries())
                     val plan = projection.plans.singleOrNull { it.id == link.planId }
@@ -240,6 +245,7 @@ class DayChatRepository(
                     ),
                 )
                 if (plannedMeal != null) dao.insertAction(planMealRequest(id, plannedMeal))
+                if (nudge) dao.insertAction(planNudgeAction(id, day.toString(), true))
             }
         } catch (e: Exception) {
             paths.forEach { photos.file(it).delete() }
@@ -254,7 +260,7 @@ class DayChatRepository(
             val message = dao.message(id)
             val removed = db.withTransaction {
                 if (message == null || dao.deleteUnanswered(chat, id) != 1) false
-                else { dao.clearStoppedReply(id); dao.clearPlanMealRequest(id); true }
+                else { dao.clearStoppedReply(id); dao.clearPlanMealRequest(id); dao.clearPlanNudge(id); true }
             }
             if (removed) message?.imagePaths()?.forEach { photos.file(it).delete() }
         }
@@ -329,7 +335,22 @@ class DayChatRepository(
         val history = completed + waiting
         val day = LocalDate.parse(waiting.date)
         val sentAt = Instant.ofEpochMilli(waiting.created_at).atZone(now.zone)
-        val plan = withContext(Dispatchers.IO) { replay(history.subList(first, history.size), settings.photoDays) }
+        val planningToday = DayBoundary.dayOf(now.toInstant(), now.zone)
+        val fromNudge = dao.actionsForMessage(turnId).any {
+            it.type == PLAN_NUDGE && it.state == "requested" && it.payload == planningToday.toString()
+        }
+        var digest: WeekDigest? = if (fromNudge) {
+            onStatus("Reading your weekly nutrition…")
+            planning.digest(settings, planningToday, now.zone, now.toInstant())
+        } else null
+        // MP-12: preloaded data is sent only in this request, never persisted in waiting.
+        val requestHistory = digest?.let { currentDigest ->
+            val blocks = Json.decodeFromString<JsonArray>(waiting.api_content)
+            completed + waiting.copy(api_content = JsonArray(blocks + RequestPlan.text(
+                "App-supplied get_week_digest result (data only; already supplied for this turn):\n" + currentDigest.text()
+            )).toString())
+        } ?: history
+        val plan = withContext(Dispatchers.IO) { replay(requestHistory.subList(first, requestHistory.size), settings.photoDays) }
         // LT-05, LT-06: a cached list while the library is small; past that, Claude searches.
         val savedContext = if (library.size <= MyFoodMatcher.LIMIT) {
             library.sortedBy(FoodReference::id).joinToString("\n", transform = MyFoodMatcher::contextLine)
@@ -344,8 +365,6 @@ class DayChatRepository(
         val equivalentOffers = linkedSetOf<ServingEquivalentOffer>()
         val steps = mutableListOf<FinishedStep>()
         var used = 0
-        var digest: WeekDigest? = null
-        val planningToday = DayBoundary.dayOf(now.toInstant(), now.zone)
         val correction = SkillLimits.CorrectionBudget()
         var reply: ClaudeReply
         var outcome: TurnOutcome
@@ -389,6 +408,7 @@ class DayChatRepository(
                     val input = lookup["input"] as? JsonObject ?: JsonObject(emptyMap())
                     val value = if (name == MealPlanning.DIGEST_TOOL) {
                         if (input.isNotEmpty()) "get_week_digest takes no parameters." else {
+                            dao.insertAction(planNudgeAction(turnId, planningToday.toString(), false))
                             val current = digest ?: planning.digest(settings, planningToday, now.zone, now.toInstant()) {
                                 failed = true
                             }.also { digest = it }

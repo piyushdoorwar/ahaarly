@@ -72,9 +72,11 @@ internal val dashboardDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE
 
 @Composable
 internal fun DashboardScreen(
-    vm: DashboardViewModel, onBack: () -> Unit, openProfile: () -> Unit, openFoodLog: (LocalDate) -> Unit,
+    vm: DashboardViewModel, onBack: () -> Unit, openProfile: () -> Unit,
+    openPlan: (chatId: String, messageId: String) -> Unit, openFoodLog: (LocalDate) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val mealPlans by vm.mealPlans.collectAsStateWithLifecycle()
     val health by vm.health.collectAsStateWithLifecycle()
     val action by vm.action.collectAsStateWithLifecycle()
     val sourceChoices = settings?.dashboardSources
@@ -245,6 +247,13 @@ internal fun DashboardScreen(
                                 metrics.getValue(DashboardMetric.PROTEIN).last(), status, openProfile,
                                 onDetails = { detail = DashboardSource.NUTRITION }) {
                                 connectionIcon(DashboardSource.NUTRITION)
+                            }
+                        }
+                        mealPlans.active(today.toString())?.let { plan ->
+                            item(key = "today-plan") {
+                                TodayPlanCard(plan, mealPlans, settings?.dashboard?.targetsOn(today)?.calories) {
+                                    openPlan(plan.chatId, plan.id)
+                                }
                             }
                         }
                         item(key = "hydration") {

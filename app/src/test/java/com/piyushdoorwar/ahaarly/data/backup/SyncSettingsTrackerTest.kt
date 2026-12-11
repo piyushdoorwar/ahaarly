@@ -27,6 +27,15 @@ class SyncSettingsTrackerTest {
         assertEquals(preferences, profile.profile.about_me.foodPreferences)
     }
 
+    @Test fun MP_42_suggestion_toggle_is_backed_up_but_daily_dismissal_is_local() {
+        val before = backedUpSettings(initial)
+        val after = backedUpSettings(initial.copy(mealPlanSuggestion = false))
+        assertNotEquals(before, after)
+        assertEquals(false, Json.decodeFromString<BackupPreferences>(after.single { it.id == "preferences" }.data).mealPlanSuggestion)
+        assertEquals(before, backedUpSettings(initial.copy(mealPlanDismissedDay = "2026-12-11")))
+        assertTrue(Json.decodeFromString<BackupPreferences>("{}").mealPlanSuggestion)
+    }
+
     @Test fun DS_04_device_only_settings_do_not_change_the_projection() {
         assertEquals(backedUpSettings(initial), backedUpSettings(initial.copy(
             hydrationSync = true, diagnosticsEnabled = false, accountCheckedAt = 100L,

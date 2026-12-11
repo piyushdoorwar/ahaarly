@@ -1,6 +1,6 @@
 # 25 Meal planner
 
-Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. MP-23..27, MP-35..36, MP-45 and MP-50 approved for chat activation on 2026-12-11; MP-12, MP-38, MP-40..42 approved 2026-12-11 for dashboard and daily suggestions; MP-51 telemetry is optional and deferred. Open planning questions are in
+Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. MP-23..27, MP-35..36, MP-45 and MP-50 approved for chat activation on 2026-12-11; MP-12, MP-38, MP-40..42 approved 2026-12-11 and implemented for dashboard and daily suggestions; CI, live Claude and device acceptance pending. MP-51 telemetry is optional and deferred. Open planning questions are in
 [open-questions.md](open-questions.md) (MP-Q1 to MP-Q4).
 
 Ahaarly already knows what I ate, my targets and my goal. The meal planner uses that to
@@ -58,7 +58,7 @@ Approved foundation: optional structured preferences use stable IDs, are include
 
 ## Planning context
 
-Implementation: pure Kotlin digest/validator, foreground adapter, non-strict planning tool schemas, prompt guide, terminal replay and typed action persistence are wired into Day Chat. MP-23..27 and MP-35..36 have cards and guarded actions; automated CI, live Claude and device acceptance remain pending. MP-12 nudge integration, dashboard and aggregate plan telemetry remain pending. MP-30 is a guide, not a claim that estimated meals are medically safe.
+Implementation: pure Kotlin digest/validator, foreground adapter, non-strict planning tool schemas, prompt guide, terminal replay and typed action persistence are wired into Day Chat. MP-23..27 and MP-35..36 have cards and guarded actions; automated CI, live Claude and device acceptance remain pending. MP-12 nudge integration, MP-38 dashboard and MP-40..42 settings and daily suggestions implemented; acceptance and optional aggregate telemetry remain pending. MP-30 is a guide, not a claim that estimated meals are medically safe.
 
 Engine slice: build and test the read-only digest adapter, plan schema, deterministic validator and planning guide before exposing the terminal tool. Activate both tools together with the card, durable terminal-result/replay and plan persistence in the next slice (MP-23..25, MP-50); ordinary logging must not change until then. External nutrition follows DH-06 (enabled and granted, excludes own records); missing or unreadable values remain unknown, not zero. Redact the digest in replay like HX-03. For a rest-of-day plan, require known consumed energy to check the floor; if data is incomplete, ask or use a full-day plan instead. MP-Q1..4 retain their documented v1 defaults; never present a plan as a guarantee of allergen safety.
 
