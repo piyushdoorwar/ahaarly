@@ -11,10 +11,13 @@ import json, re, sys
 m = json.load(open(sys.argv[1]))
 v = m["version"]
 assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", v)
-assert m["apk_url"] == f"https://ahaarly.piyushdoorwar.com/downloads/ahaarly-{v}.apk"
+# Releases before SU-05a name the site copy; later ones the GitHub asset.
+assert m["apk_url"] in (f"https://github.com/piyushdoorwar/ahaarly/releases/download/v{v}/ahaarly-{v}.apk",
+                        f"https://ahaarly.piyushdoorwar.com/downloads/ahaarly-{v}.apk")
 assert re.fullmatch(r"[a-f0-9]{64}", m["apk_sha256"])
 assert isinstance(m["apk_size"], int) and m["apk_size"] > 0
-print(m["apk_url"], m["apk_sha256"], m["apk_size"], sep="\n")
+# SU-08 measures the site copy; the updater's GitHub asset is SU-05a.
+print(f"https://ahaarly.piyushdoorwar.com/downloads/ahaarly-{v}.apk", m["apk_sha256"], m["apk_size"], sep="\n")
 PY
 )
 mapfile -t metadata <<< "$metadata_text"

@@ -75,7 +75,8 @@ class ReleaseGeneratorTests(unittest.TestCase):
             releases = json.loads((pub / "releases.json").read_text())
             self.assertEqual(latest["version"], "0.2.4")
             self.assertEqual(latest["min_supported"], "0.2.3")
-            self.assertEqual(latest["apk_url"], "https://ahaarly.piyushdoorwar.com/downloads/ahaarly-0.2.4.apk")
+            # SU-05a: the updater downloads the GitHub asset; the site keeps its mirrored copy.
+            self.assertEqual(latest["apk_url"], f"{root}/releases/download/v0.2.4/ahaarly-0.2.4.apk")
             self.assertEqual(latest["notes_url"], "https://ahaarly.piyushdoorwar.com/releases/")
             self.assertEqual(latest["apk_sha256"], apk_sha)
             self.assertEqual((pub / "downloads" / "ahaarly-0.2.4.apk").read_bytes(), apk_bytes)
@@ -83,8 +84,8 @@ class ReleaseGeneratorTests(unittest.TestCase):
             clean_notes = "## What's Changed\n* Transition **first-party** updater\n* Fix photo capture"
             self.assertEqual(releases[0]["notes"], clean_notes)
             self.assertEqual(latest["notes"], clean_notes)
-            for filename in ("latest.json", "releases.json"):
-                self.assertNotIn(root, (pub / filename).read_text())
+            self.assertNotIn(root, (pub / "releases.json").read_text())
+            self.assertNotIn(root, json.dumps({k: v for k, v in latest.items() if k != "apk_url"}))
 
             with (
                 mock.patch.object(MOD, "releases", return_value=release_list),
@@ -96,6 +97,39 @@ class ReleaseGeneratorTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "minimum supported version exceeds"):
                     MOD.main()
             self.assertFalse((pub / "incompatible" / "latest.json").exists())
+
+    def test_su_05a_rejects_an_unexpected_apk_download_url(self):
+        apk_bytes = b"signed-apk-binary-fixture"
+        apk_sha = hashlib.sha256(apk_bytes).hexdigest()
+        release_list = [{
+            "tag_name": "v0.2.4",
+            "draft": False,
+            "prerelease": False,
+            "published_at": "2026-12-07T12:00:00Z",
+            "body": "Notes",
+            "assets": [
+                {
+                    "name": "ahaarly-0.2.4.apk",
+                    "url": "https://api.github.com/repos/x/assets/1",
+                    "browser_download_url": "https://github.com/someone-else/ahaarly/releases/download/v0.2.4/ahaarly-0.2.4.apk",
+                    "size": len(apk_bytes),
+                },
+                {"name": "SHA256SUMS", "url": "https://api.github.com/repos/x/assets/2"},
+            ],
+        }]
+
+        def fake_get(url, accept="application/vnd.github+json"):
+            return f"{apk_sha}  ahaarly-0.2.4.apk\n".encode() if url.endswith("/assets/2") else apk_bytes
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(MOD, "releases", return_value=release_list),
+            mock.patch.object(MOD, "get", side_effect=fake_get),
+            mock.patch.object(sys, "argv", ["generator", "--publish-dir", tmp]),
+        ):
+            with self.assertRaisesRegex(ValueError, "Unexpected download URL"):
+                MOD.main()
+            self.assertFalse((Path(tmp) / "latest.json").exists())
 
     def test_release_tag_without_signed_apk_is_rejected(self):
         with (

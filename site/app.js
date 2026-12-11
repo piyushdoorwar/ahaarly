@@ -26,8 +26,8 @@
       .then((latest) => {
         const version = latest?.version;
         if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) return;
+        // SU-03: the website links its own copy; apk_url is the updater's GitHub asset (SU-05a).
         const apk = `https://ahaarly.piyushdoorwar.com/downloads/ahaarly-${version}.apk`;
-        if (latest.apk_url !== apk) return;
         const parts = [`Version ${latest.version}`];
         if (Number.isFinite(latest.apk_size) && latest.apk_size > 0) {
           parts.push(`${(latest.apk_size / 1048576).toFixed(1)} MB`);
@@ -35,7 +35,7 @@
         if (latest.published_at) {
           parts.push(new Date(latest.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }));
         }
-        downloads.forEach((a) => { a.href = latest.apk_url; });
+        downloads.forEach((a) => { a.href = apk; });
         document.querySelectorAll("[data-download-meta]").forEach((el) => { el.textContent = parts.join(" · "); });
         if (/^[0-9a-f]{64}$/.test(latest.apk_sha256 || "")) {
           document.querySelectorAll("[data-checksum-value]").forEach((el) => { el.textContent = latest.apk_sha256; });

@@ -74,12 +74,21 @@ test("PB-08 / PB-09 / SU-03 / SU-04: home page hydrates download button, runs in
   expect(errors).toEqual([]);
 });
 
-for (const [scenario, manifest] of [
-  ["missing version", {}],
-  ["legacy private download", {
+test("SU-03 / SU-05a: a GitHub apk_url still links the site's own APK copy", async ({ page, baseURL }) => {
+  guardExternalRequests(page, baseURL);
+  await page.route("**/latest.json", (route) => route.fulfill({ json: {
     version: "1.2.3",
     apk_url: "https://github.com/piyushdoorwar/ahaarly/releases/download/v1.2.3/ahaarly-1.2.3.apk",
-  }],
+  } }));
+  await page.goto("/");
+  await expect(page.locator("[data-download]").first()).toHaveAttribute(
+    "href",
+    "https://ahaarly.piyushdoorwar.com/downloads/ahaarly-1.2.3.apk"
+  );
+});
+
+for (const [scenario, manifest] of [
+  ["missing version", {}],
 ]) {
   test(`SU-03: ${scenario} leaves a local release link`, async ({ page, baseURL }) => {
     guardExternalRequests(page, baseURL);

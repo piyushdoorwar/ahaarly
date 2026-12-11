@@ -313,11 +313,15 @@ jobs:
           fetch "$origin/" >/dev/null
           fetch "$origin/api/health" | jq -e '.status == "ready"'
           fetch "$origin/latest.json" -o latest.json
-          jq -e --arg tag "$RELEASE_TAG" --arg url "$origin/downloads/$apk" \
+          # SU-05a: the updater downloads the GitHub asset; the website serves its own copy.
+          github_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$apk"
+          jq -e --arg tag "$RELEASE_TAG" --arg url "$github_url" \
             '.tag == $tag and .apk_url == $url and (.apk_sha256 | test("^[a-f0-9]{64}$"))' latest.json
-          fetch "$origin/downloads/$apk" -o "$apk"
-          test "$(wc -c < "$apk")" = "$(jq -r .apk_size latest.json)"
-          printf '%s  %s\n' "$(jq -r .apk_sha256 latest.json)" "$apk" | sha256sum --check
+          for url in "$origin/downloads/$apk" "$github_url"; do
+            fetch --location "$url" -o "$apk"
+            test "$(wc -c < "$apk")" = "$(jq -r .apk_size latest.json)"
+            printf '%s  %s\n' "$(jq -r .apk_sha256 latest.json)" "$apk" | sha256sum --check
+          done
 
       - name: Summarize the release
         run: |
@@ -328,5 +332,5 @@ jobs:
             echo "- Backend image: \`$RELEASE_IMAGE\`"
             echo "- [Live website and APK download](https://ahaarly.piyushdoorwar.com/releases/)"
             echo
-            echo "The database migration, API health check and public APK checksum passed."
+            echo "The database migration, API health check and both public APK checksums passed."
           } >> "$GITHUB_STEP_SUMMARY"

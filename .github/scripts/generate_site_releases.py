@@ -2,7 +2,8 @@
 """SU-05: publish first-party release manifests and mirror the current signed APK.
 
 The newest non-draft vMAJOR.MINOR.PATCH release with a signed APK (pre-releases included)
-becomes latest.json. The APK hash comes from the SHA256SUMS asset.
+becomes latest.json. The APK hash comes from the SHA256SUMS asset. The in-app updater
+downloads the GitHub release asset (SU-05a); the website serves the mirrored copy.
 """
 import argparse
 import hashlib
@@ -114,6 +115,9 @@ def main():
         content = get(apk["url"], accept="application/octet-stream")
         if hashlib.sha256(content).hexdigest() != sha or len(content) != apk["size"]:
             raise ValueError(f"Signed release asset failed verification: {apk['name']}")
+        apk_url = f"https://github.com/{REPO}/releases/download/{r['tag_name']}/{apk['name']}"
+        if apk.get("browser_download_url") != apk_url:
+            raise ValueError(f"Unexpected download URL for {apk['name']}: {apk.get('browser_download_url')}")
         downloads = output / "downloads"
         downloads.mkdir(exist_ok=True)
         (downloads / apk["name"]).write_bytes(content)
@@ -122,7 +126,7 @@ def main():
             "version": version,
             "tag": r["tag_name"],
             "published_at": r.get("published_at"),
-            "apk_url": f"{PUBLIC_SITE}/downloads/{apk['name']}",
+            "apk_url": apk_url,
             "apk_sha256": sha,
             "apk_size": apk["size"],
             "notes_url": f"{PUBLIC_SITE}/releases/",
