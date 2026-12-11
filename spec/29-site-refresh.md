@@ -222,7 +222,13 @@ looks like a different product. This spec records what was found and how to fix 
     `group`.
   - **Motion.** Hover and focus colour changes take 120ms. Page changes use the WS-02 view
     transitions, with the sidebar, band and status bar named so they stay put while the content
-    cross-fades. `prefers-reduced-motion` turns off both.
+    cross-fades. After a save, approve or reject, the success message on the page it returns
+    to pulses once in CSS (scale 1.0 to 1.02 and back, 200ms), so the result is noticed
+    without JavaScript. `prefers-reduced-motion` turns off all three.
+  - **Choices and response.** A row offers at most three direct actions, most used first and
+    destructive last; anything rarer is on the product's own page. Pages and form posts
+    answer within 400ms on the server; a slower action (an Open Food Facts lookup) returns
+    at once with its pending state shown and finishes in the background.
   - **Accessibility.** Text meets 4.5:1 against its background in both modes, the band text
     included, and focus is always visible (the field ring, or a 2px `accent` outline on links
     and buttons). The sidebar is a `nav` labelled "Admin", and the band's title is the page's

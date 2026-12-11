@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-11 Motion and feedback rules from a UI tips review (LK-14 to LK-19, WS-07)
+
+- **Take seven of ten common UI tips into the app spec, and three into the admin.** Pulse
+  to confirm, expand the same element, cross-fade icons, staged focus, less motion for
+  frequent actions, Hick's law and the 400ms Doherty threshold each fill a gap: saves felt
+  silent, the card-to-summary change and Send/Stop swap had no rule, and nothing set a
+  response time. Fitts's law was already covered by the 48dp targets (LK-13). Rubber-band
+  overscroll stays Android's own effect rather than a custom bounce, in keeping with "no
+  bouncing". Masked reveals are not taken: no hero imagery or entrance moments need them.
+  The admin takes the save pulse, three actions per row and the 400ms server answer; the
+  public site has nothing that needs them.
+
 ## 2026-12-11 In-app updates download the APK from GitHub (SU-05a)
 
 - **`latest.json` points `apk_url` at the GitHub release asset; the website keeps its own

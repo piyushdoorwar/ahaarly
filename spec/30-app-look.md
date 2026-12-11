@@ -156,6 +156,35 @@ before it is built in Compose.
   tooltips are Material tooltips, shown on long-press (and on mouse hover or keyboard
   focus where the phone has them); they are drawn in their own window above the screen,
   so the band never clips them, and they close when the screen or a sheet changes.
+- LK-14 **A save is felt, not only read.** When a reviewed proposal is saved (CF-06), the
+  summary row's done glyph draws its tick (200ms) and the row pulses once (scale 1.0 to
+  1.03 and back, 200ms) with the system confirm haptic. A save to My Foods does the same on
+  its confirmation row. Nothing else pulses: the effect stays rare so it keeps its meaning.
+  With animations removed, the glyph appears at once and only the haptic remains.
+- LK-15 **The same element changes in place.** A state change grows or shrinks the element
+  the eye is on instead of swapping it for a new one: the proposal card collapses into its
+  own summary row (CF-06), and the finished-steps line expands into its steps (LK-10), each
+  animating its size over 200ms while the old and new content cross-fade. The list does not
+  jump; content below moves with the size change.
+- LK-16 **Icons in the same place cross-fade.** When one icon replaces another in the same
+  spot (Send and Stop, SR-01; the sync state glyph, CF-06; mic and Send), the old one fades
+  and scales to 0.8 while the new one fades and scales in from 0.8, over 150ms, with a light
+  blur during the change where the OS supports it (Android 12 and later); otherwise a plain
+  cross-fade. Never a hard swap, which reads as a glitch.
+- LK-17 **Focus is staged.** A modal sheet or dialog (the CF-12 review sheet, edit sheets,
+  confirmations) dims the screen behind it with the Material scrim, and nothing behind it
+  animates while it is open. Lists keep Android's own stretch overscroll at their edges;
+  the app adds no bounce of its own and never turns the system effect off.
+- LK-18 **The more often something is used, the less it moves.** Everyday actions (opening
+  the chat menu, sending a message, switching days, typing) use Material's default
+  transitions and nothing more. The LK-14 to LK-16 effects are for moments that change state
+  a few times a day. Menus list the actions for that item only, most used first and
+  destructive last, and no more than five; rarer actions live on the screen they belong to.
+- LK-19 **Every tap answers within 400ms.** The pressed state shows at once. A change the
+  app can make locally appears at once: my message enters the chat before the request
+  starts, and Save collapses the card to its summary with "Syncing" before the Health
+  Connect write returns (CF-06). Work that waits on the network or Health Connect shows its
+  progress or status text within 400ms (spec 14, streaming replies), never a frozen button.
 
 ## Not taken from the website
 
@@ -163,6 +192,8 @@ before it is built in Compose.
 - A sidebar that is always on screen: on a phone the chat menu stays a drawer.
 - The right-hand panel with chat space used and calls; LK-10 covers steps inside the chat.
 - Card shadows: the app keeps no elevation shadows (DESIGN.md).
+- Masked wipe reveals for entrances: the app has no hero imagery or entrance moments that
+  need one, and plain fades suit its calm look.
 
 ## Acceptance
 
@@ -180,3 +211,8 @@ before it is built in Compose.
 - Get a proposal that needed two lookups: the finished-steps line sums them up and expands
   to both; the proposal card has the header row and the tinted column head.
 - With TalkBack, the band's shapes are skipped and its title is read as a heading.
+- Save a proposal: the card collapses into its summary row in place, "Syncing" shows at
+  once, then the tick draws and the row pulses once with a haptic (LK-14, LK-15, LK-19).
+  Send a message and stop it: Send and Stop cross-fade, never swap hard (LK-16). Open the
+  review sheet: the chat behind dims and stays still (LK-17). With "remove animations" on,
+  each change happens at once.

@@ -156,8 +156,11 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 
 ## Motion
 
-Minimal: default Material transitions, 150-200ms fades for card state changes, no bouncing.
-Respect the system "remove animations" setting.
+Minimal: default Material transitions, 150-200ms fades for card state changes, no bouncing
+added by the app (Android's own stretch overscroll stays). Respect the system "remove
+animations" setting. Spec 30 LK-14 to LK-19 set the few deliberate effects: one pulse and
+haptic on a save, elements that resize in place, icon cross-fades, dimmed backgrounds
+behind sheets, less motion for everyday actions, and feedback within 400ms.
 
 From Settings, AI setup, and Health Connect, the predictive back gesture slides the current page left
 at full size and reveals the previous page in place.
