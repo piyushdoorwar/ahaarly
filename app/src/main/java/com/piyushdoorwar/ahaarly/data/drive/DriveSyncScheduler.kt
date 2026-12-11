@@ -66,8 +66,8 @@ internal fun syncSchedulePlan(previous: SyncScheduleState?, next: SyncScheduleSt
     if (!next.started || !next.eligible) return null
     val reopened = next.foreground && previous?.foreground != true
     val backgrounded = !next.foreground && previous?.foreground == true
-    val newlyConnected = previous == null || previous.owner != next.owner || !previous.eligible
-    val changed = next.changes.latest != previous?.changes?.latest ||
+    val newlyConnected = previous == null || previous.owner != next.owner || !previous.connected || previous.blocked
+    val changed = (next.changes.latest ?: Long.MIN_VALUE) > (previous?.changes?.latest ?: Long.MIN_VALUE) ||
         next.changes.count > (previous?.changes?.count ?: 0)
     if (!reopened && !backgrounded && !newlyConnected && !changed) return null
     return SyncSchedulePlan(

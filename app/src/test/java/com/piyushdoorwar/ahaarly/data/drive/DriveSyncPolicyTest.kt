@@ -13,6 +13,9 @@ class DriveSyncPolicyTest {
         assertEquals(SyncSchedulePlan(false, false), syncSchedulePlan(open, edit))
         assertEquals(30L, incrementalDelaySeconds(true, false))
         assertNull(syncSchedulePlan(edit, edit))
+        val empty = open.copy(changes = PendingSyncChanges(0, null, null))
+        assertEquals(SyncSchedulePlan(false, false), syncSchedulePlan(empty, open))
+        assertNull(syncSchedulePlan(edit, open)) // an acknowledgement is not a new edit
     }
 
     @Test fun DS_07_open_background_and_connection_flush_immediately() {

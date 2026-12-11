@@ -190,7 +190,7 @@ internal class DriveBackup(
         if (automatic && !backup.hasLocalData() && !restoreOffered.first()) return@locked false
         if (!authorization.available()) return@locked false
         val network = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        if (automatic && !current.initialSnapshotComplete && network.isActiveNetworkMetered) {
+        if (initialSyncNeedsUnmetered(current.initialSnapshotComplete, automatic) && network.isActiveNetworkMetered) {
             enqueueIncrementalTrigger(context, immediate = true, unmetered = true)
             return@locked false
         }
@@ -298,6 +298,6 @@ class DriveBackupWorker(context: Context, parameters: WorkerParameters) : Corout
     } catch (e: DriveFailure) {
         if (INCREMENTAL_BACKUP_ENABLED && e.retryable && runAttemptCount < SYNC_MAX_RETRIES) Result.retry() else Result.success()
     } catch (_: IOException) {
-        if (runAttemptCount < 3) Result.retry() else Result.success()
+        if (runAttemptCount < SYNC_MAX_RETRIES) Result.retry() else Result.success()
     }
 }
