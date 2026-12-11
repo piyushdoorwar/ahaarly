@@ -6,6 +6,7 @@ import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.data.backup.BackupRepository
 import com.piyushdoorwar.ahaarly.data.backup.SyncSettingsTracker
 import com.piyushdoorwar.ahaarly.data.drive.DriveBackup
+import com.piyushdoorwar.ahaarly.data.drive.RoomSyncSource
 import com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase
 import com.piyushdoorwar.ahaarly.data.db.conversationMigration
 import com.piyushdoorwar.ahaarly.data.db.drinkMigration
@@ -57,6 +58,7 @@ class AppContainer(app: Application) {
     val authClient = BackendAuthClient(versionName, backendVersion)
     val settings = SettingsStore(app)
     internal val syncSettings = SyncSettingsTracker(database, settings)
+    internal val syncSource = RoomSyncSource(database, syncSettings, photos, app.cacheDir)
     val telemetry = AppTelemetry(app, settings)
     val claude = ClaudeService(app)
     val health = HealthConnectGateway(app, telemetry)

@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.drive
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Required
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import java.io.File
@@ -15,10 +16,13 @@ internal val SYNC_TABLES = setOf("food_entry", "drink_entry", "conversation", "m
 internal class InvalidSyncFile(message: String) : IllegalArgumentException(message)
 
 @Serializable
-internal data class SyncRow(val table: String, val id: String, val changedAt: Long, val row: JsonObject? = null) {
-    val operation get() = if (row == null) "delete" else "upsert"
+internal data class SyncRow(
+    val table: String, val id: String, val changedAt: Long, val row: JsonObject? = null,
+    val operation: String = if (row == null) "delete" else "upsert",
+) {
     fun validate() {
-        if (table !in SYNC_TABLES || id.isBlank() || changedAt < 0) throw InvalidSyncFile("Invalid backup record.")
+        if (table !in SYNC_TABLES || id.isBlank() || changedAt < 0 ||
+            operation != (if (row == null) "delete" else "upsert")) throw InvalidSyncFile("Invalid backup record.")
     }
 }
 
@@ -26,7 +30,7 @@ internal data class SyncRow(val table: String, val id: String, val changedAt: Lo
 internal data class SyncHead(
     val device: String, val segment: Long, val snapshot: Long, val through: Long,
     val label: String, val appVersion: String, val writtenAt: String,
-    val format: String = SYNC_FORMAT, val version: Int = SYNC_VERSION,
+    @Required val format: String = SYNC_FORMAT, @Required val version: Int = SYNC_VERSION,
 ) {
     fun validate(expected: String) {
         validateEnvelope(format, version, device, expected)
@@ -37,7 +41,7 @@ internal data class SyncHead(
 @Serializable
 internal data class SyncSegment(
     val device: String, val number: Long, val through: Long, val changes: List<SyncRow>,
-    val format: String = SYNC_FORMAT, val version: Int = SYNC_VERSION,
+    @Required val format: String = SYNC_FORMAT, @Required val version: Int = SYNC_VERSION,
 ) {
     fun validate(expected: String) {
         validateEnvelope(format, version, device, expected)
@@ -49,7 +53,7 @@ internal data class SyncSegment(
 @Serializable
 internal data class SyncSnapshot(
     val device: String, val number: Long, val through: Long, val rows: List<SyncRow>,
-    val format: String = SYNC_FORMAT, val version: Int = SYNC_VERSION,
+    @Required val format: String = SYNC_FORMAT, @Required val version: Int = SYNC_VERSION,
 ) {
     fun validate(expected: String) {
         validateEnvelope(format, version, device, expected)

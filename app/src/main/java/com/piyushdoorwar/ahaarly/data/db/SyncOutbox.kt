@@ -43,8 +43,20 @@ internal interface SyncOutboxDao {
     @Query("SELECT last_change FROM sync_clock WHERE id = 1")
     suspend fun lastChangeTime(): Long
 
+    @Query("DELETE FROM sync_outbox WHERE changed_at <= :through")
+    suspend fun acknowledgeThrough(through: Long): Int
+
     @Query("SELECT * FROM sync_setting ORDER BY id")
     suspend fun settings(): List<SyncSetting>
+
+    @Query("SELECT * FROM sync_setting WHERE id = :id")
+    suspend fun setting(id: String): SyncSetting?
+
+    @Query("SELECT * FROM my_food WHERE id = :id")
+    suspend fun food(id: String): StoredFood?
+
+    @Query("SELECT * FROM usage_log WHERE uid = :uid")
+    suspend fun usage(uid: String): UsageRow?
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSetting(setting: SyncSetting): Long
