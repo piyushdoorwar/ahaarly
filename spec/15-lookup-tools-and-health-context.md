@@ -100,7 +100,7 @@ Dashboard access to step totals is covered separately in
 
 - HX-05 The **Profile** page (PR-05) holds **About me**, all optional: birth year, sex (for energy
   estimates), goal (lose, maintain, or gain weight), daily calorie and protein targets,
-  and diet notes (such as vegetarian or no peanuts). It is stored on the device and
+  and food preferences plus **Anything else** (the existing diet notes field, MP-01..04). Structured preferences stay local except Claude context and authorized backup; GA-06 basic profile sync is unchanged. It is stored on the device and
   sent as a short block in the cached system prompt, so it costs almost nothing per
   turn.
 

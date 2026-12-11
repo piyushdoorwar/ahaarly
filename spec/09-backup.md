@@ -34,7 +34,7 @@ Status: Built
   `images`. Export streams the JSON to the file so a large backup does not need to fit in
   memory; import reads it the same way.
 - BK-08 The backup includes the Profile name, photo, and About me (PR-07). The profile
-  photo is stored under `images` as `profile/photo.jpg`. Version 2 also includes local drink
+  photo is stored under `images` as `profile/photo.jpg`. About me includes MP-01..04 structured food preferences; old backups default them to empty and preserve legacy notes. Version 2 also includes local drink
   entries, target history, and the saved bottle capacity (DH-15). A version 1 backup restores
   without drink entries or a saved bottle, using DH-09 for existing Profile targets.
   Version 3 retains chat edit snapshots and proposal resolutions (SK-54 to SK-58). Older

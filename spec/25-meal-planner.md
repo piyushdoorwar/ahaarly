@@ -1,6 +1,6 @@
 # 25 Meal planner
 
-Status: Draft. Agreed in discussion on 2026-12-08; not scheduled. Open points are in
+Status: Approved 2026-12-11 for MP-01..04 (food preferences foundation). MP-10 onward remain Draft until their implementation slice is approved. Open planning questions are in
 [open-questions.md](open-questions.md) (MP-Q1 to MP-Q4).
 
 Ahaarly already knows what I ate, my targets and my goal. The meal planner uses that to
@@ -25,6 +25,8 @@ Out, for now: plans for a whole week, recipes and cooking steps, grocery lists, 
 meal reminders and notifications, and allergen warnings when logging (MP-Q3).
 
 ## Food preferences in Profile
+
+Approved foundation: optional structured preferences use stable IDs, are included in local and Drive backup through AboutMe, and remain local except the cached Claude context and user-authorized backup. Existing GA-06 basic profile sync (including the legacy notes field, now labelled Anything else) stays compatible; do not send the new structured fields to the account API. Preserve pre-upgrade notes without truncation until edited; new edits are limited to 300 characters. Keep unknown IDs on read/edit/backup. Country uses ISO 3166 alpha-2 codes and a searchable localized list; do not infer it from locale. Planning validators and chat actions are separate later slices.
 
 - MP-01 The About me section of **Profile** (HX-05) gains a **Food preferences** group.
   Every field is optional and set by tapping chips; nothing has to be typed.

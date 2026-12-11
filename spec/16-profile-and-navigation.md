@@ -42,7 +42,7 @@ and [14 Chat interaction](14-chat-interaction.md).
   round avatar) with the text actions **Change photo** and, when a photo is set,
   **Remove photo**; then
   **Name**, a single-line optional field; **Email address**, a read-only and copyable
-  field with the currently signed-in Google address; then the About me fields (HX-05).
+  field with the currently signed-in Google address; then the About me fields (HX-05), including the Food preferences group (MP-01..04).
   Derive the email from the authenticated session.
 - PR-06 **Change photo** uses the system photo picker, so no storage permission is
   needed. The app crops the picked image to a centred square, scales it to at most
