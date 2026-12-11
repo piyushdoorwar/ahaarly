@@ -477,57 +477,6 @@ fun DayScreen(
                                 detail = failureDetails[message.id],
                                 stoppedText = messageActions.firstNotNullOfOrNull { it.stoppedText() })
                         }
-                        val proposalSummary = proposal.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.summary() }
-                        if (proposal.isNotEmpty() || proposedDrinks.isNotEmpty()) {
-                            MessageWithActions(message.created_at, proposalSummary, showTime = false, onReport = reportAction) {
-                                ProposalCard(
-                                    rows = proposal, enabled = !action.busy && resolution(message) == null &&
-                                        (proposal.none { it.edit_snapshot != null } || targets != null && linked != null),
-                                    onEdit = { editing = it.id },
-                                    onReview = { reviewing = message.id },
-                                    readWithoutAi = message.isQuickReply(),
-                                    onDiscard = { vm.discard(message.id) },
-                                    drinks = proposedDrinks, onEditDrink = { editingDrink = it },
-                                    resolution = resolution(message),
-                                    onSaveFood = { openFoodFromEntry(it.id, null) },
-                                    copiedLocally = message.isCopiedReply(),
-                                    packagedLine = { row, enabled ->
-                                        val marker = messageActions.firstOrNull { it.id == packagedSaveId(row.id) }
-                                        val capture = marker?.packagedSave()
-                                        if (marker != null && capture != null) {
-                                            val matched = if (capture.complete) capture.match(savedFoods) else null
-                                            val status = when {
-                                                marker.state == "skipped" -> "Will not save to My Foods"
-                                                !autoSavePackaged -> "Automatic My Foods saving is off; save from the receipt if needed"
-                                                !capture.complete -> "To save it, add: " + capture.missing.joinToString(", ") { it.replace("per_100.", "").replace('_', ' ') }
-                                                matched?.kind == PackagedMatchKind.AMBIGUOUS -> "Several saved foods match; review before saving"
-                                                matched?.existing != null -> "Already in My Foods"
-                                                else -> "Will be saved to My Foods"
-                                            }
-                                            Text(status, Modifier.padding(horizontal = 14.dp), color = colors.muted,
-                                                style = MaterialTheme.typography.bodySmall)
-                                            if (marker.state == "ready") {
-                                                if (!capture.complete) TextButton(enabled = enabled, onClick = {
-                                                    packagedDetails = row.id to capture.food
-                                                }) { Text("Add details") }
-                                                if (autoSavePackaged) TextButton(enabled = enabled, onClick = { vm.skipPackagedSave(row.id) }) { Text("Don't save") }
-                                            }
-                                            true
-                                        } else false
-                                    },
-                                    barcodeNudge = { row, enabled ->
-                                        val food = row.asMyFood()
-                                        val dismissed = barcodeDismissals
-                                        if (dismissed != null && row.my_food_id == null && row.source != "my_food" &&
-                                            row.edit_snapshot == null && BarcodeNudges.eligible(food, true, dismissed, savedFoods.map { it.food })) {
-                                            BarcodeNudgeLine("Scan barcode", enabled && reviewing == null && editing == null && editingDrink == null,
-                                                onScan = { barcodeNudgeEntry = row },
-                                                onDismiss = { BarcodeNudges.key(food)?.let(vm::dismissBarcodeNudge) })
-                                        }
-                                    },
-                                )
-                            }
-                        }
                         val summary = (saved + edits).takeIf { message.text == null && it.isNotEmpty() }
                             ?.joinToString("\n") { it.summary() } ?: savedCardSummary
                         val renderedReceipts: @Composable () -> Unit = {
@@ -560,8 +509,70 @@ fun DayScreen(
                                 }
                             }
                         }
-                        if (summary == null && savedDrinks.isEmpty() && (receipts.isEmpty() || reportAction == null)) renderedReceipts()
-                        else MessageWithActions(message.created_at, summary, showTime = false, onReport = reportAction) { renderedReceipts() }
+                        val receiptContent: @Composable () -> Unit = {
+                            if (summary == null && savedDrinks.isEmpty() && (receipts.isEmpty() || reportAction == null)) renderedReceipts()
+                            else MessageWithActions(message.created_at, summary, showTime = false, onReport = reportAction) { renderedReceipts() }
+                        }
+                        val presentation = ReceiptPresentation(proposal, proposedDrinks,
+                            saved.isNotEmpty() || edits.isNotEmpty() || savedDrinks.isNotEmpty(), receipts.isNotEmpty())
+                        if (presentation.hasContent) {
+                            ReceiptTransition(presentation) { presentation, active ->
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    val proposalSummary = presentation.foods.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.summary() }
+                                    if (presentation.hasProposal) {
+                                        MessageWithActions(message.created_at, proposalSummary.takeIf { active }, showTime = false, onReport = reportAction.takeIf { active }) {
+                                            ProposalCard(
+                                                rows = presentation.foods, enabled = active && !action.busy && resolution(message) == null &&
+                                                    (presentation.foods.none { it.edit_snapshot != null } || targets != null && linked != null),
+                                                onEdit = { editing = it.id },
+                                                onReview = { reviewing = message.id },
+                                                readWithoutAi = message.isQuickReply(),
+                                                onDiscard = { vm.discard(message.id) },
+                                                drinks = presentation.drinks, onEditDrink = { editingDrink = it },
+                                                resolution = resolution(message),
+                                                onSaveFood = { openFoodFromEntry(it.id, null) },
+                                                copiedLocally = message.isCopiedReply(),
+                                                packagedLine = { row, enabled ->
+                                                    val marker = messageActions.firstOrNull { it.id == packagedSaveId(row.id) }
+                                                    val capture = marker?.packagedSave()
+                                                    if (marker != null && capture != null) {
+                                                        val matched = if (capture.complete) capture.match(savedFoods) else null
+                                                        val status = when {
+                                                            marker.state == "skipped" -> "Will not save to My Foods"
+                                                            !autoSavePackaged -> "Automatic My Foods saving is off; save from the receipt if needed"
+                                                            !capture.complete -> "To save it, add: " + capture.missing.joinToString(", ") { it.replace("per_100.", "").replace('_', ' ') }
+                                                            matched?.kind == PackagedMatchKind.AMBIGUOUS -> "Several saved foods match; review before saving"
+                                                            matched?.existing != null -> "Already in My Foods"
+                                                            else -> "Will be saved to My Foods"
+                                                        }
+                                                        Text(status, Modifier.padding(horizontal = 14.dp), color = colors.muted,
+                                                            style = MaterialTheme.typography.bodySmall)
+                                                        if (marker.state == "ready") {
+                                                            if (!capture.complete) TextButton(enabled = enabled, onClick = {
+                                                                packagedDetails = row.id to capture.food
+                                                            }) { Text("Add details") }
+                                                            if (autoSavePackaged) TextButton(enabled = enabled, onClick = { vm.skipPackagedSave(row.id) }) { Text("Don't save") }
+                                                        }
+                                                        true
+                                                    } else false
+                                                },
+                                                barcodeNudge = { row, enabled ->
+                                                    val food = row.asMyFood()
+                                                    val dismissed = barcodeDismissals
+                                                    if (dismissed != null && row.my_food_id == null && row.source != "my_food" &&
+                                                        row.edit_snapshot == null && BarcodeNudges.eligible(food, true, dismissed, savedFoods.map { it.food })) {
+                                                        BarcodeNudgeLine("Scan barcode", enabled && reviewing == null && editing == null && editingDrink == null,
+                                                            onScan = { barcodeNudgeEntry = row },
+                                                            onDismiss = { BarcodeNudges.key(food)?.let(vm::dismissBarcodeNudge) })
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                    if (active && presentation.hasReceipt) receiptContent()
+                                }
+                            }
+                        }
                         val currentRows = (saved + edits.mapNotNull { row ->
                             row.editOriginal()?.id?.let(receiptFoods::get)?.takeIf(FoodEntry::isLogged)
                         }).distinctBy(FoodEntry::id)

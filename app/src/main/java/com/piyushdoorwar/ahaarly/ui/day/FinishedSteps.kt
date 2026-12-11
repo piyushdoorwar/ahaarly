@@ -1,5 +1,12 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import android.animation.ValueAnimator
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,9 +69,20 @@ internal fun FinishedSteps(actions: List<ChatActionRow>) {
             Text(text, Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.labelMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (expanded) steps.forEach { step ->
-            ActivityStatusLine(step.label(1), if (step.failed) ActivityStatus.FAILED else ActivityStatus.DONE,
-                modifier = Modifier.padding(start = 10.dp))
+        val duration = receiptMotionDuration(ValueAnimator.areAnimatorsEnabled())
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(animationSpec = tween(duration), expandFrom = Alignment.Top) +
+                fadeIn(animationSpec = tween(duration)),
+            exit = shrinkVertically(animationSpec = tween(duration), shrinkTowards = Alignment.Top) +
+                fadeOut(animationSpec = tween(duration)),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                steps.forEach { step ->
+                    ActivityStatusLine(step.label(1), if (step.failed) ActivityStatus.FAILED else ActivityStatus.DONE,
+                        modifier = Modifier.padding(start = 10.dp))
+                }
+            }
         }
     }
 }
