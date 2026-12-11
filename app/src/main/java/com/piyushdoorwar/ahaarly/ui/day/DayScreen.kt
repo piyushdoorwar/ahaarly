@@ -739,7 +739,7 @@ fun DayScreen(
             (reviewOriginals.isEmpty() || targets != null && linked != null),
         drinks = reviewDrinks, hydrationSync = hydrationSync, onEditDrink = { editingDrink = it },
         editOriginals = reviewOriginals, revisedDrinks = changedDrinks, targetChanged = reviewResolved,
-        saving = action.busy && action.status == "Saving on this device…", saveError = action.error,
+        saving = action.savingLocally, saveError = action.error,
         readWithoutAi = thread.firstOrNull { it.id == reviewing }?.isQuickReply() == true,
         equivalentActions = if (equivalentOffers.any { it.first.message_id == reviewing }) ({ equivalentButtons(reviewing) }) else null,
     )

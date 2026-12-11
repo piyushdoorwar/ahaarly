@@ -77,6 +77,7 @@ class EntrySyncRepository(
 
     suspend fun approveEdit(
         original: FoodEntry, edited: FoodEntry, reviewedDrink: DrinkEntry?, zone: ZoneId, canRead: (LocalDate) -> Boolean,
+        onLocalSaved: () -> Unit = {},
     ) = mutex.withLock {
         val confirmed = original.confirmedEdit(edited, System.currentTimeMillis())
         drinks.editWithFood(original, edited, reviewedDrink) {
@@ -84,6 +85,7 @@ class EntrySyncRepository(
             check(NutritionRules.violations(edited.foodItem()).isEmpty())
             dao.updateEntries(listOf(confirmed))
         }
+        onLocalSaved()
         sync(listOf(confirmed), zone, canRead)
     }
 

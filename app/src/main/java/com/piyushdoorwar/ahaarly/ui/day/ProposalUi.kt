@@ -326,7 +326,7 @@ fun ReviewSheet(
                         }
                         records.forEachIndexed { i, record ->
                             HorizontalDivider(color = colors.border)
-                            Row(Modifier.clickable(onClickLabel = "Edit ${record.name}") { onEdit(rows[i]) }
+                            Row(Modifier.clickable(enabled = !saving, onClickLabel = "Edit ${record.name}") { onEdit(rows[i]) }
                                 .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.width(152.dp).padding(end = 8.dp)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -366,7 +366,7 @@ fun ReviewSheet(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(painterResource(AppIcons.drink), null, Modifier.size(18.dp), tint = colors.muted)
                             if (onEditDrink == null || row in revisedDrinks) Text(summary, Modifier.padding(vertical = 6.dp))
-                            else TextButton(onClick = { onEditDrink(row) }) { Text(summary) }
+                            else TextButton(enabled = !saving, onClick = { onEditDrink(row) }) { Text(summary) }
                         }
                         if (!validDrinkMl(row.volumeMl)) Text("Drink volume is outside the supported range", color = colors.danger)
                     }

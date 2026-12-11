@@ -270,9 +270,11 @@ fun FoodLogScreen(
         val revised = linked?.withFoodEdit(requireNotNull(original), edited)?.takeUnless { it == linked }
         ReviewSheet(listOf(edited), onDismiss = { review = null }, onEdit = { editing = it },
             onApprove = {
-                review = null
-                if (original == null) vm.approveManual(edited) else vm.approveLogEdit(original, edited, linked)
-            }, enabled = !action.busy, previous = original, drinks = listOfNotNull(revised), hydrationSync = hydrationSync)
+                // LK-19: keep reviewed values until the local transaction commits; sync follows.
+                if (original == null) vm.approveManual(edited, onLocalSaved = { review = null })
+                else vm.approveLogEdit(original, edited, linked) { review = null }
+            }, enabled = !action.busy, previous = original, drinks = listOfNotNull(revised), hydrationSync = hydrationSync,
+            saving = action.savingLocally, saveError = action.error)
     }
     deleting?.let { entry ->
         val linked = linkedDrinks.firstOrNull { it.foodEntryId == entry.id && it.status != DRINK_DELETING }

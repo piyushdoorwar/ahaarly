@@ -103,6 +103,7 @@ data class ChatAction(
     val pendingSend: PendingSend? = null,
 ) {
     val canStopReply: Boolean get() = busy && sending && turnId != null && stoppedPartial == null
+    internal val savingLocally: Boolean get() = busy && status == "Saving on this device…"
     internal fun stoppingReply(): ChatAction = copy(stoppedPartial = replyText, status = "Stopping reply…")
 }
 
@@ -632,7 +633,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     internal fun approveManual(row: FoodEntry, saveFood: MyFood? = null,
-        catalogDraft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission? = null) = runAction(status = "Saving on this device…") {
+        catalogDraft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission? = null,
+        onLocalSaved: () -> Unit = {}) = runAction(status = "Saving on this device…") {
         var newlySaved = false
         var libraryFailed = false
         container.sync.approveNew(row, ZoneId.systemDefault(), ::canRead) {
@@ -648,6 +650,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 catch (_: Exception) { libraryFailed = true }
             }
             _action.value = _action.value.copy(status = "Syncing…")
+            onLocalSaved()
         }
         visibleDay?.let(::refreshOtherNutrition)
         // Diagnostics do not gate or redefine a local save.
@@ -673,8 +676,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun approveLogEdit(original: FoodEntry, edited: FoodEntry, linked: DrinkEntry?) = runAction(status = "Updating Health Connect…") {
-        container.sync.approveEdit(original, edited, linked, ZoneId.systemDefault(), ::canRead)
+    fun approveLogEdit(original: FoodEntry, edited: FoodEntry, linked: DrinkEntry?, onLocalSaved: () -> Unit = {}) =
+        runAction(status = "Saving on this device…") {
+        container.sync.approveEdit(original, edited, linked, ZoneId.systemDefault(), ::canRead) {
+            _action.value = _action.value.copy(status = "Syncing…")
+            onLocalSaved()
+        }
         visibleDay?.let(::refreshOtherNutrition)
     }
 
