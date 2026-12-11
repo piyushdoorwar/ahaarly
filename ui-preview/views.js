@@ -463,7 +463,7 @@ const Ahaarly = (() => {
     ["Google sign-in", "The app stores your verified Google sign-in details. This installation’s food log is tied to the first verified account."],
     ["Barcode lookups", "Ahaarly checks the catalog when it needs to identify a barcode."],
     ["Catalog contributions", "You can share confirmed product details for review. The submission excludes your photo and food log."],
-    ["Google Drive backup", "If connected, Drive stores your Ahaarly backups. Backup files exclude API keys, sign-in tokens and Health Connect records."],
+    ["Google Drive backup", "If connected, changes to chats, logs, My Foods, profile and photos are copied to hidden Drive storage within minutes, including on mobile data. Photos follow your retention setting; restore points may keep older copies until they expire. No app-level encryption; API keys, sign-in tokens and Health Connect records are excluded."],
     ["Sent to Anthropic", "The Android app uses your own key to send text, photos and relevant context to Claude for estimates."],
     ["Dictation", "Android turns speech into text. Ahaarly saves the text you send as a message."],
     ["Update check", "The Android app checks for a newer version. You can turn off automatic checks."],
@@ -671,12 +671,17 @@ const Ahaarly = (() => {
       case "backup": return screen("Backup", [
         section("Google Drive", s.drive ? [
           link(demo.email, "Connected", open("driveAccount"), "", "check"),
-          t(s.driveFiles.length ? "Last backup " + s.driveFiles[0].label.replace("Ahaarly backup · ", "") : "No backups yet", "bodyMedium", "muted"),
           s.driveError ? t(s.driveError, "bodyMedium", "warning")
-            : ui.mode === "backup-overdue" && !ui.backupChecked && t("No backup since " + dateLabel(addDate(today, -4)), "bodyMedium", "warning"),
+            : ui.busy?.operation === "drive" ? t("Backing up…", "bodyMedium", "muted")
+            : ui.mode === "backup-overdue" && !ui.backupChecked ? t("12 changes waiting to back up", "bodyMedium", "muted")
+            : ui.backupChecked ? t("Backed up just now", "bodyMedium", "muted")
+            : s.driveFiles.length ? t("Backed up 2 hours ago", "bodyMedium", "muted")
+            : t("First backup waiting for Wi-Fi or unmetered data", "bodyMedium", "muted"),
+          ui.mode === "backup-overdue" && !ui.backupChecked && !s.driveError && t("No backup since " + dateLabel(addDate(today, -4)), "bodyMedium", "warning"),
+          t("Changes back up automatically, including on mobile data after the first backup.", "bodyMedium", "muted"),
           button(ui.busy?.operation === "drive" ? "Backing up…" : "Back up now", ui.busy ? null : ["backupDrive"], "primary", true),
           button("More options", open("driveMore"), "text")
-        ] : [t("Keep up to five backups in hidden storage in your Google account. Restore them here.", "bodyMedium", "muted"),
+        ] : [t("Back up changes to hidden storage in your Google account within minutes. After the first backup, mobile data may be used. Keep up to five restore points. Ahaarly adds no encryption.", "bodyMedium", "muted"),
           button("Connect Google Drive", open("driveAuth"), "primary", true)]),
         section("Backup file", t("Save or restore a copy of your data as a file on this phone.", "bodyMedium", "muted"),
           link("Export or import", "", open("backupFile")))

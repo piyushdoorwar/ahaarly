@@ -134,6 +134,17 @@ Re-read each Play Console form when filling it in; the questions change.
   | App interactions | Yes | No | Analytics | Yes | OB-06 |
   | Device or other IDs (random install ID) | Yes | No | Analytics | Yes | OB-05 |
 
+  DS-23: optional Google Drive backup copies chats, entries (nutrition and hydration),
+  My Foods, profile and backed-up settings, usage records and retained photos into
+  the user's hidden Drive storage within minutes of changes, including on mobile data
+  after the initial automatic unmetered snapshot. Manual Back up now may use mobile
+  data. Photos follow in-app retention; kept restore points can retain older copies
+  until they expire. No app-level encryption. API keys, authentication tokens and
+  Health Connect records/device-specific sync state are excluded. Disconnecting stops
+  transfers, and Delete backups from Drive removes the Drive copies. Review these
+  optional app-functionality transfers and the applicable service-provider/user-directed
+  transfer exceptions when completing the actual Data safety form.
+
   Open points to settle while filling in the form:
   - Anthropic processes chat text, photos and health lookups. With credits it acts as
     Ahaarly's service provider; with the user's own key the user chose it. Confirm

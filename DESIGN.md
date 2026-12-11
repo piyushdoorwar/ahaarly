@@ -159,6 +159,13 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   Health Connect groups nutrition permissions, Dashboard reads, drink sync, and Claude access.
   Backup, Usage, Privacy Policy, photo retention, and release information stay on the main screen.
   The secure key field has an outline.
+- **Backup (DS-10, DS-19, DS-23)**: show the connected account, then one live state line:
+  backing up, pending record count, initial backup waiting for Wi-Fi/unmetered data, or
+  relative time since the last committed change. Errors replace the normal state and
+  show a recovery action; a 72-hour pending-change warning uses warning text.
+  Back up now remains the primary action, with More options for restore points and
+  deletion. Explain automatic mobile-data uploads and photo retention before connection.
+  Restore groups Latest, Restore points and Older full backups. Keep manual files separate.
 
 ## Motion
 
