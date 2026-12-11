@@ -1,6 +1,6 @@
 # 25 Meal planner
 
-Status: Approved 2026-12-11 for MP-01..04 (food preferences foundation). MP-10 onward remain Draft until their implementation slice is approved. Open planning questions are in
+Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10 onward remain Draft until their implementation slice is approved. Open planning questions are in
 [open-questions.md](open-questions.md) (MP-Q1 to MP-Q4).
 
 Ahaarly already knows what I ate, my targets and my goal. The meal planner uses that to

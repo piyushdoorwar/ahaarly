@@ -20,6 +20,13 @@ class SyncSettingsTrackerTest {
         assertNotEquals(before["preferences"], after["preferences"])
     }
 
+    @Test fun MP_03_food_preferences_are_in_the_incremental_profile_projection() {
+        val preferences = com.piyushdoorwar.ahaarly.core.model.FoodPreferences(allergies = setOf("peanuts"), country = "IN")
+        val after = backedUpSettings(initial.copy(aboutMe = initial.aboutMe.copy(foodPreferences = preferences)))
+        val profile = Json.decodeFromString<SyncProfile>(after.single { it.id == "profile" }.data)
+        assertEquals(preferences, profile.profile.about_me.foodPreferences)
+    }
+
     @Test fun DS_04_device_only_settings_do_not_change_the_projection() {
         assertEquals(backedUpSettings(initial), backedUpSettings(initial.copy(
             hydrationSync = true, diagnosticsEnabled = false, accountCheckedAt = 100L,

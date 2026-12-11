@@ -125,9 +125,10 @@ class AuthCoreTest {
         assertEquals(9000, hydrated.targets.steps)
         assertTrue(hydrated.nutritionPromptSeen)
 
+        val dietary = com.piyushdoorwar.ahaarly.core.model.FoodPreferences(allergies = setOf("peanuts"), country = "IN")
         val editedLocally = HydratedLocalProfile(
             profileName = "Asha",
-            aboutMe = AboutMe(calorieTarget = 1850, notes = "Low sugar"),
+            aboutMe = AboutMe(calorieTarget = 1850, notes = "Low sugar", foodPreferences = dietary),
             targets = DailyTargets(calories = 1850, fluids = 3000),
             nutritionPromptSeen = false,
         )
@@ -136,6 +137,7 @@ class AuthCoreTest {
         assertEquals("Asha", preserved.profileName)
         assertEquals(1850, preserved.aboutMe.calorieTarget)
         assertEquals("Low sugar", preserved.aboutMe.notes)
+        assertEquals(dietary, preserved.aboutMe.foodPreferences)
         assertEquals(3000, preserved.targets.fluids)
         assertEquals(9000, preserved.targets.steps)
         assertTrue(preserved.nutritionPromptSeen)
@@ -147,6 +149,7 @@ class AuthCoreTest {
             stepsTarget = preserved.targets.steps,
             seenNotices = setOf(AuthConfig.NOTICE_NUTRITION_PROMPT),
         )
+        assertFalse(kotlinx.serialization.json.Json.encodeToString(outbound).contains("peanuts"))
         assertEquals("Asha", outbound.displayName)
         assertEquals(1850, outbound.profile?.calorieTarget)
         assertEquals(3000, outbound.profile?.fluidsTarget)

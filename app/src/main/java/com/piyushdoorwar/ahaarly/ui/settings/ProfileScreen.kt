@@ -25,6 +25,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
+import com.piyushdoorwar.ahaarly.core.model.FoodPreferences
+import kotlinx.serialization.json.Json
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -78,6 +81,9 @@ fun ProfileScreen(
     var fluids by rememberSaveable { mutableStateOf(dashboardTargets.fluids?.toString().orEmpty()) }
     var steps by rememberSaveable { mutableStateOf(dashboardTargets.steps?.toString().orEmpty()) }
     var notes by rememberSaveable { mutableStateOf(saved.notes) }
+    var foodPreferences by rememberSaveable(stateSaver = Saver<FoodPreferences, String>(
+        save = { Json.encodeToString(it) }, restore = { Json.decodeFromString<FoodPreferences>(it) },
+    )) { mutableStateOf(saved.foodPreferences) }
     val thisYear = Year.now().value
     val year = birthYear.trim().toIntOrNull()
     val yearInvalid = birthYear.isNotBlank() && (year == null || year !in 1900..thisYear)
@@ -139,8 +145,12 @@ fun ProfileScreen(
             }
         }
         item {
-            OutlinedTextField(notes, { notes = it.take(500) }, Modifier.fillMaxWidth(), label = { Text("Diet notes") },
-                placeholder = { Text("Vegetarian, no peanuts, usually skip breakfast…") }, minLines = 3,
+            FoodPreferencesFields(foodPreferences, enabled = !action.busy, onChange = { foodPreferences = it })
+        }
+        item {
+            OutlinedTextField(notes, { notes = it.take(300) }, Modifier.fillMaxWidth(), label = { Text("Anything else") },
+                placeholder = { Text("Usual meal times, preferred portion sizes…") }, minLines = 3, enabled = !action.busy,
+                supportingText = { Text(if (notes.length > 300) "Existing notes retained; edits have a 300-character limit." else "${notes.length}/300") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         }
         item {
@@ -155,12 +165,12 @@ fun ProfileScreen(
             PrimaryButton(
                 onClick = {
                     vm.saveProfile(name,
-                        AboutMe(year, sex, goal, calories.trim().toIntOrNull(), protein.trim().toIntOrNull(), notes.trim()),
+                        AboutMe(year, sex, goal, calories.trim().toIntOrNull(), protein.trim().toIntOrNull(), notes.trim(), foodPreferences),
                         fluids.trim().toIntOrNull(), steps.trim().toIntOrNull(), onSaved)
                 },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !action.busy && !yearInvalid && !caloriesInvalid && !proteinInvalid && !fluidsInvalid && !stepsInvalid,
-            ) { Text("Save") }
+            ) { Text(if (action.busy) "Saving…" else "Save") }
         }
     }
     if (choosePhoto) PhotoSelectionSheet(

@@ -202,6 +202,7 @@ object AuthPolicy {
             calorieTarget = local.aboutMe.calorieTarget ?: rp?.calorieTarget,
             proteinTarget = local.aboutMe.proteinTarget ?: rp?.proteinTarget,
             notes = local.aboutMe.notes.ifBlank { rp?.notes?.trim().orEmpty() },
+            foodPreferences = local.aboutMe.foodPreferences,
         )
         val mergedTargets = DailyTargets(
             calories = local.targets.calories ?: mergedAbout.calorieTarget,

@@ -11,6 +11,7 @@ data class AboutMe(
     val calorieTarget: Int? = null,
     val proteinTarget: Int? = null,
     val notes: String = "",
+    val foodPreferences: FoodPreferences = FoodPreferences(),
 ) {
     /** The short block sent in the cached system prompt; empty when nothing is set. */
     fun promptText(): String = listOfNotNull(
@@ -20,6 +21,7 @@ data class AboutMe(
         calorieTarget?.let { "Daily calorie target: $it kcal" },
         proteinTarget?.let { "Daily protein target: $it g" },
         notes.trim().takeIf(String::isNotEmpty)?.let { "Notes: $it" },
+        foodPreferences.promptText().takeIf(String::isNotEmpty),
     ).joinToString("\n")
 
     companion object {
