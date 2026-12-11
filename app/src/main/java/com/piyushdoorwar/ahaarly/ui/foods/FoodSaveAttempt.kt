@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
 
 /** LK-19: a failed local write leaves the submitted review intact and retryable. */
 internal data class FoodSaveAttempt(
@@ -14,3 +15,6 @@ internal data class FoodSaveAttempt(
 
     fun returnedToReview(): FoodSaveAttempt = copy(saving = false, error = null)
 }
+
+/** SC-07: returning from web consent must preserve edits and the original lookup identity. */
+internal fun reviewedWebMatch(match: BarcodeMatch, food: MyFood): BarcodeMatch = match.copy(food = food)

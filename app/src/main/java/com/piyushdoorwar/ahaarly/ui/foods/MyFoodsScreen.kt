@@ -246,7 +246,7 @@ fun MyFoodsScreen(
         recheck = recheck,
     )
     var webReview by remember { mutableStateOf<Pair<BarcodeMatch, MyFood>?>(null) }
-    var savingWeb by remember { mutableStateOf(false) }
+    var webAttempt by remember(webReview) { mutableStateOf(FoodSaveAttempt()) }
     match?.let { result ->
         if (webReview == null) MyFoodEditor(result.food, busy = editorBusy, saveError = editorAttempt.error,
             onDismiss = { match = null }, onSave = { food ->
@@ -259,11 +259,17 @@ fun MyFoodsScreen(
     }
     webReview?.let { (result, food) ->
         com.piyushdoorwar.ahaarly.ui.barcode.WebContributionReview(food,
-            onBack = { if (!savingWeb) webReview = null }, busy = savingWeb, onSave = { draft ->
-                if (!savingWeb) {
-                    savingWeb = true
-                    vm.store(food, result.savedId, { savingWeb = false; webReview = null; match = null },
-                        { savingWeb = false; webReview = null; error = "Couldn't save the food." }, catalogDraft = draft)
+            onBack = {
+                if (!webAttempt.saving && !storing) {
+                    // The editor was removed while consent was visible; restore its reviewed values.
+                    match = reviewedWebMatch(result, food)
+                    webReview = null
+                }
+            }, busy = webAttempt.saving || storing, saveError = webAttempt.error, onSave = { draft ->
+                if (!webAttempt.saving && !storing) {
+                    webAttempt = webAttempt.begin(food)
+                    vm.store(food, result.savedId, { webReview = null; match = null },
+                        { webAttempt = webAttempt.failed() }, catalogDraft = draft)
                 }
             })
     }
@@ -332,15 +338,21 @@ fun FoodEditorChatScreen(
     var sharing by remember(session.id) { mutableStateOf<Pair<MyFood, CatalogDraftReview>?>(null) }
     var reviewedFood by remember(session.id) { mutableStateOf<MyFood?>(null) }
     var submittingSeed by remember(session.id) { mutableStateOf(false) }
+    var savingConsent by remember(session.id) { mutableStateOf(false) }
     var reporting by remember(session.id) { mutableStateOf<ReportTarget?>(null) }
     var expandedReport by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     var attachDraftBarcode by remember(session.id) { mutableStateOf<MyFood?>(null) }
     val barcodeDismissals by vm.barcodeNudgeDismissals.collectAsStateWithLifecycle(initialValue = null)
 
     fun saveFood(food: MyFood, draft: CatalogDraftSubmission? = null, turnOffSharing: Boolean = false) {
-        sharing = null
+        if (savingConsent) return
+        if (sharing != null) {
+            savingConsent = true
+            saveAttempt = saveAttempt.begin(food)
+        }
         vm.store(food, session.foodId, { vm.end(); onBack() }, {
-            // Keep the same review and its input; the session and photos are still intact.
+            // The consent dialog (if present) and the reviewed input remain retryable.
+            savingConsent = false
             saveAttempt = saveAttempt.failed()
         }, sourceAction = session.loggedSeed?.actionId, catalogDraft = draft, turnOffSharing = turnOffSharing)
     }
@@ -365,7 +377,7 @@ fun FoodEditorChatScreen(
     val follow = !list.canScrollForward
 
     fun close() {
-        if (saving || submittingSeed) return
+        if (saving || submittingSeed || savingConsent) return
         if (session.turns.isEmpty() && session.draft.text.isBlank() && session.draft.photos.isEmpty() &&
             session.catalogBarcode == null) {
             vm.end()
@@ -528,8 +540,9 @@ fun FoodEditorChatScreen(
         captureDetails = session.captureMode, busy = saving, saveError = saveAttempt.error,
         showSaveErrorOnOpen = true)
     sharing?.let { (food, result) ->
+        val consentBusy = submittingSeed || savingConsent || storing || session.action.busy
         fun returnToReview() {
-            if (submittingSeed) return
+            if (submittingSeed || savingConsent || storing || session.action.busy) return
             sharing = null
             saveAttempt = saveAttempt.returnedToReview()
         }
@@ -553,10 +566,13 @@ fun FoodEditorChatScreen(
                         }
                         is CatalogDraftReview.Blocked -> Text(result.message)
                     }
+                    if (savingConsent) Text("Saving…")
+                    if (!consentBusy) saveAttempt.error?.let { Text(it, color = colors.danger) }
                 }
             },
             confirmButton = {
-                if (result is CatalogDraftReview.Ready) TextButton(enabled = !submittingSeed, onClick = {
+                if (result is CatalogDraftReview.Ready) TextButton(enabled = !consentBusy, onClick = {
+                    if (submittingSeed || savingConsent || storing || session.action.busy) return@TextButton
                     if (session.seeding) {
                         submittingSeed = true
                         vm.submitSeed(result.draft, onComplete = { alreadyListed ->
@@ -567,23 +583,24 @@ fun FoodEditorChatScreen(
                 }) {
                     Text(when {
                         submittingSeed -> "Submitting…"
+                        savingConsent -> "Saving…"
                         session.seeding -> "Submit draft"
                         else -> "OK"
                     })
-                } else if (result is CatalogDraftReview.Blocked && result.retake) TextButton(onClick = {
+                } else if (result is CatalogDraftReview.Blocked && result.retake) TextButton(enabled = !consentBusy, onClick = {
                     returnToReview()
                     review = false
                     reviewedFood = null
                     saveAttempt = FoodSaveAttempt()
                     vm.retakeLabelPhoto()
                 }) { Text("Retake photo") }
-                else TextButton(onClick = ::returnToReview) { Text("Edit details") }
+                else TextButton(enabled = !consentBusy, onClick = ::returnToReview) { Text("Edit details") }
             },
             dismissButton = {
-                if (session.seeding) TextButton(onClick = ::returnToReview, enabled = !submittingSeed) { Text("Back to review") }
+                if (session.seeding) TextButton(onClick = ::returnToReview, enabled = !consentBusy) { Text("Back to review") }
                 else if (result is CatalogDraftReview.Ready && result.firstShare)
-                    TextButton(onClick = { saveFood(food, turnOffSharing = true) }) { Text("Turn off") }
-                else TextButton(onClick = { saveFood(food) }) { Text("Save to My Foods only") }
+                    TextButton(enabled = !consentBusy, onClick = { saveFood(food, turnOffSharing = true) }) { Text("Turn off") }
+                else TextButton(enabled = !consentBusy, onClick = { saveFood(food) }) { Text("Save to My Foods only") }
             },
         )
     }

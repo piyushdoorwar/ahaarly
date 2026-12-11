@@ -466,6 +466,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     internal fun submitSeed(draft: CatalogDraftSubmission, onComplete: (Boolean) -> Unit, onFailure: () -> Unit) {
         val snapshot = _session.value
+        if (snapshot.action.busy) { onFailure(); return }
         if (!snapshot.seeding || snapshot.foodId != null || draft.barcode != snapshot.catalogBarcode ||
             draft.source != "label_photo" || draft.labelReader !in setOf("claude_text", "claude_image") ||
             CaptureQuestions.hasManualNutrition(snapshot.userFacts)) {
@@ -492,7 +493,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     if (!CatalogCapturePolicy.confirmedMiss(error.statusCode, error.errorCode)) throw error
                 }
                 container.authClient.submitCatalogDraft(Json.encodeToString(draft), token, seeding = true)
-                if (!settings.catalogSharingNoticeSeen) container.settings.markCatalogSharingNoticeSeen()
+                // The server accepted the draft. A preference failure must not invite resubmission.
+                if (!settings.catalogSharingNoticeSeen) viewModelScope.launch {
+                    try { container.settings.markCatalogSharingNoticeSeen() }
+                    catch (error: CancellationException) { throw error }
+                    catch (_: Exception) { }
+                }
                 onComplete(false)
             } catch (error: CancellationException) {
                 throw error
