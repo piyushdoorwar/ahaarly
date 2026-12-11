@@ -1,0 +1,152 @@
+{
+  "name": "propose_meal_plan",
+  "description": "Propose a complete, unlogged meal plan for today or tomorrow. Follow the user's restrictions and use the digest. Last call of the turn; never automatically log the plan.",
+  "strict": false,
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "food_date",
+      "scope",
+      "meals",
+      "note"
+    ],
+    "properties": {
+      "food_date": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "YYYY-MM-DD, or null for the current food day"
+      },
+      "scope": {
+        "type": "string",
+        "enum": [
+          "full_day",
+          "rest_of_day"
+        ]
+      },
+      "meals": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 6,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "slot",
+            "title",
+            "items"
+          ],
+          "properties": {
+            "slot": {
+              "type": "string",
+              "enum": [
+                "breakfast",
+                "lunch",
+                "snack",
+                "dinner"
+              ]
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "portion",
+                  "calories_kcal",
+                  "protein_g",
+                  "carbohydrate_g",
+                  "fat_g",
+                  "fiber_g",
+                  "animal_products",
+                  "allergens"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "portion": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "calories_kcal": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "protein_g": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "carbohydrate_g": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "fat_g": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "fiber_g": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "animal_products": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "meat",
+                        "poultry",
+                        "fish",
+                        "shellfish",
+                        "egg",
+                        "dairy",
+                        "honey"
+                      ]
+                    }
+                  },
+                  "allergens": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "peanuts",
+                        "tree_nuts",
+                        "milk",
+                        "egg",
+                        "fish",
+                        "shellfish",
+                        "molluscs",
+                        "gluten",
+                        "soy",
+                        "sesame",
+                        "mustard",
+                        "celery",
+                        "lupin",
+                        "sulphites",
+                        "other"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "note": {
+        "type": "string",
+        "maxLength": 300
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "get_week_digest",
+  "description": "Read the last seven completed food days and today so far, including known targets, reported nutrients and recent dish names. Only for planning.",
+  "strict": false,
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [],
+    "properties": {}
+  }
+}
