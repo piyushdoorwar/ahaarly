@@ -178,8 +178,12 @@ section, validator, and tests.
   its own weight or volume. Do not request the weight of an already measured 100 g
   reference.
 - SK-59a Independent label branch (MF-15a): a complete, structurally valid
-  label_photo draft with a known weight/volume reference, a supplied image and a
-  reply citing the label can bypass log scaling only when no conversion exists.
+  label_photo draft with a known weight/volume reference, a supplied image or
+  app-generated OCR evidence from a recognized label, and a reply citing the label
+  can bypass log scaling only when no conversion exists. A prior unsaved estimate
+  in this session can be replaced without retaining its stale portion equivalent
+  or optional estimated nutrients; existing saved foods and prior label-derived
+  drafts keep the normal update protection.
   In this case unknown optional nutrients from the log need not be present, and
   the draft goes straight to review, without requiring a repeated identical call.
   The review must not reapply the impossible scaling check. Preserve strict

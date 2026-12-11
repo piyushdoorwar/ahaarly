@@ -179,8 +179,13 @@ as **Add food**.
   the independent label basis and that the old portion cannot be compared; the review
   shows this limitation instead of a fabricated comparison. A valid label draft is
   reviewable immediately. Require explicit label-photo provenance, an available image
-  supplied to the model and a reply identifying the label as the source; an ordinary
-  estimate or meal photo alone is not an override. Without such evidence, retain
+  supplied to the model or the app-generated OCR text of a recognized label (LR-06),
+  and a reply identifying the label as the source; an ordinary estimate or meal
+  photo alone is not an override. Keep OCR-first routing and its existing photo
+  privacy rules. A previously displayed, unsaved estimate may be replaced by this
+  independently sourced draft; do not carry its stale equivalent or optional
+  estimates into the label draft. Do not relax preservation rules for existing
+  saved foods or already label-derived values. Without such evidence, retain
   strict log-scaling validation and ask for the specific missing conversion of the
   original eaten portion, or propose the original household portion with a known
   equivalent. Normal validation and confirmation still apply. Do not change the
