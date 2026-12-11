@@ -20,6 +20,8 @@ jobs:
         run: python3 scripts/public_guard.py --history
       - name: Changed-area rule tests
         run: python3 .github/scripts/test_changed_areas.py
+      - name: Release secret list tests (RL-21)
+        run: python3 scripts/test_release_secrets.py
       # RL-03a: skip jobs a change cannot affect; unknown paths and new branches run everything.
       - name: Detect changed areas
         id: areas

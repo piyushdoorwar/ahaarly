@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# RL-21: run every pre-tag check on the developer machine and stop at the first failure.
+# Push the release tag only after this prints "Preflight passed".
+#
+# Usage: scripts/release_preflight.sh [NAME_OF_ENV_VAR_HOLDING_YOUR_ANTHROPIC_KEY]
+#        (default ANTHROPIC_API_KEY; needed for the CL-05f live check in step 5)
+# Needs: git, gh (logged in), python3, the JDK and Android SDK (see CLAUDE.md).
+# Prints what it checked, never a secret value.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+key_var="${1:-ANTHROPIC_API_KEY}"
+if [[ -z "${JAVA_HOME:-}" && -d "$HOME/.local/share/jdk/jdk-21.0.13.1+2" ]]; then
+  export JAVA_HOME="$HOME/.local/share/jdk/jdk-21.0.13.1+2"
+fi
+[[ -n "${JAVA_HOME:-}" ]] && export PATH="$JAVA_HOME/bin:$PATH"
+
+step() { printf '\n== %s\n' "$*"; }
+fail() { printf '\nPreflight failed: %s\n' "$*" >&2; exit 1; }
+
+# Check the key first so a long run never ends on a missing variable.
+[[ -n "${!key_var:-}" ]] || fail "environment variable $key_var is empty (needed for the CL-05f live check)."
+
+step "1/5 Working tree clean and equal to origin/main"
+git fetch --quiet origin || fail "couldn't fetch origin; check the network and retry."
+[[ -z "$(git status --porcelain)" ]] || fail "the working tree has changes; commit or stash them (RL-25)."
+[[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] \
+  || fail "HEAD is not origin/main; push or pull first so the tag lands on what CI tests."
+echo "HEAD $(git rev-parse --short HEAD) is origin/main."
+
+step "2/5 Release secrets exist (names only)"
+python3 scripts/release_secrets.py || fail "create the missing secrets (RL-07a)."
+
+step "3/5 Pricing reviewed today (UL-06)"
+checked=$(sed -n 's/.*const val CHECKED_ON = "\([0-9-]*\)".*/\1/p' \
+  app/src/main/java/com/piyushdoorwar/ahaarly/core/usage/UsagePricing.kt)
+today=$(date -u +%F)
+[[ "$checked" == "$today" ]] \
+  || fail "CHECKED_ON is $checked. Review Anthropic's pricing page, update the table, set CHECKED_ON to $today, commit and push."
+python3 scripts/check_pricing_review.py
+
+step "4/5 Tests, lint and guards"
+python3 scripts/public_guard.py --history
+python3 scripts/test_conversation_migration.py
+python3 scripts/test_release_secrets.py
+(cd .github/scripts && python3 -m unittest test_release_generator)
+./gradlew --no-daemon --console=plain testSiteDebugUnitTest testPlayDebugUnitTest lintSiteDebug lintPlayDebug
+
+step "5/5 CL-05f live Claude check on this commit"
+scripts/live_claude_check.sh "$key_var"
+
+printf '\nPreflight passed for %s. Tag it now, then watch the run until Verify passes (RL-22).\n' \
+  "$(git rev-parse --short HEAD)"
