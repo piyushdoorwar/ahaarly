@@ -24,6 +24,7 @@ import com.piyushdoorwar.ahaarly.core.barcode.ScanFirstCapture
 import com.piyushdoorwar.ahaarly.core.barcode.CaptureSource
 import com.piyushdoorwar.ahaarly.core.barcode.prefillFood
 import com.piyushdoorwar.ahaarly.core.barcode.LabelPhotoGate
+import com.piyushdoorwar.ahaarly.core.barcode.CaptureQuestions
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker
 import com.piyushdoorwar.ahaarly.data.catalog.labelPhotoBarcodes
@@ -124,7 +125,10 @@ data class FoodSession(
     val seeding: Boolean = false,
     val catalogMiss: Boolean = false,
     val labelReader: String? = null,
+    val userFacts: Set<String> = emptySet(),
 ) {
+    internal val captureMode: Boolean get() = loggedSeed == null &&
+        (catalogBarcode != null || labelReader != null || foodId == null && food.source == MyFoodSource.LABEL_PHOTO || turns.any { it.withheldPhotos })
     /** PK-12: restore the app-owned barcode even before the first draft is returned. */
     internal fun fixedBarcode() = ScanFirstCapture.from(catalogBarcode ?: food.barcode, catalogMiss,
         if (catalogBarcode != null) CaptureSource.SCAN else CaptureSource.MY_FOODS)
@@ -259,7 +263,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             loggedSeed = saved.loggedSeed, rejectedScaledDraft = saved.rejectedScaledDraft,
             catalogBarcode = saved.catalogBarcode, catalogLabelPhoto = saved.catalogLabelPhoto,
             catalogLabelReady = saved.catalogLabelReady, seeding = saved.seeding, catalogMiss = saved.catalogMiss,
-            labelReader = saved.labelReader,
+            labelReader = saved.labelReader, userFacts = saved.userFacts,
             draft = ChatDraft(saved.draftText, saved.draftPhotos.map(photos::draftPhoto).filter(File::isFile)),
             turns = saved.turns.map { turn ->
                 FoodTurn(turn.sentAt, turn.user, turn.text, Json.parseToJsonElement(turn.blocks) as JsonArray,
@@ -292,7 +296,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             loggedSeed = session.loggedSeed, rejectedScaledDraft = session.rejectedScaledDraft,
             catalogBarcode = session.catalogBarcode, catalogLabelPhoto = session.catalogLabelPhoto,
             catalogLabelReady = session.catalogLabelReady, seeding = session.seeding, catalogMiss = session.catalogMiss,
-            labelReader = session.labelReader,
+            labelReader = session.labelReader, userFacts = session.userFacts,
         )
         viewModelScope.launch(sessionWrites) {
             try {
@@ -361,6 +365,27 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             (name.isNotBlank() && " $name " in " ${folded(it.text.orEmpty())} ") }.takeLast(6)
     }
 
+    /** PK-14/15: answer a missing field locally; a typed fact is not a second AI request. */
+    internal fun answerCaptureGap(key: String, text: String, fromComposer: Boolean = false): Boolean {
+        val before = _session.value
+        if (!before.captureMode || before.action.busy || before.draft.photos.isNotEmpty() ||
+            before.turns.any { it.unanswered }) return false
+        if (!fromComposer && CaptureQuestions.gaps(before.food, includeBarcode = false).firstOrNull()?.key != key) return false
+        val food = CaptureQuestions.apply(before.food, key, text) ?: return false
+        val turn = FoodTurn(System.currentTimeMillis(), true, text.trim(), JsonArray(emptyList()), localOnly = true)
+        update { state -> state.copy(food = food, hasProposal = true, turns = state.turns + turn,
+            userFacts = state.userFacts + key,
+            catalogLabelReady = state.catalogLabelReady && !CaptureQuestions.hasManualNutrition(state.userFacts + key),
+            draft = if (fromComposer) ChatDraft() else state.draft, action = ChatAction()) }
+        return true
+    }
+
+    internal fun requestCapturePhoto(key: String) {
+        // Front-of-pack evidence must not discard an already captured nutrition table.
+        if (key in setOf("name", "brand", "pack_size")) update { it.copy(labelPhotoRequested = true) }
+        else retakeLabelPhoto()
+    }
+
     fun clearLabelPhotoRequest() = update { it.copy(labelPhotoRequested = false) }
 
     fun retakeLabelPhoto() = update {
@@ -371,6 +396,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val snapshot = _session.value
         viewModelScope.launch {
             // Local OCR is not yet eligible for catalog submission; LR-10 calibration is pending.
+            if (CaptureQuestions.hasManualNutrition(snapshot.userFacts)) {
+                onReady(if (snapshot.seeding) CatalogDraftReview.Blocked("Typed nutrition needs verified label values before seeding.", retake = false) else null)
+                return@launch
+            }
             if (snapshot.labelReader == "ocr_rules") {
                 onReady(if (snapshot.seeding) CatalogDraftReview.Blocked("OCR capture is not yet enabled for seeding.") else null)
                 return@launch
@@ -604,6 +633,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val retry = id?.let { before.turns.firstOrNull { turn -> turn.id == id && turn.unanswered } ?: return }
         val original = picked?.let { ChatDraft(text = it.joinToString(", ", transform = ChoiceOption::label)) } ?: before.draft
         if (retry == null && original.text.isBlank() && original.photos.isEmpty()) return
+        if (retry == null && picked == null && before.captureMode && original.photos.isEmpty() &&
+            before.food.size.isNullOrBlank()) {
+            val size = CaptureQuestions.typedPackSize(original.text)
+            val explicitlyPack = original.text.contains("pack", ignoreCase = true)
+            if (size != null && (explicitlyPack || CaptureQuestions.gaps(before.food, false).firstOrNull()?.key == "pack_size") &&
+                answerCaptureGap("pack_size", size, fromComposer = true)) return
+        }
         work(sending = true) {
             // PK-13 / LR-01: inspect staged photographs before any remote request, even without an API key.
             val newPhotos = retry?.photos ?: original.photos
@@ -620,7 +656,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 !before.seeding && capture != null && before.turns.none { it.unanswered }) {
                 val decoded = local.barcodes.singleOrNull()
                 if (local.barcodes.size <= 1) {
-                    val food = capture.prefillFood(before.food.copy(barcode = expected ?: decoded))
+                    val food = capture.prefillFood(before.food.copy(barcode = expected ?: decoded))?.let {
+                        runCatching { CaptureQuestions.protect(before.food, it, before.userFacts) }.getOrNull()
+                    }
                     if (food != null) {
                         val turn = FoodTurn(System.currentTimeMillis(), true, "", JsonArray(emptyList()),
                             original.photos, localOnly = true)
@@ -668,6 +706,16 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         "Prefer nutrition per 100 g or 100 ml. Ask for missing label values instead of estimating them. " +
                         "Use the most recently retaken back-of-pack photo for the nutrition values. " +
                         "If the back has no clear product name, ask for the name or a photo of the front."
+                } else "",
+                if (before.captureMode || withhold) {
+                    val missing = CaptureQuestions.gaps(before.food, includeBarcode = false)
+                    "App capture facts: user-fixed fields: ${before.userFacts.sorted().joinToString(", ")}. " +
+                        "Read missing facts from the supplied evidence, not known fields. " +
+                        "Remaining gaps in priority order: ${missing.joinToString(", ") { it.key }}. " +
+                        "If evidence is insufficient and the reference portion is known, return a packaged partial draft " +
+                        "with the facts read so far, empty name if unknown and null for unread nutrients or identity. " +
+                        "Never invent a reference portion. The app asks the first still-missing field. " +
+                        "Do not ask for a field already present. If complete, return the draft without another question."
                 } else "",
                 original.text.trim(),
                 if (withhold) "App has withheld the original label photo. Read OCR text first; call request_label_photo only if needed." else "",
@@ -756,7 +804,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
                 val parsed = runCatching {
                     require(photoCall == null) { "request_label_photo: no unused withheld photo remains; ask the user for the missing detail" }
-                    ChatPayload.editorReply(calls)?.let { candidate ->
+                    ChatPayload.editorReply(calls, allowIncompleteCapture = before.captureMode || withhold)?.let { candidate ->
                         val validated = if (before.foodId != null || before.hasProposal)
                             validateSavedUpdate(before.food, candidate, turn.text, text).requireValid()
                         else candidate
@@ -774,7 +822,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                                 }) { "draft_my_food.values: preserve known nutrition and its reference portion" }
                             }
                         }
-                        validated
+                        CaptureQuestions.protect(before.food, validated, before.userFacts)
                     }?.also { draft ->
                     val seed = before.loggedSeed ?: return@also
                     val errors = seed.problems(draft)
@@ -818,6 +866,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 update { state ->
                     val reviewed = proposed?.let { candidate ->
                         val source = when {
+                            CaptureQuestions.hasManualNutrition(state.userFacts) -> MyFoodSource.MANUAL
                             withhold -> candidate.source
                             state.catalogLabelPhoto != null -> MyFoodSource.LABEL_PHOTO
                             candidate.sameProductValues(state.food) -> state.food.source
@@ -831,7 +880,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     state.copy(
                         food = reviewed ?: state.food,
                         hasProposal = state.hasProposal || proposed != null,
-                        catalogLabelReady = if (withhold && proposed != null)
+                        catalogLabelReady = if (CaptureQuestions.hasManualNutrition(state.userFacts)) false
+                            else if (withhold && proposed != null)
                             reviewed?.source == MyFoodSource.LABEL_PHOTO && state.catalogLabelPhoto != null
                             else state.catalogLabelReady || proposed != null && state.catalogLabelPhoto != null,
                         labelReader = when {
@@ -909,7 +959,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             after.hasProposal != before.hasProposal || after.id != before.id ||
             after.rejectedScaledDraft != before.rejectedScaledDraft || after.catalogLabelPhoto != before.catalogLabelPhoto ||
             after.catalogLabelReady != before.catalogLabelReady || after.catalogBarcode != before.catalogBarcode ||
-            after.catalogMiss != before.catalogMiss || after.labelReader != before.labelReader) persist(after)
+            after.catalogMiss != before.catalogMiss || after.labelReader != before.labelReader || after.userFacts != before.userFacts) persist(after)
     }
 }
 

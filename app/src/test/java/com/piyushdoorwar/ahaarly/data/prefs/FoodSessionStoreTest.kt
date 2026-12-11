@@ -117,4 +117,15 @@ class FoodSessionStoreTest {
             assertTrue(requireNotNull(store.load()).turns.single().photoFallbackUsed)
         } finally { dir.deleteRecursively() }
     }
+
+    @Test fun `PK-15 user fixed fields survive process recreation`() {
+        val dir = Files.createTempDirectory("fixed-capture-facts").toFile()
+        try {
+            val session = SavedFoodSession("capture", food = MyFood(size = "500 ml", barcode = "04006381333931"),
+                catalogBarcode = "04006381333931", userFacts = setOf("pack_size"))
+            val store = FoodSessionStore(dir)
+            store.save(session)
+            assertEquals(session, store.load())
+        } finally { dir.deleteRecursively() }
+    }
 }

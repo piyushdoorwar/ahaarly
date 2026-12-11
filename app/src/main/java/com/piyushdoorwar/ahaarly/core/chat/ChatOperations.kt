@@ -40,14 +40,14 @@ object ChatPayload {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** SK-41: a My Foods turn can ask one choice or supply one draft. */
-    internal fun editorReply(calls: List<JsonObject>): MyFood? {
+    internal fun editorReply(calls: List<JsonObject>, allowIncompleteCapture: Boolean = false): MyFood? {
         if (calls.isEmpty()) return null
         validateTerminalCalls(calls, setOf(RequestPlan.MY_FOOD_TOOL, ChoiceQuestion.TOOL)).requireValid()
         val call = calls.single()
         val name = (call["name"] as? JsonPrimitive)?.contentOrNull
         val input = requireNotNull(call["input"] as? JsonObject) { "$name: provide tool input" }
         return when (name) {
-            RequestPlan.MY_FOOD_TOOL -> editorDraft(input.toString())
+            RequestPlan.MY_FOOD_TOOL -> editorDraft(input.toString(), allowIncompleteCapture)
             ChoiceQuestion.TOOL -> {
                 ChoiceQuestion.parse(input.toString())
                 null
@@ -57,12 +57,13 @@ object ChatPayload {
     }
 
     /** SK-15..SK-17: the draft as an editable food; throws with reasons Claude can act on. */
-    fun editorDraft(input: String): MyFood {
+    fun editorDraft(input: String, allowIncompleteCapture: Boolean = false): MyFood {
         val raw = json.decodeFromString<EditorDraft>(input)
-        val errors = draftErrors(raw)
+        // PK-13/14: a partial packaged capture can populate the gap checklist but is never saveable as-is.
+        val errors = draftErrors(raw, allowIncompleteCapture && raw.packaged == true)
         if (errors.isNotEmpty()) throw SkillRejected(errors)
         val core = raw.core().mapNotNull { (key, value) -> value?.let { key to it } }
-        return MyFood(raw.name?.trim(), raw.brand?.trim()?.ifBlank { null }, raw.size?.trim()?.ifBlank { null }, raw.aliases,
+        return MyFood(raw.name?.trim()?.ifBlank { null }, raw.brand?.trim()?.ifBlank { null }, raw.size?.trim()?.ifBlank { null }, raw.aliases,
             raw.portion, raw.unit?.trim(), raw.equivalent_amount, raw.equivalent_unit,
             raw.values.associate { it.nutrient to it.amount } + core,
             source = when (raw.capture_source) {
@@ -73,15 +74,15 @@ object ChatPayload {
     }
 
     /** SK-16: every missing essential, named by field. Zero is valid; null is not. */
-    private fun draftErrors(raw: EditorDraft): List<SkillIssue> = buildList {
+    private fun draftErrors(raw: EditorDraft, incompleteCapture: Boolean): List<SkillIssue> = buildList {
         val at = "draft_my_food"
         fun issue(code: String, field: String, reason: String) =
             add(SkillIssue(code, if (field.isEmpty()) at else "$at.$field", reason))
-        if (raw.name.isNullOrBlank()) issue("missing_name", "name", "missing")
+        if (!incompleteCapture && raw.name.isNullOrBlank()) issue("missing_name", "name", "missing")
         if (raw.portion == null || !raw.portion.isFinite() || raw.portion <= 0)
             issue("invalid_portion", "portion", "must be above 0")
         if (raw.unit.isNullOrBlank()) issue("missing_unit", "unit", "missing")
-        raw.core().filter { (_, value) -> value == null }.forEach { (key, _) ->
+        raw.core().filter { (_, value) -> value == null && !incompleteCapture }.forEach { (key, _) ->
             issue("missing_nutrient", key, "missing; read it from the label or ask the user")
         }
         val values = raw.values.map { it.nutrient to it.amount } + raw.core().mapNotNull { (key, value) -> value?.let { key to it } }
@@ -93,7 +94,7 @@ object ChatPayload {
         }
         if (raw.values.map { it.nutrient }.distinct().size != raw.values.size)
             issue("duplicate_nutrient", "values", "each nutrient once")
-        if (raw.packaged == true) {
+        if (raw.packaged == true && !incompleteCapture) {
             if (raw.brand.isNullOrBlank()) issue("missing_brand", "brand", "required for a packaged product; read it from the pack or ask")
             if (raw.size.isNullOrBlank()) issue("missing_size", "size", "required for a packaged product; read it from the pack or ask")
         }

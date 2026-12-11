@@ -58,6 +58,9 @@ import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeLookup
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeNudgeLine
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeAssociationSheet
 import com.piyushdoorwar.ahaarly.core.barcode.BarcodeNudges
+import com.piyushdoorwar.ahaarly.core.barcode.CaptureQuestions
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
 import com.piyushdoorwar.ahaarly.ui.barcode.catalogNote
@@ -300,8 +303,9 @@ fun FoodEditorChatScreen(
     val saved = foods.firstOrNull { it.id == session.foodId }?.food
     val colors = LocalAhaarlyColors.current
     var review by remember(session.id) { mutableStateOf(false) }
-    LaunchedEffect(session.id, session.turns.lastOrNull()?.id) {
-        if (session.turns.lastOrNull()?.localOnly == true && session.hasProposal) review = true
+    val captureComplete = session.captureMode && session.hasProposal && CaptureQuestions.complete(session.food)
+    LaunchedEffect(session.id, captureComplete) {
+        if (captureComplete && !session.action.busy) review = true
     }
     var discard by remember(session.id) { mutableStateOf(false) }
     var saving by remember(session.id) { mutableStateOf(false) }
@@ -331,7 +335,7 @@ fun FoodEditorChatScreen(
             .mapNotNull { turn -> reportDraftSummary(turn.blocks)?.let { turn.id to it } }.toMap()
     }
     val activeDraftTurn = turns.lastOrNull { it.id in proposalReports }
-    val showLabelGuidance = session.catalogBarcode != null && session.catalogLabelPhoto == null
+    val showLabelGuidance = session.captureMode && !session.hasProposal
     val count = turns.size + listOf(session.hasProposal, hasStatus, showLabelGuidance).count { it }
     if (needsApiKey && session.action.needsKey) AlertDialog(
         onDismissRequest = vm::dismissAiRequired, title = { Text("Add your API key to log with AI") },
@@ -410,10 +414,11 @@ fun FoodEditorChatScreen(
                 }
             }
             if (showLabelGuidance) item {
-                Text(if (session.catalogMiss) "Barcode captured. Not in Ahaarly yet." else "Barcode captured.",
+                if (session.catalogBarcode != null) Text(if (session.catalogMiss) "Barcode captured. Not in Ahaarly yet." else "Barcode captured.",
                     color = colors.muted)
-                Text("Photograph the nutrition table on the back of the same pack.", color = colors.muted)
-                TextButton(enabled = !session.action.busy && !saving, onClick = vm::retakeLabelPhoto) { Text("Photograph the label") }
+                CaptureGapCard(session, enabled = !session.action.busy && !saving, onAnswer = { key, value ->
+                    vm.answerCaptureGap(key, value)
+                }, onPhoto = vm::requestCapturePhoto)
             }
             if (session.hasProposal) item {
                 val turn = activeDraftTurn
@@ -434,8 +439,10 @@ fun FoodEditorChatScreen(
                                 onScan = { attachDraftBarcode = session.food },
                                 onDismiss = { BarcodeNudges.key(session.food)?.let(vm::dismissBarcodeNudge) })
                         }
+                        if (session.captureMode) CaptureGapCard(session, enabled = !session.action.busy && !saving && !review,
+                            onAnswer = { key, value -> vm.answerCaptureGap(key, value) }, onPhoto = vm::requestCapturePhoto)
                         val issues = session.food.issues()
-                        if (issues.isNotEmpty()) Text("Check: ${issues.joinToString(", ")}", color = colors.warning)
+                        if (issues.isNotEmpty() && !session.captureMode) Text("Check: ${issues.joinToString(", ")}", color = colors.warning)
                         PrimaryButton({ review = true }, Modifier.fillMaxWidth(), enabled = !session.action.busy && !saving) {
                             Text("Review draft")
                         }
@@ -480,8 +487,8 @@ fun FoodEditorChatScreen(
                 if (draft == null) saveFood(food) else sharing = food to draft
             }
         }
-    }, saved = saved, loggedSeed = session.loggedSeed, reviewingCapture = session.labelReader != "ocr_rules",
-        captureDetails = session.labelReader == "ocr_rules")
+    }, saved = saved, loggedSeed = session.loggedSeed, reviewingCapture = !session.captureMode,
+        captureDetails = session.captureMode)
     sharing?.let { (food, result) ->
         fun returnToReview() {
             if (submittingSeed) return
@@ -555,5 +562,50 @@ internal fun SectionHeader(title: String, onBack: () -> Unit, subtitle: String? 
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = LocalAhaarlyColors.current.muted)
         }
         actions()
+    }
+}
+
+
+/** PK-14: one question, with a checklist derived from the current capture. */
+@Composable
+private fun CaptureGapCard(session: FoodSession, enabled: Boolean,
+    onAnswer: (String, String) -> Boolean, onPhoto: (String) -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    val gaps = CaptureQuestions.gaps(session.food)
+    val missing = gaps.map { it.key }.toSet()
+    val nutritionMissing = missing.any { it == "basis" || it.startsWith("per_100.") }
+    val checks = listOf("Nutrition table" to !nutritionMissing, "Product name" to ("name" !in missing),
+        "Brand" to ("brand" !in missing), "Pack size" to ("pack_size" !in missing),
+        "Barcode (optional)" to ("barcode" !in missing))
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        checks.forEach { (label, done) ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(if (done) AppIcons.statusDone else AppIcons.statusWaiting),
+                    contentDescription = if (done) "Complete" else "Missing", modifier = Modifier.size(18.dp), tint = colors.muted)
+                Text(label, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        val gap = gaps.firstOrNull { it.key != "barcode" }
+        if (gap != null && session.draft.photos.isEmpty() && session.turns.none { it.unanswered }) {
+            var answer by remember(session.id, gap.key) { mutableStateOf("") }
+            var invalid by remember(session.id, gap.key) { mutableStateOf(false) }
+            Text(gap.question, style = MaterialTheme.typography.bodyMedium)
+            if (gap.key == "basis") {
+                if (CaptureQuestions.canChooseBasis(session.food)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(enabled = enabled, onClick = { onAnswer(gap.key, "g") }) { Text("Per 100 g") }
+                    TextButton(enabled = enabled, onClick = { onAnswer(gap.key, "ml") }) { Text("Per 100 ml") }
+                }
+            } else {
+                OutlinedTextField(answer, { answer = it; invalid = false }, Modifier.fillMaxWidth(),
+                    label = { Text(gap.label) }, singleLine = true, enabled = enabled, isError = invalid)
+                TextButton(enabled = enabled && answer.isNotBlank(), onClick = {
+                    if (onAnswer(gap.key, answer)) { answer = ""; invalid = false } else invalid = true
+                }) { Text("Add detail") }
+                if (invalid) Text("Check the value and try again.", color = colors.warning)
+            }
+            gap.photo?.let { label -> TextButton(enabled = enabled, onClick = { onPhoto(gap.key) }) { Text(label) } }
+        } else if (gap != null && session.draft.photos.isNotEmpty()) {
+            Text("Send the attached photo to fill the missing details.", color = colors.muted)
+        }
     }
 }
