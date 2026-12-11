@@ -50,6 +50,15 @@ class TurnOutcomesTest {
         assertTrue(packagedReceiptRows(listOf(chaach.copy(my_food_id = "saved")), listOf(marker)).isEmpty())
     }
 
+    @Test fun `PK-09 PK-10 matches and incomplete products retain distinct outcomes`() {
+        assertEquals("Update saved food", packagedReceiptTitle("different", true))
+        assertEquals("Saved food match needs review", packagedReceiptTitle("ambiguous", false))
+        assertEquals("Save to My Foods?", packagedReceiptTitle("ready", false))
+        assertNull(packagedReceiptTitle("ready", true))
+        assertNull(packagedReceiptTitle("undone", false))
+        assertNull(packagedReceiptTitle("unknown", false))
+    }
+
     @Test fun `PK-18 catalog status never presents consent or failed attempts as shared`() {
         assertNull(catalogReceiptStatus("consent"))
         assertNull(catalogReceiptStatus("not_shared"))

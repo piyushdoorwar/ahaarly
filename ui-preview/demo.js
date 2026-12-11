@@ -67,16 +67,22 @@ const PreviewDemo = (() => {
   const sum = (rows, key) => rows.reduce((total, row) => total + Number(row[key] || 0), 0);
   const entry = (id, food) => ({ ...food, id, synced: true });
   const seed = () => ({
-    signed: false, date: today, dayChat: 1, nextId: 40, chats: [
+    signed: false, date: today, dayChat: 1, nextId: 41, chats: [
       { id: 1, title: "Today's chat", date: today, messages: [] },
       { id: 2, title: "Lunch and water", date: addDate(today, -1), messages: [{ role: "user", text: "Dal tadka and two rotis for lunch." }, { role: "assistant", saved: { foods: [12, 15], drinks: [] } }] },
       { id: 3, title: "Breakfast ideas", date: addDate(today, -2), messages: [{ role: "user", text: "Suggest a quick breakfast." }, { role: "assistant", text: "Try oats with curd and sliced banana." }] },
       { id: 34, title: "Lunch portions and protein", created: addDate(today, -2), messages: [{ role: "user", text: "How much protein is in a bowl of dal?" }, { role: "assistant", text: "A bowl of the sample dal has 11 g protein." }] },
       { id: 35, title: "Dinner at home", date: addDate(today, -3), messages: [{ role: "user", text: "I had roti and dal tadka for dinner." }] },
-      { id: 36, title: "Using saved foods when planning meals for the week", created: addDate(today, -3), messages: [{ role: "user", text: "What could I plan around the foods I’ve saved?" }] }
+      { id: 36, title: "Using saved foods when planning meals for the week", created: addDate(today, -3), messages: [{ role: "user", text: "What could I plan around the foods I’ve saved?" }] },
+      { id: 39, title: "Packaged food receipt", created: today, messages: [
+        { role: "user", text: "Log 100 g of these rolled oats." },
+        { role: "assistant", text: "Logged the portion.", saved: { foods: [40], drinks: [] },
+          packagedOutcomes: [{ state: "created", name: "Rolled oats · Harvest Mill · 500 g", share: "queued" }] }
+      ] }
     ],
     foodLog: [
       entry(10, { ...roti, name: "Oats and banana", meal: "Breakfast", time: "08:15", amount: 1, unit: "bowl", kcal: 365, p: 12, c: 58, f: 10, fiber: 9 }),
+      entry(40, { ...product, date: today, meal: "Snack", time: "10:30" }),
       entry(11, dal), entry(12, { ...roti, date: addDate(today, -1) }),
       entry(15, { ...dal, date: addDate(today, -1) }),
       entry(16, { ...curd, date: addDate(today, -2), meal: "Breakfast", time: "08:00" }),

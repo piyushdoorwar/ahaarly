@@ -33,6 +33,9 @@ and saved foods are ready to browse. From chat, choose **Set up API key** and
 - Select **Claude follow-up fails**, send a chat message, then open **Settings > Usage**. The completed request appears in the call count. Switch to **Working** to retry the message from its inline error.
 - Select **Claude key rejected** to see **Open Settings** beside **Retry** and **Discard**. Select **Update required** to review the prompt in sign-in, Profile, and online barcode lookup.
 - Log and review a bowl of dal to see a repeat meal offered for **Save to My Foods**.
+- Open the sample **Packaged food receipt** chat to inspect the shared food-log,
+  My Foods and catalog-status card (OC-01, PK-08/18). The packaged outcome is a
+  static layout fixture; live View/Undo and save transitions are tested in Android.
 - Open **Food log > Add food > Log manually** to enter a food and review it before saving.
 - Open **Lunch and water** from the chat menu, then tap **Food log** in the header.
   Open a lunch entry's menu and choose **Open in chat** to jump to its proposal.

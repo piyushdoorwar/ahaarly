@@ -11,7 +11,6 @@ import com.piyushdoorwar.ahaarly.ui.components.InteractiveCard
 import com.piyushdoorwar.ahaarly.data.db.TURN_STEPS
 import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SAVE
 import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE
-import com.piyushdoorwar.ahaarly.data.db.packagedShareId
 import com.piyushdoorwar.ahaarly.data.db.packagedSave
 import com.piyushdoorwar.ahaarly.data.db.packagedSaveId
 import com.piyushdoorwar.ahaarly.core.barcode.match
@@ -117,7 +116,6 @@ import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeLookup
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeNudgeLine
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeAssociationSheet
 import com.piyushdoorwar.ahaarly.core.barcode.BarcodeNudges
-import com.piyushdoorwar.ahaarly.data.db.asMyFood
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
 import com.piyushdoorwar.ahaarly.ui.barcode.PackagedPortion
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
@@ -523,24 +521,24 @@ fun DayScreen(
                                             onSave = { packagedDetails = row.id to product.capture.food })
                                     }
                                 } else {
-                                val row = receipts[receiptIndex]
-                                key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry,
-                                     cardFood = receiptDetails[row]?.takeIf { row.type == "show_food" }
-                                         ?.targets?.singleOrNull()?.let { target ->
-                                             savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
-                                         },
-                                     ) { details ->
-                                        // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
-                                        when (details.screen) {
-                                            "dashboard", "drinks" -> openDashboard()
-                                            "food_log" -> details.date?.let(openFoodLogFor) ?: openFoodLog()
-                                            "my_foods" -> openFoods()
-                                            "barcode_scanner" -> barcodeOpen = true
-                                            "settings" -> openSettings()
-                                            "profile" -> openProfile()
+                                    val row = receipts[receiptIndex]
+                                    key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry,
+                                         cardFood = receiptDetails[row]?.takeIf { row.type == "show_food" }
+                                             ?.targets?.singleOrNull()?.let { target ->
+                                                 savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
+                                             },
+                                         ) { details ->
+                                            // SK-21, SK-22: open the screen; Back returns to this chat and its draft.
+                                            when (details.screen) {
+                                                "dashboard", "drinks" -> openDashboard()
+                                                "food_log" -> details.date?.let(openFoodLogFor) ?: openFoodLog()
+                                                "my_foods" -> openFoods()
+                                                "barcode_scanner" -> barcodeOpen = true
+                                                "settings" -> openSettings()
+                                                "profile" -> openProfile()
+                                            }
                                         }
                                     }
-                                }
                                 }
                             }
                         }
@@ -555,7 +553,7 @@ fun DayScreen(
                                         val ref = details?.targets?.singleOrNull()?.let { target ->
                                             savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
                                         }
-                                        SavedFoodInfoFollowUps(ref, followUpsEnabled, onLogPortion = { text ->
+                                        SavedFoodInfoFollowUps(ref.takeIf { details?.savedFood != null }, followUpsEnabled, onLogPortion = { text ->
                                             vm.type(text + if (draft.text.isBlank()) "" else "\n" + draft.text)
                                             composerFocus.requestFocus(); keyboard?.show()
                                         }, onEdit = { editingCardFood = it })
@@ -567,6 +565,7 @@ fun DayScreen(
                                             { changeFromCard(listOf(target.id), target.item ?: target.label) },
                                             { vm.logAgain(listOf(target.id)) })
                                     }
+                                    else -> Unit
                                 }
                             }
                             val standaloneDrinks = savedDrinks.filter { it.foodEntryId == null }
@@ -574,7 +573,10 @@ fun DayScreen(
                                 val ids = currentRows.map(FoodEntry::id)
                                 val single = currentRows.singleOrNull()?.takeIf { standaloneDrinks.isEmpty() }
                                 val saveable = single?.takeIf { it.source != "my_food" && it.my_food_id == null && it.asMyFood().issues().isEmpty() &&
-                                    messageActions.none { action -> action.id == packagedSaveId(it.id) } }
+                                    messageActions.none { action -> action.id == packagedSaveId(it.id) } &&
+                                    receipts.none { action -> action.type in setOf("save_food", "suggest_food") &&
+                                        action.state in setOf("ready", "offered", "confirmed") &&
+                                        receiptDetails[action]?.targets?.any { target -> target.id == it.id } == true } }
                                 ReceiptFollowUps(enabled = followUpsEnabled,
                                     onChange = if (ids.isEmpty()) null else ({ changeFromCard(ids, single?.name) }),
                                     onLogAgain = { vm.logAgain(ids, standaloneDrinks.map(DrinkEntry::id)) },
