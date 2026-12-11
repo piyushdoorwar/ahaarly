@@ -33,6 +33,12 @@ class DriveSyncPolicyTest {
         assertFalse(initialSyncNeedsUnmetered(true, true))
     }
 
+    @Test fun DS_15_18_new_history_schedules_full_backup_even_with_empty_outbox() {
+        val clean = open.copy(changes = PendingSyncChanges(0, null, null), deviceId = "old")
+        val reset = clean.copy(initialComplete = false, deviceId = "new")
+        assertEquals(SyncSchedulePlan(true, true), syncSchedulePlan(clean, reset))
+    }
+
     @Test fun DS_20_full_and_revoked_access_stop_automatic_work() {
         assertTrue(driveAutomaticBlocked(DriveFailure.FULL.message))
         assertTrue(driveAutomaticBlocked(DriveFailure.ACCESS.message))

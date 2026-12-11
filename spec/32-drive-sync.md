@@ -1,10 +1,10 @@
 # 32 Drive sync: incremental, continuous backup
 
 Status: Approved 2026-12-11 for phase 1 (DS-01 to DS-24). Phase 2 (DS-30 to DS-37,
-other devices and the `/app` website) is Draft. Phase 1 in progress: DS-01 to DS-04 local change tracking and DS-05/06/08/09
-incremental storage engine and DS-07/16/19–22 scheduling and migration policy implemented
-behind a rollout gate. DS-11–15/17/18 restore, daily compaction and cleanup implemented.
-Status UI and privacy updates remain; keep existing full backups active until DS-23.
+other devices and the `/app` website) is Draft. Phase 1 implementation (DS-01 to DS-23)
+is enabled on main. DS-24 physical-device acceptance remains a release prerequisite;
+do not mark the phase Built or promote a release until it passes. The Play Data safety
+answers are updated in the draft, not submitted to Play Console.
 Shared-photo cleanup is conservative when multiple device histories exist; cross-device
 garbage collection is deferred to phase 2.
 
@@ -58,8 +58,9 @@ local storage, offline included. Drive holds the user's data; PostgreSQL never d
   with the Drive connection (not backed up). A device writes only its own files, so two
   devices never edit the same Drive file:
   - `head-<device>.json`: this device's newest segment number, newest snapshot, device
-    label (for example "Pixel 8"), app version and the last write time. Small and rewritten
-    in place.
+    label (for example "Pixel 8"), app version, last write time and the five explicitly
+    published restore point numbers. Small and rewritten in place. A snapshot whose
+    publication was interrupted is not a restore point until the head names it.
   - `seg-<device>-<n>.json`: one batch of changes, numbered from 1 with no gaps. Each
     change is the whole row as it is after the change, or a delete marker (id, table,
     time). Never edited after upload.
@@ -144,7 +145,11 @@ local storage, offline included. Drive holds the user's data; PostgreSQL never d
 
 ### Acceptance (phase 1)
 
-- DS-24 Manual checks:
+- DS-24 Manual checks (pending on a real device with a disposable Google Drive test
+  account; run before release promotion, record results in the release notes):
+  Automated tests cover row reconstruction, delete replay, publication order, failed
+  upload retry, retention boundaries, backup status and scheduling decisions. They do
+  not replace the live OAuth, Drive transport, Android WorkManager or Health Connect checks.
   - Connect Drive on a library with photos. Check the first upload sends every photo once.
     Log one meal with a photo and check the next upload is that photo plus one small
     segment, not the whole library.

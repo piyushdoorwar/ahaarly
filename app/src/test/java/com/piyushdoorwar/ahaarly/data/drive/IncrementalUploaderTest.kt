@@ -116,6 +116,7 @@ class IncrementalUploaderTest {
         val compacted = uploader.compact { listOf(row(11)) }!!
         assertEquals(1L, compacted.segment)
         assertEquals(1L, compacted.snapshot)
+        assertEquals(listOf(1L, 0L), compacted.restorePoints)
         assertEquals(11L, compacted.through)
         assertEquals(SyncNames.snapshot(device,1),store.writes[store.writes.lastIndex-1])
         assertEquals(SyncNames.head(device),store.writes.last())

@@ -3,9 +3,9 @@ package com.piyushdoorwar.ahaarly.data.drive
 import java.time.Duration
 import java.time.Instant
 
-// Do not migrate a user's only recent backup to a format this build cannot restore.
-// Enable together with DS-14/15/18 and DS-23 (restore, delete and privacy).
-internal const val INCREMENTAL_BACKUP_ENABLED = false
+// Restore, delete and privacy disclosures are implemented. DS-24 physical-device
+// acceptance is a release prerequisite, not an excuse to publish an untested APK.
+internal const val INCREMENTAL_BACKUP_ENABLED = true
 internal const val SYNC_DEBOUNCE_SECONDS = 30L
 internal const val SYNC_MAX_RETRIES = 3
 
