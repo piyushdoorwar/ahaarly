@@ -63,6 +63,7 @@ import com.piyushdoorwar.ahaarly.data.db.matchesEditTarget
 import com.piyushdoorwar.ahaarly.data.db.recordUsage
 import com.piyushdoorwar.ahaarly.ui.day.ChatAction
 import com.piyushdoorwar.ahaarly.ui.day.ChatDraft
+import com.piyushdoorwar.ahaarly.ui.day.PendingSend
 import com.piyushdoorwar.ahaarly.ui.day.DraftActions
 import java.io.File
 import java.util.Base64
@@ -686,7 +687,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             if (size != null && (explicitlyPack || CaptureQuestions.gaps(before.food, false).firstOrNull()?.key == "pack_size") &&
                 answerCaptureGap("pack_size", size, fromComposer = true)) return
         }
-        work(sending = true) {
+        val pending = if (retry == null) PendingSend(RecordIds.new(), before.id, original, picked == null) else null
+        work(sending = true, pendingSend = pending,
+            status = if ((retry?.photos ?: original.photos).isNotEmpty()) "Reading your photos…" else null) {
             // PK-13 / LR-01: inspect staged photographs before any remote request, even without an API key.
             val newPhotos = retry?.photos ?: original.photos
             val evidence = newPhotos.map { photo -> container.photos.readLabel(photo) }
@@ -710,7 +713,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     }
                     if (food != null) {
                         val turn = FoodTurn(System.currentTimeMillis(), true, "", JsonArray(emptyList()),
-                            original.photos, localOnly = true)
+                            original.photos, id = requireNotNull(pending).id, localOnly = true)
                         update { state -> state.copy(food = food, hasProposal = true, draft = ChatDraft(),
                             turns = state.turns + turn, catalogBarcode = expected ?: decoded,
                             catalogLabelPhoto = original.photos.single().name, catalogLabelReady = false,
@@ -780,9 +783,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val requestBlocks = RequestPlan.withToolResults(withBarcode, prefix)
             val turn = retry?.copy(blocks = requestBlocks)
                 ?: FoodTurn(System.currentTimeMillis(), true, original.text.trim(), requestBlocks, original.photos,
-                    unanswered = true, withheldPhotos = withhold)
+                    id = requireNotNull(pending).id, unanswered = true, withheldPhotos = withhold)
             update { state ->
-                val action = state.action.copy(turnId = turn.id)
+                val action = state.action.copy(turnId = turn.id, pendingSend = null, status = null)
                 val code = fixed.barcode?.value
                 val labelPhoto = state.catalogLabelPhoto ?: turn.photos.singleOrNull()?.name
                     ?.takeIf { code != null }
@@ -993,11 +996,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }.toString())
     }
 
-    private fun work(sending: Boolean = false, block: suspend () -> Unit) {
+    private fun work(sending: Boolean = false, pendingSend: PendingSend? = null, status: String? = null, block: suspend () -> Unit) {
         if (_session.value.action.busy) return
         val id = _session.value.id
         val previousRejectedDraft = _session.value.rejectedScaledDraft
-        update { it.copy(action = ChatAction(busy = true, sending = sending)) }
+        update { it.copy(action = ChatAction(busy = true, sending = sending, status = status, pendingSend = pendingSend)) }
         job = viewModelScope.launch {
             try {
                 block()

@@ -100,6 +100,7 @@ data class ChatAction(
     val status: String? = null,
     val turnId: String? = null,
     val stoppedPartial: String? = null,
+    val pendingSend: PendingSend? = null,
 ) {
     val canStopReply: Boolean get() = busy && sending && turnId != null && stoppedPartial == null
     internal fun stoppingReply(): ChatAction = copy(stoppedPartial = replyText, status = "Stopping reply…")
@@ -454,7 +455,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val chat = _selected.value
         val draft = choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
         if (turnId == null && draft.text.isBlank() && draft.photos.isEmpty()) return
-        runAction(sending = true) {
+        val pending = if (turnId == null) PendingSend(RecordIds.new(), chat.id, draft, choice == null) else null
+        runAction(sending = true, pendingSend = pending) {
             if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply } != true) {
                 return@runAction
             }
@@ -463,14 +465,14 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val quick = if (turnId == null && choice == null && draft.photos.isEmpty())
                 container.chat.quickRead(draft.text.trim(), settings, chat.daily, now) else null
             if (quick?.complete == true) {
-                container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now)
+                container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now, requireNotNull(pending).id)
                 setDrafts(_drafts.value - chat.id)
                 return@runAction
             }
             val key = container.keys.useSaved()
             if (key == null) {
                 if (quick != null) {
-                    container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now)
+                    container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now, requireNotNull(pending).id)
                     setDrafts(_drafts.value - chat.id)
                     return@runAction
                 }
@@ -478,7 +480,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 else _action.value = ChatAction(error = "Add an Anthropic API key to chat.", needsKey = true)
                 return@runAction
             }
-            val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values)
+            val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values, requireNotNull(pending).id)
             _action.value = _action.value.copy(turnId = requestId)
             if (turnId == null) {
                 val inputMode = when {
@@ -779,9 +781,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             created_at = now.toInstant().toEpochMilli(), updated_at = now.toInstant().toEpochMilli())
     }
 
-    private fun runAction(sending: Boolean = false, status: String? = null, block: suspend () -> Unit) {
+    private fun runAction(sending: Boolean = false, status: String? = null, pendingSend: PendingSend? = null, block: suspend () -> Unit) {
         if (_action.value.busy) return
-        _action.value = ChatAction(busy = true, sending = sending, status = status)
+        _action.value = ChatAction(busy = true, sending = sending, status = status, pendingSend = pendingSend)
         actionJob = viewModelScope.launch {
             try {
                 block()

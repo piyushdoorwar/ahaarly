@@ -251,6 +251,7 @@ fun DayScreen(
         else -> day.format(dateLabel)
     }
     val draft = drafts[chat.id] ?: ChatDraft()
+    val pendingSend = action.pendingSend?.takeIf { it.visibleIn(chat.id, messages.map(ChatMessage::id)) }
     var reporting by remember(chat.id) { mutableStateOf<ReportTarget?>(null) }
     reporting?.let { target -> ReplyReportSheet(target, vm.reportAppVersion, onDismiss = { reporting = null }, submit = { vm.submitReport(target.messageId, it) }) }
     var reviewing by remember(chat.id) { mutableStateOf<String?>(null) }
@@ -373,13 +374,13 @@ fun DayScreen(
                     vm.clearJump()
                 }
             }
-            LaunchedEffect(chat.id, latestMessage?.id, showStatus, action.replyText, surfaceFocused) {
+            LaunchedEffect(chat.id, latestMessage?.id, pendingSend?.id, showStatus, action.replyText, surfaceFocused) {
                 if (!surfaceFocused || latestMessage == null && !showStatus) return@LaunchedEffect
                 val restoring = firstScrollEffect && seenMessageId != null && latestMessage?.id == seenMessageId
                 firstScrollEffect = false
                 if (chat.jump != null) return@LaunchedEffect
                 if (restoring) return@LaunchedEffect
-                val sent = latestMessage?.role == "user" && latestMessage.id != seenMessageId
+                val sent = pendingSend != null || latestMessage?.role == "user" && latestMessage.id != seenMessageId
                 seenMessageId = latestMessage?.id
                 if (!wasAtBottom && !sent) return@LaunchedEffect
                 withFrameNanos { }
@@ -400,7 +401,7 @@ fun DayScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                if (messages.isEmpty()) item {
+                if (messages.isEmpty() && pendingSend == null) item {
                     val empty = if (!showStatus) Modifier.fillParentMaxHeight() else Modifier
                     ConversationPrompt(needsApiKey && !action.needsKey, openAiSetup, empty,
                         showDriveRestore = showDriveRestore && chat.daily == today,
@@ -636,12 +637,13 @@ fun DayScreen(
                             else Alignment.CenterStart) { MessageMeta(message.created_at) }
                     }
                 }
+                pendingSend?.let { pending -> item(key = "pending:${pending.id}") { PendingSendBubble(pending) } }
                 if (showStatus) item {
                     ChatStatus(action, openAiSetup)
                 }
             }
             ChatComposer(
-                draft = draft, enabled = !action.busy, vm = vm, draftId = chat.id,
+                draft = if (pendingSend?.fromComposer == true) ChatDraft() else draft, enabled = !action.busy, vm = vm, draftId = chat.id,
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },

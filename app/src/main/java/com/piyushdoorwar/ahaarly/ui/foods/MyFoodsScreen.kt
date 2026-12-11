@@ -66,6 +66,8 @@ import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
 import com.piyushdoorwar.ahaarly.ui.barcode.catalogNote
 import com.piyushdoorwar.ahaarly.ui.day.ChatComposer
+import com.piyushdoorwar.ahaarly.ui.day.ChatDraft
+import com.piyushdoorwar.ahaarly.ui.day.PendingSendBubble
 import com.piyushdoorwar.ahaarly.ui.day.ChatMarkdown
 import com.piyushdoorwar.ahaarly.ui.day.ChatStatus
 import com.piyushdoorwar.ahaarly.ui.day.ChoiceMessage
@@ -340,7 +342,8 @@ fun FoodEditorChatScreen(
     }
     val activeDraftTurn = turns.lastOrNull { it.id in proposalReports }
     val showLabelGuidance = session.captureMode && !session.hasProposal
-    val count = turns.size + listOf(session.hasProposal, hasStatus, showLabelGuidance).count { it }
+    val pendingSend = session.action.pendingSend?.takeIf { it.visibleIn(session.id, turns.map(FoodTurn::id)) }
+    val count = turns.size + listOf(session.hasProposal, hasStatus, showLabelGuidance, pendingSend != null).count { it }
     if (needsApiKey && session.action.needsKey) AlertDialog(
         onDismissRequest = vm::dismissAiRequired, title = { Text("Add your API key to log with AI") },
         text = { Text("Your text and photos will stay in the draft. You can also enter food details manually.") },
@@ -460,6 +463,7 @@ fun FoodEditorChatScreen(
                     }
                 }
             }
+            pendingSend?.let { pending -> item(key = "pending:${pending.id}") { PendingSendBubble(pending) } }
             if (hasStatus) item { ChatStatus(session.action, openAiSetup) }
             if (count == 0) item {
                 Text(session.loggedSeed?.let { "Using ${it.eaten.label} from your log." }
@@ -468,7 +472,7 @@ fun FoodEditorChatScreen(
         }
         if (needsApiKey && !session.seeding && !session.hasProposal) TextButton(enabled = !session.action.busy && !saving,
             onClick = { review = true }) { Text("Enter food details manually") }
-        ChatComposer(session.draft, !session.action.busy && !saving, vm, session.id,
+        ChatComposer(if (pendingSend?.fromComposer == true) ChatDraft() else session.draft, !session.action.busy && !saving, vm, session.id,
             Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 16.dp, vertical = 8.dp),
             requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest,
             focusRequester = composerFocus, canStopReply = session.action.canStopReply && !saving, needsApiKey = needsApiKey)

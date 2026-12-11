@@ -90,7 +90,7 @@ class DayChatRepository(
     }
 
     internal suspend fun saveLocalTurn(chat: String, daily: LocalDate?, text: String, read: QuickRead,
-        settings: Settings, now: ZonedDateTime) {
+        settings: Settings, now: ZonedDateTime, userId: String = RecordIds.new()) {
         val at = now.toInstant().toEpochMilli()
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
         val foodDay = daily ?: day
@@ -151,7 +151,7 @@ class DayChatRepository(
                 })
             })) else JsonArray(emptyList())
             dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
-            dao.insert(ChatMessage(RecordIds.new(), day.toString(), "user", text,
+            dao.insert(ChatMessage(userId, day.toString(), "user", text,
                 api_content = userBlocks.toString(), created_at = at, chat_id = chat))
             dao.insert(ChatMessage(assistant, day.toString(), "assistant", reply,
                 api_content = assistantBlocks.toString(), created_at = at + 1, chat_id = chat))
@@ -198,9 +198,9 @@ class DayChatRepository(
 
     suspend fun startTurn(
         chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime, choice: List<String>? = null,
+        id: String = RecordIds.new(),
     ): String {
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
-        val id = RecordIds.new()
         val paths = photos.retain(day, staged)
         try {
             db.withTransaction {
