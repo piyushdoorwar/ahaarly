@@ -2,16 +2,27 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
-## 2026-12-11 PK-06 label nutrient keys are strings, checked by the app (CL-05c, CL-05f)
+## 2026-12-11 Make room for the PK-06 label block: app actions and choices go non-strict (CL-05e, CL-05f)
 
-- **`label.per_100[].nutrient` in `propose_food_entries` is a plain string, not the
-  `NutrientCatalog` enum; the validator rejects unknown or repeated keys with an SK-02
-  error.** Why: the pre-release live check (CL-05f) for v0.12.0 failed every food-chat
-  request with `grammar_too_large`; a second full nutrient enum nested in an optional
-  object inside each item grew the compiled grammar past the API's limit, while the
-  local CL-05c counts still passed. The tool stays strict, and the key check moves to the
-  app, which already did it. Alternatives: making the tool non-strict (loses structural
-  validation of every proposal) or dropping the label block (loses PK-06 to PK-08).
+- **`request_app_action` and `ask_choice` become non-strict; `propose_food_entries` stays
+  strict. `label.per_100[].nutrient` is a plain string the app checks.** Why: the
+  pre-release live check (CL-05f) for v0.12.0 failed every food-chat request with
+  `grammar_too_large`, though the local CL-05c counts passed. A live probe of variants
+  showed the v0.11.0 food-chat tool set was already at the API's compiled grammar limit:
+  every label block was rejected, even one with two string fields, and making only one of
+  the two tools non-strict was not enough. With both non-strict, the full label block is
+  accepted. Both are already validated by the app before anything acts on them, so a
+  malformed call costs a correction round trip, not bad data; the lookup tools made the
+  same trade (2026-12-08).
+- Alternatives: make `propose_food_entries` non-strict (accepted by the API, but it is the
+  tool whose values reach Health Connect); ship without the label block (loses PK-06 to
+  PK-08 in the chat); shrink `propose_food_entries` by moving rarely used nullable fields
+  into `extra_nutrients` (frees real budget and keeps every tool strict, but changes the
+  core proposal contract; a candidate for a later release); route each message to a
+  subset of tools (an extra call per message, and it breaks the cached tool prefix).
+- Cost: the food chat now fits with little to spare, so the next field added to a strict
+  food-chat tool will likely exceed the limit again; the live check catches it before a
+  release.
 
 ## 2026-12-11 Incremental, continuous Drive sync (spec 32)
 

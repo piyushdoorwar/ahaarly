@@ -93,11 +93,14 @@ phone. No proxy.
   parameters, counted across all strict tools in the request. Prefer an optional
   (non-required) field over a nullable one when the field is usually absent, and parse
   a missing field the same as null. *(test)*
-- CL-05e The food chat uses strict schemas for `propose_food_entries`, `request_app_action`,
-  and `ask_choice`. Read-only lookup tools keep their hand-written input schemas but are
-  non-strict, limiting the combined compiled grammar. The app validates lookup arguments
-  before reading data; malformed arguments return a useful tool result instead of
-  crashing. *(test)*
+- CL-05e The food chat uses a strict schema only for `propose_food_entries`, the tool whose
+  values reach Health Connect after review. `request_app_action`, `ask_choice` and the
+  read-only lookup tools keep their hand-written input schemas but are non-strict,
+  limiting the combined compiled grammar. The app validates every non-strict call before
+  acting on it (`ChoiceQuestion.parse`, the SK action validators, lookup argument checks);
+  a malformed call returns an SK-02 error or a useful tool result instead of crashing.
+  `ask_choice` is non-strict in the My Foods chat too, since both chats share its
+  schema. *(test)*
 - CL-05f The local unit tests cannot prove the API accepts a request: the grammar size
   limit is enforced only by the API. A live contract check sends every request shape the
   app builds (food chat and My Foods chat on the fast, deep and escalation routes, and the
