@@ -48,6 +48,10 @@ internal fun ChatActionCard(
     onOpenScreen: (ActionDetails) -> Unit = {},
 ) {
     val details = remember(row.payload) { Json.decodeFromString<ActionDetails>(row.payload) }
+    if (row.type == "add_avoided_food") {
+        AvoidedFoodCard(details, row.state, !busy, { vm.confirmAvoidedFood(row.id) }, { vm.dismissAction(row.id) })
+        return
+    }
     if (row.type == "show_food") {
         SavedFoodInfoCard(details.savedFood, cardFood)
         return

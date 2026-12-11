@@ -19,7 +19,7 @@ object RequestPlan {
     const val EDIT_HINT = "To correct a saved item, send it again with replaces_entry_id set to its entry_id."
     const val APP_ACTION_TOOL = "request_app_action"
     const val MY_FOOD_TOOL = "draft_my_food"
-    val logToolNames: List<String> = listOf(PROPOSAL_TOOL, APP_ACTION_TOOL, ChoiceQuestion.TOOL) + Lookups.names.sorted()
+    val logToolNames: List<String> = listOf(PROPOSAL_TOOL, APP_ACTION_TOOL, ChoiceQuestion.TOOL, MealPlanning.PLAN_TOOL) + Lookups.names.sorted()
     const val LABEL_PHOTO_TOOL = "request_label_photo"
     val editorToolNames: List<String> = listOf(MY_FOOD_TOOL, ChoiceQuestion.TOOL, LABEL_PHOTO_TOOL)
     private val dateLabel = DateTimeFormatter.ofPattern("uuuu-MM-dd (EEE)", Locale.ENGLISH)
@@ -30,6 +30,8 @@ object RequestPlan {
         "\"__NUTRIENT_KEYS__\"",
         NutrientCatalog.extras.joinToString { JsonPrimitive(it.key).toString() },
     ).replace("\"__ALL_NUTRIENT_KEYS__\"", NutrientCatalog.all.joinToString { JsonPrimitive(it.key).toString() })
+
+    private const val preferenceGuide = "When the user rejects a food for a lasting dislike, use request_app_action type add_avoided_food with name (1 to 40 characters); only the user\'s Add confirmation saves it. Do not remember temporary reasons. Never change allergies, diet, focus or country from chat; offer to open Profile instead."
 
     private val instructions = """
         You are Ahaarly's food logging assistant. Users can discuss multiple food days in one chat.
@@ -61,13 +63,13 @@ object RequestPlan {
         Read-only lookups: search_my_foods finds saved foods that are not listed below; get_food_log reads logged days;
         get_health_data reads body and activity data the user shared. Use a lookup only when the answer needs it,
         at most a few per message, and pass a saved food's ref as my_food_id.
-        For meal suggestions or plans, answer in text. A plan is never logged unless the user asks and reviews it.
+        A meal plan is never food eaten. For a user-tapped Log this message propose only new food entries for the supplied plan meal and date. The ordinary review is required.
         For unsaved foods, fill kcal, protein_g, carbs_g and fat_g. Include optional nutrients when supported
         by a nutrition label, a supplied saved food or a reasonable estimate for a familiar food.
         Pass items, drinks and extra_nutrients as JSON arrays in tool calls. Use [] when an array is empty.
         An unknown optional value must be absent, not zero. Use the following units:
     """.trimIndent() + "\n" + NutrientCatalog.all.joinToString("\n") { "${it.key}: ${it.unit.symbol}" } +
-        "\n\n" + PromptPolicy.instructions
+        "\n\n" + MealPlanning.guide + "\n" + preferenceGuide + "\n\n" + PromptPolicy.instructions
 
     fun system(profile: String = "", myFoods: String = "", stableFoods: Boolean = false): JsonArray = JsonArray(listOf(
         text(instructions),

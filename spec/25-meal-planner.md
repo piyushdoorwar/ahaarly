@@ -58,7 +58,7 @@ Approved foundation: optional structured preferences use stable IDs, are include
 
 ## Planning context
 
-Implementation: pure Kotlin digest/validator and foreground data adapter, non-strict tool schemas staged under `assets/planner/`, and prompt guide are implemented; engine tests and CI pending. Tools are not advertised to Claude until the chat-card and terminal replay/persistence slice lands. MP-12 and prompt integration remain pending. MP-30 is a guide, not a claim that estimated meals are medically safe.
+Implementation: pure Kotlin digest/validator, foreground adapter, non-strict planning tool schemas, prompt guide, terminal replay and typed action persistence are wired into Day Chat. MP-23..27 and MP-35..36 have cards and guarded actions; automated CI, live Claude and device acceptance remain pending. MP-12 nudge integration, dashboard and aggregate plan telemetry remain pending. MP-30 is a guide, not a claim that estimated meals are medically safe.
 
 Engine slice: build and test the read-only digest adapter, plan schema, deterministic validator and planning guide before exposing the terminal tool. Activate both tools together with the card, durable terminal-result/replay and plan persistence in the next slice (MP-23..25, MP-50); ordinary logging must not change until then. External nutrition follows DH-06 (enabled and granted, excludes own records); missing or unreadable values remain unknown, not zero. Redact the digest in replay like HX-03. For a rest-of-day plan, require known consumed energy to check the floor; if data is incomplete, ask or use a full-day plan instead. MP-Q1..4 retain their documented v1 defaults; never present a plan as a guarantee of allergen safety.
 

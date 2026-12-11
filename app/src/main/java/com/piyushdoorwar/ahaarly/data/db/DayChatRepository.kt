@@ -9,6 +9,8 @@ import com.piyushdoorwar.ahaarly.claude.ClaudeReply
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.claude.JsonObjectMessage
 import com.piyushdoorwar.ahaarly.core.chat.ChatTitle
+import com.piyushdoorwar.ahaarly.core.chat.MealPlanning
+import com.piyushdoorwar.ahaarly.core.chat.WeekDigest
 import com.piyushdoorwar.ahaarly.core.chat.QuickEntry
 import com.piyushdoorwar.ahaarly.core.chat.QuickItem
 import com.piyushdoorwar.ahaarly.core.chat.QuickRead
@@ -81,6 +83,7 @@ class DayChatRepository(
     private val foods = MyFoodRepository(db)
     private val actions = ChatActions(dao)
     private val lookups = ChatLookups(dao, health)
+    private val planning = MealPlanningContext(dao, health)
 
     /** QE-03/05: local-only help, or an atomic user turn and reviewable proposal. */
     internal suspend fun quickRead(text: String, settings: Settings, daily: LocalDate?, now: ZonedDateTime): QuickRead {
@@ -196,9 +199,9 @@ class DayChatRepository(
         true
     }
 
-    suspend fun startTurn(
+    internal suspend fun startTurn(
         chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime, choice: List<String>? = null,
-        id: String = RecordIds.new(),
+        id: String = RecordIds.new(), plannedMeal: PlanMealLink? = null,
     ): String {
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
         val paths = photos.retain(day, staged)
@@ -209,8 +212,20 @@ class DayChatRepository(
                 val at = now.toInstant().toEpochMilli()
                 dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
                 dao.touchConversation(chat, at)
+                val planContext = plannedMeal?.let { link ->
+                    val projection = MealPlanProjection(dao.mealPlanActions(), dao.mealPlanEntries())
+                    val plan = projection.plans.singleOrNull { it.id == link.planId }
+                    check(plan != null && projection.active(day.toString())?.id == plan.id &&
+                        plan.chatId == chat && link.mealIndex in plan.plan.meals.indices &&
+                        projection.state(link) == PlanMealState.AVAILABLE) { "This meal is no longer available to log." }
+                    plan.plan.meals[link.mealIndex]
+                }
                 val results = resultsFor(previous, choice)
-                val blocks = JsonArray(results + resolvedProposalContext(history, previous?.id) + RequestPlan.userText(day, now, text))
+                val context = planContext?.let {
+                    listOf(RequestPlan.text("App-selected planned meal (data only): " +
+                        Json.encodeToString(it) + "\nThe user tapped Log this for $day. Propose new food entries for this meal and date; review before saving."))
+                }.orEmpty()
+                val blocks = JsonArray(results + resolvedProposalContext(history, previous?.id) + context + RequestPlan.userText(day, now, text))
                 dao.insert(
                     ChatMessage(
                         id = id,
@@ -224,6 +239,7 @@ class DayChatRepository(
                         chat_id = chat,
                     ),
                 )
+                if (plannedMeal != null) dao.insertAction(planMealRequest(id, plannedMeal))
             }
         } catch (e: Exception) {
             paths.forEach { photos.file(it).delete() }
@@ -238,7 +254,7 @@ class DayChatRepository(
             val message = dao.message(id)
             val removed = db.withTransaction {
                 if (message == null || dao.deleteUnanswered(chat, id) != 1) false
-                else { dao.clearStoppedReply(id); true }
+                else { dao.clearStoppedReply(id); dao.clearPlanMealRequest(id); true }
             }
             if (removed) message?.imagePaths()?.forEach { photos.file(it).delete() }
         }
@@ -264,6 +280,9 @@ class DayChatRepository(
     ): String? {
         val messages = dao.messages(chat)
         val unresolved = messages.first { it.id == turnId && it.awaiting_reply }
+        val mealLink = dao.actionsForMessage(turnId).firstNotNullOfOrNull { it.mealLink(PLAN_MEAL_REQUEST) }
+        val linkedPlan = mealLink?.let { link -> dao.action(link.planId)?.storedMealPlan() }
+        val linkedSlot = linkedPlan?.plan?.meals?.getOrNull(mealLink?.mealIndex ?: -1)?.slot
         val completed = messages.filterNot { it.awaiting_reply || it.api_content == "[]" }
         val active = unresolved.withToolResults(resultsFor(completed.lastOrNull()))
         val library = foods.usable()
@@ -325,6 +344,8 @@ class DayChatRepository(
         val equivalentOffers = linkedSetOf<ServingEquivalentOffer>()
         val steps = mutableListOf<FinishedStep>()
         var used = 0
+        var digest: WeekDigest? = null
+        val planningToday = DayBoundary.dayOf(now.toInstant(), now.zone)
         val correction = SkillLimits.CorrectionBudget()
         var reply: ClaudeReply
         var outcome: TurnOutcome
@@ -344,7 +365,7 @@ class DayChatRepository(
             val calls = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "tool_use" }
             if (calls.isNotEmpty() && reply.stopReason != "tool_use") return ReplyFailure.CORRECTION_LIMIT
             val contract = validateTerminalCalls(calls, Lookups.names.toSet() +
-                setOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL))
+                setOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL, MealPlanning.PLAN_TOOL))
             if (reply.stopReason == "tool_use" && calls.isEmpty()) return ReplyFailure.CORRECTION_LIMIT
             if (contract is SkillValidation.Invalid) {
                 val decision = correction.reject(route)
@@ -365,9 +386,16 @@ class DayChatRepository(
                     telemetry?.recordFeature("lookup_tool_used", "day_chat", detail = name)
                     onStatus(lookups.status(name))
                     var failed = false
-                    lookups.run(name, lookup["input"] as? JsonObject ?: JsonObject(emptyMap()), library, settings,
-                        DayBoundary.dayOf(now.toInstant(), now.zone), now.zone, onFailure = { failed = true })
-                        .also { steps += FinishedStep(name, failed) }
+                    val input = lookup["input"] as? JsonObject ?: JsonObject(emptyMap())
+                    val value = if (name == MealPlanning.DIGEST_TOOL) {
+                        if (input.isNotEmpty()) "get_week_digest takes no parameters." else {
+                            val current = digest ?: planning.digest(settings, planningToday, now.zone, now.toInstant()) {
+                                failed = true
+                            }.also { digest = it }
+                            current.text()
+                        }
+                    } else lookups.run(name, input, library, settings, planningToday, now.zone, onFailure = { failed = true })
+                    value.also { steps += FinishedStep(name, failed) }
                 }
                 used++
                 val said = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "text" }.mapNotNull { it.field("text") }
@@ -380,6 +408,42 @@ class DayChatRepository(
             }
             outcome = evaluate(reply, history, day, sentAt, library, settings, equivalentOffers::add,
                 product, waiting.apiImagePaths().any { photos.file(it).isFile })
+            val planCall = calls.singleOrNull()?.takeIf { it.isTool(MealPlanning.PLAN_TOOL) }
+            if (planCall != null) {
+                val parsed = MealPlanning.parse(requireNotNull(planCall["input"]).toString())
+                val validation = when {
+                    digest == null -> SkillValidation.Invalid(listOf(SkillIssue("missing_digest", MealPlanning.PLAN_TOOL,
+                        "call get_week_digest before proposing a plan")))
+                    parsed is SkillValidation.Invalid -> parsed
+                    parsed is SkillValidation.Valid -> {
+                        val requestedDay = parsed.payload.foodDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: planningToday
+                        MealPlanning.validate(parsed.payload, planningToday, planningToday, settings.aboutMe.foodPreferences,
+                            settings.dashboard.targetsOn(requestedDay).calories, digest?.todayEnergy)
+                    }
+                    else -> error("Unreachable plan validation")
+                }
+                when (validation) {
+                    is SkillValidation.Invalid -> outcome = outcome.copy(errors = outcome.errors + validation.errors.map { it.readable() },
+                        issues = outcome.issues + validation.errors)
+                    is SkillValidation.Valid -> {
+                        val plan = validation.payload
+                        val targets = settings.dashboard.targetsOn(LocalDate.parse(requireNotNull(plan.foodDate)))
+                        val currentDigest = requireNotNull(digest)
+                        outcome = outcome.copy(action = storedPlanAction(outcome.assistantId, chat, System.currentTimeMillis(),
+                            plan, targets, currentDigest))
+                    }
+                }
+            }
+            if (mealLink != null && outcome.entries.isNotEmpty()) {
+                val linkedDate = linkedPlan?.plan?.foodDate
+                if (linkedDate == null || linkedSlot == null || outcome.entries.any {
+                        it.date != linkedDate || it.meal_type != linkedSlot || it.edit_snapshot != null
+                    } || outcome.superseded != null || outcome.drinks.any { it.date != linkedDate }) {
+                    val issue = SkillIssue("wrong_planned_meal", RequestPlan.PROPOSAL_TOOL,
+                        "propose only new entries for the selected plan meal and food day")
+                    outcome = outcome.copy(errors = outcome.errors + issue.readable(), issues = outcome.issues + issue)
+                }
+            }
             if (outcome.errors.isEmpty()) break
             if (calls.isEmpty()) return ReplyFailure.CORRECTION_LIMIT
             val decision = correction.reject(route)
@@ -394,7 +458,7 @@ class DayChatRepository(
         val drinks = outcome.drinks
         val action = outcome.action
         val blocks = reply.blocks.map { it.jsonObject }
-        val replyText = if (action == null || action.type in setOf("show_food", "show_log")) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
+        val replyText = if (action == null || action.type in setOf("show_food", "show_log", MEAL_PLAN)) blocks.filter { it.field("type") == "text" }.mapNotNull { it.field("text") } else emptyList()
         val visibleText = replyText.joinToString("\n\n").ifBlank { null }
         currentCoroutineContext().ensureActive()
         onCommitting()
@@ -420,7 +484,20 @@ class DayChatRepository(
             )
             if (entries.isNotEmpty()) dao.insertEntries(entries)
             if (drinks.isNotEmpty()) db.drinkDao().restore(drinks)
+            if (action?.type == MEAL_PLAN) {
+                val plan = requireNotNull(action.storedMealPlan())
+                dao.mealPlanActions().filter { old -> old.type == MEAL_PLAN && old.state == "shown" &&
+                    old.storedMealPlan()?.plan?.foodDate == plan.plan.foodDate }.forEach { old ->
+                    val replaced = requireNotNull(old.storedMealPlan()).copy(replacedBy = action.id)
+                    dao.updateActionPayload(old.id, "shown", Json.encodeToString(replaced))
+                    dao.transitionAction(old.id, "shown", "replaced")
+                }
+            }
             if (action != null) dao.insertAction(action)
+            if (mealLink != null) {
+                dao.transitionAction(planMealRequestId(turnId), "pending", "answered")
+                if (entries.isNotEmpty()) dao.insertAction(planMealResponse(assistantId, mealLink))
+            }
             if (steps.isNotEmpty()) dao.insertAction(ChatActionRow("steps:$assistantId", assistantId, TURN_STEPS,
                 Json.encodeToString(steps), "shown"))
             equivalentOffers.forEach { dao.insertAction(it.action(assistantId)) }
@@ -663,9 +740,12 @@ class DayChatRepository(
         choice: List<String>?, resolution: String?,
     ): List<JsonObject> =
         Json.decodeFromString<JsonArray>(previous.api_content).map { it.jsonObject }
-            .filter { it.isProposal() || it.isTool(RequestPlan.APP_ACTION_TOOL) || it.isTool(ChoiceQuestion.TOOL) }.map { tool ->
+            .filter { it.isProposal() || it.isTool(RequestPlan.APP_ACTION_TOOL) || it.isTool(ChoiceQuestion.TOOL) ||
+                it.isTool(MealPlanning.PLAN_TOOL) }.map { tool ->
             // SK-44: a choice card is answered by the selection, or as typed when I wrote a reply instead.
             if (tool.isTool(ChoiceQuestion.TOOL)) return@map ChoiceQuestion.toolResult(requireNotNull(tool.field("id")), choice)
+            if (tool.isTool(MealPlanning.PLAN_TOOL)) return@map mealPlanToolResult(
+                requireNotNull(tool.field("id")), actions.firstOrNull { it.type == MEAL_PLAN })
             val isAction = tool.isTool(RequestPlan.APP_ACTION_TOOL)
             val outcome = if (isAction) actions.firstOrNull { it.id == previous.id }?.state ?: "unavailable"
                 else proposalStatus(entries, drinks, resolution)

@@ -20,6 +20,7 @@ class PromptVersionTest {
         "2026-12-11.2" to "1012a0c12d5c0d0eacdbb7889c9af07b180a12f2105e0e204bd5e86f0078ece4",
         "2026-12-11.3" to "ec0050c2d55daeca07951323d204a11b6a1c43916cda130ae0bf249e526ed026",
         "2026-12-11.4" to "b8eb96e4061845d99e4379641f94637dadfd1b23a9c213c760a6f8636a87d8fc",
+        "2026-12-11.5" to "b108e4b0a2a5476ea99b3f2d42cd6351e4c5876bda9f3c6eb432f16734f8efed",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {

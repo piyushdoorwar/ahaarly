@@ -28,6 +28,14 @@ import kotlinx.serialization.json.Json
 class ChatActions(private val dao: DayDao) {
     internal suspend fun resolve(request: RequestedAction, history: List<ChatMessage>, messageId: String, foodDay: LocalDate,
         library: List<FoodReference> = emptyList(), evidence: List<SavedFoodEvidence> = emptyList()): ChatActionRow {
+        if (request.type == "add_avoided_food") {
+            val name = request.name?.trim()
+            val valid = name != null && name.isNotBlank() && name.length <= 40
+            val details = if (valid) ActionDetails("Add to foods you avoid?", text = name)
+                else ActionDetails("Which food?", "Provide a food name of 1 to 40 characters.")
+            return ChatActionRow(messageId, messageId, if (valid) request.type else "unresolved",
+                Json.encodeToString(details), if (valid) "ready" else "unavailable")
+        }
         if (request.type == "show_food") {
             val matched = matchSavedFoodCard(request.query, library)
             val details = when (matched) {

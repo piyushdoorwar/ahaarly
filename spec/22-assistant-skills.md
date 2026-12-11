@@ -48,6 +48,7 @@ Asking to open the dashboard did nothing, because no action could express it.
 | SK-K Show a saved food | "how much protein is in my oats", "show my paneer wrap" | `request_app_action` `show_food` |
 | SK-I Look up | "how much protein this week" | `search_my_foods`, `get_food_log`, `get_health_data` (spec 15) |
 | SK-J Ask with options | Any question with a short list of answers: which saved food, which entry, which size | `ask_choice` |
+| SK-K Plan meals | What should I eat today or tomorrow? | `get_week_digest`, then `propose_meal_plan` (MP-10..27); `request_app_action` `add_avoided_food` for explicit consent (MP-35) |
 | SK-L Edit an entry | "actually it was 2 rotis", "make lunch dal one bowl", "that chai was yesterday" | `propose_food_entries.items[].replaces_entry_id`, `replaces_open_proposal` |
 
 A skill does not need its own API tool. Several skills share a tool when that keeps the
@@ -354,8 +355,8 @@ any other write.
 ## Strict-schema budget
 
 - SK-24 The CL-05c limits hold for every request. The food-logging chat sends a strict
-  `propose_food_entries` schema plus non-strict `request_app_action`, `ask_choice` and
-  lookup schemas; the My Foods chat sends strict `draft_my_food` and `request_label_photo`
+  `propose_food_entries` schema plus non-strict `request_app_action`, `ask_choice`,
+  `propose_meal_plan` and lookup schemas (including `get_week_digest`); the My Foods chat sends strict `draft_my_food` and `request_label_photo`
   and non-strict `ask_choice`. The CL-05f live check is the real gate: the API's compiled
   grammar limit is stricter than these counts. A unit test counts union and optional parameters across each request's
   strict tool set and fails above 16 unions or 24 optional parameters. *(test)*

@@ -22,6 +22,9 @@ import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
+import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
+import com.piyushdoorwar.ahaarly.data.db.PlanMealLink
+import com.piyushdoorwar.ahaarly.data.db.PlanMealState
 import com.piyushdoorwar.ahaarly.data.db.packagedSaveId
 import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE
 import com.piyushdoorwar.ahaarly.data.db.packagedShare
@@ -203,6 +206,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     val unsynced = dao.observeUnsynced().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private var cleanupDay: LocalDate? = null
     private var cleanupSetting: Int? = null
+
+    internal val mealPlans = combine(dao.observeMealPlanActions(), dao.observeMealPlanEntries()) { actions, entries ->
+        MealPlanProjection(actions, entries)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MealPlanProjection())
 
     val content = _selected.flatMapLatest { chat ->
         combine(dao.observeMessages(chat.id), dao.observeChatEntries(chat.id), dao.observeActions(chat.id),
@@ -452,18 +459,29 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         send(turnId = null, choice = ChoiceAnswer(labels.joinToString(", "), values))
     }
 
-    private fun send(turnId: String?, choice: ChoiceAnswer?) {
+    internal fun logPlannedMeal(planId: String, index: Int) {
+        if (_action.value.busy) return
+        val projection = mealPlans.value
+        val plan = projection.active(actualToday().toString())?.takeIf { it.id == planId && it.chatId == _selected.value.id } ?: return
+        val meal = plan.plan.meals.getOrNull(index) ?: return
+        val link = PlanMealLink(planId, index)
+        if (projection.state(link) != PlanMealState.AVAILABLE) return
+        val text = "Had ${meal.slot} as planned: " + meal.items.joinToString(", ") { "${it.name} (${it.portion})" }
+        send(turnId = null, choice = null, plannedMeal = link, plannedText = text)
+    }
+
+    private fun send(turnId: String?, choice: ChoiceAnswer?, plannedMeal: PlanMealLink? = null, plannedText: String? = null) {
         val chat = _selected.value
-        val draft = choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
+        val draft = plannedText?.let { ChatDraft(text = it) } ?: choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
         if (turnId == null && draft.text.isBlank() && draft.photos.isEmpty()) return
-        val pending = if (turnId == null) PendingSend(RecordIds.new(), chat.id, draft, choice == null) else null
+        val pending = if (turnId == null) PendingSend(RecordIds.new(), chat.id, draft, choice == null && plannedMeal == null) else null
         runAction(sending = true, pendingSend = pending) {
             if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply } != true) {
                 return@runAction
             }
             val settings = container.settings.values.first()
             val now = ZonedDateTime.now()
-            val quick = if (turnId == null && choice == null && draft.photos.isEmpty())
+            val quick = if (turnId == null && choice == null && plannedMeal == null && draft.photos.isEmpty())
                 container.chat.quickRead(draft.text.trim(), settings, chat.daily, now) else null
             if (quick?.complete == true) {
                 container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now, requireNotNull(pending).id)
@@ -481,7 +499,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 else _action.value = ChatAction(error = "Add an Anthropic API key to chat.", needsKey = true)
                 return@runAction
             }
-            val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values, requireNotNull(pending).id)
+            val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values, requireNotNull(pending).id, plannedMeal)
             _action.value = _action.value.copy(turnId = requestId)
             if (turnId == null) {
                 val inputMode = when {
@@ -491,7 +509,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     else -> "text_only"
                 }
                 container.telemetry.recordFeature("chat_message_sent", "day_chat", detail = inputMode)
-                if (choice == null) setDrafts(_drafts.value - chat.id)
+                if (choice == null && plannedMeal == null) setDrafts(_drafts.value - chat.id)
             }
             val error = try {
                 val text = StringBuilder()
@@ -755,6 +773,14 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     suspend fun markLogShown(row: ChatActionRow) = dao.transitionAction(row.id, "ready", "shown")
 
     fun dismissAction(id: String) = viewModelScope.launch { resolveAction(id, "dismissed") }
+
+    internal fun confirmAvoidedFood(id: String) = runAction(status = "Saving on this device…") {
+        val row = dao.action(id)?.takeIf { it.type == "add_avoided_food" && it.state in setOf("ready", "offered") }
+            ?: return@runAction
+        val name = Json.decodeFromString<ActionDetails>(row.payload).text.orEmpty()
+        if (container.settings.addAvoidedFood(name)) resolveAction(id, "confirmed")
+        else showError("Couldn't add this food. You may have reached the limit; review Foods I avoid in Profile.")
+    }
 
     suspend fun claimCopy(row: ChatActionRow, entryId: String? = null): String? {
         if (row.type !in setOf("copy_entry", "copy_message", "copy_log")) return null

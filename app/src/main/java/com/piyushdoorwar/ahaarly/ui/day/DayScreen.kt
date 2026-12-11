@@ -9,6 +9,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import com.piyushdoorwar.ahaarly.ui.components.InteractiveCard
 import com.piyushdoorwar.ahaarly.data.db.TURN_STEPS
+import com.piyushdoorwar.ahaarly.data.db.MEAL_PLAN
+import com.piyushdoorwar.ahaarly.data.db.PLAN_MEAL_REQUEST
+import com.piyushdoorwar.ahaarly.data.db.PLAN_MEAL_RESPONSE
+import com.piyushdoorwar.ahaarly.data.db.storedMealPlan
 import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SAVE
 import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE
 import com.piyushdoorwar.ahaarly.data.db.packagedSave
@@ -191,6 +195,7 @@ fun DayScreen(
         onPauseOrDispose { vm.hideDay(today) }
     }
     val content by vm.content.collectAsStateWithLifecycle()
+    val mealPlans by vm.mealPlans.collectAsStateWithLifecycle()
     // Spec 14: the totals strip follows the open default chat's day; a manual chat has none.
     val dayLog by remember(chat.daily) { chat.daily?.let(vm::log) ?: flowOf(emptyList()) }
         .collectAsStateWithLifecycle(emptyList())
@@ -437,7 +442,8 @@ fun DayScreen(
                     val savedDrinks = drinksByMessage[message.id].orEmpty().filter(DrinkEntry::isLoggedDrink)
                     val messageActions = content.actions.filter { it.message_id == message.id }
                     val receipts = messageActions.filter {
-                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER, PACKAGED_SAVE, PACKAGED_SHARE) &&
+                        it.type !in setOf(ADD_SERVING_EQUIVALENT, TURN_STEPS, STOPPED_REPLY, REPORT_MARKER, PACKAGED_SAVE, PACKAGED_SHARE,
+                            MEAL_PLAN, PLAN_MEAL_REQUEST, PLAN_MEAL_RESPONSE) &&
                             !(it.state == "dismissed" && it.type in setOf("save_food", "suggest_food"))
                     }
                     val receiptDetails = remember(receipts) {
@@ -641,6 +647,9 @@ fun DayScreen(
                                     if (active && presentation.hasReceipt) receiptContent()
                                 }
                             }
+                        }
+                        messageActions.firstNotNullOfOrNull { it.storedMealPlan() }?.let { plan ->
+                            MealPlanCard(plan, mealPlans, today, !action.busy) { index -> vm.logPlannedMeal(plan.id, index) }
                         }
                         if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
                         Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd

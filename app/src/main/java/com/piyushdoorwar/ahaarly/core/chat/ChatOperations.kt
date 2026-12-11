@@ -16,6 +16,7 @@ data class RequestedAction(
     val message_id: String? = null,
     val query: String? = null,
     val screen: String? = null,
+    val name: String? = null,
 )
 
 @Serializable

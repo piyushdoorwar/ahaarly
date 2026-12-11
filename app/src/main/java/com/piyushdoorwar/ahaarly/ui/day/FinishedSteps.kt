@@ -92,6 +92,7 @@ private fun FinishedStep.label(count: Int): String {
         Lookups.SEARCH_MY_FOODS -> "Checked your saved foods"
         Lookups.FOOD_LOG -> "Read your food log"
         Lookups.HEALTH_DATA -> "Read your activity"
+        Lookups.WEEK_DIGEST -> "Read your weekly nutrition"
         "open_screen" -> "Opened a screen"
         "show_log" -> "Showed your food log"
         "copy" -> "Copied to clipboard"

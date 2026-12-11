@@ -29,6 +29,7 @@ class ChatLookups(private val dao: DayDao, private val health: HealthConnectGate
     fun status(name: String): String = when (name) {
         Lookups.SEARCH_MY_FOODS -> "Checking your saved foods…"
         Lookups.FOOD_LOG -> "Reading your food log…"
+        Lookups.WEEK_DIGEST -> "Reading your weekly nutrition…"
         else -> "Reading your activity…"
     }
 

@@ -99,7 +99,7 @@ class MealPlanningTest {
     }
 
     @Test fun MP_20_schema_is_complete_non_strict_and_matches_catalog() {
-        val schema = Json.parseToJsonElement(File("src/main/assets/planner/propose_meal_plan.json").readText()).jsonObject
+        val schema = Json.parseToJsonElement(File("src/main/assets/propose_meal_plan.json").readText()).jsonObject
         assertEquals("false", schema.getValue("strict").jsonPrimitive.content)
         val input = schema.getValue("input_schema").jsonObject
         assertEquals(setOf("food_date", "scope", "meals", "note"), input.getValue("required").jsonArray.map { it.jsonPrimitive.content }.toSet())
@@ -109,7 +109,7 @@ class MealPlanningTest {
         assertEquals(properties.keys, food.getValue("required").jsonArray.map { it.jsonPrimitive.content }.toSet())
         val allergens = properties.getValue("allergens").jsonObject.getValue("items").jsonObject.getValue("enum").jsonArray
         assertEquals(PreferenceCatalog.allergies.keys, allergens.map { it.jsonPrimitive.content }.toSet())
-        val digest = Json.parseToJsonElement(File("src/main/assets/planner/get_week_digest.json").readText()).jsonObject
+        val digest = Json.parseToJsonElement(File("src/main/assets/get_week_digest.json").readText()).jsonObject
         assertTrue(digest.getValue("input_schema").jsonObject.getValue("properties").jsonObject.isEmpty())
         assertEquals("false", digest.getValue("strict").jsonPrimitive.content)
         assertTrue(MealPlanning.parse("""{"scope":"full_day"}""") is SkillValidation.Invalid)

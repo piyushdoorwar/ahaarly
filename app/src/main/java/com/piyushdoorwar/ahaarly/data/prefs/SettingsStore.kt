@@ -193,6 +193,20 @@ class SettingsStore(private val context: Context) {
         it[dashboard] = Json.encodeToString(readDashboard(it[dashboard]).copy(bottleMl = value))
     }
 
+    /** MP-35: only an explicit confirmation can call this; preserve every other profile value. */
+    internal suspend fun addAvoidedFood(raw: String): Boolean {
+        val name = raw.trim()
+        if (name.isBlank() || name.length > 40) return false
+        var accepted = false
+        context.settingsStore.edit { prefs ->
+            val current = prefs[aboutMe]?.let { Json.decodeFromString<AboutMe>(it) } ?: AboutMe()
+            val updated = current.foodPreferences.withAvoidedFood(name)
+            accepted = updated.avoidedFoods.any { it.equals(name, ignoreCase = true) }
+            if (updated != current.foodPreferences) prefs[aboutMe] = Json.encodeToString(current.copy(foodPreferences = updated))
+        }
+        return accepted
+    }
+
     suspend fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?) = context.settingsStore.edit {
         val targets = DailyTargets(about.calorieTarget, about.proteinTarget, fluids, steps)
         it[dashboard] = Json.encodeToString(readDashboard(it[dashboard]).withTargets(today(), targets))

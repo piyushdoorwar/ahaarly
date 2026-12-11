@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.claude
 
+import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
+
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
 import com.anthropic.core.LogLevel
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
@@ -72,11 +74,12 @@ class ClaudeServiceTest {
             assertEquals("ephemeral", body.getValue("cache_control").jsonObject.getValue("type").jsonPrimitive.content)
             assertTrue("cache_control" in body.getValue("system").jsonArray[1].jsonObject)
             val tools = body.getValue("tools").jsonArray.map { it.jsonObject }
+            assertEquals(RequestPlan.logToolNames.toSet(), tools.map { it.getValue("name").jsonPrimitive.content }.toSet())
             assertTrue(tools.filter { it.getValue("name").jsonPrimitive.content in setOf(
                 "propose_food_entries",
             ) }.all { it.getValue("strict").jsonPrimitive.content == "true" })
             assertTrue(tools.filter { it.getValue("name").jsonPrimitive.content in setOf(
-                "request_app_action", "ask_choice", "search_my_foods", "get_food_log", "get_health_data",
+                "request_app_action", "ask_choice", "search_my_foods", "get_food_log", "get_health_data", "get_week_digest", "propose_meal_plan",
             ) }.all { it.getValue("strict").jsonPrimitive.content == "false" })
             assertEquals(Json.parseToJsonElement(turns[1].json), body.getValue("messages").jsonArray[1])
             assertEquals(Json.parseToJsonElement(turns[2].json), body.getValue("messages").jsonArray[2])

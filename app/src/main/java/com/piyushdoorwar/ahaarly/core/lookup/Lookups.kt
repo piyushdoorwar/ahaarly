@@ -11,7 +11,8 @@ object Lookups {
     const val SEARCH_MY_FOODS = "search_my_foods"
     const val FOOD_LOG = "get_food_log"
     const val HEALTH_DATA = "get_health_data"
-    val names = setOf(SEARCH_MY_FOODS, FOOD_LOG, HEALTH_DATA)
+    const val WEEK_DIGEST = "get_week_digest"
+    val names = setOf(SEARCH_MY_FOODS, FOOD_LOG, HEALTH_DATA, WEEK_DIGEST)
 
     const val MAX_PER_MESSAGE = 4
     const val RESULT_LIMIT = 4000
@@ -39,7 +40,7 @@ object Lookups {
     /** HX-03: send Health Connect results only in the turn that requested them. */
     fun redactHealthResultsForReplay(turns: List<JsonArray>): List<JsonArray> {
         val healthCalls = turns.asSequence().flatten().filterIsInstance<JsonObject>()
-            .filter { text(it, "type") == "tool_use" && text(it, "name") == HEALTH_DATA }
+            .filter { text(it, "type") == "tool_use" && text(it, "name") in setOf(HEALTH_DATA, WEEK_DIGEST) }
             .mapNotNull { text(it, "id") }.toSet()
         if (healthCalls.isEmpty()) return turns
         return turns.map { blocks ->

@@ -1,6 +1,6 @@
 {
   "name": "request_app_action",
-  "description": "Handle an explicit request to show a dated food log or saved food's nutrition (show_food with query set to saved ref or exact name), copy a message or food summary, delete a logged entry after review, save a logged or proposed item to My Foods after review, or open an app screen (open_screen with screen). Ask when the target is ambiguous. Do not report that a write has happened.",
+  "description": "Handle an explicit request to show a dated food log or saved food's nutrition (show_food with query set to saved ref or exact name), copy a message or food summary, delete a logged entry after review, save a logged or proposed item to My Foods after review, or open an app screen (open_screen with screen). Ask when the target is ambiguous. Do not report that a write has happened. For a lasting dislike only, offer add_avoided_food with name; explicit confirmation is required. Never change allergies or diet from chat.",
   "strict": false,
   "input_schema": {
     "type": "object",
@@ -19,7 +19,8 @@
           "copy_message",
           "delete_entry",
           "save_food",
-          "open_screen"
+          "open_screen",
+          "add_avoided_food"
         ]
       },
       "date": {
@@ -48,6 +49,12 @@
           "profile"
         ],
         "description": "For open_screen only. food_log and drinks use date when given."
+      },
+      "name": {
+        "type": "string",
+        "description": "For add_avoided_food only: exact food name (1 to 40 characters).",
+        "minLength": 1,
+        "maxLength": 40
       }
     }
   }

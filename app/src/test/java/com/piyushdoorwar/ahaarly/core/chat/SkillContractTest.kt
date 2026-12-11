@@ -44,7 +44,7 @@ class SkillContractTest {
     @Test
     fun `SK-60 show food reuses query without increasing strict parameter budget`() {
         val input = schema(RequestPlan.APP_ACTION_TOOL).getValue("input_schema").jsonObject
-        assertEquals(setOf("type", "date", "entry_id", "message_id", "query", "screen"),
+        assertEquals(setOf("type", "date", "entry_id", "message_id", "query", "screen", "name"),
             input.getValue("properties").jsonObject.keys)
         assertTrue(input.getValue("properties").jsonObject.getValue("type").jsonObject
             .getValue("enum").jsonArray.any { it.jsonPrimitive.content == "show_food" })
@@ -54,8 +54,8 @@ class SkillContractTest {
     fun `CL-05e only the food proposal is strict in the food chat`() {
         // CL-05f: the API's compiled grammar limit leaves room for one strict food-chat tool with the PK-06 label.
         val strict = setOf(RequestPlan.PROPOSAL_TOOL)
-        val lookups = setOf("search_my_foods", "get_food_log", "get_health_data")
-        val validatedByApp = setOf(RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL)
+        val lookups = setOf("search_my_foods", "get_food_log", "get_health_data", "get_week_digest")
+        val validatedByApp = setOf(RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL, MealPlanning.PLAN_TOOL)
         assertTrue(strict.all { schema(it)["strict"]?.jsonPrimitive?.content == "true" })
         assertTrue((lookups + validatedByApp).all { schema(it)["strict"]?.jsonPrimitive?.content == "false" })
         assertEquals(strict, RequestPlan.logToolNames.filter { schema(it)["strict"]?.jsonPrimitive?.content == "true" }.toSet())
@@ -64,10 +64,7 @@ class SkillContractTest {
 
     @Test
     fun `SK-24 the food chat stays within the strict schema limits`() {
-        val (unions, optional) = requestBudget(
-            listOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL, "search_my_foods", "get_food_log",
-                "get_health_data"),
-        )
+        val (unions, optional) = requestBudget(RequestPlan.logToolNames)
         assertTrue("unions $unions", unions <= 16)
         assertTrue("optional $optional", optional <= 24)
     }
