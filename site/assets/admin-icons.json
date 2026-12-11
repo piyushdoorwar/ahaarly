@@ -1,0 +1,24 @@
+{
+  "source": "google/material-design-icons",
+  "revision": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+  "license": "Apache-2.0",
+  "roles": [
+    "dashboard",
+    "inventory_2",
+    "fact_check",
+    "add",
+    "search",
+    "arrow_back",
+    "logout",
+    "check_circle",
+    "schedule",
+    "block",
+    "visibility_off",
+    "photo_camera",
+    "link",
+    "barcode_scanner",
+    "group",
+    "report",
+    "delete"
+  ]
+}

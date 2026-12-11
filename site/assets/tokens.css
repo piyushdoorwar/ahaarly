@@ -1,0 +1,93 @@
+/* WS-03: shared Ahaarly theme; DM Sans bundled under OFL 1.1. */
+@font-face {
+  font-family: "DM Sans";
+  src: url("./fonts/dm-sans.ttf") format("truetype");
+  font-weight: 100 1000;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --primary: #0e7a43;
+  --on-primary: #fff;
+  --accent: var(--green);
+  --primary-tint: var(--tint);
+  --background: var(--bg);
+  --body: var(--text);
+  --surface-subtle: var(--surface-2);
+  --surface-raised: var(--surface-3);
+  --band-start: #084928;
+  --band-end: #06371e;
+  --on-band: #fff;
+  --band-highlight: #3cc27a;
+  --on-danger: #fff;
+  --danger-fill: #ba0724;
+  --danger-soft: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  --warning-fill: color-mix(in srgb, var(--warning) 10%, var(--surface));
+  --focus-ring: color-mix(in srgb, var(--accent) 20%, transparent);
+  --band-ring: color-mix(in srgb, var(--on-band) 20%, transparent);
+  --band-disc: color-mix(in srgb, var(--band-highlight) 12%, transparent);
+  --band-text: color-mix(in srgb, var(--on-band) 85%, var(--band-start));
+  color-scheme: light;
+  --green: #0e7a43;
+  --green-hover: #0b6537;
+  --green-fill: #0e7a43;
+  --green-fill-hover: #0b6537;
+  --green-soft: rgba(14, 122, 67, 0.1);
+  --green-softer: rgba(14, 122, 67, 0.05);
+  --tint: #eef7f1;
+  --ink: #0f1a14;
+  --text: #253029;
+  --muted: #65736b;
+  --border: #dde5e0;
+  --border-strong: #c5d0c9;
+  --bg: #fcfcfc;
+  --surface: #ffffff;
+  --surface-2: #fafbfa;
+  --surface-3: #f3f6f4;
+  --code-bg: #f6f8f7;
+  --header-bg: rgba(252, 252, 252, 0.86);
+  --warning: #805000;
+  --warning-soft: rgba(178, 106, 0, 0.1);
+  --danger: #ba0724;
+  --glow: rgba(14, 122, 67, 0.07);
+  --frame: #e4ebe7;
+
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-lg: 12px;
+
+  --font: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --wrap: 1200px;
+  --gutter: clamp(16px, 4vw, 40px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --green: #3cc27a;
+    --green-hover: #6fd39b;
+    --green-fill: #0e7a43;
+    --green-fill-hover: #0b6537;
+    --green-soft: rgba(46, 184, 110, 0.14);
+    --green-softer: rgba(46, 184, 110, 0.07);
+    --tint: #1b2a21;
+    --ink: #f2f3f2;
+    --text: #d7d9d8;
+    --muted: #a1a7a3;
+    --border: #303131;
+    --border-strong: #424443;
+    --bg: #141414;
+    --surface: #1e1e1e;
+    --surface-2: #232323;
+    --surface-3: #262727;
+    --code-bg: #181818;
+    --header-bg: rgba(20, 20, 20, 0.86);
+    --warning: #e3a443;
+    --warning-soft: rgba(227, 164, 67, 0.14);
+    --danger: #ed7181;
+    --glow: rgba(46, 184, 110, 0.06);
+    --frame: #2a2b2b;
+  }
+}
+

@@ -4,70 +4,7 @@
  * Plain CSS, no build step.
  */
 
-:root {
-  color-scheme: light;
-  --green: #0e7a43;
-  --green-hover: #0b6537;
-  --green-fill: #0e7a43;
-  --green-fill-hover: #0b6537;
-  --green-soft: rgba(14, 122, 67, 0.1);
-  --green-softer: rgba(14, 122, 67, 0.05);
-  --tint: #eef7f1;
-  --ink: #0f1a14;
-  --text: #253029;
-  --muted: #6f7c74;
-  --border: #dde5e0;
-  --border-strong: #c5d0c9;
-  --bg: #fcfcfc;
-  --surface: #ffffff;
-  --surface-2: #fafbfa;
-  --surface-3: #f3f6f4;
-  --code-bg: #f6f8f7;
-  --header-bg: rgba(252, 252, 252, 0.86);
-  --warning: #b26a00;
-  --warning-soft: rgba(178, 106, 0, 0.1);
-  --danger: #ba0724;
-  --glow: rgba(14, 122, 67, 0.07);
-  --frame: #e4ebe7;
-
-  --radius: 8px;
-  --radius-sm: 6px;
-  --radius-lg: 12px;
-
-  --font: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --wrap: 1200px;
-  --gutter: clamp(16px, 4vw, 40px);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --green: #3cc27a;
-    --green-hover: #6fd39b;
-    --green-fill: #15904f;
-    --green-fill-hover: #1a9a57;
-    --green-soft: rgba(46, 184, 110, 0.14);
-    --green-softer: rgba(46, 184, 110, 0.07);
-    --tint: #1b2a21;
-    --ink: #f2f3f2;
-    --text: #d7d9d8;
-    --muted: #8e9290;
-    --border: #303131;
-    --border-strong: #424443;
-    --bg: #141414;
-    --surface: #1e1e1e;
-    --surface-2: #232323;
-    --surface-3: #262727;
-    --code-bg: #181818;
-    --header-bg: rgba(20, 20, 20, 0.86);
-    --warning: #e3a443;
-    --warning-soft: rgba(227, 164, 67, 0.14);
-    --danger: #de4058;
-    --glow: rgba(46, 184, 110, 0.06);
-    --frame: #2a2b2b;
-  }
-}
+@import url("./assets/tokens.css");
 
 *,
 *::before,

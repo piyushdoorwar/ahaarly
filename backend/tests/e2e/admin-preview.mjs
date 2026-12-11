@@ -21,6 +21,12 @@ try {
   page.setDefaultTimeout(8000);
   await page.goto("/admin");
   await page.getByRole("heading", { name: "Overview" }).waitFor();
+  assert.equal(await page.locator('nav[aria-label="Admin"] [aria-current="page"]').count(), 1);
+  assert.equal(await page.locator("html").evaluate(node => node.scrollWidth), 1320);
+  await page.screenshot({ path: join(output, "admin-overview.png") });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.screenshot({ path: join(output, "admin-overview-dark.png") });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.getByRole("link", { name: "Add product" }).click();
   await page.getByRole("heading", { name: "Add product" }).waitFor();
   for (const [name, value] of Object.entries({
@@ -83,7 +89,7 @@ try {
   await deleteForm.getByRole("button", { name: "Delete this draft" }).click();
   await page.getByText("No drafts waiting for review.").waitFor();
 
-  await page.getByRole("link", { name: "Catalog", exact: true }).click();
+  await page.getByRole("link", { name: "Product catalog", exact: true }).click();
   await page.getByRole("searchbox").fill("kafi");
   await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("link", { name: "Masala Chana" }).waitFor();

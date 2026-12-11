@@ -117,6 +117,14 @@ app.MapAiReports();
 app.MapAccountDeletion();
 app.MapProductLookup();
 
+// WS-03: no indexing even for unauthorized, missing or disabled admin routes.
+app.Use((context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/admin"))
+        context.Response.Headers["X-Robots-Tag"] = "noindex";
+    return next(context);
+});
+
 // SU-08: never let a missing or failed versioned download become a cached response.
 app.Use(async (context, next) =>
 {

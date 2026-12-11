@@ -28,6 +28,39 @@ public sealed class CatalogAdminTests
     private const string ReviewUrl = "/admin/review/" + CatalogFixtures.Barcode;
 
     [Fact]
+    public async Task WS_03_WS_07_admin_shell_has_one_current_item_and_private_headers()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        foreach (var path in new[] { "/admin", "/admin/catalog", "/admin/catalog/new", "/admin/review",
+            "/admin/review/new", "/admin/reports", "/admin/account-deletions" })
+        {
+            using var response = await admin.GetAsync(path);
+            response.EnsureSuccessStatusCode();
+            Assert.Contains("noindex", response.Headers.GetValues("X-Robots-Tag"));
+            var csp = response.Headers.GetValues("Content-Security-Policy").Single();
+            Assert.Contains("default-src 'none'", csp);
+            Assert.Contains("font-src 'self'", csp);
+            Assert.Contains("img-src 'self'", csp);
+            var html = await response.Content.ReadAsStringAsync();
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "aria-current=\"page\"").Cast<System.Text.RegularExpressions.Match>());
+            Assert.Contains("aria-label=\"Admin\"", html);
+            Assert.Contains("class=\"status-bar\"", html);
+            Assert.Contains("class=\"band\"", html);
+            Assert.DoesNotContain("<script", html);
+        }
+        var css = await admin.GetStringAsync("/assets/catalog-admin.css");
+        Assert.Contains("tokens.css", css);
+        Assert.DoesNotMatch("#[0-9a-fA-F]{3,8}\\b", css);
+        var sprite = await admin.GetStringAsync("/assets/admin-icons.svg");
+        var manifest = await admin.GetFromJsonAsync<JsonElement>("/assets/admin-icons.json");
+        foreach (var role in manifest.GetProperty("roles").EnumerateArray())
+            Assert.Contains($"id=\"{role.GetString()}\"", sprite);
+    }
+
+    [Fact]
     public async Task SC_21_SC_22_SC_23_admin_can_add_search_edit_retire_restore_and_guard_deletion()
     {
         using var keys = new AccessIssuer();

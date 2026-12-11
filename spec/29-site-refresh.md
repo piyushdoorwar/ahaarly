@@ -1,6 +1,6 @@
 # 29 Site refresh
 
-Status: Approved 2026-12-11 for the admin redesign (WS-03, WS-07 and the admin portion of WS-02). Public-site release, copy, and navigation changes (WS-01, WS-02 public pages, WS-04, WS-05) remain Draft; WS-06 remains a future conditional migration. WS-Q1 is answered (WS-06). Open points WS-Q2 and WS-Q3 in
+Status: Approved 2026-12-11; admin console redesign implemented on main (WS-03, WS-07 and the admin portion of WS-02), with regression CI, visual acceptance and response-time measurement pending. Public-site release, copy, and navigation changes (WS-01, WS-02 public pages, WS-04, WS-05) remain Draft; WS-06 remains a future conditional migration. WS-Q1 is answered (WS-06). Open points WS-Q2 and WS-Q3 in
 [open-questions.md](open-questions.md) are outside this approved slice. Where it overlaps
 [12 Site and updates](12-site-and-updates.md) (SU-01..SU-03, SU-05), this spec governs once
 approved.
@@ -44,6 +44,8 @@ looks like a different product. This spec records what was found and how to fix 
 ## Requirements
 
 Approved admin slice: retain the current server-rendered catalog, review, reports and account-deletion routes, form contracts, access checks and MCP. Share the design tokens and locally bundled licensed font with the public site; preserve public-page content and release routes. Include Reports and Account deletions in the console navigation as existing operator tools. Use the existing confirmed Material Symbols assets where they match the specified roles. Measure the 400ms target and verify light/dark, narrow and desktop layouts before marking this slice Built. The React migration is not part of this slice.
+
+Implementation note: server-rendered shell, shared tokens and locally served licensed assets, active navigation, review count, header, status bar, responsive tables and native CSS view transitions are implemented. The integration and browser fixtures cover the shell and retained catalog actions. Confirm per-action success notices and their pulse, all badge variants, contrast, production response-time target and screenshots in follow-up acceptance; do not mark the whole spec Built. Browser support for cross-document transitions is progressive (MDN @view-transition); unsupported browsers navigate normally.
 
 - WS-01 **One release, on the home page.** The Install section is the only place for the
   current release: version, date, size, SHA-256, the Download button, and a short "What's new"

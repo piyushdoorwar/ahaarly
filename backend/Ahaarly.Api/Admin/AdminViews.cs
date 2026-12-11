@@ -3,6 +3,9 @@ using System.Net;
 using System.Text;
 using Ahaarly.Api.Catalog;
 using Ahaarly.Api.Identity;
+using Ahaarly.Api.Operations;
+using Microsoft.EntityFrameworkCore;
+using System.Reflection;
 
 namespace Ahaarly.Api.Admin;
 
@@ -21,11 +24,10 @@ internal static class AdminViews
     {
         var counts = stats.Lookups.Outcomes;
         return Page("Overview", $"""
-            <div class="heading"><div><h1>Overview</h1><p>Manage packaged foods available to barcode scans.</p></div>
-            <a class="button primary" href="/admin/catalog/new">Add product</a></div>
+            <div class="heading"><a class="button primary" href="/admin/catalog/new">{Icon("add")}Add product</a></div>
             <section class="metrics">
-                {Metric("Approved products", stats.ApprovedProducts, "/admin/catalog")}
-                {Metric("Pending drafts", stats.PendingDrafts, "/admin/review")}
+                {Metric("Approved products", stats.ApprovedProducts, "/admin/catalog", "inventory_2")}
+                {Metric("Pending drafts", stats.PendingDrafts, "/admin/review", "fact_check")}
             </section>
             <section class="panel"><h2>Barcode lookups</h2>
                 <dl class="metrics">
@@ -49,9 +51,14 @@ internal static class AdminViews
             </section>
             """);
 
-        static string Metric(string label, long value, string? href = null) => href is null
-            ? $"""<div class="metric"><dt>{H(label)}</dt><dd>{value:N0}</dd></div>"""
-            : $"""<a class="metric" href="{href}"><span>{H(label)}</span><strong>{value:N0}</strong></a>""";
+        static string Metric(string label, long value, string? href = null, string icon = "group")
+        {
+            if (label is "My Foods" or "Ahaarly catalog" or "No match" or "Catalog unavailable") icon = "barcode_scanner";
+            var tile = $"""<span class="icon-tile">{Icon(icon)}</span>""";
+            return href is null
+                ? $"""<div class="metric">{tile}<div><dt>{H(label)}</dt><dd>{value:N0}</dd></div></div>"""
+                : $"""<a class="metric" href="{href}">{tile}<div><span>{H(label)}</span><strong>{value:N0}</strong></div></a>""";
+        }
     }
 
     internal static IResult AccountDeletions(IReadOnlyList<AccountDeletionReview> pending)
@@ -67,13 +74,13 @@ internal static class AdminViews
                     <button class="button" type="submit">Delete account</button>
                 </form></section>
                 """);
-        return Page("Account deletions", $"<h1>Account deletion requests</h1>{(rows.Length == 0 ? "<p>No pending requests.</p>" : rows.ToString())}");
+        return Page("Account deletion requests", rows.Length == 0 ? "<p class=\"empty\">No pending requests.</p>" : rows.ToString());
     }
 
     internal static IResult AccountDeleted(string email) => Page("Account deleted", $"""
-        <h1>Account deleted</h1><p>Send the deletion confirmation to the verified address now:
+        <section class="panel"><p>Send the deletion confirmation to the verified address now:
         {H(email)}. The address is not retained in the deletion record.</p>
-        <a href="/admin/account-deletions">Return to requests</a>
+        <a href="/admin/account-deletions">Return to requests</a></section>
         """);
 
     internal static IResult List(CatalogPage result, string query, int page, bool retired)
@@ -82,10 +89,10 @@ internal static class AdminViews
         foreach (var version in result.Products)
         {
             var product = version.Product;
-            var status = version.Retired ? """ <small class="tag">Retired</small>""" : "";
+            var status = version.Retired ? """ <small class="tag neutral">Retired</small>""" : "";
             rows.Append($"""
                 <tr><td><a href="/admin/catalog/{product.Barcode}">{H(product.Name)}</a>{status}</td>
-                <td>{H(product.Barcode)}</td><td>{Show(product.Brand)}</td><td>{Show(product.Quantity)}</td>
+                <td class="mono">{H(product.Barcode)}</td><td>{Show(product.Brand)}</td><td>{Show(product.Quantity)}</td>
                 <td>{product.Nutrients?.GetValueOrDefault("kcal"):0.###} / 100 {H(product.Basis)}</td>
                 <td>{Source(product.Source)}</td><td>{version.Version}</td><td>{Date(version.UpdatedAt)}</td></tr>
                 """);
@@ -96,11 +103,10 @@ internal static class AdminViews
             <thead><tr><th>Product</th><th>Barcode</th><th>Brand</th><th>Pack</th><th>Energy (kcal)</th>
             <th>Source</th><th>Version</th><th>Last change</th></tr></thead><tbody>{rows}</tbody></table></div>
             """;
-        return Page("Catalog", $"""
-            <div class="heading"><div><h1>Product catalog</h1><p>Find, add, and maintain packaged foods.</p></div>
-            <a class="button primary" href="/admin/catalog/new">Add product</a></div>
+        return Page("Product catalog", $"""
+            <div class="heading"><a class="button primary" href="/admin/catalog/new">{Icon("add")}Add product</a></div>
             <form class="filters" action="/admin/catalog">
-                <label class="search">Search by barcode, name or brand<input type="search" name="q" value="{H(query)}" maxlength="200"></label>
+                <label class="search">Search by barcode, name or brand<span class="search-field">{Icon("search")}<input type="search" name="q" value="{H(query)}" maxlength="200"></span></label>
                 <label class="check"><input type="checkbox" name="retired" value="1" {checkedValue}> Show retired</label>
                 <button>Search</button>
             </form>
@@ -161,8 +167,7 @@ internal static class AdminViews
         var messages = errors?.Count > 0 ? """<p class="alert" role="alert">Check the highlighted fields and try again.</p>""" : "";
         return Page(title, $"""
             <a class="back" href="{back}">Back to {(draft is not null ? "review group" : newDraft ? "review queue" : "catalog")}</a>
-            <div class="heading"><div><h1>{title}</h1><p>{(active is null ? "Enter values as printed on the product label or cited page." :
-                $"Version {active.Version} · {(active.Retired ? "Retired" : "Active")} · {Date(active.UpdatedAt)}")}</p></div></div>
+            {(active is null ? "<p class=\"notice\">Enter values as printed on the product label or cited page.</p>" : $"<p class=\"notice\">Version {active.Version} · {(active.Retired ? "Retired" : "Active")} · {Date(active.UpdatedAt)}</p>")}
             {messages}{Error("form")}
             <form method="post" action="{action}">
                 {version}
@@ -223,8 +228,8 @@ internal static class AdminViews
             """;
     }
 
-    internal static IResult Delete(ProductVersion product) => Page("Delete product", $"""
-        <div class="heading"><div><h1>Permanently delete product</h1><p>{H(product.Product.Name)} · {H(product.Product.Barcode)}</p></div></div>
+    internal static IResult Delete(ProductVersion product) => Page("Permanently delete product", $"""
+        <p class="notice">{H(product.Product.Name)} · {H(product.Product.Barcode)}</p>
         <form class="panel" method="post" action="/admin/catalog/{product.Product.Barcode}/delete">
             <p>Deleting removes the product and its versions. The audit log keeps a record of this action.</p>
             <input type="hidden" name="version" value="{product.Version}">
@@ -249,7 +254,7 @@ internal static class AdminViews
                     </select>
                     """,
             };
-            return $"""<tr><td>{check}</td><td><a href="/admin/review/{group.Barcode}">{group.Barcode}</a></td><td>{group.Count}</td><td>{Date(group.Latest)}</td></tr>""";
+            return $"""<tr><td>{check}</td><td class="mono"><a href="/admin/review/{group.Barcode}">{group.Barcode}</a></td><td><span class="tag pending">{Icon("schedule")}{group.Count}</span></td><td>{Date(group.Latest)}</td></tr>""";
         });
         var items = groups.Length == 0 ? """<p class="empty">No drafts waiting for review.</p>""" : $"""
             <form method="post" action="/admin/review/bulk">
@@ -259,8 +264,7 @@ internal static class AdminViews
             </form>
             """;
         return Page("Review queue", $"""
-            <div class="heading"><div><h1>Review queue</h1><p>Review product changes by barcode. Select one operator draft per barcode for bulk approval.</p></div>
-                <a class="button primary" href="/admin/review/new">Add draft</a></div>
+            <div class="heading"><p>Review product changes by barcode. Select one operator draft per barcode for bulk approval.</p><a class="button primary" href="/admin/review/new">{Icon("add")}Add draft</a></div>
             {items}{Pagination(page, groups.Length > ProductCatalog.PageSize, "/admin/review")}
             """);
     }
@@ -303,9 +307,8 @@ internal static class AdminViews
             <article class="panel comparison"><h2>Current version {current.Version}</h2>
             <p>{(current.Retired ? "Retired" : "Active")}</p>{Facts(current.Product, null)}</article>
             """;
-        return Page("Review barcode", $"""
-            <a class="back" href="/admin/review">Back to review queue</a>
-            <div class="heading"><div><h1>Review {barcode}</h1><p>Changed values are highlighted against the current version.</p></div></div>
+        return Page($"Review {barcode}", $"""
+            <a class="back" href="/admin/review">Back to review queue</a><p class="notice">Changed values are highlighted against the current version.</p>
             <div class="comparisons">{active}{string.Join("", cards)}</div>
             <section class="panel"><h2>Reject group</h2>
                 <form method="post" action="/admin/review/{barcode}">
@@ -338,9 +341,9 @@ internal static class AdminViews
     }
 
     internal static IResult Problem(string message, int status) => Page("Catalog action", $"""
-        <div class="heading"><h1>Catalog action</h1></div>
+        <section class="panel problem"><img src="/assets/ahaarly.svg" alt="" width="52" height="52"><p>Ahaarly Admin</p>
         <p class="alert" role="alert">{H(message)}</p>
-        <a href="/admin/catalog">Back to catalog</a>
+        <a class="button primary" href="/admin/catalog">Back to catalog</a></section>
         """, status);
 
     internal static IResult Reports(AiReplyReport[] reports, int page)
@@ -354,18 +357,72 @@ internal static class AdminViews
                 <button class="primary">Mark reviewed</button>
             </form></article>
             """);
-        return Page("Reports", $"<h1>AI reply reports</h1>{(reports.Length == 0 ? "<p>No pending reports.</p>" : string.Join("", cards))}{Pagination(page, reports.Length > 50, "/admin/reports")}");
+        return Page("AI reply reports", $"{(reports.Length == 0 ? "<p class=\"empty\">No pending reports.</p>" : string.Join("", cards))}{Pagination(page, reports.Length > 50, "/admin/reports")}");
     }
 
-    private static IResult Page(string title, string body, int code = 200) => Results.Content($"""
-        <!doctype html>
-        <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{H(title)} · Ahaarly Admin</title><link rel="stylesheet" href="/assets/catalog-admin.css"></head>
-        <body><header class="bar"><div class="wrap">
-            <a class="brand" href="/admin">Ahaarly <span>Admin</span></a>
-            <nav aria-label="Admin"><a href="/admin">Overview</a><a href="/admin/catalog">Catalog</a><a href="/admin/review">Review queue</a><a href="/admin/reports">Reports</a><a href="/admin/account-deletions">Account deletions</a></nav>
-        </div></header><main class="wrap">{body}</main></body></html>
-        """, "text/html; charset=utf-8", statusCode: code);
+    // WS-03/07: render shared chrome only after the existing access filter authorizes the request.
+    private static IResult Page(string title, string body, int code = 200) => new ConsolePage(title, body, code);
+
+    private sealed class ConsolePage(string title, string body, int code) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext http)
+        {
+            var db = http.RequestServices.GetRequiredService<CatalogDb>();
+            var pending = await db.Drafts.AsNoTracking().CountAsync(row => row.ReviewedAt == null, http.RequestAborted);
+            var path = http.Request.Path;
+            var current = path.StartsWithSegments("/admin/catalog") ? "catalog"
+                : path.StartsWithSegments("/admin/review") ? "review"
+                : path.StartsWithSegments("/admin/reports") ? "reports"
+                : path.StartsWithSegments("/admin/account-deletions") ? "deletions" : "home";
+            var email = AdminAccess.Actor(http);
+            var local = email.Split('@')[0].Split(new[] { '.', '-', '_' }, StringSplitOptions.RemoveEmptyEntries);
+            var initials = string.Concat(local.Take(2).Select(part => char.ToUpperInvariant(part[0])));
+            if (initials.Length == 0) initials = "A";
+            var version = typeof(AdminViews).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+                ?? typeof(AdminViews).Assembly.GetName().Version?.ToString() ?? "unknown";
+            var description = current switch
+            {
+                "catalog" => "Find, add and maintain packaged foods.",
+                "review" => "Review submitted product changes against the current catalog.",
+                "reports" => "Review reported assistant replies.",
+                "deletions" => "Manage verified account deletion requests.",
+                _ => "Manage packaged foods available to barcode scans.",
+            };
+            var words = title.Split(' ', 2);
+            var heading = H(words[0]) + (words.Length > 1 ? $" <span>{H(words[1])}</span>" : "");
+            var count = pending > 0 ? $"<span class=\"nav-count\" aria-hidden=\"true\">{pending:N0}</span>" : "";
+            string Nav(string key, string href, string label, string icon, string suffix = "") =>
+                $"""<a href="{href}" {(key == current ? "aria-current=\"page\"" : "")} aria-label="{H(label)}">{Icon(icon)}<span>{H(label)}</span>{suffix}</a>""";
+            var html = $"""
+                <!doctype html>
+                <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+                <meta name="robots" content="noindex"><title>{H(title)} · Ahaarly Admin</title>
+                <link rel="stylesheet" href="/assets/catalog-admin.css"></head>
+                <body><a class="skip" href="#content">Skip to content</a><div class="console">
+                <aside class="sidebar"><a class="brand" href="/admin" aria-label="Ahaarly Admin home">
+                    <img src="/assets/ahaarly.svg" width="34" height="34" alt=""><span>Ahaarly<small>Admin</small></span></a>
+                    <nav aria-label="Admin"><span class="nav-label">Catalog</span>
+                    {Nav("home", "/admin", "Overview", "dashboard")}
+                    {Nav("catalog", "/admin/catalog", "Product catalog", "inventory_2")}
+                    {Nav("review", "/admin/review", "Review queue", "fact_check", count)}
+                    <span class="nav-label">Operations</span>
+                    {Nav("reports", "/admin/reports", "Reports", "report")}
+                    {Nav("deletions", "/admin/account-deletions", "Account deletions", "delete")}
+                    </nav><div class="sidebar-foot"><a href="/">{Icon("arrow_back")}Back to site</a>
+                    <a href="/cdn-cgi/access/logout">{Icon("logout")}Sign out</a></div>
+                </aside>
+                <header class="band"><div><h1>{heading}</h1><p>{H(description)}</p></div>
+                    <span class="avatar" role="img" aria-label="{H(email)}" title="{H(email)}">{H(initials)}</span></header>
+                <main id="content" tabindex="-1"><div class="content">{body}</div></main>
+                <footer class="status-bar">Ahaarly Admin <span aria-hidden="true">·</span> API {H(version)}</footer>
+                </div></body></html>
+                """;
+            await Results.Content(html, "text/html; charset=utf-8", statusCode: code).ExecuteAsync(http);
+        }
+    }
+
+    private static string Icon(string name) =>
+        $"""<svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/admin-icons.svg#{name}"></use></svg>""";
 
     private static string Pagination(int page, bool next, string path, string query = "")
     {
@@ -380,7 +437,9 @@ internal static class AdminViews
     private static string H(string? value) => WebUtility.HtmlEncode(value ?? "");
     private static string Show(string? value) => string.IsNullOrEmpty(value) ? "—" : H(value);
     private static string Date(DateTimeOffset value) => value.ToString("dd MMM yyyy HH:mm 'UTC'", CultureInfo.InvariantCulture);
-    private static string Source(string? source) => source == "label_photo" ? "Label photo" : "Cited web page";
+    private static string Source(string? source) => source == "label_photo"
+        ? $"""<span class="tag neutral">{Icon("photo_camera")}Label photo</span>"""
+        : $"""<span class="tag neutral">{Icon("link")}Cited web page</span>""";
 }
 
 internal sealed record AccountDeletionReview(Guid Id, string Email, DateTimeOffset RequestedAt);

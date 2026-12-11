@@ -1,8 +1,6 @@
 import { test, expect } from "@playwright/test";
 
 const ALLOWED_EXTERNAL_HOSTS = new Set([
-  "fonts.googleapis.com",
-  "fonts.gstatic.com",
   "static.cloudflareinsights.com",
 ]);
 
