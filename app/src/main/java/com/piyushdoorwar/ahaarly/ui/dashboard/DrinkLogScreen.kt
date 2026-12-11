@@ -80,9 +80,10 @@ internal fun DrinkQuickAdd(
     iconOnly: Boolean = false,
 ) {
     var add by rememberSaveable(date.toString()) { mutableStateOf(false) }
+    val action by vm.action.collectAsStateWithLifecycle()
     val open = { vm.clearError(); add = true }
-    if (iconOnly) TooltipIconButton(AppIcons.add, "Add drink", onClick = open)
-    else PrimaryButton(onClick = open) {
+    if (iconOnly) TooltipIconButton(AppIcons.add, "Add drink", enabled = !action.busy, onClick = open)
+    else PrimaryButton(onClick = open, enabled = !action.busy) {
         Icon(painterResource(AppIcons.add), null, Modifier.size(18.dp))
         Text("Add drink", Modifier.padding(start = 6.dp))
     }
@@ -112,6 +113,7 @@ internal fun DrinkLogScreen(
                     val water = shown.filter { it.isLoggedDrink() && it.plainWater }.sumOf { it.volumeMl }
                     DashboardNote("${displayAmount(water, "mL")} mL plain water logged in Ahaarly")
                     DrinkQuickAdd(vm, date, today, zone, settings)
+                    action.status?.let { ActivityStatusLine(it, ActivityStatus.RUNNING) }
                     action.error?.let { Text(it, color = colors.warning) }
                 }
             }
@@ -195,6 +197,7 @@ private fun DrinkEditor(
 ) {
     val action by vm.action.collectAsStateWithLifecycle()
     val id = rememberSaveable(original?.id) { original?.id ?: RecordIds.new() }
+    var attemptedSave by remember(id) { mutableStateOf(false) }
     var type by remember(original) { mutableStateOf(when {
         original == null || original.plainWater -> DrinkType.WATER
         else -> DrinkType.OTHER
@@ -235,44 +238,44 @@ private fun DrinkEditor(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DrinkType.entries.forEach { option ->
-                        FilterChip(type == option, { type = option; label = "" }, { Text(option.label) })
+                        FilterChip(type == option, { type = option; label = "" }, { Text(option.label) }, enabled = !action.busy)
                     }
                 }
                 if (type != DrinkType.WATER) {
-                    OutlinedTextField(label, { label = it.take(80) }, singleLine = true, label = { Text("Drink name") })
+                    OutlinedTextField(label, { label = it.take(80) }, singleLine = true, label = { Text("Drink name") }, enabled = !action.busy)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!choosingBottle && amount == "250", { choosingBottle = false; amount = "250" }, { Text("250 mL") })
+                    FilterChip(!choosingBottle && amount == "250", { choosingBottle = false; amount = "250" }, { Text("250 mL") }, enabled = !action.busy)
                     FilterChip(choosingBottle, {
                         choosingBottle = true
                         if (settings?.dashboard?.bottleMl == null) rememberBottle = true
-                    }, { Text("My bottle") })
-                    FilterChip(!choosingBottle && amount != "250", { choosingBottle = false }, { Text("Custom amount") })
+                    }, { Text("My bottle") }, enabled = !action.busy)
+                    FilterChip(!choosingBottle && amount != "250", { choosingBottle = false }, { Text("Custom amount") }, enabled = !action.busy)
                 }
                 if (choosingBottle) {
                     OutlinedTextField(bottle, { bottle = it; rememberBottle = true }, singleLine = true,
-                        label = { Text("Bottle capacity in mL") }, keyboardOptions = decimal,
+                        label = { Text("Bottle capacity in mL") }, keyboardOptions = decimal, enabled = !action.busy,
                         isError = bottle.isNotBlank() && !validDrinkMl(parsedBottle))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(!half, { half = false }, { Text("Full bottle") })
-                        FilterChip(half, { half = true }, { Text("Half bottle") })
+                        FilterChip(!half, { half = false }, { Text("Full bottle") }, enabled = !action.busy)
+                        FilterChip(half, { half = true }, { Text("Half bottle") }, enabled = !action.busy)
                     }
                 } else {
                     OutlinedTextField(amount, { amount = it }, singleLine = true, label = { Text("Amount drunk in mL") },
-                        keyboardOptions = decimal, isError = amount.isNotBlank() && !validDrinkMl(volume))
+                        keyboardOptions = decimal, enabled = !action.busy, isError = amount.isNotBlank() && !validDrinkMl(volume))
                 }
                 if (original != null) OutlinedTextField(drinkDate, { drinkDate = it }, singleLine = true,
-                    label = { Text("Food day (YYYY-MM-DD)") }, isError = parsedDate == null || parsedDate > today)
+                    label = { Text("Food day (YYYY-MM-DD)") }, enabled = !action.busy, isError = parsedDate == null || parsedDate > today)
                 OutlinedTextField(time, { time = it }, singleLine = true,
                     label = { Text(if (date == today) "Time (HH:mm, defaults to now)" else "Time (HH:mm)") },
-                    isError = time.isNotBlank() && (consumed == null || consumed.toInstant().isAfter(now)))
+                    enabled = !action.busy, isError = time.isNotBlank() && (consumed == null || consumed.toInstant().isAfter(now)))
                 if (valid) Text("$displayName · ${displayAmount(requireNotNull(volume), "mL")} mL · $parsedDate at " +
                     requireNotNull(consumed).toLocalTime().format(drinkClock))
                 if (original?.foodEntryId != null && valid &&
                     (parsedDate?.toString() != original.date || original.consumedAt != consumed.toInstant().toEpochMilli())
                 ) Text("This also updates the linked Food log entry's date and time.")
                 if (settings?.hydrationSync == true) Text("Saves to Ahaarly and syncs to Health Connect.")
-                action.error?.let { Text(it, color = LocalAhaarlyColors.current.warning) }
+                if (attemptedSave && !action.busy) action.error?.let { Text(it, color = LocalAhaarlyColors.current.warning) }
             }
         },
         confirmButton = {
@@ -281,8 +284,9 @@ private fun DrinkEditor(
                 val row = DrinkEntry(id, requireNotNull(parsedDate).toString(), at.toInstant().toEpochMilli(), at.offset.totalSeconds,
                     displayName, type == DrinkType.WATER, requireNotNull(volume), original?.foodEntryId,
                     original?.proposalMessageId, syncVersion = original?.syncVersion ?: 1)
+                attemptedSave = true
                 vm.saveDrink(row, parsedBottle.takeIf { choosingBottle && rememberBottle }, close)
-            }) { Text("Save") }
+            }) { Text(if (attemptedSave && action.savingLocally) "Saving…" else "Save") }
         },
         dismissButton = { TextButton(onClick = close, enabled = !action.busy) { Text("Cancel") } },
     )

@@ -80,12 +80,11 @@ class EntrySyncRepository(
         onLocalSaved: () -> Unit = {},
     ) = mutex.withLock {
         val confirmed = original.confirmedEdit(edited, System.currentTimeMillis())
-        drinks.editWithFood(original, edited, reviewedDrink) {
+        drinks.editWithFood(original, edited, reviewedDrink, onCommitted = onLocalSaved) {
             check(original.id == edited.id && dao.entry(original.id) == original && original.isLogged())
             check(NutritionRules.violations(edited.foodItem()).isEmpty())
             dao.updateEntries(listOf(confirmed))
         }
-        onLocalSaved()
         sync(listOf(confirmed), zone, canRead)
     }
 

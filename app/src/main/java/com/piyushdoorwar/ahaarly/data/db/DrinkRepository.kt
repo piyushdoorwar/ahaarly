@@ -18,6 +18,12 @@ internal const val DRINK_DELETING = "pending_delete"
 
 fun DrinkEntry.isLoggedDrink(): Boolean = status != DRINK_PROPOSED && status != DRINK_DELETING
 
+/** LK-19 / DH-16: notify the UI after Room commits, before any Health Connect work. */
+internal suspend fun afterDrinkLocalCommit(onCommitted: () -> Unit, sync: suspend () -> Unit) {
+    onCommitted()
+    sync()
+}
+
 class DrinkRepository(
     private val database: AhaarlyDatabase,
     private val health: HealthConnectGateway,
@@ -26,7 +32,7 @@ class DrinkRepository(
     private val dao = database.drinkDao()
     private val mutex = Mutex()
 
-    suspend fun save(entry: DrinkEntry): FoodEntry? = mutex.withLock {
+    suspend fun save(entry: DrinkEntry, onLocalSaved: () -> Unit = {}): FoodEntry? = mutex.withLock {
         require(validDrinkMl(entry.volumeMl) && entry.label.isNotBlank() && entry.consumedAt <= Instant.now().toEpochMilli())
         val syncEnabled = settings.values.first().hydrationSync
         val (saved, changedFood) = database.withTransaction {
@@ -45,7 +51,9 @@ class DrinkRepository(
             if (current == null) dao.insert(saved) else dao.update(saved)
             saved to changed
         }
-        if (saved.status == DRINK_PENDING && syncEnabled) sync(saved)
+        afterDrinkLocalCommit(onLocalSaved) {
+            if (saved.status == DRINK_PENDING && syncEnabled) sync(saved)
+        }
         changedFood
     }
 
@@ -63,7 +71,8 @@ class DrinkRepository(
         )
     }
 
-    suspend fun editWithFood(original: FoodEntry, edited: FoodEntry, reviewed: DrinkEntry?, commitFood: suspend () -> Unit) =
+    suspend fun editWithFood(original: FoodEntry, edited: FoodEntry, reviewed: DrinkEntry?,
+        onCommitted: () -> Unit = {}, commitFood: suspend () -> Unit) =
         mutex.withLock {
             val enabled = settings.values.first().hydrationSync
             val changed = database.withTransaction {
@@ -73,7 +82,9 @@ class DrinkRepository(
                 val revised = current?.withFoodEdit(original, edited)?.takeUnless { it == current }
                 revised?.let { editedDrink(requireNotNull(current), it, enabled).also { row -> dao.update(row) } }
             }
-            if (changed?.status == DRINK_PENDING && enabled) sync(changed)
+            afterDrinkLocalCommit(onCommitted) {
+                if (changed?.status == DRINK_PENDING && enabled) sync(changed)
+            }
         }
 
     suspend fun removeFood(original: FoodEntry, reviewed: DrinkEntry?, commitFood: suspend () -> Unit) =

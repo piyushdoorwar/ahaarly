@@ -48,7 +48,18 @@ internal data class DashboardHealth(
     val steps: Map<LocalDate, Long?> = emptyMap(),
 )
 
-internal data class DrinkAction(val busy: Boolean = false, val error: String? = null)
+internal data class DrinkAction(val busy: Boolean = false, val error: String? = null,
+    val savingLocally: Boolean = false, val locallySaved: Boolean = false) {
+    val status: String? get() = when {
+        savingLocally -> "Saving drink…"
+        locallySaved && busy -> "Finishing drink update…"
+        else -> null
+    }
+
+    fun afterLocalSave() = copy(savingLocally = false, locallySaved = true)
+    fun failed() = DrinkAction(error = if (locallySaved) "Drink saved. Couldn't finish the update; check the sync status."
+        else "Couldn't update the drink log. Try again.")
+}
 
 internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as AhaarlyApp).container
@@ -154,11 +165,22 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         }, externalMeals.orEmpty(), externalDrinks.orEmpty(), externalSteps.orEmpty())
     }
 
-    fun saveDrink(entry: DrinkEntry, bottle: Double?, done: () -> Unit) = act {
-        if (bottle != null && validDrinkMl(bottle)) container.settings.setBottleSize(bottle)
-        container.drinks.save(entry)?.let { container.sync.syncAfterDrink(it, ZoneId.systemDefault()) }
-        container.telemetry.recordFeature("proposal_confirmed", "dashboard", detail = "drink", secondary = 1.0)
-        done()
+    fun saveDrink(entry: DrinkEntry, bottle: Double?, done: () -> Unit) = act(savingLocally = true) {
+        container.drinks.save(entry) {
+            _action.value = _action.value.afterLocalSave()
+            done()
+            // Preferences and diagnostics must not delay or redefine a committed drink.
+            viewModelScope.launch {
+                try {
+                    if (bottle != null && validDrinkMl(bottle)) container.settings.setBottleSize(bottle)
+                } catch (error: CancellationException) { throw error }
+                catch (_: Exception) { }
+                try {
+                    container.telemetry.recordFeature("proposal_confirmed", "dashboard", detail = "drink", secondary = 1.0)
+                } catch (error: CancellationException) { throw error }
+                catch (_: Exception) { }
+            }
+        }?.let { container.sync.syncAfterDrink(it, ZoneId.systemDefault()) }
     }
 
     fun deleteDrink(entry: DrinkEntry) = act { container.drinks.delete(entry) }
@@ -169,9 +191,9 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     fun syncExisting(entries: List<DrinkEntry>) = act { container.drinks.reviewedExisting(entries) }
     fun clearError() { if (!_action.value.busy) _action.value = DrinkAction() }
 
-    private fun act(block: suspend () -> Unit) {
+    private fun act(savingLocally: Boolean = false, block: suspend () -> Unit) {
         if (_action.value.busy) return
-        _action.value = DrinkAction(busy = true)
+        _action.value = DrinkAction(busy = true, savingLocally = savingLocally)
         viewModelScope.launch {
             try {
                 block()
@@ -179,7 +201,7 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                _action.value = DrinkAction(error = "Couldn't update the drink log. Try again.")
+                _action.value = _action.value.failed()
             }
         }
     }
