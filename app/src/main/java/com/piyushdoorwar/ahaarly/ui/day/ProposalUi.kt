@@ -433,10 +433,14 @@ private fun ColumnLabel(label: String, modifier: Modifier = Modifier) {
 fun FoodEditor(
     row: FoodEntry, onDismiss: () -> Unit, onSave: (FoodEntry) -> Unit,
     onRemove: (() -> Unit)? = null, creating: Boolean = false,
+    packagedReview: Boolean = false,
+    onReviewSave: ((FoodEntry, Set<String>) -> Unit)? = null,
 ) {
     val item = remember(row) { row.foodItem() }
     val initialTime = remember(item) { item.eatenAt.atOffset(item.eatenAtOffset).format(clockFormat) }
     var name by remember(row) { mutableStateOf(row.name) }
+    var brand by remember(row) { mutableStateOf(row.brand.orEmpty()) }
+    var packSize by remember(row) { mutableStateOf(row.product_size.orEmpty()) }
     var quantity by remember(row) { mutableStateOf(com.piyushdoorwar.ahaarly.core.format.Numbers.editable(row.quantity, row.unit)) }
     var unit by remember(row) { mutableStateOf(row.unit) }
     var meal by remember(row) { mutableStateOf(item.mealType) }
@@ -469,6 +473,10 @@ fun FoodEditor(
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 525.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
+                    if (packagedReview) {
+                        OutlinedTextField(brand, { brand = it }, label = { Text("Brand") }, singleLine = true)
+                        OutlinedTextField(packSize, { packSize = it }, label = { Text("Pack size") }, singleLine = true)
+                    }
                     OutlinedTextField(date, { date = it }, label = { Text("Food date (YYYY-MM-DD)") }, isError = currentDate == null)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(quantity, { quantity = it }, Modifier.weight(1f), label = { Text("Quantity") },
@@ -514,13 +522,26 @@ fun FoodEditor(
                         val newDate = requireNotNull(currentDate)
                         val newTime = if (time == initialTime && date == row.date) item.eatenAt.atOffset(item.eatenAtOffset) else
                             EntryTime.resolve(newDate, currentTime, meal, Instant.now(), zone).toOffsetDateTime()
-                        onSave(row.copy(date = newDate.toString()).withItem(item.copy(
-                            name = name.trim(), quantity = newQuantity, unit = unit.trim(), mealType = meal,
+                        val edited = row.copy(date = newDate.toString(),
+                            product_size = if (packagedReview) packSize.trim().takeIf(String::isNotBlank) else row.product_size).withItem(item.copy(
+                            name = name.trim(), brand = if (packagedReview) brand.trim().takeIf(String::isNotBlank) else row.brand,
+                            quantity = newQuantity, unit = unit.trim(), mealType = meal,
                             eatenAt = newTime.toInstant(), eatenAtOffset = newTime.offset,
                             kcal = result.getValue("kcal"), proteinG = result.getValue("protein_g"),
                             carbsG = result.getValue("carbs_g"), fatG = result.getValue("fat_g"), fiberG = result["fiber_g"],
                             nutrients = result.filterKeys { NutrientCatalog[it]?.core == false },
-                        )))
+                        ))
+                        // Compare the user's raw input to the displayed initial values, not the scaled result.
+                        // Formatting and proportional scaling alone are not a product nutrition edit.
+                        val originalValues = item.allValues()
+                        val changed = (originalValues.keys + values.keys).filterTo(mutableSetOf()) { key ->
+                            val initial = originalValues[key]?.let {
+                                com.piyushdoorwar.ahaarly.core.format.Numbers.editable(it, NutrientCatalog[key]?.unit?.symbol)
+                            }.orEmpty()
+                            val raw = values[key].orEmpty()
+                            raw != initial && raw.nonNegative() != initial.nonNegative()
+                        }
+                        if (onReviewSave != null) onReviewSave(edited, changed) else onSave(edited)
                     }) { Text(if (creating) "Review and save" else "Apply") }
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                 }

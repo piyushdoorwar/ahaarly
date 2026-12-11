@@ -42,7 +42,10 @@ fun MyFoodEditor(
     requestedEquivalent: ServingMeasure? = null,
     loggedSeed: LoggedFoodSeed? = null,
     reviewingCapture: Boolean = false,
+    captureDetails: Boolean = false,
 ) {
+    var barcode by remember(initial) { mutableStateOf(initial.barcode) }
+    var scanningBarcode by remember(initial) { mutableStateOf(false) }
     var name by remember(initial) { mutableStateOf(initial.name.orEmpty()) }
     var brand by remember(initial) { mutableStateOf(initial.brand.orEmpty()) }
     var size by remember(initial) { mutableStateOf(initial.size.orEmpty()) }
@@ -59,7 +62,7 @@ fun MyFoodEditor(
         initial.copy(equivalent_amount = equivalent.number(), equivalent_unit = equivalentUnit.optional())
     } else {
         val edited = initial.copy(
-            name = name.optional(), brand = brand.optional(), size = size.optional(),
+            name = name.optional(), brand = brand.optional(), size = size.optional(), barcode = barcode,
             aliases = aliases.split(',').mapNotNull { it.optional() }.distinct(),
             portion = initial.portion.takeIf { portion == it?.let(::displayAmount).orEmpty() } ?: portion.number(),
             unit = unit.optional(), equivalent_amount = equivalent.number(), equivalent_unit = equivalentUnit.optional(),
@@ -74,13 +77,43 @@ fun MyFoodEditor(
         raw.isNotBlank() && raw.number()?.let { value -> NutrientCatalog[key]?.let { value in 0.0..it.max } } != true
     }
     val problems = (food.issues() + loggedSeed?.problems(food).orEmpty() + invalid.keys.map { NutrientCatalog[it]?.label ?: it } +
-        listOfNotNull("Equivalent weight or volume".takeIf { equivalent.isNotBlank() && equivalent.number() == null })).distinct()
+        listOfNotNull("Equivalent weight or volume".takeIf { equivalent.isNotBlank() && equivalent.number() == null },
+            "Brand".takeIf { captureDetails && food.brand.isNullOrBlank() },
+            "Pack size".takeIf { captureDetails && food.size.isNullOrBlank() })).distinct()
     val colors = LocalAhaarlyColors.current
     val decimals = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     val fields = NutrientCatalog.all.filter {
         it in NutrientCatalog.required || it.key in initial.nutrients || it.key in saved?.nutrients.orEmpty() || more
     }
 
+    val missingNutrients = if (captureDetails) NutrientCatalog.required.filter { it.key !in initial.nutrients } else emptyList()
+    val missingIdentity = if (captureDetails) listOfNotNull("name".takeIf { initial.name.isNullOrBlank() },
+        "brand".takeIf { initial.brand.isNullOrBlank() }, "size".takeIf { initial.size.isNullOrBlank() }) else emptyList()
+    val missingReference = captureDetails && (initial.portion == null || initial.unit.isNullOrBlank())
+    val nutrientField: @Composable (com.piyushdoorwar.ahaarly.core.model.Nutrient) -> Unit = { nutrient ->
+        OutlinedTextField(values[nutrient.key].orEmpty(), { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
+            label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, keyboardOptions = decimals,
+            isError = nutrient.key in invalid || ((catalogNote != null || captureDetails) &&
+                nutrient in NutrientCatalog.required && nutrient.key !in food.nutrients), singleLine = true)
+    }
+    val identityField: @Composable (String) -> Unit = { key ->
+        when (key) {
+            "name" -> OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Food name") },
+                singleLine = true, isError = captureDetails && name.isBlank())
+            "brand" -> OutlinedTextField(brand, { brand = it }, Modifier.fillMaxWidth(), label = { Text("Brand") },
+                singleLine = true, isError = captureDetails && brand.isBlank())
+            "size" -> OutlinedTextField(size, { size = it }, Modifier.fillMaxWidth(), label = { Text("Product size") },
+                singleLine = true, isError = captureDetails && size.isBlank())
+        }
+    }
+    val referenceFields: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(portion, { portion = it }, Modifier.weight(1f), label = { Text("Portion") }, keyboardOptions = decimals,
+                isError = captureDetails && (portion.number() ?: 0.0) <= 0)
+            OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Unit") },
+                singleLine = true, isError = captureDetails && unit.isBlank())
+        }
+    }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
             Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -90,7 +123,10 @@ fun MyFoodEditor(
                     catalogNote?.let { Text(it, color = colors.muted) }
                     if (initial.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
                         com.piyushdoorwar.ahaarly.ui.barcode.WebSourceLink(initial.sourceUrl)
-                    initial.barcode?.let { Text("Barcode $it", color = colors.muted) }
+                    barcode?.let { Text("Barcode $it", color = colors.muted) }
+                    if (captureDetails && barcode == null) TextButton(onClick = { scanningBarcode = true }) {
+                        Text("Scan barcode (optional)")
+                    }
                     FoodChangeSummary(saved, food)
                     if (food.needsEquivalent) Text("Add a weight or volume so other amounts can be logged.", color = colors.muted)
                     if (onBarcode != null) TextButton(onClick = onBarcode) { Text("Scan barcode") }
@@ -100,14 +136,17 @@ fun MyFoodEditor(
                         Text(initial.label, style = MaterialTheme.typography.titleSmall)
                         Text("Reference portion: ${initial.serving}", color = colors.muted)
                     } else {
-                        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Food name") }, singleLine = true)
-                        OutlinedTextField(brand, { brand = it }, Modifier.fillMaxWidth(), label = { Text("Brand") }, singleLine = true)
-                        OutlinedTextField(size, { size = it }, Modifier.fillMaxWidth(), label = { Text("Product size") }, singleLine = true)
-                        OutlinedTextField(aliases, { aliases = it }, Modifier.fillMaxWidth(), label = { Text("Aliases, separated by commas") })
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(portion, { portion = it }, Modifier.weight(1f), label = { Text("Portion") }, keyboardOptions = decimals)
-                            OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Unit") }, singleLine = true)
+                        if (captureDetails && (missingNutrients.isNotEmpty() || missingIdentity.isNotEmpty() || missingReference)) {
+                            Text("Missing details", style = MaterialTheme.typography.titleSmall)
+                            if (missingReference) referenceFields()
+                            if (missingNutrients.isNotEmpty()) Text("Nutrition per reference portion", color = colors.muted)
+                            missingNutrients.forEach { nutrientField(it) }
+                            missingIdentity.forEach { identityField(it) }
+                            Text("Existing details (editable)", style = MaterialTheme.typography.titleSmall)
                         }
+                        listOf("name", "brand", "size").filterNot { it in missingIdentity }.forEach { identityField(it) }
+                        OutlinedTextField(aliases, { aliases = it }, Modifier.fillMaxWidth(), label = { Text("Aliases, separated by commas") })
+                        if (!missingReference) referenceFields()
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(equivalent, { equivalent = it }, Modifier.weight(1f), label = { Text("Equivalent") }, keyboardOptions = decimals)
@@ -116,13 +155,7 @@ fun MyFoodEditor(
                     if (requestedEquivalent == null) {
                         if (loggedSeed != null) LoggedPortionSummary(loggedSeed, food)
                         Text("Nutrition per reference portion", style = MaterialTheme.typography.titleSmall)
-                        fields.forEach { nutrient ->
-                            OutlinedTextField(values[nutrient.key].orEmpty(), { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
-                                label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, keyboardOptions = decimals,
-                                isError = nutrient.key in invalid || (catalogNote != null &&
-                                    nutrient in NutrientCatalog.required && nutrient.key !in food.nutrients),
-                                singleLine = true)
-                        }
+                        fields.filterNot { it in missingNutrients }.forEach { nutrientField(it) }
                         TextButton(onClick = { more = !more }) { Text(if (more) "Show fewer fields" else "More nutrients") }
                     }
                 }
@@ -133,6 +166,9 @@ fun MyFoodEditor(
             }
         }
     }
+    if (scanningBarcode) com.piyushdoorwar.ahaarly.ui.barcode.BarcodeAssociationSheet(
+        food.label.ifBlank { "this product" }, onClose = { scanningBarcode = false },
+        onConfirm = { code, done -> barcode = code; done(true); scanningBarcode = false })
 }
 
 @Composable

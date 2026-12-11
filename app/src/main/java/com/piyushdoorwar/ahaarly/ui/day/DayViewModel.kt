@@ -511,14 +511,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun edit(row: FoodEntry) = runAction {
+    fun edit(row: FoodEntry, changedNutrients: Set<String> = emptySet()) = runAction {
         val stored = dao.entry(row.id)
         if (stored?.status == "proposed") {
             val linked = container.database.drinkDao().linked(row.id)
             container.drinks.editWithFood(stored, row, linked) {
-                // Until PK-11 manual provenance is applied, never auto-save stale label values.
-                if (stored.name != row.name || stored.brand != row.brand || stored.product_size != row.product_size ||
-                    stored.foodItem().allValues() != row.foodItem().allValues()) container.packaged.skip(row.id)
+                container.packaged.editReview(stored, row, changedNutrients)
                 dao.updateEntries(listOf(row))
             }
         }

@@ -562,6 +562,16 @@ fun DayScreen(
                                     "different" -> if (ref != null) TextButton(enabled = followUpsEnabled, onClick = {
                                         packagedComparison = ref to capture.food
                                     }) { Text("Update saved food") }
+                                    "ready" -> if (row.my_food_id == null) {
+                                        val gaps = capture.missing.joinToString(", ") { it.replace("per_100.", "").replace('_', ' ') }
+                                        Text(if (gaps.isBlank()) "Product details ready to save" else "To save it, add: $gaps",
+                                            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                                        TextButton(enabled = followUpsEnabled, onClick = {
+                                            packagedDetails = row.id to capture.food
+                                        }) { Text("Save to My Foods") }
+                                    }
+                                    "ambiguous" -> Text("Several saved foods match; review them in My Foods",
+                                        color = colors.muted, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -672,7 +682,7 @@ fun DayScreen(
     )
     packagedDetails?.let { (entryId, food) ->
         MyFoodEditor(food, title = "Add product details", onDismiss = { packagedDetails = null },
-            onSave = { vm.addPackagedDetails(entryId, it) { packagedDetails = null } })
+            captureDetails = true, onSave = { vm.addPackagedDetails(entryId, it) { packagedDetails = null } })
     }
     packagedComparison?.let { (ref, food) ->
         MyFoodEditor(food, title = "Update saved food", saved = ref.food, onDismiss = { packagedComparison = null },
@@ -700,6 +710,8 @@ fun DayScreen(
             onDismiss = { editing = null },
             onSave = { vm.edit(it); editing = null },
             onRemove = { vm.removeItem(row.id); editing = null },
+            packagedReview = content.actions.any { it.id == packagedSaveId(row.id) },
+            onReviewSave = { edited, changed -> vm.edit(edited, changed); editing = null },
         )
     }
 }
