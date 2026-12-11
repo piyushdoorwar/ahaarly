@@ -39,7 +39,7 @@ its row in the index below; a release review checks that every status matches th
 | 08 | [08-memory.md](08-memory.md) | Folded into 13, 14 and 15 | Superseded |
 | 09 | [09-backup.md](09-backup.md) | Export and import | Built (spec 32 replaces BK-11..BK-13) |
 | 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log, estimated cost | Approved (Built except UL-07, which waits for spec 24) |
-| 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved (Built except RL-14 Play app signing, PL-Q9, RL-21 preflight script) |
+| 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved (Built except RL-14 Play app signing, PL-Q9) |
 | 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Built |
 | 13 | [13-my-foods.md](13-my-foods.md) | Saved foods, nutrition capture, portions, and chat reuse | Built |
 | 14 | [14-chat-interaction.md](14-chat-interaction.md) | Conversations, streaming, dictation, Markdown, and in-app actions | Approved (Built except MN-01, OC-01..OC-07 and TS-01..TS-02) |

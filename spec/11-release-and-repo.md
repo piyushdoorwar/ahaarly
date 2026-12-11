@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved (Built except RL-14 Play app signing, PL-Q9, and the RL-21 preflight script)
+Status: Approved (Built except RL-14 Play app signing, PL-Q9)
 
 ## Identity
 
