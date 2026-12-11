@@ -590,3 +590,23 @@
 .food-log-totals { padding: 16px; }
 .food-log-totals .metric { flex: 1; }
 .receipt-status .status { font-size: 12px; line-height: 16px; }
+
+/* MN-01/02, PR-09: drawer alignment and inactive search. Calendar annotation is a fixed-size icon. */
+.drawer-brand { gap: 12px; }
+.drawer-brand .mark { margin-inline-end: 4px; }
+.drawer-action { gap: 12px; padding: 4px 8px 4px 0; }
+.drawer-leading { width: 40px; flex: 0 0 40px; display: flex; align-items: center; }
+.drawer-chats-label { padding-inline: 0; }
+.drawer .history-link { padding-inline-start: 0; gap: 12px; }
+.history-badge { width: 40px; justify-items: start; }
+.history-badge > .icon { width: 24px; height: 24px; }
+.calendar-badge > .icon { width: 32px; height: 32px; }
+.calendar-day { inset: 15.333px auto 0 0; width: 32px; height: 9.333px; font-size: 9px; line-height: 9px; }
+.chat-search { min-height: 56px; }
+.chat-search label, .chat-search-activate { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 56px; padding: 0 8px 0 0; }
+.chat-search-activate { background: transparent; border: 0; text-align: start; color: var(--muted); border-radius: 12px; }
+.chat-search-activate .search-query, .drawer-footer .profile-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.drawer-footer { min-height: 64px; padding: 0 16px; gap: 0; }
+.drawer-footer .link-row { min-height: 48px; gap: 12px; padding: 0; }
+.drawer-footer > .icon-button { justify-items: end; }
+.drawer-footer > .icon-button > .icon { transform: translateX(2px); }

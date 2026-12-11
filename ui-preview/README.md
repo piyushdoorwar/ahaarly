@@ -87,3 +87,5 @@ AHAARLY_ADMIN_PREVIEW_DIR=/tmp/ahaarly-admin-preview \
 To change a symbol, edit [the icon manifest](../app/icons.json) and run
 `python3 scripts/fetch_icons.py` from the repository root. Refresh the preview to
 load the generated artwork. Compose and the preview each apply their own sizing and tint.
+
+Drawer acceptance (MN-01/02, PR-09): open the menu by button and swipe, verify no search keyboard until explicit activation, type and clear, close and reopen. Check the calendar on one- and two-digit dates and the profile footer with long names. On Android repeat at the largest font size and with TalkBack; the browser preview is not a substitute for actual IME and font rendering tests.

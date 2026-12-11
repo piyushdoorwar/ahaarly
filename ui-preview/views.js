@@ -763,7 +763,7 @@ const Ahaarly = (() => {
           node("drawerBrand"),
           node("structured", { className: "drawer-actions col" }, [
             node("drawerAction", { label: "Dashboard", name: "dashboard", action: go("dashboard") }),
-            node("chatSearch", { value: draft.query || "" }),
+            node("chatSearch", { value: draft.query || "", active: !!draft.searchActive }),
             node("drawerAction", { label: "New chat", name: "new-chat", action: ["newChat"], outlined: true })
           ]),
           t("Chats", "label drawer-chats-label", "muted"),

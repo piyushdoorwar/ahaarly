@@ -318,9 +318,23 @@ function block(d) {
       block({ type: "mark", filled: true }), el("h2", "", "Ahaarly")
     ]);
     case "drawerAction": return act("drawer-action" + (d.outlined ? " outlined" : ""), d.label, d.action, [
-      labelIcon(d.name), el("span", "", d.label)
+      add(el("span", "drawer-leading"), [labelIcon(d.name)]), el("span", "", d.label)
     ]);
     case "chatSearch": {
+      if (!d.active) {
+        const activate = act("chat-search-activate", "Search chats", () => {
+          ui.modal.draft.searchActive = true;
+          draw();
+          activeDialog()?.querySelector('input[name="query"]')?.focus();
+        }, [add(el("span", "drawer-leading"), [labelIcon("search")]), el("span", "search-query", d.value || "Search chats")]);
+        const clear = act("icon-button", "Clear search", () => {
+          ui.modal.draft.query = "";
+          draw();
+          activeDialog()?.querySelector(".chat-search-activate")?.focus();
+        }, [labelIcon("close")]);
+        clear.hidden = !d.value;
+        return add(el("div", "chat-search"), [activate, clear]);
+      }
       const input = el("input");
       input.type = "search";
       input.name = "query";
@@ -339,10 +353,10 @@ function block(d) {
         refreshFilter("query");
       }
       input.addEventListener("input", updateQuery);
-      return add(el("div", "chat-search"), [add(el("label"), [labelIcon("search"), input]), clear]);
+      return add(el("div", "chat-search"), [add(el("label"), [add(el("span", "drawer-leading"), [labelIcon("search")]), input]), clear]);
     }
     case "history": return chatHistoryItem(d);
-    case "profileLink": return act("link-row", "Open Profile", d.action, [block({ type: "avatar", name: d.name, photo: d.photo }), d.label]);
+    case "profileLink": return act("link-row", "Open Profile", d.action, [block({ type: "avatar", name: d.name, photo: d.photo }), el("span", "profile-name", d.label)]);
     case "link": return act("link-row", d.label, d.action, [
       d.name && labelIcon(d.name),
       add(el("span", "copy"), [el("strong", "", d.label), d.detail && el("small", "", d.detail)]),
