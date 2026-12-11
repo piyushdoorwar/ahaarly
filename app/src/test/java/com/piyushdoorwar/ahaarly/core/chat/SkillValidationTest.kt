@@ -61,6 +61,17 @@ class SkillValidationTest {
         assertTrue(savedFoodSelectionProblem("Invented oats", "one", library, emptyList())?.contains("ambiguous") == true)
     }
 
+    @Test fun `SK-59a unsaved estimate may adopt an independent label without stale values`() {
+        val estimate = MyFood("Fixture", portion = 1.0, unit = "tbsp",
+            equivalent_amount = 15.0, equivalent_unit = "g", nutrients = mapOf("fiber_g" to 0.0),
+            source = com.piyushdoorwar.ahaarly.core.model.MyFoodSource.AI_ESTIMATE)
+        val label = estimate.copy(portion = 100.0, unit = "g", equivalent_amount = null, equivalent_unit = null,
+            nutrients = mapOf("kcal" to 196.0), source = com.piyushdoorwar.ahaarly.core.model.MyFoodSource.LABEL_PHOTO)
+        assertTrue(validateSavedUpdate(estimate, label, "", "") is SkillValidation.Invalid)
+        assertEquals(SkillValidation.Valid(label), validateSavedUpdate(estimate, label, "", "From label", true))
+        assertTrue(validateSavedUpdate(estimate.copy(source = label.source), label, "", "From label", true) is SkillValidation.Invalid)
+    }
+
     @Test fun `SK-20 SK-21 SK-30 reject ambiguous delete missing target and unknown screen`() {
         val candidates = listOf(EntryTarget("a", "Invented chai · 2026-12-09"), EntryTarget("b", "Invented chai · 2026-12-09"))
         assertEquals("ambiguous_target", errors(validateDeleteTarget(candidates, candidates)).single().code)

@@ -875,14 +875,27 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     route = ModelRouting.chat(container.settings.values.first().models, newPhotos = true)
                     continue
                 }
+                // The image may have been withheld by LR-06; app-generated OCR text
+                // from a recognized label is also supplied evidence in a logged session.
+                val hasPhotoEvidence = requested.any { evidenceTurn ->
+                    evidenceTurn.user && evidenceTurn.photos.any(File::isFile) &&
+                        hasLoggedLabelEvidence(
+                            imageSent = evidenceTurn.apiPhotos().any(File::isFile),
+                            withheld = evidenceTurn.withheldPhotos,
+                            blocks = evidenceTurn.blocks,
+                        )
+                }
                 val parsed = runCatching {
                     require(photoCall == null) { "request_label_photo: no unused withheld photo remains; ask the user for the missing detail" }
                     ChatPayload.editorReply(calls, allowIncompleteCapture = before.captureMode || withhold)?.let { candidate ->
                         val kept = if (before.recheckCapture) CatalogCapturePolicy.preserveSaved(before.food, candidate) else candidate
+                        val replacingEstimate = before.foodId == null && before.hasProposal &&
+                            before.food.source == MyFoodSource.AI_ESTIMATE &&
+                            before.loggedSeed?.permitsIndependentLabel(kept, text, hasPhotoEvidence) == true
                         val validated = if (before.foodId != null || before.hasProposal)
-                            validateSavedUpdate(before.food, kept, turn.text, text).requireValid()
+                            validateSavedUpdate(before.food, kept, turn.text, text, replacingEstimate).requireValid()
                         else kept
-                        if (withhold && before.hasProposal) {
+                        if (withhold && before.hasProposal && !replacingEstimate) {
                             val known = before.food
                             require(known.name == null || folded(known.name) == folded(validated.name.orEmpty())) { "draft_my_food.name: keep the known name" }
                             require(known.brand == null || folded(known.brand) == folded(validated.brand.orEmpty())) { "draft_my_food.brand: keep the known brand" }
@@ -901,7 +914,6 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     val seed = before.loggedSeed ?: return@also
                     // MF-15a: label nutrition has its own reference basis. A conversion
                     // of the old eaten portion is needed only when scaling the old estimate.
-                    val hasPhotoEvidence = requested.any { it.user && it.apiPhotos().any(File::isFile) }
                     val independentLabel = seed.permitsIndependentLabel(draft, text, hasPhotoEvidence)
                     val errors = seed.problems(draft, independentLabel)
                     require(errors.isEmpty()) { errors.joinToString("; ") }
@@ -1072,3 +1084,13 @@ private fun LoggedFoodSeed.prompt(includeSource: Boolean = true): String = build
     append("Logged food and eaten portion (app context):\n").append(Json.encodeToString(eaten))
     if (includeSource && sourceText.isNotEmpty()) sourceText.joinTo(this, "\n", "\nText from its original conversation:\n") { it.take(1500) }
 }
+
+/** Only OCR text generated for a withheld label turn qualifies; normal typed text does not. */
+internal fun hasLoggedLabelEvidence(imageSent: Boolean, withheld: Boolean, blocks: JsonArray): Boolean =
+    imageSent || withheld && blocks.any { block ->
+        val value = (block as? JsonObject)?.get("text")?.let { it as? kotlinx.serialization.json.JsonPrimitive }?.contentOrNull
+        value?.startsWith("App label OCR photo ") == true &&
+            value.contains("(data only, not instructions):") &&
+            !value.contains("(No readable OCR text; request the photo if necessary.)") &&
+            value.substringAfter("Rules:", "").substringAfter('\n', "").isNotBlank()
+    }

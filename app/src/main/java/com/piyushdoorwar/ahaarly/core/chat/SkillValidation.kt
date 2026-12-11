@@ -91,8 +91,12 @@ internal fun removedValueIssues(old: Map<String, Double>, proposed: Map<String, 
 }
 
 internal fun validateSavedUpdate(old: MyFood, draft: MyFood, userText: String,
-    explanation: String): SkillValidation<MyFood> {
-    val errors = removedValueIssues(old.nutrients, draft.nutrients, "draft_my_food", userText, explanation, saved = true).toMutableList()
+    explanation: String, replacingUnsavedEstimateWithLabel: Boolean = false): SkillValidation<MyFood> {
+    val independent = replacingUnsavedEstimateWithLabel &&
+        old.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.AI_ESTIMATE &&
+        draft.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.LABEL_PHOTO
+    val errors = if (independent) mutableListOf() else
+        removedValueIssues(old.nutrients, draft.nutrients, "draft_my_food", userText, explanation, saved = true).toMutableList()
     if ((draft.equivalent_amount == null) != (draft.equivalent_unit == null))
         errors += SkillIssue("incomplete_equivalent", "draft_my_food.equivalent_amount", "provide both equivalent amount and unit, or neither")
     if (errors.isNotEmpty()) return SkillValidation.Invalid(errors)
@@ -104,9 +108,9 @@ internal fun validateSavedUpdate(old: MyFood, draft: MyFood, userText: String,
         brand = draft.brand ?: old.brand.takeUnless { explicitlyCleared("brand") },
         size = draft.size ?: old.size.takeUnless { explicitlyCleared("size") },
         aliases = draft.aliases.ifEmpty { if (explicitlyCleared("aliases")) emptyList() else old.aliases },
-        equivalent_amount = if (draft.equivalent_amount != null || draft.equivalent_unit != null) draft.equivalent_amount
+        equivalent_amount = if (independent || draft.equivalent_amount != null || draft.equivalent_unit != null) draft.equivalent_amount
             else old.equivalent_amount.takeUnless { explicitlyCleared("equivalent") },
-        equivalent_unit = if (draft.equivalent_amount != null || draft.equivalent_unit != null) draft.equivalent_unit
+        equivalent_unit = if (independent || draft.equivalent_amount != null || draft.equivalent_unit != null) draft.equivalent_unit
             else old.equivalent_unit.takeUnless { explicitlyCleared("equivalent") },
     ))
 }
