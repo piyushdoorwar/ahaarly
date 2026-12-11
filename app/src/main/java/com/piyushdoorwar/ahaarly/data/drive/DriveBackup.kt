@@ -303,13 +303,7 @@ internal class DriveBackup(
 
     suspend fun deleteAll(account: SignedInAccount) = locked {
         val drive = files(account)
-        // Remove heads first so a partially completed deletion cannot advertise a broken chain.
-        val all = drive.syncObjects().sortedBy { if (it.name.startsWith("head-")) 0 else 1 } + drive.backups()
-        all.forEach {
-            requireAccount(account)
-            drive.delete(it.id)
-        }
-        requireAccount(account)
+        deleteDriveBackupObjects(drive) { requireAccount(account) }
         // Delete while disconnected must not silently enable backup for a different account.
         val current = status.first()
         if (current.owner == account.id) save(current.copy(lastTime = null, lastSize = 0, error = null, lastVerifiedAt = null,

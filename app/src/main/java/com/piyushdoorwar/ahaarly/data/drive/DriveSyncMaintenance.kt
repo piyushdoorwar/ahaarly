@@ -63,3 +63,14 @@ internal class DriveSyncMaintenance(
         if (legacyCleanupDue(firstSnapshot, now)) drive.backups().forEach { checkAccount(); drive.delete(it.id) }
     }
 }
+
+/** DS-18: only hidden backup objects; remove heads first and never touch local rows/outbox. */
+internal suspend fun deleteDriveBackupObjects(drive: DriveSyncFiles, checkAccount: suspend () -> Unit) {
+    checkAccount()
+    val all = drive.syncObjects().sortedBy { if (it.name.startsWith("head-")) 0 else 1 } + drive.backups()
+    all.distinctBy { it.id }.forEach {
+        checkAccount()
+        drive.delete(it.id)
+    }
+    checkAccount()
+}

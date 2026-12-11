@@ -25,6 +25,7 @@ class DriveIntegrationTest {
         val legacy = mutableListOf<DriveBackupFile>()
         val deletes = mutableListOf<String>()
         var failName: String? = null
+        var failDelete: String? = null
         var afterWrite: ((String) -> Unit)? = null
         override fun backups() = legacy.toList()
         override fun syncObjects() = objects.values.map { it.first }
@@ -44,6 +45,7 @@ class DriveIntegrationTest {
             destination.writeBytes(bytes)
         }
         override fun delete(id: String) {
+            if (id == failDelete) throw IOException("fixture deletion interruption")
             deletes += id
             objects.entries.removeAll { it.value.first.id == id }
             legacy.removeAll { it.id == id }
@@ -53,6 +55,20 @@ class DriveIntegrationTest {
         var clock = 10L
         val live = linkedMapOf<String, SyncRow>()
         val pending = linkedMapOf<String, SyncRow>()
+        val photos = linkedMapOf<String, ByteArray>()
+        fun putProfilePhoto(bytes: ByteArray?) {
+            val hash = bytes?.let {
+                val file = File(temp.newFolder(), "photo.jpg").apply { writeBytes(it) }
+                file.sha256().also { key -> photos[key] = it }
+            }
+            val row = SyncRow("settings", "profile", ++clock, buildJsonObject {
+                put("profile", syncJson.encodeToJsonElement(
+                    com.piyushdoorwar.ahaarly.data.backup.BackupProfile.serializer(),
+                    com.piyushdoorwar.ahaarly.data.backup.BackupProfile()))
+                put("photo_hash", hash?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
+            })
+            live["profile"] = row; pending["profile"] = row
+        }
         fun put(id: String) {
             val row = SyncRow("conversation", id, ++clock, buildJsonObject {
                 put("id", id); put("daily_date", kotlinx.serialization.json.JsonNull)
@@ -67,7 +83,11 @@ class DriveIntegrationTest {
         override suspend fun capture(full: Boolean): SyncCapture {
             val stage = temp.newFolder()
             if (full) clock++
-            return SyncCapture(clock, (if (full) live else pending).values.toList(), emptyMap(), stage)
+            val rows = (if (full) live else pending).values.toList()
+            val staged = photoReferences(rows).associateWith { hash ->
+                File(stage, SyncNames.photo(hash)).apply { writeBytes(photos.getValue(hash)) }
+            }
+            return SyncCapture(clock, rows, staged, stage)
         }
         override suspend fun acknowledge(through: Long) {
             clock = maxOf(clock, through)
@@ -131,6 +151,57 @@ class DriveIntegrationTest {
         maintenance.clean(head, first, today)
         assertTrue(drive.legacy.isEmpty())
         assertTrue("legacy" in drive.deletes)
+    }
+
+    @Test fun DS_24_photo_kept_until_its_last_restore_point_expires() = runBlocking {
+        val drive = MemoryDrive()
+        val source = Source()
+        val cache = temp.newFolder()
+        val reader = DriveSyncReader(drive, cache) {}
+        val engine = IncrementalUploader(source, DriveSyncObjectStore(drive, device, cache) {}, device,
+            "Test", "test", { today.toString() })
+        val maintenance = DriveSyncMaintenance(drive, reader, source) {}
+        val bytes = byteArrayOf(1, 2, 3)
+        source.putProfilePhoto(bytes)
+        engine.upload()
+        val image = drive.objects.keys.single { it.startsWith("img-") }
+        val latest = reader.list().first { it.kind == RestoreKind.LATEST }
+        val (restored, _) = reader.rebuild(latest, temp.newFolder())
+        assertArrayEquals(bytes, restored.images.values.single().readBytes())
+        source.putProfilePhoto(null)
+        engine.upload()
+        val firstCompacted = engine.compact(reader::rowsForHead)!!
+        maintenance.clean(firstCompacted, first, today)
+        assertTrue(image in drive.objects)
+        repeat(4) {
+            source.put("row-$it")
+            engine.upload()
+            val head = engine.compact(reader::rowsForHead)!!
+            maintenance.clean(head, first, today)
+        }
+        assertFalse(image in drive.objects)
+    }
+
+    @Test fun DS_24_delete_all_removes_heads_first_and_retries_without_touching_local_changes() = runBlocking {
+        val drive = MemoryDrive()
+        val source = Source()
+        val cache = temp.newFolder()
+        source.put("a")
+        val engine = IncrementalUploader(source, DriveSyncObjectStore(drive, device, cache) {}, device,
+            "Test", "test", { today.toString() })
+        engine.upload()
+        source.put("unsent")
+        drive.legacy += DriveBackupFile("legacy", "ahaarly-backup-fixture.json")
+        drive.failDelete = SyncNames.snapshot(device, 0)
+        try { deleteDriveBackupObjects(drive) {}; fail("Expected interruption") } catch (_: IOException) {}
+        assertEquals(listOf(SyncNames.head(device)), drive.deletes)
+        assertEquals(setOf("unsent"), source.pending.keys)
+        drive.failDelete = null
+        deleteDriveBackupObjects(drive) {}
+        assertTrue(drive.objects.isEmpty())
+        assertTrue(drive.legacy.isEmpty())
+        assertEquals(setOf("a", "unsent"), source.live.keys)
+        assertEquals(setOf("unsent"), source.pending.keys)
     }
 
     @Test fun DS_24_account_switch_during_read_refuses_restore() = runBlocking {
