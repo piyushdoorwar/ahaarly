@@ -69,4 +69,52 @@ internal class IncrementalUploader(
             next
         }
     }
+
+    /** Daily compaction also notices expired photo references, without changing local chat history. */
+    suspend fun compact(readRows: suspend (SyncHead) -> List<SyncRow>): SyncHead? = mutex.withLock {
+        val previous = store.head(SyncNames.head(device))?.let {
+            syncJson.decodeFromString<SyncHead>(it).also { head -> head.validate(device) }
+        } ?: return@withLock null
+        source.acknowledge(previous.through)
+        val remote = readRows(previous)
+        source.capture(full = true).use { batch ->
+            val delta = snapshotDelta(remote, batch.rows, batch.through)
+            if (delta.isEmpty() && previous.snapshot == previous.segment) return@withLock null
+            val number = if (delta.isEmpty()) previous.segment else Math.addExact(previous.segment, 1)
+            val through = if (delta.isEmpty()) previous.through else batch.through
+            if (delta.isNotEmpty()) check(through > previous.through)
+            batch.photos.toSortedMap().forEach { (hash, file) ->
+                check(file.sha256() == hash)
+                store.put(SyncNames.photo(hash), file, "image/jpeg", replace = false)
+            }
+            val payload = File(batch.staging, "payload.json")
+            if (delta.isNotEmpty()) {
+                val segment = SyncSegment(device, number, through, delta)
+                segment.validate(device)
+                payload.writeText(syncJson.encodeToString(segment))
+                store.put(SyncNames.segment(device, number), payload, "application/json", replace = true)
+            }
+            val rows = batch.rows.map { it.copy(changedAt = minOf(it.changedAt, through)) }
+            val snapshot = SyncSnapshot(device, number, through, rows)
+            snapshot.validate(device)
+            payload.writeText(syncJson.encodeToString(snapshot))
+            store.put(SyncNames.snapshot(device, number), payload, "application/json", replace = true)
+            val next = SyncHead(device, number, number, through, label, appVersion, now())
+            payload.writeText(syncJson.encodeToString(next))
+            store.put(SyncNames.head(device), payload, "application/json", replace = true)
+            source.acknowledge(through)
+            next
+        }
+    }
+}
+
+internal fun snapshotDelta(before: List<SyncRow>, after: List<SyncRow>, time: Long): List<SyncRow> {
+    val old = before.associateBy { it.table to it.id }
+    val current = after.associateBy { it.table to it.id }
+    fun comparable(row: SyncRow?) = row?.row?.let {
+        if (row.table == "food_entry") kotlinx.serialization.json.JsonObject(it - "updated_at") else it
+    }
+    return after.filter { comparable(it) != comparable(old[it.table to it.id]) }
+        .map { it.copy(changedAt = time) } +
+        before.filter { (it.table to it.id) !in current }.map { SyncRow(it.table, it.id, time) }
 }

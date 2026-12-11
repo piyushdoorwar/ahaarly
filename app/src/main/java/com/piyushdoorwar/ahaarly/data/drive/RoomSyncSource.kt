@@ -106,6 +106,8 @@ internal class RoomSyncSource(
                     else -> throw InvalidSyncFile("Invalid settings record.")
                 }
                 val (through, rows) = database.withTransaction {
+                    // Reserve a logical time for a retention-only daily change, before concurrent writers.
+                    if (full) outbox.reserveTime()
                     val through = outbox.lastChangeTime()
                     val changes = outbox.pending()
                     val times = changes.associate { (it.table_name to it.row_id) to it.changed_at }

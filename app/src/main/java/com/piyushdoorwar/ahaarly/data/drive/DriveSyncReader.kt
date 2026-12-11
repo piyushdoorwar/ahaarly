@@ -57,13 +57,7 @@ internal class DriveSyncReader(
         val through: Long
         if (point.kind == RestoreKind.LATEST) {
             val head = readHead(required(SyncNames.head(device)), device)
-            val snapshot = readSnapshot(required(SyncNames.snapshot(device, head.snapshot)), device)
-            if (head.segment - head.snapshot > 100_000) throw InvalidSyncFile("Too many backup segments.")
-            val segments = mutableListOf<SyncSegment>()
-            for (n in head.snapshot + 1..head.segment) {
-                segments += readSegment(required(SyncNames.segment(device, n)), device)
-            }
-            rows = rebuildSyncRows(snapshot, segments, head)
+            rows = rowsForHead(head)
             through = head.through
         } else {
             val n = point.number ?: throw InvalidSyncFile("Invalid backup snapshot.")
@@ -80,6 +74,16 @@ internal class DriveSyncReader(
             photos[hash] = local
         }
         return decodeSyncLibrary(rows, photos) to through
+    }
+
+    suspend fun rowsForHead(head: SyncHead): List<SyncRow> {
+        val device = head.device
+        val snapshot = readSnapshot(required(SyncNames.snapshot(device, head.snapshot)), device)
+        if (head.segment - head.snapshot > 100_000) throw InvalidSyncFile("Too many backup segments.")
+        val segments = mutableListOf<SyncSegment>()
+        for (n in head.snapshot + 1..head.segment)
+            segments += readSegment(required(SyncNames.segment(device, n)), device)
+        return rebuildSyncRows(snapshot, segments, head)
     }
 
     private suspend fun required(name: String): DriveBackupFile {

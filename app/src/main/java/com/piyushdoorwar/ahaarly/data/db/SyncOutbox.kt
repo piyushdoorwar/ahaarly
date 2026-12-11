@@ -45,6 +45,10 @@ internal interface SyncOutboxDao {
     @Query("UPDATE sync_clock SET last_change = max(last_change, :applied) WHERE id = 1")
     suspend fun observeAppliedTime(applied: Long)
 
+    @Query("""UPDATE sync_clock SET last_change = max(last_change + 1,
+        CAST(strftime('%s','now') AS INTEGER) * 1000 + CAST(substr(strftime('%f','now'),4,3) AS INTEGER)) WHERE id = 1""")
+    suspend fun reserveTime()
+
     @Query("SELECT last_change FROM sync_clock WHERE id = 1")
     suspend fun lastChangeTime(): Long
 
