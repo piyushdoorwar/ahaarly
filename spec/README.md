@@ -30,7 +30,7 @@ its row in the index below; a release review checks that every status matches th
 |---|---|---|---|
 | 00 | [00-product.md](00-product.md) | Goal, scope, milestones, glossary | Approved |
 | 01 | [01-architecture.md](01-architecture.md) | Stack, versions, packages, file layout | Approved |
-| 02 | [02-data-model.md](02-data-model.md) | Room schema and invariants | Approved (Built except ND-01, ND-02 grouping and the dashboard formatter) |
+| 02 | [02-data-model.md](02-data-model.md) | Room schema and invariants | Approved (ND-01..04 implemented; regression CI pending) |
 | 03 | [03-health-connect.md](03-health-connect.md) | Permissions, write, update, delete | Built (test to name: HC-20) |
 | 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Built |
 | 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Approved (Built except the DC-04 look, TS-01) |
@@ -42,10 +42,10 @@ its row in the index below; a release review checks that every status matches th
 | 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved (Built except RL-14 Play app signing, PL-Q9) |
 | 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Built |
 | 13 | [13-my-foods.md](13-my-foods.md) | Saved foods, nutrition capture, portions, and chat reuse | Built |
-| 14 | [14-chat-interaction.md](14-chat-interaction.md) | Conversations, streaming, dictation, Markdown, and in-app actions | Approved (Built except TS-01..TS-02; MN-01/02 and OC-01..07 implemented, acceptance pending) |
+| 14 | [14-chat-interaction.md](14-chat-interaction.md) | Conversations, streaming, dictation, Markdown, and in-app actions | Approved (MN-01/02, OC-01..07 and TS-01..02 implemented; acceptance pending) |
 | 15 | [15-lookup-tools-and-health-context.md](15-lookup-tools-and-health-context.md) | Lookup tools, body and activity data, goals | Built |
 | 16 | [16-profile-and-navigation.md](16-profile-and-navigation.md) | Profile in the chat menu footer, Settings entry, header | Approved (PR-09 implemented; visual acceptance pending) |
-| 17 | [17-dashboard-and-hydration.md](17-dashboard-and-hydration.md) | Today and seven-day progress, targets, and drink logging | Approved (Built except dashboard numbers, ND-01, and DH-17..DH-19) |
+| 17 | [17-dashboard-and-hydration.md](17-dashboard-and-hydration.md) | Today and seven-day progress, targets, and drink logging | Approved (ND-01 and DH-17..19 implemented; acceptance pending) |
 | 18 | [18-packaged-food-backend.md](18-packaged-food-backend.md) | Barcode lookup, PostgreSQL, and same-domain AWS deployment | Approved |
 | 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved (Built except GA-07, a pre-push checklist step) |
 | 20 | [20-barcode-lookup.md](20-barcode-lookup.md) | Android barcode capture, catalog lookup, and review | Built (spec 27 changes BC-04..BC-06) |
@@ -54,7 +54,7 @@ its row in the index below; a release review checks that every status matches th
 | 23 | [23-play-launch.md](23-play-launch.md) | Google Play build, review access, policy forms, listing, closed test | Draft |
 | 24 | [24-hosted-ai-credits.md](24-hosted-ai-credits.md) | Hosted AI through the Ahaarly API, Play Billing credits, cost levers | Draft |
 | 25 | [25-meal-planner.md](25-meal-planner.md) | Food preferences, daily meal plans, week digest, plan nudge | Draft |
-| 26 | [26-food-log.md](26-food-log.md) | Food log from the chat header, layout fixes, row actions | Approved (Built except FL-13..FL-16) |
+| 26 | [26-food-log.md](26-food-log.md) | Food log from the chat header, layout fixes, row actions | Approved (FL-13..16 implemented; acceptance pending) |
 | 27 | [27-shared-food-catalog.md](27-shared-food-catalog.md) | Own barcode catalog from label photos, operator seeding, admin review | Approved (Built except spec 28 OCR sharing, which waits for LR-10) |
 | 28 | [28-label-reading.md](28-label-reading.md) | Label photos read by on-device OCR and rules, Claude on OCR text, photo as last fallback | Approved (Built in My Foods except LR-10 calibration; not in the food chat) |
 | 29 | [29-site-refresh.md](29-site-refresh.md) | Site content refresh, one release on the home page, seamless navigation, one look with `/admin` | Draft |

@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (Built except moving the dashboard to the shared number formatter, ND-01, and DH-17..DH-19)
+Status: Approved (ND-01 and DH-17..19 implemented; latest regression CI and device visual acceptance pending)
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -232,3 +232,9 @@ against my own targets today and how those same measures changed over the past s
 
 Exercise minutes, active calories, weight trends and other health measures can be considered
 after these daily measures are in use.
+
+DH-17..19 acceptance: `DashboardTest` covers connection action mapping, suppression
+of premature Connect prompts, disconnected-step placeholders and preservation of
+local totals. Inspect Today and Last 7 days on a device for header alignment,
+content-driven card height, empty meter, and absence of redundant notes. The
+plain-water subtotal stays on View drinks.

@@ -1,6 +1,6 @@
 # 02 Data model
 
-Status: Approved (Built except ND-01 and ND-02 on the dashboard, which still has its own formatter, and the ND-02 grouping rule)
+Status: Approved (ND-01..04 implemented; latest regression CI pending)
 
 Room database `ahaarly.db`, app-private. Times are stored as epoch millis (UTC) plus the zone
 offset in seconds where the local time matters. Dates are ISO `yyyy-MM-dd` strings. New record
@@ -201,3 +201,9 @@ settings, and photos to reconcile after a local backup replaces the Room rows. T
 restore writes it in that same transaction and removes it after DataStore and photo
 cleanup finish. Ahaarly completes a pending restore before opening its main screens.
 The migration creates the table without changing existing records.
+
+ND regression coverage: `NumbersTest` covers rounding, grouping, non-finite values,
+editor precision and locale-independent model text. `DayNutritionSummaryTest`
+checks full-precision logged totals; proposals and pending removals are excluded.
+Visual inspection and input testing on a device remain necessary; these unit tests
+are not a substitute for auditing every UI formatting call site.

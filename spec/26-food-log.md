@@ -1,6 +1,6 @@
 # 26 Food log
 
-Status: Approved (Built except FL-13..FL-16)
+Status: Approved (FL-13..16 implemented; latest regression CI and device visual acceptance pending)
 
 The Food log is the dated list of what I logged, with Health Connect state, for one food
 day. It is not a second way through the day: the chat already runs per food day. So the
@@ -113,3 +113,8 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
   and **Log saved food**. The food list has neither action.
 - A day with three meals shows a divider between meal groups only. A saved-food entry and
   a typed entry start their names at the same edge, with kcal in one right-hand column.
+
+FL-13..16 acceptance: `DayNutritionSummaryTest` covers logged totals, canonical
+meal order and chronological grouping. On device verify the single Add food
+entry point, summary card, meal-only dividers, three-line entry layout and
+large-text touch targets. These visual checks remain pending.

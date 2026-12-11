@@ -1,7 +1,7 @@
 # 14 Chat interaction
 
-Status: Approved (Built except TS-01..TS-02; MN-01/02 and OC-01..07
-implementation updated, pending CI and device visual/accessibility acceptance)
+Status: Approved (MN-01/02, OC-01..07 and TS-01..02 implemented;
+latest totals regression CI and device visual/accessibility acceptance pending)
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -479,3 +479,8 @@ instant, free answer for plain entries (HA-10).
   the speech service. Confirm that typed content and photo attachments survive.
 - Dismiss and then approve a My Foods or delete confirmation. Check the reported
   outcome against the library and Health Connect after approval.
+
+TS-01/02 acceptance: `DayNutritionSummaryTest` covers the shared totals, 4/4/9
+macro-energy split and empty track. DayScreen gates the strip to daily chats.
+Verify strip height, label wrapping and alignment on narrow screens and at enlarged
+font sizes before marking visual acceptance complete.
