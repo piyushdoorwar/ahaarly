@@ -1,6 +1,5 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
-import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -19,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,7 +69,7 @@ internal fun FinishedSteps(actions: List<ChatActionRow>) {
             Text(text, Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.labelMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        val duration = receiptMotionDuration(ValueAnimator.areAnimatorsEnabled())
+        val duration = receiptMotionDuration(appMotionEnabled())
         AnimatedVisibility(
             visible = expanded,
             enter = expandVertically(animationSpec = tween(duration), expandFrom = Alignment.Top) +

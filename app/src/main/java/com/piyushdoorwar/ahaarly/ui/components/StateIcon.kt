@@ -1,6 +1,5 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
-import android.animation.ValueAnimator
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
@@ -35,7 +34,7 @@ internal fun iconMotion(animationsEnabled: Boolean, sdk: Int): IconMotion = when
 internal fun <T> StateIcon(
     state: T, modifier: Modifier = Modifier, content: @Composable (T) -> Unit,
 ) {
-    val motion = iconMotion(ValueAnimator.areAnimatorsEnabled(), Build.VERSION.SDK_INT)
+    val motion = iconMotion(appMotionEnabled(), Build.VERSION.SDK_INT)
     if (motion == IconMotion.NONE) {
         Box(modifier, contentAlignment = Alignment.Center) { content(state) }
         return

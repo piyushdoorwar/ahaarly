@@ -1,6 +1,5 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
-import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -11,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.piyushdoorwar.ahaarly.data.db.DrinkEntry
@@ -43,7 +43,11 @@ internal fun ReceiptTransition(
     presentation: ReceiptPresentation,
     content: @Composable (ReceiptPresentation, Boolean) -> Unit,
 ) {
-    val animationsEnabled = ValueAnimator.areAnimatorsEnabled()
+    val animationsEnabled = appMotionEnabled()
+    if (!animationsEnabled) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) { content(presentation, true) }
+        return
+    }
     AnimatedContent(
         targetState = presentation,
         contentKey = { it.hasProposal },

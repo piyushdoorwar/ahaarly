@@ -1,6 +1,5 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
-import android.animation.ValueAnimator
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
@@ -50,16 +49,19 @@ internal fun savePulse(progress: Float): Float =
 internal fun SaveFeedback(event: SaveFeedbackEvent?, content: @Composable (Float, Modifier) -> Unit) {
     val view = LocalView.current
     val progress = remember(event) { Animatable(1f) }
-    LaunchedEffect(event) {
+    val motion = appMotionEnabled()
+    LaunchedEffect(event, motion) {
+        // Settle a pulse when a modal opens; never replay a consumed save event.
+        progress.snapTo(1f)
         if (event?.claim(SystemClock.elapsedRealtime()) != true) return@LaunchedEffect
         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-        // System animator scale zero means remove animations. Keep the static tick and haptic.
-        if (!ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
+        if (!motion) return@LaunchedEffect
         progress.snapTo(0f)
         progress.animateTo(1f, tween(SAVE_FEEDBACK_MILLIS, easing = LinearEasing))
     }
-    content(progress.value, Modifier.graphicsLayer {
-        val scale = savePulse(progress.value)
+    val displayed = if (motion) progress.value else 1f
+    content(displayed, Modifier.graphicsLayer {
+        val scale = savePulse(displayed)
         scaleX = scale
         scaleY = scale
     })

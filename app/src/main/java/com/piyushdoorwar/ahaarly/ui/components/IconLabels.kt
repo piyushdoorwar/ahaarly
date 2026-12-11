@@ -1,7 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
 import androidx.annotation.DrawableRes
-import android.animation.ValueAnimator
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -96,7 +95,7 @@ internal fun ActivityProgress(
     modifier: Modifier = Modifier,
     tint: Color = LocalAhaarlyColors.current.muted,
 ) {
-    val rotation = if (ValueAnimator.areAnimatorsEnabled()) {
+    val rotation = if (appMotionEnabled()) {
         val angle by rememberInfiniteTransition(label = "Activity progress").animateFloat(
         initialValue = 0f,
         targetValue = 360f,
