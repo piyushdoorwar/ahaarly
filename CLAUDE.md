@@ -40,6 +40,11 @@ Package `com.piyushdoorwar.ahaarly`. The repo is public; user data never is.
 - **No emojis** in UI text, code, docs or commits. Icons are Material Symbols.
 - **Commits carry only the user's name.** No co-author trailers, no "generated with" lines.
   Small commits, one feature or spec change each, directly on `main` (no feature branches).
+- **Stage files by name, never `git add -A` or a directory.** Other sessions may have
+  uncommitted work in this checkout; check `git status` right before each commit (RL-25).
+- **Releases follow [spec 11](spec/11-release-and-repo.md) RL-21 to RL-23:** preflight before
+  the tag, watch the run until Verify passes, and fix a failed check on the tagged commit
+  with a new patch tag, never by moving a pushed tag.
 - **Nothing reaches Health Connect without the review table** (CF-11). Nutrients go through
   `NutrientCatalog`; never hard-code a nutrient list anywhere else.
 
@@ -54,7 +59,7 @@ they live in `~/.local/share/jdk/jdk-21.0.13.1+2` and `~/.local/share/android-sd
 ./gradlew testSiteDebugUnitTest      # JVM unit tests
 ./gradlew lintSiteDebug
 ./gradlew installSiteDebug           # to a connected phone (adb)
-scripts/live_claude_check.sh ANTHROPIC_API_KEY   # CL-05f: real API, local only, before tagging
+scripts/live_claude_check.sh ANTHROPIC_API_KEY   # CL-05f: real API, local only, before tagging and after any tool schema change
 python3 scripts/public_guard.py --staged    # also run by .githooks/pre-commit
 git config core.hooksPath .githooks         # once per clone
 ```
