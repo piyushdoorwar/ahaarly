@@ -202,7 +202,7 @@ class SkillContractTest {
         assertEquals("true", schema(ChoiceQuestion.TOOL).getValue("strict").jsonPrimitive.content)
     }
 
-    @Test fun `PK-06 label schema remains optional nullable and restricts nutrient keys`() {
+    @Test fun `PK-06 label schema remains optional nullable with app-checked nutrient keys`() {
         val item = properties(RequestPlan.PROPOSAL_TOOL).getValue("items").jsonObject
             .getValue("items").jsonObject
         val label = item.getValue("properties").jsonObject.getValue("label").jsonObject
@@ -211,9 +211,10 @@ class SkillContractTest {
         assertEquals("false", label.getValue("additionalProperties").jsonPrimitive.content)
         val nutrients = label.getValue("properties").jsonObject.getValue("per_100").jsonObject
             .getValue("items").jsonObject
-        val keys = nutrients.getValue("properties").jsonObject.getValue("nutrient").jsonObject
-            .getValue("enum").jsonArray.map { it.jsonPrimitive.content }.toSet()
-        assertEquals(com.piyushdoorwar.ahaarly.core.model.NutrientCatalog.all.map { it.key }.toSet(), keys)
+        // CL-05f: a second nested nutrient enum exceeded the API grammar limit; labelProblems checks keys.
+        val nutrient = nutrients.getValue("properties").jsonObject.getValue("nutrient").jsonObject
+        assertEquals("string", nutrient.getValue("type").jsonPrimitive.content)
+        assertTrue("enum" !in nutrient)
     }
 
     @Test fun `LR-07 request label photo has one strict required reason`() {

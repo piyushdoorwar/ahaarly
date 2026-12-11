@@ -212,9 +212,7 @@
                     "properties": {
                       "nutrient": {
                         "type": "string",
-                        "enum": [
-                          "__ALL_NUTRIENT_KEYS__"
-                        ]
+                        "description": "A nutrient key from the unit table, e.g. kcal, protein_g, carbs_g, fat_g."
                       },
                       "amount": {
                         "type": "number"
