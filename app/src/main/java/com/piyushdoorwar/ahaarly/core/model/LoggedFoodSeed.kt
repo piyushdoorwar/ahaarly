@@ -45,12 +45,19 @@ data class LoggedFoodSeed(val eaten: MyFood, val sourceText: List<String> = empt
         if (!eaten.size.isNullOrBlank() && draft.size.isNullOrBlank()) add("size: keep the logged size or ask what was on the label")
     }
 
+    internal fun claimsIndependentLabel(draft: MyFood, reply: String, hasPhotoEvidence: Boolean): Boolean =
+        expectedValues(draft) == null && draft.source == MyFoodSource.LABEL_PHOTO &&
+            hasPhotoEvidence && mentionsNutritionLabel(reply)
+
+    internal fun independentLabelProblems(draft: MyFood): List<String> = buildList {
+        addAll(draft.issues())
+        if (draft.needsEquivalent) add("Weight or volume of the reference ${draft.claudeServing}")
+        if (draft.brand.isNullOrBlank()) add("Brand")
+        if (draft.size.isNullOrBlank()) add("Pack size")
+    }.distinct()
+
     internal fun permitsIndependentLabel(draft: MyFood, reply: String, hasPhotoEvidence: Boolean): Boolean =
-        expectedValues(draft) == null &&
-            draft.source == MyFoodSource.LABEL_PHOTO &&
-            hasPhotoEvidence && mentionsNutritionLabel(reply) &&
-            draft.issues().isEmpty() && !draft.needsEquivalent &&
-            !draft.brand.isNullOrBlank() && !draft.size.isNullOrBlank()
+        claimsIndependentLabel(draft, reply, hasPhotoEvidence) && independentLabelProblems(draft).isEmpty()
 
     internal fun independentLabelReview(draft: MyFood): Boolean =
         draft.source == MyFoodSource.LABEL_PHOTO && expectedValues(draft) == null && !draft.needsEquivalent

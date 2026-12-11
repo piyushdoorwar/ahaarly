@@ -914,6 +914,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     val seed = before.loggedSeed ?: return@also
                     // MF-15a: label nutrition has its own reference basis. A conversion
                     // of the old eaten portion is needed only when scaling the old estimate.
+                    if (seed.claimsIndependentLabel(draft, text, hasPhotoEvidence)) {
+                        val missing = seed.independentLabelProblems(draft)
+                        require(missing.isEmpty()) {
+                            "Complete the label draft: " + missing.joinToString(", ") +
+                                ". Do not ask for the original eaten portion's weight to save independent label values."
+                        }
+                    }
                     val independentLabel = seed.permitsIndependentLabel(draft, text, hasPhotoEvidence)
                     val errors = seed.problems(draft, independentLabel)
                     require(errors.isEmpty()) { errors.joinToString("; ") }
