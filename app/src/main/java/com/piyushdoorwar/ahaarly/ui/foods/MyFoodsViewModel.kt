@@ -148,6 +148,11 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val dao = container.database.dayDao()
     private val repository = MyFoodRepository(container.database)
     val foods = repository.foods
+    private val _saveFeedback = MutableStateFlow<com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent?>(null)
+    internal val saveFeedback = _saveFeedback.asStateFlow()
+    internal fun dismissSaveFeedback(event: com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent) {
+        _saveFeedback.compareAndSet(event, null)
+    }
     val barcodeNudgeDismissals = container.settings.values.map { it.dismissedBarcodeNudges }
     internal fun dismissBarcodeNudge(key: String) {
         viewModelScope.launch { try { container.settings.dismissBarcodeNudge(key) }
@@ -547,6 +552,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 container.telemetry.recordFeature("my_food_saved", "my_foods", detail = mode)
                 if (catalogDraft != null) queueCatalogDraft(catalogDraft)
                 onSaved()
+                _saveFeedback.value = com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

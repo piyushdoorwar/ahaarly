@@ -32,6 +32,9 @@ import com.piyushdoorwar.ahaarly.data.db.foodItem
 import com.piyushdoorwar.ahaarly.data.db.isLoggedDrink
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
+import com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent
+import com.piyushdoorwar.ahaarly.ui.components.SaveFeedback
+import com.piyushdoorwar.ahaarly.ui.components.SaveTick
 import com.piyushdoorwar.ahaarly.ui.components.icon
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -75,6 +78,7 @@ private fun DrinkEntry.receiptSync(): ReceiptSync? = when (status) {
 internal fun TurnOutcomes(
     outcomes: LoggedOutcomes, currentFoods: Map<String, FoodEntry>, actionCount: Int,
     busy: Boolean, retry: (List<String>, List<String>) -> Unit, allowNutrition: () -> Unit,
+    saveFeedback: SaveFeedbackEvent? = null,
     actionRow: @Composable (Int) -> Unit,
 ) {
     val (foods, drinks) = outcomes
@@ -97,7 +101,8 @@ internal fun TurnOutcomes(
                 if (index > 0) ReceiptDivider()
                 val title = if (group.edited) "Updated ${group.meal.label}" else "Logged to ${group.meal.label}"
                 OutcomeRow(if (group.edited) AppIcons.edit else group.meal.icon(), title,
-                    Numbers.withUnit(group.items.sumOf { it.food.kcal }, "kcal")) {
+                    Numbers.withUnit(group.items.sumOf { it.food.kcal }, "kcal"), savedLocally = true,
+                    saveFeedback = saveFeedback.takeIf { index == 0 }) {
                     group.items.forEach { (item, fluid) ->
                         OutcomeItem("${item.foodItem().recordName} · ${Numbers.withUnit(item.quantity, item.unit)}",
                             if (group.items.size > 1) Numbers.withUnit(item.kcal, "kcal") else null)
@@ -110,7 +115,8 @@ internal fun TurnOutcomes(
             }
             drinks.forEachIndexed { index, drink ->
                 if (foods.isNotEmpty() || index > 0) ReceiptDivider()
-                OutcomeRow(AppIcons.drink, "Logged a drink") {
+                OutcomeRow(AppIcons.drink, "Logged a drink", savedLocally = true,
+                    saveFeedback = saveFeedback.takeIf { foods.isEmpty() && index == 0 }) {
                     OutcomeItem("${drink.label} · ${Numbers.withUnit(drink.volumeMl, "mL")}")
                 }
                 if (hasMixedResult) ReceiptStatus(drinkSyncs[index].filter { it.status == ActivityStatus.FAILED },
@@ -132,20 +138,24 @@ internal fun TurnOutcomes(
 @Composable
 internal fun OutcomeRow(
     @DrawableRes icon: Int, title: String, amount: String? = null, completed: Boolean = false,
+    savedLocally: Boolean = false, saveFeedback: SaveFeedbackEvent? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    SaveFeedback(saveFeedback) { progress, motion ->
+    Row(Modifier.fillMaxWidth().then(motion).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(painterResource(icon), null, Modifier.padding(top = 1.dp).size(20.dp), tint = colors.accent)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(title, Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.titleSmall, color = colors.ink)
                 if (amount != null) Text(amount, Modifier.alignByBaseline(),
                     style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink)
-                if (completed) Icon(painterResource(AppIcons.statusDone), null, Modifier.size(16.dp), tint = colors.muted)
+                if (savedLocally) SaveTick(progress, colors.accent)
+                else if (completed) Icon(painterResource(AppIcons.statusDone), null, Modifier.size(16.dp), tint = colors.muted)
             }
             content()
         }
+    }
     }
 }
 

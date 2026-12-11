@@ -602,10 +602,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun editDrink(original: DrinkEntry, edited: DrinkEntry) = runAction { container.drinks.updateProposalDrink(original, edited) }
     fun removeDrink(row: DrinkEntry) = runAction { container.drinks.removeProposalDrink(row) }
 
-    fun approve(entries: List<FoodEntry>, drinkRows: List<DrinkEntry>, linked: List<DrinkEntry>) {
+    fun approve(entries: List<FoodEntry>, drinkRows: List<DrinkEntry>, linked: List<DrinkEntry>, onLocalSaved: () -> Unit = {}) {
         val chat = _selected.value.id
         runAction(status = "Updating Health Connect…") {
-            if (!container.sync.approve(entries, drinkRows, ZoneId.systemDefault(), ::canRead, linked)) return@runAction
+            if (!container.sync.approve(entries, drinkRows, ZoneId.systemDefault(), ::canRead, linked, onLocalSaved)) return@runAction
             flushPackagedShares()
             if (entries.isNotEmpty()) {
                 container.telemetry.recordFeature(

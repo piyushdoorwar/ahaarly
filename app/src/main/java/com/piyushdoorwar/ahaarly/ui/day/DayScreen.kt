@@ -121,6 +121,8 @@ import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
+import com.piyushdoorwar.ahaarly.ui.components.SaveFeedbackEvent
+import com.piyushdoorwar.ahaarly.ui.components.SaveConfirmationRow
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateBanner
@@ -249,6 +251,8 @@ fun DayScreen(
     var reporting by remember(chat.id) { mutableStateOf<ReportTarget?>(null) }
     reporting?.let { target -> ReplyReportSheet(target, vm.reportAppVersion, onDismiss = { reporting = null }, submit = { vm.submitReport(target.messageId, it) }) }
     var reviewing by remember(chat.id) { mutableStateOf<String?>(null) }
+    var saveFeedback by remember(chat.id) { mutableStateOf<Pair<String, SaveFeedbackEvent>?>(null) }
+    var foodSaveFeedback by remember(chat.id) { mutableStateOf<Pair<String, SaveFeedbackEvent>?>(null) }
     var editing by remember(chat.id) { mutableStateOf<String?>(null) }
     var editingDrink by remember(chat.id) { mutableStateOf<DrinkEntry?>(null) }
     var editingEquivalent by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
@@ -528,7 +532,7 @@ fun DayScreen(
                             ?.joinToString("\n") { it.summary() } ?: savedCardSummary
                         val renderedReceipts: @Composable () -> Unit = {
                             TurnOutcomes(outcomes, receiptFoods, receipts.size, action.busy, vm::retryTurnSync,
-                                requestNutritionPermission) { receiptIndex ->
+                                requestNutritionPermission, saveFeedback = saveFeedback?.takeIf { it.first == message.id }?.second) { receiptIndex ->
                                 val row = receipts[receiptIndex]
                                 key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry,
                                      cardFood = receiptDetails[row]?.takeIf { row.type == "show_food" }
@@ -568,8 +572,9 @@ fun DayScreen(
                             if (marker != null && capture != null) {
                                 when (marker.state) {
                                     "created", "matched" -> {
-                                        Text(if (marker.state == "created") "Saved to My Foods" else "Already in My Foods",
-                                            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                                        if (marker.state == "created") SaveConfirmationRow("Saved to My Foods",
+                                            foodSaveFeedback?.takeIf { it.first == row.id }?.second)
+                                        else Text("Already in My Foods", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                                         if (ref != null) TextButton(enabled = followUpsEnabled, onClick = { editingCardFood = ref }) { Text("View") }
                                         if (marker.state == "created") TextButton(enabled = followUpsEnabled,
                                             onClick = { vm.undoPackagedSave(row.id) }) { Text("Undo") }
@@ -692,8 +697,11 @@ fun DayScreen(
         onDismiss = { reviewing = null },
         onEdit = { editing = it.id },
         onApprove = {
+            val messageId = reviewing
             reviewing = null
-            vm.approve(reviewRows, reviewDrinks, reviewLinked)
+            vm.approve(reviewRows, reviewDrinks, reviewLinked) {
+                if (messageId != null) saveFeedback = messageId to SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
+            }
         },
         enabled = !action.busy && !reviewResolved && editing == null && editingDrink == null && selectedEquivalent == null &&
             (reviewOriginals.isEmpty() || targets != null && linked != null),
@@ -704,7 +712,10 @@ fun DayScreen(
     )
     packagedDetails?.let { (entryId, food) ->
         MyFoodEditor(food, title = "Add product details", onDismiss = { packagedDetails = null },
-            captureDetails = true, onSave = { vm.addPackagedDetails(entryId, it) { packagedDetails = null } })
+            captureDetails = true, onSave = { vm.addPackagedDetails(entryId, it) {
+                packagedDetails = null
+                foodSaveFeedback = entryId to SaveFeedbackEvent(android.os.SystemClock.elapsedRealtime())
+            } })
     }
     packagedComparison?.let { (ref, food) ->
         MyFoodEditor(food, title = "Update saved food", saved = ref.food, onDismiss = { packagedComparison = null },

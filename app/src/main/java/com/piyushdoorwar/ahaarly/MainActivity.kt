@@ -15,6 +15,13 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import com.piyushdoorwar.ahaarly.ui.components.SaveConfirmationRow
 import androidx.compose.ui.Modifier
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -187,6 +194,7 @@ class MainActivity : ComponentActivity() {
                         }) { Text("Continue") } },
                         dismissButton = { TextButton(onClick = closeNutritionPrompt) { Text("Not now") } })
                 }
+                Box(Modifier.fillMaxSize()) {
                 NavHost(
                     nav,
                     startDestination = "day",
@@ -370,6 +378,22 @@ class MainActivity : ComponentActivity() {
                             nav.popBackStack("day", inclusive = false)
                         }
                     }
+                }
+                val saveFeedback by foods.saveFeedback.collectAsStateWithLifecycle()
+                saveFeedback?.let { event ->
+                    LaunchedEffect(event) {
+                        delay(2_000)
+                        foods.dismissSaveFeedback(event)
+                    }
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp),
+                        shape = MaterialTheme.shapes.large,
+                        color = LocalAhaarlyColors.current.surface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, LocalAhaarlyColors.current.border),
+                    ) {
+                        SaveConfirmationRow("Saved to My Foods", event, Modifier.padding(16.dp))
+                    }
+                }
                 }
             }
         }

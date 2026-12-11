@@ -97,7 +97,7 @@ class DrinkRepository(
 
     /** DH-13: commit both parts of a drink in one local transaction before any sync. */
     internal suspend fun <T> approveWithFood(
-        entries: List<DrinkEntry>, edits: List<ReviewedFoodEdit>, commitFood: suspend () -> T,
+        entries: List<DrinkEntry>, edits: List<ReviewedFoodEdit>, onCommitted: () -> Unit = {}, commitFood: suspend () -> T,
     ): T = mutex.withLock {
         val enabled = settings.values.first().hydrationSync
         val (result, approved) = database.withTransaction {
@@ -118,6 +118,7 @@ class DrinkRepository(
             }
             foodResult to (drinks + revised)
         }
+        onCommitted()
         if (enabled) approved.forEach { sync(it) }
         result
     }

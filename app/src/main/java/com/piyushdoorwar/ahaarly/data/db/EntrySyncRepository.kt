@@ -26,6 +26,7 @@ class EntrySyncRepository(
         zone: ZoneId,
         canRead: (LocalDate) -> Boolean,
         linkedDrinks: List<DrinkEntry> = emptyList(),
+        onLocalSaved: () -> Unit = {},
     ): Boolean = mutex.withLock {
         val messageId = (reviewed.firstOrNull()?.proposal_message_id ?: drinkRows.firstOrNull()?.proposalMessageId)
             ?: return@withLock false
@@ -35,7 +36,7 @@ class EntrySyncRepository(
         } }.associateBy { it.proposed.id }
         val autoSave = settings.values.first().savePackagedFoods
         val approved = try {
-            drinks.approveWithFood(drinkRows, edits.values.toList()) {
+            drinks.approveWithFood(drinkRows, edits.values.toList(), onCommitted = onLocalSaved) {
                 if (dao.message(messageId)?.proposal_resolution != null) throw StaleFoodEdit()
                 val now = System.currentTimeMillis()
                 val withHistory = mutableListOf<FoodEntry>()
