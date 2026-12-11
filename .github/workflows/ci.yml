@@ -48,6 +48,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Build and run Android unit tests
         run: ./gradlew --no-daemon --console=plain --max-workers=2 assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest
+      - name: Check Room-generated sync schema against the migration
+        run: python3 scripts/test_sync_schema.py
       - name: Check distribution manifests and identity
         run: python3 scripts/test_distribution_manifests.py
       - name: Run Android lint
