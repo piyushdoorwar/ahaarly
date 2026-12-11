@@ -172,8 +172,20 @@ section, validator, and tests.
   sends the same values again with a reason in its reply (a label read, MF-15), the
   draft passes and the editor marks those nutrients. A nutrient on the entry that is
   missing from the draft is rejected (`values.<key>: carry the logged value, scaled`).
-  If the two amounts cannot be converted, the draft is rejected with `ask the user for
-  the weight or volume of <portion>`. *(test)*
+  If the amounts cannot be converted and there is no independent label basis
+  (MF-15a), name the original eaten portion that lacks a conversion and the proposed
+  reference separately. A household reference without an equivalent still needs
+  its own weight or volume. Do not request the weight of an already measured 100 g
+  reference.
+- SK-59a Independent label branch (MF-15a): a complete, structurally valid
+  label_photo draft with a known weight/volume reference, a supplied image and a
+  reply citing the label can bypass log scaling only when no conversion exists.
+  In this case unknown optional nutrients from the log need not be present, and
+  the draft goes straight to review, without requiring a repeated identical call.
+  The review must not reapply the impossible scaling check. Preserve strict
+  scaling/required-field/identity validation in other cases. *(test: 1 tbsp seed,
+  20 g and 100 g label drafts, missing optional fibre, no label evidence, normal
+  scaling, review validation)*
 
 ## SK-E Delete an entry
 

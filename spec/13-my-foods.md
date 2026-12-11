@@ -166,6 +166,25 @@ as **Add food**.
   photo, Claude may use the label values instead. It must say which values changed and
   why. The editor marks those nutrients **Differs from your log** with the scaled value
   beside them. Saving the food does not change the logged entry.
+- MF-15a **Independent label reference.** When a legible package nutrition label supplies
+  the required nutrients for a known weight or volume, it is sufficient to draft the
+  saved food even when the earlier eaten portion cannot be converted (for example
+  a tablespoon of cheese sauce with unknown weight, then a label per 100 g, a 20 g
+  serving and a 200 g pack). The label may be supplied during the Add food session.
+  Treat eaten amount, label nutrition basis, label serving and pack size separately.
+  Use the label's values on one consistent basis, with brand and pack size for a
+  packaged food. Do not ask for a weight already inherent in a g/mL reference.
+  If no conversion exists, do not mix in or require old estimated optional nutrients,
+  including estimated zeros; omit unknowns rather than invent or scale them. Explain
+  the independent label basis and that the old portion cannot be compared; the review
+  shows this limitation instead of a fabricated comparison. A valid label draft is
+  reviewable immediately. Require explicit label-photo provenance, an available image
+  supplied to the model and a reply identifying the label as the source; an ordinary
+  estimate or meal photo alone is not an override. Without such evidence, retain
+  strict log-scaling validation and ask for the specific missing conversion of the
+  original eaten portion, or propose the original household portion with a known
+  equivalent. Normal validation and confirmation still apply. Do not change the
+  original food log, Health Connect or catalog contribution rules. *(test)*
 
 ## Release checks
 

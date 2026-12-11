@@ -1424,3 +1424,10 @@ app remains the place to verify Android permissions, components, and service int
   count against a separate limit of 24, and the parsers already treat a missing field
   as null. Alternative: dropping `strict` from `request_app_action`; rejected because it
   alone still leaves 17.
+
+## 2026-12-11 Save from log: independent label reference (MF-15a, SK-59a)
+
+- A label-derived reference portion is independent of a prior estimate. Do not require
+  the user to convert the eaten tablespoon into grams merely to save nutrition per
+  100 g from its label. Preserve the original entry; do not manufacture comparison
+  values or carry unknown optional nutrients across an unconvertible portion.
