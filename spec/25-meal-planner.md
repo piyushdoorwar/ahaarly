@@ -1,6 +1,6 @@
 # 25 Meal planner
 
-Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10 onward remain Draft until their implementation slice is approved. Open planning questions are in
+Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. Other requirements remain Draft until their implementation slice is approved. Open planning questions are in
 [open-questions.md](open-questions.md) (MP-Q1 to MP-Q4).
 
 Ahaarly already knows what I ate, my targets and my goal. The meal planner uses that to
@@ -57,6 +57,8 @@ Approved foundation: optional structured preferences use stable IDs, are include
   focus and cuisines are preferences.
 
 ## Planning context
+
+Engine slice: build and test the read-only digest adapter, plan schema, deterministic validator and planning guide before exposing the terminal tool. Activate both tools together with the card, durable terminal-result/replay and plan persistence in the next slice (MP-23..25, MP-50); ordinary logging must not change until then. External nutrition follows DH-06 (enabled and granted, excludes own records); missing or unreadable values remain unknown, not zero. Redact the digest in replay like HX-03. For a rest-of-day plan, require known consumed energy to check the floor; if data is incomplete, ask or use a full-day plan instead. MP-Q1..4 retain their documented v1 defaults; never present a plan as a guarantee of allergen safety.
 
 - MP-10 **Week digest.** `core/` builds a compact digest on the device, with no Claude
   call, from confirmed Ahaarly entries and other Health Connect nutrition (DH-06): for each
