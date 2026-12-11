@@ -113,7 +113,7 @@ class ClaudeServiceTest {
             val result = service.foodReply("fixture", data, listOf(JsonObjectMessage("""{"role":"user","content":"An invented label"}"""))) {}
             val tools = Json.parseToJsonElement(requireNotNull(request.poll(5, TimeUnit.SECONDS))).jsonObject
                 .getValue("tools").jsonArray.map { it.jsonObject }
-            assertEquals(listOf("draft_my_food", "ask_choice"), tools.map { it.getValue("name").jsonPrimitive.content })
+            assertEquals(listOf("draft_my_food", "ask_choice", "request_label_photo"), tools.map { it.getValue("name").jsonPrimitive.content })
             assertTrue(tools.all { it.getValue("strict").jsonPrimitive.content == "true" })
             val draft = ChatPayload.editorDraft(result.blocks[1].jsonObject.getValue("input").toString())
             assertEquals(0.0, requireNotNull(draft.nutrients["protein_g"]), 0.0)
