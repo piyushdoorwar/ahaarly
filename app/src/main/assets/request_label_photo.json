@@ -1,0 +1,18 @@
+{
+  "name": "request_label_photo",
+  "description": "When the app says OCR text is supplied instead of a staged label photograph, request that original photo only if the text is insufficient to read the missing facts. Never call this after the photograph has been supplied or when no withheld photo exists.",
+  "strict": true,
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "reason"
+    ],
+    "properties": {
+      "reason": {
+        "type": "string",
+        "description": "A short explanation of the missing or ambiguous label evidence."
+      }
+    }
+  }
+}

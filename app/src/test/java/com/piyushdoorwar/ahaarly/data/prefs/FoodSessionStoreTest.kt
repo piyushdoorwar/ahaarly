@@ -104,4 +104,17 @@ class FoodSessionStoreTest {
             assertFalse(loaded.catalogMiss)
         } finally { dir.deleteRecursively() }
     }
+
+    @Test fun `LR-08 OCR withholding and used fallback survive restart`() {
+        val dir = Files.createTempDirectory("label-fallback-session").toFile()
+        try {
+            val turn = SavedFoodTurn(1, true, "", "[]", listOf("label.jpg"), id = "turn",
+                unanswered = true, withheldPhotos = true, photoFallbackUsed = true)
+            val session = SavedFoodSession("label-session", turns = listOf(turn))
+            val store = FoodSessionStore(dir)
+            store.save(session)
+            assertEquals(session, store.load())
+            assertTrue(requireNotNull(store.load()).turns.single().photoFallbackUsed)
+        } finally { dir.deleteRecursively() }
+    }
 }

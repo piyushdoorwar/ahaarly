@@ -24,6 +24,8 @@ data class SavedFoodTurn(
     val promptVersion: String? = null,
     val reported: Boolean = false,
     val localOnly: Boolean = false,
+    val withheldPhotos: Boolean = false,
+    val photoFallbackUsed: Boolean = false,
 )
 
 /** Spec 13 (MF-Q11): an unfinished My Foods session, kept until Save or Discard. */

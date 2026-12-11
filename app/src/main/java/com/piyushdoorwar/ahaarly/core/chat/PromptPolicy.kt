@@ -1,7 +1,7 @@
 package com.piyushdoorwar.ahaarly.core.chat
 
 /** CL-18: bump together with the pinned fingerprint when a static prompt or tool changes. */
-const val PROMPT_VERSION = "2026-12-10.5"
+const val PROMPT_VERSION = "2026-12-11.1"
 
 /** CL-16/17: shared policy; existing validators and confirmation remain authoritative. */
 internal object PromptPolicy {

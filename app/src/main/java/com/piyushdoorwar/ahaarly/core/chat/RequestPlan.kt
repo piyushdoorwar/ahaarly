@@ -20,7 +20,8 @@ object RequestPlan {
     const val APP_ACTION_TOOL = "request_app_action"
     const val MY_FOOD_TOOL = "draft_my_food"
     val logToolNames: List<String> = listOf(PROPOSAL_TOOL, APP_ACTION_TOOL, ChoiceQuestion.TOOL) + Lookups.names.sorted()
-    val editorToolNames: List<String> = listOf(MY_FOOD_TOOL, ChoiceQuestion.TOOL)
+    const val LABEL_PHOTO_TOOL = "request_label_photo"
+    val editorToolNames: List<String> = listOf(MY_FOOD_TOOL, ChoiceQuestion.TOOL, LABEL_PHOTO_TOOL)
     private val dateLabel = DateTimeFormatter.ofPattern("uuuu-MM-dd (EEE)", Locale.ENGLISH)
     private val timeLabel = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
@@ -89,6 +90,7 @@ object RequestPlan {
         Keep all logged nutrients, including zeros, scaled to the new reference portion. If a clearer source such as a label supplies different values, name each changed nutrient and explain the evidence in the reply. Drop the amount eaten from the food name.
         Use draft_my_food with the full editable draft whenever you have an update. Preserve supplied fields unless corrected.
         Omit unreadable or unknown values. Never turn a missing value into zero. Ask a short question for missing essentials.
+        If the app supplies OCR text instead of a photograph, read only the missing product facts from that text. Keep known values fixed. If the text is insufficient, call request_label_photo once with a short reason before asking the user for those facts. Never request an already supplied photograph; ask the user about any remaining gaps.
         If there are a few known answers (such as reference portions or package sizes visible on the label), use ask_choice
         and end the reply without also sending a draft. For an open-ended answer, ask in text.
         The app will show the draft and the user will confirm or edit it. Do not say that you saved it.

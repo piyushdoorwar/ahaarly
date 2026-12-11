@@ -71,7 +71,7 @@ class SkillContractTest {
 
     @Test
     fun `SK-24 the My Foods chat stays within the strict schema limits`() {
-        val (unions, optional) = requestBudget(listOf(RequestPlan.MY_FOOD_TOOL, ChoiceQuestion.TOOL))
+        val (unions, optional) = requestBudget(RequestPlan.editorToolNames)
         assertTrue("unions $unions", unions <= 16)
         assertTrue("optional $optional", optional <= 24)
     }
@@ -146,7 +146,7 @@ class SkillContractTest {
             }
             (node["items"] as? JsonObject)?.let { walk(tool, it, "$path[].") }
         }
-        listOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, RequestPlan.MY_FOOD_TOOL, ChoiceQuestion.TOOL)
+        (RequestPlan.logToolNames.filter { schema(it)["strict"]?.jsonPrimitive?.content == "true" } + RequestPlan.editorToolNames).distinct()
             .forEach { walk(it, schema(it).getValue("input_schema").jsonObject, "") }
         // Each one has a single meaning when absent: no link, default day/time, inapplicable action, or unread label fact.
         assertEquals(setOf(
@@ -214,5 +214,14 @@ class SkillContractTest {
         val keys = nutrients.getValue("properties").jsonObject.getValue("nutrient").jsonObject
             .getValue("enum").jsonArray.map { it.jsonPrimitive.content }.toSet()
         assertEquals(com.piyushdoorwar.ahaarly.core.model.NutrientCatalog.all.map { it.key }.toSet(), keys)
+    }
+
+    @Test fun `LR-07 request label photo has one strict required reason`() {
+        val tool = schema(RequestPlan.LABEL_PHOTO_TOOL)
+        assertEquals("true", tool.getValue("strict").jsonPrimitive.content)
+        val input = tool.getValue("input_schema").jsonObject
+        assertEquals(setOf("reason"), input.getValue("properties").jsonObject.keys)
+        assertEquals(listOf("reason"), input.getValue("required").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(listOf("string"), types(input.getValue("properties").jsonObject.getValue("reason")))
     }
 }
