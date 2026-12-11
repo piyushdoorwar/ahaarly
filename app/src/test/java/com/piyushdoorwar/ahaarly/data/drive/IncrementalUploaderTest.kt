@@ -34,9 +34,11 @@ class IncrementalUploaderTest {
         val writes = mutableListOf<String>()
         var failHead = false
         var loseHeadResponse = false
+        var beforeHeadWrite: (() -> Unit)? = null
         override suspend fun head(name: String) = files[name]
         override suspend fun put(name: String, file: File, mime: String, replace: Boolean) {
             if (!replace && name in files) return
+            if (name.startsWith("head-")) beforeHeadWrite?.invoke()
             if (name.startsWith("head-") && failHead) throw IOException("fixture")
             writes += name
             files[name] = file.readText()
@@ -88,6 +90,25 @@ class IncrementalUploaderTest {
         assertNull(uploader(source, store).upload())
         assertFalse(source.pending)
         assertEquals(1, store.writes.count { it.startsWith("seg-") })
+    }
+
+    @Test fun DS_08_changes_during_upload_are_not_acknowledged_by_the_old_head() = runBlocking {
+        val source = Source()
+        val store = Store()
+        uploader(source, store).upload()
+        source.time = 11; source.pending = true
+        store.beforeHeadWrite = { source.time = 12; source.pending = true }
+        assertEquals(11L, uploader(source, store).upload()!!.through)
+        assertTrue(source.pending)
+        store.beforeHeadWrite = null
+        assertEquals(2L, uploader(source, store).upload()!!.segment)
+        assertFalse(source.pending)
+    }
+
+    @Test fun DS_06_missing_format_or_version_is_rejected() {
+        val text = """{"device":"$device","segment":0,"snapshot":0,"through":0,"label":"Phone","appVersion":"test","writtenAt":"now"}"""
+        try { syncJson.decodeFromString<SyncHead>(text); fail("Missing format and version") }
+        catch (_: kotlinx.serialization.SerializationException) { }
     }
 
     @Test fun DS_06_newer_version_is_rejected() {

@@ -12,7 +12,13 @@ internal class DriveSyncObjectStore(
         require(name == SyncNames.head(device))
         checkAccount()
         val existing = files.syncObject(name) ?: return null
-        if (existing.bytes > 64 * 1024) throw InvalidSyncFile("Invalid backup head.")
+        if (existing.bytes !in 1..(64 * 1024L) ||
+            existing.appProperties["format"] != SYNC_FORMAT ||
+            existing.appProperties["device"] != device)
+            throw InvalidSyncFile("Invalid backup head.")
+        val version = existing.appProperties["version"]?.toIntOrNull()
+        if (version != null && version > SYNC_VERSION) throw InvalidSyncFile("This backup needs a newer version of Ahaarly.")
+        if (version != SYNC_VERSION) throw InvalidSyncFile("Invalid backup head.")
         val local = Files.createTempFile(cache.toPath(), "sync-head-", ".json").toFile()
         try {
             files.download(existing, local)
