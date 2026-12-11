@@ -24,7 +24,7 @@ newer versions and can update itself.
     call to action.
   - Releases (`/releases/`): every release from `releases.json` (SU-05) with version, date,
     pre-release badge and release notes. The latest release has the first-party APK
-    download. Public pages and release notes leave out links to the private repository.
+    download. Public pages and release notes leave out links to the GitHub repository.
     Keep public navigation on the website, with install help on the home page.
   - Privacy policy (`/privacy/`, the RL-16 text).
   - Terms of service (`/terms/`, PL-Q5): who may use Ahaarly (18 or older), that nutrition
@@ -53,7 +53,7 @@ newer versions and can update itself.
   `.github/scripts/generate_site_releases.py` from the GitHub Releases API (they are not
   committed; the repo holds placeholders). The newest non-draft release with a signed APK
   wins, pre-releases included. Publish download and notes URLs on Ahaarly’s domain. Keep
-  the public release descriptions and strip private repository links and generated
+  the public release descriptions and strip GitHub repository links and generated
   repository metadata before publishing either manifest. *(test)*
 
 ```json

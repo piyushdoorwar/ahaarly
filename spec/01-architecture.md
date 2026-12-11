@@ -34,7 +34,7 @@ shared visual conventions. Verify native behavior, accessibility, and real integ
 Include corresponding preview updates whenever a change affects an Android screen or interaction
 so both versions are available for review together.
 
-The checked-in preview is the maintained design reference and runs locally from the private repo.
+The checked-in preview is the maintained design reference and runs locally from the repo.
 Keep it out of the APK, backend image, public site, and release artifacts. The preview uses
 fixtures and browser-local state, so UI changes can be tested without a release or access to
 production services.
@@ -111,8 +111,8 @@ app/src/test/java/...      JVM unit tests mirroring core/ and data mappers
 ## Repository layout (proposed)
 
 ```
-.github/workflows/ci.yml          Android and backend builds, tests, lint and site E2E (release stage, manual)
-.github/workflows/release.yml     tag push or input on main: full CI, signed Android artifacts, GHCR and production rollout
+.github/workflows/ci.yml          Android and backend builds, tests, lint and site E2E (push + PR)
+.github/workflows/release.yml     tag input on main, signed Android artifacts, GHCR and production rollout
 .github/workflows/deploy-aws.yml  reusable Lightsail stages via OIDC, private S3 and SSM
 .github/dependabot.yml
 .githooks/pre-commit              public guard on staged files

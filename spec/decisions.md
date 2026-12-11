@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-11 Make the repo public and run CI on every push again (RL-03a, RL-18)
+
+- **The repo is public, and CI runs on every push and pull request again, with the
+  changed-area rules.** Why: standard GitHub-hosted runners cost no Actions minutes on a
+  public repo, so the tag-only CI from earlier today is no longer needed and only made
+  breakage on `main` surface late. The repo was always run as if public (RL-18); a full
+  history scan before switching found no secrets or personal data. Commit author emails
+  and existing Actions logs (AWS resource names, no secrets) became public and were
+  accepted. Releases go back to testing the tagged commit themselves without waiting for
+  branch CI (RL-05a).
+
 ## 2026-12-11 Run CI only on release tags (RL-03a)
 
 - **No workflow runs on branch pushes, merges or pull requests; the full CI runs as the

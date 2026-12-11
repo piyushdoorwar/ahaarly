@@ -185,8 +185,8 @@ Re-read each Play Console form when filling it in; the questions change.
   each of Samsung, Xiaomi or Redmi, Realme or Oppo, and a Pixel, plus one phone with
   4 GB of memory or less and one on the oldest Android version the app supports. The
   tester list stays outside the repo.
-- PL-26 CI runs a small set of UI smoke tests on an Android emulator for each release
-  tag (RL-03a), with invented data and fakes for Google sign-in, Health Connect and Claude:
+- PL-26 CI runs a small set of UI smoke tests on an Android emulator for each pull to
+  `main`, with invented data and fakes for Google sign-in, Health Connect and Claude:
   sign-in screen to chat; "250 ml water" to the review card to saved (QE-01); adding a
   food in My Foods; a backup export. Keep the set small and stable; it guards the main
   paths, not every screen. Check the current emulator and test library releases when
