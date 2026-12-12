@@ -43,6 +43,14 @@ Status: Approved (Built except UL-07, which waits for spec 24)
 - UL-08 The Set up AI cost note (ST-18) reads from the same price table and measured
   usage, so the two never disagree.
 - UL-05 "Clear usage log" deletes all rows after a confirmation.
+- UL-05a **Reliable clear feedback (LK-19).** Keep the confirmation open while the
+  local deletion is running and show "Clearing…" immediately. Disable duplicate
+  confirmation and dismissal until it completes. On failure keep the confirmation
+  open, show a retryable error, and allow Cancel or another attempt. Close only after
+  the database deletion returns successfully and show "Usage log cleared." The
+  operation deletes usage rows only, not food logs or chats. Announce progress and
+  failure with a polite accessibility live region. *(test: confirm, busy guard,
+  failure, retry, dismissal, success feedback)*
 
 ## Learning metrics (planned)
 
