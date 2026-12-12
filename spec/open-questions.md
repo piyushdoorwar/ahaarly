@@ -7,7 +7,6 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
 | WS-Q2 | Show only the current release's notes on the home page, or also a short list of the last few versions? | Current release only (WS-01) | 29 WS-01 |
-| WS-Q3 | Build the terms page (SU-02, PL-Q5) with the site refresh, or separately once the lawyer's text exists? | Separately; the refresh leaves a footer slot for it | 29 WS-04, 23 |
 | UL-Q1 | Barcode web search (SC-06) is billed per search as well as per token, but the Usage estimate (UL-06) prices tokens only. Record the search count per call and price it, or label web search rows as excluding search fees? | Label the rows until the search count is stored | 10 UL-06, 27 SC-06 |
 | MP-Q1 | Is the calorie floor right: the higher of 1,200 kcal and target minus 500? Should it depend on sex or age (HX-05)? | Keep the flat rule for v1 | 25 MP-31 |
 | MP-Q2 | Should tomorrow's active plan also show somewhere before tomorrow starts (dashboard or chat)? | No; it shows on the dashboard once it is today | 25 MP-38 |
@@ -54,6 +53,15 @@ start date drives the launch date.
 |---|---|---|---|
 | SC-Q3 | Should home-cooked dishes (AI estimates per 100 g) go into the shared catalog too, or only barcoded products? | Barcoded products only at first; revisit once the review load is known | 27 |
 | SC-Q4 | Which published standard sets the label insight thresholds, and do flags come before a score? | Plain flags first; pick the standard when SC-L1 becomes its own spec | 27 SC-L1..SC-L4 |
+
+## Answered (2026-12-12)
+
+| ID | Answer | Landed in |
+|---|---|---|
+| WS-Q3 | Separately from the refresh, and live before the Play closed test (M10); the lawyer's review stays before production (M11). | [23 Play launch](23-play-launch.md) PL-28, [12 Site](12-site-and-updates.md) SU-02, [29](29-site-refresh.md) WS-04 |
+| PL-Q18 | Chat text, photos and health lookups sent to Anthropic are "collected, not shared", for both own-key and credit users. | [23 Play launch](23-play-launch.md) PL-16 |
+| PL-Q19 | Declare audio as collected, optional and processed ephemerally, for the online dictation fallback. | [23 Play launch](23-play-launch.md) PL-16 |
+| PL-Q20 | Barcodes sent for catalog lookup are not linked to the user and need no Data safety entry. | [23 Play launch](23-play-launch.md) PL-16 |
 
 ## Answered (2026-12-10)
 

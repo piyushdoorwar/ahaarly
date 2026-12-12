@@ -1,6 +1,6 @@
 # 12 Site and in-app updates
 
-Status: Built
+Status: Approved (Built except the SU-02 terms page, `/terms/`, due before the closed test, PL-28)
 
 Ahaarly is distributed from its own site, not an app store (for now). The site serves the
 latest signed APK from its own `/downloads/` path (PB-09), and the app checks the site for
@@ -33,8 +33,9 @@ release, the in-app update downloads the APK from the GitHub release instead of 
     figures are estimates and not medical, dietary or treatment advice, that users bring
     and pay for their own Anthropic key, acceptable use of the shared catalog (SC-07),
     account deletion (GA-L1..GA-L5), and the law that governs the terms. Linked from the
-    footer of every page, the sign-in screen (GA-05) and Settings. A lawyer reviews the
-    text before the Play production release (M11).
+    footer of every page, the sign-in screen (GA-05) and Settings. Live before the Play
+    closed test (M10, PL-28); a lawyer reviews the text before the Play production release
+    (M11).
   - 404 (self-contained, works at any base path).
   - `robots.txt`, `sitemap.xml`, `llms.txt` (plain-text summary for language models),
     Open Graph and Twitter meta with a 1200x630 social card (`assets/social-card.svg`,

@@ -1,7 +1,7 @@
 # 29 Site refresh
 
-Status: Approved 2026-12-11; admin console redesign implemented on main (WS-03, WS-07 and the admin portion of WS-02), with regression CI, visual acceptance and response-time measurement pending. Public-site release, copy, and navigation changes (WS-01, WS-02 public pages, WS-04, WS-05) remain Draft; WS-06 remains a future conditional migration. WS-Q1 is answered (WS-06). Open points WS-Q2 and WS-Q3 in
-[open-questions.md](open-questions.md) are outside this approved slice. Where it overlaps
+Status: Approved 2026-12-11; admin console redesign implemented on main (WS-03, WS-07 and the admin portion of WS-02), with regression CI, visual acceptance and response-time measurement pending. Public-site release, copy, and navigation changes (WS-01, WS-02 public pages, WS-04, WS-05) remain Draft; WS-06 remains a future conditional migration. WS-Q1 and WS-Q3 are answered (WS-06; WS-Q3 in WS-04 and PL-28). Open point WS-Q2 in
+[open-questions.md](open-questions.md) is outside this approved slice. Where it overlaps
 [12 Site and updates](12-site-and-updates.md) (SU-01..SU-03, SU-05), this spec governs once
 approved.
 
@@ -103,7 +103,8 @@ Implementation note: server-rendered shell, shared tokens and locally served lic
     Anthropic key, connect Health Connect.
   - The phone mock-ups use invented foods and match the current app screens (spec 16 header,
     spec 7 review table).
-  - The terms page (SU-02, PL-Q5) is added with the refresh or tracked separately (WS-Q3).
+  - The terms page (SU-02, PL-Q5) ships on its own, before the Play closed test (PL-28),
+    not with the refresh; the refresh keeps its footer link (WS-Q3).
   *(test: e2e for the section anchors and the install steps' order)*
 - WS-05 Keep SU-04: no cookies, no tracking beyond the Cloudflare Web Analytics beacon, which
   stays off the 404 page and is never added to `/admin`.

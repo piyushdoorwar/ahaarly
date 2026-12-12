@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-12 Spec 23 approved; the terms page comes before the closed test (PL-Q18..PL-Q20, WS-Q3)
+
+- **Spec 23 moves to Approved with the last Data safety points settled.** Anthropic-bound
+  chat text, photos and health lookups are "collected, not shared" (own key: the user
+  starts each transfer to a provider they chose; credits: Anthropic is Ahaarly's service
+  provider). Audio is declared as optional and processed ephemerally for the online
+  dictation fallback. Barcodes need no entry. Why: these were the only points left before
+  M8 could start. Alternatives: declare Anthropic as sharing (reads worse on the listing,
+  and Play's exceptions cover both paths); leave audio undeclared (Ahaarly never touches
+  the audio, but a reviewer could still flag the microphone permission).
+- **`/terms/` is live before the closed test (PL-28), not only before production.** Why:
+  closed testers are real users who agree to the terms at sign-in. The lawyer's review
+  stays before M11. Alternatives: before production only (testers would agree to a page
+  that does not exist); drop the page (reverses PL-Q5).
+- **Status lines for specs 04, 12 and 19 go back from Built.** A check of the code found no
+  `/terms/` page, no Terms of Service link in Settings, and no 18-or-older line or Terms
+  link on the sign-in screen, though the specs described them and marked them Built. The
+  spec was right; the status was not. Each status now names what is missing.
+
 ## 2026-12-12 Guarded execution and optional advanced memory (RSI-17..26)
 
 - Adopt HarnessMM-inspired typed execution graphs, observed-receipt guards and native callback substitution for settled read-only/pure continuations, evaluated per skill against the existing harness. Preserve all validators, budgets, permissions and confirmations; fallback on ambiguity, stale state or cancellation. No external harness dependency, autonomous rewriting or presumed benchmark savings.

@@ -1,8 +1,10 @@
 # 23 Google Play launch
 
-Status: Draft. Filled in one decision at a time from the Play questions (PL-Q2..PL-Q16 in
-[open-questions.md](open-questions.md)). Approved once those are answered; that is the
-first step of milestone M8 ([00 Product](00-product.md)).
+Status: Approved 2026-12-12. Every Play question is answered (PL-Q18..PL-Q20 settled the
+last Data safety points, see [open-questions.md](open-questions.md)). Built: the `play`
+flavor (PL-09). Not built: the internal-track upload (PL-10), the CI smoke tests (PL-26)
+and the terms page (PL-28). The rest is Play Console and operator work, done when each
+milestone (M8 to M11, [00 Product](00-product.md)) reaches it.
 
 Ahaarly ships on Google Play next to the signed APK on the site. This spec collects what
 Play needs: the Play build, review access, policy forms, the store listing, the closed
@@ -133,6 +135,7 @@ Re-read each Play Console form when filling it in; the questions change.
   | Crash logs, diagnostics, other app performance data | Yes | No | Analytics | Yes (Diagnostics and usage switch) | OB-05, OB-06 |
   | App interactions | Yes | No | Analytics | Yes | OB-06 |
   | Device or other IDs (random install ID) | Yes | No | Analytics | Yes | OB-05 |
+  | Audio (voice or sound recordings) | Yes | No | App functionality: dictation, when the phone's speech service processes it online; processed ephemerally, never received or stored by Ahaarly | Yes | RL-16, 14 Mic dictation |
 
   DS-23: optional Google Drive backup copies chats, entries (nutrition and hydration),
   My Foods, profile and backed-up settings, usage records and retained photos into
@@ -145,15 +148,19 @@ Re-read each Play Console form when filling it in; the questions change.
   optional app-functionality transfers and the applicable service-provider/user-directed
   transfer exceptions when completing the actual Data safety form.
 
-  Open points to settle while filling in the form:
-  - Anthropic processes chat text, photos and health lookups. With credits it acts as
-    Ahaarly's service provider; with the user's own key the user chose it. Confirm
-    against Play's definitions that both count as "collected, not shared", and whether
-    the proxy's traffic qualifies as "processed ephemerally" (HA-02 stores nothing).
-  - Audio: dictation uses Android speech recognition; confirm whether the optional online
-    fallback (RL-16) must be declared.
-  - Barcodes sent for catalog lookup are not linked to the user (RL-16); confirm they
-    need no entry.
+  Settled 2026-12-12 (PL-Q18..PL-Q20):
+  - Chat text, photos and health lookups that reach Anthropic are **collected, not
+    shared**. With the user's own key, the user starts each transfer to a provider they
+    chose; with credits, Anthropic is Ahaarly's service provider. Re-read Play's
+    definition of sharing and its exceptions when filling in the form; if they no longer
+    fit, that is a spec change before submitting. When credits ship (spec 24), check
+    whether the proxy's traffic also counts as processed ephemerally (HA-02 stores
+    nothing).
+  - Audio is declared (row above) even though the phone's speech service, not Ahaarly,
+    handles it. Why: over-declaring costs a line on the listing; under-declaring can cost
+    a rejection.
+  - Barcodes sent for catalog lookup are not linked to the user (RL-16) and need no
+    entry. Product data a user shares is covered by "Other user-generated content".
 
 ### Content rating and audience
 
@@ -169,6 +176,15 @@ Re-read each Play Console form when filling it in; the questions change.
 - PL-19 **Health declarations:** the Health Connect permissions declaration (HX-04,
   PL-Q7) and Play's health apps declaration, stating that Ahaarly is a nutrition log, not
   a medical device, and gives no diagnosis or treatment.
+
+## Before the closed test (M10)
+
+- PL-28 **The terms page is live before the closed test.** `/terms/` (SU-02) is published
+  and linked from the sign-in screen (GA-05), Settings (spec 04) and the footer of every
+  site page before the first upload to the closed track. The operator writes or approves
+  the text before it is published. A lawyer's review still comes before production (M11,
+  SU-02). Why: closed testers are real users who agree to the terms at sign-in (GA-05), so
+  the page they agree to must exist. *(test: e2e for `/terms/` and the footer link)*
 
 ## Open beta (M10c)
 
