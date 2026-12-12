@@ -11,6 +11,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import com.piyushdoorwar.ahaarly.core.health.NutritionRetrySelection
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
@@ -232,7 +233,7 @@ interface DayDao {
     suspend fun entries(day: String): List<FoodEntry>
 
     /** HC-20: entries on any day that are not (or no longer) in Health Connect. */
-    @Query("SELECT * FROM food_entry WHERE status IN ('confirmed', 'sync_failed', 'pending_delete') ORDER BY date, rowid")
+    @Query("SELECT * FROM food_entry WHERE status IN (" + NutritionRetrySelection.SQL_STATUSES + ") ORDER BY date, rowid")
     fun observeUnsynced(): Flow<List<FoodEntry>>
 
     @Query("SELECT f.* FROM food_entry f JOIN message m ON f.proposal_message_id = m.id WHERE m.chat_id = :chat ORDER BY f.rowid")

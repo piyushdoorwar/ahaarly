@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.db
 
+import com.piyushdoorwar.ahaarly.core.health.NutritionRetrySelection
+import com.piyushdoorwar.ahaarly.core.health.NutritionRetryOperation
 import com.piyushdoorwar.ahaarly.core.model.NutritionRules
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
@@ -128,9 +130,10 @@ class EntrySyncRepository(
 
     suspend fun retry(day: LocalDate, zone: ZoneId, canRead: (LocalDate) -> Boolean) = mutex.withLock {
         val rows = dao.entries(day.toString())
-        val pending = rows.filter { it.status in setOf("confirmed", "sync_failed") }
+        val pending = rows.filter { NutritionRetrySelection.operation(it.status) == NutritionRetryOperation.WRITE }
         if (pending.isNotEmpty()) sync(pending, zone, canRead)
-        rows.filter { it.status == "pending_delete" }.forEach { deleteReviewed(it, null) }
+        rows.filter { NutritionRetrySelection.operation(it.status) == NutritionRetryOperation.DELETE }
+            .forEach { deleteReviewed(it, null) }
     }
 
     suspend fun retryEntry(id: String, zone: ZoneId, canRead: (LocalDate) -> Boolean) = mutex.withLock {

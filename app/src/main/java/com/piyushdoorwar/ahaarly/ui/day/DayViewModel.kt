@@ -13,6 +13,7 @@ import com.piyushdoorwar.ahaarly.claude.claudeError
 import com.piyushdoorwar.ahaarly.claude.claudeFailure
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
 import com.piyushdoorwar.ahaarly.core.chat.ReplyFailure
+import com.piyushdoorwar.ahaarly.core.health.NutritionRetrySelection
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
@@ -813,10 +814,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     /** HC-20: retry every day that has entries missing from Health Connect. */
     fun retryAll() = runAction(status = "Updating Health Connect…") {
-        unsynced.value.map { LocalDate.parse(it.date) }.distinct().forEach { date ->
-            container.sync.retry(date, ZoneId.systemDefault(), ::canRead)
-        }
+        val failedDays = NutritionRetrySelection.retryAffectedDays(
+            loadDates = { dao.observeUnsynced().first().map(FoodEntry::date) },
+            retryDay = { date -> container.sync.retry(date, ZoneId.systemDefault(), ::canRead) },
+        )
         visibleDay?.let(::refreshOtherNutrition)
+        if (failedDays.isNotEmpty()) showError("Couldn't finish retrying ${failedDays.size} food day(s). Remaining entries can be retried.")
     }
 
     private val _orphanRecovery = MutableStateFlow<OrphanRecoveryAttempt?>(null)

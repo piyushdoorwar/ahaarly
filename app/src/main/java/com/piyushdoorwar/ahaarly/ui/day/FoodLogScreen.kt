@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.core.health.NutritionRetrySelection
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
@@ -304,7 +305,7 @@ internal fun foodLogDayLabel(day: LocalDate, today: LocalDate): String = when (d
 }
 
 internal fun otherAffectedDays(dates: List<String>, current: LocalDate): List<LocalDate> =
-    dates.asSequence().distinct().map(LocalDate::parse).filter { it != current }.toList()
+    NutritionRetrySelection.affectedDays(dates).filter { it != current }
 
 @Composable
 private fun FoodLogTotals(entries: List<FoodEntry>) {

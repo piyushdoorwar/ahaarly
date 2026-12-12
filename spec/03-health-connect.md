@@ -1,6 +1,6 @@
 # 03 Health Connect
 
-Status: Built (except a unit test for HC-20, whose selection is still a Room query and needs its own tested `core/` rule; HC-L1 is delivered by spec 17)
+Status: Built (HC-20/HC-20a core retry selection and regression tests implemented; CI and device acceptance pending; HC-L1 is delivered by spec 17)
 
 ## Permissions
 
