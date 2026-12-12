@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL-29 secure-store and manual restore tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 coverage gaps, RL-30)
+Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL-29 secure-store and manual restore tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 worker HTTP and credential regression tests implemented (CI pending; session lifecycle acceptance remaining), RL-30)
 
 ## Identity
 
@@ -195,6 +195,14 @@ official release pages for the current stable version and pin it in
   one (SC-07), and stopped, not retried, on `400`, `401` and the daily limit's `429` (SC-09).
   The base URL is injected only in tests; a test checks that a production client refuses
   any host but `ahaarly.piyushdoorwar.com` over HTTPS (GA-05). *(test)*
+  The real worker attempt now runs against the same loopback HTTP harness for
+  opt-out, consent/owner changes, lookup recheck, absent session, network failure,
+  identical retry body, accepted draft, existing product, terminal errors and
+  transient throttling. The report transport rejects known session credentials
+  and credential-like API key strings; the app checks its saved API key before
+  transport. CI and full authoritative session-clear/local-data retention
+  lifecycle acceptance remain pending. WorkManager scheduling itself is not
+  exercised by these JVM attempt tests.
 - RL-27 **One set of JSON examples is the contract between app and server.** Request and
   response bodies for every endpoint the app calls live once in the repo, with invented
   values, and both the Android tests (RL-26) and the backend tests read them: the app

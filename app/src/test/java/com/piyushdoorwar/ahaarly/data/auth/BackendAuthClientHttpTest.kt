@@ -10,6 +10,11 @@ import com.piyushdoorwar.ahaarly.core.barcode.BarcodeProduct
 import kotlinx.serialization.json.int
 import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import com.piyushdoorwar.ahaarly.data.catalog.shouldRetryCatalogDraft
+import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftAttempt
+import com.piyushdoorwar.ahaarly.data.catalog.runCatalogDraftAttempt
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogShareDecision
+import com.piyushdoorwar.ahaarly.core.barcode.catalogShareDecision
+import java.util.concurrent.atomic.AtomicBoolean
 import com.sun.net.httpserver.HttpServer
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -34,6 +39,7 @@ class BackendAuthClientHttpTest {
     private val requests = LinkedBlockingQueue<Request>()
     private lateinit var server: HttpServer
     private lateinit var client: BackendAuthClient
+    private val disconnectNext = AtomicBoolean(false)
 
     @Before fun start() {
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -52,6 +58,7 @@ class BackendAuthClientHttpTest {
         }
         server.start()
         client = BackendAuthClient("1.2.3", BackendVersionGate("1.2.3"), AuthConfig.BASE_URL) { url ->
+            if (disconnectNext.getAndSet(false)) throw IOException("Invented network outage")
             URL("http://127.0.0.1:${server.address.port}${url.file}").openConnection() as HttpURLConnection
         }
     }
@@ -125,6 +132,114 @@ class BackendAuthClientHttpTest {
         replies.add(Response(202, """{"id":"invented-draft"}"""))
         client.submitCatalogDraft(draft, session)
         assertEquals(draft, request().body)
+    }
+
+    private val workerDraft = CatalogDraftSubmission("01234567890128", "Invented snack", "Example", "180 g", "g",
+        mapOf("kcal" to 350.0, "protein_g" to 18.0, "carbs_g" to 56.0, "fat_g" to 6.0),
+        "label_photo", "matched", "claude_image", "1.2.3", capture = "chat")
+    private val workerBody get() = Json.encodeToString(workerDraft)
+    private fun missingProduct() = Response(404, """{"error":"product_not_found"}""")
+    private fun assertLookup() {
+        val sent = request()
+        assertEquals("GET", sent.method)
+        assertEquals("/api/v1/catalog/products/${workerDraft.barcode}", sent.path)
+        assertEquals("Bearer $session", sent.authorization)
+    }
+    private fun assertDraft() {
+        val sent = request()
+        assertEquals("POST", sent.method)
+        assertEquals("/api/v1/catalog/drafts", sent.path)
+        assertEquals(workerBody, sent.body)
+        assertEquals("Bearer $session", sent.authorization)
+    }
+    private fun assertNoRequest() = assertNull(requests.poll())
+
+    @Test fun `RL-26 SC-08 PK-18 blocked or revoked sharing cannot send a worker draft`() = runBlocking {
+        for ((enabled, consent, owner) in listOf(Triple(false, true, "owner"),
+            Triple(true, false, "owner"), Triple(true, true, "different-owner"))) {
+            val result = runCatalogDraftAttempt(workerDraft, workerBody,
+                { catalogShareDecision(enabled, consent, "owner", owner) == CatalogShareDecision.READY },
+                { error("Blocked work must not read a session") }, client)
+            assertEquals(CatalogDraftAttempt.NOT_SHARED, result)
+            assertNoRequest()
+        }
+        // Consent/marker may change while the lookup is in flight.
+        replies.add(missingProduct())
+        var checks = 0
+        val result = runCatalogDraftAttempt(workerDraft, workerBody, { ++checks == 1 }, { session }, client)
+        assertEquals(CatalogDraftAttempt.NOT_SHARED, result)
+        assertLookup()
+        assertNoRequest()
+        assertEquals(2, checks)
+    }
+
+    @Test fun `RL-26 SC-07 worker retries unchanged payload after outage and 503 then stops after success`() = runBlocking {
+        suspend fun attempt() = runCatalogDraftAttempt(workerDraft, workerBody, { true }, { session }, client)
+        assertEquals(CatalogDraftAttempt.RETRY,
+            runCatalogDraftAttempt(workerDraft, workerBody, { true }, { null }, client))
+        assertNoRequest()
+        disconnectNext.set(true)
+        assertEquals(CatalogDraftAttempt.RETRY, attempt())
+        assertNoRequest()
+        replies.add(missingProduct())
+        replies.add(Response(503, """{"error":"unavailable"}"""))
+        assertEquals(CatalogDraftAttempt.RETRY, attempt())
+        assertLookup()
+        assertDraft()
+        replies.add(missingProduct())
+        replies.add(Response(202, """{"id":"invented-draft"}"""))
+        assertEquals(CatalogDraftAttempt.SHARED, attempt())
+        assertLookup()
+        assertDraft()
+        assertNoRequest()
+    }
+
+    @Test fun `RL-26 SC-09 worker stops on terminal responses and handles existing products`() = runBlocking {
+        for ((status, code) in listOf(400 to "invalid_product_fields", 401 to "session_expired",
+            429 to "daily_draft_limit", 409 to "catalog_product_exists", 429 to "rate_limited")) {
+            replies.add(missingProduct())
+            replies.add(Response(status, """{"error":"$code"}"""))
+            val expected = when (code) {
+                "catalog_product_exists" -> CatalogDraftAttempt.ALREADY_LISTED
+                "rate_limited" -> CatalogDraftAttempt.RETRY
+                else -> CatalogDraftAttempt.NOT_SHARED
+            }
+            assertEquals(expected, runCatalogDraftAttempt(workerDraft, workerBody, { true }, { session }, client))
+            assertLookup()
+            assertDraft()
+            assertNoRequest()
+        }
+        // Existing catalog product suppresses POST entirely.
+        val contract = Json.parseToJsonElement(
+            checkNotNull(javaClass.getResourceAsStream("/contracts/operations.json")).bufferedReader().use { it.readText() }
+        ).jsonObject
+        replies.add(Response(200, contract.getValue("lookupResponse").toString()))
+        assertEquals(CatalogDraftAttempt.ALREADY_LISTED,
+            runCatalogDraftAttempt(workerDraft, workerBody, { true }, { session }, client))
+        assertLookup()
+        assertNoRequest()
+        // Non-product 404 and revoked session at the lookup stage must not proceed to POST.
+        for ((status, code) in listOf(404 to "unknown_route", 401 to "session_expired")) {
+            replies.add(Response(status, """{"error":"$code"}"""))
+            assertEquals(CatalogDraftAttempt.NOT_SHARED,
+                runCatalogDraftAttempt(workerDraft, workerBody, { true }, { session }, client))
+            assertLookup()
+            assertNoRequest()
+        }
+    }
+
+    @Test fun `RL-26 RP-03 report containing a session or API key is rejected before transport`() = runBlocking {
+        val payload = ReplyReportPayload("invented-report", "Invented reply", "other", null, null, null, "1.2.3")
+        for (unsafe in listOf(payload.copy(reply = "Leaked $session"), payload.copy(comment = session),
+            payload.copy(model = session), payload.copy(comment = "sk-" + "ant-invented"))) {
+            try {
+                client.submitReplyReport(session, unsafe)
+                fail("Expected credential rejection")
+            } catch (_: IllegalArgumentException) { }
+            assertNoRequest()
+        }
+        assertTrue(payload.copy(comment = "invented-key-value").containsCredential("invented-key-value"))
+        assertFalse(payload.containsCredential(""))
     }
 
     @Test fun `RL-26 RP-03 reply report sends an allowlisted payload not the session credential`() = runBlocking {

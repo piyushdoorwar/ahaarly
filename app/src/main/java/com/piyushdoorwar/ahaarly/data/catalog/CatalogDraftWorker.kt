@@ -46,28 +46,10 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
             val pending = marker.packagedShare() ?: return false
             return marker.state in setOf("ready", "queued") && pending.owner == owner && pending.draft == submission
         }
-        if (!allowed()) return finish("not_shared")
-        val session = app.sessions.useSaved() ?: return Result.retry()
-
-        return try {
-            // PK-17 / SC-07: recheck the catalog before every automatic or web contribution.
-            if (submission.source == "web_search" || submission.capture != null) {
-                try {
-                    app.authClient.lookupBarcode(submission.barcode, session)
-                    return finish("already_listed")
-                } catch (e: BackendAuthClient.AuthHttpException) {
-                    if (e.statusCode != 404 || e.errorCode != "product_not_found") throw e
-                }
-            }
-            if (!allowed()) return finish("not_shared")
-            app.authClient.submitCatalogDraft(draft, session)
-            finish("shared")
-        } catch (e: BackendAuthClient.AuthHttpException) {
-            if (e.statusCode == 409 && e.errorCode == "catalog_product_exists") finish("already_listed")
-            else if (shouldRetryCatalogDraft(e.statusCode, e.errorCode)) Result.retry()
-            else finish("not_shared")
-        } catch (_: IOException) {
-            Result.retry()
+        return when (val outcome = runCatalogDraftAttempt(submission, draft, ::allowed,
+            { app.sessions.useSaved() }, app.authClient)) {
+            CatalogDraftAttempt.RETRY -> Result.retry()
+            else -> finish(checkNotNull(outcome.markerState))
         }
     }
 
@@ -109,3 +91,40 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
 internal fun shouldRetryCatalogDraft(statusCode: Int, errorCode: String?): Boolean =
     statusCode == 426 || statusCode in 500..599 ||
         (statusCode == 429 && errorCode == "rate_limited")
+
+/** RL-26: one WorkManager attempt, exercising the real HTTP client and rechecking consent
+ * before mutation. The serialized input is unchanged across retries. */
+internal enum class CatalogDraftAttempt(val markerState: String?) {
+    RETRY(null), NOT_SHARED("not_shared"), ALREADY_LISTED("already_listed"), SHARED("shared")
+}
+
+internal suspend fun runCatalogDraftAttempt(
+    submission: CatalogDraftSubmission,
+    draft: String,
+    allowed: suspend () -> Boolean,
+    savedSession: suspend () -> String?,
+    client: BackendAuthClient,
+): CatalogDraftAttempt {
+    if (!allowed()) return CatalogDraftAttempt.NOT_SHARED
+    val session = savedSession() ?: return CatalogDraftAttempt.RETRY
+    return try {
+        // PK-17 / SC-07: recheck the catalog before every automatic or web contribution.
+        if (submission.source == "web_search" || submission.capture != null) {
+            try {
+                client.lookupBarcode(submission.barcode, session)
+                return CatalogDraftAttempt.ALREADY_LISTED
+            } catch (e: BackendAuthClient.AuthHttpException) {
+                if (e.statusCode != 404 || e.errorCode != "product_not_found") throw e
+            }
+        }
+        if (!allowed()) return CatalogDraftAttempt.NOT_SHARED
+        client.submitCatalogDraft(draft, session)
+        CatalogDraftAttempt.SHARED
+    } catch (e: BackendAuthClient.AuthHttpException) {
+        if (e.statusCode == 409 && e.errorCode == "catalog_product_exists") CatalogDraftAttempt.ALREADY_LISTED
+        else if (shouldRetryCatalogDraft(e.statusCode, e.errorCode)) CatalogDraftAttempt.RETRY
+        else CatalogDraftAttempt.NOT_SHARED
+    } catch (_: IOException) {
+        CatalogDraftAttempt.RETRY
+    }
+}

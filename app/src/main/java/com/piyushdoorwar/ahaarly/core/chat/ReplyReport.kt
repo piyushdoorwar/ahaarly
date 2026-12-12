@@ -17,6 +17,10 @@ internal data class ReplyReportPayload(
     val promptVersion: String?,
     val appVersion: String,
 ) {
+    /** RP-03: known credentials must never appear anywhere in the report body. */
+    fun containsCredential(value: String?): Boolean = !value.isNullOrBlank() &&
+        listOf(id, reply, reason, comment, model, promptVersion, appVersion).any { it?.contains(value) == true }
+
     fun valid(): Boolean = reply.isNotBlank() && reply.length <= 65536 &&
         reason in ReplyReportReasons.keys && comment.orEmpty().length <= 500 &&
         listOf(reply, comment, model, promptVersion, appVersion).none {

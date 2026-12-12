@@ -30,10 +30,11 @@ internal suspend fun AppContainer.sendReplyReport(payload: ReplyReportPayload): 
     if (!payload.valid()) return "Choose a reason and remove any credentials from the report."
     return try {
         val key = keys.useSaved()
-        if (!key.isNullOrBlank() && (payload.reply.contains(key) || payload.comment.orEmpty().contains(key))) {
+        if (payload.containsCredential(key)) {
             return "This report contains your API key and cannot be sent."
         }
         val session = sessions.useSaved() ?: return "Sign in again before sending this report."
+        if (payload.containsCredential(session)) return "This report contains your session credential and cannot be sent."
         authClient.submitReplyReport(session, payload)
         null
     } catch (e: CancellationException) {
@@ -122,6 +123,7 @@ class BackendAuthClient internal constructor(
 
     internal suspend fun submitReplyReport(sessionToken: String, payload: com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload) =
         withContext(Dispatchers.IO) {
+            require(payload.valid() && !payload.containsCredential(sessionToken)) { "Invalid or credential-containing report" }
             request("POST", "/api/v1/reports", sessionToken, Json.encodeToString(payload))
         }
 
