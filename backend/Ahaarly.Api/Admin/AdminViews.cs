@@ -151,7 +151,7 @@ internal static class AdminViews
                 """;
         }
         string Choice(string key, string label, params (string Value, string Label)[] options) => $"""
-            <label><span id="label-{key}">{H(label)}</span><select name="{key}" aria-labelledby="label-{key}">
+            <label><span id="label-{key}">{H(label)}</span><select name="{key}" aria-labelledby="label-{key}" {(errors?.ContainsKey(key) == true ? $"""aria-invalid="true" aria-describedby="error-{key}" """ : "")}>
             {string.Join("", options.Select(option => $"""<option value="{option.Value}" {(option.Value == fields.GetValueOrDefault(key) ? "selected" : "")}>{H(option.Label)}</option>"""))}
             </select>{Error(key)}</label>
             """;
@@ -247,7 +247,7 @@ internal static class AdminViews
             var check = group.OperatorDrafts.Length switch
             {
                 0 => "",
-                1 => $"""<input type="checkbox" name="draft" value="{group.OperatorDrafts[0].Id}" aria-label="Select draft for {group.Barcode}">""",
+                1 => $"""<label class="draft-selection"><input type="checkbox" name="draft" value="{group.OperatorDrafts[0].Id}" aria-label="Select draft for {group.Barcode}"></label>""",
                 _ => $"""
                     <select name="draft" aria-label="Choose one draft for {group.Barcode}">
                     <option value="">Skip</option>
@@ -288,10 +288,10 @@ internal static class AdminViews
                 <article class="panel comparison"><h2>{H(product.Name)}</h2>
                     <p>{Badge("check", "schedule", "Pending")} {Badge("neutral", draft.Channel == "via_mcp" ? "link" : "fact_check", origin)} · {H(draft.Action)} · {Date(draft.CreatedAt)}</p>
                     {(draft.Reason is null ? "" : $"<p>{H(draft.Reason)}</p>")}
-                    {(changed ? Notice("The current version changed after this draft was submitted.", "error") : "")}
                     {Facts(product, current?.Product)}
+                    {(changed ? $"""<p class="result-notice error" role="alert" id="approval-blocked-{draft.Id}">{Icon("report")}<span>The current version changed after this draft was submitted. Review the current version and prepare a new draft before approving.</span></p>""" : "")}
                     <form class="actions" method="post" action="/admin/review/{barcode}/approve/{draft.Id}">
-                        <button class="primary" {(changed ? "disabled" : "")}>Approve</button>
+                        <button class="primary" {(changed ? $"""disabled aria-describedby="approval-blocked-{draft.Id}" """ : "")}>Approve</button>
                         {edit}
                         <a class="button text-button danger-link" href="/admin/review/{barcode}/delete/{draft.Id}">Delete draft</a>
                     </form>

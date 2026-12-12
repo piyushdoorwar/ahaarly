@@ -27,8 +27,10 @@
         <div id="google-button"></div>
         <div id="confirmation" hidden>
           <p>Confirm that you want to suspend access to your account and request deletion.</p>
-          <button id="submit" type="button">Request deletion</button>
-          <button id="cancel" type="button">Cancel</button>
+          <div class="deletion-actions">
+            <button id="submit" class="btn btn-secondary" type="button" aria-describedby="status">Request deletion</button>
+            <button id="cancel" class="btn btn-secondary" type="button">Cancel</button>
+          </div>
         </div>
         <p id="status" role="status" aria-live="polite">Loading Google sign-in.</p>
         <noscript>JavaScript is required to verify your Google account.</noscript>

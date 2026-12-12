@@ -264,3 +264,7 @@ Apply LK-26..32 (spec 30) to the existing operator console, public site and late
 - Building the React application or the web app now (WS-06 says when).
 - Merging `/admin` into the public site's pages.
 - Changing what the app downloads (`latest.json`, UP-01..UP-10) beyond `notes_url`.
+
+### WS-08..10 incremental implementation
+
+- Public deletion confirmation acknowledges the pending request immediately in its existing status and disabled action, resets after failure/success and does not claim deletion. Existing native sign-in and server confirmation behavior unchanged. Admin stale-draft approval shows an actionable linked reason; selects expose validation semantics; narrow/touch operator actions and public navigation have larger hit areas. HTTP and browser regression/preview assertions added; CI and real browser/production acceptance pending. Remaining WS-08..10 scope is planned; no public redesign approval change.

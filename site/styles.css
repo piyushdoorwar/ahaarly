@@ -454,3 +454,9 @@ img { max-width: 100%; display: block; }
   .review-foot p { width: 100%; }
   .review-foot .mini-btn:first-of-type { margin-left: auto; }
 }
+
+/* WS-09/10: reachable controls, stable pending deletion action. */
+.deletion-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+#submit { min-inline-size: min(100%, 12rem); }
+.deletion-actions .btn:disabled { opacity: .65; cursor: not-allowed; transform: none; }
+@media (pointer: coarse), (max-width: 820px) { .nav a { min-height: 44px; } }

@@ -59,7 +59,7 @@ input:hover,textarea:hover,select:hover { border-color: var(--border-strong); }
 input:focus-visible,textarea:focus-visible,select:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; box-shadow: 0 0 0 3px var(--focus-ring); }
 input::placeholder { color: var(--muted); }
 input[readonly] { color: var(--muted); }
-input[aria-invalid="true"] { border-color: var(--danger); }
+input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="true"] { border-color: var(--danger); }
 textarea { resize: vertical; }
 input[type="checkbox"] { accent-color: var(--accent); }
 button,.button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 7px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; cursor: pointer; transition: color 120ms, background-color 120ms, border-color 120ms; }
@@ -145,3 +145,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 150ms; }
 }
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { transition: none !important; animation: none !important; } }
+
+/* WS-08/10: keep desktop density, expand important targets on touch/narrow layouts. */
+.draft-selection { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+@media (pointer: coarse), (max-width: 600px) {
+  .actions button, .actions .button, .heading .button, .filters button, .sidebar nav a, .sidebar-foot a,
+  input:not([type="checkbox"]), select { min-height: 44px; }
+  .draft-selection { min-width: 44px; min-height: 44px; }
+}

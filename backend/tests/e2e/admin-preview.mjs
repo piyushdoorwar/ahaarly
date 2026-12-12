@@ -110,6 +110,8 @@ try {
   await page.getByRole("heading", { name: "Add product" }).waitFor();
   const documentWidth = await page.locator("html").evaluate(node => node.scrollWidth);
   assert.equal(documentWidth, 393);
+  assert(await page.getByRole("button", { name: "Publish product" }).evaluate(node => node.getBoundingClientRect().height) >= 44);
+  assert(await page.locator('nav[aria-label="Admin"] a').first().evaluate(node => node.getBoundingClientRect().height) >= 44);
   await page.screenshot({ path: join(output, "admin-phone.png"), fullPage: true });
 } finally {
   await browser.close();

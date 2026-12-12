@@ -273,3 +273,37 @@ test("GA-L2 and GA-L4–GA-L6: web confirmation and a concurrent retry share one
   expect(unexpected).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+// WS-10: intercept the destructive endpoint; no real account is changed by this test.
+test("WS-10 deletion request visibly acknowledges pending state and permits retry after failure", async ({ page }) => {
+  await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({
+    contentType: "text/javascript",
+    body: `window.google = { accounts: { id: {
+      initialize(settings) { this.onToken = settings.callback; },
+      renderButton(target) {
+        const b = document.createElement("button"); b.textContent = "Sign in with Google";
+        b.onclick = () => this.onToken({credential:"fixture-token"}); target.append(b);
+      }
+    } } };`,
+  }));
+  let release;
+  const responseGate = new Promise(resolve => { release = resolve; });
+  let attempts = 0;
+  await page.route("**/api/v1/account/deletion-request", async route => {
+    attempts++;
+    await responseGate;
+    await route.fulfill({ status: 400, contentType: "application/json", body: "{}" });
+  });
+  await page.goto("/delete-account/");
+  await page.getByRole("button", { name: "Sign in with Google" }).click();
+  await page.getByRole("button", { name: "Request deletion" }).click();
+  try {
+    await expect(page.getByRole("status")).toContainText("Submitting your request");
+    await expect(page.getByRole("button", { name: "Submitting…" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  } finally { release(); }
+  await expect(page.getByRole("status")).toContainText("Sign in again to retry");
+  expect(attempts).toBe(1);
+  await page.getByRole("button", { name: "Sign in with Google" }).click();
+  await expect(page.getByRole("button", { name: "Request deletion" })).toBeEnabled();
+});

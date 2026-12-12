@@ -31,6 +31,9 @@ submit.addEventListener("click", async () => {
   if (!credential || submit.disabled) return;
   submit.disabled = true;
   cancel.disabled = true;
+  submit.setAttribute("aria-busy", "true");
+  submit.textContent = "Submitting…";
+  statusElement.textContent = "Submitting your request. This does not mean your account has been deleted.";
   const idToken = credential;
   credential = null;
   try {
@@ -51,6 +54,8 @@ submit.addEventListener("click", async () => {
     statusElement.textContent = "Couldn't reach Ahaarly. Sign in again to retry.";
   } finally {
     confirmation.hidden = true;
+    submit.removeAttribute("aria-busy");
+    submit.textContent = "Request deletion";
     submit.disabled = false;
     cancel.disabled = false;
   }

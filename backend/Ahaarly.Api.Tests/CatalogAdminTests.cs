@@ -114,6 +114,29 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task WS_10_stale_draft_approval_has_an_accessible_reason_and_remains_blocked()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        var form = ProductForm();
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/catalog/new", form)).StatusCode);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/review/new", ProductForm())).StatusCode);
+        var listed = await Tool(admin, "list_drafts", new { barcode = "1234567890128" });
+        var id = Assert.Single(listed.GetProperty("drafts").EnumerateArray()).GetProperty("id").GetString()!;
+        form["version"] = "1";
+        form["reason"] = "Update printed name";
+        form["name"] = "Updated name";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, EditUrl, form)).StatusCode);
+        var review = await admin.GetStringAsync(ReviewUrl);
+        Assert.Contains($"id=\"approval-blocked-{id}\"", review);
+        Assert.Contains($"disabled aria-describedby=\"approval-blocked-{id}\"", review);
+        Assert.Contains("Review the current version and prepare a new draft before approving.", review);
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, ReviewUrl + "/approve/" + id, new())).StatusCode);
+    }
+
+    [Fact]
     public async Task SC_21_SC_22_SC_23_admin_can_add_search_edit_retire_restore_and_guard_deletion()
     {
         using var keys = new AccessIssuer();
