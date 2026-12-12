@@ -122,6 +122,41 @@ class TelemetryCoreTest {
     }
 
     @Test
+    fun `OB-L15 device fields are scrubbed bounded and restricted to app open`() {
+        val raw = TelemetryEvent(
+            category = "lifecycle", name = "app_open",
+            manufacturer = "  Example Maker  ", model = "M".repeat(45),
+            language = "en", formFactor = "phone",
+        )
+        val clean = requireNotNull(TelemetryScrubber.sanitizeEvent(raw))
+        assertEquals("Example Maker", clean.manufacturer)
+        assertEquals("M".repeat(40), clean.model)
+        assertEquals("en", clean.language)
+        assertEquals("phone", clean.formFactor)
+        assertEquals(clean, TelemetryScrubber.decodeEvent(TelemetryScrubber.encodeEvent(clean)))
+        val suspicious = raw.copy(manufacturer = "X".repeat(42) + " person@example.org",
+            model = "8901234567890", language = "en-US", formFactor = "desktop")
+        val dropped = requireNotNull(TelemetryScrubber.sanitizeEvent(suspicious))
+        assertEquals(listOf("", "", "", ""), listOf(dropped.manufacturer, dropped.model, dropped.language, dropped.formFactor))
+        assertEquals("", TelemetryScrubber.sanitizeDeviceLabel("X\nY"))
+        assertEquals("", TelemetryScrubber.sanitizeDeviceLabel("X\u0000Y"))
+        for ((category, name) in listOf("feature" to "dashboard_opened", "error" to "claude_error",
+            "crash" to "uncaught_exception", "health_connect" to "hc_read")) {
+            val event = requireNotNull(TelemetryScrubber.sanitizeEvent(raw.copy(category = category, name = name)))
+            assertEquals(listOf("", "", "", ""), listOf(event.manufacturer, event.model, event.language, event.formFactor))
+        }
+        val legacy = requireNotNull(TelemetryScrubber.decodeEvent("""{"category":"lifecycle","name":"app_open"}"""))
+        assertEquals("", legacy.manufacturer)
+        assertEquals("", legacy.model)
+        assertEquals("", legacy.language)
+        assertEquals("", legacy.formFactor)
+        assertEquals("", TelemetryScrubber.deviceFormFactor(0))
+        assertEquals("phone", TelemetryScrubber.deviceFormFactor(599))
+        assertEquals("tablet", TelemetryScrubber.deviceFormFactor(600))
+        assertEquals("", TelemetryScrubber.sanitizeDeviceLanguage("en\n"))
+    }
+
+    @Test
     fun `OB-06b a queued error pulls the next upload to one minute after the last attempt`() {
         val scheduled = 900_000L
         assertEquals(scheduled, TelemetryConfig.nextUploadAt(lastAttemptMs = 0L, scheduledMs = scheduled, errorPending = false))

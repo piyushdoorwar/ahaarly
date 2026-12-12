@@ -10,6 +10,8 @@ import {
   VERSION_RE,
   finiteMetric,
   sanitizeExceptionClass,
+  sanitizeDeviceLabel,
+  sanitizeDeviceLanguage,
   sanitizeStackFrames,
   scrubString,
 } from "./scrubber.js";
@@ -221,10 +223,19 @@ async function handleAndroidTelemetry(request, env) {
     const durationMs = finiteMetric(rawEvent.durationMs ?? 0, 3_600_000);
     const secondary = category === "crash" ? 1 : finiteMetric(rawEvent.secondary ?? 0, 10_000);
 
+    // OB-L15: device dimensions are accepted only on the lifecycle app_open event.
+    const isAppOpen = category === "lifecycle" && name === "app_open";
+    const manufacturer = isAppOpen ? sanitizeDeviceLabel(rawEvent.manufacturer) : "";
+    const model = isAppOpen ? sanitizeDeviceLabel(rawEvent.model) : "";
+    const language = isAppOpen ? sanitizeDeviceLanguage(rawEvent.language) : "";
+    const formFactor = isAppOpen && ["phone", "tablet"].includes(rawEvent.formFactor)
+      ? rawEvent.formFactor : "";
+
     prepared.push({
       dataPoint: {
         indexes: [installId],
-        blobs: [category, name, appVersion, String(sdkInt), screen, detail, topFrame, reason, tier, country],
+        blobs: [category, name, appVersion, String(sdkInt), screen, detail, topFrame, reason, tier, country,
+          manufacturer, model, language, formFactor],
         doubles: [count, durationMs, secondary],
       },
       errorLog,

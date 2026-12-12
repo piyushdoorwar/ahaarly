@@ -42,6 +42,7 @@ class AppTelemetry(
     }.getOrNull()?.takeIf(String::isNotBlank) ?: "0.0.0-dev"
 
     private val sdkInt: Int = Build.VERSION.SDK_INT
+    private val appResources = context.applicationContext.resources
     private val dir = File(context.cacheDir, "telemetry").apply { mkdirs() }
     private val queueFile = File(dir, "queue.json")
     private val crashFile = File(dir, "pending-crash.json")
@@ -141,7 +142,17 @@ class AppTelemetry(
         while (true) {
             if (enabled && settings.values.first().diagnosticsEnabled) {
                 if (!appOpenRecorded) {
-                    enqueueInternal(TelemetryEvent(category = "lifecycle", name = "app_open", screen = activeScreen))
+                    // OB-L15: only read device metadata in the enabled app-open path.
+                    val config = appResources.configuration
+                    enqueueInternal(TelemetryEvent(
+                        category = "lifecycle",
+                        name = "app_open",
+                        screen = activeScreen,
+                        manufacturer = Build.MANUFACTURER.orEmpty(),
+                        model = Build.MODEL.orEmpty(),
+                        language = if (config.locales.isEmpty) "" else config.locales[0].language,
+                        formFactor = TelemetryScrubber.deviceFormFactor(config.smallestScreenWidthDp),
+                    ))
                     appOpenRecorded = true
                 }
                 val now = SystemClock.elapsedRealtime()

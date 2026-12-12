@@ -148,6 +148,19 @@ export function scrubString(input, maxLen = 160) {
   return cleaned;
 }
 
+/** OB-L15: mirror Android's printable, bounded, secret-scrubbed device labels. */
+export function sanitizeDeviceLabel(raw) {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (/[^ -~]/.test(trimmed)) return "";
+  if (scrubString(trimmed, trimmed.length) !== trimmed || trimmed.includes("[REDACTED]")) return "";
+  return trimmed.slice(0, 40).trimEnd();
+}
+
+export function sanitizeDeviceLanguage(raw) {
+  return typeof raw === "string" && raw.length === 2 && /^[a-z]{2}$/.test(raw) ? raw : "";
+}
+
 /**
  * Sanitizes an exception class name (never includes Throwable.message).
  * @param {unknown} rawClass

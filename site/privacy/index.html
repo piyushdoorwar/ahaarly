@@ -195,7 +195,9 @@
             scrubbed crash stack traces to Ahaarly's Cloudflare Worker, where they are retained in Cloudflare
             for up to 90 days and viewed by the developer in Cloudflare and Grafana Cloud.
             The Worker also records the country Cloudflare derives from the connection; the IP
-            address itself, city, region and coordinates are not stored in diagnostics.</p>
+            address itself, city, region and coordinates are not stored in diagnostics. On app open,
+            diagnostics also include the device maker and model, app language (not region), and
+            whether the device is a phone or tablet.</p>
             <p>Food and drink names, chat messages, photos, barcodes, Health Connect measurements,
             profile notes, your Google account email or ID, session tokens, and your Anthropic API
             key are never included. Turning Diagnostics and usage off stops collection immediately,

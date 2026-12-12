@@ -63,6 +63,11 @@ data class TelemetryEvent(
     val reason: String = "",
     /** OB-06a: model tier of a failed Claude request (`fast` or `deep`), else empty. */
     val tier: String = "",
+    /** OB-L15: optional coarse device metadata, only for app_open. */
+    val manufacturer: String = "",
+    val model: String = "",
+    val language: String = "",
+    val formFactor: String = "",
 )
 
 @Serializable
@@ -184,6 +189,23 @@ object TelemetryScrubber {
     private val methodTokenClean = Regex("[^A-Za-z0-9_\$<>-]")
     private val fileTokenClean = Regex("[^A-Za-z0-9_.-]")
 
+    /** OB-L15: drop suspicious labels before truncation; mirror the Worker. */
+    fun sanitizeDeviceLabel(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.any { it !in ' '..'~' }) return ""
+        if (scrubString(trimmed, trimmed.length) != trimmed || "[REDACTED]" in trimmed) return ""
+        return trimmed.take(40).trimEnd()
+    }
+
+    fun sanitizeDeviceLanguage(raw: String): String =
+        raw.takeIf { it.length == 2 && it.all { ch -> ch in 'a'..'z' } }.orEmpty()
+
+    fun deviceFormFactor(smallestWidthDp: Int): String = when {
+        smallestWidthDp >= 600 -> "tablet"
+        smallestWidthDp > 0 -> "phone"
+        else -> ""
+    }
+
     fun isValidInstallId(id: String?): Boolean = !id.isNullOrBlank() && uuidV4Regex.matches(id.trim())
 
     fun scrubString(raw: String?, maxLen: Int = 160): String {
@@ -269,6 +291,7 @@ object TelemetryScrubber {
             )
         } else {
             if (event.detail !in allowedFeatureDetails) return null
+            val isAppOpen = event.category == "lifecycle" && event.name == "app_open"
             TelemetryEvent(
                 category = event.category,
                 name = event.name,
@@ -277,6 +300,10 @@ object TelemetryScrubber {
                 count = count,
                 durationMs = durationMs,
                 secondary = secondary,
+                manufacturer = if (isAppOpen) sanitizeDeviceLabel(event.manufacturer) else "",
+                model = if (isAppOpen) sanitizeDeviceLabel(event.model) else "",
+                language = if (isAppOpen) sanitizeDeviceLanguage(event.language) else "",
+                formFactor = event.formFactor.takeIf { isAppOpen && it in setOf("phone", "tablet") }.orEmpty(),
             )
         }
     }
