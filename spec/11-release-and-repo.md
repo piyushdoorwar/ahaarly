@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved (Built except RL-14 Play app signing, PL-Q9)
+Status: Approved (Built except RL-14 Play app signing, PL-Q9, and the test coverage in RL-26..RL-30)
 
 ## Identity
 
@@ -171,6 +171,56 @@ Status: Approved (Built except RL-14 Play app signing, PL-Q9)
 RSI-11..16 ([spec 33](33-ai-continuous-improvement.md)) requires independent synthetic regression evaluation, all hard privacy/safety/contract tests, operator approval tied to immutable evaluated revision and release/rollback path. Reuse spec-first and CL-18 versioning; worker cannot edit repo or deploy. Update RL-16 privacy disclosure and verify Play declarations before enabling new processing. Existing release requirements stay.
 
 RSI-20/21/26 ([spec 33](33-ai-continuous-improvement.md)): per-skill guarded-execution flags default off until independent regression and measured efficiency gates pass; disable/fallback preserves ordinary chat. Optional Hindsight evaluation must pass privacy, removal and value gates with a separate adoption decision. No automatic framework integration or production deployment.
+
+## Test coverage outside the AI path
+
+The pure `core/` rules and the backend endpoints are well covered. The layers between them
+are not: the app's side of each backend call, the Room repositories that hold user data, the
+Health Connect sync, and the secure stores. RL-26 to RL-29 close those gaps before the Play
+closed test (M10); RL-30 before production (M11). Every test uses invented data (RL-11),
+runs in the JVM unit test tasks for both flavors (no device), and names the requirement it
+proves. New test libraries (a local HTTP test server, Robolectric or similar): check the
+official release pages for the current stable version and pin it in
+`gradle/libs.versions.toml`.
+
+- RL-26 **The app's backend clients are tested against a local HTTP server.** For each call
+  in `BackendAuthClient` and `CatalogDraftWorker`, a test serves the real status codes and
+  bodies and checks what the app does: sign-in (GA-01, GA-02), an expired or revoked
+  session (GA-03: signed out, local data kept), a waitlisted account (GA-10), a pending
+  deletion request (GA-L6) and a deleted account (GA-L7); the deletion request (GA-L1,
+  GA-L2); a reply report, including that no session token, API key or credential-like value
+  is in its body (RP-03, CL-15); and a catalog draft: sent only when sharing is on (SC-08),
+  retried with the same draft after a network failure or `5xx` without creating a second
+  one (SC-07), and stopped, not retried, on `400`, `401` and the daily limit's `429` (SC-09).
+  The base URL is injected only in tests; a test checks that a production client refuses
+  any host but `ahaarly.piyushdoorwar.com` over HTTPS (GA-05). *(test)*
+- RL-27 **One set of JSON examples is the contract between app and server.** Request and
+  response bodies for every endpoint the app calls live once in the repo, with invented
+  values, and both the Android tests (RL-26) and the backend tests read them: the app
+  serialises and parses them, the backend accepts and produces them. A field renamed or
+  dropped on one side fails CI on that side. *(test)*
+- RL-28 **Health Connect sync and the repositories that hold user data are tested.**
+  `HealthConnectGateway` sits behind an interface so tests can use an in-memory fake.
+  Against an in-memory Room database and that fake: confirming twice leaves one record
+  (HC-06, HC-07); a failed write leaves `sync_failed` and Retry sync writes it (HC-08);
+  an edit rewrites with `hc_version + 1` (HC-09); a delete removes the record by client id
+  before the local row, and a failed delete stays `pending_delete` (HC-10); and nothing is
+  written without the review step (CF-11, HC-12). The retry selection already has its own
+  tests (HC-20, HC-20a). `DayChatRepository`, `MyFoodRepository`,
+  `DrinkRepository` and `PackagedSaveRepository` each get a test for their writes and the
+  invariants in [02 Data model](02-data-model.md). *(test)*
+- RL-29 **The secure stores and restore are tested.** `ApiKeyStore` and `SessionStore`
+  round-trip a value, clear it on sign-out and account deletion, and never write it in plain
+  text to preferences, files or the database (CL-15, GA-05). Their encryption is injected so
+  tests run without Android Keystore. A manual import through `BackupRepository` of an
+  exported file brings back every table and photo, leaves the API key and session untouched
+  (BK-03, BK-05, BK-06), and writes nothing to Health Connect. The Drive restore path is
+  already covered by the DS-24 tests. *(test)*
+- RL-30 **Backend behaviour that depends on PostgreSQL is tested on PostgreSQL.** The
+  in-process tests use SQLite. Tests whose outcome depends on the real database (the
+  serialization retry in GA-L2, the daily draft limit under concurrent requests in SC-09,
+  the waitlist order under concurrent sign-ins in GA-11, and the migrations in PB-05) also
+  run against a PostgreSQL container in CI. Before production (M11). *(test)*
 
 ## Public repo hygiene
 

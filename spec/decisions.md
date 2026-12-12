@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-12 Test coverage outside the AI path before the closed test (RL-26..RL-30)
+
+- **The layers between `core/` and the backend get their own tests before M10.** A review of
+  the suites (328 app unit tests, 36 backend tests, the container smoke and Playwright
+  checks, the telemetry Worker tests) found the pure rules and the server endpoints well
+  covered, and the Drive restore (DS-24) and retry selection (HC-20) have their own tests,
+  but nothing tests the app's side of any backend call over HTTP (`BackendAuthClient`,
+  `CatalogDraftWorker`; only the draft content rules are tested), the Room repositories,
+  the Health Connect writes, updates and deletes, `ApiKeyStore` and `SessionStore`, or the
+  manual import. Nothing pinned the JSON shared by app and
+  server, so a renamed field would first show up on a phone. Why before the closed test:
+  testers are real users, and a sync or session bug there costs real food logs.
+  PostgreSQL-only behaviour (RL-30) waits for production because the container smoke test
+  already covers the main routes on PostgreSQL.
+- Alternatives: instrumented tests on an emulator for all of it (slower, flakier, and PL-26
+  already keeps a small emulator set for the main paths); rely on the closed test to find
+  these bugs (finds them in testers' data); move the backend suite to PostgreSQL entirely
+  (slower for every change, for a handful of tests that need it).
+
 ## 2026-12-12 Spec 23 approved; the terms page comes before the closed test (PL-Q18..PL-Q20, WS-Q3)
 
 - **Spec 23 moves to Approved with the last Data safety points settled.** Anthropic-bound

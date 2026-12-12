@@ -86,7 +86,7 @@ passing.
 | M6 | Backup export/import | Round-trip on device restores everything except the API key |
 | M6b | Google Drive backup | Daily backup appears under Restore from Drive in the app. Reinstall and restore brings back the exported data. |
 | M7 | First usable release | Tag `v0.1.0` after M6, release notes describe the features |
-| M8 | Play readiness | Spec 23 is Approved with the PL questions answered; the `play` build without the updater (UP-09), account deletion (GA-L1..GA-L3), first run without an API key, terms and health disclaimer are built; the AAB passes Play's pre-launch report |
+| M8 | Play readiness | Spec 23 is Approved with the PL questions answered; the `play` build without the updater (UP-09), account deletion (GA-L1..GA-L3), first run without an API key, terms and health disclaimer are built; the RL-26..RL-29 tests pass; the AAB passes Play's pre-launch report |
 | M9 | Play internal test | CI uploads the `play` AAB to the internal track; the store listing, Data safety, content rating and Health Connect declaration are submitted |
 | M10 | Play closed test | At least 12 testers opted in for 14 consecutive days (the Play rule for new personal developer accounts; check the current wording before starting); crashes and ANRs from the test are fixed |
 | M10b | Hosted AI credits, built during the closed test | Spec 24 Approved with prices from closed-test usage; the Play payments profile is set up; on the closed track, a license tester with no API key buys a credit pack, logs a meal through the proxy, and sees the balance drop; starter credits are granted once per account and device |
