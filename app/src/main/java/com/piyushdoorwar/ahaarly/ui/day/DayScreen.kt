@@ -518,7 +518,25 @@ fun DayScreen(
                                 enabled = !action.busy, onOther = { composerFocus.requestFocus(); keyboard?.show() },
                                 onSend = vm::answerChoice, showTime = false, onReport = reportAction)
                         } else if (message.text != null || message.image_paths != null) {
-                            if (!message.isQuickReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
+                            if (message.isCopiedReply()) {
+                                val colors = LocalAhaarlyColors.current
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(painterResource(AppIcons.copy), null, Modifier.size(14.dp), tint = colors.muted)
+                                    Text(message.text.orEmpty(), color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                                }
+                                val copyStatus = when {
+                                    resolution(message) == "user_discarded" -> "Discarded · Not logged"
+                                    resolution(message) == null && proposal.isEmpty() && proposedDrinks.isEmpty() &&
+                                        saved.isEmpty() && edits.isEmpty() && savedDrinks.isEmpty() -> "No active copy"
+                                    else -> null
+                                }
+                                copyStatus?.let {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Icon(painterResource(AppIcons.close), null, Modifier.size(14.dp), tint = colors.muted)
+                                        Text(it, color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            } else if (!message.isQuickReply()) MessageBubble(message, retentionDays, vm.photos::file, showTime = false, onReport = reportAction)
                             if (message.isLocalHelp()) {
                                 TextButton(onClick = openAiSetup) { Text("Set up AI") }
                                 val prior = messages.getOrNull(index - 1)?.takeIf { it.role == "user" && it.api_content == "[]" }
@@ -677,8 +695,11 @@ fun DayScreen(
                                 }
                             }
                         }
-                        messageActions.firstNotNullOfOrNull { it.storedMealPlan() }?.let { plan ->
-                            MealPlanCard(plan, mealPlans ?: MealPlanProjection(), today, !action.busy) { index -> vm.logPlannedMeal(plan.id, index) }
+                        messageActions.firstOrNull { it.storedMealPlan() != null }?.let { row ->
+                            val plan = requireNotNull(row.storedMealPlan())
+                            MealPlanCard(plan, mealPlans ?: MealPlanProjection(), today, !action.busy,
+                                discarded = row.state == "discarded", onDiscard = { vm.discardMealPlan(plan.id) },
+                                onLog = { index -> vm.logPlannedMeal(plan.id, index) })
                         }
                         if (proposal.isEmpty() && proposedDrinks.isEmpty()) equivalentButtons(message.id)
                         Box(Modifier.fillMaxWidth(), contentAlignment = if (message.role == "user") Alignment.CenterEnd

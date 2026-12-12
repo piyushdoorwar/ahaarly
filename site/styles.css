@@ -27,6 +27,7 @@ h1, h2, h3, h4 { color: var(--ink); line-height: 1.15; margin: 0; letter-spacing
 p { margin: 0; }
 a { color: var(--green); text-decoration: none; }
 a:hover { color: var(--green-hover); }
+a.danger-link, a.danger-link:hover { color: var(--danger); text-decoration: underline; }
 code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 :not(pre) > code {
   font-size: 0.86em;

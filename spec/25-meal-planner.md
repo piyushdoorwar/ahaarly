@@ -133,6 +133,17 @@ Engine slice: build and test the read-only digest adapter, plan schema, determin
   items. Colours and type come from `ui/theme` tokens.
 - MP-24 A newer plan for the same `food_date` replaces the older one: the older card turns
   read-only and shows **Replaced**. The latest plan per date is the active plan.
+- MP-24a The active plan card offers **Discard plan**, including tomorrow's plan.
+  Persist the discarded state on its typed action, invalidate awaiting linked Log this
+  requests, remove new Log this actions and remove the plan from Today's plan on the
+  dashboard. Keep the historical card with **Discarded** and explanatory text.
+  Discarding never reactivates an older replaced plan. Existing confirmed food and
+  separately open reviews are unchanged. No nutrition writes occur.
+  Ask in chat to revise a plan (MP-24); a typed discard request must explain the
+  explicit control rather than claim the plan was already discarded.
+  Report the actual discarded state in tool results and relevant next-turn app context.
+  *(test: discard today/tomorrow, reopen/restore, pending request becomes obsolete,
+  no older plan reactivates, confirmed and separately open entries remain unchanged.)*
 - MP-25 Nothing in a plan is logged or written to Health Connect (HX-06 still holds). Plans
   are stored with the turn, append-only (CL-09), and replayed inside the 12-exchange
   window. A plan counts toward the SK-24 schema budget; it is added only if the budget

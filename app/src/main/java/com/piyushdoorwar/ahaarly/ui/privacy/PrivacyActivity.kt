@@ -74,7 +74,7 @@ private fun PrivacyScreen(onOpenSite: () -> Unit, onOpenDeletion: () -> Unit) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
             Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.body)
         }
-        TextButton(onClick = onOpenDeletion) { Text("Request account deletion", color = colors.accent) }
+        TextButton(onClick = onOpenDeletion) { Text("Request account deletion", color = colors.danger) }
         TextButton(onClick = onOpenSite) { Text("Full privacy policy", color = colors.accent) }
     }
 }

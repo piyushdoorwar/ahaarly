@@ -239,6 +239,10 @@ internal object MealPlanning {
         300 kcal below target per day for at most three days, never below the app's floor. No compensation for undereating,
         fasting, skipping meals, judgmental wording, or deliberate restriction without a target. Keep wording neutral.
         If the user asks to change a plan, send a new complete plan. propose_meal_plan is the final tool call of the turn.
+        If the user asks to discard a plan in chat, explain that planning alone does not log food and direct them to Discard plan
+        on the active plan card, if one remains; do not claim it was discarded by chat, or promise that it disappears.
+        Only the explicit app control changes the discard state. A discarded plan stays in history, cannot start Log this,
+        and does not undo logged meals or independent open logging reviews. Trust app-reported plan state.
         Explain in at most three sentences; let the app compute totals. A plan is not food eaten, never log it automatically.
         If a restriction is unclear or cannot be satisfied safely, ask a short question instead of proposing a plan.
     """.trimIndent()

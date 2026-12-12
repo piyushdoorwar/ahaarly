@@ -42,6 +42,29 @@ class MealPlanActionsTest {
         assertEquals(3, projection.plans.size)
     }
 
+    @Test fun MP_24a_discarded_plan_is_historical_and_cannot_start_or_retry() {
+        val old = planRow("old", 1).copy(state = "replaced")
+        val shown = planRow("p", 2)
+        val link = PlanMealLink("p", 0)
+        val request = planMealRequest("user", link)
+        val response = planMealResponse("answer", link)
+        val active = MealPlanProjection(listOf(old, shown, request, response), listOf(entry.copy(status = "confirmed")))
+        assertTrue(active.canDiscard("p", "chat"))
+        assertFalse(active.canDiscard("p", "other-chat"))
+        val discarded = shown.copy(state = "discarded")
+        val projection = active.copy(actions = listOf(old, discarded, request, response))
+        assertNull(projection.active(today.toString()))
+        assertFalse(projection.canDiscard("p", "chat"))
+        assertFalse(projection.canStart(link, "chat", today.toString()))
+        assertFalse(projection.canRetry(request, "chat", today.toString()))
+        assertEquals(PlanMealState.LOGGED, projection.state(link))
+        assertTrue(projection.discardedContext("chat", setOf(today.toString())).single().contains("No active plan remains"))
+        assertTrue(projection.discardedContext("other-chat", setOf(today.toString())).isEmpty())
+        val content = Json.parseToJsonElement(mealPlanToolResult("tool", discarded)["content"]!!.jsonPrimitive.content).jsonObject
+        assertEquals("discarded", content["status"]!!.jsonPrimitive.content)
+        assertEquals("false", content["logged"]!!.jsonPrimitive.content)
+    }
+
     @Test fun MP_23_MP_50_action_payload_round_trip_and_rest_of_day_totals() {
         val row = planRow("p", 1)
         val restored = Json.decodeFromString<ChatActionRow>(Json.encodeToString(row))

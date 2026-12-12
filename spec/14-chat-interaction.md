@@ -382,6 +382,13 @@ labels and what they do are fixed app strings, never written by Claude.
   current local clock time on that food day, respecting the 04:00 boundary. Change
   prefixes include the selected entry reference as visible draft context so older
   cards do not accidentally target the latest unrelated entry. *(test)*
+- FU-04a Display copied provenance with a 14dp copy icon and muted labelMedium text,
+  not an assistant body paragraph. Explicit Discard records user_discarded on the
+  copied proposal message in the same transaction as removing proposed food/drink rows.
+  Keep provenance and a muted close icon with **Discarded · Not logged** in history.
+  Confirmed copies keep the normal receipt. Legacy copies with no surviving rows
+  and no explicit resolution show **No active copy** rather than guessing they were
+  discarded (they may have been logged and later removed). No change to the original log.
 - FU-05 **Log a portion** puts "1 <portion> <name>" in the composer for me to adjust and
   send; with that text, a key is not needed (QE-01). **Edit** opens the My Food editor
   (spec 13). **Save to My Foods** is the existing suggestion (spec 13, MF-12).

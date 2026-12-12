@@ -124,7 +124,10 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
 
 Status: Built (GA-L1..GA-L8), in the app, the backend and the `/delete-account` page. Required before publishing on Google Play.
 
-- GA-L1 Add **Request account deletion** in Settings. Explain that Ahaarly will
+- GA-L1 Put **Request account deletion** at the bottom of Settings in an Account
+  management section after About, using danger-coloured text with a brief explanation.
+  The in-app and website privacy-policy deletion links use the danger token; other links
+  remain accent green. Explain that Ahaarly will
   suspend access while the request is reviewed. Explain that local data and files
   in the user's Drive remain under their control. Ask for confirmation before
   submitting the request.

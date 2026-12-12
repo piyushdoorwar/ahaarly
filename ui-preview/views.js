@@ -493,7 +493,7 @@ const Ahaarly = (() => {
           t("Continue with a verified Google account to use Ahaarly. Your food log, daily chats, and photos stay on this phone.", "bodyLarge", "muted"),
           card(node("google", { action: open("google"), busy: ui.busy?.operation === "signIn" }), ui.error && t(ui.error, "bodyMedium", "warning"))],
         button("Privacy Policy", go("privacy"), "text"))], { className: "sign-in" });
-      case "privacy": return screen("Privacy", [privacy.map(([title, description]) => col(t(title, "title"), t(description))), button("Full privacy policy", open("privacyPolicy"), "text")], opts);
+      case "privacy": return screen("Privacy", [privacy.map(([title, description]) => col(t(title, "title"), t(description))), button("Request account deletion", open("accountDeletion"), "danger"), button("Full privacy policy", open("privacyPolicy"), "text")], opts);
       case "day": {
         const busy = ui.busy?.scope === current;
         const dayLog = current.date ? byDate(s.foodLog, current.date) : [];
@@ -641,7 +641,9 @@ const Ahaarly = (() => {
             action: ui.busy ? null : ["checkUpdates"]
           }),
           s.update === "available" && button("Download and install", open("installer"), "primary", true),
-          S("updates", "Check for updates automatically", sx), link("Source code and licence", "", open("source")))
+          S("updates", "Check for updates automatically", sx), link("Source code and licence", "", open("source"))),
+        section("Account management", t("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.", "bodyMedium", "muted"),
+          button("Request account deletion", open("accountDeletion"), "danger"))
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
       case "ai": return screen("AI setup", [
         section("Anthropic API key", sx.key ? card(
@@ -999,6 +1001,7 @@ const Ahaarly = (() => {
         row("end", button("Don't allow", ["denyPermission"], "text"), button("Allow", ["allowPermission", data.key]))]);
       case "key": return modal("Anthropic API key", [field("New API key", "apiKey", "", "password"), button("Use demo key", ["demoKey"], "text"), actionFooter("Save key", ["saveKey"])]);
       case "removeKey": return confirm("Remove API key?", "Add a key when you’re ready to use Claude again.", "Remove", ["removeKey"], "danger");
+      case "accountDeletion": return confirm("Request account deletion?", "Ahaarly will suspend access while an operator reviews your request. Your phone and Drive data remain under your control. This preview never submits a real request.", "Request deletion", ["demoAccountDeletion"], "danger");
       case "signOut": return confirm("Sign out of Ahaarly?", "Your food log, chats, and saved foods stay on this phone. Sign in with Google again anytime to continue.", "Sign out", ["signOut"], "danger");
       case "driveAuth": return confirm("Connect Google Drive", "Allow Ahaarly to store its backups in Google Drive for " + demo.email + "?", ui.busy?.operation === "drive" ? "Connecting…" : "Allow", ui.busy ? null : ["connectDrive"]);
       case "driveAccount": return confirm("Disconnect Google Drive?",

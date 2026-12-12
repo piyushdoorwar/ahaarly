@@ -154,3 +154,7 @@ without it; only the features that call Claude ask for a key.
 
 Settings links to Backup (spec 09), Usage (spec 10), Health Connect (spec 03), Privacy
 Policy, and Terms of Service (PL-Q5). About shows the version and links to the source code and licence.
+
+## Account management
+
+- GA-L1: keep Request account deletion at the bottom, after About, in a separate Account management card with a short explanation and danger-coloured action. Keep confirmation and backend behavior unchanged.

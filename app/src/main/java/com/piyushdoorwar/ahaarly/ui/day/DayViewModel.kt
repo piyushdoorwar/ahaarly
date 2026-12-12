@@ -22,6 +22,7 @@ import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
 import com.piyushdoorwar.ahaarly.data.db.isReportableAiReply
+import com.piyushdoorwar.ahaarly.data.db.isCopiedReply
 import com.piyushdoorwar.ahaarly.data.db.ChatActionRow
 import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
 import com.piyushdoorwar.ahaarly.data.db.PlanMealLink
@@ -479,6 +480,14 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         send(turnId = null, choice = null, plannedMeal = link, plannedText = text)
     }
 
+    internal fun discardMealPlan(planId: String) {
+        val chat = _selected.value.id
+        runAction {
+            if (!container.chat.discardMealPlan(planId, chat))
+                showError("This plan is no longer active.")
+        }
+    }
+
     internal fun dismissPlanSuggestion(day: LocalDate) = runAction {
         if (day == actualToday()) container.settings.dismissMealPlanSuggestion(day)
     }
@@ -590,6 +599,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun discard(messageId: String) = runAction {
         container.database.withTransaction {
+            if (dao.message(messageId)?.isCopiedReply() == true) dao.resolveProposal(messageId, "user_discarded")
             dao.discardProposal(messageId)
             container.database.drinkDao().discard(messageId)
         }

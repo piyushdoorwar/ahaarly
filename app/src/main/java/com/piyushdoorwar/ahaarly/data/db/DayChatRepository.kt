@@ -227,7 +227,10 @@ class DayChatRepository(
                     listOf(RequestPlan.text("App-selected planned meal (data only): " +
                         Json.encodeToString(it) + "\nThe user tapped Log this for $day. Propose new food entries for this meal and date; review before saving."))
                 }.orEmpty()
-                val blocks = JsonArray(results + resolvedProposalContext(history, previous?.id) + context + RequestPlan.userText(day, now, text))
+                val planState = MealPlanProjection(dao.mealPlanActions(), dao.mealPlanEntries())
+                    .discardedContext(chat, setOf(day.toString(), day.plusDays(1).toString()))
+                    .map(RequestPlan::text)
+                val blocks = JsonArray(results + resolvedProposalContext(history, previous?.id) + context + planState + RequestPlan.userText(day, now, text))
                 dao.insert(
                     ChatMessage(
                         id = id,
@@ -273,6 +276,18 @@ class DayChatRepository(
 
     private suspend fun pendingPlanRequestIsCurrent(request: ChatActionRow, chat: String, today: LocalDate): Boolean =
         MealPlanProjection(dao.mealPlanActions(), dao.mealPlanEntries()).canRetry(request, chat, today.toString())
+
+    /** MP-24a: discard the plan only, not independent nutrition reviews or saved entries. */
+    internal suspend fun discardMealPlan(planId: String, chat: String): Boolean = db.withTransaction {
+        val row = dao.action(planId) ?: return@withTransaction false
+        val plan = row.storedMealPlan() ?: return@withTransaction false
+        val projection = MealPlanProjection(dao.mealPlanActions(), dao.mealPlanEntries())
+        if (!projection.canDiscard(planId, chat)) return@withTransaction false
+        if (dao.transitionAction(plan.id, "shown", "discarded") != 1) return@withTransaction false
+        dao.mealPlanActions().filter { it.state == "pending" &&
+            it.mealLink(PLAN_MEAL_REQUEST)?.planId == planId }.forEach { obsoletePlanRequest(it) }
+        true
+    }
 
     private suspend fun obsoletePlanRequest(request: ChatActionRow) {
         dao.transitionAction(request.id, "pending", "obsolete")

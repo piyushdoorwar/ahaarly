@@ -75,6 +75,20 @@ internal data class MealPlanProjection(val actions: List<ChatActionRow> = emptyL
     fun active(date: String): StoredMealPlan? = actions.asSequence().filter { it.type == MEAL_PLAN && it.state == "shown" }
         .mapNotNull { it.storedMealPlan() }.filter { it.plan.foodDate == date && it.replacedBy == null }
         .maxWithOrNull(compareBy<StoredMealPlan> { it.createdAt }.thenBy { it.id })
+    fun canDiscard(planId: String, chat: String): Boolean {
+        val plan = plans.firstOrNull { it.id == planId } ?: return false
+        return plan.chatId == chat && active(plan.plan.foodDate.orEmpty())?.id == planId
+    }
+    fun discardedContext(chat: String, dates: Set<String>): List<String> =
+        actions.filter { it.type == MEAL_PLAN && it.state == "discarded" }
+            .mapNotNull { it.storedMealPlan() }
+            .filter { it.chatId == chat && it.plan.foodDate in dates }
+            .map { it.plan.foodDate.orEmpty() }.distinct().sorted().map { date ->
+                "App meal-plan state for $date: a plan was discarded using the app control. " +
+                    (if (active(date) == null) "No active plan remains." else "A different active plan exists.") +
+                    " Discarding a plan does not change food already logged or separate open logging reviews."
+            }
+
     fun planningStarted(day: String): Boolean = actions.any { it.type == PLAN_NUDGE && it.payload == day }
     fun state(link: PlanMealLink, excludingRequest: String? = null): PlanMealState {
         val plan = plans.firstOrNull { it.id == link.planId } ?: return PlanMealState.AVAILABLE
@@ -110,7 +124,11 @@ internal fun mealPlanToolResult(toolId: String, row: ChatActionRow?): JsonObject
     put("tool_use_id", toolId)
     put("content", buildJsonObject {
         val plan = row?.storedMealPlan()
-        put("status", if (plan == null) "unavailable" else if (row?.state == "replaced") "replaced" else "shown")
+        put("status", if (plan == null) "unavailable" else when (row?.state) {
+            "replaced" -> "replaced"
+            "discarded" -> "discarded"
+            else -> "shown"
+        })
         if (plan != null) {
             put("plan_id", plan.id)
             put("food_date", requireNotNull(plan.plan.foodDate))

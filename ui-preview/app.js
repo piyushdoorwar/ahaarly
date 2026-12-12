@@ -1193,6 +1193,7 @@ function dispatch(action) {
         if (!state.askedNutrition) { state.askedNutrition = true; open("welcome"); }
       });
       break;
+    case "demoAccountDeletion": close(); notify("Preview only — no deletion request sent"); break;
     case "signOut":
       state.signed = false;
       clearTimeout(serviceTimer);

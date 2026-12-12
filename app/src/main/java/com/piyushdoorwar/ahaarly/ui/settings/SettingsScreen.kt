@@ -142,11 +142,6 @@ internal fun SettingsScreen(
             }
         }
         item {
-            TextButton(onClick = onOpenDeletion, enabled = !accountActionBusy) {
-                Text(if (deletionRequest.busy) "Submitting request…" else "Request account deletion", color = colors.danger)
-            }
-        }
-        item {
             FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = columns,
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val width = Modifier.fillMaxWidth(if (columns == 2) .48f else 1f)
@@ -246,6 +241,16 @@ internal fun SettingsScreen(
                 SettingsRow("Source code and licence", onClick = {
                     openIntent(Intent(Intent.ACTION_VIEW, "https://github.com/piyushdoorwar/ahaarly".toUri()))
                 })
+            }
+        }
+        item {
+            SettingsControlCard("Account management") {
+                Text("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.",
+                    color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = onOpenDeletion, enabled = !accountActionBusy,
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.danger, disabledContentColor = colors.muted)) {
+                    Text(if (deletionRequest.busy) "Submitting request…" else "Request account deletion")
+                }
             }
         }
     }

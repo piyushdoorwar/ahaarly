@@ -27,10 +27,10 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection, today: LocalDate,
-    enabled: Boolean, onLog: (Int) -> Unit) {
+    enabled: Boolean, discarded: Boolean, onDiscard: () -> Unit, onLog: (Int) -> Unit) {
     val colors = LocalAhaarlyColors.current
     val plan = stored.plan
-    val active = projection.active(plan.foodDate.orEmpty())?.id == stored.id
+    val active = !discarded && projection.active(plan.foodDate.orEmpty())?.id == stored.id
     val date = runCatching { LocalDate.parse(plan.foodDate) }.getOrNull()
     val replaced = stored.replacedBy != null || projection.active(plan.foodDate.orEmpty())?.id?.let { it != stored.id } == true
     Surface(modifier = Modifier.fillMaxWidth(), color = colors.surface, shape = MaterialTheme.shapes.medium,
@@ -38,7 +38,7 @@ internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Meal plan · " + (date?.format(DateTimeFormatter.ofPattern("EEE, d MMM")) ?: plan.foodDate.orEmpty()),
                 style = MaterialTheme.typography.titleMedium)
-            Text(if (replaced) "Replaced" else if (plan.scope == "rest_of_day") "Rest of today" else "Full day",
+            Text(if (discarded) "Discarded" else if (replaced) "Replaced" else if (plan.scope == "rest_of_day") "Rest of today" else "Full day",
                 color = colors.muted, style = MaterialTheme.typography.labelMedium)
             plan.meals.forEachIndexed { index, meal ->
                 HorizontalDivider(color = colors.border)
@@ -67,6 +67,15 @@ internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection
             if (plan.note.isNotBlank()) Text(plan.note, style = MaterialTheme.typography.bodyMedium)
             Text("Estimates, not medical advice. Check ingredients, allergens and dietary suitability.",
                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            if (active) {
+                HorizontalDivider(color = colors.border)
+                Text("Nothing is logged until you confirm a meal. Ask in chat to revise this plan.",
+                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard plan", color = colors.muted) }
+            } else if (discarded) {
+                Text("Kept in chat for reference. Previously logged meals and separate reviews are unchanged.",
+                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
