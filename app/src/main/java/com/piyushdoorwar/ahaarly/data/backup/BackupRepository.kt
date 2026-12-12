@@ -137,7 +137,9 @@ internal class BackupRepository(
     suspend fun restore(preview: BackupPreview) = withContext(Dispatchers.IO + NonCancellable) {
         operation.withLock {
             photos.keepRetainedPhotos {
-                check(backup.pendingRestore() == null)
+                if (backup.pendingRestore() != null) throw RestoreNeedsRecovery()
+                if (!preview.staging.isDirectory || preview.data.images.values.any { !it.isFile })
+                    throw RestorePreviewExpired("The inspected backup is no longer available. Select it again.")
                 val data = preview.data
                 val newFiles = mutableListOf<File>()
                 val photoPaths = mutableMapOf<String, String>()
@@ -147,7 +149,12 @@ internal class BackupRepository(
                     newFiles.add(target)
                     source.copyTo(target)
                 }
-                try {
+                completeRestoreAttempt(
+                    hasPending = { backup.pendingRestore() != null },
+                    rollbackFiles = { newFiles.forEach { runCatching { it.delete() } } },
+                    discardStaging = { preview.staging.deleteRecursively() },
+                    finish = { applyPendingRestore() },
+                ) {
                     val restoredMessages = data.messages.map { message ->
                         val paths = message.imagePaths().map { original ->
                             photoPaths.getOrPut(original) {
@@ -163,6 +170,11 @@ internal class BackupRepository(
                     } else null
                     val previousProfilePhoto = settings.values.first().profilePhoto
                     database.withTransaction {
+                        if (preview.driveOwner != null && settings.values.first().account?.id != preview.driveOwner)
+                            throw RestorePreviewExpired("The Google account changed. Select the backup again.")
+                        val missing = data.missingLogEntries(backup.loggedFoodIds(), database.drinkDao().loggedIds())
+                        if (missing != preview.missingLogEntries)
+                            throw RestoreReviewChanged(preview.copy(missingLogEntries = missing))
                         val previousChatPhotos = backup.messages().flatMap { it.imagePaths() }.distinct().filter(::isChatImagePath)
                         backup.clearActions()
                         backup.clearMessages()
@@ -185,26 +197,23 @@ internal class BackupRepository(
                             database.syncOutbox().lastChangeTime())
                         backup.insertRestore(PendingBackupRestore(data = Json.encodeToString(restore)))
                     }
-                } catch (e: Exception) {
-                    newFiles.forEach(File::delete)
-                    throw e
-                } finally {
-                    preview.staging.deleteRecursively()
                 }
-                applyPendingRestore()
             }
         }
     }
 
-    suspend fun recover() = withContext(Dispatchers.IO) { operation.withLock { applyPendingRestore() } }
+    suspend fun recover(): Boolean = withContext(Dispatchers.IO + NonCancellable) {
+        operation.withLock { photos.keepRetainedPhotos { applyPendingRestore() } }
+    }
     suspend fun hasPendingRestore() = backup.pendingRestore() != null
 
-    private suspend fun applyPendingRestore() {
-        val pending = backup.pendingRestore() ?: return
+    private suspend fun applyPendingRestore(): Boolean {
+        val pending = backup.pendingRestore() ?: return false
         val value = Json.decodeFromString<RestorePreferences>(pending.data)
         settings.restoreBackup(value.settings, value.profile, value.photo)
-        value.previousPhoto?.let(photos::profilePhoto)?.delete()
-        value.previousChatPhotos.forEach { photos.file(it).delete() }
+        // Old photos are no longer referenced. Cleanup must not obstruct recovery.
+        value.previousPhoto?.let { runCatching { photos.profilePhoto(it).delete() } }
+        value.previousChatPhotos.forEach { runCatching { photos.file(it).delete() } }
         database.withTransaction {
             value.syncThrough?.let { through ->
                 val outbox = database.syncOutbox()
@@ -221,6 +230,7 @@ internal class BackupRepository(
             }
             backup.finishRestore()
         }
+        return true
     }
 
     private fun validate(data: BackupSnapshot) {

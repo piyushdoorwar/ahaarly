@@ -192,8 +192,15 @@ fun BackupScreen(
                 SettingsRow("Export or import", onClick = { fileOptions = true }, enabled = !state.busy)
             }
         }
-        if (state.busy) item { ActivityProgress(Modifier.padding(8.dp)) }
-        state.message?.let { message -> item { Text(message, color = if (state.failed) colors.warning else colors.muted) } }
+        if (state.busy && state.counts == null) item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActivityProgress(Modifier.padding(8.dp))
+                Text(state.progress ?: "Working…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+        }
+        if (state.counts == null) state.message?.let { message ->
+            item { Text(message, color = if (state.failed) colors.warning else colors.muted) }
+        }
     }
     if (driveOptions) ActionSheet(onDismiss = { driveOptions = false }) {
         ActionSheetRow("Restore from Drive", "Replace this phone's data with a Drive backup", enabled = canRestore) {
@@ -259,7 +266,7 @@ fun BackupScreen(
         } }, dismissButton = { TextButton(onClick = { deleteDrive = false }) { Text("Cancel") } },
     )
     state.counts?.let { counts ->
-        AlertDialog(onDismissRequest = vm::cancelImport, title = { Text("Replace local data?") },
+        AlertDialog(onDismissRequest = { if (!state.busy) vm.cancelImport() }, title = { Text("Replace local data?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.backup_counts,
@@ -276,14 +283,19 @@ fun BackupScreen(
                         Text(stringResource(R.string.backup_all_log_entries_included))
                     }
                     Text(stringResource(R.string.backup_health_connect_preserved))
+                    if (state.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActivityProgress()
+                        Text(state.progress ?: "Restoring backup…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                    state.message?.let { Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { vm.restore(onRestored) }, enabled = canRestore) {
-                    Text("Replace and restore", color = colors.danger)
+                TextButton(onClick = { vm.restore(onRestored) }, enabled = canRestore && !state.busy) {
+                    Text(if (state.busy) "Restoring…" else if (state.failed) "Review and retry" else "Replace and restore", color = colors.danger)
                 }
             },
-            dismissButton = { TextButton(onClick = vm::cancelImport) { Text("Cancel") } })
+            dismissButton = { TextButton(onClick = vm::cancelImport, enabled = !state.busy) { Text("Cancel") } })
     }
 }
 
@@ -291,10 +303,12 @@ fun BackupScreen(
 fun BackupRecoveryScreen(failed: Boolean, retry: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        if (!failed) ActivityProgress()
-        else {
-            Text("Couldn't finish restoring the backup.")
-            PrimaryButton(retry) { Text("Retry restore") }
+        if (!failed) {
+            ActivityProgress()
+            Text("Checking local data and finishing any pending restore…")
+        } else {
+            Text("Couldn't finish checking the restore. Your data may already have been replaced; retry recovery, not the backup import.")
+            PrimaryButton(retry) { Text("Retry recovery") }
         }
     }
 }

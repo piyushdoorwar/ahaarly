@@ -103,6 +103,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             AhaarlyTheme {
                 val backupStartup by backup.startup.collectAsStateWithLifecycle()
+                val recoveredRestore by backup.recoveredRestore.collectAsStateWithLifecycle()
+                LaunchedEffect(backupStartup, recoveredRestore) {
+                    if (backupStartup == BackupStartup.READY && recoveredRestore) {
+                        day.resetAfterRestore()
+                        foods.end()
+                        auth.syncLocalProfile()
+                        backup.acknowledgeRecoveredRestore()
+                    }
+                }
                 if (backupStartup != BackupStartup.READY) {
                     BackupRecoveryScreen(backupStartup == BackupStartup.FAILED, backup::recover)
                     return@AhaarlyTheme

@@ -1,6 +1,6 @@
 # 09 Backup
 
-Status: Built; BK-05a restore failure recovery approved 2026-12-12
+Status: Built; BK-05a restore failure recovery implemented 2026-12-12 (CI and device acceptance pending)
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
   permission). Default name `ahaarly-backup-2026-12-06.json`.

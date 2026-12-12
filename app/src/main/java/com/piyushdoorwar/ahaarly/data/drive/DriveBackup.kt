@@ -27,6 +27,9 @@ import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import com.piyushdoorwar.ahaarly.data.backup.RestorePreviewExpired
+import com.piyushdoorwar.ahaarly.data.backup.RestoreNeedsRecovery
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
@@ -150,6 +153,7 @@ internal class DriveBackup(
         if (INCREMENTAL_BACKUP_ENABLED) incrementalBackUp(automatic, daily) else fullBackUp()
 
     private suspend fun fullBackUp(): Boolean = locked {
+        if (backup.hasPendingRestore()) throw DriveFailure.UNAVAILABLE
         val current = status.first()
         if (current.error == REVOKE_FAILED) return@locked false
         val account = settings.values.first().account?.takeIf { it.id == current.owner } ?: return@locked false
@@ -284,21 +288,24 @@ internal class DriveBackup(
     }
 
     /** A restored library starts a new history; never append to a head for a different state. */
-    suspend fun restore(preview: com.piyushdoorwar.ahaarly.data.backup.BackupPreview) = locked {
-        val current = status.first()
-        val signedIn = settings.values.first().account
-        if (!restoreOwnerMatches(preview.driveOwner, signedIn?.id)) {
-            backup.discard(preview)
-            throw DriveFailure.ACCESS
+    suspend fun restore(preview: com.piyushdoorwar.ahaarly.data.backup.BackupPreview): Boolean = locked {
+        withContext(NonCancellable) {
+            if (backup.hasPendingRestore()) throw RestoreNeedsRecovery()
+            val current = status.first()
+            val signedIn = settings.values.first().account
+            if (!restoreOwnerMatches(preview.driveOwner, signedIn?.id))
+                throw RestorePreviewExpired("The Google account changed. Select the backup again.")
+            val account = signedIn?.takeIf { it.id == current.owner }
+            if (account != null) {
+                requireAccount(account)
+                // Rotate before replacement so interruption cannot append restored data to the old history.
+                save(current.copy(deviceId = java.util.UUID.randomUUID().toString(), initialSnapshotComplete = false, firstSnapshotAt = null,
+                    lastTime = null, lastSize = 0, lastVerifiedAt = null, backupExpectedSince = Instant.now().toString()))
+            }
+            backup.restore(preview)
+            // Data and settings have committed. Scheduling is not part of the destructive restore.
+            runCatching { dismissRestoreOffer() }.isSuccess
         }
-        val account = signedIn?.takeIf { it.id == current.owner }
-        if (account != null) {
-            requireAccount(account)
-            save(current.copy(deviceId = java.util.UUID.randomUUID().toString(), initialSnapshotComplete = false, firstSnapshotAt = null,
-                lastTime = null, lastSize = 0, lastVerifiedAt = null, backupExpectedSince = Instant.now().toString()))
-        }
-        backup.restore(preview)
-        dismissRestoreOffer()
     }
 
     suspend fun deleteAll(account: SignedInAccount) = locked {

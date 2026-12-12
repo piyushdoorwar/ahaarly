@@ -13,6 +13,10 @@ import com.piyushdoorwar.ahaarly.data.drive.DriveRestorePoint
 import com.piyushdoorwar.ahaarly.data.drive.InvalidSyncFile
 import com.piyushdoorwar.ahaarly.data.drive.DriveFailure
 import com.piyushdoorwar.ahaarly.data.backup.InvalidBackup
+import com.piyushdoorwar.ahaarly.data.backup.RestoreNeedsRecovery
+import com.piyushdoorwar.ahaarly.data.backup.RestorePreviewExpired
+import com.piyushdoorwar.ahaarly.data.backup.RestoreReviewChanged
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,7 +33,11 @@ data class BackupUiState(
     val message: String? = null,
     val failed: Boolean = false,
     val olderDrivePoint: Boolean = false,
-)
+    val progress: String? = null,
+) {
+    internal fun restoring() = copy(busy = true, message = null, failed = false, progress = "Restoring backup…")
+    internal fun retryableFailure(reason: String) = copy(busy = false, message = reason, failed = true, progress = null)
+}
 
 class BackupViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as AhaarlyApp).container
@@ -52,17 +60,31 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     val state = _state.asStateFlow()
     private var preview: BackupPreview? = null
     private var previewFromDrive: Boolean = false
+    private var recoveryJob: Job? = null
+    private val _recoveredRestore = MutableStateFlow(false)
+    internal val recoveredRestore = _recoveredRestore.asStateFlow()
+    internal fun acknowledgeRecoveredRestore() { _recoveredRestore.value = false }
 
     init { recover() }
 
     fun recover() {
+        if (recoveryJob?.isActive == true || _state.value.busy) return
         val retry = _startup.value == BackupStartup.FAILED
         _startup.value = BackupStartup.RESTORING
-        viewModelScope.launch {
+        recoveryJob = viewModelScope.launch {
             _startup.value = try {
-                repository.recover()
-                _offerDriveRestore.value = driveAvailable && !drive.restoreOffered.first() && !repository.hasLocalData()
-                if (retry) _state.value = BackupUiState(message = "Backup restored.")
+                val recovered = repository.recover()
+                if (recovered || retry) {
+                    // A possibly committed replacement must invalidate stale UI drafts, even
+                    // when recovery finds no pending marker left.
+                    _recoveredRestore.value = true
+                    _state.value = BackupUiState(message = if (recovered) "Backup restored."
+                        else "Local data is ready. Check your data before restoring again.")
+                    if (recovered) bestEffort { drive.dismissRestoreOffer() }
+                }
+                _offerDriveRestore.value = try {
+                    driveAvailable && !drive.restoreOffered.first() && !repository.hasLocalData()
+                } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
                 BackupStartup.READY
             } catch (e: CancellationException) {
                 throw e
@@ -72,15 +94,16 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun export(uri: Uri) = runBackup("Couldn't export the backup.") {
+    fun export(uri: Uri) = runBackup("Exporting backup…", "Couldn't export the backup.") {
         repository.export(uri)
-        container.telemetry.recordFeature("backup_completed", "backup", detail = "manual_export")
+        bestEffort { container.telemetry.recordFeature("backup_completed", "backup", detail = "manual_export") }
         _state.value = BackupUiState(message = "Backup exported.")
     }
 
-    fun inspect(uri: Uri) = runBackup("Couldn't read this backup file.") {
+    fun inspect(uri: Uri) = runBackup("Reading backup…", "Couldn't read this backup file.") {
+        val inspected = repository.inspect(uri)
         previewFromDrive = false
-        showPreview(repository.inspect(uri))
+        showPreview(inspected)
     }
 
     private fun showPreview(inspected: BackupPreview, olderDrivePoint: Boolean = false) {
@@ -97,7 +120,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { drive.dismissRestoreOffer() }
     }
 
-    internal fun connectDrive(account: SignedInAccount) = runBackup("Couldn't connect Google Drive.") {
+    internal fun connectDrive(account: SignedInAccount) = runBackup("Connecting Google Drive…", "Couldn't connect Google Drive.") {
         val authorization = drive.authorization.request(account.email)
         val resolution = authorization.pendingIntent
         if (authorization.hasResolution() && resolution != null) {
@@ -116,14 +139,14 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         connecting = null
         _state.value = BackupUiState()
         if (intent == null) return
-        runBackup("Couldn't connect Google Drive.") {
+        runBackup("Connecting Google Drive…", "Couldn't connect Google Drive.") {
             val authorization = drive.authorization.result(intent)
             drive.connect(account, drive.authorization.access(authorization, account.email))
             _state.value = BackupUiState(message = "Google Drive connected.")
         }
     }
 
-    internal fun backUpNow() = runBackup("Couldn't back up to Drive.") {
+    internal fun backUpNow() = runBackup("Backing up to Drive…", "Couldn't back up to Drive.") {
         val uploaded = drive.backUp()
         _state.value = BackupUiState(message = if (uploaded) "Backed up to Google Drive." else "Your Drive backup is up to date.")
     }
@@ -140,61 +163,95 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    internal fun listDriveBackups(account: SignedInAccount) = runBackup("Couldn't list Drive backups.") {
+    internal fun listDriveBackups(account: SignedInAccount) = runBackup("Finding Drive backups…", "Couldn't list Drive backups.") {
         _files.value = drive.list(account)
         _state.value = BackupUiState()
     }
 
     internal fun hideDriveBackups() { _files.value = null }
 
-    internal fun inspectDrive(account: SignedInAccount, file: DriveRestorePoint) = runBackup("Couldn't read this Drive backup.") {
+    internal fun inspectDrive(account: SignedInAccount, file: DriveRestorePoint) = runBackup("Downloading and inspecting backup…", "Couldn't read this Drive backup.") {
+        val older = file.older && drive.status.first().owner == account.id
+        val inspected = drive.inspect(account, file)
         hideDriveBackups()
         previewFromDrive = true
-        showPreview(drive.inspect(account, file), olderDrivePoint = file.older && drive.status.first().owner == account.id)
+        showPreview(inspected, olderDrivePoint = older)
     }
 
-    internal fun disconnectDrive(account: SignedInAccount) = runBackup("Couldn't revoke Drive access. Try Disconnect again.") {
+    internal fun disconnectDrive(account: SignedInAccount) = runBackup("Disconnecting Google Drive…", "Couldn't revoke Drive access. Try Disconnect again.") {
         drive.disconnect(account)
         _state.value = BackupUiState(message = "Google Drive disconnected.")
     }
 
-    internal fun deleteDriveBackups(account: SignedInAccount) = runBackup("Couldn't delete the Drive backups.") {
+    internal fun deleteDriveBackups(account: SignedInAccount) = runBackup("Deleting Drive backups…", "Couldn't delete the Drive backups.") {
         drive.deleteAll(account)
         _state.value = BackupUiState(message = "Drive backups deleted.")
     }
 
     fun cancelImport() {
+        if (_state.value.busy) return
         val inspected = preview ?: return
         preview = null
         _state.value = BackupUiState()
-        viewModelScope.launch { repository.discard(inspected) }
+        viewModelScope.launch { bestEffort { repository.discard(inspected) } }
     }
 
     fun restore(onRestored: () -> Unit) {
         val inspected = preview ?: return
+        if (_state.value.busy || _startup.value != BackupStartup.READY) return
         val fromDrive = previewFromDrive
-        runBackup("Couldn't restore the backup.") {
-            preview = null
-            try {
+        val before = _state.value
+        _state.value = before.restoring()
+        viewModelScope.launch {
+            val scheduled = try {
                 drive.restore(inspected)
-            } catch (e: Exception) {
-                if (repository.hasPendingRestore()) {
-                    _startup.value = BackupStartup.FAILED
-                    return@runBackup
-                }
+            } catch (e: RestoreReviewChanged) {
+                showPreview(e.preview, olderDrivePoint = before.olderDrivePoint)
+                _state.value = _state.value.retryableFailure(requireNotNull(e.message))
+                return@launch
+            } catch (e: RestorePreviewExpired) {
+                preview = null
+                _state.value = BackupUiState(message = e.message, failed = true)
+                bestEffort { repository.discard(inspected) }
+                return@launch
+            } catch (_: RestoreNeedsRecovery) {
+                preview = null
+                _state.value = BackupUiState()
+                _startup.value = BackupStartup.FAILED
+                return@launch
+            } catch (e: CancellationException) {
+                // If cancellation races with completion, only recovery may decide what remains.
+                preview = null
+                _state.value = BackupUiState()
+                _startup.value = BackupStartup.FAILED
                 throw e
+            } catch (e: Exception) {
+                val reason = if (e is DriveFailure || e is InvalidBackup || e is InvalidSyncFile)
+                    e.message.orEmpty() else "Couldn't restore the backup."
+                _state.value = before.retryableFailure("$reason The inspected backup is still available. Try again or cancel.")
+                return@launch
             }
-            container.telemetry.recordFeature(
-                "backup_completed", "backup", detail = if (fromDrive) "drive_restore" else "manual_import",
-            )
-            _state.value = BackupUiState(message = "Backup restored.")
+            // Local restore succeeded. Analytics, scheduling and navigation are not commit steps.
+            preview = null
+            _state.value = BackupUiState(message = if (scheduled) "Backup restored."
+                else "Backup restored. Drive scheduling couldn't finish; open Backup to back up again.")
+            _offerDriveRestore.value = false
             onRestored()
+            bestEffort {
+                container.telemetry.recordFeature(
+                    "backup_completed", "backup", detail = if (fromDrive) "drive_restore" else "manual_import",
+                )
+            }
         }
     }
 
-    private fun runBackup(error: String, work: suspend () -> Unit) {
-        if (_state.value.busy) return
-        _state.value = BackupUiState(busy = true)
+    private suspend fun bestEffort(work: suspend () -> Unit) {
+        try { work() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+    }
+
+    private fun runBackup(progress: String, error: String, work: suspend () -> Unit) {
+        if (_state.value.busy || preview != null || _startup.value != BackupStartup.READY) return
+        _state.value = BackupUiState(busy = true, progress = progress)
         viewModelScope.launch {
             try {
                 work()
@@ -208,6 +265,8 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value = BackupUiState(message = e.message, failed = true)
             } catch (_: Exception) {
                 _state.value = BackupUiState(message = error, failed = true)
+            } finally {
+                if (_state.value.busy) _state.value = _state.value.copy(busy = false, progress = null)
             }
         }
     }
