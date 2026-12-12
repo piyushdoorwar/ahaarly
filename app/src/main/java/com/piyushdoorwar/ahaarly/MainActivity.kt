@@ -392,7 +392,8 @@ class MainActivity : ComponentActivity() {
                         val foodSession by foods.session.collectAsStateWithLifecycle()
                         val profileAction by settings.profileAction.collectAsStateWithLifecycle()
                         BackupScreen(backup, signedIn.account, { nav.popBackStack() },
-                            canRestore = !chatAction.busy && !foodSession.action.busy && !profileAction.busy) {
+                            canRestore = !chatAction.busy && !foodSession.action.busy && !profileAction.busy,
+                            exportContract = (application as AhaarlyApp).container.exportContract) {
                             day.resetAfterRestore()
                             auth.syncLocalProfile()
                             foods.end()

@@ -35,8 +35,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class AhaarlyApp : Application() {
-    val container by lazy { AppContainer(this) }
+open class AhaarlyApp : Application() {
+    val container by lazy { createContainer() }
+    internal open fun createContainer() = AppContainer(this)
 
     override fun onCreate() {
         super.onCreate()
@@ -44,7 +45,18 @@ class AhaarlyApp : Application() {
     }
 }
 
-class AppContainer(app: Application) {
+class AppContainer internal constructor(
+    app: Application,
+    private val authTransport: ((java.net.URL) -> java.net.HttpURLConnection)? = null,
+    internal val requestGoogleIdToken: suspend (android.content.Context, Boolean) -> com.piyushdoorwar.ahaarly.data.auth.GoogleIdTokenOutcome =
+        com.piyushdoorwar.ahaarly.data.auth.GoogleCredentialHelper::requestIdToken,
+    writeHealth: com.piyushdoorwar.ahaarly.health.HealthSyncGateway? = null,
+    claudeService: ClaudeService? = null,
+    sessionStore: SessionStore? = null,
+    private val startBackground: Boolean = true,
+    internal val exportContract: androidx.activity.result.contract.ActivityResultContract<String, android.net.Uri?> =
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+) {
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val database = Room.databaseBuilder(app, AhaarlyDatabase::class.java, "ahaarly.db")
@@ -53,29 +65,32 @@ class AppContainer(app: Application) {
             syncOutboxMigration(app)).addCallback(syncOutboxCallback(app)).build()
     val photos = PhotoStore(app)
     val keys = ApiKeyStore(app)
-    val sessions = SessionStore(app)
+    val sessions = sessionStore ?: SessionStore(app)
     val versionName = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull()
     val backendVersion = BackendVersionGate(versionName)
-    val authClient = BackendAuthClient(versionName, backendVersion)
+    val authClient = authTransport?.let { BackendAuthClient(versionName, backendVersion,
+        com.piyushdoorwar.ahaarly.core.auth.AuthConfig.BASE_URL, it) } ?: BackendAuthClient(versionName, backendVersion)
     internal val savedFoodFeedback = com.piyushdoorwar.ahaarly.ui.components.SavedFoodFeedback()
     val settings = SettingsStore(app)
     internal val syncSettings = SyncSettingsTracker(database, settings)
     internal val syncSource = RoomSyncSource(database, syncSettings, photos, app.cacheDir)
     val telemetry = AppTelemetry(app, settings)
-    val claude = ClaudeService(app)
+    val claude = claudeService ?: ClaudeService(app)
     val health = HealthConnectGateway(app, telemetry)
     internal val backup = BackupRepository(app, database, settings, photos)
     internal val drive = DriveBackup(app, backup, settings, syncSource, versionName.orEmpty(), telemetry)
     internal val driveScheduler = DriveSyncScheduler(app, drive, database, settings)
-    val drinks = DrinkRepository(database, health, settings)
+    val drinks = DrinkRepository(database, writeHealth ?: health, settings)
     val chat = DayChatRepository(database, photos, claude, health, telemetry,
         lookupCatalogProduct = { code -> sessions.useSaved()?.let { authClient.lookupBarcode(code, it).asFood() } })
     internal val packaged = com.piyushdoorwar.ahaarly.data.db.PackagedSaveRepository(database, settings, versionName)
-    val sync = EntrySyncRepository(database.dayDao(), health, settings, drinks, packaged::approve)
+    val sync = EntrySyncRepository(database.dayDao(), writeHealth ?: health, settings, drinks, packaged::approve)
 
     init {
-        background.launch { syncSettings.observe() }
-        background.launch { driveScheduler.observe() }
+        if (startBackground) {
+            background.launch { syncSettings.observe() }
+            background.launch { driveScheduler.observe() }
+        }
     }
 
     internal fun reportLocalCatalogMatch() {

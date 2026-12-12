@@ -74,7 +74,9 @@ import java.time.format.FormatStyle
 
 @Composable
 fun BackupScreen(
-    vm: BackupViewModel, account: SignedInAccount, onBack: () -> Unit, canRestore: Boolean, onRestored: () -> Unit,
+    vm: BackupViewModel, account: SignedInAccount, onBack: () -> Unit, canRestore: Boolean,
+    exportContract: androidx.activity.result.contract.ActivityResultContract<String, android.net.Uri?> = ActivityResultContracts.CreateDocument("application/json"),
+    onRestored: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
@@ -117,7 +119,7 @@ fun BackupScreen(
             }
         }
     }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    val export = rememberLauncherForActivityResult(exportContract) { uri ->
         uri?.let(vm::export)
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::inspect) }

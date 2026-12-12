@@ -15,7 +15,6 @@ import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
-import com.piyushdoorwar.ahaarly.data.auth.GoogleCredentialHelper
 import com.piyushdoorwar.ahaarly.data.auth.GoogleIdTokenOutcome
 import java.time.Instant
 import java.time.ZoneId
@@ -110,7 +109,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         lastWaitlistCheck = android.os.SystemClock.elapsedRealtime()
         _state.value = current.copy(busy = true, error = null)
         viewModelScope.launch {
-            when (val google = GoogleCredentialHelper.requestIdToken(activityContext, authorizedOnly)) {
+            when (val google = container.requestGoogleIdToken(activityContext, authorizedOnly)) {
                 GoogleIdTokenOutcome.Cancelled -> _state.value = current.copy(busy = false)
                 is GoogleIdTokenOutcome.Failed -> _state.value = current.copy(busy = false, error = google.message)
                 is GoogleIdTokenOutcome.Success -> completeSignIn(google.idToken, deletion, current.waitlist)
