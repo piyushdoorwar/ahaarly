@@ -31,6 +31,10 @@ object RequestPlan {
         NutrientCatalog.extras.joinToString { JsonPrimitive(it.key).toString() },
     ).replace("\"__ALL_NUTRIENT_KEYS__\"", NutrientCatalog.all.joinToString { JsonPrimitive(it.key).toString() })
 
+    /** LR-07 / CL-05f: same pinned reason schema, app-validated non-strict variant for food chat. */
+    internal fun labelPhotoChatSchema(template: String): String =
+        toolSchema(template).replace("\"strict\": true", "\"strict\": false")
+
     private const val preferenceGuide = "When the user rejects a food for a lasting dislike, use request_app_action type add_avoided_food with name (1 to 40 characters); only the user\'s Add confirmation saves it. Do not remember temporary reasons. Never change allergies, diet, focus or country from chat; offer to open Profile instead."
 
     private val instructions = """

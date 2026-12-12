@@ -93,6 +93,10 @@ class ClaudeService internal constructor(
     private fun tool(name: String) = mapper.readValue(RequestPlan.toolSchema(loadTool(name)), BetaToolUnion::class.java)
     private val logTools by lazy { RequestPlan.logToolNames.map(::tool) }
     private val editorTools by lazy { RequestPlan.editorToolNames.map(::tool) }
+    // CL-05f: the food proposal is the only strict grammar in a food-chat request.
+    private val labelChatTools by lazy {
+        logTools + mapper.readValue(RequestPlan.labelPhotoChatSchema(loadTool(RequestPlan.LABEL_PHOTO_TOOL)), BetaToolUnion::class.java)
+    }
 
     suspend fun models(key: String): List<ClaudeModel> = withContext(Dispatchers.IO) {
         val client = connect(key)
@@ -114,8 +118,10 @@ class ClaudeService internal constructor(
         messages: List<JsonObjectMessage>,
         onText: (String) -> Unit = {},
         system: JsonArray = RequestPlan.system(),
+        labelPhotoFallback: Boolean = false,
         onComplete: suspend (ClaudeReply) -> Unit = {},
-    ): ClaudeReply = tagged(route) { streamingReply(key, route, messages, onText, system, logTools, onComplete) }
+    ): ClaudeReply = tagged(route) { streamingReply(key, route, messages, onText, system,
+        if (labelPhotoFallback) labelChatTools else logTools, onComplete) }
 
     suspend fun foodReply(
         key: String, route: Route, messages: List<JsonObjectMessage>,

@@ -537,7 +537,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     return@runAction
                 }
                 if (turnId != null) dao.failReply(turnId, ReplyFailure.MISSING_KEY)
-                else _action.value = ChatAction(error = "Add an Anthropic API key to chat.", needsKey = true)
+                else _action.value = ChatAction(error = if (draft.photos.isNotEmpty())
+                    "This photo needs AI to continue. For a clear nutrition label, you can also try: Log 25 g of product name (use the amount and unit you actually consumed)."
+                    else "Add an Anthropic API key to chat.", needsKey = true)
                 return@runAction
             }
             val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values, requireNotNull(pending).id, plannedMeal, nudge)

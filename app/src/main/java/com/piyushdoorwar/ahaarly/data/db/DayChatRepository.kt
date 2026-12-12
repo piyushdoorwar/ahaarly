@@ -394,15 +394,32 @@ class DayChatRepository(
             if (!current) return ReplyFailure.PLAN_MEAL_OBSOLETE
         }
         val completed = messages.filterNot { it.awaiting_reply || it.api_content == "[]" }
-        val active = unresolved.withToolResults(resultsFor(completed.lastOrNull()))
         val library = foods.usable()
-        // PK-04/05: decode on device, then try My Foods before the online catalog.
-        // Do not hold a database transaction during image recognition or network I/O.
-        val files = active.imagePaths().map(photos::file)
+        // LR-01/06: recognize staged photos locally before any provider request. Persist
+        // withheld indices and OCR text before I/O so retry never silently changes the route.
+        val files = unresolved.imagePaths().map(photos::file)
+        val reads = mutableMapOf<File, PhotoLabelRead?>()
+        var pending = unresolved
+        if (files.isNotEmpty() && DayLabelRouting.indices(pending).isEmpty()) {
+            onStatus("Reading your photos…")
+            for (file in files) reads[file] = try { photos.readLabel(file) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { null }
+            val ocr = DayLabelRouting.blocks(files.map { reads[it] })
+            if (ocr.isNotEmpty()) {
+                pending = DayLabelRouting.append(pending, ocr)
+                check(dao.updatePendingContent(turnId, chat, pending.api_content) == 1)
+            }
+        }
+        val active = pending.withToolResults(resultsFor(completed.lastOrNull()))
+        val withheld = DayLabelRouting.withheld(active)
+        // PK-04/05: reuse decoded barcodes from OCR; do not hold a transaction during I/O.
         val product = if (files.isEmpty()) null else {
             onStatus("Checking packaged food…")
-            PhotoProductLookup.resolve(files, active.text.orEmpty(), scan = photos::decodedBarcodes,
-                saved = { code -> library.singleOrNull { it.food.barcode == code } }, catalog = lookupCatalogProduct)
+            PhotoProductLookup.resolve(files, active.text.orEmpty(), scan = { file ->
+                reads[file]?.barcodes ?: photos.decodedBarcodes(file)
+            }, saved = { code -> library.singleOrNull { it.food.barcode == code } }, catalog = lookupCatalogProduct)
+                ?.let { if (withheld.isEmpty()) it else it.copy(withholdPhotos = false) }
         }
         val current = if (product == null) active else {
             val blocks = Json.decodeFromString<JsonArray>(active.api_content)
@@ -462,6 +479,9 @@ class DayChatRepository(
         val system = RequestPlan.system(profile = settings.aboutMe.promptText(), myFoods = savedContext, stableFoods = true)
         // MR-03: photos in the new turn go to the deep tier; everything else to fast.
         var route = ModelRouting.chat(settings.models, newPhotos = waiting.apiImagePaths().isNotEmpty())
+        var labelRequested = DayLabelRouting.attempted(pending)
+        var releasedLabel = false
+        val labelTool = withheld.isNotEmpty() || completed.any { RequestPlan.LABEL_PHOTO_TOOL in it.api_content }
         // LT-02: run read-only lookups in the same turn, up to the per-message limit.
         // SK-04, SK-05, MR-05: a rejected call goes back to Claude with the reasons, in the same turn.
         val extra = mutableListOf<JsonObjectMessage>()
@@ -489,7 +509,7 @@ class DayChatRepository(
                 it.tier = route.tier.name.lowercase()
                 it.promptVersion = com.piyushdoorwar.ahaarly.core.chat.PROMPT_VERSION
             }
-            reply = claude.reply(key, route, plan + extra, onText, system, onComplete = { completedReply ->
+            reply = claude.reply(key, route, plan + extra, onText, system, labelPhotoFallback = labelTool, onComplete = { completedReply ->
                 learning?.let {
                     it.input += completedReply.inputTokens
                     it.output += completedReply.outputTokens
@@ -514,7 +534,8 @@ class DayChatRepository(
                 return ReplyFailure.CORRECTION_LIMIT
             }
             val contract = validateTerminalCalls(calls, Lookups.names.toSet() +
-                setOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL, MealPlanning.PLAN_TOOL))
+                setOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL, MealPlanning.PLAN_TOOL) +
+                if (labelTool) setOf(RequestPlan.LABEL_PHOTO_TOOL) else emptySet())
             if (reply.stopReason == "tool_use" && calls.isEmpty()) {
                 learning?.let { it.validationFailures++ }
                 return ReplyFailure.CORRECTION_LIMIT
@@ -530,6 +551,47 @@ class DayChatRepository(
                 onStatus("Checking the details…")
                 answer(reply, calls, SkillLimits.errorResult(contract.errors.map { it.readable() },
                     stop = decision.stop, issues = contract.errors), error = true, text = null)
+                continue
+            }
+            val photoCall = calls.singleOrNull()?.takeIf { it.isTool(RequestPlan.LABEL_PHOTO_TOOL) }
+            if (photoCall != null) {
+                val available = withheld.isNotEmpty() && withheld.all { photos.file(it).isFile }
+                if (DayLabelRouting.canRelease(waiting, labelRequested, photoCall, available)) {
+                    val attached = withContext(Dispatchers.IO) {
+                        photos.keepRetainedPhotos {
+                            withheld.map(photos::file).takeIf { it.all(File::isFile) }
+                                ?.map(::imageBlock)
+                        }
+                    }
+                    if (attached != null) {
+                        // Reserve before the next remote call. A cancelled/failed request never
+                        // automatically releases the same photo again on explicit retry.
+                        pending = DayLabelRouting.append(pending, listOf(RequestPlan.text(DayLabelRouting.ATTEMPTED)))
+                        check(dao.updatePendingContent(turnId, chat, pending.api_content) == 1)
+                        labelRequested = true
+                        releasedLabel = true
+                        val results = JsonArray(SkillLimits.results(listOf(photoCall),
+                            "Original label photographs attached. Read only missing facts.", false) +
+                            RequestPlan.text(DayLabelRouting.FALLBACK))
+                        extra += JsonObjectMessage(buildJsonObject { put("role", "assistant"); put("content", reply.blocks) }.toString())
+                        extra += JsonObjectMessage(buildJsonObject { put("role", "user"); put("content", JsonArray(results + attached)) }.toString())
+                        hidden += ChatMessage(RecordIds.new(), day.toString(), "assistant", null,
+                            api_content = reply.blocks.toString(), created_at = System.currentTimeMillis(), chat_id = chat,
+                            ai_model = reply.model, prompt_version = reply.promptVersion)
+                        hidden += ChatMessage(RecordIds.new(), day.toString(), "user", null,
+                            image_paths = Json.encodeToString(withheld), api_content = results.toString(),
+                            created_at = System.currentTimeMillis(), chat_id = chat)
+                        route = ModelRouting.chat(settings.models, newPhotos = true)
+                        onStatus("Reading the original label…")
+                        continue
+                    }
+                }
+                val issues = listOf(SkillIssue("label_photo_unavailable", RequestPlan.LABEL_PHOTO_TOOL,
+                    "no unused withheld photo remains or reason is invalid; ask for missing details"))
+                val decision = correction.reject(route, calls, issues)
+                if (decision.fail) return ReplyFailure.CORRECTION_LIMIT
+                answer(reply, calls, SkillLimits.errorResult(issues.map { it.readable() }, decision.stop, issues), true, null)
+                onStatus("Checking the details…")
                 continue
             }
             val lookup = calls.firstOrNull { it.field("name") in Lookups.names }
@@ -565,7 +627,8 @@ class DayChatRepository(
                 return ReplyFailure.fromStop(reply.stopReason)
             }
             outcome = evaluate(reply, history, day, sentAt, library, settings, equivalentOffers::add,
-                product, waiting.apiImagePaths().any { photos.file(it).isFile })
+                product, withheld.isNotEmpty() || waiting.apiImagePaths().any { photos.file(it).isFile },
+                if (withheld.isNotEmpty() && !releasedLabel) "claude_text" else "claude_image")
             val planCall = calls.singleOrNull()?.takeIf { it.isTool(MealPlanning.PLAN_TOOL) }
             if (planCall != null) {
                 val parsed = MealPlanning.parse(requireNotNull(planCall["input"]).toString())
@@ -706,7 +769,7 @@ class DayChatRepository(
     private suspend fun evaluate(
         reply: ClaudeReply, history: List<ChatMessage>, day: LocalDate, sentAt: ZonedDateTime,
         library: List<FoodReference>, settings: Settings, onMissingEquivalent: (ServingEquivalentOffer) -> Unit,
-        photoProduct: PhotoProductLookup?, hasLabelPhoto: Boolean,
+        photoProduct: PhotoProductLookup?, hasLabelPhoto: Boolean, labelReader: String,
     ): TurnOutcome {
         val blocks = reply.blocks.map { it.jsonObject }
         val assistantId = RecordIds.new()
@@ -771,7 +834,7 @@ class DayChatRepository(
                 if (item.replacesEntryId == null) {
                     // Never assign one turn's barcode to multiple items.
                     val barcode = photoProduct?.barcode?.value?.takeIf { items.size == 1 }
-                    packaged += packagedSaveAction(entry.id, assistantId, PackagedSave.fromLabel(label, barcode))
+                    packaged += packagedSaveAction(entry.id, assistantId, PackagedSave.fromLabel(label, barcode, labelReader))
                 }
             }
             resolvedEntry
@@ -1010,6 +1073,15 @@ class DayChatRepository(
             }
     }
 
+    private fun imageBlock(file: File): JsonObject = buildJsonObject {
+        put("type", "image")
+        put("source", buildJsonObject {
+            put("type", "base64")
+            put("media_type", "image/jpeg")
+            put("data", Base64.getEncoder().encodeToString(file.readBytes()))
+        })
+    }
+
     /** CL-09a: if a photo is gone, earlier messages replay as text. The active turn is intact. */
     private fun replay(history: List<ChatMessage>, retention: Int): List<JsonObjectMessage> {
         val hasMissing = history.any { turn -> turn.apiImagePaths().any { !photos.file(it).isFile } }
@@ -1036,14 +1108,7 @@ class DayChatRepository(
                 turn.role == "user" -> {
                     val hydrated = files.map { file ->
                         if (!file.isFile) return@map RequestPlan.text("[photo removed]")
-                        buildJsonObject {
-                            put("type", "image")
-                            put("source", buildJsonObject {
-                                put("type", "base64")
-                                put("media_type", "image/jpeg")
-                                put("data", Base64.getEncoder().encodeToString(file.readBytes()))
-                            })
-                        }
+                        imageBlock(file)
                     }
                     // The first retained user turn cannot reference a tool from a dropped exchange.
                     val safeBlocks = if (hasMissing || index == 0) {
@@ -1099,7 +1164,7 @@ class DayChatRepository(
 }
 
 /** LT-03: lookup results are stored as user turns with no text or photo; they are not mine. */
-fun ChatMessage.isSentByMe(): Boolean = role == "user" && (text != null || image_paths != null)
+fun ChatMessage.isSentByMe(): Boolean = role == "user" && (text != null || image_paths != null) && !isLabelFallback()
 
 fun ChatMessage.imagePaths(): List<String> = image_paths?.let { Json.decodeFromString<List<String>>(it) }.orEmpty()
 
@@ -1113,11 +1178,14 @@ private fun ChatMessage.photoProductContext(): List<String> =
             ?.takeIf { PhotoProductLookup.barcode(it) != null }
     }
 
-internal fun ChatMessage.apiImagePaths(): List<String> =
-    if (photoProductContext().any { PhotoProductLookup.withholdsPhotos(it) } ||
+internal fun ChatMessage.apiImagePaths(): List<String> {
+    val withheld = DayLabelRouting.indices(this)
+    if (withheld.isNotEmpty()) return imagePaths().filterIndexed { index, _ -> index !in withheld }
+    return if (photoProductContext().any { PhotoProductLookup.withholdsPhotos(it) } ||
         role == "user" && LOCAL_LABEL_PHOTO_MARKER in api_content &&
         Json.decodeFromString<JsonArray>(api_content).any { it == RequestPlan.text(LOCAL_LABEL_PHOTO_MARKER) })
         emptyList() else imagePaths()
+}
 
 private fun List<ChatMessage>.savedFoodEvidence(): List<SavedFoodEvidence> = filter(ChatMessage::isSentByMe).map { message ->
     val selected = if ("selected" !in message.api_content) emptyList() else {

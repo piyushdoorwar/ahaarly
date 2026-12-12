@@ -117,6 +117,7 @@ import com.piyushdoorwar.ahaarly.core.chat.savedFoodCardText
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.FoodEntry
 import com.piyushdoorwar.ahaarly.data.db.imagePaths
+import com.piyushdoorwar.ahaarly.data.db.isLabelFallback
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeLookup
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeNudgeLine
@@ -233,6 +234,7 @@ fun DayScreen(
         }.toMap()
     }
     val messages = thread.filter { message ->
+        if (message.isLabelFallback()) return@filter false
         message.id in choices || message.text != null || message.image_paths != null || message.awaiting_reply ||
             entries.any { it.proposal_message_id == message.id } || drinksByMessage[message.id].orEmpty().any {
                 it.status == DRINK_PROPOSED || it.isLoggedDrink()

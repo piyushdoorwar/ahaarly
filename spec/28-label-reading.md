@@ -2,10 +2,11 @@
 
 Status: Approved 2026-12-09. Agreed in discussion; the thresholds in LR-04 are tuned with
 the measurement in LR-10 before release. Built in My Foods (LR-01 to LR-09) with a
-provisional LR-04 tolerance. Food chat LR-01..05/09 local single-label logging slice
-implemented (CI/device acceptance pending); OCR text/photo fallback, broader identity
-and portion flows, multi-photo routing and LR-10 calibration remain planned.
-Until calibration is done, OCR-read products are never shared or seeded.
+provisional LR-04 tolerance. Food chat LR-01..09 includes local explicit single-label
+logging, per-photo OCR text-first routing and one-shot original-photo fallback
+(CI/device and live Claude acceptance pending). Broader local identity/portion flow
+and LR-10 calibration remain planned. Until calibration is done, local OCR-rule-read
+products are never shared or seeded.
 
 Photos of nutrition labels carry printed text, so the phone can read them without AI. The
 app reads the label with on-device OCR, accepts the result when fixed rules find enough
@@ -98,6 +99,14 @@ nutrients and the “Read from label” note. Product identity is supplied by th
 not OCR; saved-food matches, ambiguous requests, uncertain labels and multiple photos
 retain existing routes. The original photo is retained locally but not hydrated in
 later provider requests; no packaged catalog-share action is produced. No model call
-or Health Connect write occurs before review. LR-06..08 food chat fallback, richer
-identity/portion clarification and path measurement remain planned; CI and device
-acceptance pending.
+or Health Connect write occurs before review. LR-06..08 now withhold recognized label photos independently of mixed meal photos,
+persist OCR text and the withheld decision before provider I/O, use the fast tier
+when no new non-label images remain and expose an app-validated non-strict photo
+request tool only in OCR conversations. A valid request reserves the one-shot
+fallback before remote I/O, appends a hidden original-photo user turn on the deep
+tier, and retains the original OCR turn on replay. If interrupted after reservation,
+retry keeps OCR-only and asks for missing facts or a new photo rather than silently
+releasing the original again. Packaged drafts record Claude text/image provenance;
+local OCR-rule reviews never create a share action. Richer local identity/portion
+clarification, complete usage path measurement and LR-10 calibration remain planned;
+CI, device and live Claude acceptance pending.

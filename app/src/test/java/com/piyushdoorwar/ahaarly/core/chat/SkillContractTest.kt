@@ -215,6 +215,14 @@ class SkillContractTest {
         assertTrue("enum" !in nutrient)
     }
 
+    @Test fun `LR-07 food chat fallback derives only strict flag from pinned editor schema`() {
+        val asset = File("src/main/assets/${RequestPlan.LABEL_PHOTO_TOOL}.json").readText()
+        val regular = schema(RequestPlan.LABEL_PHOTO_TOOL)
+        val variant = Json.parseToJsonElement(RequestPlan.labelPhotoChatSchema(asset)).jsonObject
+        assertEquals("false", variant.getValue("strict").jsonPrimitive.content)
+        assertEquals(regular - "strict", variant - "strict")
+    }
+
     @Test fun `LR-07 request label photo has one strict required reason`() {
         val tool = schema(RequestPlan.LABEL_PHOTO_TOOL)
         assertEquals("true", tool.getValue("strict").jsonPrimitive.content)

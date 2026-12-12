@@ -7,7 +7,7 @@ import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 /** PK-10: recompute gaps after manual entry; an optional barcode never blocks saving. */
 internal fun PackagedSave.withDetails(edited: MyFood): PackagedSave {
     val revised = edited.afterManualEdit(food)
-    return PackagedSave(revised, revised.productGaps(), barcodeFromPhoto = barcodeFromPhoto && revised.barcode == food.barcode)
+    return PackagedSave(revised, revised.productGaps(), barcodeFromPhoto = barcodeFromPhoto && revised.barcode == food.barcode, labelReader = labelReader)
 }
 
 private fun MyFood.productGaps(): List<String> = buildList {
@@ -50,5 +50,5 @@ internal fun PackagedSave.afterReview(
                 equivalent_unit = null, nutrients = eaten.filterKeys { it in food.nutrients || it in changedNutrients })
         }
     }
-    return PackagedSave(revised, revised.productGaps(), barcodeFromPhoto = barcodeFromPhoto && revised.barcode == food.barcode)
+    return PackagedSave(revised, revised.productGaps(), barcodeFromPhoto = barcodeFromPhoto && revised.barcode == food.barcode, labelReader = labelReader)
 }

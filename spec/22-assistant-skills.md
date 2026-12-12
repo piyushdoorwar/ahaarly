@@ -363,7 +363,9 @@ RSI-17..20 ([spec 33](33-ai-continuous-improvement.md)): define allow-listed, ty
 - SK-24 The CL-05c limits hold for every request. The food-logging chat sends a strict
   `propose_food_entries` schema plus non-strict `request_app_action`, `ask_choice`,
   `propose_meal_plan` and lookup schemas (including `get_week_digest`); the My Foods chat sends strict `draft_my_food` and `request_label_photo`
-  and non-strict `ask_choice`. The CL-05f live check is the real gate: the API's compiled
+  and non-strict `ask_choice`. Food chat OCR conversations additionally expose the
+  same `request_label_photo` reason schema as non-strict with app validation, preserving
+  the one strict food-chat grammar. The CL-05f live check is the real gate: the API's compiled
   grammar limit is stricter than these counts. A unit test counts union and optional parameters across each request's
   strict tool set and fails above 16 unions or 24 optional parameters. *(test)*
 

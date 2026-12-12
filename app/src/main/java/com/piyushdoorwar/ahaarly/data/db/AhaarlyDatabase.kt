@@ -250,6 +250,8 @@ interface DayDao {
     @Query("DELETE FROM food_entry WHERE id = :id AND status = 'pending_delete'") suspend fun finishDelete(id: String)
 
     @Insert suspend fun insert(message: ChatMessage)
+    @Query("UPDATE message SET api_content = :content WHERE id = :id AND chat_id = :chat AND awaiting_reply = 1")
+    suspend fun updatePendingContent(id: String, chat: String, content: String): Int
     @Query("UPDATE message SET proposal_resolution = :reason WHERE id = :id AND proposal_resolution IS NULL")
     suspend fun resolveProposal(id: String, reason: String)
     @Query("UPDATE message SET reply_failure = :reason WHERE id = :id AND awaiting_reply = 1")

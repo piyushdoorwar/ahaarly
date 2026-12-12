@@ -301,4 +301,6 @@ RSI-17..21 adds guarded reuse of fully settled continuations: actual receipts, f
 
 LR-01..05/09 food chat local single-label slice: accepted on-device OCR and an explicit
 user-supplied identity and consumed g/mL create a review without provider usage; all
-other photo routes remain unchanged. MR-03 OCR text/image fallback remains planned.
+other photo routes remain unchanged. MR-03 OCR text/image fallback now implemented in food chat: new non-label photos retain
+deep routing, OCR-only uses fast, one explicitly requested original label fallback uses
+deep. Live provider and device acceptance pending.

@@ -120,7 +120,7 @@ internal class PackagedSaveRepository(private val database: AhaarlyDatabase,
             if (decision != CatalogShareDecision.BLOCKED && owner != null && code != null && appVersion != null) {
                 val draft = CatalogDraftSubmission.automaticLabel(capture.food, code,
                     if (capture.barcodeFromPhoto) LabelBarcodeMatch.MATCHED else LabelBarcodeMatch.NOT_SEEN,
-                    appVersion, "claude_image", "chat")
+                    appVersion, capture.labelReader, "chat")
                 if (draft != null) dao.insertAction(ChatActionRow(packagedShareId(row.id), marker.message_id,
                     PACKAGED_SHARE, Json.encodeToString(PendingPackagedShare(owner, draft, System.currentTimeMillis())),
                     if (decision == CatalogShareDecision.READY) "ready" else "consent"))

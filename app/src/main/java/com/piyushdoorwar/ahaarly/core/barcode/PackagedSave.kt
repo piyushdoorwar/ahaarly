@@ -9,17 +9,19 @@ import kotlin.math.abs
 
 /** PK-07..09: validated label data, independent of the amount eaten. */
 @Serializable
-internal data class PackagedSave(val food: MyFood, val missing: List<String>, val barcodeFromPhoto: Boolean = false) {
+internal data class PackagedSave(val food: MyFood, val missing: List<String>, val barcodeFromPhoto: Boolean = false,
+    val labelReader: String = "claude_image") {
     val complete: Boolean get() = missing.isEmpty() && food.issues().isEmpty()
 
     companion object {
-        fun fromLabel(label: ProposalLabel, barcode: String?): PackagedSave {
-            fun <T> fact(value: T?) = value?.let { Captured(it, CaptureSource.CLAUDE_IMAGE) }
+        fun fromLabel(label: ProposalLabel, barcode: String?, labelReader: String = "claude_image"): PackagedSave {
+            val source = if (labelReader == "claude_text") CaptureSource.CLAUDE_TEXT else CaptureSource.CLAUDE_IMAGE
+            fun <T> fact(value: T?) = value?.let { Captured(it, source) }
             val capture = ProductCapture(
                 barcode = barcode?.let { ProductCapture.decodedBarcode(it, CaptureSource.PHOTO_BARCODE) },
                 name = fact(label.name?.trim()), brand = fact(label.brand?.trim()), packSize = fact(label.pack_size?.trim()),
                 basis = fact(CaptureBasis.entries.firstOrNull { it.unit == label.basis }),
-                per100 = label.values().mapValues { Captured(it.value, CaptureSource.CLAUDE_IMAGE) },
+                per100 = label.values().mapValues { Captured(it.value, source) },
                 servingSize = fact(label.serving_size?.let(::parsePackMeasure)),
                 ingredients = fact(label.ingredients?.trim()), fssai = fact(label.fssai?.trim()),
             )
@@ -29,7 +31,7 @@ internal data class PackagedSave(val food: MyFood, val missing: List<String>, va
                 portion = ref?.amount, unit = ref?.unit, equivalent_amount = ref?.equivalent?.amount,
                 equivalent_unit = ref?.equivalent?.basis?.unit, nutrients = label.values().mapValues { it.value * factor },
                 barcode = capture.barcode?.value, source = MyFoodSource.LABEL_PHOTO)
-            return PackagedSave(food, capture.missingToSave(), barcodeFromPhoto = capture.barcode != null)
+            return PackagedSave(food, capture.missingToSave(), barcodeFromPhoto = capture.barcode != null, labelReader = labelReader)
         }
     }
 }
