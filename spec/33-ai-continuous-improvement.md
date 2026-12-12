@@ -90,6 +90,17 @@ exercise the actual editor validator, typed result and meal-plan error mapping.
 No change to correction budgets, nutrition authority, persistence or telemetry;
 uncertain-write reconciliation and other Phase 2 work remain planned; CI pending.
 
+RSI-05 nutrition retry slice: explicit per-entry and per-day retries reconcile
+owned Health Connect records when existing read permission and date policy allow.
+A matching client ID/version and complete approved record resolves the existing
+local receipt without another write; an equal/newer conflicting receipt remains
+failed, never silently adopted. Missing/older or unreadable receipts use HC-06's
+same-ID/version upsert; interrupted locally confirmed entries are eligible for
+per-entry retry. No additional successful-path read, new permission, new row or
+version bump. Regression tests cover lost responses, interruption, conflicting
+receipts and mixed batch outcomes; CI/device acceptance pending. Drink, My Foods and cross-domain recovery
+remain partial/planned.
+
 ## Phase 3: persistent learning and service
 
 - RSI-07 Personal learning stays local in existing About me, My Foods and

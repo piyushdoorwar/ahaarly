@@ -160,6 +160,20 @@ object NutritionRecordMapper {
             sameAmount(expected.fatG, stored.totalFat?.inGrams) &&
             sameAmount(expected.fiberG, stored.dietaryFiber?.inGrams)
 
+    /** RSI-05: a retry receipt must match the complete approved payload, not only macros. */
+    internal fun receiptMatches(expected: FoodItem, stored: NutritionRecord): Boolean {
+        val record = toRecord(expected)
+        val actualValues = readNutrients(stored)
+        val expectedValues = readNutrients(record)
+        return stored.metadata.clientRecordId == expected.id &&
+            stored.metadata.clientRecordVersion == expected.hcVersion &&
+            stored.name == record.name && stored.mealType == record.mealType &&
+            stored.startTime == record.startTime && stored.endTime == record.endTime &&
+            stored.startZoneOffset == record.startZoneOffset && stored.endZoneOffset == record.endZoneOffset &&
+            actualValues.keys == expectedValues.keys &&
+            expectedValues.all { (key, amount) -> sameAmount(amount, actualValues[key]) }
+    }
+
     private fun sameAmount(expected: Double?, actual: Double?): Boolean =
         if (expected == null) actual == null else actual != null && abs(expected - actual) <= 0.000001
 

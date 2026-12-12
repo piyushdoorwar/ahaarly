@@ -17,6 +17,8 @@ import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.health.HealthSyncGateway
+import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
+import kotlinx.coroutines.CancellationException
 import java.time.Instant
 import java.time.Duration
 import java.time.LocalDate
@@ -127,6 +129,70 @@ class RepositoryReliabilityTest {
         assertNull(dao.entry(food.id)?.sync_error)
         assertEquals(setOf(food.id), health.food.keys)
         assertEquals(1L, health.food.getValue(food.id).hcVersion)
+    }
+
+    @Test fun `RSI-05 lost nutrition response is reconciled before a second write`() = runBlocking {
+        val food = proposal()
+        health.failAfterWrite = true
+        assertTrue(sync.approve(listOf(food), emptyList(), zone, { false }))
+        assertEquals("sync_failed", dao.entry(food.id)?.status)
+        health.failAfterWrite = false
+        health.enableNutritionRead()
+        sync.retryEntry(food.id, zone) { true }
+        assertEquals("synced", dao.entry(food.id)?.status)
+        assertEquals(1, health.writes)
+        assertEquals(setOf(food.id), health.food.keys)
+        assertEquals(1L, dao.entry(food.id)?.hc_version)
+    }
+
+    @Test fun `RSI-05 interrupted confirmation can retry the same local receipt without read permission`() = runBlocking {
+        val food = proposal()
+        health.cancelAfterWrite = true
+        try {
+            sync.approve(listOf(food), emptyList(), zone, { false })
+            fail("Expected interruption")
+        } catch (_: CancellationException) { }
+        assertEquals("confirmed", dao.entry(food.id)?.status)
+        health.cancelAfterWrite = false
+        sync.retryEntry(food.id, zone) { false }
+        assertEquals("synced", dao.entry(food.id)?.status)
+        assertEquals(2, health.writes)
+        assertEquals(setOf(food.id), health.food.keys)
+        assertEquals(1L, health.food.getValue(food.id).hcVersion)
+    }
+
+    @Test fun `RSI-05 batch retry preserves a reconciled receipt when another write fails`() = runBlocking {
+        val first = proposal()
+        health.failAfterWrite = true
+        assertTrue(sync.approve(listOf(first), emptyList(), zone, { false }))
+        health.failAfterWrite = false
+        val second = proposal(row(id = "00000000-0000-4000-8000-000000000009", message = "second"))
+        health.failWrite = true
+        assertTrue(sync.approve(listOf(second), emptyList(), zone, { false }))
+        health.enableNutritionRead()
+        sync.retry(date, zone) { true }
+        assertEquals("synced", dao.entry(first.id)?.status)
+        assertEquals("sync_failed", dao.entry(second.id)?.status)
+        assertEquals(setOf(first.id), health.food.keys)
+        assertEquals(3, health.writes)
+    }
+
+    @Test fun `RSI-05 retry cannot adopt conflicting equal or newer remote receipt`() = runBlocking {
+        val food = proposal()
+        health.failAfterWrite = true
+        assertTrue(sync.approve(listOf(food), emptyList(), zone, { false }))
+        health.failAfterWrite = false
+        val stored = health.food.getValue(food.id)
+        health.enableNutritionRead()
+        health.food[food.id] = stored.copy(name = "Different food")
+        sync.retry(date, zone) { true }
+        assertEquals("sync_failed", dao.entry(food.id)?.status)
+        assertTrue(requireNotNull(dao.entry(food.id)?.sync_error).contains("Conflicting"))
+        health.food[food.id] = stored.copy(hcVersion = stored.hcVersion + 1)
+        sync.retryEntry(food.id, zone) { true }
+        assertEquals("sync_failed", dao.entry(food.id)?.status)
+        assertEquals(1, health.writes)
+        assertEquals(2L, health.food.getValue(food.id).hcVersion)
     }
 
     @Test fun `RL-28 HC-09 HC-10 edit increments version and failed deletion retries before removing Room row`() = runBlocking {
@@ -274,9 +340,15 @@ class RepositoryReliabilityTest {
         override val writePermission = "nutrition-write"
         override val readPermission = "nutrition-read"
         override val hydrationWritePermission = "hydration-write"
-        override val ownPackageName = "com.example.fixture"
+        override var ownPackageName = "com.example.fixture"
+        var nutritionRead = false
+        fun enableNutritionRead() {
+            nutritionRead = true
+            ownPackageName = NutritionRecordMapper.toRecord(food.values.first()).metadata.dataOrigin.packageName
+        }
         override fun availability() = HealthConnectGateway.Availability.AVAILABLE
-        override suspend fun grantedPermissions() = setOf(writePermission, hydrationWritePermission)
+        override suspend fun grantedPermissions() = if (nutritionRead) setOf(writePermission, hydrationWritePermission, readPermission)
+            else setOf(writePermission, hydrationWritePermission)
         override suspend fun hasWritePermission() = true
         val food = linkedMapOf<String, FoodItem>()
         val hydration = linkedMapOf<String, DrinkEntry>()
@@ -284,6 +356,8 @@ class RepositoryReliabilityTest {
         var writes = 0
         var drinkWrites = 0
         var failWrite = false
+        var failAfterWrite = false
+        var cancelAfterWrite = false
         var failDelete = false
         var failDrink = false
         var failDrinkDelete = false
@@ -292,6 +366,8 @@ class RepositoryReliabilityTest {
             writes++
             if (failWrite) error("Invented write failure")
             for (item in items) if (item.hcVersion >= (food[item.id]?.hcVersion ?: 0L)) food[item.id] = item
+            if (cancelAfterWrite) throw CancellationException("Invented interruption after write")
+            if (failAfterWrite) error("Invented lost response after write")
             return items.map { "record-${it.id}" }
         }
         override suspend fun delete(clientId: String) {
@@ -300,7 +376,8 @@ class RepositoryReliabilityTest {
             if (failDelete) error("Invented delete failure")
             food.remove(clientId)
         }
-        override suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> = emptyList()
+        override suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> =
+            food.values.filter { it.eatenAt >= start && it.eatenAt < end }.map(NutritionRecordMapper::toRecord)
         override suspend fun writeDrink(drink: DrinkEntry) {
             drinkWrites++
             if (failDrink) error("Invented hydration failure")

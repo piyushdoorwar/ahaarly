@@ -143,22 +143,25 @@ class EntrySyncRepository internal constructor(
     suspend fun retry(day: LocalDate, zone: ZoneId, canRead: (LocalDate) -> Boolean) = mutex.withLock {
         val rows = dao.entries(day.toString())
         val pending = rows.filter { NutritionRetrySelection.operation(it.status) == NutritionRetryOperation.WRITE }
-        if (pending.isNotEmpty()) sync(pending, zone, canRead)
+        if (pending.isNotEmpty()) sync(pending, zone, canRead, reconcileFirst = true)
         rows.filter { NutritionRetrySelection.operation(it.status) == NutritionRetryOperation.DELETE }
             .forEach { deleteReviewed(it, null) }
     }
 
     suspend fun retryEntry(id: String, zone: ZoneId, canRead: (LocalDate) -> Boolean) = mutex.withLock {
-        val entry = dao.entry(id)?.takeIf { it.status == "sync_failed" } ?: return@withLock
+        val entry = dao.entry(id)?.takeIf {
+            NutritionRetrySelection.operation(it.status) == NutritionRetryOperation.WRITE
+        } ?: return@withLock
         val confirmed = entry.copy(status = "confirmed", sync_error = null)
-        dao.updateEntries(listOf(confirmed))
-        sync(listOf(confirmed), zone, canRead)
+        if (confirmed != entry) dao.updateEntries(listOf(confirmed))
+        sync(listOf(confirmed), zone, canRead, reconcileFirst = true)
     }
 
     private suspend fun sync(
         entries: List<FoodEntry>,
         zone: ZoneId,
         canRead: (LocalDate) -> Boolean,
+        reconcileFirst: Boolean = false,
     ) {
         val items = entries.map(FoodEntry::foodItem)
         val now = System.currentTimeMillis()
@@ -166,17 +169,17 @@ class EntrySyncRepository internal constructor(
             applyIfCurrent(entries, entries.map { it.failed("Health Connect is unavailable") })
             return
         }
+        var reconciled = emptyMap<String, FoodEntry>()
         val updated = try {
             val grants = gateway.grantedPermissions()
             if (gateway.writePermission !in grants) {
                 entries.map { it.failed("Health Connect permission not granted") }
             } else {
-                val ids = gateway.write(items)
                 val today = DayBoundary.dayOf(Instant.ofEpochMilli(now), zone)
                 val limit = com.piyushdoorwar.ahaarly.core.lookup.Lookups.legacyHistoryLimit(grants, today)
                 val days = if (gateway.readPermission in grants) entries.map { LocalDate.parse(it.date) }
                     .distinct().filter { (limit == null || it >= limit) && canRead(it) } else emptyList()
-                val records = days.flatMap { day ->
+                suspend fun ownRecords(readDays: List<LocalDate>) = readDays.flatMap { day ->
                     if (!canRead(day)) return@flatMap emptyList()
                     gateway.readRange(
                         DayBoundary.startOf(day, zone).toInstant(),
@@ -184,7 +187,30 @@ class EntrySyncRepository internal constructor(
                     )
                 }.filter { it.metadata.dataOrigin.packageName == gateway.ownPackageName }
                     .associateBy { it.metadata.clientRecordId }
+
+                // RSI-05: a prior write may have committed even if its response was lost.
+                // Only a matching owned ID, version and payload can prove completion.
+                val existing = if (reconcileFirst && days.isNotEmpty()) {
+                    try { ownRecords(days) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { emptyMap() } // HC-06 permits replay with the same ID/version.
+                } else emptyMap()
+                reconciled = entries.mapNotNull { entry ->
+                    val found = existing[entry.id] ?: return@mapNotNull null
+                    if (found.metadata.clientRecordVersion < entry.hc_version) return@mapNotNull null
+                    val result = if (NutritionRecordMapper.receiptMatches(entry.foodItem(), found)) {
+                        entry.copy(status = "synced", hc_record_id = found.metadata.id.takeIf { it.isNotBlank() } ?: entry.hc_record_id,
+                            synced_at = now, sync_error = null, updated_at = now)
+                    } else entry.failed("Conflicting Health Connect record; review before retrying")
+                    entry.id to result
+                }.toMap()
+                val pending = entries.filter { it.id !in reconciled }
+                val ids = if (pending.isEmpty()) emptyList() else gateway.write(pending.map(FoodEntry::foodItem))
+                val pendingIds = pending.mapIndexed { index, entry -> entry.id to ids.getOrNull(index) }.toMap()
+                val pendingDays = days.filter { day -> pending.any { it.date == day.toString() } }
+                val records = if (pendingDays.isEmpty()) emptyMap() else ownRecords(pendingDays)
                 entries.mapIndexed { index, entry ->
+                    reconciled[entry.id]?.let { return@mapIndexed it }
                     val found = records[entry.id]
                     if (LocalDate.parse(entry.date) in days && canRead(LocalDate.parse(entry.date)) &&
                         (found == null || !NutritionRecordMapper.coreMatches(items[index], found))) {
@@ -192,7 +218,7 @@ class EntrySyncRepository internal constructor(
                     } else {
                         entry.copy(
                             status = "synced",
-                            hc_record_id = found?.metadata?.id ?: ids.getOrNull(index),
+                            hc_record_id = found?.metadata?.id ?: pendingIds[entry.id],
                             synced_at = now,
                             sync_error = null,
                             updated_at = now,
@@ -203,9 +229,9 @@ class EntrySyncRepository internal constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (_: SecurityException) {
-            entries.map { it.failed("Health Connect permission not granted") }
+            entries.map { reconciled[it.id] ?: it.failed("Health Connect permission not granted") }
         } catch (_: Exception) {
-            entries.map { it.failed("Couldn't sync with Health Connect") }
+            entries.map { reconciled[it.id] ?: it.failed("Couldn't sync with Health Connect") }
         }
         applyIfCurrent(entries, updated)
     }
