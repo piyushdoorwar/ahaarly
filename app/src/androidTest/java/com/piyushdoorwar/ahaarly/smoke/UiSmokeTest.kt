@@ -1,0 +1,180 @@
+package com.piyushdoorwar.ahaarly.smoke
+
+import android.net.Uri
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.health.connect.client.records.NutritionRecord
+import androidx.room.Room
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.piyushdoorwar.ahaarly.claude.ClaudeService
+import com.piyushdoorwar.ahaarly.core.model.FoodItem
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.data.backup.BackupRepository
+import com.piyushdoorwar.ahaarly.data.db.*
+import com.piyushdoorwar.ahaarly.data.images.CameraTarget
+import com.piyushdoorwar.ahaarly.data.images.PhotoStore
+import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
+import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import com.piyushdoorwar.ahaarly.health.HealthSyncGateway
+import com.piyushdoorwar.ahaarly.ui.auth.SignInScreen
+import com.piyushdoorwar.ahaarly.ui.day.*
+import com.piyushdoorwar.ahaarly.ui.foods.MyFoodEditor
+import com.piyushdoorwar.ahaarly.ui.settings.BackupFileOptions
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlyTheme
+import java.io.File
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+
+/** PL-26 component smoke tests: invented data, real Room and no external account or AI. */
+@RunWith(AndroidJUnit4::class)
+class UiSmokeTest {
+    @get:Rule val compose = createComposeRule()
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private lateinit var db: AhaarlyDatabase
+    private val preferences = MutableStateFlow(Settings(emptyList(), null, 7))
+    private val fake = NoExternalHealth()
+
+    @Before fun open() {
+        db = Room.inMemoryDatabaseBuilder(context, AhaarlyDatabase::class.java).build()
+    }
+    @After fun close() { db.close() }
+
+    @Test fun signInAndQuickWaterReview() {
+        val now = ZonedDateTime.now(ZoneOffset.UTC).minusMinutes(1)
+        val day = com.piyushdoorwar.ahaarly.core.time.DayBoundary.dayOf(now.toInstant(), now.zone)
+        val repository = DayChatRepository(db, PhotoStore(context), ClaudeService(
+            loadTool = { error("Unexpected Claude tool") }, connect = { error("Unexpected Claude connection") }),
+            HealthConnectGateway(context))
+        val drinks = DrinkRepository(db, fake, preferences)
+        val sync = EntrySyncRepository(db.dayDao(), fake, preferences, drinks)
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                var signedIn by remember { mutableStateOf(false) }
+                var draft by remember { mutableStateOf(ChatDraft()) }
+                var proposed by remember { mutableStateOf(emptyList<DrinkEntry>()) }
+                var reviewing by remember { mutableStateOf(false) }
+                var saved by remember { mutableStateOf(false) }
+                val scope = rememberCoroutineScope()
+                if (!signedIn) {
+                    SignInScreen(false, null, onContinueWithGoogle = { signedIn = true }, onOpenPrivacy = {})
+                } else Column {
+                    val actions = object : DraftActions {
+                        override fun type(text: String) { draft = draft.copy(text = text) }
+                        override fun appendDictation(draftId: String, transcript: String) = error("Not used")
+                        override fun removePhoto(file: File) = error("Not used")
+                        override fun prepareCamera(): CameraTarget? = error("Not used")
+                        override fun deleteCameraTarget(uri: Uri) = error("Not used")
+                        override fun showError(message: String) = error(message)
+                        override fun attach(draftId: String, uris: List<Uri>, camera: Boolean) = error("Not used")
+                        override fun stopReply() = error("Not used")
+                        override fun send() {
+                            scope.launch {
+                                val read = repository.quickRead(draft.text, preferences.value, day, now)
+                                check(read.complete)
+                                repository.saveLocalTurn("smoke-chat", day, draft.text, read, preferences.value, now)
+                                proposed = db.drinkDao().all()
+                                draft = ChatDraft()
+                            }
+                        }
+                    }
+                    ChatComposer(draft, true, actions, "smoke-chat")
+                    if (proposed.isNotEmpty() && !saved) {
+                        ProposalCard(emptyList(), true, {}, { reviewing = true }, {}, drinks = proposed, readWithoutAi = true)
+                    }
+                    if (saved) Text("Saved")
+                    if (reviewing) ReviewSheet(emptyList(), { reviewing = false }, {}, {
+                        scope.launch {
+                            check(sync.approve(emptyList(), proposed, now.zone, { false }))
+                            reviewing = false
+                            saved = true
+                        }
+                    }, true, drinks = proposed, readWithoutAi = true)
+                }
+            }
+        }
+        compose.onNodeWithText("Continue with Google").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("250 ml water")
+        compose.onNodeWithContentDescription("Send").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Review and save").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(runBlocking { db.drinkDao().loggedIds().isEmpty() })
+        compose.onNodeWithText("Review and save").performClick()
+        compose.onNodeWithText("Review drinks").assertIsDisplayed()
+        compose.onNodeWithText("Save", substring = false).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Saved", substring = false).fetchSemanticsNodes().isNotEmpty() }
+        val saved = runBlocking { db.drinkDao().all().single() }
+        assertEquals(DRINK_LOCAL, saved.status)
+        assertEquals(250.0, saved.volumeMl, 0.0)
+    }
+
+    @Test fun addMyFood() {
+        val repo = MyFoodRepository(db)
+        val initial = MyFood(portion = 100.0, unit = "g", nutrients = NutrientCatalog.required.associate { it.key to 0.0 })
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                var saved by remember { mutableStateOf(false) }
+                val scope = rememberCoroutineScope()
+                if (!saved) MyFoodEditor(initial, {}, { food ->
+                    scope.launch { repo.save(food); saved = true }
+                }) else Text("Food saved")
+            }
+        }
+        compose.onNodeWithText("Food name").performTextInput("Invented snack")
+        compose.onNodeWithText("Save", substring = false).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Food saved").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("Invented snack", runBlocking { repo.snapshot().single().food.name })
+    }
+
+    @Test fun exportBackup() {
+        val repo = MyFoodRepository(db)
+        runBlocking { repo.save(MyFood(name = "Invented backup food", portion = 100.0, unit = "g",
+            nutrients = NutrientCatalog.required.associate { it.key to 0.0 })) }
+        val backup = BackupRepository(context, db, SettingsStore(context), PhotoStore(context))
+        val file = File.createTempFile("smoke-backup-", ".json", context.cacheDir)
+        try {
+            compose.setContent {
+                AhaarlyTheme(darkTheme = false) {
+                    var exported by remember { mutableStateOf(false) }
+                    val scope = rememberCoroutineScope()
+                    if (!exported) BackupFileOptions(true, {}, onExport = {
+                        scope.launch { backup.export(file); exported = true }
+                    }, onImport = {})
+                    else Text("Exported")
+                }
+            }
+            compose.onNodeWithText("Export backup").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Exported").fetchSemanticsNodes().isNotEmpty() }
+            assertTrue(file.length() > 0)
+            assertTrue(file.readText().contains("Invented backup food"))
+            val preview = runBlocking { backup.inspect(file) }
+            runBlocking { backup.discard(preview) }
+        } finally { file.delete() }
+    }
+
+    private class NoExternalHealth : HealthSyncGateway {
+        override val writePermission = "nutrition-write"
+        override val readPermission = "nutrition-read"
+        override val hydrationWritePermission = "hydration-write"
+        override val ownPackageName = "com.example.smoke"
+        override fun availability() = HealthConnectGateway.Availability.UNAVAILABLE
+        override suspend fun grantedPermissions() = emptySet<String>()
+        override suspend fun hasWritePermission() = false
+        override suspend fun write(items: List<FoodItem>): List<String> = error("Unexpected Health Connect write")
+        override suspend fun delete(clientId: String): Unit = error("Unexpected Health Connect delete")
+        override suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> = error("Unexpected Health Connect read")
+        override suspend fun writeDrink(drink: DrinkEntry): Unit = error("Unexpected hydration write")
+        override suspend fun deleteDrink(id: String): Unit = error("Unexpected hydration delete")
+    }
+}

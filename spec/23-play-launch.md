@@ -2,7 +2,7 @@
 
 Status: Approved 2026-12-12. Every Play question is answered (PL-Q18..PL-Q20 settled the
 last Data safety points, see [open-questions.md](open-questions.md)). Built: the `play`
-flavor (PL-09). Not built: the internal-track upload (PL-10), the CI smoke tests (PL-26)
+flavor (PL-09). Not built: the internal-track upload (PL-10), the full navigation smoke tests (PL-26)
 and the terms page (PL-28). The rest is Play Console and operator work, done when each
 milestone (M8 to M11, [00 Product](00-product.md)) reaches it.
 
@@ -219,6 +219,11 @@ Re-read each Play Console form when filling it in; the questions change.
   food in My Foods; a backup export. Keep the set small and stable; it guards the main
   paths, not every screen. Check the current emulator and test library releases when
   adding them; pin in `gradle/libs.versions.toml`. *(test)*
+  Implementation: CI provisions a headless API 34 emulator for Play debug. The initial
+  component-level smoke suite uses production Compose screens, real in-memory Room
+  repositories, and isolated callbacks (no Google, Claude, Drive or Health Connect network).
+  Full MainActivity navigation and real credential-provider integration remain outside this
+  initial harness; PL-26 acceptance stays pending until CI and navigation coverage are verified.
 - PL-27 Before each promotion, run the release checks in each spec on the developer's
   phone, and before production review the open beta's crash-free rate and ANRs (spec 21,
   OB-L7).

@@ -229,20 +229,15 @@ fun BackupScreen(
             vm.openDriveAction(account, DriveDestructiveAction.DELETE_BACKUPS)
         }
     }
-    if (fileOptions) ActionSheet(onDismiss = { fileOptions = false }) {
-        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Chats, saved foods, entries, and profile in one JSON file. Your API key stays on this device.",
-                color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-            PrimaryButton(onClick = { fileOptions = false; export.launch("ahaarly-backup-${LocalDate.now()}.json") },
-                modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
-            OutlinedButton(onClick = {
-                fileOptions = false
-                import.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
-            }, modifier = Modifier.fillMaxWidth(), enabled = canRestore) { Text("Import backup") }
-            if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted,
-                style = MaterialTheme.typography.bodySmall)
-        }
-    }
+    if (fileOptions) BackupFileOptions(
+        canRestore = canRestore,
+        onDismiss = { fileOptions = false },
+        onExport = { fileOptions = false; export.launch("ahaarly-backup-${LocalDate.now()}.json") },
+        onImport = {
+            fileOptions = false
+            import.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+        },
+    )
     if (driveAction != null) AlertDialog(
         onDismissRequest = vm::dismissDriveAction,
         title = { Text(driveAction.action.title) },
@@ -376,6 +371,24 @@ private fun BackupProgressControl(progress: BackupTransferProgress) {
             ActivityProgress(Modifier.size(18.dp), colors.onPrimary)
             Text(if (percent == null) label else "$label $percent%", color = colors.onPrimary,
                 style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+
+/** PL-26: the same file action UI is exercised with a local export destination in smoke tests. */
+@Composable
+internal fun BackupFileOptions(canRestore: Boolean, onDismiss: () -> Unit,
+    onExport: () -> Unit, onImport: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    ActionSheet(onDismiss = onDismiss) {
+        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Chats, saved foods, entries, and profile in one JSON file. Your API key stays on this device.",
+                color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+            PrimaryButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
+            OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth(), enabled = canRestore) { Text("Import backup") }
+            if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted,
+                style = MaterialTheme.typography.bodySmall)
         }
     }
 }

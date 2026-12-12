@@ -29,6 +29,7 @@ android {
 
     defaultConfig {
         applicationId = "com.piyushdoorwar.ahaarly"
+        testInstrumentationRunner = "com.piyushdoorwar.ahaarly.smoke.SmokeRunner"
         minSdk = 34
         targetSdk = 37
         versionCode = ahaarlyVersionCode
@@ -145,4 +146,11 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+
+    // PL-26: production Compose components in an isolated instrumentation application.
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
