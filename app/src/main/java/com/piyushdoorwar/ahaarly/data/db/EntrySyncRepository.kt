@@ -103,7 +103,7 @@ class EntrySyncRepository internal constructor(
     }
 
     suspend fun syncAfterDrink(row: FoodEntry, zone: ZoneId) = mutex.withLock {
-        if (dao.entry(row.id) == row && row.status == "confirmed") sync(listOf(row), zone) { false }
+        if (dao.entry(row.id) == row && row.status == "confirmed") sync(listOf(row), zone, canRead = { false })
     }
 
     suspend fun delete(reviewed: FoodEntry, linked: DrinkEntry?, onLocalRemoved: () -> Unit = {}): String? =
