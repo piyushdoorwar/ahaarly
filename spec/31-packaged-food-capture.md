@@ -183,3 +183,5 @@ RSI-17..20 ([spec 33](33-ai-continuous-improvement.md)): evaluate guarded reuse 
 ## Interaction polish integration (planned)
 
 LK-20..25 (spec 30): show capture/session progress in the existing element, ask only for missing facts and preserve typed/verified values through retry, use reachable scan/photo/manual controls and a single next step, keep nutrition uncertainty and source visible, stage review focus and confirm only successful persistence. Do not treat OCR/catalog match as saved or shared. Preview cancellation, no match, incomplete label, error, retry and confirmed save.
+
+Button microinteractions (LK-26..32): keep existing capture choices, show blocked/invalid field reasons and scoped recovery, retain verified fields, distinguish lookup/OCR/draft from save. Optional photo-overlay translucency or image-to-preview transition is prototype-only with opaque fallback/contrast and no sensitive-content blur; retain existing capture/review routes.

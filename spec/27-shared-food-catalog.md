@@ -336,3 +336,7 @@ Kept in place until the code catches up, each marked with a pointer here:
 - PL-Q11 (Open Food Facts request budget) and PL-Q17 (answered by SC-07, SC-08).
 - RL-16, `site/privacy/index.html` and `PrivacyActivity`: remove the Open Food Facts
   lookup disclosure and describe product sharing (SC-08).
+
+## Button microinteraction integration (planned)
+
+WS-10 (spec 29) and LK-26..32 (spec 30): operator action feedback reflects committed draft or approved revision separately; maintain existing confirmation, reason, stale revision, authorization and audit contracts. Explain unavailable approve/delete/add actions and preserve field errors/input; support explicit permitted identifier copying with truthful local feedback. No gesture-only destructive action, no optimistic approval, no new persistent clipboard logging.

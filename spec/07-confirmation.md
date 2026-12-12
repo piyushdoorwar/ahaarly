@@ -52,3 +52,5 @@ Status: Approved (existing behavior built; LK-20..25 integration planned); CF-04
 ## Interaction polish integration (planned)
 
 LK-20..25 (spec 30): the reviewed proposal stays the same identifiable element through edit, pending, local save and sync; use stable geometry, a single meaningful confirmed-save pulse, honest sync status, and focused review/return focus. Do not pulse for an estimate or pending remote write. Preserve draft on failure, prevent duplicate commits, retain explicit review and cancellation. Preview save, failure, uncertain remote state and retry at large text/reduced motion.
+
+Button microinteractions (LK-26..28): keep review/save geometry and honest pending/commit/error states, explain missing/invalid required values near disabled Save, focus first correctable invalid field on attempted submission, preserve drafts. No hold/slide for regular meal logging or editing; existing explicit review remains mandatory. Use the existing save tick/haptic once, not a new effect.

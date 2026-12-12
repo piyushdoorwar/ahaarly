@@ -264,3 +264,5 @@ official release pages for the current stable version and pin it in
 ## UI polish acceptance (planned)
 
 For LK-20..25 and WS-08/09, require a preview-first interaction review and real device/browser acceptance evidence before marking implementation Built: light/dark where supported, narrow/wide, large text, keyboard/TalkBack, reduced motion, delayed/offline/failed requests, duplicate activation and input-to-visible-feedback measurements. Do not expand the existing public release approval or require a framework migration. CI tests should cover state/semantics and regression contracts; visual and measured acceptance may require manual checks.
+
+Extend the LK-25 UI acceptance gate to LK-26..32 / WS-10: preview and real device/browser checks cover stable button states, clipboard feedback, visible disabled reasons, error correction, persisted toggle failure, contextual menu focus/dismissal and no-JS admin/public fallback. Optional gesture or visual prototypes require separate acceptance before implementation, including equivalent non-gesture interaction, cancellation, contrast and performance. No build status change merely from documenting these requirements.

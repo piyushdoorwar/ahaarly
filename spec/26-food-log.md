@@ -151,3 +151,5 @@ large-text touch targets. These visual checks remain pending.
 ## Interaction polish integration (planned)
 
 LK-20..25 (spec 30): maintain stable row identity, date and scroll anchor during edit, sync, retry and deletion; separate full-row detail targets from trailing actions, keep rare/destructive actions in their existing contextual menu and confirmations, and avoid false synced/saved feedback. Preview pending, partial/failed sync, retry, confirmed deletion and accessibility/focus behavior.
+
+Button microinteractions (LK-26..30): retain existing Add food ActionSheet (manual/saved-food options per domain); do not duplicate it with a speed dial. Keep contextual actions reachable, explain blocked actions and sync recovery, preserve rows/scroll, use confirmed save feedback only once and existing edit/delete review.

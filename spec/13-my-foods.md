@@ -222,3 +222,5 @@ RSI-06..08 ([spec 33](33-ai-continuous-improvement.md)): confirmed food/portion 
 ## Interaction polish integration (planned)
 
 LK-20..25 (spec 30): preserve list identity/scroll and selection during search, recheck, edit and save; give scan/add/search reachable, labelled targets; expose contextual secondary actions without concealing manual entry. Keep unknown nutrition and provenance visible. Confirm only successful persistence, distinguish shared/catalog review from local save, preserve draft values and support retry. Preview scan, lookup/no match, edit, confirmed save and failure.
+
+Button microinteractions (LK-26..30): explain disabled Save (e.g. missing positive portion/required nutrients) beside the action; optional nutrients remain unknown, not zero. Reuse existing Barcode and add action sheets, show pending/local save/catalog status truthfully, retain form on error. Optional shared-element detail transition must preserve search/scroll/back; do not introduce extra floating plus or gesture-only delete.

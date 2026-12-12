@@ -280,3 +280,5 @@ RSI-17..20 ([spec 33](33-ai-continuous-improvement.md)): evaluate reuse of uncha
 ## Interaction polish integration (planned)
 
 LK-20..25 (spec 30): Today's plan and plan cards retain stable identity while generating/editing, show timely pending/terminal state, expose the next meaningful action and progressively disclose swaps/advanced choices. Keep allergies, diet, provenance, explicit review and discard accessible. No saved/logged pulse until the corresponding commit, no duplicate log on retry. Preview generation, edits, discard, failure and retry.
+
+Button microinteractions (LK-26..30): show generation/review/logging pending and honest completion in place, explain blocked plan/log actions (including invalid preference context), and keep swaps/correction discoverable. No gesture confirmation for regular planned-meal logging.

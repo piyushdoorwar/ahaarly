@@ -204,3 +204,7 @@ Status: Built (GA-L1..GA-L8), in the app, the backend and the `/delete-account` 
 RSI-02, RSI-07..10, RSI-13 ([spec 33](33-ai-continuous-improvement.md)): no Google/account identifiers in shared learning, cross-account memory or new user-linked learning tables. Existing report/account deletion duties apply to user-linked material. Worker has least-privilege service identity; approval uses authenticated operator allowlist and audit, never user sessions/credentials.
 
 RSI-18/23..25 ([spec 33](33-ai-continuous-improvement.md)): guarded decisions cannot cross account/turn boundaries. Shared memory experiments contain only synthetic/verified non-personal material, use isolated service credentials, and must validate deletion/invalidation of derived indexes. No personal memory externalization or new consent scope.
+
+## Button microinteraction integration (planned)
+
+LK-26..28 and WS-10: sign-in/waitlist/account-deletion submission gives truthful pending/terminal status and a visible safe reason for an unavailable action. Preserve accessible existing confirmation, authorization and identity checks; no hold/slide-only action, no invented success or disclosure of privileged eligibility details.

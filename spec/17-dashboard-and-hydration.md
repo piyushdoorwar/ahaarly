@@ -273,3 +273,5 @@ On Today only, show a read-only panel for the active meal plan, its meal titles,
 ## Interaction polish integration (planned)
 
 LK-20..25 (spec 30): keep Activity refresh and drinks controls in stable, labelled 48dp slots, retain existing LK-19a and DH-20 behavior, keep existing values while checking, and disclose details in place where helpful. Distinguish drink saved locally from Health Connect sync. Keep frequent logging and date navigation quiet; one primary next action per section. Preview no-data, unchanged, failure/retry, fast refresh and large text/reduced motion.
+
+Button microinteractions (LK-26..32): reuse refresh and add-drink controls, honest updated/unchanged/error states, scoped unavailable reasons and native motion; no new achievement rewards or frequent haptics. Any metric/detail transition is optional and must preserve return scroll and semantics.
