@@ -32,7 +32,7 @@ its row in the index below; a release review checks that every status matches th
 | 01 | [01-architecture.md](01-architecture.md) | Stack, versions, packages, file layout | Approved; spec 33 integration planned |
 | 02 | [02-data-model.md](02-data-model.md) | Room schema and invariants | Approved (ND-01..04 implemented; regression CI pending); spec 33 integration planned |
 | 03 | [03-health-connect.md](03-health-connect.md) | Permissions, write, update, delete | Built (HC-20/HC-20a implemented; CI/device acceptance pending) |
-| 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Approved (ST-05b removal feedback implemented; CI/device acceptance pending; existing requirements built) |
+| 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Approved (ST-21 preference feedback pending; ST-05b implemented; CI/device acceptance pending) |
 | 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Approved (Built except the DC-04 look, TS-01) |
 | 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (Built except MR-03 label routing and spec 28); spec 33 integration planned |
 | 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync, edit mode | Built; CF-04a implemented (CI passed; device acceptance pending) |

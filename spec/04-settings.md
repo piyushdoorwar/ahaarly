@@ -1,6 +1,6 @@
 # 04 Settings
 
-Status: Approved (ST-05b removal feedback implemented; CI/device acceptance pending; existing requirements built)
+Status: Approved (ST-21 preference feedback pending; ST-05b implemented; CI/device acceptance pending)
 
 ## M2 acceptance checks
 
@@ -138,6 +138,19 @@ without it; only the features that call Claude ask for a key.
   counts and crash diagnostics are sent to Ahaarly. Turning it off immediately stops
   collection, deletes queued telemetry on the device, and resets the anonymous install ID
   (`OB-05`).
+- ST-21 **Reliable preference persistence (LK-19).** On the Settings landing page,
+  retention, glass size, packaged-food saving, meal suggestions, catalog sharing and
+  diagnostics use the persisted value as the source of truth. Show per-setting saving
+  feedback immediately and disable conflicting preference changes until the write and
+  required cleanup finish. On failure announce a safe inline error and offer retry of
+  the selected value (including a custom glass size). Never optimistically display an
+  uncommitted switch value. Distinguish a failed write from a successful opt-out whose
+  cleanup still needs retry; keep the latter switch off and block re-enabling that
+  preference until cleanup finishes. Catalog opt-out waits for WorkManager cancellation
+  and pending receipt transitions. Diagnostics enablement begins only after persistence;
+  a failed write reconciles runtime collection to the persisted preference, failing closed
+  if it cannot be read. Existing privacy semantics and data ownership are unchanged.
+  *(test: busy guard, per-setting failure, retry, cleanup guard and success)*
 
 Settings links to Backup (spec 09), Usage (spec 10), Health Connect (spec 03), Privacy
 Policy, and Terms of Service (PL-Q5). About shows the version and links to the source code and licence.
