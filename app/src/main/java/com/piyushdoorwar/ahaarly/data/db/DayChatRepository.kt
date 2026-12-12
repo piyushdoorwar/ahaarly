@@ -484,7 +484,7 @@ class DayChatRepository(
             }
             if (contract is SkillValidation.Invalid) {
                 learning?.let { it.validationFailures++; it.corrections++ }
-                val decision = correction.reject(route)
+                val decision = correction.reject(route, calls, contract.errors)
                 if (decision.fail) return ReplyFailure.CORRECTION_LIMIT
                 if (decision.escalate) {
                     learning?.let { it.escalations++ }
@@ -575,7 +575,7 @@ class DayChatRepository(
             learning?.let { it.validationFailures++ }
             if (calls.isEmpty()) return ReplyFailure.CORRECTION_LIMIT
             learning?.let { it.corrections++ }
-                val decision = correction.reject(route)
+                val decision = correction.reject(route, calls, outcome.issues)
             if (decision.fail) return ReplyFailure.CORRECTION_LIMIT
             if (decision.escalate) {
                     learning?.let { it.escalations++ }

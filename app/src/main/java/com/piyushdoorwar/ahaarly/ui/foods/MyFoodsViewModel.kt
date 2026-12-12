@@ -903,7 +903,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         )
                 }
                 val parsed = runCatching {
-                    require(photoCall == null) { "request_label_photo: no unused withheld photo remains; ask the user for the missing detail" }
+                    if (photoCall != null) throw SkillRejected(listOf(
+                        com.piyushdoorwar.ahaarly.core.chat.SkillIssue("label_photo_unavailable", RequestPlan.LABEL_PHOTO_TOOL,
+                            "no unused withheld photo remains; ask the user for the missing detail")
+                    ))
                     ChatPayload.editorReply(calls, allowIncompleteCapture = before.captureMode || withhold)?.let { candidate ->
                         val kept = if (before.recheckCapture) CatalogCapturePolicy.preserveSaved(before.food, candidate) else candidate
                         val replacingEstimate = before.foodId == null && before.hasProposal &&
@@ -958,13 +961,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val problem = parsed.exceptionOrNull()
                 if (problem != null) {
                     if (problem !is IllegalArgumentException) throw problem
-                    val decision = correction.reject(route)
+                    val issues = (problem as? SkillRejected)?.issues.orEmpty()
+                    val decision = correction.reject(route, calls, issues)
                     if (decision.fail || calls.isEmpty()) {
                         failReply(turn.id, ReplyFailure.CORRECTION_LIMIT)
                         return@work
                     }
                     if (decision.escalate) route = ModelRouting.chat(container.settings.values.first().models, newPhotos = false, escalation = true)
-                    val issues = (problem as? SkillRejected)?.issues.orEmpty()
                     val content = SkillLimits.errorResult(
                         issues.takeIf { it.isNotEmpty() }?.map { it.readable() } ?: problem.message.orEmpty().split("; "),
                         stop = decision.stop, issues = issues)

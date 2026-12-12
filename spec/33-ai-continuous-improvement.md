@@ -1,6 +1,6 @@
 # 33 AI continuous learning and controlled self-improvement
 
-Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..26 planned (RSI-22..26 proof of concept only). Automated
+Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-07..26 planned (RSI-22..26 proof of concept only). Automated
 prompt search, autonomous workflow rewriting and model training are deferred
 (RSI-L1).
 
@@ -69,6 +69,19 @@ discard, pending sync) are included. Privacy copy is updated. A bounded process-
   Meal plans obey MP-10a/21a, preference and logging safeguards. Suspected backend
   or contract defects become deduplicated engineering investigation candidates
   (version/error/reproduction), not learned bypasses. *(test)*
+
+Initial Phase 2 slice (partial): Day Chat and My Foods use the shared existing
+correction budget with stable validator-code recovery categories. Repeated
+deterministically invalid name/input pairs ignore new tool IDs and request a
+final clarification instead of further escalation; changed inputs and
+evidence-dependent corrections retain existing validation. Typed denial and
+uncertainty stop instructions do not claim an unverified outcome. An unavailable
+withheld label photo has a typed error. Recovery instructions retain verified
+facts and ask only for missing evidence. No additional successful-path call,
+persistence, or telemetry of arguments is introduced. Actual uncertain-write
+receipt reconciliation across domains, remaining typed error producers,
+end-to-end packaged-food recovery and deduplicated defect candidates remain
+planned; unit and CI acceptance pending.
 
 ## Phase 3: persistent learning and service
 

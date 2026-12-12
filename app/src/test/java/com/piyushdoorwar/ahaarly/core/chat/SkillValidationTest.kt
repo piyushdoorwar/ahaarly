@@ -94,6 +94,55 @@ class SkillValidationTest {
         assertEquals(listOf("one", "two"), results.map { it.jsonObject.getValue("tool_use_id").jsonPrimitive.content })
     }
 
+    @Test fun `RSI-04 typed recovery uses stable codes and never infers a defect from free text`() {
+        assertEquals(RecoveryCategory.MISSING_INPUT, recoveryCategory("missing_volume"))
+        assertEquals(RecoveryCategory.AMBIGUITY, recoveryCategory("ambiguous_target"))
+        assertEquals(RecoveryCategory.UNAVAILABLE_CAPABILITY, recoveryCategory("label_photo_unavailable"))
+        assertEquals(RecoveryCategory.UNCERTAIN_MUTATION, recoveryCategory("uncertain_mutation"))
+        assertEquals(RecoveryCategory.TRANSIENT_FAILURE, recoveryCategory("network_failure"))
+        assertEquals(RecoveryCategory.UNSAFE_ACTION, recoveryCategory("definitive_denial"))
+        assertEquals(RecoveryCategory.SUSPECTED_DEFECT, recoveryCategory("contract_defect"))
+        assertEquals(RecoveryCategory.UNCLASSIFIED, recoveryCategory("arbitrary text"))
+        val issue = SkillIssue("invalid_label", "items[0].values", "keep verified nutrition")
+        val result = Json.parseToJsonElement(SkillLimits.errorResult(listOf(issue.readable()), false, listOf(issue))).jsonObject
+        assertEquals("invalid_input", result.getValue("recovery_categories").jsonArray.single().jsonPrimitive.content)
+        assertTrue(result.getValue("next").jsonPrimitive.content.contains("verified label values"))
+    }
+
+    @Test fun `RSI-05 unchanged invalid inputs stop even with new tool IDs and reordered fields`() {
+        val route = ModelRouting.chat(emptyList(), newPhotos = false)
+        val budget = SkillLimits.CorrectionBudget()
+        val issues = listOf(SkillIssue("exclusive_volume", "drinks[0]", "choose one"))
+        fun call(id: String, args: String) = listOf(Json.decodeFromString<JsonObject>(
+            """{"type":"tool_use","id":"$id","name":"propose_food_entries","input":$args}"""))
+        assertFalse(budget.reject(route, call("one", """{"a":1,"b":2}"""), issues).stop)
+        val repeated = budget.reject(route, call("two", """{"b":2,"a":1}"""), issues)
+        assertTrue(repeated.stop)
+        assertFalse(repeated.escalate)
+        assertTrue(budget.reject(route, call("three", """{"a":1,"b":2}"""), issues).fail)
+        val fresh = SkillLimits.CorrectionBudget()
+        assertFalse(fresh.reject(route, call("one", """{"a":1,"b":2}"""), issues).stop)
+        assertFalse(fresh.reject(route, call("two", """{"a":1,"b":3}"""), issues).stop)
+        // Label evidence/assistant explanations may change without changing tool arguments.
+        val labelBudget = SkillLimits.CorrectionBudget()
+        val label = listOf(SkillIssue("invalid_label", "items[0].values", "needs evidence"))
+        repeat(2) { assertFalse(labelBudget.reject(route, call("same", "{}"), label).stop) }
+    }
+
+    @Test fun `RSI-05 uncertainty and denial stop without asserting an unverified write outcome`() {
+        val route = ModelRouting.chat(emptyList(), newPhotos = false)
+        for (code in listOf("uncertain_mutation", "definitive_denial", "contract_defect")) {
+            val issues = listOf(SkillIssue(code, "operation", "fixture"))
+            val decision = SkillLimits.CorrectionBudget().reject(route, issues = issues)
+            assertTrue(decision.stop)
+            assertFalse(decision.escalate)
+            val next = Json.parseToJsonElement(SkillLimits.errorResult(listOf("fixture"), true, issues))
+                .jsonObject.getValue("next").jsonPrimitive.content
+            assertFalse(next.contains("Nothing was shown or saved"))
+            assertTrue(next.contains("Do not"))
+        }
+    }
+
     @Test fun `SK-31 fake reply sequence rejects then corrects with two usage callbacks and three blocks`() {
         // Exercise the same pure validator, result builder and budget used by Day Chat.
         val replies = listOf(water, water.copy(volume_ml = 250.0)).iterator()
