@@ -38,6 +38,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
@@ -91,6 +94,7 @@ fun ProfileScreen(
     val proteinInvalid = protein.isNotBlank() && protein.trim().toIntOrNull()?.let { it in 1..1000 } != true
     val fluidsInvalid = fluids.isNotBlank() && (fluids.trim().toIntOrNull() ?: 0) <= 0
     val stepsInvalid = steps.isNotBlank() && (steps.trim().toIntOrNull() ?: 0) <= 0
+    val blockReason = profileBlockReason(birthYear, calories, protein, fluids, steps, thisYear)
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
 
     SettingsPage("Profile", onBack) {
@@ -161,7 +165,11 @@ fun ProfileScreen(
                 singleLine = true, keyboardOptions = numbers, isError = stepsInvalid)
         }
         item {
-            action.error?.let { Text(it, color = colors.warning) }
+            action.error?.let { Text(it, color = colors.warning,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            val feedback = if (action.busy) action.pending ?: "Please wait…" else blockReason
+            feedback?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
             PrimaryButton(
                 onClick = {
                     vm.saveProfile(name,
@@ -169,8 +177,8 @@ fun ProfileScreen(
                         fluids.trim().toIntOrNull(), steps.trim().toIntOrNull(), onSaved)
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !action.busy && !yearInvalid && !caloriesInvalid && !proteinInvalid && !fluidsInvalid && !stepsInvalid,
-            ) { Text(if (action.busy) "Saving…" else "Save") }
+                enabled = !action.busy && blockReason == null,
+            ) { Text(if (action.busy && action.pending == "Saving your profile…") "Saving…" else "Save") }
         }
     }
     if (choosePhoto) PhotoSelectionSheet(

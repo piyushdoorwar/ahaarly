@@ -157,6 +157,7 @@ function fieldControl(d) {
     if (d.input === "search") refreshFilter(d.key);
     if (ui.modal?.id === "editItem" && d.key === "amount") refreshScaledNutrients();
     if (ui.modal?.id === "foodEditor") refreshFoodChanges();
+    if (!ui.modal && ui.page === "profile") refreshProfileSave();
   });
   if (d.input === "select") {
     const chevron = labelIcon("next");
@@ -379,6 +380,18 @@ function block(d) {
       button.setAttribute("role", "switch");
       button.setAttribute("aria-checked", Boolean(d.checked));
       return button;
+    }
+    case "profileSave": {
+      const reason = el("p", "t bodyMedium muted", d.pending ? "Saving your profile…" : d.reason);
+      reason.id = "profile-save-reason";
+      reason.hidden = !reason.textContent;
+      reason.setAttribute("aria-live","polite");
+      const save = act("button primary block", d.pending ? "Saving…" : "Save", ["saveProfile"]);
+      save.disabled = d.busy || Boolean(d.reason);
+      if (!reason.hidden) save.setAttribute("aria-describedby", reason.id);
+      const footer = add(el("div", "col"), [reason, save]);
+      footer.dataset.profileSave = "";
+      return footer;
     }
     case "foodEditorSave": {
       const reason = el("p", "t bodyMedium muted", d.reason);
@@ -685,6 +698,18 @@ function refreshScaledNutrients() {
     const input = app.querySelector('.dialog input[name="' + descriptor.key + '"]');
     if (input) input.value = descriptor.value ?? "";
   }
+}
+function refreshProfileSave() {
+  const footer = app.querySelector("[data-profile-save]");
+  if (!footer) return;
+  const reason = footer.querySelector("#profile-save-reason");
+  const save = footer.querySelector("button");
+  const message = ui.busy?.operation === "profileSave" ? "Saving your profile…" : V.profileBlockReason({...state.profile,...ui.fields});
+  reason.textContent = message;
+  reason.hidden = !message;
+  save.disabled = Boolean(message) || Boolean(ui.busy);
+  if (message) save.setAttribute("aria-describedby", reason.id);
+  else save.removeAttribute("aria-describedby");
 }
 function refreshFoodChanges() {
   const children = V.overlay(state, ui)?.children || [];
@@ -1598,14 +1623,18 @@ function dispatch(action) {
     case "deleteSaved": state.foods = state.foods.filter(f => f.id !== a); back(true); notify("Saved food removed"); break;
     case "leaveFoodChat": if (!ui.busy) leaveFoodDraft(); break;
     case "saveProfile": {
+      if (ui.busy) break;
+      const reason = V.profileBlockReason({...state.profile,...ui.fields});
+      if (reason) { notify(reason); break; }
       const changed = Object.fromEntries(Object.entries(ui.fields).filter(([key]) => profileKeys.has(key)));
-      const year = new Date().getFullYear();
-      if (changed.year && (!/^\d{4}$/.test(changed.year) || amount(changed.year) < 1900 || amount(changed.year) > year)) { notify("Enter a birth year between 1900 and " + year + "."); break; }
-      for (const key of ["calories", "protein", "fluids", "steps"]) if (changed[key] !== undefined) {
-        if (changed[key] && !isPositive(changed[key])) { notify("Enter a positive number for each target."); return; }
-        changed[key] = amount(changed[key]);
-      }
-      Object.assign(state.profile, changed); back(true); notify("Profile saved"); break;
+      for (const key of ["year","calories","protein","fluids","steps"]) if (changed[key] !== undefined)
+        changed[key] = String(changed[key]).trim() ? Number(changed[key]) : null;
+      simulate("profileSave", () => {
+        Object.assign(state.profile, changed);
+        if (ui.page === "profile") back(true);
+        notify("Profile saved locally");
+      });
+      break;
     }
     case "saveKey":
       if (!value(draft.apiKey ?? ui.fields.apiKey)) { notify("Enter a value or use the demo key."); break; }
@@ -1613,7 +1642,11 @@ function dispatch(action) {
       ui.fields.apiKey = ""; state.settings.key = true; close(); notify("Demo key saved"); break;
     case "demoKey": ui.fields.apiKey = ""; state.settings.key = true; close(); notify("Demo key saved"); break;
     case "testKey":
-      simulate("keyTest", online => notify(online ? "Claude connection works" : "Couldn't reach Claude. Try again."));
+      if (ui.busy) break;
+      ui.keyTestFeedback = null;
+      simulate("keyTest", online => {
+        ui.keyTestFeedback = {ok: online, text: online ? "Key accepted." : "Couldn't reach Claude. Try again."};
+      });
       break;
     case "removeKey": state.settings.key = false; close(); notify("Key removed"); break;
     case "toggle":

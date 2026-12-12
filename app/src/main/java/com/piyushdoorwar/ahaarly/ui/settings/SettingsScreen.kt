@@ -369,6 +369,8 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                         enabled = !key.busy,
                         shape = MaterialTheme.shapes.medium,
                     )
+                    if (!key.busy && input.text.isBlank()) Text("Enter your Anthropic API key to save.",
+                        color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                     PrimaryButton(enabled = !key.busy && input.text.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
                         val entered = input.text.toString()
                         if (entered.isNotBlank()) {
@@ -376,12 +378,13 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                             replacing = false
                             awaitingSaveId = vm.saveKey(entered)
                         }
-                    }) { Text("Save key") }
+                    }) { Text(if (key.busy) "Working…" else "Save key") }
                     if (replacing) TextButton(enabled = !key.busy, modifier = Modifier.fillMaxWidth(), onClick = {
                         input.edit { replace(0, length, "") }
                         replacing = false
                     }) { Text("Cancel") }
-                    key.message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
+                    key.message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     if (suffix == null && cannotRead) {
                         TooltipIconButton(AppIcons.delete, "Remove key", tint = colors.danger, enabled = !key.busy) {
                             vm.requestKeyRemoval()
@@ -415,9 +418,13 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                                     }
                                 }
                             }
-                            key.message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
-                            OutlinedButton(onClick = vm::testKey, enabled = !key.busy, shape = MaterialTheme.shapes.medium) {
-                                Text("Test key")
+                            OutlinedButton(onClick = vm::testKey, enabled = !key.busy,
+                                modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+                                Text(if (key.busy) "Checking key…" else "Test key")
+                            }
+                            (key.message ?: if (key.busy) "Checking Claude connection…" else null)?.let {
+                                Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                             }
                         }
                     }

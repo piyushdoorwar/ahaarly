@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 
 data class KeyState(val ending: String? = null, val busy: Boolean = false, val message: String? = null,
     val verifiedSaveId: String? = null)
-data class ProfileAction(val busy: Boolean = false, val error: String? = null)
+data class ProfileAction(val busy: Boolean = false, val error: String? = null, val pending: String? = null)
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as AhaarlyApp).container
@@ -154,12 +154,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun profilePhoto(filename: String) = container.photos.profilePhoto(filename)
 
-    fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?, onSaved: () -> Unit) = runProfileAction("Couldn't save your profile.") {
+    fun saveProfile(name: String, about: AboutMe, fluids: Int?, steps: Int?, onSaved: () -> Unit) = runProfileAction("Couldn't save your profile.", "Saving your profile…") {
         container.settings.saveProfile(name.trim(), about, fluids, steps)
         onSaved()
     }
 
-    fun replaceProfilePhoto(uri: Uri?) = runProfileAction("Couldn't update your profile photo.") {
+    fun replaceProfilePhoto(uri: Uri?) = runProfileAction("Couldn't update your profile photo.", "Updating your profile photo…") {
         val replacement = uri?.let { container.photos.saveProfilePhoto(it) }
         val previous = try {
             container.settings.setProfilePhoto(replacement?.name)
@@ -170,9 +170,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.IO) { previous?.let(::profilePhoto)?.delete() }
     }
 
-    private fun runProfileAction(error: String, action: suspend () -> Unit) {
+    private fun runProfileAction(error: String, pending: String, action: suspend () -> Unit) {
         if (_profileAction.value.busy) return
-        _profileAction.value = ProfileAction(busy = true)
+        _profileAction.value = ProfileAction(busy = true, pending = pending)
         viewModelScope.launch {
             _profileAction.value = try {
                 action()

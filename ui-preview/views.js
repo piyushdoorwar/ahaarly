@@ -64,6 +64,22 @@ const Ahaarly = (() => {
   const logOrigin = (s, id) => s.chats.flatMap(chat => chat.messages.flatMap((message, index) =>
     message.saved?.foods?.includes(id) ? [{ chat: chat.id, index }] : [])).at(0);
   const initials = name => (name || "").trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+  function profileBlockReason(p, year = new Date().getFullYear()) {
+    const ranges = [["year",1900,year,"Enter a birth year between 1900 and " + year],
+      ["calories",500,10000,"Enter calories between 500 and 10000"],
+      ["protein",1,1000,"Enter protein between 1 and 1000 g"],
+      ["fluids",1,2147483647,"Enter a positive whole-number fluid target"],
+      ["steps",1,2147483647,"Enter a positive whole-number step target"]];
+    for (const [key,min,max,message] of ranges) {
+      const raw = String(p[key] ?? "").trim();
+      if (raw && (!/^[+-]?\d+$/.test(raw) || Number(raw) < min || Number(raw) > max)) return message;
+    }
+    return "";
+  }
+  const profileSave = (s,ui) => node("profileSave", {
+    reason: profileBlockReason({...s.profile,...ui.fields}),
+    busy: Boolean(ui.busy), pending: ui.busy?.operation === "profileSave"
+  });
   const profileFields = p => [
     field("Name", "name", p.name), field("Birth year", "year", p.year, "number"),
     field("Sex", "sex", p.sex, "select", ["", "Female", "Male", "Other"]),
@@ -653,7 +669,9 @@ const Ahaarly = (() => {
           row("between nowrap", col(t("Key saved", "title"), t("Ends in …demo", "label", "muted")),
             row("nowrap", icon("edit", "Replace key", ui.busy ? null : open("key"), true),
               { ...icon("delete", "Remove key", ui.busy ? null : open("removeKey"), true), tone: "danger" })),
-          row("", button(ui.busy?.operation === "keyTest" ? "Testing…" : "Test key", ui.busy ? null : ["testKey"], "text")))
+          row("", button(ui.busy?.operation === "keyTest" ? "Testing key…" : "Test key", ui.busy ? null : ["testKey"], "text", true)),
+          ui.busy?.operation === "keyTest" ? statusLine("Checking Claude connection…", "running")
+            : ui.keyTestFeedback && statusLine(ui.keyTestFeedback.text, ui.keyTestFeedback.ok ? "done" : "failed"))
           : col(t("Connect Claude to send meal descriptions and photos.", "bodyMedium", "muted"),
           field("API key", "apiKey", ui.fields.apiKey || "", "password"), row("", button("Save key", ["saveKey"]), button("Use demo key", ["demoKey"], "text")))),
         sx.key && section("Models", t("Ahaarly picks the model for each message.", "bodyMedium"),
@@ -677,7 +695,7 @@ const Ahaarly = (() => {
           row("", button("Change photo", open("pickPhoto", { target: "profile" }), "text"), p.photo && button("Remove photo", ["removeProfilePhoto"], "text"))]),
           fields[0], node("field", { label: "Email address", key: "email", value: demo.email, input: "email", readOnly: true }),
           section("About me", t("Claude sees this in every food chat to tailor estimates and suggestions. Everything is optional.", "bodyMedium", "muted"), fields.slice(1, -1)),
-          fields.at(-1), button("Save", ["saveProfile"], "primary", true)], opts);
+          fields.at(-1), profileSave(s,ui)], opts);
       }
       // Backup: Drive is the everyday path; restore, delete and file export sit one tap away.
       case "backup": return screen("Backup", [
@@ -1050,7 +1068,7 @@ const Ahaarly = (() => {
     }
   }
 
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

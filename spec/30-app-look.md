@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, planned; preview/device acceptance pending)
+Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-24/26/27 partial; preview/device acceptance pending)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -232,6 +232,14 @@ Source: uploaded `uiux2.mp4` (~24 seconds), “11 app buttons that don't feel li
 - LK-32 **Surface effects are bounded.** “Liquid glass” is not a product-wide theme. Keep existing opaque/token-based buttons, admin tables and brand colors. Optional translucent controls only over nonessential imagery/photo or capture previews where a prototype shows clearer content and controls still meet contrast in light/dark and over bright/dark imagery. Provide opaque fallback (unsupported blur, performance/battery, accessibility or reduced transparency); no live refractive distortion, no blurred nutrition text or sensitive content, no glass on primary save/confirm, admin data/forms or routine navigation. No theme migration or glass implementation approved by this spec.
 
 Acceptance extends LK-25: add preview fixture cases for pending→success/error/unchanged, copy success/reset/failure, disabled reason and correction, duplicate activation, stable widths and anchors, focus/back/cancel, narrow/large-text and reduced-motion, and persisted switch failure/opt-out cleanup. If optional gestures or glass/shared-element experiments are pursued, preview first with cancellation, alternative input, contrast and performance; reject if they introduce friction, visual instability or unclear safety. No application or preview code is changed by this spec approval.
+
+Initial LK-24/26/27 settings slice (partial): Profile explains invalid optional targets
+beside Save with matching Android/preview validation, pending labels distinguish profile
+and photo updates; AI key test has scoped pending and terminal feedback. Preview retains
+local profile-save semantics when offline, prevents repeat submission and exercises the
+validation gate. Existing secure-key handling, confirmations and persistence contracts
+remain unchanged. CI, actual timing/accessibility/geometry checks, broader failure and
+retry fixtures, and remaining app/admin/public surfaces are still pending.
 
 ## Not taken from the website
 
