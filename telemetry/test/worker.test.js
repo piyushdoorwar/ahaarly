@@ -88,10 +88,44 @@ describe("Cloudflare telemetry Worker", () => {
     assert.equal(ctx.androidPoints.length, 3);
     assert.deepEqual(ctx.androidPoints[0], {
       indexes: [installId],
-      blobs: ["feature", "chat_message_sent", "0.3.3", "35", "day_chat", "with_photo", "", "", ""],
+      blobs: ["feature", "chat_message_sent", "0.3.3", "35", "day_chat", "with_photo", "", "", "", ""],
       doubles: [1, 0, 0],
     });
     assert.deepEqual(ctx.androidPoints[2].doubles, [1, 0, 3]);
+  });
+
+  it("OB-L14 stores only the edge country in blob10 for every Android event", async () => {
+    for (const [edgeCountry, expected] of [
+      ["IN", "IN"], ["GB", "GB"], ["XX", ""], ["T1", ""],
+      ["in", ""], ["IND", ""], ["US\n", ""], [null, ""], [undefined, ""],
+    ]) {
+      const ctx = createTestEnv();
+      const request = jsonRequest("/telemetry/v1/android", {
+        installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        appVersion: "0.3.3",
+        sdkInt: 35,
+        country: "US",
+        events: [
+          { category: "lifecycle", name: "app_open", country: "CA" },
+          { category: "feature", name: "chat_message_sent", detail: "text_only", country: "FR" },
+        ],
+      }, { "CF-IPCountry": "DE" });
+      if (edgeCountry !== undefined) {
+        Object.defineProperty(request, "cf", {
+          value: { country: edgeCountry, city: "Example City", region: "Example Region", latitude: "1.23" },
+        });
+      }
+      const res = await worker.fetch(request, ctx.env);
+      assert.equal(res.status, 202);
+      assert.equal(ctx.androidPoints.length, 2);
+      for (const point of ctx.androidPoints) {
+        assert.equal(point.blobs.length, 10);
+        assert.equal(point.blobs[9], expected);
+        assert.ok(!JSON.stringify(point).includes("Example City"));
+        assert.ok(!JSON.stringify(point).includes("Example Region"));
+        assert.ok(!JSON.stringify(point).includes("203.0.113.10"));
+      }
+    }
   });
 
   it("OB-01 enforces body size <= 32 KB (413), per-IP rate limiting (429), and batch caps (400)", async () => {

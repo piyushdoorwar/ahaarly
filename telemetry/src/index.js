@@ -149,6 +149,12 @@ async function handleAndroidTelemetry(request, env) {
     return Response.json({ error: "invalid_events_batch" }, { status: 400 });
   }
 
+  // OB-L14: Cloudflare edge metadata only; never trust a client body/header country.
+  const edgeCountry = request.cf?.country;
+  const country = typeof edgeCountry === "string" && /^[A-Z]{2}$/.test(edgeCountry) && edgeCountry !== "XX"
+    ? edgeCountry
+    : "";
+
   /** @type {Array<{ dataPoint: { indexes: string[], blobs: string[], doubles: number[] }, errorLog?: Record<string, unknown> }>} */
   const prepared = [];
 
@@ -218,7 +224,7 @@ async function handleAndroidTelemetry(request, env) {
     prepared.push({
       dataPoint: {
         indexes: [installId],
-        blobs: [category, name, appVersion, String(sdkInt), screen, detail, topFrame, reason, tier],
+        blobs: [category, name, appVersion, String(sdkInt), screen, detail, topFrame, reason, tier, country],
         doubles: [count, durationMs, secondary],
       },
       errorLog,

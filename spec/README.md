@@ -49,7 +49,7 @@ its row in the index below; a release review checks that every status matches th
 | 18 | [18-packaged-food-backend.md](18-packaged-food-backend.md) | Barcode lookup, PostgreSQL, and same-domain AWS deployment | Approved; spec 33 integration planned |
 | 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved (GA-L2a submission feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains); spec 33 integration planned |
 | 20 | [20-barcode-lookup.md](20-barcode-lookup.md) | Android barcode capture, catalog lookup, and review | Built (spec 27 changes BC-04..BC-06) |
-| 21 | [21-observability.md](21-observability.md) | Cloudflare telemetry Worker, .NET/VM/DB metrics, Android usage and crashes, Grafana dashboards | Approved (existing requirements built; spec 33 planned); previously Built |
+| 21 | [21-observability.md](21-observability.md) | Cloudflare telemetry Worker, .NET/VM/DB metrics, Android usage and crashes, Grafana dashboards | Approved (OB-L14 implemented; CI/rollout acceptance pending; OB-L13, OB-L15..17 not built; spec 33 planned); previously Built |
 | 22 | [22-assistant-skills.md](22-assistant-skills.md) | Chat skills: tool contracts, validators, self-correction, scenario tests | Approved (existing requirements built; spec 33 planned); previously Built |
 | 23 | [23-play-launch.md](23-play-launch.md) | Google Play build, review access, policy forms, listing, closed test | Draft |
 | 24 | [24-hosted-ai-credits.md](24-hosted-ai-credits.md) | Hosted AI through the Ahaarly API, Play Billing credits, cost levers | Draft |
