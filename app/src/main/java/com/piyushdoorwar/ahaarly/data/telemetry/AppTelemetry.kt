@@ -51,6 +51,7 @@ class AppTelemetry(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val queueMutex = Mutex()
     private val preferenceMutex = Mutex()
+    private val learningReceipts = com.piyushdoorwar.ahaarly.core.telemetry.LearningReceiptStore()
     private val crashHandlerInstalled = AtomicBoolean(false)
     private var appOpenRecorded = false
     private var nextUploadAttemptMs = 0L
@@ -106,6 +107,7 @@ class AppTelemetry(
     suspend fun setDiagnosticsEnabled(on: Boolean, onOptOutPersisted: () -> Unit = {}) = preferenceMutex.withLock {
         if (!on) {
             enabled = false
+            learningReceipts.clear()
             syncDisabledMarker(false)
         } else if (!settings.values.first().diagnosticsEnabled) {
             // Do not upload old queued diagnostics after a failed or interrupted opt-out.
@@ -171,9 +173,19 @@ class AppTelemetry(
     }
 
     /** RSI-01: reuse the opt-out, bounded queue and foreground upload path. */
-    internal fun recordLearning(event: TelemetryEvent) {
-        if (!enabled || event.category != "learning") return
-        scope.launch { enqueueLearning(event) }
+    internal fun learningGeneration(): Long = learningReceipts.generation()
+
+    internal fun recordExecution(event: TelemetryEvent, proposalId: String?, generation: Long) {
+        if (!enabled || !learningReceipts.isCurrent(generation)) return
+        if (proposalId != null) event.learning?.let { learningReceipts.remember(proposalId, it, generation) }
+        recordLearning(event, generation)
+    }
+
+    internal fun recordLearning(event: TelemetryEvent, generation: Long = learningGeneration()) {
+        if (!enabled || event.category != "learning" || !learningReceipts.isCurrent(generation)) return
+        scope.launch {
+            if (learningReceipts.isCurrent(generation)) enqueueLearning(event)
+        }
     }
 
     internal suspend fun enqueueLearning(event: TelemetryEvent) {
@@ -181,12 +193,15 @@ class AppTelemetry(
     }
 
     /** RSI-03: review signals are separate from execution samples, never model-error labels. */
-    internal fun recordReview(outcome: String, promptVersion: String?, model: String?, syncPending: Boolean = false) {
+    internal fun recordReview(outcome: String, promptVersion: String?, model: String?, syncPending: Boolean = false,
+        proposalId: String? = null) {
+        if (!enabled) return
+        val generation = learningGeneration()
+        val receipt = if (proposalId != null && outcome in setOf("confirmed", "discarded"))
+            learningReceipts.take(proposalId) else null
         recordLearning(TelemetryEvent("learning", "proposal_review", screen = "day_chat",
-            learning = com.piyushdoorwar.ahaarly.core.telemetry.LearningSummary(
-                skill = "food_proposal", outcome = outcome, promptVersion = promptVersion.orEmpty(),
-                modelVersion = com.piyushdoorwar.ahaarly.core.telemetry.LearningSummary.model(model),
-                syncPending = syncPending)))
+            learning = com.piyushdoorwar.ahaarly.core.telemetry.learningReviewSummary(
+                outcome, promptVersion, model, syncPending, receipt)), generation)
     }
 
     fun recordFeature(name: String, screen: String, detail: String = "", secondary: Double = 0.0) {
@@ -332,6 +347,7 @@ class AppTelemetry(
     }
 
     private suspend fun clearDiskState(requireDeleted: Boolean = false) = queueMutex.withLock {
+        learningReceipts.clear()
         var failed = false
         for (file in listOf(queueFile, crashFile)) {
             try {

@@ -307,6 +307,7 @@ class DayChatRepository(
     ): String? {
         if (telemetry == null || !settings.diagnosticsEnabled)
             return completeTracked(chat, turnId, key, settings, now, onText, onStatus, onCommitting, null)
+        val generation = telemetry.learningGeneration()
         val learning = com.piyushdoorwar.ahaarly.core.telemetry.LearningExecution().apply { retry = explicitRetry }
         var result = "local_failure"
         var error = "local_failure"
@@ -314,7 +315,7 @@ class DayChatRepository(
             val failure = completeTracked(chat, turnId, key, settings, now, onText, onStatus, onCommitting, learning)
             error = failure.orEmpty()
             result = when (failure) {
-                null -> if (learning.skill == "food_proposal") "proposal_ready" else "reply_ready"
+                null -> if (learning.committedProposalId != null) "proposal_ready" else "reply_ready"
                 ReplyFailure.CORRECTION_LIMIT, ReplyFailure.LOOKUP_LIMIT -> "invalid"
                 ReplyFailure.REFUSED -> "denied"
                 else -> "unresolved"
@@ -328,7 +329,7 @@ class DayChatRepository(
             error = com.piyushdoorwar.ahaarly.claude.claudeFailure(e).reason
             throw e
         } finally {
-            telemetry.recordLearning(learning.event(result, error))
+            telemetry.recordExecution(learning.event(result, error), learning.committedProposalId, generation)
         }
     }
 
@@ -465,12 +466,18 @@ class DayChatRepository(
                 calls.isEmpty() -> "reply"
                 else -> learning?.skill ?: "unknown"
             }
-            if (calls.isNotEmpty() && reply.stopReason != "tool_use") return ReplyFailure.CORRECTION_LIMIT
+            if (calls.isNotEmpty() && reply.stopReason != "tool_use") {
+                learning?.let { it.validationFailures++ }
+                return ReplyFailure.CORRECTION_LIMIT
+            }
             val contract = validateTerminalCalls(calls, Lookups.names.toSet() +
                 setOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL, MealPlanning.PLAN_TOOL))
-            if (reply.stopReason == "tool_use" && calls.isEmpty()) return ReplyFailure.CORRECTION_LIMIT
+            if (reply.stopReason == "tool_use" && calls.isEmpty()) {
+                learning?.let { it.validationFailures++ }
+                return ReplyFailure.CORRECTION_LIMIT
+            }
             if (contract is SkillValidation.Invalid) {
-                learning?.let { it.corrections++ }
+                learning?.let { it.validationFailures++; it.corrections++ }
                 val decision = correction.reject(route)
                 if (decision.fail) return ReplyFailure.CORRECTION_LIMIT
                 if (decision.escalate) {
@@ -559,6 +566,7 @@ class DayChatRepository(
                 outcome = outcome.copy(errors = outcome.errors + issue.readable(), issues = outcome.issues + issue)
             }
             if (outcome.errors.isEmpty()) break
+            learning?.let { it.validationFailures++ }
             if (calls.isEmpty()) return ReplyFailure.CORRECTION_LIMIT
             learning?.let { it.corrections++ }
                 val decision = correction.reject(route)
@@ -643,6 +651,10 @@ class DayChatRepository(
             if (title != null) dao.titleConversation(chat, title)
             dao.touchConversation(chat, System.currentTimeMillis())
             true
+        }
+        if (committed && (entries.isNotEmpty() || drinks.isNotEmpty())) learning?.let {
+            it.skill = "food_proposal"
+            it.committedProposalId = assistantId
         }
         return if (committed) null else ReplyFailure.PLAN_MEAL_OBSOLETE
     }

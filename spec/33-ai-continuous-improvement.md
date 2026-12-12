@@ -45,9 +45,7 @@ prompt version, tier, duration and completed provider token counts. The existing
 Worker discards installation and device dimensions for learning rows. Grafana has a
 skill/version baseline table. Explicit user retries are tagged separately from initial sends. Known model versions,
 per-call estimated pricing, unpriced calls and separate review signals (confirm, edit,
-discard, pending sync) are included. Privacy copy is updated. Durable cross-execution
-aggregation, complete correction/duplicate-write coverage, cost per confirmed task,
-independent opt-out acceptance and live Grafana verification remain open. Reports are not ingested by this path.
+discard, pending sync) are included. Privacy copy is updated. A bounded process-local receipt now matches a confirmed proposal to its producing execution without uploading or persisting the local key. Unknown/partial costs remain explicit, including restart or eviction; receipts are cleared on opt-out. Validation failures, ready-after-recovery, unsuccessful explicit retries, food/drink edits/removals and blocked stale confirmations are tracked separately. Blocked confirmations are not actual duplicate writes. Durable cross-execution aggregation (including prior explicit retries), true first-attempt rate across all intents, complete duplicate-write coverage, CI and live Grafana verification remain open. Reports are not ingested by this path.
 
 ## Phase 2: reflection and recovery
 

@@ -599,6 +599,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun removeItem(original: FoodEntry, onSaved: () -> Unit, onFailed: (ProposalEditFailure) -> Unit) =
         mutateProposal(ProposalEditOperation.REMOVE, onSaved, onFailed) {
             container.drinks.editProposalFood(original, null) { dao.removeProposalItem(original.id) }
+            original.proposal_message_id?.let { dao.message(it) }?.takeIf { it.ai_model != null }?.let {
+                container.telemetry.recordReview("user_edited", it.prompt_version, it.ai_model)
+            }
         }
 
     fun discard(messageId: String) = runAction {
@@ -610,7 +613,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             dao.discardProposal(messageId)
             container.database.drinkDao().discard(messageId)
         }
-        if (hadProposal && origin?.ai_model != null) container.telemetry.recordReview("discarded", origin.prompt_version, origin.ai_model)
+        if (hadProposal && origin?.ai_model != null) container.telemetry.recordReview("discarded", origin.prompt_version, origin.ai_model, proposalId = messageId)
     }
 
     internal fun skipPackagedSave(entryId: String) = runAction { container.packaged.skip(entryId) }
@@ -673,10 +676,16 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal fun editDrink(original: DrinkEntry, edited: DrinkEntry, onSaved: () -> Unit,
         onFailed: (ProposalEditFailure) -> Unit) = mutateProposal(ProposalEditOperation.APPLY, onSaved, onFailed) {
         container.drinks.updateProposalDrink(original, edited)
+        original.proposalMessageId?.let { dao.message(it) }?.takeIf { it.ai_model != null }?.let {
+            container.telemetry.recordReview("user_edited", it.prompt_version, it.ai_model)
+        }
     }
     internal fun removeDrink(row: DrinkEntry, onSaved: () -> Unit,
         onFailed: (ProposalEditFailure) -> Unit) = mutateProposal(ProposalEditOperation.REMOVE, onSaved, onFailed) {
         container.drinks.removeProposalDrink(row)
+        row.proposalMessageId?.let { dao.message(it) }?.takeIf { it.ai_model != null }?.let {
+            container.telemetry.recordReview("user_edited", it.prompt_version, it.ai_model)
+        }
     }
 
     private fun mutateProposal(operation: ProposalEditOperation, onSaved: () -> Unit,
@@ -702,20 +711,22 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     fun approve(entries: List<FoodEntry>, drinkRows: List<DrinkEntry>, linked: List<DrinkEntry>, onLocalSaved: () -> Unit = {}) {
         val chat = _selected.value.id
         runAction(status = "Saving on this device…") {
+            val messageId = entries.firstOrNull()?.proposal_message_id ?: drinkRows.firstOrNull()?.proposalMessageId
+            val origin = messageId?.let { dao.message(it) }
             if (!container.sync.approve(entries, drinkRows, ZoneId.systemDefault(), ::canRead, linked) {
                 _action.value = _action.value.copy(status = "Syncing…")
                 onLocalSaved()
             }) {
+                if (origin?.ai_model != null)
+                    container.telemetry.recordReview("review_blocked", origin.prompt_version, origin.ai_model)
                 showError("This proposal changed. Review the current entries before saving.")
                 return@runAction
             }
-            val messageId = entries.firstOrNull()?.proposal_message_id ?: drinkRows.firstOrNull()?.proposalMessageId
-            val origin = messageId?.let { dao.message(it) }
             if (origin?.ai_model != null) {
                 val foodStates = entries.map { dao.entry(it.editOriginal()?.id ?: it.id)?.status }
                 val drinkStates = drinkRows.map { container.database.drinkDao().entry(it.id)?.status }
                 val pending = foodStates.any { it != "synced" } || drinkStates.any { it !in setOf("synced", "local") }
-                container.telemetry.recordReview("confirmed", origin.prompt_version, origin.ai_model, pending)
+                container.telemetry.recordReview("confirmed", origin.prompt_version, origin.ai_model, pending, proposalId = messageId)
             }
             flushPackagedShares()
             if (entries.isNotEmpty()) {

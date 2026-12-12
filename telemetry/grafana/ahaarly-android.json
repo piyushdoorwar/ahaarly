@@ -490,7 +490,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 35
+        "y": 40
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -503,10 +503,10 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob6 AS skill, blob3 AS app_version, blob7 AS prompt_version, blob9 AS tier, blob16 AS model_version, SUM(_sample_interval * double1) AS executions, SUM(_sample_interval * if(double12 = 0, 1, 0)) AS initial_executions, SUM(_sample_interval * double12) AS explicit_retries, SUM(_sample_interval * if(blob8 = 'proposal_ready', 1, 0)) AS proposals_ready, SUM(_sample_interval * if(blob8 = 'proposal_ready' AND double6 = 0 AND double12 = 0, 1, 0)) AS initial_proposals_without_correction, SUM(_sample_interval * if(blob8 = 'invalid', 1, 0)) AS invalid, SUM(_sample_interval * double6) AS corrections, SUM(_sample_interval * double4) AS attempts, SUM(_sample_interval * double2) / SUM(_sample_interval * double1) AS mean_latency_ms, SUM(_sample_interval * double13) AS known_cost_micros_usd, SUM(_sample_interval * double15) AS unpriced_calls, SUM(_sample_interval * if(blob8 IN ('proposal_ready', 'reply_ready') AND double15 = 0 AND double14 > 0, double13, 0)) / NULLIF(SUM(_sample_interval * if(blob8 IN ('proposal_ready', 'reply_ready') AND double15 = 0 AND double14 > 0, 1, 0)), 0) AS estimated_micros_per_priced_ready_execution FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'turn_execution' AND $timeFilter GROUP BY skill, app_version, prompt_version, tier, model_version ORDER BY executions DESC LIMIT 50"
+          "query": "SELECT blob6 AS skill, blob3 AS app_version, blob7 AS prompt_version, blob9 AS tier, blob16 AS model_version, SUM(_sample_interval * double1) AS executions, SUM(_sample_interval * if(double12 = 0, 1, 0)) AS initial_executions, SUM(_sample_interval * double12) AS explicit_retries, SUM(_sample_interval * if(blob8 = 'proposal_ready', 1, 0)) AS proposals_ready, SUM(_sample_interval * if(blob8 = 'proposal_ready' AND double6 = 0 AND double12 = 0, 1, 0)) AS initial_proposals_without_correction, SUM(_sample_interval * if(blob8 = 'invalid', 1, 0)) AS invalid, SUM(_sample_interval * double6) AS corrections, SUM(_sample_interval * if(double18 > 0 OR double6 > 0 OR blob8 = 'invalid', 1, 0)) AS validation_affected_executions, SUM(_sample_interval * if((double18 > 0 OR double6 > 0) AND blob8 IN ('proposal_ready', 'reply_ready'), 1, 0)) AS recovered_ready_executions, SUM(_sample_interval * if(double12 = 1 AND blob8 NOT IN ('proposal_ready', 'reply_ready'), 1, 0)) AS explicit_retry_not_ready, SUM(_sample_interval * if(blob8 = 'proposal_ready' AND double12 = 0 AND double6 = 0 AND double18 = 0, 1, 0)) / NULLIF(SUM(_sample_interval * if(blob8 = 'proposal_ready' AND double12 = 0, 1, 0)), 0) AS initial_ready_without_validation_fraction, SUM(_sample_interval * double4) AS attempts, SUM(_sample_interval * double2) / SUM(_sample_interval * double1) AS mean_latency_ms, SUM(_sample_interval * double13) AS known_cost_micros_usd, SUM(_sample_interval * double15) AS unpriced_calls, SUM(_sample_interval * if(blob8 IN ('proposal_ready', 'reply_ready') AND double15 = 0 AND double14 > 0, double13, 0)) / NULLIF(SUM(_sample_interval * if(blob8 IN ('proposal_ready', 'reply_ready') AND double15 = 0 AND double14 > 0, 1, 0)), 0) AS estimated_micros_per_priced_ready_execution FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'turn_execution' AND $timeFilter GROUP BY skill, app_version, prompt_version, tier, model_version ORDER BY executions DESC LIMIT 50"
         }
       ],
-      "description": "Execution samples and initial sends are separate; explicit retries do not increase initial-send count. Known cost per ready execution excludes executions with any unpriced or interrupted calls. This is not a confirmed-log cost or a billed amount."
+      "description": "Execution samples and initial sends are separate; explicit retries do not increase initial-send count. Known cost per ready execution excludes executions with any unpriced or interrupted calls. This is not a confirmed-log cost or a billed amount. Initial-ready fraction is conditional on initial proposal-ready executions, not all user intents or first provider calls. Recovery-ready counts are not verified correctness. Older rows use correction/invalid signals as available."
     },
     {
       "id": 51,
@@ -516,7 +516,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 44
+        "y": 49
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -529,10 +529,10 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob3 AS app_version, blob7 AS prompt_version, blob16 AS model_version, blob8 AS review_outcome, SUM(_sample_interval * double1) AS signals, SUM(_sample_interval * double16) AS confirmed_with_pending_sync FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'proposal_review' AND $timeFilter GROUP BY app_version, prompt_version, model_version, review_outcome ORDER BY signals DESC LIMIT 50"
+          "query": "SELECT blob3 AS app_version, blob7 AS prompt_version, blob16 AS model_version, blob8 AS review_outcome, SUM(_sample_interval * double1) AS signals, SUM(_sample_interval * double16) AS confirmed_with_pending_sync, SUM(_sample_interval * if(blob8 = 'confirmed' AND double17 = 1, 1, 0)) AS cost_matched, SUM(_sample_interval * if(blob8 = 'confirmed' AND (double17 = 0 OR double14 = 0 OR double15 > 0), 1, 0)) AS cost_unknown_or_partial, SUM(_sample_interval * if(blob8 = 'confirmed' AND double17 = 1 AND double14 > 0 AND double15 = 0, double13, 0)) / NULLIF(SUM(_sample_interval * if(blob8 = 'confirmed' AND double17 = 1 AND double14 > 0 AND double15 = 0, 1, 0)), 0) AS estimated_micros_per_matched_priced_confirmation FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'proposal_review' AND $timeFilter GROUP BY app_version, prompt_version, model_version, review_outcome ORDER BY signals DESC LIMIT 50"
         }
       ],
-      "description": "Review events, not distinct turns or proof of model error. Pending includes unavailable or failed external sync; local saves are valid. No confirmation-rate inference from separate execution samples."
+      "description": "Review events, not distinct turns or proof of model error. Pending includes unavailable or failed external sync; local saves are valid. No confirmation-rate inference from separate execution samples. Cost is matched to the proposal-producing execution only (not all prior retries); unmatched/restarted/evicted or partially priced confirmations are unknown. Blocked review is a prevented stale/duplicate attempt, not evidence of an actual duplicate write."
     }
   ],
   "links": [

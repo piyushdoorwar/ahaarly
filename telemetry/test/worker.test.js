@@ -49,6 +49,22 @@ function jsonRequest(path, body, headers = {}) {
 }
 
 describe("Cloudflare telemetry Worker", () => {
+  it("RSI-03 stores matched confirmation cost and rejects invalid attribution", async () => {
+    const ctx = createTestEnv();
+    const payload = {installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7", appVersion: "0.3.3", sdkInt: 35,
+      events: [{category: "learning", name: "proposal_review", learning: {skill: "food_proposal",
+        outcome: "confirmed", costMatched: true, knownCostMicros: 123, pricedCalls: 2, unknownCostCalls: 1}}]};
+    const send = () => worker.fetch(jsonRequest("/telemetry/v1/android", payload), ctx.env);
+    assert.equal((await send()).status, 202);
+    assert.deepEqual(ctx.androidPoints[0].doubles.slice(12), [123, 2, 1, 0, 1, 0]);
+    payload.events[0].learning.outcome = "discarded";
+    assert.equal((await send()).status, 400);
+    payload.events[0].learning.costMatched = false;
+    payload.events[0].learning.validationFailures = 33;
+    assert.equal((await send()).status, 400);
+    assert.equal(ctx.androidPoints.length, 1);
+  });
+
   it("RSI-02 persists only bounded anonymous learning metrics", async () => {
     const ctx = createTestEnv();
     const payload = {installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7", appVersion: "0.3.3", sdkInt: 35,
@@ -60,7 +76,7 @@ describe("Cloudflare telemetry Worker", () => {
     assert.equal(res.status, 202);
     const point = ctx.androidPoints[0];
     assert.deepEqual(point.indexes, ["learning"]);
-    assert.deepEqual(point.doubles, [1, 100, 0, 2, 0, 1, 0, 200, 0, 0, 0, 0, 0, 0, 0, 0]);
+    assert.deepEqual(point.doubles, [1, 100, 0, 2, 0, 1, 0, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert.ok(!JSON.stringify(point).includes("private example"));
     assert.ok(!JSON.stringify(point).includes(payload.installId));
     assert.equal(point.blobs[5], "food_proposal");
