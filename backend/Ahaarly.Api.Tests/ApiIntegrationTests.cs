@@ -252,7 +252,7 @@ public sealed class ApiIntegrationTests
     }
 
     [Fact]
-    public async Task PB_08_and_PB_09_shared_origin_serves_site_pages_404_manifests_and_immutable_apks()
+    public async Task PB_08_PB_09_OB_L16_shared_origin_serves_site_pages_and_counts_only_successful_apk_gets()
     {
         var releaseDir = Directory.CreateTempSubdirectory("ahaarly-releases-").FullName;
         try
@@ -279,8 +279,12 @@ public sealed class ApiIntegrationTests
             await using var harness = await TestOrigin.CreateAsync(extraConfig: new Dictionary<string, string?>
             {
                 ["ReleaseDirectory"] = releaseDir,
+                ["Telemetry:Endpoint"] = "https://example.invalid/telemetry",
+                ["Telemetry:Secret"] = "fixture-telemetry-value",
+                ["Telemetry:IntervalSeconds"] = "3600",
             });
             using var client = harness.Factory.CreateClient();
+            client.DefaultRequestHeaders.Add("CF-IPCountry", "IN");
 
             foreach (var page in new[] { "/", "/releases/", "/privacy/" })
             {
@@ -356,6 +360,10 @@ public sealed class ApiIntegrationTests
                 Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
                 Assert.True(missing.Headers.CacheControl?.NoStore);
             }
+
+            var downloads = harness.Factory.Services.GetRequiredService<DownloadTelemetryBuffer>();
+            Assert.Equal(new DownloadCountPayload("0.2.4", "IN", 2), Assert.Single(downloads.DrainInterval()));
+            Assert.Empty(downloads.DrainInterval());
         }
         finally
         {
