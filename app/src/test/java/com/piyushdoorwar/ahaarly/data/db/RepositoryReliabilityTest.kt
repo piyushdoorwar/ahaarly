@@ -297,6 +297,39 @@ class RepositoryReliabilityTest {
         assertTrue(db.drinkDao().loggedIds().isEmpty())
     }
 
+    @Test fun `LR-05 catalog prefill creates only a local label proposal after explicit quantity`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val store = PhotoStore(context)
+        val code = "00012345678905"
+        val catalog = com.piyushdoorwar.ahaarly.core.model.MyFood(name = "Catalog snack", barcode = code,
+            portion = 100.0, unit = "g", nutrients = mapOf("kcal" to 500.0, "protein_g" to 20.0,
+                "carbs_g" to 50.0, "fat_g" to 20.0))
+        val lookedUp = mutableListOf<String>()
+        val chat = DayChatRepository(db, store, ClaudeService(context), HealthConnectGateway(context),
+            lookupCatalogProduct = { lookedUp += it; catalog })
+        val now = date.atTime(15, 0).atZone(zone)
+        val photo = java.io.File.createTempFile("label-prefill", ".jpg", context.cacheDir)
+        photo.writeText("fixture")
+        val text = "Per 100 g\nEnergy 100 kcal\nProtein 5 g\nCarbohydrate 11 g\nFat 4 g"
+        val evidence = com.piyushdoorwar.ahaarly.data.images.PhotoLabelRead(setOf(code), text,
+            com.piyushdoorwar.ahaarly.core.barcode.LabelRules.read(text))
+        val editor = chat.localLabelEditor("log this", evidence)!!
+        assertEquals(listOf(code), lookedUp)
+        assertEquals("Catalog snack", editor.name)
+        assertEquals("", editor.amount)
+        assertTrue(dao.entries(date.toString()).isEmpty())
+        assertFalse(chat.reviewLocalLabel("chat", date, editor.name, "", listOf(photo), evidence,
+            settings.value, now, "label-prefill-user"))
+        assertTrue(photo.exists())
+        assertTrue(chat.reviewLocalLabel("chat", date, editor.name, "25", listOf(photo), evidence,
+            settings.value, now, "label-prefill-user"))
+        val row = dao.entries(date.toString()).single()
+        assertEquals("proposed", row.status)
+        assertEquals("Catalog snack", row.name)
+        assertEquals(25.0, row.kcal, 0.000001)
+        assertEquals(null, row.my_food_id)
+    }
+
     @Test fun `LR-05 LR-09 local label turn retains photo and creates review without AI or catalog share`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val store = PhotoStore(context)

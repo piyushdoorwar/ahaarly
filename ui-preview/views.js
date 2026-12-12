@@ -832,10 +832,12 @@ const Ahaarly = (() => {
         return modal("Read from label", [
           t("Product name from catalog. Nutrition from your photo."),
           field("Product name", "name", draft.name),
-          field("Amount consumed (g)", "amount", draft.amount, "number"),
-          food ? t(number(food.kcal) + " kcal for this amount") : t("Enter a valid name and amount to continue.", "bodyMedium", "muted"),
-          t("Review the nutrition before saving. Nothing is logged yet.", "bodyMedium", "muted"),
-          row("end", cancel(), button("Review nutrition", food ? ["reviewLocalLabel"] : null))
+          field("Amount consumed (g)", "amount", draft.amount, "decimal"),
+          node("structured", {className:"col", localLabelFooter:true}, [
+            food ? t(number(food.kcal) + " kcal for this amount") : t("Enter a valid name and amount to continue.", "bodyMedium", "muted"),
+            t("Review the nutrition before saving. Nothing is logged yet.", "bodyMedium", "muted"),
+            row("end", cancel(), button("Review nutrition", food ? ["reviewLocalLabel"] : null))
+          ])
         ]);
       }
       case "pickPhoto": {

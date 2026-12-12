@@ -157,6 +157,11 @@ function fieldControl(d) {
     if (d.input === "search") refreshFilter(d.key);
     if (ui.modal?.id === "editItem" && d.key === "amount") refreshScaledNutrients();
     if (ui.modal?.id === "foodEditor") refreshFoodChanges();
+    if (ui.modal?.id === "localLabel") {
+      const footer = app.querySelector(".dialog [data-local-label-footer]");
+      const updated = V.overlay(state, ui)?.children.find(node => node.localLabelFooter);
+      if (footer && updated) footer.replaceWith(block(updated));
+    }
     if (!ui.modal && ui.page === "profile") refreshProfileSave();
   });
   if (d.input === "select") {
@@ -282,7 +287,11 @@ function block(d) {
     }
     case "inlineIcon": return labelIcon(d.name);
     case "dashboardAmount": return add(el("div", "dashboard-amount"), [d.value, el("small", "", d.unit)]);
-    case "structured": return add(el("div", d.className), children());
+    case "structured": {
+      const node = add(el("div", d.className), children());
+      if (d.localLabelFooter) node.dataset.localLabelFooter = "";
+      return node;
+    }
     case "logPortionComparison": {
       const comparison = add(el("div", "col"), children());
       comparison.dataset.logPortionComparison = "";
