@@ -54,6 +54,10 @@ def problems(evidence, expected):
             errors.append(name + " not passed")
     return errors
 
+def enforced(evidence):
+    """DS-24a: only an explicit false defers the gate; missing or invalid evidence blocks."""
+    return not (isinstance(evidence, dict) and evidence.get("enforced") is False)
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fingerprint", action="store_true", help="print current code fingerprint for the device checklist")
@@ -62,12 +66,19 @@ def main():
     if args.fingerprint:
         print(expected)
         return 0
+    evidence = None
     try:
         evidence = json.loads(EVIDENCE.read_text())
         errors = problems(evidence, expected)
     except (OSError, ValueError, AttributeError, TypeError):
         errors = ["acceptance evidence missing or invalid"]
     if errors:
+        if not enforced(evidence if isinstance(evidence, dict) else None):
+            # DS-24a: site releases warn until the gate is enforced before the first Play upload.
+            print("DS-24 WARNING: device acceptance is not enforced yet (DS-24a). Enforce it before any Play upload. Missing:")
+            for error in errors:
+                print(" - " + error)
+            return 0
         print("DS-24 release blocked. Complete the real-device checklist in spec/32-drive-sync.md:")
         for error in errors:
             print(" - " + error)

@@ -1,5 +1,5 @@
 import unittest
-from check_drive_acceptance import CHECKS, problems
+from check_drive_acceptance import CHECKS, enforced, problems
 
 class AcceptanceTest(unittest.TestCase):
     def test_pending_evidence_blocks_release(self):
@@ -13,6 +13,13 @@ class AcceptanceTest(unittest.TestCase):
         self.assertTrue(problems(evidence, "new code"))
         evidence["checks"][CHECKS[0]] = "pending"
         self.assertTrue(problems(evidence, "fixture"))
+
+    def test_DS_24a_only_explicit_false_defers_the_gate(self):
+        self.assertFalse(enforced({"enforced": False}))
+        self.assertTrue(enforced({"enforced": True}))
+        self.assertTrue(enforced({}))
+        self.assertTrue(enforced({"enforced": "false"}))
+        self.assertTrue(enforced(None))
 
 if __name__ == "__main__":
     unittest.main()
