@@ -330,9 +330,21 @@ has the Android version and app version but no country or device model.
 - OB-L16 **Downloads by country and version.** The backend counts responses to
   `/downloads/*.apk` per interval by app version and by the country Cloudflare passes to
   the origin (`CF-IPCountry`), and the heartbeat reports the totals. In-app updates download
-  from GitHub (SU-05a), so these counts cover website downloads only. No per-download row,
-  IP address or user agent is kept. *(test: the heartbeat payload holds only counts by
-  version and country)*
+  from GitHub (SU-05a), so these counts cover website origin responses only. Count GET
+  200 and 206 responses for actual release files named `ahaarly-MAJOR.MINOR.PATCH.apk`;
+  exclude HEAD, 304, failures and non-release names. Range responses are not unique
+  downloads; Cloudflare/browser cache hits do not reach the origin (SU-08). Do not change
+  caching to count them. Accept only two uppercase ASCII country letters from the existing
+  private origin's Cloudflare header, with missing/invalid/XX stored as empty. No per-download
+  row, IP address, user agent, raw URL or query string is kept. Aggregate in a bounded
+  interval buffer (256 version/country pairs, excess grouped as version `other`, empty
+  country); drain with the existing heartbeat, with the same best-effort delivery policy.
+  The authenticated Worker emits separate `apk_download` aggregate points in the existing
+  backend dataset (`index1=apk_download`, `blob1=environment`, `blob2=APK version`,
+  `blob3=country`, `double1=count`), preserving heartbeat columns and legacy payloads.
+  Validate dimensions and counts again at ingestion; update the website privacy disclosure.
+  *(test: success/range selection, bounded aggregation, interval reset, heartbeat payload
+  and Worker storage contain only the approved dimensions and counts)*
 - OB-L17 **Audience dashboard.** Commit `telemetry/grafana/ahaarly-audience.json`: site
   visitors by country, browser, OS, device type, referrer and page (OB-L13); APK downloads
   by country and version (OB-L16); active installs by country, Android version, app
