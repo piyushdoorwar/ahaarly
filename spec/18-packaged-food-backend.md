@@ -181,6 +181,8 @@ Status: Built 2026-12-10 (PB-13..PB-16, server and Android record IDs).
 
 RSI-08..10 ([spec 33](33-ai-continuous-improvement.md)) adds logical background service and proposed learning schema: candidates, evaluations, revisions, audit_entries, job_checkpoints. PB-13..15 UUID/metadata, separate audit, draft-only worker privileges, operator approval, retention, concurrency and transaction tests. Existing deployment/database initially; service credentials, bounded idempotent jobs and kill switch. No user-linked meal/chat/health store, private backup access or catalog/auth API change. New planned slice, not built PB-13..16 migration.
 
+RSI-22..26 evaluates optional provider-neutral retain/recall/reflect in the background worker. PostgreSQL learning tables remain authoritative; baseline structured retrieval first. Hindsight is an isolated synthetic/non-personal PoC with separate credentials, budgets, retention/invalidation/rebuild tests and no production data access. Adoption/deployment requires separate approval; no new schema/provider dependency is mandated. See [spec 33](33-ai-continuous-improvement.md).
+
 ## Capacity and per-user limits (PL-Q11)
 
 - PB-10 Every authenticated endpoint is rate-limited per account, in addition to the per-IP

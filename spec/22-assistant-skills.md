@@ -356,6 +356,8 @@ any other write.
 
 RSI-04..06, RSI-08..16 ([spec 33](33-ai-continuous-improvement.md)) extends SK-01..08 rather than replacing validators. Classify typed failures, preserve valid fields, correct within SK-05/MR-05 budgets, reconcile uncertain saves before retry, stop/ask if safe result unavailable. Test missing packaged identity/portion, repeated errors, transient/permanent failure, cancellation and duplicates. Skill-guide candidates are typed drafts with independent scenario evaluation, operator approval and normal versioned release. Contracts/confirmation remain authoritative; suspected software defects become engineering investigations, not learned bypasses.
 
+RSI-17..20 ([spec 33](33-ai-continuous-improvement.md)): define allow-listed, typed read-only/pure skill continuations with exact resolved arguments, actual predecessor receipts, current-state guards and bounded lifetime. Reuse only uniquely eligible decisions through normal native validators; no cross-user reuse, writes, review bypass or unbounded graph execution. Regression-test equivalent outcomes, stale/ambiguous data, cancellation and safe fallback before enabling per skill.
+
 ## Strict-schema budget
 
 - SK-24 The CL-05c limits hold for every request. The food-logging chat sends a strict

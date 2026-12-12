@@ -1,6 +1,6 @@
 # 33 AI continuous learning and controlled self-improvement
 
-Status: Approved 2026-12-12; RSI-01..16 planned, not implemented. Automated
+Status: Approved 2026-12-12; RSI-01..26 planned, not implemented (RSI-22..26 proof of concept only). Automated
 prompt search, autonomous workflow rewriting and model training are deferred
 (RSI-L1).
 
@@ -136,6 +136,117 @@ authoritative. Existing chat works when learning is disabled or unavailable.
   breach. Feed aggregate results into next improvement cycle. Never silently
   activate a version based on feedback alone. *(test)*
 
+## Phase 5: efficient execution harness (HarnessMM-inspired)
+
+Status: Approved 2026-12-12; RSI-17..21 planned, not built. Adopt the principles
+of [HarnessMM](https://www.microsoft.com/en-us/research/publication/harnessmm-recursive-self-improvement-for-harness-token-efficiency/)
+natively in the existing Kotlin/.NET harness; no research framework dependency
+or autonomous harness rewriting is approved. The paper's coding benchmarks
+are not Ahaarly performance targets.
+
+- RSI-17 Start with known deterministic workflows: exact saved-food resolution,
+  portion scaling, verified barcode lookup, permitted fallback routing, and
+  unchanged context within a task. Represent settled actions as a typed,
+  versioned execution graph (EDG): allow-listed action, exact resolved arguments
+  or explicitly typed deterministic bindings, predecessor IDs, receipt-based
+  guards, permission/confirmation class and bounded lifetime. Validate graph
+  shape, acyclicity, arguments, size and execution budget before use. No model-
+  generated executable code, dynamic tool registration, speculative results or
+  general-purpose workflow engine. Start with read-only and pure calculations.
+  Existing deterministic quick entries remain authoritative. *(test)*
+- RSI-18 Guarded decision reuse (GDR): execute a settled continuation only when
+  exactly one eligible node exists, actual predecessor receipts satisfy guards,
+  and current turn/account/food-day/target, data revision, permissions, user
+  intent, source provenance and compatible tool/skill versions still match.
+  Validate at execution, not only graph creation. Never reuse across users;
+  v1 graphs are turn-scoped, not a global decision cache. Invalidate on changes,
+  ambiguity, cancellation, expiry, unavailable source or uncertain result;
+  fall back to the existing model/choice/error path, never invent a decision.
+  Preserve correction/lookup/time limits and fresh reads where required. *(test)*
+- RSI-19 Certified callback substitution (CCS-inspired): skip a registered
+  redundant model callback only for a uniquely eligible, fully resolved
+  continuation; invoke the same native tool/validator as ordinary execution.
+  Record a local typed execution receipt binding graph/node/version, predecessor
+  receipts, resolved arguments, outcome and omitted callback; no raw receipts,
+  arguments, graph hashes or user content in remote diagnostics. Do not bypass
+  reviews or confirmations; v1 substitution does not directly execute writes,
+  deletes, consent changes, catalog publication or Health Connect mutations.
+  Reconcile uncertain results under RSI-05. Never claim success before the
+  native result. *(test)*
+- RSI-20 Roll out per skill behind a default-off, independently disableable
+  versioned flag. Use synthetic shadow evaluation with fake/non-mutating tools;
+  do not duplicate real calls or writes for comparison. Compare baseline and
+  optimized paths on identical fixtures and model versions, including stale
+  context, conflicting receipts, missing fields, revoked permission, changed
+  food/portion, Stop, tool errors and offline fallback. All RSI-11..12 hard
+  gates apply; require equivalent valid outcomes and a measurable reduction
+  in calls/tokens or latency without shifting excessive cost elsewhere.
+  Set budgets/thresholds before each pilot; no benchmark savings assumed.
+  *(test)*
+- RSI-21 Extend RSI-03/OB-L2 with allow-listed graph/skill version and counts of
+  eligible continuations, executed reuse, skipped callbacks, guard failures
+  (reason category), fallbacks and invalidations. Measure actual provider calls,
+  tokens, p50/p95 latency, total cost per successful task, success/correction/
+  duplicate rates versus baseline; include fallback overhead and sample size.
+  No graph content, exact arguments, identifiers or receipts in telemetry.
+  Monitor regressions and disable optimized path without disabling ordinary
+  chat; changes follow RSI-14..16 and normal release review. *(test)*
+
+## Phase 6: optional advanced shared memory (Hindsight evaluation)
+
+Status: Approved proof of concept only, RSI-22..26 planned. Adoption is not
+approved. [Hindsight](https://github.com/hindsightai/hindsight) is a candidate
+for retain/recall/reflect over non-personal shared learning, not the personal
+memory store or authoritative approval system.
+
+- RSI-22 Define a small provider-neutral background-service boundary: retain
+  approved non-personal lesson revisions or isolated evaluation fixtures with
+  stable source/revision IDs, recall bounded relevant evidence by scope/version
+  and reflect to propose consolidated guidance. Include explicit remove/
+  invalidate/rebuild operations and typed provenance. PostgreSQL learning
+  tables remain authoritative for state, approvals, evidence, version and audit.
+  Begin with a simple structured PostgreSQL retrieval baseline (skill/error
+  filters and text search); provider disabled or unavailable falls back to
+  baseline. No provider call in the foreground chat path, no automatic SDK
+  interception of Claude requests, and no automatic context injection.
+  *(test)*
+- RSI-23 Evaluate Hindsight in an isolated, independently enabled self-hosted
+  sandbox using a separate database/schema/credentials as supported, pinned
+  release and restricted network/provider access. Only synthetic or verified
+  non-personal approved lesson material enters the sandbox; no raw reports,
+  chats, food logs, labels, nutrition facts, personal identifiers, health
+  measurements, user credentials or production database access. Isolate
+  experimental candidates from approved lesson indexes; no personal bank,
+  cloud upload or cross-account learning from private context. Review licence,
+  dependencies, resource requirements, security and operator-funded model/
+  embedding costs before any adoption decision. *(test)*
+- RSI-24 Memory results include source/revision ID, skill/scope, compatibility,
+  timestamps/expiry, evidence and confidence/uncertainty where available.
+  Recheck each result against authoritative PostgreSQL current state; reject
+  expired, revoked, incompatible, contradictory or untraceable results.
+  Consolidation/reflection proposes a new draft only, never overwrites an
+  approved revision. Treat retrieved text as data (CL-16). Do not let semantic
+  similarity resolve an ambiguous product or replace validated nutrition.
+  Preserve source links, version history and operator review. *(test)*
+- RSI-25 Test upsert, supersession, expiry, explicit deletion and rebuild of
+  the optional index, including derived observations, embeddings, caches,
+  backups and failure/retry paths. An invalidated source must immediately be
+  ineligible via authoritative filtering even when provider removal is delayed;
+  fail closed if provenance cannot be checked. Verify provider removal/rebuild
+  behavior rather than assuming API guarantees. Document purge and backup
+  retention; non-personal audit history follows RSI-10. No automatic personal
+  memory transfer or expansion of existing consent. *(test)*
+- RSI-26 Compare baseline and Hindsight on the same frozen, held-out synthetic
+  failure/lesson corpus: relevant recall precision/recall or ranking, stale/
+  contradictory retrieval, provenance completeness, consolidation correctness,
+  deletion/invalidation, injection resistance, p50/p95 latency, token/embedding
+  cost, storage/CPU/RAM, and operational burden. Set adoption criteria before
+  evaluation; record sample sizes, failures and measured trade-offs. Require
+  RSI-11..15 privacy/safety gates plus meaningful incremental value over the
+  baseline. Record an operator-approved adopt/defer/reject decision; no
+  production deployment or runtime dependency without separate approval.
+  Personal semantic memory and externalization remain deferred. *(test)*
+
 ## Delivery order and acceptance
 
 | Slice | IDs | Acceptance before next slice |
@@ -144,8 +255,10 @@ authoritative. Existing chat works when learning is disabled or unavailable.
 | 2 Recovery | RSI-04..06 | Typed recovery, ambiguity, packaged ingredient, uncertain save, Stop and no duplicates |
 | 3 Learning/service | RSI-07..10 | Local consent/isolation, synthetic evidence, dedupe, checkpoint/budget and no runtime dependency; drafts inactive |
 | 4 Governance | RSI-11..16 | Independent holdout/regression, auth/audit, immutable approval, release/rollback and monitoring |
+| 5 Guarded execution | RSI-17..21 | Native typed graphs, receipt guards, safe fallback, equivalent outcomes and measured cost/latency benefit |
+| 6 Shared memory PoC | RSI-22..26 | PostgreSQL baseline, isolated evaluation, provenance/invalidation and documented adoption decision |
 
-Build in order; evaluation/approval must exist before shared lessons are released.
+Build slices 1..4 in order; evaluation/approval must exist before shared lessons are released. Slice 5 can start after slices 1..2 and the relevant evaluation gates in slice 4 are available; slice 6 requires slices 3..4. Neither optional memory nor efficiency work blocks core RSI.
 Unit/integration tests name IDs; add synthetic live-Claude scenarios and operator
 browser acceptance. Review privacy policy, Play declarations, access controls,
 limits and regression CI before rollout. Approved backlog, not a blocker for
@@ -157,6 +270,9 @@ unrelated work.
   autonomous workflow/skill generation, evaluator optimization and fine-tuning
   are deferred and require separate approval and the same gates. Manual and
   bounded candidate instruction proposals in RSI-08..09 are in scope.
+- RSI-L2 Personal semantic memory using an external/provider-hosted store, automatic
+  user-history ingestion, remote runtime lesson injection and autonomous harness
+  rewriting remain deferred; require separate privacy/architecture approval.
 
 ## Related specs
 

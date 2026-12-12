@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-12 Guarded execution and optional advanced memory (RSI-17..26)
+
+- Adopt HarnessMM-inspired typed execution graphs, observed-receipt guards and native callback substitution for settled read-only/pure continuations, evaluated per skill against the existing harness. Preserve all validators, budgets, permissions and confirmations; fallback on ambiguity, stale state or cancellation. No external harness dependency, autonomous rewriting or presumed benchmark savings.
+- Approve a provider-neutral background memory boundary and isolated Hindsight proof of concept for non-personal shared lessons only. Compare with structured PostgreSQL baseline on held-out scenarios, provenance, deletion, cost, latency and operational burden; adoption requires separate decision. PostgreSQL remains authoritative; no foreground calls, raw chat/health data or personal-memory externalization. Existing RSI governance applies. See spec 33 for research references, dependencies and acceptance.
+- Alternatives: integrate full frameworks now (unproven value/overhead), build semantic memory from scratch (premature), rely only on prompt caching (does not eliminate redundant reasoning). Documentation only; no code, dependency, migration or deployment changes.
+
 ## 2026-12-12 Controlled AI continuous learning (spec 33, RSI-01..16)
 
 - Approve first four backlog slices: telemetry/feedback, bounded reflection/recovery, persistent personal/shared learning and logical background service, then independent evaluation and operator approval/version/rollback. Integrate relevant domain sections; spec 33 governs the lifecycle, not existing SK/FR/MR, RP, OB, MP or catalog contracts.

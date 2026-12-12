@@ -282,6 +282,8 @@ Android telemetry, and an update to the privacy text (OB-09) before it ships.
 
 RSI-01..03, RSI-16 ([spec 33](33-ai-continuous-improvement.md)) extend OB-L2, not a parallel pipeline. Allow-listed skill/version/stage/outcome/error/recovery, counts, latency and token/cost aggregates; one logical turn, bounded attempts. Track first-attempt validation, confirmed logging, corrections, recovery, repeated failures and duplicate-write regressions with denominators/sample sizes. Keep OB-05..09 opt-out, scrubber, retention and disclosure. No raw reports, chat, images, food names, nutrients, barcodes, account IDs or health values; worker gets aggregates and synthetic/operator-reviewed non-personal reproductions only.
 
+RSI-21/26 ([spec 33](33-ai-continuous-improvement.md)) extends quality metrics with reuse eligibility/execution, skipped callbacks, guard failures, invalidation/fallback counts, p50/p95 latency and actual tokens/cost per successful task versus baseline. Record memory evaluation metrics and worker resource/cost separately. Only allow-listed aggregate categories; no execution graphs, receipts, arguments, memory content, identifiers or health data. Respect opt-out and retention.
+
 ## Later: audience (countries, devices, sources)
 
 Status: Approved 2026-12-10, not built. Where people come from and what they use, from data

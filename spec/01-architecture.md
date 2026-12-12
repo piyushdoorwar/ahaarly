@@ -28,6 +28,8 @@ Status: Approved
 
 [Spec 33](33-ai-continuous-improvement.md) RSI-09..10 adds an independently enabled logical .NET background worker using the existing backend/PostgreSQL and provider abstractions. Separate deployment only if justified. Bounded jobs, no Android background wakeups, user credentials, private chat/health access, production mutation or deployment tools; no foreground chat dependency. Existing tool validation and consent remain authoritative.
 
+RSI-17..21 adds native typed, turn-scoped guarded continuations to existing Kotlin/.NET execution paths, not a new agent framework. RSI-22..26 evaluates a provider-neutral background memory adapter with PostgreSQL baseline and optional isolated Hindsight sandbox; neither introduces a foreground dependency or approved new deployment. See [spec 33](33-ai-continuous-improvement.md).
+
 ## Android UI design workflow
 
 Prototype changes to Android screens and interactions in [the local UI preview](../ui-preview/)

@@ -170,6 +170,8 @@ Status: Approved (Built except RL-14 Play app signing, PL-Q9)
 
 RSI-11..16 ([spec 33](33-ai-continuous-improvement.md)) requires independent synthetic regression evaluation, all hard privacy/safety/contract tests, operator approval tied to immutable evaluated revision and release/rollback path. Reuse spec-first and CL-18 versioning; worker cannot edit repo or deploy. Update RL-16 privacy disclosure and verify Play declarations before enabling new processing. Existing release requirements stay.
 
+RSI-20/21/26 ([spec 33](33-ai-continuous-improvement.md)): per-skill guarded-execution flags default off until independent regression and measured efficiency gates pass; disable/fallback preserves ordinary chat. Optional Hindsight evaluation must pass privacy, removal and value gates with a separate adoption decision. No automatic framework integration or production deployment.
+
 ## Public repo hygiene
 
 - RL-08 `.gitignore` covers keystores (`*.jks`, `*.keystore`), `local.properties`,

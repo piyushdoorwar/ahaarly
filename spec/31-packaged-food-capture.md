@@ -165,6 +165,8 @@ and [28 Label reading](28-label-reading.md).
 
 RSI-04..06, RSI-11 ([spec 33](33-ai-continuous-improvement.md)): retain known packaged identity, label values and portion; resolve only gaps and retry within skill budget. Reconcile uncertain saves first; confirmed log/My Foods/catalog draft side effects remain idempotent. Synthetic tests: packaged cheese spread in a meal, ambiguous size/product, incomplete label, lost save response. Backend failures become engineering defects, not permission to invent nutrition or bypass PK/SC review.
 
+RSI-17..20 ([spec 33](33-ai-continuous-improvement.md)): evaluate guarded reuse for already resolved barcode/product/portion facts and deterministic scaling; require fresh source/target/receipt checks and revert to normal chat on ambiguity, changed quantity or stale data. No substitution for confirmation, catalog sharing or writes.
+
 ## Release checks
 
 - In the food chat, send the nutrition table, front and barcode of a pack that is not in

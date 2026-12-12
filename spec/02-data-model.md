@@ -180,6 +180,8 @@ as text (chat totals strip, reviews, Food log, My Foods, dashboard, copied summa
 
 RSI-07..10 ([spec 33](33-ai-continuous-improvement.md)) keeps personal preferences and confirmed foods in existing local models and approved backup/sync paths. No central chat/user memory store. Shared non-personal candidates, evaluations, revisions and audit history live in the backend learning schema (18). No new Room table for shared lessons in v1; runtime uses released compatible instructions only.
 
+RSI-17..19/22..25 ([spec 33](33-ai-continuous-improvement.md)): typed graph state and receipts stay turn-local in v1, with no new shared decision cache. Optional memory indexes are derived from versioned non-personal learning records; PostgreSQL approval/revision state remains authoritative, with expiry/invalidation and rebuild tests. No user memory table or mandatory vector extension.
+
 ## Migrations
 
 Schema is exported. Every version bump ships a Room migration and a migration test.
