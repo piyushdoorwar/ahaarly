@@ -80,6 +80,16 @@ Status: Built (except a unit test for HC-20, whose selection is still a Room que
   on any day are counted app-wide. While the count is above zero, the Food log shows "N
   entries are not in Health Connect" with **Retry all**, which runs HC-08 for each affected
   day, and lists each affected day as a button that opens that day's chat (FL-12). *(test)*
+- HC-20a **Shared retry selection and fresh retry snapshot.** Use a tested core rule
+  for the three retryable statuses: confirmed and sync_failed are writes; pending_delete
+  is removal. Synced, proposed, edited and all other states are excluded. The Room
+  selection and per-day retry share these status definitions. Deduplicate affected dates
+  in chronological order; omit the displayed day only from navigation buttons, never
+  from the count or Retry all. Retry all reads a fresh local database snapshot at action
+  start and attempts each affected date once, continuing past isolated day failures and
+  reporting incomplete retries. Cancellation propagates; no background Health Connect
+  reads are added. *(tests: status selection, SQL parity, affected dates, fresh snapshot,
+  per-day failure isolation, cancellation)*
 - HC-16 After every write, the app reads the written records back and checks the core
   values match; a mismatch marks the entry `sync_failed` with the reason. *(test: compare)*
 - HC-17 Reads only happen in the foreground (Health Connect rule) and only for the day on
