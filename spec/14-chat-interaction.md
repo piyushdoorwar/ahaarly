@@ -1,6 +1,6 @@
 # 14 Chat interaction
 
-Status: Approved (MN-01/02, OC-01..07 and TS-01..02 implemented;
+Status: Approved (MN-01..03, OC-01..07 and TS-01..02 implemented;
 latest totals regression CI and device visual/accessibility acceptance pending)
 
 These requirements apply to the food-logging chat and the temporary My Foods chat

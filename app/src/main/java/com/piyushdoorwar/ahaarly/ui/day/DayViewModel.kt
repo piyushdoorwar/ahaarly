@@ -273,8 +273,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     /** Spec 14: the Rename dialog's sparkle. Reports a title or an error message. */
     fun suggestTitle(id: String, onResult: (title: String?, error: String?) -> Unit) {
         viewModelScope.launch {
-            val key = container.keys.useSaved() ?: return@launch onResult(null, "Add an API key to suggest a title.")
             try {
+                val key = container.keys.useSaved() ?: return@launch onResult(null, "Add an API key to suggest a title.")
                 val title = container.chat.suggestTitle(id, key, container.settings.values.first())
                 onResult(title, if (title == null) "Couldn't suggest a title for this chat." else null)
             } catch (e: CancellationException) {
@@ -285,9 +285,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun rename(id: String, name: String) {
-        val title = name.trim().take(80)
-        if (title.isNotBlank()) viewModelScope.launch { dao.rename(id, title) }
+    fun rename(id: String, name: String, onComplete: (String?) -> Unit) {
+        viewModelScope.launch {
+            onComplete(persistChatTitle(name) { title -> dao.rename(id, title) })
+        }
     }
 
     fun refreshDate(active: Boolean = foreground) {

@@ -171,7 +171,7 @@ interface DayDao {
     @Query("SELECT * FROM conversation WHERE id = :id") suspend fun conversation(id: String): Conversation?
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertConversation(row: Conversation)
     @Query("UPDATE conversation SET last_used_at = :at WHERE id = :id") suspend fun touchConversation(id: String, at: Long)
-    @Query("UPDATE conversation SET title = :title, renamed = 1 WHERE id = :id") suspend fun rename(id: String, title: String)
+    @Query("UPDATE conversation SET title = :title, renamed = 1 WHERE id = :id") suspend fun rename(id: String, title: String): Int
     @Query("UPDATE conversation SET title = :title WHERE id = :id AND renamed = 0 AND title = 'New chat'")
     suspend fun titleConversation(id: String, title: String)
     @Query("UPDATE conversation SET title = :title WHERE id = :id AND renamed = 0")

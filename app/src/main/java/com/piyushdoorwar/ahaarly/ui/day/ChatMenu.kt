@@ -250,29 +250,36 @@ internal fun ChatMenu(
         }
     }
     renaming?.let { chat ->
-        var name by remember(chat.id) { mutableStateOf(chat.title) }
-        var suggesting by remember(chat.id) { mutableStateOf(false) }
-        var problem by remember(chat.id) { mutableStateOf<String?>(null) }
-        AlertDialog(onDismissRequest = { renaming = null }, title = { Text("Rename chat") },
+        var state by remember(chat.id) { mutableStateOf(RenameChatState(chat.title)) }
+        AlertDialog(onDismissRequest = { if (!state.saving) renaming = null }, title = { Text("Rename chat") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(name, { name = it }, label = { Text("Title") }, singleLine = true, trailingIcon = {
-                        if (suggesting) ActivityProgress(Modifier.size(20.dp))
-                        else IconButton(onClick = {
-                            suggesting = true
-                            problem = null
-                            vm.suggestTitle(chat.id) { title, error ->
-                                suggesting = false
-                                title?.let { name = it }
-                                problem = error
-                            }
-                        }) { Icon(painterResource(AppIcons.sparkle), "Suggest a title", tint = colors.accent) }
-                    })
-                    problem?.let { Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall) }
+                    OutlinedTextField(state.name, { state = state.edit(it) }, label = { Text("Title") },
+                        enabled = !state.busy, singleLine = true, trailingIcon = {
+                            if (state.suggesting) ActivityProgress(Modifier.size(20.dp))
+                            else IconButton(enabled = !state.busy, onClick = {
+                                if (!state.busy) {
+                                    state = state.beginSuggestion()
+                                    vm.suggestTitle(chat.id) { title, error ->
+                                        state = state.finishSuggestion(title, error)
+                                    }
+                                }
+                            }) { Icon(painterResource(AppIcons.sparkle), "Suggest a title", tint = colors.accent) }
+                        })
+                    if (state.saving) Text("Saving…", style = MaterialTheme.typography.bodySmall)
+                    state.problem?.let { Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall) }
                 }
             },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.rename(chat.id, name); renaming = null }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } })
+            confirmButton = { TextButton(enabled = state.canSave, onClick = {
+                if (state.canSave) {
+                    state = state.beginSave()
+                    vm.rename(chat.id, state.name) { error ->
+                        if (error == null) renaming = null
+                        else state = state.saveFailed(error)
+                    }
+                }
+            }) { Text(if (state.saving) "Saving…" else "Save") } },
+            dismissButton = { TextButton(enabled = !state.saving, onClick = { if (!state.saving) renaming = null }) { Text("Cancel") } })
     }
 }
 
