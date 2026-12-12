@@ -1,0 +1,144 @@
+package com.piyushdoorwar.ahaarly.data.auth
+
+import com.piyushdoorwar.ahaarly.core.auth.AuthConfig
+import com.piyushdoorwar.ahaarly.core.auth.AuthPolicy
+import com.piyushdoorwar.ahaarly.core.auth.UpdateProfilePayload
+import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
+import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
+import com.piyushdoorwar.ahaarly.data.catalog.shouldRetryCatalogDraft
+import com.sun.net.httpserver.HttpServer
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.URL
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+/** RL-26: real loopback HTTP; the production HTTPS origin guard is still exercised. */
+class BackendAuthClientHttpTest {
+    private data class Response(val status: Int, val body: String = "", val retryAfter: String? = null)
+    private data class Request(val method: String, val path: String, val authorization: String?, val body: String)
+    private val replies = LinkedBlockingQueue<Response>()
+    private val requests = LinkedBlockingQueue<Request>()
+    private lateinit var server: HttpServer
+    private lateinit var client: BackendAuthClient
+
+    @Before fun start() {
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            try {
+                requests.add(Request(exchange.requestMethod, exchange.requestURI.path,
+                    exchange.requestHeaders.getFirst("Authorization"),
+                    exchange.requestBody.use { it.readBytes().decodeToString() }))
+                val response = replies.poll() ?: Response(500)
+                response.retryAfter?.let { exchange.responseHeaders.set("Retry-After", it) }
+                val bytes = response.body.encodeToByteArray()
+                exchange.responseHeaders.set("Content-Type", "application/json")
+                exchange.sendResponseHeaders(response.status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
+                if (bytes.isNotEmpty()) exchange.responseBody.use { it.write(bytes) }
+            } finally { exchange.close() }
+        }
+        server.start()
+        client = BackendAuthClient("1.2.3", BackendVersionGate("1.2.3"), AuthConfig.BASE_URL) { url ->
+            URL("http://127.0.0.1:${server.address.port}${url.file}").openConnection() as HttpURLConnection
+        }
+    }
+
+    @After fun stop() { server.stop(0) }
+
+    private fun request(): Request = checkNotNull(requests.poll(2, TimeUnit.SECONDS))
+    private suspend fun failure(block: suspend () -> Unit): BackendAuthClient.AuthHttpException {
+        try { block() } catch (e: BackendAuthClient.AuthHttpException) { return e }
+        error("Expected HTTP error")
+    }
+
+    private val user = """{"id":"invented-account","email":"example@example.invalid","displayName":"Example"}"""
+    private val session = "invented-session-value"
+
+    @Test fun `RL-26 GA-01 GA-02 sign in sends only the ID token and decodes response`() = runBlocking {
+        replies.add(Response(200, """{"sessionToken":"invented-session-value","expiresAt":"2027-01-01","isNewUser":true,"user":$user}"""))
+        val result = client.exchangeGoogleIdToken("invented-google-value")
+        assertEquals(session, result.sessionToken)
+        assertTrue(result.isNewUser)
+        val sent = request()
+        assertEquals("POST", sent.method)
+        assertEquals("/api/v1/auth/google", sent.path)
+        assertNull(sent.authorization)
+        assertEquals("invented-google-value", Json.parseToJsonElement(sent.body).jsonObject.getValue("idToken").jsonPrimitive.content)
+    }
+
+    @Test fun `RL-26 GA-03 GA-10 GA-L6 GA-L7 decodes authoritative account errors`() = runBlocking {
+        replies.add(Response(401, """{"error":"session_expired"}"""))
+        val expired = failure { client.fetchMe(session) }
+        assertTrue(AuthPolicy.isAuthoritativeSignOutStatus(expired.statusCode))
+        assertEquals("Bearer $session", request().authorization)
+        replies.add(Response(403, """{"error":"waitlisted","accountId":"00000000-0000-0000-0000-000000000001","position":4}"""))
+        assertEquals(4, failure { client.exchangeGoogleIdToken("invented-google-value") }.waitlist?.position)
+        request()
+        for (code in listOf("deletion_pending", "account_deleted")) {
+            replies.add(Response(403, """{"error":"$code","reference":"invented-reference"}"""))
+            assertEquals(code, failure { client.fetchMe(session) }.deletion?.error)
+            request()
+        }
+    }
+
+    @Test fun `RL-26 GA-L1 GA-L2 profile deletion and logout use the correct HTTP contract`() = runBlocking {
+        replies.add(Response(200, user))
+        assertEquals("invented-account", client.fetchMe(session).id)
+        assertEquals("/api/v1/me", request().path)
+        replies.add(Response(200, user))
+        client.updateProfile(session, UpdateProfilePayload(displayName = "Example"))
+        val update = request()
+        assertEquals("PUT", update.method)
+        assertEquals("/api/v1/me/profile", update.path)
+        assertEquals("Example", Json.parseToJsonElement(update.body).jsonObject.getValue("displayName").jsonPrimitive.content)
+        replies.add(Response(200, """{"reference":"invented-reference","requestedAt":"2026-12-12"}"""))
+        assertEquals("invented-reference", client.requestDeletion(session).reference)
+        assertEquals("/api/v1/me/deletion-request", request().path)
+        replies.add(Response(204))
+        client.logout(session)
+        assertEquals("/api/v1/auth/logout", request().path)
+    }
+
+    @Test fun `RL-26 SC-09 daily quota is terminal but transient failures retry the identical draft`() = runBlocking {
+        val draft = """{"name":"Invented food"}"""
+        for ((status, code) in listOf(400 to "invalid_product_fields", 401 to "session_expired",
+            429 to "daily_draft_limit", 429 to "rate_limited", 503 to "unavailable")) {
+            replies.add(Response(status, """{"error":"$code"}""", "60"))
+            val e = failure { client.submitCatalogDraft(draft, session) }
+            assertEquals(code, e.errorCode)
+            assertEquals(status == 503 || code == "rate_limited", shouldRetryCatalogDraft(e.statusCode, e.errorCode))
+            assertEquals(draft, request().body)
+        }
+        replies.add(Response(202, """{"id":"invented-draft"}"""))
+        client.submitCatalogDraft(draft, session)
+        assertEquals(draft, request().body)
+    }
+
+    @Test fun `RL-26 RP-03 reply report sends an allowlisted payload not the session credential`() = runBlocking {
+        replies.add(Response(202, """{"id":"invented-report"}"""))
+        client.submitReplyReport(session, ReplyReportPayload("invented-report", "Invented reply", "other", null, null, null, "1.2.3"))
+        val sent = request()
+        assertEquals("/api/v1/reports", sent.path)
+        assertEquals("Bearer $session", sent.authorization)
+        assertFalse(sent.body.contains(session))
+        assertEquals(setOf("id", "reply", "reason", "comment", "model", "promptVersion", "appVersion"),
+            Json.parseToJsonElement(sent.body).jsonObject.keys)
+    }
+
+    @Test fun `RL-26 GA-05 production guard refuses unapproved origins before transport`() = runBlocking {
+        for (origin in listOf("http://ahaarly.piyushdoorwar.com", "https://example.invalid", "https://ahaarly.piyushdoorwar.com:444")) {
+            val blocked = BackendAuthClient("1.2.3", BackendVersionGate("1.2.3"), origin)
+            try { blocked.fetchMe(session); fail("Expected blocked host") }
+            catch (e: IOException) { assertEquals("Blocked API host", e.message) }
+        }
+    }
+}

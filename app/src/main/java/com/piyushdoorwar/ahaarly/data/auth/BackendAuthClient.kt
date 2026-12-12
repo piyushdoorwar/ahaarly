@@ -50,11 +50,14 @@ internal suspend fun AppContainer.sendReplyReport(payload: ReplyReportPayload): 
 }
 
 /** GA-05, GA-06: HTTPS client for Ahaarly auth and profile APIs. Never logs tokens or bodies. */
-class BackendAuthClient(
+class BackendAuthClient internal constructor(
     private val version: String?,
     private val versionGate: BackendVersionGate,
-    private val baseUrl: String = AuthConfig.BASE_URL,
+    private val baseUrl: String,
+    private val openConnection: (URL) -> HttpURLConnection,
 ) {
+    constructor(version: String?, versionGate: BackendVersionGate, baseUrl: String = AuthConfig.BASE_URL) :
+        this(version, versionGate, baseUrl, { it.openConnection() as HttpURLConnection })
     class AuthHttpException(val statusCode: Int, val errorCode: String?, val deletion: DeletionNotice? = null,
         val retryAfterSeconds: Long? = null, val waitlist: com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt? = null) :
         IOException("HTTP $statusCode") {
@@ -144,7 +147,8 @@ class BackendAuthClient(
         val fullUrl = baseUrl.trimEnd('/') + path
         if (!AuthUrls.isAllowedApiUrl(fullUrl)) throw IOException("Blocked API host")
 
-        val conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
+        // RL-26: inject the transport in JVM tests, never the production URL allowlist.
+        val conn = openConnection(URL(fullUrl)).apply {
             requestMethod = method
             instanceFollowRedirects = false
             connectTimeout = 15_000

@@ -64,7 +64,7 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
             finish("shared")
         } catch (e: BackendAuthClient.AuthHttpException) {
             if (e.statusCode == 409 && e.errorCode == "catalog_product_exists") finish("already_listed")
-            else if (e.statusCode == 429 || e.statusCode == 426 || e.statusCode in 500..599) Result.retry()
+            else if (shouldRetryCatalogDraft(e.statusCode, e.errorCode)) Result.retry()
             else finish("not_shared")
         } catch (_: IOException) {
             Result.retry()
@@ -104,3 +104,8 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
         }
     }
 }
+
+/** RL-26 / SC-09: the daily quota is terminal; transient throttling can recover. */
+internal fun shouldRetryCatalogDraft(statusCode: Int, errorCode: String?): Boolean =
+    statusCode == 426 || statusCode in 500..599 ||
+        (statusCode == 429 && errorCode == "rate_limited")
