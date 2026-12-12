@@ -66,6 +66,38 @@ class LiveClaudeContractTest {
         }
     }
 
+    @Test fun `CL-09b compare full and reduced replay on an independent synthetic drink`() {
+        assumeTrue("Set AHAARLY_LIVE_HISTORY_EXPERIMENT=1 to opt into extra paid calls",
+            System.getenv("AHAARLY_LIVE_HISTORY_EXPERIMENT") == "1")
+        val key = live()
+        val route = routes.getValue("fast")
+        val image = java.awt.image.BufferedImage(320, 320, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val bytes = java.io.ByteArrayOutputStream()
+        check(javax.imageio.ImageIO.write(image, "png", bytes))
+        val encoded = java.util.Base64.getEncoder().encodeToString(bytes.toByteArray())
+        val old = JsonObjectMessage("""{"role":"user","content":[{"type":"text","text":"Invented oats, 100 g."},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"$encoded"}}]}""")
+        val full = listOf(old, JsonObjectMessage("""{"role":"assistant","content":[{"type":"text","text":"Noted the oats."}]}"""),
+            user("What is plain water?"), JsonObjectMessage("""{"role":"assistant","content":[{"type":"text","text":"Water is a drink."}]}"""),
+            user("I just drank exactly 250 mL of plain water. Prepare the review proposal for this drink only."))
+        val candidate = ReplayHistoryCandidate.select(full, independentContextForEvaluation = true)
+        assertEquals(1, candidate.omittedPhotos)
+        for ((label, history) in listOf("full" to full, "candidate" to candidate.messages)) {
+            val started = System.nanoTime()
+            val reply = accepted("CL-09b $label") { service.reply(key, route, history) }
+            val elapsed = (System.nanoTime() - started) / 1_000_000
+            // Numeric synthetic-fixture metrics only; never log request or response bodies.
+            println("CL-09b $label: input=${reply.inputTokens} cacheRead=${reply.cacheRead} cacheWrite=${reply.cacheWrite} output=${reply.outputTokens} ms=$elapsed")
+            assertEquals("tool_use", reply.stopReason)
+            val tool = reply.blocks.map { it.jsonObject }.single { it["type"]?.jsonPrimitive?.content == "tool_use" }
+            assertEquals(RequestPlan.PROPOSAL_TOOL, tool["name"]?.jsonPrimitive?.content)
+            val input = tool.getValue("input").toString()
+            val drinks = ProposalParser.drinks(input)
+            assertEquals(1, drinks.size)
+            assertEquals(250.0, requireNotNull(drinks.single().volume(bottleMl = null)), 0.5)
+            assertTrue(ProposalParser.parse(input).isEmpty())
+        }
+    }
+
     @Test fun `CL-05f food chat request is accepted on every route`() {
         val key = live()
         routes.forEach { (name, route) ->

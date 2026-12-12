@@ -34,7 +34,7 @@ its row in the index below; a release review checks that every status matches th
 | 03 | [03-health-connect.md](03-health-connect.md) | Permissions, write, update, delete | Built (HC-20/HC-20a implemented; CI/device acceptance pending) |
 | 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Approved (ST-21 preference feedback and ST-05b implemented; CI/device acceptance pending; Terms link not built, PL-28) |
 | 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Approved (Built except the DC-04 look, TS-01) |
-| 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (Built except MR-03 label routing and spec 28; CL-09b planned; CL-19 gated candidate implemented, validation pending); spec 33 integration planned |
+| 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (Built except MR-03 label routing and spec 28; CL-09b evaluation candidate partial; CL-19 gated candidate implemented, validation pending); spec 33 integration planned |
 | 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync, edit mode | Approved (existing behavior built; UX integration planned); CF-04a implemented (CI passed; device acceptance pending) |
 | 08 | [08-memory.md](08-memory.md) | Folded into 13, 14 and 15 | Superseded |
 | 09 | [09-backup.md](09-backup.md) | Export and import | Approved (BK-16a and BK-05a implemented; spec 32 replaces BK-11..BK-13; CI/device acceptance pending) |

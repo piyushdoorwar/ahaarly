@@ -2,7 +2,7 @@
 
 Status: Approved (Built except label-photo routing in MR-03 and spec 28)
 
-CL-09b remains planned. CL-19 has an opt-in turn-client candidate and lifecycle regression tests; CI, in-flight Stop and performance acceptance remain pending. Default chat continues to use one client per call.
+CL-09b has an isolated, opt-in older-photo evaluation candidate and synthetic replay tests; provider, quality, cost and latency acceptance remain pending. Production replay is unchanged. CL-19 has an opt-in turn-client candidate and lifecycle regression tests; CI, in-flight Stop and performance acceptance remain pending. Default chat continues to use one client per call.
 
 All calls go to the Messages API through the official Java SDK, with my key, from the
 phone. No proxy.
@@ -162,6 +162,13 @@ phone. No proxy.
   correctness and cost per successful proposal using the matched denominators in
   [RSI-03](33-ai-continuous-improvement.md). Keep the current replay behavior until the
   candidate shows savings and preserves correctness and the privacy rules in CL-15.
+  Initial candidate (partial): evaluation only, caller establishes independent context;
+  retains all text and recent two user exchanges, preserves tool-bearing exchanges and
+  falls back on signed thinking or unfamiliar blocks. No automatic intent inference or
+  production switch. Local opt-in `AHAARLY_LIVE_HISTORY_EXPERIMENT=1` plus the existing
+  live Claude key runs a matched synthetic drink comparison and prints only token/cache
+  counts and latency. Broader correctness fixtures, settled-text condensation and
+  matched cost/quality acceptance remain open.
 
 ## Responses and errors
 
