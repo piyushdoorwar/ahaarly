@@ -1,6 +1,6 @@
 # 04 Settings
 
-Status: Built
+Status: Approved (ST-05b removal feedback pending; existing requirements built)
 
 ## M2 acceptance checks
 
@@ -56,6 +56,17 @@ Status: Built
 - ST-04 "Test key" calls the Models API. Success shows the model count; failure shows the
   API's error type (401 "Key rejected", network error "No connection"), never the key.
 - ST-05 "Remove key" deletes the ciphertext after I confirm in a dialog.
+- ST-05b **Reliable key removal feedback (LK-19).** Keep the confirmation open and
+  show "Removing…" immediately while deletion is running. Prevent repeated confirmation
+  and dismissal while busy. If encrypted storage deletion fails, retain the existing key
+  display and any replacement input, show a safe error inside the dialog, and offer Retry
+  or Cancel. If the key is deleted but model-cache clearing fails, show that the key is
+  already removed and offer retry of the idempotent removal/cleanup; do not claim the key
+  is still saved. Cancel after partial success leaves a visible cleanup retry action;
+  starting a new key save supersedes the old removal feedback. Close the dialog and clear
+  replacement input only when both operations succeed. Announce progress and error text
+  through a polite accessibility live region. Never expose the key or exception details.
+  *(test: duplicate/dismiss guards, failure before and after key deletion, retry and success)*
 - ST-05a With no key saved, AI setup shows the password field and a full-width **Save key**
   primary action. With a key saved, it shows a key card instead: "Key saved", "Ends in
   ...xxxx", and the latest test result. **Test key** is a text-labeled action. A pencil
