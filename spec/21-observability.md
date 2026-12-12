@@ -308,8 +308,12 @@ has the Android version and app version but no country or device model.
   two-letter country code Cloudflare derives for each request (`request.cf.country`) to every
   Android event it writes, as a new fixed column (`blob10`). The app never sends a country
   and the Worker ignores any it sends. The Worker never stores the IP address, city, region
-  or coordinates; an unknown country is stored as empty. *(test: the Worker writes the
-  edge country and drops a client-supplied one)*
+  or coordinates; an unknown country is stored as empty. Accept only two uppercase
+  ASCII letters from the edge; Cloudflare's unknown `XX` and non-country `T1`, missing
+  or malformed values map to empty. Append `blob10` without shifting existing columns;
+  do not add location to error/crash log records. Update the website and in-app privacy
+  disclosures before enabling collection in production. *(test: the Worker writes the
+  edge country, ignores client body/header country, and handles unknown values)*
 - OB-L15 **Device on app open.** The `app_open` event adds the device manufacturer and model
   (`Build.MANUFACTURER`, `Build.MODEL`, each trimmed to 40 printable characters), the app's
   language (the two-letter language of the current locale, not the region), and a form
