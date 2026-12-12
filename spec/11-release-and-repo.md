@@ -76,7 +76,8 @@ Status: Approved (Built except RL-14 Play app signing, PL-Q9, and the test cover
      `scripts/check_drive_acceptance.py` verifies the recorded device acceptance against
      a fingerprint of the tested sync implementation; the tagged release prepare job
      independently applies the same guard before any deployment. Missing or stale
-     evidence blocks promotion;
+     evidence blocks promotion once the gate is enforced; until the first Play upload it
+     only warns (DS-24a);
   5. the CL-05f live Claude check passes on this exact commit.
   It prints what it checked, never secret values. *(test: secret names parsed from the
   workflow)*

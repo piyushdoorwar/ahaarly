@@ -2,8 +2,9 @@
 
 Status: Approved 2026-12-11 for phase 1 (DS-01 to DS-24). Phase 2 (DS-30 to DS-37,
 other devices and the `/app` website) is Draft. Phase 1 implementation (DS-01 to DS-23)
-is enabled on main. DS-24 physical-device acceptance remains a release prerequisite;
-do not mark the phase Built or promote a release until it passes. The Play Data safety
+is enabled on main. DS-24 physical-device acceptance is deferred for site releases
+(DS-24a) and remains a prerequisite for the first Play upload; do not mark the phase
+Built until it passes. The Play Data safety
 answers are updated in the draft, not submitted to Play Console.
 Shared-photo cleanup is conservative when multiple device histories exist; cross-device
 garbage collection is deferred to phase 2.
@@ -161,6 +162,13 @@ local storage, offline included. Drive holds the user's data; PostgreSQL never d
   only after observing its result. Commit the evidence. RL-21 preflight and the
   tagged release's prepare job refuse missing, incomplete or stale evidence.
   Changes to the covered sync implementation require a new acceptance run.
+- DS-24a **Gate deferred until the first Play upload.** `spec/drive-sync-acceptance.json`
+  carries `enforced`. While it is `false`, the guard prints every missing item as a
+  warning and lets site releases through; while `true`, it blocks as DS-24 says. It is
+  set to `true`, with passing evidence for the tagged code, before the first upload to
+  any Play track (PL-10, M9), and never set back to `false` after that. Until then the
+  developer runs the checklist on their own phone as each site release is tried. *(test:
+  unenforced evidence warns and passes; enforced evidence blocks)*
   - Connect Drive on a library with photos. Check the first upload sends every photo once.
     Log one meal with a photo and check the next upload is that photo plus one small
     segment, not the whole library.

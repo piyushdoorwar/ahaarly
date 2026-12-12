@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-12 DS-24 device gate warns until the first Play upload (DS-24a)
+
+- **Site releases go out while the real-device Drive checklist is pending.** The guard
+  blocked v0.13.0 with all seven checks pending. The app is not on Play yet; the
+  developer tests the site build on their own phone. The gate is switched on, with
+  evidence, before the first Play upload (PL-10) and stays on. Why: the checklist needs a
+  spare device and a throwaway Google account, which are not ready, and holding every
+  site release on it stops unrelated fixes. Alternatives: delete the guard (loses the
+  Play-time protection); run the checklist now (no spare device today). Risk accepted:
+  site users get continuous Drive backup that has passed automated tests only.
+
 ## 2026-12-12 Status: the AWS origin is live, account deletion is built
 
 - **PB-06..PB-09 are live; the GA-L section is built.** The operator confirmed the Lightsail
