@@ -1,6 +1,6 @@
 # 33 AI continuous learning and controlled self-improvement
 
-Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic evaluation eligibility gate implemented (CI pending); RSI-07, RSI-09 and remaining RSI-10..26 planned (RSI-22..26 proof of concept only). Automated
+Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic evaluation eligibility gate implemented (CI pending); RSI-09/10 checkpoint and lease/budget foundation implemented (partial; CI pending); RSI-07 and remaining RSI-09..26 planned (RSI-22..26 proof of concept only). Automated
 prompt search, autonomous workflow rewriting and model training are deferred
 (RSI-L1).
 
@@ -155,8 +155,21 @@ Synthetic SQLite integration tests exercise persistence, duplicate protection,
 rollback, immutability and cancellation. The context is not registered in
 the production service and has no migration, credential, endpoint, hosted job,
 approval or runtime reader. PostgreSQL migration/least-privilege roles,
-evaluation/revision/checkpoint tables, retention, worker budgets, governance and
+evaluation/revision tables, retention, remaining worker integration, governance and
 live evaluation remain planned; no production learning is enabled. CI pending.
+
+RSI-09/10 checkpoint slice (partial): the isolated Learning context now maps
+learning.job_checkpoints with a unique candidate fingerprint, UUIDv7 ID, version
+concurrency token, typed state, fenced time-limited leases, retry backoff,
+and pessimistic cumulative attempt/token/cost/time reservations. Disabled or
+paused mode cannot acquire; a kill transition invalidates an existing job lease.
+A stale or duplicate completion cannot change the checkpoint. SQLite tests cover
+cross-context dedupe, expiry, backoff, budget exhaustion, cancellation and
+optimistic concurrency. This is coordination infrastructure only: no hosted
+worker, provider access, production credentials, production migration, global
+operator control wiring, or evaluator execution is enabled. The eventual executor
+must enforce the reservation before provider calls, honor cancellation/kill and
+reconcile uncertain receipts; live PostgreSQL acceptance remains planned. CI pending.
 
 ## Phase 4: evaluation, admin approval, versioning and rollback
 
