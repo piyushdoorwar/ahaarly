@@ -15,6 +15,9 @@ import com.piyushdoorwar.ahaarly.data.update.UpdateStore
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import android.os.SystemClock
+import com.piyushdoorwar.ahaarly.ui.components.refreshProgressRemainingMillis
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +71,7 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
         if (_about.value.checking) return
         _about.value = _about.value.copy(checking = true)
         viewModelScope.launch {
+            val startedAt = SystemClock.elapsedRealtime()
             var failure = false
             try {
                 val auto = store.automatic()
@@ -119,7 +123,11 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
             } catch (_: Exception) {
                 if (manual) _about.value = _about.value.copy(status = "Couldn't check for updates. Try again.")
             } finally {
-                _about.value = _about.value.copy(checking = false)
+                try {
+                    if (manual) delay(refreshProgressRemainingMillis(SystemClock.elapsedRealtime() - startedAt))
+                } finally {
+                    _about.value = _about.value.copy(checking = false)
+                }
             }
         }
     }

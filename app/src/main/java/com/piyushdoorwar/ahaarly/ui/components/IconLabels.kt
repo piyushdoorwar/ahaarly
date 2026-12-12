@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -109,3 +112,19 @@ internal fun ActivityProgress(
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate },
         tint = tint)
 }
+
+/** LK-19a: stable target, accessible progress and reduced-motion-aware refresh. */
+@Composable
+internal fun RefreshActionIcon(label: String, busyLabel: String, running: Boolean,
+    enabled: Boolean = true, tint: Color = LocalAhaarlyColors.current.accent, onClick: () -> Unit) {
+    if (running) Box(Modifier.size(48.dp).semantics {
+        contentDescription = busyLabel
+        liveRegion = LiveRegionMode.Polite
+    }, contentAlignment = Alignment.Center) {
+        ActivityProgress(Modifier.size(24.dp), tint)
+    } else TooltipIconButton(AppIcons.refresh, label, tint = tint, enabled = enabled, onClick = onClick)
+}
+
+/** Only explicit refresh feedback is held; never repeat the underlying operation. */
+internal fun refreshProgressRemainingMillis(elapsedMillis: Long): Long =
+    (600L - elapsedMillis.coerceAtLeast(0L)).coerceAtLeast(0L)

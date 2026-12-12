@@ -614,3 +614,6 @@
 .drawer-footer { min-height: 64px; padding: 0 16px; gap: 0; flex-shrink: 0; }
 .drawer-footer .link-row { min-height: 48px; gap: 12px; padding: 0; }
 .drawer-footer > .icon-button { justify-items: center; }
+
+.refresh-running .icon { animation: preview-spin .9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .refresh-running .icon { animation: none; } }

@@ -163,8 +163,13 @@ internal fun DashboardScreen(
         val error = action.error
         if (error != null && detail == null) snackbar.showSnackbar(error)
     }
-    LaunchedEffect(health.stepsRefreshError) {
-        health.stepsRefreshError?.let { snackbar.showSnackbar(it) }
+    var lastStepFeedback by remember { mutableStateOf(-1L) }
+    LaunchedEffect(health.stepsRefreshGeneration, health.stepsRefreshError, health.stepsRefreshNotice) {
+        val feedback = health.stepsRefreshError ?: health.stepsRefreshNotice
+        if (feedback != null && lastStepFeedback != health.stepsRefreshGeneration) {
+            lastStepFeedback = health.stepsRefreshGeneration
+            snackbar.showSnackbar(feedback)
+        }
     }
     val scope = rememberCoroutineScope()
     val connectionIcon: @Composable (DashboardSource) -> Unit = { source ->

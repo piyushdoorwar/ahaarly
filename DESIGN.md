@@ -264,3 +264,7 @@ named in data, so the same thing always has the same icon.
   can animate its own row instead. A capture-only edit or matched product is not a new save;
   optional telemetry and catalog delivery cannot invalidate a local commit. While the
   review is saving, show Saving… and keep the review until the local write completes.
+
+### Explicit refresh and check actions (LK-19a)
+
+Use a 48dp trailing icon target with an accessible name/tooltip, stable progress slot, duplicate-tap guard and reduced-motion support. Fast explicit checks retain progress for at least 600ms, then report actual updated/unchanged/no-data/error or review-ready outcomes through transient or existing inline feedback. Keep previous usable data while checking; routine background reads are quiet. A sync review is not a successful write. On Drinks, place sync-review then add icons on the date card, not in body buttons.

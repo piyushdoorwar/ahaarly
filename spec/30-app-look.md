@@ -193,6 +193,21 @@ before it is built in Compose.
   Connect write returns (CF-06). Work that waits on the network or Health Connect shows its
   progress or status text within 400ms (spec 14, streaming replies), never a frozen button.
 
+- LK-19a **Consistent explicit refresh and check feedback.** Use the shared refresh action
+  control for compact asynchronous reads/checks where a trailing refresh icon is appropriate.
+  Preserve its 48dp slot, immediately show progress with an accessible operation label,
+  reject duplicate activation while running, and keep progress perceptible for at least
+  600ms on fast explicit checks (no extra network calls). Use the existing motion policy;
+  when motion is disabled, keep a static progress glyph and accessible status instead.
+  Preserve usable values during transient errors. End with truthful feedback: updated,
+  unchanged/up to date, no data, failure/retry or a review ready for confirmation.
+  Prefer a transient snackbar or the existing inline status; background refreshes do not
+  announce routine successes. Do not label a review as synced or a cached read as fresh.
+  Apply to Activity step refresh, website-APK update check and Drinks sync-review preparation;
+  extend to catalog recheck and other relevant explicit retry/read controls as their
+  existing state and confirmation flows permit. No automatic writes, no artificial success,
+  and no delays to critical saves or navigation.
+
 ## Not taken from the website
 
 - The teal, lime, cyan, lilac and indigo colours, and a second colour for buttons (LK-01).

@@ -137,6 +137,8 @@ against my own targets today and how those same measures changed over the past s
   received, not a forced wearable sync. *(test: today-only bounds, empty/failure,
   permission changes, duplicate and overlapping refreshes; device acceptance: icon,
   progress and current count)*
+  Follow LK-19a: at least 600ms visible manual progress, then a short snackbar reporting
+  updated, unchanged, no data, or error. Background reads remain quiet.
 
 - DH-08 Keep all four optional targets editable in **Profile** and link to them from the
   dashboard. Keep the user's existing calorie and protein targets and their validation. Accept
@@ -181,7 +183,11 @@ against my own targets today and how those same measures changed over the past s
   connect the hydration row to the explicitly identified Food log entry instead of creating a
   second food entry. Never create hydration entries by scanning old food or chat logs.
 - DH-14 **View drinks** lists a selected day's drinks by time and lets the user edit or delete
-  them. A linked drink represents one event. Edits to its date or time affect both parts. Edits
+  them. Put the Sync existing drinks refresh icon (only when hydration sync is enabled)
+  and Add drink plus, in that order, in the date summary card header. Both have 48dp
+  targets and tooltips; remove their redundant body buttons. Sync opens the existing
+  review of eligible records across days, never writes on icon tap, and reports the
+  empty review when all are synced. Keep independent read-source and row retry actions. A linked drink represents one event. Edits to its date or time affect both parts. Edits
   to a food serving expressed in volume update the linked fluid volume in the review. For
   servings with no volume conversion, keep the reviewed amount editable. Deleting the food
   entry reviews and removes the linked hydration entry too. Removing just the linked fluid

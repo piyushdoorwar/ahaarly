@@ -1,6 +1,9 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
 import android.app.Application
+import android.os.SystemClock
+import com.piyushdoorwar.ahaarly.ui.components.refreshProgressRemainingMillis
+import kotlinx.coroutines.delay
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.piyushdoorwar.ahaarly.AhaarlyApp
@@ -50,10 +53,12 @@ internal data class DashboardHealth(
     val steps: Map<LocalDate, Long?> = emptyMap(),
     val stepsRefreshing: Boolean = false,
     val stepsRefreshError: String? = null,
+    val stepsRefreshNotice: String? = null,
+    val stepsRefreshGeneration: Long = 0,
 )
 
 internal data class DrinkAction(val busy: Boolean = false, val error: String? = null,
-    val savingLocally: Boolean = false, val locallySaved: Boolean = false) {
+    val savingLocally: Boolean = false, val locallySaved: Boolean = false, val checkingExisting: Boolean = false) {
     val status: String? get() = when {
         savingLocally -> "Saving drink…"
         locallySaved && busy -> "Finishing drink update…"
@@ -77,7 +82,8 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     private val _steps = MutableStateFlow(StepsReadState())
     val health = combine(_health, _steps) { health, steps ->
         health.copy(statuses = health.statuses + (DashboardSource.STEPS to steps.status),
-            steps = steps.counts, stepsRefreshing = steps.manual, stepsRefreshError = steps.manualError)
+            steps = steps.counts, stepsRefreshing = steps.manual, stepsRefreshError = steps.manualError,
+            stepsRefreshNotice = steps.manualNotice, stepsRefreshGeneration = steps.generation)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, DashboardHealth())
     private val _action = MutableStateFlow(DrinkAction())
     val action = _action.asStateFlow()
@@ -180,6 +186,7 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         if (started == previous) return
         _steps.value = started
         if (access != SourceStatus.LOADING) return
+        val startedAt = SystemClock.elapsedRealtime()
         try {
             val result = withContext(Dispatchers.IO) {
                 val availability = read { gateway.availability() }
@@ -209,6 +216,7 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
+            if (manual) delay(refreshProgressRemainingMillis(SystemClock.elapsedRealtime() - startedAt))
             val currentZone = ZoneId.systemDefault()
             val currentDay = DayBoundary.dayOf(Instant.now(), currentZone)
             val currentAccess = dashboardSourceStatus(DashboardSource.STEPS, settings.value?.dashboardSources, connection.value)
@@ -240,15 +248,18 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteDrink(entry: DrinkEntry) = act { container.drinks.delete(entry) }
     fun retryDrink(id: String) = act { container.drinks.retry(id) }
-    fun loadExistingDrinks(show: (List<DrinkEntry>) -> Unit) = act {
-        show(container.database.drinkDao().all().filter { it.status in setOf(DRINK_LOCAL, DRINK_PENDING, DRINK_DELETING) })
+    fun loadExistingDrinks(show: (List<DrinkEntry>) -> Unit) = act(checkingExisting = true) {
+        val startedAt = SystemClock.elapsedRealtime()
+        val rows = container.database.drinkDao().all().filter { it.status in setOf(DRINK_LOCAL, DRINK_PENDING, DRINK_DELETING) }
+        delay(refreshProgressRemainingMillis(SystemClock.elapsedRealtime() - startedAt))
+        show(rows)
     }
     fun syncExisting(entries: List<DrinkEntry>) = act { container.drinks.reviewedExisting(entries) }
     fun clearError() { if (!_action.value.busy) _action.value = DrinkAction() }
 
-    private fun act(savingLocally: Boolean = false, block: suspend () -> Unit) {
+    private fun act(savingLocally: Boolean = false, checkingExisting: Boolean = false, block: suspend () -> Unit) {
         if (_action.value.busy) return
-        _action.value = DrinkAction(busy = true, savingLocally = savingLocally)
+        _action.value = DrinkAction(busy = true, savingLocally = savingLocally, checkingExisting = checkingExisting)
         viewModelScope.launch {
             try {
                 block()

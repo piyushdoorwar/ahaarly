@@ -53,6 +53,7 @@ import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
+import com.piyushdoorwar.ahaarly.ui.components.RefreshActionIcon
 import com.piyushdoorwar.ahaarly.ui.foods.SectionHeader
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -108,11 +109,14 @@ internal fun DrinkLogScreen(
         LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                DashboardCard(date.format(dashboardDate), AppIcons.drink) {
+                DashboardCard(date.format(dashboardDate), AppIcons.drink, headerActions = {
+                    if (settings?.hydrationSync == true) RefreshActionIcon("Sync existing drinks", "Checking drinks to sync",
+                        action.checkingExisting, enabled = !action.busy) { vm.loadExistingDrinks { syncReview = it } }
+                    DrinkQuickAdd(vm, date, today, zone, settings, iconOnly = true)
+                }) {
                     if (shown.none { it.isLoggedDrink() } && external.isEmpty()) DashboardNote("No drinks logged")
                     val water = shown.filter { it.isLoggedDrink() && it.plainWater }.sumOf { it.volumeMl }
                     DashboardNote("${displayAmount(water, "mL")} mL plain water logged in Ahaarly")
-                    DrinkQuickAdd(vm, date, today, zone, settings)
                     action.status?.let { ActivityStatusLine(it, ActivityStatus.RUNNING) }
                     action.error?.let { Text(it, color = colors.warning) }
                 }
@@ -156,11 +160,6 @@ internal fun DrinkLogScreen(
             item {
                 DashboardActions {
                     SourceMessage(DashboardSource.HYDRATION, status, connect, retry, showConnected = true)
-                    if (settings?.hydrationSync == true) {
-                        DashboardOutlineAction(AppIcons.refresh, "Sync existing drinks", enabled = !action.busy) {
-                            vm.loadExistingDrinks { syncReview = it }
-                        }
-                    }
                 }
             }
         }

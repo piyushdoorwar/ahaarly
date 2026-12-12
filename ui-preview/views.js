@@ -408,9 +408,10 @@ const Ahaarly = (() => {
       const local = byDate(s.drinks, date);
       const external = !checking && !healthUnavailable && sx.otherDrinks && date === today;
       return screen("Drinks", [
-        dashcard(dateLabel(date), "drink", null, !local.length && !external && note("No drinks logged"),
-          note(number(sum(local.filter(d => d.name.toLowerCase() === "water"), "amount")) + " mL plain water logged in Ahaarly"),
-          button("Add drink", open("editDrink", { date }))),
+        dashcard(dateLabel(date), "drink", row("nowrap dashboard-card-tools",
+          sx.syncDrinks && icon("refresh", "Sync existing drinks", open("syncDrinks"), true),
+          icon("add", "Add drink", open("editDrink", { date }), true)), !local.length && !external && note("No drinks logged"),
+          note(number(sum(local.filter(d => d.name.toLowerCase() === "water"), "amount")) + " mL plain water logged in Ahaarly")),
         local.map(d => dashcard(d.name, "drink", row("",
           icon("edit", "Edit " + d.name, open("editDrink", { id: d.id })), icon("delete", "Delete " + d.name, open("deleteDrink", { id: d.id }))),
           t(number(d.amount) + " mL · " + d.time + " · Ahaarly"),
@@ -418,7 +419,7 @@ const Ahaarly = (() => {
           d.syncError && statusLine(d.syncError, "failed"),
           d.syncError && sx.syncDrinks && button("Retry sync", ["retryDrink", d.id], "secondary"))),
         external && dashcard("Health Connect", "", null, t("250 mL · 10:00"), note("Health Connect")),
-        row("", source("otherDrinks", true), sx.syncDrinks && button("Sync existing drinks", open("syncDrinks"), "secondary"))
+        source("otherDrinks", true)
       ], opts);
     }
     const weeklyCard = (m) => {
@@ -458,7 +459,9 @@ const Ahaarly = (() => {
           icon("add", "Add drink", open("editDrink", { date: today }), true),
           icon("visibility", "View drinks", go("drinks"), true)),
           stat(hydration, "No drinks logged")),
-        dashcard("Activity", "footsteps", sourceIcon("steps"), stat(steps, "No step data"))
+        dashcard("Activity", "footsteps", row("nowrap dashboard-card-tools", sourceIcon("steps"),
+          ui.stepsRefreshing ? { ...icon("status-running", "Refreshing steps", null), tone: "refresh-running" }
+            : icon("refresh", "Refresh steps", !checking && sx.steps && ui.mode !== "health-unavailable" ? ["refreshSteps"] : null, true)), stat(steps, "No step data"))
       ]
     ], { ...opts, band: "Nutrition, hydration and activity", preBody: [node("structured", { className: "dashboard-period" }, [period])] });
   }

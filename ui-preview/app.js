@@ -1334,6 +1334,17 @@ function dispatch(action) {
     }
     case "saveReview": saveReview(a, b); break;
     case "healthUnavailable": notify("Health Connect is unavailable on this device."); break;
+    case "refreshSteps": {
+      if (ui.stepsRefreshing || ui.healthChecking || !state.settings.steps || ui.mode === "health-unavailable") break;
+      ui.stepsRefreshing = true;
+      const mode = ui.mode;
+      setTimeout(() => {
+        ui.stepsRefreshing = false;
+        notify(mode === "offline" ? "Couldn't refresh steps." : "Steps unchanged in Health Connect.");
+        draw();
+      }, 650);
+      break;
+    }
     case "retryDashboard": {
       ui.healthRetrying = true;
       draw();

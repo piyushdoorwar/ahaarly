@@ -17,6 +17,7 @@ internal data class StepsReadState(
     val counts: Map<LocalDate, Long?> = emptyMap(),
     val manual: Boolean = false,
     val manualError: String? = null,
+    val manualNotice: String? = null,
 ) {
     fun begin(next: StepsRange, access: SourceStatus, manual: Boolean): StepsReadState {
         if (manual && (access != SourceStatus.LOADING || this.manual && range == next)) return this
@@ -37,7 +38,8 @@ internal data class StepsReadState(
             return StepsReadState(generation + 1, currentRange, currentAccess)
         return when (result.status) {
             SourceStatus.READY -> copy(status = SourceStatus.READY, manual = false, manualError = null,
-                counts = if (wasManual) counts + result.counts else result.counts)
+                counts = if (wasManual) counts + result.counts else result.counts,
+                manualNotice = if (wasManual) stepRefreshNotice(counts[readRange.today], result.counts[readRange.today]) else null)
             SourceStatus.FAILED -> copy(status = SourceStatus.FAILED, manual = false,
                 manualError = if (wasManual) {
                     if (counts[readRange.today] != null) "Couldn't refresh steps. Showing the last known count."
@@ -59,4 +61,10 @@ internal data class StepsReadState(
 internal suspend fun readStepCounts(range: StepsRange, now: Instant, dates: List<LocalDate>,
     query: suspend (Instant, Instant) -> Long?): Map<LocalDate, Long?> = dates.associateWith { day ->
     query(DayBoundary.startOf(day, range.zone).toInstant(), minOf(now, DayBoundary.endExclusive(day, range.zone).toInstant()))
+}
+
+internal fun stepRefreshNotice(before: Long?, after: Long?): String = when {
+    after == null -> "Refreshed. No step data in Health Connect."
+    before == after -> "Steps unchanged in Health Connect."
+    else -> "Steps updated."
 }

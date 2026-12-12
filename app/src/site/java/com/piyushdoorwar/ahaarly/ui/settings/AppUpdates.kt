@@ -62,7 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
-import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
+import com.piyushdoorwar.ahaarly.ui.components.RefreshActionIcon
 import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
 import com.piyushdoorwar.ahaarly.ui.components.SelectField
 import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
@@ -84,7 +84,7 @@ internal fun AppUpdates(updates: UpdateViewModel, openIntent: (Intent) -> Unit) 
     val colors = LocalAhaarlyColors.current
     val state = update
     // UP-03a: one Version row with the status beneath and a refresh icon for the manual check.
-    val status = when (state) {
+    val status = if (about.checking) "Checking for updates…" else if (about.status.startsWith("Couldn't check")) about.status else when (state) {
         UpdateUiState.Hidden -> if (about.checking) "Checking for updates…" else about.status
         is UpdateUiState.Available -> "Ahaarly ${state.release.version} is available"
         is UpdateUiState.NeedsPermission -> "Allow Ahaarly to install its update, then return here."
@@ -102,14 +102,8 @@ internal fun AppUpdates(updates: UpdateViewModel, openIntent: (Intent) -> Unit) 
                 Text(status, style = MaterialTheme.typography.bodyMedium,
                     color = if (state is UpdateUiState.Failed) colors.warning else colors.muted)
             }
-            if (about.checking) {
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    ActivityProgress(Modifier.size(22.dp))
-                }
-            } else {
-                HeaderIcon(AppIcons.refresh, "Check for updates", Modifier, tint = colors.muted,
-                    enabled = canCheck, onClick = updates::checkManually)
-            }
+            RefreshActionIcon("Check for updates", "Checking for updates", about.checking,
+                enabled = canCheck, tint = colors.muted, onClick = updates::checkManually)
         }
         when (state) {
             is UpdateUiState.Available -> PrimaryButton(updates::update, Modifier.fillMaxWidth()) { Text("Download and install") }

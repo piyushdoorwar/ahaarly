@@ -39,7 +39,16 @@ class StepsReadStateTest {
         assertFalse(done.manual)
         assertEquals(SourceStatus.READY, done.status)
         assertEquals(4500L, done.counts[today])
+        assertEquals("Steps updated.", done.manualNotice)
         assertEquals(8000L, done.counts[today.minusDays(1)])
+    }
+
+    @Test fun LK_19a_unchanged_manual_read_has_truthful_feedback() {
+        val started = ready.begin(range, access, true)
+        val done = started.finish(started.generation, range,
+            StepsReadResult(SourceStatus.READY, mapOf(today to 4000L)), true, range, access)
+        assertEquals("Steps unchanged in Health Connect.", done.manualNotice)
+        assertNull(done.begin(range, access, false).manualNotice)
     }
 
     @Test fun DH_20_older_periodic_read_cannot_overwrite_manual_result() {
@@ -59,6 +68,7 @@ class StepsReadStateTest {
         assertTrue(done.counts.containsKey(today))
         assertNull(done.counts[today])
         assertNull(done.manualError)
+        assertEquals("Refreshed. No step data in Health Connect.", done.manualNotice)
         assertEquals(SourceStatus.READY, done.status)
     }
 
