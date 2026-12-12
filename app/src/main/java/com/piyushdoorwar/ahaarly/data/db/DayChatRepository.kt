@@ -239,6 +239,7 @@ class DayChatRepository(
     internal suspend fun startTurn(
         chat: String, daily: LocalDate?, text: String, staged: List<File>, now: ZonedDateTime, choice: List<String>? = null,
         id: String = RecordIds.new(), plannedMeal: PlanMealLink? = null, nudge: Boolean = false,
+        labelReads: List<PhotoLabelRead?> = emptyList(),
     ): String {
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
         val paths = photos.retain(day, staged)
@@ -268,7 +269,9 @@ class DayChatRepository(
                 val planState = MealPlanProjection(planActions)
                     .discardedContext(chat, setOf(day.toString(), day.plusDays(1).toString()))
                     .map(RequestPlan::text)
-                val blocks = JsonArray(results + resolvedProposalContext(history, previous?.id) + context + planState + RequestPlan.userText(day, now, text))
+                val labelContext = if (labelReads.size == staged.size) DayLabelRouting.blocks(labelReads) else emptyList()
+                val blocks = JsonArray(results + resolvedProposalContext(history, previous?.id) + context + planState +
+                    RequestPlan.userText(day, now, text) + labelContext)
                 dao.insert(
                     ChatMessage(
                         id = id,
@@ -518,7 +521,12 @@ class DayChatRepository(
                     it.recordCost(completedReply.model, completedReply.inputTokens, completedReply.outputTokens,
                         completedReply.cacheWrite, completedReply.cacheRead)
                 }
-                dao.recordUsage("chat", route, day)(completedReply)
+                val purpose = when {
+                    releasedLabel -> "chat_label_image"
+                    withheld.isNotEmpty() -> "chat_label_text"
+                    else -> "chat"
+                }
+                dao.recordUsage(purpose, route, day)(completedReply)
             })
             val calls = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "tool_use" }
             learning?.skill = when {

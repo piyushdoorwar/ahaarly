@@ -127,6 +127,33 @@ class ClaudeServiceTest {
         }
     }
 
+    @Test fun `LR-06 LR-08 SDK sends OCR text first and only attaches the explicitly requested image`() = runBlocking {
+        val requests = LinkedBlockingQueue<String>()
+        withServer("/v1/messages", contentType = "text/event-stream", response = { _, exchange ->
+            requests.add(exchange.requestBody.bufferedReader().use { it.readText() })
+            streamFixture("request_label_photo", """{"reason":"Unclear carbs"}""")
+        }) { service ->
+            val text = JsonObjectMessage("""{"role":"user","content":[{"type":"text","text":"App withheld the label photo. Energy 100 kcal"}]}""")
+            val first = service.reply("fixture", ModelRouting.chat(emptyList(), newPhotos = false), listOf(text),
+                labelPhotoFallback = true)
+            val initial = Json.parseToJsonElement(requireNotNull(requests.poll(5, TimeUnit.SECONDS))).jsonObject
+            val initialTools = initial.getValue("tools").jsonArray.map { it.jsonObject }
+            assertEquals("false", initialTools.single { it.getValue("name").jsonPrimitive.content == "request_label_photo" }
+                .getValue("strict").jsonPrimitive.content)
+            assertTrue(initial.getValue("messages").jsonArray.single().jsonObject.getValue("content").jsonArray
+                .none { it.jsonObject.getValue("type").jsonPrimitive.content == "image" })
+            val prior = JsonObjectMessage("""{"role":"assistant","content":${first.blocks}}""")
+            val fallback = JsonObjectMessage("""{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_fixture","content":"Original attached"},{"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"AA=="}}]}""")
+            service.reply("fixture", ModelRouting.chat(emptyList(), newPhotos = true), listOf(text, prior, fallback),
+                labelPhotoFallback = true)
+            val second = Json.parseToJsonElement(requireNotNull(requests.poll(5, TimeUnit.SECONDS))).jsonObject
+            val messages = second.getValue("messages").jsonArray
+            assertEquals(initial.getValue("messages").jsonArray.single(), messages.first())
+            assertTrue(messages.last().jsonObject.getValue("content").jsonArray
+                .any { it.jsonObject.getValue("type").jsonPrimitive.content == "image" })
+        }
+    }
+
     @Test fun `CL-01 SDK sends image and tool blocks with stable cache controls and reports usage`() = runBlocking {
         val requests = LinkedBlockingQueue<Pair<String?, String>>()
         withServer("/v1/messages", contentType = "text/event-stream", response = { _, exchange ->

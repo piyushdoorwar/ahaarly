@@ -337,7 +337,7 @@ fun DayScreen(
         dismissButton = { TextButton(onClick = onQuickNoticeSeen) { Text("Got it") } })
     if (needsApiKey && action.needsKey && draft.photos.isNotEmpty()) AlertDialog(
         onDismissRequest = vm::dismissAiRequired, title = { Text("Add your API key to log with AI") },
-        text = { Text("Your text and photos will stay in the draft. Meal photos need AI; on-device label reading is not available yet.") },
+        text = { Text("Your text and photos will stay in the draft. Meal photos and unclear nutrition labels need AI; clear labels can be read on your device.") },
         confirmButton = { TextButton(onClick = { vm.dismissAiRequired(); onAiForDraft() }) { Text("Set up AI") } },
         dismissButton = { TextButton(onClick = vm::dismissAiRequired) { Text("Not now") } })
     val followUpsEnabled = !action.busy && reviewing == null && editing == null && editingDrink == null &&
@@ -407,7 +407,7 @@ fun DayScreen(
             )
             chat.daily?.let { DayTotals(logged, calorieTarget(it), Modifier.widthIn(max = ScreenContentWidth)) }
             val list = key(chat.id) { rememberLazyListState() }
-            val showStatus = action.sending || action.status != null || action.error != null
+            val showStatus = action.sending || action.status != null || action.error != null || action.labelHint != null
             val latestMessage = messages.lastOrNull()
             var seenMessageId by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
             var firstScrollEffect by remember(chat.id) { mutableStateOf(true) }
@@ -1047,6 +1047,7 @@ internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit) {
             ActivityStatusLine(action.status ?: "Working on your request…", ActivityStatus.RUNNING,
                 style = MaterialTheme.typography.bodyMedium)
         } else {
+            action.labelHint?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalAhaarlyColors.current.body) }
             action.error?.let { ActivityStatusLine(it, ActivityStatus.FAILED, style = MaterialTheme.typography.bodyMedium) }
             if (action.needsKey) TextButton(onClick = openAiSetup) { Text("Open AI setup") }
         }

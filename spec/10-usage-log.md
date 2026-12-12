@@ -57,3 +57,9 @@ Status: Approved (Built except UL-07, which waits for spec 24; UL-05a implemente
 RSI-01..03 ([spec 33](33-ai-continuous-improvement.md)) extends OB-L2 and reuses usage rows and CL-18 provenance. Aggregate requests/tokens/cost, attempts, latency and outcomes per skill without uploading raw rows/content. Distinguish cost per successful task from cost per call; worker uses operator budget, not user credits/BYOK.
 
 RSI-21/26 ([spec 33](33-ai-continuous-improvement.md)): distinguish actual provider requests from skipped reasoning callbacks, include fallback overhead, and compare total tokens/cost and p50/p95 latency per successful task. Keep background memory/embedding experiment cost in operator budget, not user credits; aggregate only.
+
+LR-10: completed label OCR provider requests have purpose `chat_label_text`,
+`chat_label_image`, `my_food_label_text` or `my_food_label_image` (displayed separately
+in Usage). Existing MR-08 model routing remains independent. Local OCR-only reviews
+do not create API usage rows; their local source marker records the path. Mixed
+photo/chat requests include all request tokens, not a label-only cost allocation.

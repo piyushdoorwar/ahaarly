@@ -16,6 +16,13 @@ class LocalLabelEntryTest {
         assertNull(item.saved)
     }
 
+    @Test fun `LR-05 LR-09 clear label asks for identity and quantity without requiring a key`() {
+        assertTrue(LocalLabelEntry.hint("", label, false)!!.contains("Log 25 g"))
+        assertTrue(LocalLabelEntry.hint("log this", label, true)!!.contains("still attached"))
+        assertNull(LocalLabelEntry.hint("What is in this label?", label, true))
+        assertNull(LocalLabelEntry.hint("", LabelRules.read("Meal photo"), false))
+    }
+
     @Test fun `LR-04 LR-09 unclear amount identity unit or label never creates a local review`() {
         for (text in listOf("log this", "log 25 g", "log 25 ml of Example snack",
             "log 25 g of snack and milk", "log 25 g of snack yesterday", "log 0 g of snack",

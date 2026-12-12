@@ -9,6 +9,14 @@ internal object LocalLabelEntry {
     private val request = Regex("""^(?:log|i ate|i drank)\s+([0-9]+(?:\.[0-9]+)?)\s*(g|ml)\s+of\s+([\p{L}\p{N}][\p{L}\p{N} .'-]{0,79})$""", RegexOption.IGNORE_CASE)
     private val ambiguous = Regex("""\b(and|or|with|plus|without|instead|yesterday|tomorrow|today|at|for|breakfast|lunch|dinner)\b""", RegexOption.IGNORE_CASE)
 
+    /** Keep the draft/photo, ask for the two facts the local parser cannot infer. */
+    fun hint(text: String, label: LabelReading, hasKey: Boolean): String? {
+        val dimension = label.capture?.basis?.value?.unit ?: return null
+        val simpleRequest = text.trim().lowercase(java.util.Locale.ROOT) in setOf("", "log", "log this", "log food", "log this food")
+        if (hasKey && !simpleRequest) return null
+        return "Read from label. Enter the product name and the amount you consumed, e.g. Log 25 $dimension of product name. Your photo is still attached."
+    }
+
     fun read(text: String, label: LabelReading): QuickRead? {
         val capture = label.capture ?: return null
         val match = request.matchEntire(text.trim()) ?: return null

@@ -60,6 +60,10 @@ private fun tokens(value: Long) = count.format(value)
 private fun purposeLabel(purpose: String) = when (purpose) {
     "chat" -> "Chat"
     "my_food" -> "My Foods"
+    "chat_label_text" -> "Chat · label OCR text"
+    "chat_label_image" -> "Chat · label image"
+    "my_food_label_text" -> "My Foods · label OCR text"
+    "my_food_label_image" -> "My Foods · label image"
     "barcode_web_search" -> "Barcode web search (tokens only)"
     "title" -> "Chat titles"
     else -> purpose.replace('_', ' ').replaceFirstChar(Char::uppercase)

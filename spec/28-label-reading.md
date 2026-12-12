@@ -4,8 +4,8 @@ Status: Approved 2026-12-09. Agreed in discussion; the thresholds in LR-04 are t
 the measurement in LR-10 before release. Built in My Foods (LR-01 to LR-09) with a
 provisional LR-04 tolerance. Food chat LR-01..09 includes local explicit single-label
 logging, per-photo OCR text-first routing and one-shot original-photo fallback
-(CI/device and live Claude acceptance pending). Broader local identity/portion flow
-and LR-10 calibration remain planned. Until calibration is done, local OCR-rule-read
+(CI/device and live Claude acceptance pending). Clear single labels ask for user-supplied identity/amount locally; a richer
+catalog-prefilled editor and LR-10 calibration remain planned. Until calibration is done, local OCR-rule-read
 products are never shared or seeded.
 
 Photos of nutrition labels carry printed text, so the phone can read them without AI. The
@@ -107,6 +107,11 @@ fallback before remote I/O, appends a hidden original-photo user turn on the dee
 tier, and retains the original OCR turn on replay. If interrupted after reservation,
 retry keeps OCR-only and asks for missing facts or a new photo rather than silently
 releasing the original again. Packaged drafts record Claude text/image provenance;
-local OCR-rule reviews never create a share action. Richer local identity/portion
-clarification, complete usage path measurement and LR-10 calibration remain planned;
-CI, device and live Claude acceptance pending.
+local OCR-rule reviews never create a share action. For clear single labels with missing identity/quantity, the draft stays attached and
+the user receives a local amount/name hint instead of an unnecessary AI request for
+photo-only or simple Log this requests (also available without a key). Each completed
+OCR provider call uses a label-text or label-image usage purpose without changing
+MR-08 routing or the database schema. The local review marker identifies OCR-rule
+reads without creating a fictional provider usage row. Mixed turns may include
+unrelated photo costs. A richer catalog-prefilled local editor and LR-10's real-pack
+calibration remain planned; CI, device and live Claude acceptance pending.

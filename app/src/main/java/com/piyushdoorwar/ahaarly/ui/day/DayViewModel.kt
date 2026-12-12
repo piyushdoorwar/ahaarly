@@ -108,6 +108,7 @@ data class ChatAction(
     val turnId: String? = null,
     val stoppedPartial: String? = null,
     val pendingSend: PendingSend? = null,
+    val labelHint: String? = null,
 ) {
     val canStopReply: Boolean get() = busy && sending && turnId != null && stoppedPartial == null
     internal val savingLocally: Boolean get() = busy && status == "Saving on this device…"
@@ -521,15 +522,30 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 setDrafts(_drafts.value - chat.id)
                 return@runAction
             }
-            if (turnId == null && choice == null && plannedMeal == null && !nudge && draft.photos.size == 1) {
-                _action.value = _action.value.copy(status = "Reading your photo…")
+            val labelReads = if (turnId == null && draft.photos.isNotEmpty()) {
+                _action.value = _action.value.copy(status = "Reading your photos…")
+                draft.photos.map { photo ->
+                    try { container.photos.readLabel(photo) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                }
+            } else emptyList()
+            val singleLabel = labelReads.singleOrNull()
+            if (turnId == null && choice == null && plannedMeal == null && !nudge && singleLabel != null) {
                 if (container.chat.tryLocalLabelTurn(chat.id, chat.daily, draft.text.trim(), draft.photos,
-                        settings, now, requireNotNull(pending).id)) {
+                        settings, now, requireNotNull(pending).id) { singleLabel }) {
                     setDrafts(_drafts.value - chat.id)
                     return@runAction
                 }
             }
             val key = container.keys.useSaved()
+            val localHint = singleLabel?.reading?.let { label ->
+                com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry.hint(draft.text, label, key != null)
+            }
+            if (turnId == null && choice == null && plannedMeal == null && !nudge && localHint != null) {
+                _action.value = ChatAction(labelHint = localHint)
+                return@runAction
+            }
             if (key == null) {
                 if (quick != null) {
                     container.chat.saveLocalTurn(chat.id, chat.daily, draft.text.trim(), quick, settings, now, requireNotNull(pending).id)
@@ -538,11 +554,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
                 if (turnId != null) dao.failReply(turnId, ReplyFailure.MISSING_KEY)
                 else _action.value = ChatAction(error = if (draft.photos.isNotEmpty())
-                    "This photo needs AI to continue. For a clear nutrition label, you can also try: Log 25 g of product name (use the amount and unit you actually consumed)."
+                    "This photo needs AI to continue. Your photo stays in the draft."
                     else "Add an Anthropic API key to chat.", needsKey = true)
                 return@runAction
             }
-            val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values, requireNotNull(pending).id, plannedMeal, nudge)
+            val requestId = turnId ?: container.chat.startTurn(chat.id, chat.daily, draft.text.trim(), draft.photos, now, choice?.values,
+                requireNotNull(pending).id, plannedMeal, nudge, labelReads = labelReads)
             _action.value = _action.value.copy(turnId = requestId)
             if (nudge) {
                 try {

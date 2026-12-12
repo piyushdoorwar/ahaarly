@@ -847,7 +847,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
                 val reply = try {
                     val partial = StringBuilder()
-                    container.claude.foodReply(key, route, plan, onComplete = dao.recordUsage("my_food", route)) { chunk ->
+                    val purpose = when {
+                        releasedThisAttempt -> "my_food_label_image"
+                        withhold -> "my_food_label_text"
+                        before.captureMode || evidence.any { it.reading.isLabel } -> "my_food_label_image"
+                        else -> "my_food"
+                    }
+                    container.claude.foodReply(key, route, plan, onComplete = dao.recordUsage(purpose, route)) { chunk ->
                         val text = partial.append(chunk).toString()
                         update { state -> if (state.id == before.id) state.copy(action = state.action.copy(replyText = text)) else state }
                     }
