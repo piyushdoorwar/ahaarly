@@ -304,6 +304,18 @@ has the Android version and app version but no country or device model.
   Grafana Cloud. Panels: page views and visits over time; a world map and a table by country;
   browser, operating system and device type (desktop, mobile, tablet); top referrers; top
   pages. Nothing new is collected, so SU-04 and the privacy policy already cover it.
+  Use Grafana Infinity with server-side bearer authentication and an exact Cloudflare API
+  allowed host. Query account-scoped `rumPageloadEventsAdaptiveGroups` filtered to the
+  Ahaarly hostname for page views/visits and breakdowns, and zone-scoped
+  `httpRequestsAdaptiveGroups` filtered to the same host and `requestSource: eyeball`
+  for separate edge request counts (not visitors). Use aggregate dimensions only;
+  no query strings, full referrer URLs, IPs, or raw user agents. Default to seven days,
+  manual refresh, bounded group limits and explicit provider-error handling; confirm
+  dataset-specific retention/query limits using the settings API before enabling.
+  Commit an importable website dashboard separately from OB-L17, with configurable
+  account/zone IDs and data source; no credentials in the repository or dashboard.
+  Live acceptance requires a dedicated read-only data source and comparison with
+  Cloudflare for the same hostname/time range. *(test: dashboard query contracts)*
 - OB-L14 **Country on app telemetry, set by the Worker.** The telemetry Worker adds the
   two-letter country code Cloudflare derives for each request (`request.cf.country`) to every
   Android event it writes, as a new fixed column (`blob10`). The app never sends a country
