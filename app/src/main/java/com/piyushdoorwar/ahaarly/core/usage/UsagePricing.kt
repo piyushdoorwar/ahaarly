@@ -27,7 +27,7 @@ internal data class CostEstimate(val knownCost: BigDecimal, val knownCalls: Int,
 
 /** Reviewed from Anthropic's official pricing page. Update before every release, not from memory. */
 internal object UsagePricing {
-    const val CHECKED_ON = "2026-12-11"
+    const val CHECKED_ON = "2026-12-12"
     const val PRICING_URL = "https://platform.claude.com/docs/en/about-claude/pricing"
     const val CONSOLE_URL = "https://platform.claude.com/"
     const val ESTIMATE_NOTE = "Estimate. Anthropic's console shows what you are billed."
