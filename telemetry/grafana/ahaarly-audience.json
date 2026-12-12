@@ -230,7 +230,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob10 AS country, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob10 != '' GROUP BY country HAVING installs >= 5 ORDER BY installs DESC LIMIT 250",
+          "query": "SELECT blob10 AS country, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND index1 != 'learning' AND blob10 != '' GROUP BY country HAVING installs >= 5 ORDER BY installs DESC LIMIT 250",
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
@@ -267,7 +267,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT SUM(installs) AS installs FROM (SELECT COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter GROUP BY blob10 HAVING installs < 5 OR blob10 = '')",
+          "query": "SELECT SUM(installs) AS installs FROM (SELECT COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND index1 != 'learning' GROUP BY blob10 HAVING installs < 5 OR blob10 = '')",
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
@@ -313,7 +313,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter",
+          "query": "SELECT COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND index1 != 'learning'",
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
@@ -453,7 +453,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob3 AS app_version, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob3 != '' GROUP BY app_version HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
+          "query": "SELECT blob3 AS app_version, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND index1 != 'learning' AND blob3 != '' GROUP BY app_version HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
@@ -490,7 +490,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob4 AS android_sdk, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob4 != '' GROUP BY android_sdk HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
+          "query": "SELECT blob4 AS android_sdk, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND index1 != 'learning' AND blob4 != '' GROUP BY android_sdk HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
@@ -527,7 +527,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob11 AS manufacturer, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob11 != '' GROUP BY manufacturer HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
+          "query": "SELECT blob11 AS manufacturer, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND index1 != 'learning' AND blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob11 != '' GROUP BY manufacturer HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
@@ -564,7 +564,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob12 AS device_model, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob12 != '' GROUP BY device_model HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
+          "query": "SELECT blob12 AS device_model, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND index1 != 'learning' AND blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob12 != '' GROUP BY device_model HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
@@ -601,7 +601,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob13 AS language, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob13 != '' GROUP BY language HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
+          "query": "SELECT blob13 AS language, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND index1 != 'learning' AND blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob13 != '' GROUP BY language HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
@@ -638,7 +638,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob14 AS form_factor, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob14 != '' GROUP BY form_factor HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
+          "query": "SELECT blob14 AS form_factor, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND index1 != 'learning' AND blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob14 != '' GROUP BY form_factor HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"

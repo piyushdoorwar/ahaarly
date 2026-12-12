@@ -49,6 +49,27 @@ function jsonRequest(path, body, headers = {}) {
 }
 
 describe("Cloudflare telemetry Worker", () => {
+  it("RSI-02 persists only bounded anonymous learning metrics", async () => {
+    const ctx = createTestEnv();
+    const payload = {installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7", appVersion: "0.3.3", sdkInt: 35,
+      events: [{category: "learning", name: "turn_execution", durationMs: 100, count: 999,
+        detail: "private example", model: "private example", learning: {skill: "food_proposal", outcome: "proposal_ready",
+          promptVersion: "2026-12-12.1", tier: "fast", attempts: 2, corrections: 1, inputTokens: 200,
+          chat: "private example", accountId: "private example"}}]};
+    const res = await worker.fetch(jsonRequest("/telemetry/v1/android", payload), ctx.env);
+    assert.equal(res.status, 202);
+    const point = ctx.androidPoints[0];
+    assert.deepEqual(point.indexes, ["learning"]);
+    assert.deepEqual(point.doubles, [1, 100, 0, 2, 0, 1, 0, 200, 0, 0, 0]);
+    assert.ok(!JSON.stringify(point).includes("private example"));
+    assert.ok(!JSON.stringify(point).includes(payload.installId));
+    assert.equal(point.blobs[5], "food_proposal");
+    payload.events[0].learning.skill = "private example";
+    const invalid = await worker.fetch(jsonRequest("/telemetry/v1/android", payload), ctx.env);
+    assert.equal(invalid.status, 400);
+    assert.equal(ctx.androidPoints.length, 1);
+  });
+
   it("OB-01 accepts valid Android usage and Health Connect batches without embedded credentials", async () => {
     const ctx = createTestEnv();
     // RL-27: Kotlin serializes the same invented fixture, Worker accepts it.

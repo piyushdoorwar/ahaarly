@@ -170,6 +170,14 @@ class AppTelemetry(
         }
     }
 
+    /** RSI-01: reuse the opt-out, bounded queue and foreground upload path. */
+    internal fun recordLearning(event: TelemetryEvent) {
+        if (!enabled || event.category != "learning") return
+        scope.launch {
+            if (settings.values.first().diagnosticsEnabled) enqueueInternal(event)
+        }
+    }
+
     fun recordFeature(name: String, screen: String, detail: String = "", secondary: Double = 0.0) {
         if (!enabled) return
         val event = TelemetryEvent(

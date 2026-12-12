@@ -20,6 +20,7 @@ export const ANDROID_SCREENS = new Set([
 /** @type {Record<string, ReadonlySet<string>>} */
 export const ANDROID_EVENTS_BY_CATEGORY = {
   lifecycle: new Set(["app_open"]),
+  learning: new Set(["turn_execution"]),
   feature: new Set([
     "dashboard_opened",
     "chat_message_sent",
@@ -244,4 +245,24 @@ export function finiteMetric(value, max = 1e12) {
     return 0;
   }
   return Math.min(value, max);
+}
+
+
+// RSI-01/02: fixed categories only. Missing or malformed aggregates are not successes.
+export function sanitizeLearning(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const skills = ["unknown", "reply", "food_proposal", "meal_plan", "app_action", "choice"];
+  const outcomes = ["proposal_ready", "reply_ready", "unresolved", "invalid", "denied", "cancelled", "provider_failure", "local_failure"];
+  const errors = new Set(["", "correction_limit", "lookup_limit", "plan_meal_obsolete", "refused", "cut_off", "stopped", "local_failure", ...ALLOWED_ERROR_REASONS]);
+  const {skill = "unknown", outcome = "unresolved", promptVersion = "", tier = "", error = ""} = raw;
+  if (!skills.includes(skill) || !outcomes.includes(outcome) || !errors.has(error)) return null;
+  if (typeof promptVersion !== "string" || (promptVersion !== "" && !/^20[0-9]{2}-[0-9]{2}-[0-9]{2}\.[0-9]{1,3}$/.test(promptVersion))) return null;
+  if (tier !== "" && !ALLOWED_MODEL_TIERS.has(tier)) return null;
+  const values = [];
+  for (const key of ["attempts", "lookups", "corrections", "escalations", "inputTokens", "outputTokens", "cacheWriteTokens", "cacheReadTokens"]) {
+    const n = raw[key] ?? 0;
+    if (!Number.isInteger(n) || n < 0 || n > (key.endsWith("Tokens") ? 100_000_000 : 32)) return null;
+    values.push(n);
+  }
+  return {skill, outcome, promptVersion, tier, error, values};
 }

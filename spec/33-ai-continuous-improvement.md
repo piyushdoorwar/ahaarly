@@ -1,6 +1,6 @@
 # 33 AI continuous learning and controlled self-improvement
 
-Status: Approved 2026-12-12; RSI-01..26 planned, not implemented (RSI-22..26 proof of concept only). Automated
+Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..26 planned (RSI-22..26 proof of concept only). Automated
 prompt search, autonomous workflow rewriting and model training are deferred
 (RSI-L1).
 
@@ -38,6 +38,15 @@ authoritative. Existing chat works when learning is disabled or unavailable.
   successful task. Define denominators, sample counts and unknowns; missing
   telemetry is not success. Do not optimize for confirmation over correctness or
   user choice. Grafana gets aggregate learning metrics. *(test)*
+
+Initial implementation (partial): DayChatRepository emits a single bounded summary per
+execution, including in-turn correction/lookup/escalation counts, terminal outcome,
+prompt version, tier, duration and completed provider token counts. The existing
+Worker discards installation and device dimensions for learning rows. Grafana has a
+skill/version baseline table. Explicit user retries are separate executions; durable
+logical-turn deduplication, per-model version, user corrections, confirmed logging,
+uncertain/duplicate writes, cost per success, and independent opt-out integration and
+privacy disclosure acceptance remain open. Reports are not ingested by this path.
 
 ## Phase 2: reflection and recovery
 

@@ -9,6 +9,7 @@ import {
   UUID_V4_RE,
   VERSION_RE,
   finiteMetric,
+  sanitizeLearning,
   sanitizeExceptionClass,
   sanitizeDeviceLabel,
   sanitizeDeviceLanguage,
@@ -172,6 +173,18 @@ async function handleAndroidTelemetry(request, env) {
     const name = typeof rawEvent.name === "string" ? rawEvent.name : "";
     if (!allowedNames.has(name)) {
       return Response.json({ error: "invalid_event_name" }, { status: 400 });
+    }
+    if (category === "learning") {
+      const summary = sanitizeLearning(rawEvent.learning);
+      if (!summary) return Response.json({ error: "invalid_learning_summary" }, { status: 400 });
+      // No install/account identifier, country, device data, stack, or arbitrary content.
+      prepared.push({ dataPoint: {
+        indexes: ["learning"],
+        blobs: ["learning", name, appVersion, "", "day_chat", summary.skill, summary.promptVersion,
+          summary.outcome, summary.tier, "", "", "", "", "", summary.error],
+        doubles: [1, finiteMetric(rawEvent.durationMs ?? 0, 3_600_000), 0, ...summary.values],
+      } });
+      continue;
     }
     const screen = typeof rawEvent.screen === "string" && ANDROID_SCREENS.has(rawEvent.screen)
       ? rawEvent.screen

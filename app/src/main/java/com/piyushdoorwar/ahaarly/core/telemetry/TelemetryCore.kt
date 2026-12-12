@@ -68,6 +68,7 @@ data class TelemetryEvent(
     val model: String = "",
     val language: String = "",
     val formFactor: String = "",
+    val learning: LearningSummary? = null,
 )
 
 @Serializable
@@ -98,6 +99,7 @@ object TelemetryScrubber {
 
     val eventsByCategory: Map<String, Set<String>> = mapOf(
         "lifecycle" to setOf("app_open"),
+        "learning" to setOf("turn_execution"),
         "feature" to setOf(
             "dashboard_opened",
             "chat_message_sent",
@@ -272,6 +274,11 @@ object TelemetryScrubber {
             event.secondary.coerceAtMost(10_000.0)
         } else 0.0
 
+        if (event.category == "learning") {
+            val summary = event.learning?.sanitized() ?: return null
+            return TelemetryEvent("learning", "turn_execution", screen = "day_chat", count = 1,
+                durationMs = durationMs, learning = summary)
+        }
         return if (event.category == "error" || event.category == "crash") {
             val safeErrorCode = if (event.errorCode in allowedErrorCodes) event.errorCode else "unexpected"
             val safeException = sanitizeExceptionClass(event.exceptionClass)

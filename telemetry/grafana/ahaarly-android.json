@@ -19,7 +19,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "1m",
   "time": {
     "from": "now-7d",
@@ -66,7 +66,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT COUNT(DISTINCT index1) AS active_installs FROM ahaarly_android WHERE timestamp > NOW() - INTERVAL '1' DAY"
+          "query": "SELECT COUNT(DISTINCT index1) AS active_installs FROM ahaarly_android WHERE index1 != 'learning' AND timestamp > NOW() - INTERVAL '1' DAY"
         }
       ]
     },
@@ -98,7 +98,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT COUNT(DISTINCT index1) AS active_installs FROM ahaarly_android WHERE timestamp > NOW() - INTERVAL '30' DAY"
+          "query": "SELECT COUNT(DISTINCT index1) AS active_installs FROM ahaarly_android WHERE index1 != 'learning' AND timestamp > NOW() - INTERVAL '30' DAY"
         }
       ]
     },
@@ -131,7 +131,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT 100.0 * (COUNT(DISTINCT index1) - COUNT(DISTINCT if(blob1 = 'crash', index1, '')) + MAX(if(blob1 = 'crash', 0, 1))) / COUNT(DISTINCT index1) AS crash_free_pct FROM ahaarly_android WHERE $timeFilter HAVING COUNT(DISTINCT index1) > 0"
+          "query": "SELECT 100.0 * (COUNT(DISTINCT index1) - COUNT(DISTINCT if(blob1 = 'crash', index1, '')) + MAX(if(blob1 = 'crash', 0, 1))) / COUNT(DISTINCT index1) AS crash_free_pct FROM ahaarly_android WHERE index1 != 'learning' AND $timeFilter HAVING COUNT(DISTINCT index1) > 0"
         }
       ]
     },
@@ -289,7 +289,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT $timeSeries AS t, COUNT(DISTINCT index1) AS active_installs FROM ahaarly_android WHERE $timeFilter GROUP BY t ORDER BY t"
+          "query": "SELECT $timeSeries AS t, COUNT(DISTINCT index1) AS active_installs FROM ahaarly_android WHERE index1 != 'learning' AND $timeFilter GROUP BY t ORDER BY t"
         }
       ]
     },
@@ -453,7 +453,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob3 AS app_version, blob4 AS android_sdk, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter GROUP BY app_version, android_sdk ORDER BY installs DESC LIMIT 20"
+          "query": "SELECT blob3 AS app_version, blob4 AS android_sdk, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE index1 != 'learning' AND $timeFilter GROUP BY app_version, android_sdk ORDER BY installs DESC LIMIT 20"
         }
       ]
     },
@@ -481,6 +481,32 @@
           "query": "SELECT blob1 AS severity, blob2 AS event, blob3 AS app_version, blob4 AS android_sdk, blob5 AS screen, blob6 AS error_detail, blob8 AS reason, blob9 AS model_tier, blob7 AS top_frame, SUM(_sample_interval * double1) AS occurrences, COUNT(DISTINCT index1) AS affected_installs FROM ahaarly_android WHERE blob1 IN ('crash', 'error') AND $timeFilter GROUP BY severity, event, app_version, android_sdk, screen, error_detail, reason, model_tier, top_frame ORDER BY occurrences DESC LIMIT 30"
         }
       ]
+    },
+    {
+      "id": 50,
+      "type": "table",
+      "title": "Learning execution baseline by skill and prompt version",
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob6 AS skill, blob3 AS app_version, blob7 AS prompt_version, blob9 AS tier, SUM(_sample_interval * double1) AS executions, SUM(_sample_interval * if(blob8 = 'proposal_ready', 1, 0)) AS proposals_ready, SUM(_sample_interval * if(blob8 = 'proposal_ready' AND double6 = 0, 1, 0)) AS proposals_without_correction, SUM(_sample_interval * if(blob8 = 'invalid', 1, 0)) AS invalid, SUM(_sample_interval * double6) AS corrections, SUM(_sample_interval * double4) AS attempts, SUM(_sample_interval * double2) / SUM(_sample_interval * double1) AS mean_latency_ms, SUM(_sample_interval * (double8 + double9 + double10 + double11)) AS observed_tokens FROM ahaarly_android WHERE index1 = 'learning' AND $timeFilter GROUP BY skill, app_version, prompt_version, tier ORDER BY executions DESC LIMIT 50"
+        }
+      ],
+      "description": "Observed executions, including explicit retries as separate executions. Proposal-ready is not confirmed logging. Rates exclude unknowns only where shown; no data is not success. Tokens are measured completed provider calls, not a cost estimate."
     }
   ],
   "links": [

@@ -304,6 +304,38 @@ class DayChatRepository(
         onStatus: (String) -> Unit = {},
         onCommitting: () -> Unit = {},
     ): String? {
+        if (telemetry == null || !settings.diagnosticsEnabled)
+            return completeTracked(chat, turnId, key, settings, now, onText, onStatus, onCommitting, null)
+        val learning = com.piyushdoorwar.ahaarly.core.telemetry.LearningExecution()
+        var result = "local_failure"
+        var error = "local_failure"
+        try {
+            val failure = completeTracked(chat, turnId, key, settings, now, onText, onStatus, onCommitting, learning)
+            error = failure.orEmpty()
+            result = when (failure) {
+                null -> if (learning.skill == "food_proposal") "proposal_ready" else "reply_ready"
+                ReplyFailure.CORRECTION_LIMIT, ReplyFailure.LOOKUP_LIMIT -> "invalid"
+                ReplyFailure.REFUSED -> "denied"
+                else -> "unresolved"
+            }
+            return failure
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            result = "cancelled"; error = "stopped"
+            throw e
+        } catch (e: com.piyushdoorwar.ahaarly.claude.ClaudeCallException) {
+            result = "provider_failure"
+            error = com.piyushdoorwar.ahaarly.claude.claudeFailure(e).reason
+            throw e
+        } finally {
+            telemetry.recordLearning(learning.event(result, error))
+        }
+    }
+
+    private suspend fun completeTracked(
+        chat: String, turnId: String, key: String, settings: Settings, now: ZonedDateTime,
+        onText: (String) -> Unit, onStatus: (String) -> Unit, onCommitting: () -> Unit,
+        learning: com.piyushdoorwar.ahaarly.core.telemetry.LearningExecution?,
+    ): String? {
         val messages = dao.messages(chat)
         val unresolved = messages.first { it.id == turnId && it.awaiting_reply }
         val mealRequest = dao.actionsForMessage(turnId).firstOrNull { it.type == PLAN_MEAL_REQUEST }
@@ -407,16 +439,41 @@ class DayChatRepository(
                 api_content = results.toString(), created_at = System.currentTimeMillis(), chat_id = chat)
         }
         while (true) {
-            reply = claude.reply(key, route, plan + extra, onText, system, onComplete = dao.recordUsage("chat", route, day))
+            learning?.let {
+                it.attempts++
+                it.tier = route.tier.name.lowercase()
+                it.promptVersion = com.piyushdoorwar.ahaarly.core.chat.PROMPT_VERSION
+            }
+            reply = claude.reply(key, route, plan + extra, onText, system, onComplete = { completedReply ->
+                learning?.let {
+                    it.input += completedReply.inputTokens
+                    it.output += completedReply.outputTokens
+                    it.cacheWrite += completedReply.cacheWrite
+                    it.cacheRead += completedReply.cacheRead
+                }
+                dao.recordUsage("chat", route, day)(completedReply)
+            })
             val calls = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "tool_use" }
+            learning?.skill = when {
+                calls.any { it.isProposal() } -> "food_proposal"
+                calls.any { it.isTool(MealPlanning.PLAN_TOOL) } -> "meal_plan"
+                calls.any { it.isTool(RequestPlan.APP_ACTION_TOOL) } -> "app_action"
+                calls.any { it.isTool(ChoiceQuestion.TOOL) } -> "choice"
+                calls.isEmpty() -> "reply"
+                else -> learning?.skill ?: "unknown"
+            }
             if (calls.isNotEmpty() && reply.stopReason != "tool_use") return ReplyFailure.CORRECTION_LIMIT
             val contract = validateTerminalCalls(calls, Lookups.names.toSet() +
                 setOf(RequestPlan.PROPOSAL_TOOL, RequestPlan.APP_ACTION_TOOL, ChoiceQuestion.TOOL, MealPlanning.PLAN_TOOL))
             if (reply.stopReason == "tool_use" && calls.isEmpty()) return ReplyFailure.CORRECTION_LIMIT
             if (contract is SkillValidation.Invalid) {
+                learning?.let { it.corrections++ }
                 val decision = correction.reject(route)
                 if (decision.fail) return ReplyFailure.CORRECTION_LIMIT
-                if (decision.escalate) route = ModelRouting.chat(settings.models, newPhotos = false, escalation = true)
+                if (decision.escalate) {
+                    learning?.let { it.escalations++ }
+                    route = ModelRouting.chat(settings.models, newPhotos = false, escalation = true)
+                }
                 onStatus("Checking the details…")
                 answer(reply, calls, SkillLimits.errorResult(contract.errors.map { it.readable() },
                     stop = decision.stop, issues = contract.errors), error = true, text = null)
@@ -445,6 +502,7 @@ class DayChatRepository(
                     value.also { steps += FinishedStep(name, failed) }
                 }
                 used++
+                learning?.let { it.lookups++ }
                 val said = reply.blocks.map { it.jsonObject }.filter { it.field("type") == "text" }.mapNotNull { it.field("text") }
                     .joinToString("\n\n").ifBlank { null }
                 answer(reply, listOf(lookup), result, error = false, text = said)
@@ -499,9 +557,13 @@ class DayChatRepository(
             }
             if (outcome.errors.isEmpty()) break
             if (calls.isEmpty()) return ReplyFailure.CORRECTION_LIMIT
-            val decision = correction.reject(route)
+            learning?.let { it.corrections++ }
+                val decision = correction.reject(route)
             if (decision.fail) return ReplyFailure.CORRECTION_LIMIT
-            if (decision.escalate) route = ModelRouting.chat(settings.models, newPhotos = false, escalation = true)
+            if (decision.escalate) {
+                    learning?.let { it.escalations++ }
+                    route = ModelRouting.chat(settings.models, newPhotos = false, escalation = true)
+                }
             onStatus("Checking the details…")
             answer(reply, calls, SkillLimits.errorResult(outcome.errors, stop = decision.stop,
                 issues = outcome.issues), error = true, text = null)

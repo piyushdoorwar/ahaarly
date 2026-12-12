@@ -92,3 +92,7 @@ npm --prefix telemetry test
    - Enable **Use POST method**.
    - Custom HTTP header `Authorization`: `Bearer <CLOUDFLARE_ANALYTICS_READ_TOKEN>`
    - Import `grafana/ahaarly-backend.json` and `grafana/ahaarly-android.json`.
+
+## RSI-01..03 initial learning telemetry
+
+The Android dataset uses `index1 = 'learning'` for anonymous execution summaries only. Existing audience queries exclude that index. Blob6 is skill, blob7 prompt version, blob8 outcome, blob9 tier, blob15 fixed error; doubles 4–11 contain attempts, lookups, corrections, escalations, input, output, cache-write and cache-read tokens. Double1 is one observed execution and double2 elapsed milliseconds. No identifier or device dimensions are stored on those rows. Explicit retries count separately; proposal-ready does not mean confirmed logging. Token counts cover completed provider calls only. Unknown and absent data must not be interpreted as success. No raw reports or user content are collected by this path.

@@ -26,7 +26,7 @@ test("OB-L17 install dimensions never expose individual IDs or named small cohor
   assert.match(query(103), /blob10 != '' GROUP BY country HAVING installs >= 5/);
   assert.match(query(104), /^SELECT SUM\(installs\) AS installs FROM \(SELECT COUNT\(DISTINCT index1\) AS installs/);
   assert.match(query(104), /GROUP BY blob10 HAVING installs < 5 OR blob10 = ''\)$/);
-  assert.match(query(105), /^SELECT COUNT\(DISTINCT index1\) AS installs FROM ahaarly_android WHERE \$timeFilter$/);
+  assert.match(query(105), /^SELECT COUNT\(DISTINCT index1\) AS installs FROM ahaarly_android WHERE \$timeFilter AND index1 != 'learning'$/);
   const dimensions = ["blob3","blob4","blob11","blob12","blob13","blob14"];
   for (let i = 0; i < dimensions.length; i++) {
     const q = query(110+i);
