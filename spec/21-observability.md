@@ -31,7 +31,20 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     `Authorization: Bearer <TELEMETRY_BACKEND_SECRET>` verified in constant time against
     the Worker secret (matching the GitHub Actions secret of the same name used by
     the production API deploy). Return `401` on missing or invalid credentials, `400` on invalid JSON or
-    schema, and `202` when written. *(test)*
+    schema, `503` when the metrics binding is unavailable, and `202` when written. *(test)*
+- OB-01a Verify backend telemetry after each production Worker rollout. The December 8,
+  2026 deployment dropped `TELEMETRY_BACKEND_SECRET`. The Worker kept running while
+  backend heartbeats received `401` and the Grafana panels stopped receiving data.
+  1. Deploy with the matching production secret supplied through `cf deploy --secrets-file`.
+     Check the active version for `TELEMETRY_BACKEND_SECRET` and `BACKEND_METRICS` by name.
+     Keep the secret file outside the checkout and keep its contents out of logs.
+  2. Verify `GET /telemetry/health` returns `200`. Check Workers Logs for a `202` on a
+     real backend heartbeat after the deployment, then confirm a newer `heartbeat` row
+     in `ahaarly_backend` and a new point in the live Grafana dashboard.
+  3. If a heartbeat fails or the dataset stays stale after three 60-second intervals,
+     check the binding and identify the previous working Worker version. Check
+     the panel queries against their schema marker when a field changes, such as
+     `catalog_v2` for barcode lookups.
 - OB-02 Keep Analytics Engine field positions fixed per dataset so SQL queries in Grafana
   have stable column semantics (`index1 <= 96 bytes`, up to 20 `blobs <= 16 KB` total, up
   to 20 `doubles`):
@@ -91,8 +104,10 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     with the production Worker endpoint and the version from the release tag. The
     secret is never emitted in release output or passed as a Systems Manager command
     parameter. Database credentials remain in the VM's `runtime.env` (PB-07).
-  - Heartbeats post asynchronously with a 5-second timeout; network or Worker errors fail
-    silently without impacting live traffic. *(test)*
+  - Heartbeats post asynchronously with a 5-second timeout. A failed heartbeat logs the
+    HTTP status or a delivery warning at heartbeat cadence. The log omits credentials,
+    URLs, payloads and exception messages. Delivery failures leave live API traffic alone.
+    *(test)*
 - OB-04 In the global exception handler (`Program.cs`) and background error paths, queue a
   `server_error` event to `POST /telemetry/v1/backend` with the matched route template,
   response status code, exception type name, and up to 30 scrubbed stack frames. Never
@@ -187,6 +202,8 @@ barcodes, Health Connect values, emails, or API/session keys ever enter telemetr
     heap, Gen 2 GC rate, active threads, and thread-pool queue depth; PostgreSQL readiness,
     ping latency, active connections, and database size; API request volume, `429`/`5xx`
     rates, p95 latency, and barcode results by My Foods, Ahaarly catalog, miss, or unavailable.
+    The readiness, request count, `5xx` count, and database size panels show no data
+    when the selected time range contains no heartbeat rows.
   - `ahaarly-android.json`: distinct active installs over the last 24 hours and 30 days,
     the share of active installs without an uncaught crash in the dashboard time range
     (no rate when there are zero active installs), crash and non-fatal error breakdowns by app version,
@@ -354,7 +371,10 @@ has the Android version and app version but no country or device model.
   The authenticated Worker emits separate `apk_download` aggregate points in the existing
   backend dataset (`index1=apk_download`, `blob1=environment`, `blob2=APK version`,
   `blob3=country`, `double1=count`), preserving heartbeat columns and legacy payloads.
-  Validate dimensions and counts again at ingestion; update the website privacy disclosure.
+  Validate dimensions and counts again at ingestion. Cloudflare allows 250 writes per
+  invocation. Keep one point for the heartbeat and one for `other`, and fold totals
+  beyond 248 distinct download dimensions into `other`. Update the website privacy
+  disclosure. [Analytics Engine limits](https://developers.cloudflare.com/analytics/analytics-engine/limits/)
   *(test: success/range selection, bounded aggregation, interval reset, heartbeat payload
   and Worker storage contain only the approved dimensions and counts)*
 - OB-L17 **Audience dashboard.** Commit `telemetry/grafana/ahaarly-audience.json`: site

@@ -19,6 +19,11 @@ import {
 
 const MAX_BODY_BYTES = 32 * 1024;
 const MAX_ANDROID_BATCH = 25;
+const MAX_DOWNLOAD_DIMENSIONS = 248; // Leave one point each for the heartbeat and overflow.
+
+function backendSecret(env) {
+  return typeof env.TELEMETRY_BACKEND_SECRET === "string" ? env.TELEMETRY_BACKEND_SECRET.trim() : "";
+}
 
 /**
  * Constant-time token verification over fixed-size SHA-256 digests so token length
@@ -275,8 +280,7 @@ async function handleAndroidTelemetry(request, env) {
  * @returns {Promise<Response>}
  */
 async function handleBackendTelemetry(request, env) {
-  const expectedSecret =
-    typeof env.TELEMETRY_BACKEND_SECRET === "string" ? env.TELEMETRY_BACKEND_SECRET.trim() : "";
+  const expectedSecret = backendSecret(env);
   const authHeader = request.headers.get("authorization") || "";
   const bearerPrefix = "Bearer ";
   if (!expectedSecret || !authHeader.startsWith(bearerPrefix)) {
@@ -285,6 +289,10 @@ async function handleBackendTelemetry(request, env) {
   const providedSecret = authHeader.slice(bearerPrefix.length).trim();
   if (!providedSecret || !(await verifyBearerSecret(providedSecret, expectedSecret))) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const { BACKEND_METRICS: metrics } = env;
+  if (typeof metrics?.writeDataPoint !== "function") {
+    return Response.json({ error: "telemetry_unavailable" }, { status: 503 });
   }
 
   const bodyResult = await readBoundedJsonText(request, MAX_BODY_BYTES);
@@ -363,18 +371,17 @@ async function handleBackendTelemetry(request, env) {
     );
   }
 
-  if (env.BACKEND_METRICS && typeof env.BACKEND_METRICS.writeDataPoint === "function") {
-    env.BACKEND_METRICS.writeDataPoint({
-      indexes: [kind],
-      blobs: [environment, version, route, statusGroup, exceptionClass],
-      doubles,
-    });
-  }
+  metrics.writeDataPoint({
+    indexes: [kind],
+    blobs: [environment, version, route, statusGroup, exceptionClass],
+    doubles,
+  });
 
   // OB-L16: authenticated heartbeat carries interval aggregates, not download records.
-  if (kind === "heartbeat" && Array.isArray(payload.downloads) &&
-      env.BACKEND_METRICS && typeof env.BACKEND_METRICS.writeDataPoint === "function") {
+  if (kind === "heartbeat" && Array.isArray(payload.downloads)) {
     const seen = new Set();
+    let dimensions = 0;
+    let overflow = 0;
     for (const entry of payload.downloads.slice(0, 257)) {
       if (!entry || typeof entry !== "object") continue;
       const apkVersion = entry.version;
@@ -390,10 +397,22 @@ async function handleBackendTelemetry(request, env) {
       const key = apkVersion + ":" + country;
       if (seen.has(key)) continue;
       seen.add(key);
-      env.BACKEND_METRICS.writeDataPoint({
+      if (apkVersion === "other" || dimensions === MAX_DOWNLOAD_DIMENSIONS) {
+        overflow += count;
+        continue;
+      }
+      dimensions++;
+      metrics.writeDataPoint({
         indexes: ["apk_download"],
         blobs: [environment, apkVersion, country],
         doubles: [count],
+      });
+    }
+    if (overflow > 0) {
+      metrics.writeDataPoint({
+        indexes: ["apk_download"],
+        blobs: [environment, "other", ""],
+        doubles: [overflow],
       });
     }
   }
@@ -412,9 +431,10 @@ export default {
       const url = new URL(request.url);
 
       if (request.method === "GET" && url.pathname === "/telemetry/health") {
+        const ready = backendSecret(env) && typeof env.BACKEND_METRICS?.writeDataPoint === "function";
         return Response.json(
-          { status: "ready" },
-          { headers: { "Cache-Control": "no-store" } },
+          { status: ready ? "ready" : "unavailable" },
+          { status: ready ? 200 : 503, headers: { "Cache-Control": "no-store" } },
         );
       }
 

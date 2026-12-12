@@ -83,7 +83,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT SUM(_sample_interval * double9) * 100.0 / SUM(_sample_interval) AS readiness_pct FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter"
+          "query": "SELECT SUM(_sample_interval * double9) * 100.0 / SUM(_sample_interval) AS readiness_pct FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter HAVING count() > 0"
         }
       ]
     },
@@ -115,7 +115,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT SUM(_sample_interval * double13) AS total_requests FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter"
+          "query": "SELECT SUM(_sample_interval * double13) AS total_requests FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter HAVING count() > 0"
         }
       ]
     },
@@ -160,7 +160,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT SUM(_sample_interval * double14) AS http_5xx FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter"
+          "query": "SELECT SUM(_sample_interval * double14) AS http_5xx FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter HAVING count() > 0"
         }
       ]
     },
@@ -192,7 +192,7 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT MAX(double12) AS db_size_mb FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter"
+          "query": "SELECT MAX(double12) AS db_size_mb FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter HAVING count() > 0"
         }
       ]
     },

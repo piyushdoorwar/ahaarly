@@ -300,6 +300,39 @@ describe("Cloudflare telemetry Worker", () => {
     ]);
   });
 
+  it("keeps the heartbeat and download totals within the Analytics Engine write limit", async () => {
+    const ctx = createTestEnv();
+    const downloads = Array.from({ length: 256 }, (_, index) => ({
+      version: `0.13.${index}`, country: "IN", count: 1,
+    }));
+    downloads.push({ version: "other", country: "", count: 12 });
+    const response = await worker.fetch(jsonRequest("/telemetry/v1/backend", { kind: "heartbeat", downloads },
+      { Authorization: `Bearer ${ctx.env.TELEMETRY_BACKEND_SECRET}` }), ctx.env);
+
+    assert.equal(response.status, 202);
+    assert.equal(ctx.backendPoints.length, 250);
+    assert.deepEqual(ctx.backendPoints[0].indexes, ["heartbeat"]);
+    assert.deepEqual(ctx.backendPoints.at(-1), {
+      indexes: ["apk_download"], blobs: ["production", "other", ""], doubles: [20],
+    });
+    assert.equal(ctx.backendPoints.slice(1).reduce((sum, point) => sum + point.doubles[0], 0), 268);
+  });
+
+  it("reports backend telemetry unavailable when its secret or metrics binding is missing", async () => {
+    const { env } = createTestEnv();
+    const health = () => new Request("https://example.test/telemetry/health");
+    assert.equal((await worker.fetch(health(), env)).status, 200);
+
+    for (const overrides of [{ TELEMETRY_BACKEND_SECRET: " " }, { BACKEND_METRICS: undefined }]) {
+      const response = await worker.fetch(health(), { ...env, ...overrides });
+      assert.equal(response.status, 503);
+      assert.deepEqual(await response.json(), { status: "unavailable" });
+    }
+    const heartbeat = await worker.fetch(jsonRequest("/telemetry/v1/backend", { kind: "heartbeat" },
+      { Authorization: `Bearer ${env.TELEMETRY_BACKEND_SECRET}` }), { ...env, BACKEND_METRICS: undefined });
+    assert.equal(heartbeat.status, 503);
+  });
+
   it("OB-02, OB-04, OB-07 scrub secrets, emails, barcodes, and Throwable messages from crash logs", async () => {
     const ctx = createTestEnv();
     const capturedLogs = [];

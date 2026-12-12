@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace Ahaarly.Api.Tests;
 
@@ -90,6 +91,8 @@ public sealed class TelemetryTests
     public async Task OB_03_sends_authenticated_heartbeat_with_runtime_db_http_and_catalog_metrics()
     {
         var captured = new ConcurrentQueue<(string? Authorization, string Body)>();
+        var telemetryLog = new TelemetryLog();
+        var responseStatus = HttpStatusCode.Accepted;
         // The keeper keeps a shared in-memory database alive; each scope owns its own
         // connection, because the retention services query it while the test creates it.
         await using var sqlite = new SqliteConnection(new SqliteConnectionStringBuilder
@@ -118,11 +121,12 @@ public sealed class TelemetryTests
                 services.RemoveAll<DbContextOptions<CatalogDb>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<CatalogDb>>();
                 services.AddDbContext<CatalogDb>(options => options.UseSqlite(sqlite.ConnectionString));
+                services.AddSingleton<ILogger<TelemetryReporter>>(telemetryLog);
                 services.AddHttpClient(TelemetryReporter.HttpClientName)
                     .ConfigurePrimaryHttpMessageHandler(() => new StubHandler((request, body) =>
                     {
                         captured.Enqueue((request.Headers.Authorization?.ToString(), body));
-                        return new HttpResponseMessage(HttpStatusCode.Accepted);
+                        return new HttpResponseMessage(responseStatus);
                     }));
             });
         });
@@ -178,6 +182,12 @@ public sealed class TelemetryTests
         Assert.Equal("IN", download.GetProperty("country").GetString());
         Assert.Equal(2, download.GetProperty("count").GetInt64());
         Assert.Empty(downloadBuffer.DrainInterval());
+        Assert.Empty(telemetryLog.Warnings);
+
+        responseStatus = HttpStatusCode.Unauthorized;
+        await reporter.SendHeartbeatOnceAsync(CancellationToken.None);
+
+        Assert.Equal("Telemetry heartbeat was not accepted. HTTP status: 401.", Assert.Single(telemetryLog.Warnings));
     }
 
     [Fact]
@@ -225,6 +235,19 @@ public sealed class TelemetryTests
         Assert.DoesNotContain("secret-user-session-xyz", json, StringComparison.Ordinal);
         Assert.DoesNotContain("sk-ant-", json, StringComparison.Ordinal);
         Assert.NotEmpty(payload.Frames);
+    }
+
+    private sealed class TelemetryLog : ILogger<TelemetryReporter>
+    {
+        internal ConcurrentQueue<string> Warnings { get; } = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(level))
+                Warnings.Enqueue(formatter(state, exception));
+        }
     }
 
     private sealed class StubHandler(

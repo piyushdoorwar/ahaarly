@@ -126,6 +126,7 @@ internal sealed class TelemetryReporter : BackgroundService
     private readonly DownloadTelemetryBuffer downloads;
     private readonly LookupSnapshot lookups;
     private readonly TimeProvider time;
+    private readonly ILogger<TelemetryReporter> logger;
     private readonly TelemetrySettings? settings;
     private readonly Channel<BackendServerErrorPayload> errorQueue =
         Channel.CreateBounded<BackendServerErrorPayload>(new BoundedChannelOptions(32)
@@ -148,7 +149,8 @@ internal sealed class TelemetryReporter : BackgroundService
         HttpTelemetryBuffer httpBuffer,
         DownloadTelemetryBuffer downloads,
         LookupSnapshot lookups,
-        TimeProvider time)
+        TimeProvider time,
+        ILogger<TelemetryReporter> logger)
     {
         this.scopes = scopes;
         this.httpClients = httpClients;
@@ -156,6 +158,7 @@ internal sealed class TelemetryReporter : BackgroundService
         this.downloads = downloads;
         this.lookups = lookups;
         this.time = time;
+        this.logger = logger;
         settings = ReadSettings(configuration);
         previousCpuTime = Environment.CpuUsage.TotalTime;
         previousWallTime = time.GetUtcNow();
@@ -520,11 +523,18 @@ internal sealed class TelemetryReporter : BackgroundService
             request.Content = JsonContent.Create(payload);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             timeout.CancelAfter(TimeSpan.FromSeconds(5));
-            using var _ = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            if (payload is BackendHeartbeatPayload && response.StatusCode != System.Net.HttpStatusCode.Accepted)
+                logger.LogWarning("Telemetry heartbeat was not accepted. HTTP status: {StatusCode}.", (int)response.StatusCode);
         }
-        catch
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            // OB-03: Telemetry delivery failures fail silently and never affect live traffic.
+        }
+        catch (Exception)
+        {
+            // Report at heartbeat cadence without logging the endpoint, payload, or exception details.
+            if (payload is BackendHeartbeatPayload)
+                logger.LogWarning("Telemetry heartbeat could not reach the receiver.");
         }
     }
 }
