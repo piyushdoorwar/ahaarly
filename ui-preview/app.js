@@ -1041,22 +1041,32 @@ function saveReview(source, index) {
 }
 function syncLog(ids, drinkIds = []) {
   if (ui.busy) return;
-  if (ids.length && !state.settings.nutrition) { open("welcome", {}, true); return; }
   const foods = state.foodLog.filter(food => ids.includes(food.id) && !food.synced);
+  const removals = (state.pendingRemovals || []).filter(food => ids.includes(food.id));
+  const targets = foods.map(food => ({ id: food.id, removal: false })).concat(removals.map(food => ({ id: food.id, removal: true })));
+  const logDate = ui.page === "foodLog" ? state.date : null;
+  if (logDate) ui.foodLogRetry = { date: logDate, pending: true };
   ui.foodWrites = foods.map(food => food.id);
+  ui.foodRemovals = removals.map(food => food.id);
   simulate("foodSync", online => {
+    const canWrite = online && state.settings.nutrition;
+    const reason = !state.settings.nutrition ? "Health Connect permission not granted" : "Couldn't sync to Health Connect";
     for (const food of foods) {
-      food.synced = online;
-      if (online) delete food.syncError; else food.syncError = "Couldn't sync to Health Connect";
+      food.synced = canWrite;
+      if (canWrite) delete food.syncError; else food.syncError = reason;
     }
     for (const drink of state.drinks.filter(drink => drinkIds.includes(drink.id))) {
       drink.synced = online && state.settings.syncDrinks;
       if (drink.synced) delete drink.syncError;
       else drink.syncError = "Couldn't sync to Health Connect";
     }
-    if (online) state.pendingRemovals = (state.pendingRemovals || []).filter(food => !ids.includes(food.id));
+    if (canWrite) state.pendingRemovals = (state.pendingRemovals || []).filter(food => !ids.includes(food.id));
+    else removals.forEach(food => { food.syncError = !state.settings.nutrition ? reason : "Couldn't remove from Health Connect"; });
     delete ui.foodWrites;
-    notify(online ? "Updated Health Connect" : "Couldn't update Health Connect");
+    delete ui.foodRemovals;
+    const result = V.foodLogRetryResult(targets, state.foodLog, state.pendingRemovals || []);
+    if (logDate) ui.foodLogRetry = { date: logDate, ...result, pending: false };
+    else notify(targets.length ? result.message : online ? "Updated Health Connect" : "Couldn't update Health Connect");
   });
 }
 function saveProduct(food) {
@@ -1477,6 +1487,7 @@ function dispatch(action) {
       close(true);
       break;
     case "retryFood": {
+      if (ui.busy) break;
       close(true);
       syncLog([].concat(a));
       break;

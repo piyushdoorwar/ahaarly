@@ -544,10 +544,13 @@ const Ahaarly = (() => {
         const unsynced = s.foodLog.filter(f => !f.synced).concat(pending);
         const days = [...new Set(unsynced.map(f => f.date))].filter(date => date !== s.date).sort();
         const healthOnly = byDate(s.healthOnly || [], s.date);
+        const retry = ui.foodLogRetry?.date === s.date ? ui.foodLogRetry : null;
+        const retrying = !!retry?.pending;
         return screen("Food log", [
-        unsynced.length && col(t(unsynced.length + (unsynced.length === 1 ? " entry is" : " entries are") + " not in Health Connect", "title", "warning"),
+        (unsynced.length || retrying) && col(t(unsynced.length + (unsynced.length === 1 ? " entry is" : " entries are") + " not in Health Connect", "title", "warning"),
           days.length && row("", days.map(d => button(dateLabel(d), ui.busy ? null : ["openAffectedChat", d], "text"))),
-          button("Retry all", ui.busy ? null : ["retryFood", unsynced.map(f => f.id)], "text")),
+          button("Retry all", ui.busy ? null : ["retryFood", unsynced.map(f => f.id)], "text"),
+          ui.busy && !retrying && t("Wait for the current action to finish.", "label", "muted")),
         node("structured", { className: "card food-log-totals" }, [
           row("baseline", t(number(sum(foodLog, "kcal")), "large"), t("kcal", "label", "muted")),
           metrics(...[["Protein", "p"], ["Carbs", "c"], ["Fat", "f"]].map(([label, key]) => [label, number(sum(foodLog, key)) + " g"]))
@@ -566,13 +569,17 @@ const Ahaarly = (() => {
               row("entry-meta", foodSourceIcon(f) && glyph(foodSourceIcon(f)),
                 t([portion(f), f.time, drink && number(drink.amount) + " mL"].filter(Boolean).join(" · "), "bodyMedium", "muted"),
                 writing ? statusLine("Saving to Health Connect", "running") : !f.synced && statusLine("Not in Health Connect", "failed")),
-              t(pcFat, "label", "muted")
+              t(pcFat, "label", "muted"),
+              !writing && f.syncError && t(f.syncError, "label", "warning"),
+              !f.synced && row("", button("Retry sync", ui.busy ? null : ["retryFood", f.id], "text"),
+                !writing && f.syncError === "Health Connect permission not granted" && button("Allow Health Connect", ui.busy ? null : open("welcome"), "text"))
             ]);
           })]);
         })) : t("Nothing logged for this day.", "bodyMedium", "muted"),
         byDate(pending, s.date).length > 0 && section("Removal pending", byDate(pending, s.date).map(f => col(
-          t(f.name + " · " + number(f.kcal) + " kcal"), t(f.syncError, "label", "warning"),
-          f.syncError === "Health Connect permission not granted" && button("Allow Health Connect", open("welcome"), "text"),
+          t(f.name + " · " + number(f.kcal) + " kcal"),
+          ui.foodRemovals?.includes(f.id) ? statusLine("Removing from Health Connect…", "running") : t(f.syncError, "label", "warning"),
+          f.syncError === "Health Connect permission not granted" && button("Allow Health Connect", ui.busy ? null : open("welcome"), "text"),
           button("Retry removal", ui.busy ? null : ["retryFood", f.id], "text")))),
         sx.nutrition && healthOnly.length > 0 && section("In Health Connect only",
           t("Ahaarly wrote these, but they are not in this food log.", "bodyMedium", "muted"),
@@ -580,8 +587,9 @@ const Ahaarly = (() => {
             row("", button("Add back to my log", ["addBackHealthRecord", food.id], "text"),
               button("Remove from Health Connect", open("removeHealthRecord", { id: food.id }), "text"))))),
         sx.otherNutrition && s.date === today && section("Also in Health Connect", t("165 kcal from other apps", "bodyMedium", "muted"), t("Banana · Health Connect · 11:05 · 165 kcal"))
-      ], { ...opts, band: foodDayLabel(s.date), actions: [icon("add", "Add food", ui.busy ? null : open("addFood"), true)], preBody: [ui.foodWrites?.length > 0 &&
-        node("structured", { className: "fixed-date" }, [statusLine("Updating Health Connect…", "running")])] });
+      ], { ...opts, band: foodDayLabel(s.date), actions: [icon("add", "Add food", ui.busy ? null : open("addFood"), true)], preBody: [(retry || ui.foodWrites?.length > 0 || ui.foodRemovals?.length > 0) &&
+        node("structured", { className: "fixed-date" }, [statusLine(retrying || !retry ? "Updating Health Connect…" : retry.message,
+          retrying || !retry ? "running" : retry.remaining ? "failed" : "done")])] });
       }
       case "dashboard":
       case "nutrition":
@@ -905,8 +913,7 @@ const Ahaarly = (() => {
           link("Remove", "", open("removeFood", { id: food.id }, true)),
           food.source !== "my_food" && link("Save to My Foods", "", ["saveEntryFood", food.id]),
           origin && link("Open in chat", "", ["selectChat", origin.chat, origin.index]),
-          !food.synced && !ui.foodWrites?.includes(food.id) && link("Retry sync", "", ["retryFood", food.id]),
-          food.syncError === "Health Connect permission not granted" && link("Allow Health Connect", "", open("welcome", {}, true))
+          !food.synced && !ui.busy && link("Retry sync", "", ["retryFood", food.id])
         ], "sheet");
       }
       case "removeFood": {
@@ -1068,7 +1075,17 @@ const Ahaarly = (() => {
     }
   }
 
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason };
+  // LK-20/24: derive the retry receipt from the actual target records, not request completion.
+  function foodLogRetryResult(targets, rows, pending) {
+    const results = targets.map(target => target.removal
+      ? !pending.some(row => row.id === target.id) && !rows.some(row => row.id === target.id)
+      : rows.some(row => row.id === target.id && row.synced));
+    const remaining = results.filter(done => !done).length;
+    return { remaining, message: !targets.length ? "Nothing to retry."
+      : remaining === 0 ? "Health Connect updated."
+      : remaining + (remaining === 1 ? " entry still needs attention." : " entries still need attention.") };
+  }
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
