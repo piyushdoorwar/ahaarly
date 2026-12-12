@@ -151,7 +151,7 @@ async function handleAndroidTelemetry(request, env) {
 
   // OB-L14: Cloudflare edge metadata only; never trust a client body/header country.
   const edgeCountry = request.cf?.country;
-  const country = typeof edgeCountry === "string" && /^[A-Z]{2}$/.test(edgeCountry) && edgeCountry !== "XX"
+  const country = typeof edgeCountry === "string" && edgeCountry.length === 2 && /^[A-Z]{2}$/.test(edgeCountry) && edgeCountry !== "XX"
     ? edgeCountry
     : "";
 
