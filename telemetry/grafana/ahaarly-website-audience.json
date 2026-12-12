@@ -1,0 +1,667 @@
+{
+  "uid": "ahaarly-website-audience",
+  "title": "Ahaarly — Website audience",
+  "description": "OB-L13: Existing Cloudflare aggregate Web Analytics and edge requests, no new collection. Configure dedicated Infinity data source and IDs before use; see telemetry/README.md.",
+  "tags": [
+    "ahaarly",
+    "audience",
+    "cloudflare"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "utc",
+  "refresh": "",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "CF_WEB_ANALYTICS",
+        "label": "Cloudflare read-only Infinity data source",
+        "type": "datasource",
+        "query": "yesoreyeram-infinity-datasource",
+        "regex": "/^Ahaarly Cloudflare Web Analytics$/",
+        "current": {},
+        "hide": 0,
+        "refresh": 1
+      },
+      {
+        "name": "CF_ACCOUNT_ID",
+        "type": "constant",
+        "label": "Cloudflare account ID",
+        "query": "REPLACE_ACCOUNT_ID",
+        "current": {
+          "text": "REPLACE_ACCOUNT_ID",
+          "value": "REPLACE_ACCOUNT_ID"
+        },
+        "hide": 2
+      },
+      {
+        "name": "CF_ZONE_ID",
+        "type": "constant",
+        "label": "Cloudflare zone ID",
+        "query": "REPLACE_ZONE_ID",
+        "current": {
+          "text": "REPLACE_ZONE_ID",
+          "value": "REPLACE_ZONE_ID"
+        },
+        "hide": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Website page views and visits",
+      "type": "timeseries",
+      "description": "Cloudflare Web Analytics estimates; visits are not unique people. Range up to 30 days, subject to dataset limits.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "timeseries",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 31, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [date_ASC]) { count sum { visits } dimensions { date } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "title": "Website audience by country",
+      "type": "geomap",
+      "description": "Country codes as returned by Cloudflare; unmapped values remain in the adjacent table.",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 250, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { countryName } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.countryName",
+              "text": "Country",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "view": {
+          "id": "zero",
+          "lat": 0,
+          "lon": 0,
+          "zoom": 1
+        },
+        "layers": [
+          {
+            "name": "Page views",
+            "type": "markers",
+            "location": {
+              "mode": "lookup",
+              "lookup": "Country",
+              "gazetteer": "public/gazetteer/countries.json"
+            },
+            "config": {
+              "style": {
+                "size": {
+                  "field": "Page views",
+                  "min": 4,
+                  "max": 20
+                },
+                "color": {
+                  "fixed": "blue"
+                },
+                "opacity": 0.65
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "title": "Website country breakdown",
+      "type": "table",
+      "description": "",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 250, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { countryName } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.countryName",
+              "text": "Country",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 4,
+      "title": "Browsers",
+      "type": "table",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 50, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { userAgentBrowser } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.userAgentBrowser",
+              "text": "Browser",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 5,
+      "title": "Operating systems",
+      "type": "table",
+      "description": "",
+      "gridPos": {
+        "x": 8,
+        "y": 17,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 50, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { userAgentOS } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.userAgentOS",
+              "text": "Operating system",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "title": "Device types",
+      "type": "table",
+      "description": "",
+      "gridPos": {
+        "x": 16,
+        "y": 17,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 20, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { deviceType } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.deviceType",
+              "text": "Device type",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 7,
+      "title": "Top referrer hosts",
+      "type": "table",
+      "description": "Top 25 by page views. Host only; no referrer path or query.",
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 25, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { refererHost } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.refererHost",
+              "text": "Referrer",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "title": "Top pages",
+      "type": "table",
+      "description": "Top 25 by page views. Path only; no query strings.",
+      "gridPos": {
+        "x": 12,
+        "y": 25,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 25, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { requestPath } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.requestPath",
+              "text": "Page",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 9,
+      "title": "Edge HTTP requests (not visits)",
+      "type": "timeseries",
+      "description": "All client requests to this hostname, including assets, API and cached responses; separate from website visits.",
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "timeseries",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { zones(filter: { zoneTag: \\\"${CF_ZONE_ID}\\\" }) { rows: httpRequestsAdaptiveGroups(limit: 31, filter: { clientRequestHTTPHost: \\\"ahaarly.piyushdoorwar.com\\\", requestSource: \\\"eyeball\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [date_ASC]) { count  dimensions { date } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.zones[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.zones[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "count",
+              "text": "Edge requests",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}

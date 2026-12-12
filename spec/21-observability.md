@@ -1,6 +1,6 @@
 # 21 First-party observability and telemetry
 
-Status: Approved (OB-L14 edge country and OB-L15 app-open device metadata and OB-L16 origin APK counts implemented; CI and rollout acceptance pending; OB-L13 and OB-L17 not built; spec 33 learning integration planned). Previous status: Built
+Status: Approved (OB-L14 edge country and OB-L15 app-open device metadata and OB-L16 origin APK counts implemented; CI and rollout acceptance pending; OB-L13 dashboard and query contracts implemented (live data source configuration/acceptance pending); OB-L17 not built; spec 33 learning integration planned). Previous status: Built
 
 Ahaarly sends first-party operational metrics, basic app feature usage, non-fatal error
 codes, and crash stack traces to a Cloudflare Worker on the shared domain. The Worker
@@ -286,7 +286,7 @@ RSI-21/26 ([spec 33](33-ai-continuous-improvement.md)) extends quality metrics w
 
 ## Later: audience (countries, devices, sources)
 
-Status: Approved 2026-12-10. OB-L14..16 implemented (CI and rollout acceptance pending); OB-L13 and OB-L17 not built. Where people come from and what they use, from data
+Status: Approved 2026-12-10. OB-L13 website dashboard and query contracts implemented (live data source setup/acceptance pending); OB-L14..16 implemented (CI and rollout acceptance pending); OB-L17 not built. Where people come from and what they use, from data
 Cloudflare already has or derives at the edge. Same rules as the section above: counts only,
 no IP addresses stored, no account identifiers in Android telemetry, and the privacy text
 (OB-09) updated before any new field ships.
