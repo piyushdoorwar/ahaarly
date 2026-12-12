@@ -1,6 +1,6 @@
 # 09 Backup
 
-Status: Built; BK-05a restore failure recovery implemented 2026-12-12 (CI and device acceptance pending)
+Status: Approved (BK-16a pending; BK-05a implemented; CI/device acceptance pending)
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
   permission). Default name `ahaarly-backup-2026-12-06.json`.
@@ -160,6 +160,17 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
 - BK-16 **Disconnect** stops backups and revokes the app's Drive access. The backups
   already in Drive stay there. A separate **Delete backups from Drive** asks for
   confirmation, says it cannot be undone, and deletes the app's backup files.
+- BK-16a **Reliable destructive-action feedback (LK-19, DS-18).** Keep the selected
+  account-bound confirmation open during disconnect or deletion, immediately show
+  action-specific progress, and prevent duplicate submission, dismissal and other
+  backup actions while running. Show a safe error in the same dialog on failure and
+  offer Retry or Cancel. A failed deletion may already have removed some cloud copies;
+  do not imply rollback. A failed revocation may have paused backups; direct the user
+  to retry disconnect, never imply that cloud copies were deleted. Close only when
+  the operation returns successfully and announce the corresponding completion.
+  Invalidate stale confirmations when the account changes; never retry against a new
+  account. Retain existing Drive serialization, local data and outbox semantics.
+  *(test: action identity, account guard, busy/dismiss guards, retry and success)*
 - BK-17 Google access tokens are held by Google Play services, never stored by the app,
   never logged, and never put in a URL. Request and response bodies of Drive calls are
   never logged (as CL-15). Without Google Play services, the Drive section explains that
