@@ -19,7 +19,15 @@ import kotlinx.coroutines.withContext
 private val Context.secrets by preferencesDataStore("secrets")
 
 /** ST-02: no fallback to an unencrypted keyset when Android Keystore is unavailable. */
-class ApiKeyStore(private val context: Context) {
+class ApiKeyStore internal constructor(
+    private val context: Context,
+    private val createWrappingKey: () -> Aead,
+    private val readWrappingKey: () -> Aead,
+) {
+    constructor(context: Context) : this(context,
+        { AndroidKeystoreKmsClient.getOrGenerateNewAeadKey(MASTER_URI) },
+        { AndroidKeystoreKmsClient().getAead(MASTER_URI) })
+
     private val ciphertext = stringPreferencesKey("key_ciphertext")
     private val keyset = stringPreferencesKey("keyset_ciphertext")
     private val aad = "com.piyushdoorwar.ahaarly:anthropic".encodeToByteArray()
@@ -57,13 +65,13 @@ class ApiKeyStore(private val context: Context) {
 
     private fun makeKeyset(): String {
         AeadConfig.register()
-        val wrappingKey = AndroidKeystoreKmsClient.getOrGenerateNewAeadKey(MASTER_URI)
+        val wrappingKey = createWrappingKey()
         val handle = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, RegistryConfiguration.get())
         val serialized = TinkProtoKeysetFormat.serializeEncryptedKeyset(handle, wrappingKey, aad)
         return Base64.getEncoder().encodeToString(serialized)
     }
 
-    private fun masterKey(): Aead = AndroidKeystoreKmsClient().getAead(MASTER_URI)
+    private fun masterKey(): Aead = readWrappingKey()
 
     private companion object {
         const val MASTER_URI = "android-keystore://ahaarly-claude-key"

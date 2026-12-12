@@ -19,7 +19,15 @@ import kotlinx.coroutines.withContext
 private val Context.authSessionStore by preferencesDataStore("auth_session")
 
 /** GA-05: Tink-encrypted Ahaarly bearer session token wrapped by Android Keystore; excluded from backups. */
-class SessionStore(private val context: Context) {
+class SessionStore internal constructor(
+    private val context: Context,
+    private val createWrappingKey: () -> Aead,
+    private val readWrappingKey: () -> Aead,
+) {
+    constructor(context: Context) : this(context,
+        { AndroidKeystoreKmsClient.getOrGenerateNewAeadKey(MASTER_URI) },
+        { AndroidKeystoreKmsClient().getAead(MASTER_URI) })
+
     private val ciphertext = stringPreferencesKey("session_ciphertext")
     private val keyset = stringPreferencesKey("session_keyset")
     private val aad = "com.piyushdoorwar.ahaarly:session".encodeToByteArray()
@@ -56,13 +64,13 @@ class SessionStore(private val context: Context) {
 
     private fun makeKeyset(): String {
         AeadConfig.register()
-        val wrappingKey = AndroidKeystoreKmsClient.getOrGenerateNewAeadKey(MASTER_URI)
+        val wrappingKey = createWrappingKey()
         val handle = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, RegistryConfiguration.get())
         val serialized = TinkProtoKeysetFormat.serializeEncryptedKeyset(handle, wrappingKey, aad)
         return Base64.getEncoder().encodeToString(serialized)
     }
 
-    private fun masterKey(): Aead = AndroidKeystoreKmsClient().getAead(MASTER_URI)
+    private fun masterKey(): Aead = readWrappingKey()
 
     private companion object {
         const val MASTER_URI = "android-keystore://ahaarly-session-key"

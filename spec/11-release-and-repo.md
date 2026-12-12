@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved (RL-27 shared contract tests CI verified. RL-28 repository tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 coverage gaps, RL-29..RL-30)
+Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL-29 secure-store and manual restore tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 coverage gaps, RL-30)
 
 ## Identity
 
@@ -224,6 +224,10 @@ official release pages for the current stable version and pin it in
   exported file brings back every table and photo, leaves the API key and session untouched
   (BK-03, BK-05, BK-06), and writes nothing to Health Connect. The Drive restore path is
   already covered by the DS-24 tests. *(test)*
+  RL-29 uses real Tink AEAD with an injected in-memory wrapping key. GA-06 clears
+  the session on sign-out/deletion; ST-05 removes the separately owned API key on
+  explicit request. The manual restore fixture exercises backed-up domain tables
+  and both photo types, not internal restore bookkeeping or credentials.
 - RL-30 **Backend behaviour that depends on PostgreSQL is tested on PostgreSQL.** The
   in-process tests use SQLite. Tests whose outcome depends on the real database (the
   serialization retry in GA-L2, the daily draft limit under concurrent requests in SC-09,
