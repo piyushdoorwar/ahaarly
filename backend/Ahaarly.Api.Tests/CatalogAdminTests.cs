@@ -99,10 +99,23 @@ public sealed class CatalogAdminTests
         Assert.Contains("Proposed guidance", detail);
         Assert.Contains("Approval is unavailable", detail);
         Assert.Contains("No evaluation yet", detail);
+        var evidence = new Ahaarly.Api.Learning.EvaluationEvidence(candidate.Fingerprint, candidate.BaseVersion,
+            1, 1, db.Now(), new[] { new Ahaarly.Api.Learning.EvaluationCase(101,
+                Ahaarly.Api.Learning.EvaluationArea.Target, false, true) }, 0, 2);
+        // Synthetic persistence fixture, not proof of a complete passing evaluation.
+        var evaluation = new Ahaarly.Api.Learning.LearningEvaluationRow(receipt.CandidateId,
+            Ahaarly.Api.Learning.LearningEvaluationRunner.RunKey(candidate, 1, 1), 1, evidence,
+            new Ahaarly.Api.Learning.EvaluationEligibility(null, 1, 1));
+        db.Evaluations.Add(evaluation);
+        await db.SaveChangesAsync();
+        detail = await admin.GetStringAsync(url);
+        Assert.Contains("Passed offline gate", detail);
+        Assert.Contains("Evaluation history", detail);
+        Assert.Contains("Approval is unavailable", detail);
         var form = new Dictionary<string, string>
         {
             ["action"] = "approve", ["reason"] = "InsufficientEvidence", ["confirm"] = "yes",
-            ["fingerprint"] = candidate.Fingerprint, ["version"] = "1", ["evaluation"] = ""
+            ["fingerprint"] = candidate.Fingerprint, ["version"] = "1", ["evaluation"] = evaluation.Id.ToString()
         };
         Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, url, form)).StatusCode);
         form["action"] = "request-changes";
@@ -111,6 +124,8 @@ public sealed class CatalogAdminTests
         form["evaluation"] = Guid.NewGuid().ToString();
         Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, url, form)).StatusCode);
         form["evaluation"] = "";
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, url, form)).StatusCode);
+        form["evaluation"] = evaluation.Id.ToString();
         form["reason"] = "invalid";
         Assert.Equal(HttpStatusCode.BadRequest, (await PostForm(admin, url, form)).StatusCode);
         form["reason"] = "InsufficientEvidence";
@@ -120,6 +135,7 @@ public sealed class CatalogAdminTests
         var decision = await db.ReviewDecisions.AsNoTracking().SingleAsync();
         Assert.Equal(Operator, decision.Actor);
         Assert.Equal(candidate.Fingerprint, decision.Fingerprint);
+        Assert.Equal(evaluation.Id, decision.EvaluationId);
         Assert.Equal(Ahaarly.Api.Learning.LearningCandidateState.Draft, (await db.Candidates.SingleAsync()).State);
     }
 
