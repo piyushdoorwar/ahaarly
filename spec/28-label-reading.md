@@ -2,8 +2,10 @@
 
 Status: Approved 2026-12-09. Agreed in discussion; the thresholds in LR-04 are tuned with
 the measurement in LR-10 before release. Built in My Foods (LR-01 to LR-09) with a
-provisional LR-04 tolerance. Not built: OCR for food chat photos, and the LR-10
-calibration; until it is done, OCR-read products are never shared or seeded.
+provisional LR-04 tolerance. Food chat LR-01..05/09 local single-label logging slice
+implemented (CI/device acceptance pending); OCR text/photo fallback, broader identity
+and portion flows, multi-photo routing and LR-10 calibration remain planned.
+Until calibration is done, OCR-read products are never shared or seeded.
 
 Photos of nutrition labels carry printed text, so the phone can read them without AI. The
 app reads the label with on-device OCR, accepts the result when fixed rules find enough
@@ -86,3 +88,16 @@ are unchanged: they go to Claude as photos.
 ## Learning from label-reading failures (planned)
 
 RSI-06, RSI-11..12 ([spec 33](33-ai-continuous-improvement.md)): reuse LR-10 path/error categories and synthetic or appropriately licensed label fixtures to evaluate parsing, unit and image-routing improvements. Retain known fields, ask only for gaps. No raw user photos/OCR text in learning telemetry or automatic threshold/routing/nutrition changes. LR-10 calibration and sharing gates stay.
+
+## Food chat incremental implementation
+
+A single staged photo is checked with the existing bundled reader before checking the AI key.
+An accepted table plus a narrow explicit user request (e.g. `log 25 g of Example snack`)
+can create the existing local review with the matching mass/volume basis, scaled known
+nutrients and the “Read from label” note. Product identity is supplied by the user,
+not OCR; saved-food matches, ambiguous requests, uncertain labels and multiple photos
+retain existing routes. The original photo is retained locally but not hydrated in
+later provider requests; no packaged catalog-share action is produced. No model call
+or Health Connect write occurs before review. LR-06..08 food chat fallback, richer
+identity/portion clarification and path measurement remain planned; CI and device
+acceptance pending.

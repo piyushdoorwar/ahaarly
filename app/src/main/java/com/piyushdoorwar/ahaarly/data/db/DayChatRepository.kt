@@ -14,6 +14,9 @@ import com.piyushdoorwar.ahaarly.core.chat.WeekDigest
 import com.piyushdoorwar.ahaarly.core.chat.QuickEntry
 import com.piyushdoorwar.ahaarly.core.chat.QuickItem
 import com.piyushdoorwar.ahaarly.core.chat.QuickRead
+import com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry
+import com.piyushdoorwar.ahaarly.data.images.PhotoLabelRead
+import kotlinx.coroutines.CancellationException
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
@@ -93,13 +96,16 @@ class DayChatRepository(
     }
 
     internal suspend fun saveLocalTurn(chat: String, daily: LocalDate?, text: String, read: QuickRead,
-        settings: Settings, now: ZonedDateTime, userId: String = RecordIds.new()) {
+        settings: Settings, now: ZonedDateTime, userId: String = RecordIds.new(),
+        localLabelPaths: List<String> = emptyList()) {
         val at = now.toInstant().toEpochMilli()
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
         val foodDay = daily ?: day
         val assistant = RecordIds.new()
         val library = if (read.complete) emptyList() else foods.usable()
-        val reply = if (read.complete) QUICK_REPLY else QuickEntry.help(read,
+        val label = localLabelPaths.isNotEmpty()
+        require(!label || read.complete && read.items.singleOrNull() is QuickItem.Food)
+        val reply = if (label) LOCAL_LABEL_REPLY else if (read.complete) QUICK_REPLY else QuickEntry.help(read,
             QuickEntry.examples(library, settings.dashboard.quickGlassMl, settings.dashboard.bottleMl,
                 dao.observeStarterHistory(day.minusDays(29).toString(), day.toString()).first(), now))
         val rows = if (read.complete) read.items.filterIsInstance<QuickItem.Food>().map { food ->
@@ -112,7 +118,7 @@ class DayChatRepository(
                 kcal = values.getValue("kcal"), protein_g = values["protein_g"] ?: 0.0,
                 carbs_g = values["carbs_g"] ?: 0.0, fat_g = values["fat_g"] ?: 0.0,
                 fiber_g = values["fiber_g"], nutrients = Json.encodeToString(values.filterKeys { NutrientCatalog[it]?.core == false }),
-                confidence = "high", note = if (missing.isEmpty()) null else
+                confidence = "high", note = if (label) LOCAL_LABEL_REPLY else if (missing.isEmpty()) null else
                     "Not supplied: " + missing.joinToString { NutrientCatalog[it]?.label ?: it } + ". Stored as zero.",
                 source = if (food.saved == null) "manual" else "my_food", my_food_id = food.saved?.id,
                 proposal_message_id = assistant, created_at = at, updated_at = at,
@@ -127,8 +133,9 @@ class DayChatRepository(
             val history = dao.messages(chat).filterNot { it.awaiting_reply || it.api_content == "[]" }
             val previous = history.lastOrNull()
             val userBlocks = if (read.complete) JsonArray(resultsFor(previous) +
-                resolvedProposalContext(history, previous?.id) + RequestPlan.userText(day, now, text)) else JsonArray(emptyList())
-            val assistantBlocks = if (read.complete) JsonArray(listOf(RequestPlan.text(QUICK_REPLY), buildJsonObject {
+                resolvedProposalContext(history, previous?.id) + RequestPlan.userText(day, now, text) +
+                if (label) listOf(RequestPlan.text(LOCAL_LABEL_PHOTO_MARKER)) else emptyList()) else JsonArray(emptyList())
+            val assistantBlocks = if (read.complete) JsonArray(listOf(RequestPlan.text(reply), buildJsonObject {
                 put("type", "tool_use")
                 put("id", "toolu_local_" + assistant.replace("-", ""))
                 put("name", RequestPlan.PROPOSAL_TOOL)
@@ -155,6 +162,7 @@ class DayChatRepository(
             })) else JsonArray(emptyList())
             dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
             dao.insert(ChatMessage(userId, day.toString(), "user", text,
+                image_paths = localLabelPaths.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) },
                 api_content = userBlocks.toString(), created_at = at, chat_id = chat))
             dao.insert(ChatMessage(assistant, day.toString(), "assistant", reply,
                 api_content = assistantBlocks.toString(), created_at = at + 1, chat_id = chat))
@@ -164,6 +172,35 @@ class DayChatRepository(
             dao.titleConversation(chat, title)
             dao.touchConversation(chat, at + 1)
         }
+    }
+
+    /** LR-01..05/09: inspect a single staged photo before checking the AI key. */
+    internal suspend fun tryLocalLabelTurn(chat: String, daily: LocalDate?, text: String, staged: List<File>,
+        settings: Settings, now: ZonedDateTime, userId: String,
+        recognize: suspend (File) -> PhotoLabelRead = photos::readLabel): Boolean {
+        val photo = staged.singleOrNull() ?: return false
+        val evidence = try { recognize(photo) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { return false }
+        if (evidence.barcodes.size > 1) return false
+        val read = LocalLabelEntry.read(text, evidence.reading) ?: return false
+        val day = DayBoundary.dayOf(now.toInstant(), now.zone)
+        val foodDay = daily ?: day
+        if (foodDay > day || read.items.any { it.loggedAt(foodDay, now).isAfter(now) }) return false
+        // Do not bypass an existing saved product's identity/portion authority.
+        val item = read.items.single() as QuickItem.Food
+        val library = foods.usable()
+        if (library.any { ref -> ref.food.barcode != null && ref.food.barcode in evidence.barcodes ||
+            (listOfNotNull(ref.food.name, ref.food.label) + ref.food.aliases).any { folded(it) == folded(item.name) } }) return false
+        val paths = photos.retain(day, staged)
+        try {
+            saveLocalTurn(chat, daily, text, read, settings, now, userId, localLabelPaths = paths)
+        } catch (e: Exception) {
+            paths.forEach { photos.file(it).delete() }
+            throw e
+        }
+        staged.forEach(File::delete)
+        return true
     }
 
     /** FU-04: reread current records and create a complete local review turn atomically. */
@@ -1076,8 +1113,11 @@ private fun ChatMessage.photoProductContext(): List<String> =
             ?.takeIf { PhotoProductLookup.barcode(it) != null }
     }
 
-private fun ChatMessage.apiImagePaths(): List<String> =
-    if (photoProductContext().any { PhotoProductLookup.withholdsPhotos(it) }) emptyList() else imagePaths()
+internal fun ChatMessage.apiImagePaths(): List<String> =
+    if (photoProductContext().any { PhotoProductLookup.withholdsPhotos(it) } ||
+        role == "user" && LOCAL_LABEL_PHOTO_MARKER in api_content &&
+        Json.decodeFromString<JsonArray>(api_content).any { it == RequestPlan.text(LOCAL_LABEL_PHOTO_MARKER) })
+        emptyList() else imagePaths()
 
 private fun List<ChatMessage>.savedFoodEvidence(): List<SavedFoodEvidence> = filter(ChatMessage::isSentByMe).map { message ->
     val selected = if ("selected" !in message.api_content) emptyList() else {
@@ -1114,7 +1154,9 @@ internal fun ChatActionRow.stoppedText(): String? = if (type == STOPPED_REPLY)
 
 /** QE-05/RP-01: local origins remain distinguishable after a backup/restore. */
 internal const val QUICK_REPLY = "Read without AI"
-internal fun ChatMessage.isQuickReply(): Boolean = role == "assistant" && text == QUICK_REPLY && api_content.contains("toolu_local_")
+internal const val LOCAL_LABEL_REPLY = "Read from label"
+private const val LOCAL_LABEL_PHOTO_MARKER = "App local label review: OCR processed on device; original photo not sent."
+internal fun ChatMessage.isQuickReply(): Boolean = role == "assistant" && text in setOf(QUICK_REPLY, LOCAL_LABEL_REPLY) && api_content.contains("toolu_local_")
 internal fun ChatMessage.isLocalHelp(): Boolean = role == "assistant" && api_content == "[]"
 /** RP-01: quick entries, Log again copies (FU-04) and local help were not written by AI. */
 internal fun ChatMessage.isReportableAiReply(): Boolean = role == "assistant" && !isQuickReply() && !isLocalHelp() && !isCopiedReply()

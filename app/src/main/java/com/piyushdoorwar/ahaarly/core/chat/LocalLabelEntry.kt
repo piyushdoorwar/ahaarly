@@ -1,0 +1,26 @@
+package com.piyushdoorwar.ahaarly.core.chat
+
+import com.piyushdoorwar.ahaarly.core.barcode.LabelReading
+import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+
+/** LR-05: a narrow explicit local logging grammar, never a guessed product or eaten amount. */
+internal object LocalLabelEntry {
+    private val request = Regex("""^(?:log|i ate|i drank)\s+([0-9]+(?:\.[0-9]+)?)\s*(g|ml)\s+of\s+([\p{L}\p{N}][\p{L}\p{N} .'-]{0,79})$""", RegexOption.IGNORE_CASE)
+    private val ambiguous = Regex("""\b(and|or|with|plus|without|instead|yesterday|tomorrow|today|at|for|breakfast|lunch|dinner)\b""", RegexOption.IGNORE_CASE)
+
+    fun read(text: String, label: LabelReading): QuickRead? {
+        val capture = label.capture ?: return null
+        val match = request.matchEntire(text.trim()) ?: return null
+        val (raw, unit, rawName) = match.destructured
+        val name = rawName.trim()
+        if (ambiguous.containsMatchIn(name)) return null
+        val amount = raw.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 } ?: return null
+        if (capture.basis?.value?.unit != unit.lowercase(java.util.Locale.ROOT)) return null
+        val values = capture.per100.mapValues { (_, fact) -> fact.value * (amount / 100.0) }
+        if (NutrientCatalog.required.any { it.key !in values } ||
+            values.any { (key, value) -> NutrientCatalog[key]?.let { value.isFinite() && value in 0.0..it.max } != true }) return null
+        return QuickRead(listOf(QuickItem.Food(name, amount, unit.lowercase(java.util.Locale.ROOT),
+            MealType.UNKNOWN, values)), true)
+    }
+}

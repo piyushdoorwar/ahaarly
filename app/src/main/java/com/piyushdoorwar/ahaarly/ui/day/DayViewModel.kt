@@ -521,6 +521,14 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 setDrafts(_drafts.value - chat.id)
                 return@runAction
             }
+            if (turnId == null && choice == null && plannedMeal == null && !nudge && draft.photos.size == 1) {
+                _action.value = _action.value.copy(status = "Reading your photo…")
+                if (container.chat.tryLocalLabelTurn(chat.id, chat.daily, draft.text.trim(), draft.photos,
+                        settings, now, requireNotNull(pending).id)) {
+                    setDrafts(_drafts.value - chat.id)
+                    return@runAction
+                }
+            }
             val key = container.keys.useSaved()
             if (key == null) {
                 if (quick != null) {

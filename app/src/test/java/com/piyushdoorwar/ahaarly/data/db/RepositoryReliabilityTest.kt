@@ -297,6 +297,33 @@ class RepositoryReliabilityTest {
         assertTrue(db.drinkDao().loggedIds().isEmpty())
     }
 
+    @Test fun `LR-05 LR-09 local label turn retains photo and creates review without AI or catalog share`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val store = PhotoStore(context)
+        val chat = DayChatRepository(db, store, ClaudeService(context), HealthConnectGateway(context))
+        val now = date.atTime(15, 0).atZone(zone)
+        val photo = java.io.File.createTempFile("label-fixture", ".jpg", context.cacheDir)
+        photo.writeText("fixture")
+        val text = "Per 100 g\nEnergy 100 kcal\nProtein 5 g\nCarbohydrate 11 g\nFat 4 g"
+        val evidence = com.piyushdoorwar.ahaarly.data.images.PhotoLabelRead(emptySet(), text,
+            com.piyushdoorwar.ahaarly.core.barcode.LabelRules.read(text))
+        assertTrue(chat.tryLocalLabelTurn("chat", date, "log 50 g of Example snack", listOf(photo),
+            settings.value, now, "local-label-user") { evidence })
+        val messages = dao.messages("chat")
+        val food = dao.entries(date.toString()).single()
+        assertEquals("proposed", food.status)
+        assertEquals(50.0, food.kcal, 0.000001)
+        assertEquals(2.5, food.protein_g, 0.000001)
+        assertEquals(LOCAL_LABEL_REPLY, food.note)
+        assertTrue(messages.last().isQuickReply())
+        assertFalse(messages.last().isReportableAiReply())
+        assertTrue(messages.first().imagePaths().single().let { store.file(it).isFile })
+        assertTrue(messages.first().apiImagePaths().isEmpty())
+        assertFalse(photo.exists())
+        assertTrue(dao.actionsForMessage(messages.last().id).isEmpty())
+        assertTrue(health.food.isEmpty())
+    }
+
     private fun libraryFood() = MyFood(name = "Invented snack", brand = "Example", size = "100 g",
         portion = 100.0, unit = "g", nutrients = mapOf("kcal" to 100.0, "protein_g" to 5.0,
             "carbs_g" to 11.0, "fat_g" to 4.0), barcode = "01234567890128", source = MyFoodSource.LABEL_PHOTO)
