@@ -365,6 +365,20 @@ has the Android version and app version but no country or device model.
   accounts (OB-L1 totals only, never joined per person). The overview dashboard (OB-L11)
   links to it. Countries with fewer than 5 active installs in the range are grouped as
   "Other" on install panels so a single person cannot be picked out.
+  For country panels, return only named countries with at least five observed distinct
+  install IDs; aggregate all smaller/unknown country groups server-side into a single
+  Other count, never send the individual small country labels to Grafana. Counts in
+  Other are sums of per-country distinct counts (not globally unique installs).
+  Use the same minimum-five threshold for named device dimensions, one dimension at
+  a time; do not expose combined fingerprints. Active-install dimensions may overlap
+  across the range (travel, upgrades); do not add them to obtain unique installs.
+  Present country-level acquisition stages as adjacent aggregate tables, not joined
+  identities or conversion percentages. Country-level signed-in accounts are unavailable
+  from OB-L1 (global totals only); show a clearly labeled unavailable state until OB-L1
+  exists, then only global account totals. Do not invent country attribution. Add a
+  link from the existing operational dashboards; the OB-L11 overview link remains a
+  required acceptance step when that separate dashboard is built. Keep the OB-L13
+  authentication/configuration dependency explicit. *(test: query contract and privacy)*
 - Privacy text for OB-L14 and OB-L15 (OB-09): add "the country Cloudflare derives from the
   connection (the IP address itself is not stored), the device maker and model, the app's
   language and whether it is a phone or tablet" to the list of what Diagnostics and usage
