@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Approved (previous requirements built; spec 33 learning integration planned). Previous status: Built
+Status: Approved (previous requirements built; MF-16 implemented, CI and device acceptance pending; spec 33 learning integration planned). Previous status: Built
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.

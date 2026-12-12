@@ -602,14 +602,23 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
     }
 
-    fun removeFood(id: String, onComplete: (Boolean) -> Unit) {
+    private val _deletion = MutableStateFlow<FoodDeleteAttempt?>(null)
+    internal val deletion = _deletion.asStateFlow()
+
+    internal fun requestDeletion(ref: FoodReference) {
+        if (_deletion.value == null) _deletion.value = FoodDeleteAttempt(ref.id, ref.food.label)
+    }
+
+    internal fun dismissDeletion(id: String) {
+        if (_deletion.value?.canDismiss(id) == true) _deletion.value = null
+    }
+
+    internal fun confirmDeletion(id: String) {
+        val attempt = _deletion.value?.begin(id) ?: return
+        _deletion.value = attempt
         viewModelScope.launch {
-            try {
-                repository.delete(id)
-                onComplete(true)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) { onComplete(false) }
+            val result = attempt.execute { repository.delete(it) }
+            if (_deletion.value == attempt) _deletion.value = result
         }
     }
 

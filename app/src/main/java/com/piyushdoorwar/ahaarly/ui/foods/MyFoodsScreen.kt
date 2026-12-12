@@ -102,8 +102,15 @@ fun MyFoodsScreen(
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var edit by rememberSaveable { mutableStateOf(false) }
     var addManually by rememberSaveable { mutableStateOf(false) }
-    var deleting by rememberSaveable { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val deletion by vm.deletion.collectAsStateWithLifecycle()
+    LaunchedEffect(deletion) {
+        val completed = deletion?.takeIf { it.deleted } ?: return@LaunchedEffect
+        if (selectedId == completed.id) {
+            selectedId = null
+            edit = false
+        }
+        vm.dismissDeletion(completed.id)
+    }
     var barcodeOpen by remember { mutableStateOf(false) }
     var attachBarcodeTo by remember { mutableStateOf<FoodReference?>(null) }
     val barcodeDismissals by vm.barcodeNudgeDismissals.collectAsStateWithLifecycle(initialValue = null)
@@ -125,7 +132,7 @@ fun MyFoodsScreen(
         .sortedBy { it.food.name?.lowercase() }
     val selected = foods.firstOrNull { it.id == selectedId }
     if (selected != null) FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
-        onDelete = { deleting = true }, onUpdate = { if (needsApiKey) edit = true else { selectedId = null; openChat(selected, null, false, false) } },
+        onDelete = { vm.requestDeletion(selected) }, onUpdate = { if (needsApiKey) edit = true else { selectedId = null; openChat(selected, null, false, false) } },
         barcodeMatch = selected.id == matchedSavedId,
         onAddBarcode = if (selected.food.barcode == null && selected.food.source == MyFoodSource.LABEL_PHOTO) {
             { attachBarcodeTo = selected }
@@ -153,7 +160,6 @@ fun MyFoodsScreen(
                 item {
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 4.dp),
                         label = { Text("Search saved foods") }, singleLine = true)
-                    error?.let { Text(it, color = colors.warning) }
                 }
                 // MF-Q11: an unfinished food session from an earlier visit.
                 pending?.let { saved ->
@@ -190,17 +196,36 @@ fun MyFoodsScreen(
                 title = "Edit saved food", onBarcode = { barcodeOpen = true }, saved = selected.food,
                 busy = editorBusy, saveError = editorAttempt.error,
             )
-            deleting -> AlertDialog(onDismissRequest = { deleting = false }, title = { Text("Delete saved food?") },
-                text = { Text("${selected.food.label}. Past food log entries keep their saved values.") },
-                confirmButton = { TextButton(onClick = {
-                    vm.removeFood(selected.id) { removed ->
-                        deleting = false
-                        if (removed) selectedId = null else error = "Couldn't delete the food."
-                    }
-                }) { Text("Delete", color = colors.danger) } },
-                dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } })
             else -> Unit
         }
+    }
+    // Keep the dialog independent of the observed row: Room can emit its removal before
+    // the delete coroutine returns, and the operation survives activity recreation.
+    deletion?.takeUnless { it.deleted }?.let { attempt ->
+        AlertDialog(
+            onDismissRequest = { vm.dismissDeletion(attempt.id) },
+            title = { Text("Delete saved food?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${attempt.label}. Past food log entries keep their saved values.")
+                    if (attempt.deleting) Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        com.piyushdoorwar.ahaarly.ui.components.ActivityProgress(Modifier.size(20.dp))
+                        Text("Deleting…")
+                    }
+                    attempt.error?.let { Text(it, color = colors.danger) }
+                }
+            },
+            confirmButton = { TextButton(enabled = !attempt.deleting, onClick = { vm.confirmDeletion(attempt.id) }) {
+                Text(if (attempt.deleting) "Deleting…" else if (attempt.error != null) "Retry" else "Delete",
+                    color = if (attempt.deleting) colors.muted else colors.danger)
+            } },
+            dismissButton = { TextButton(enabled = !attempt.deleting, onClick = { vm.dismissDeletion(attempt.id) }) {
+                Text("Cancel")
+            } },
+        )
     }
     if (barcodeActions) ActionSheet(onDismiss = { barcodeActions = false }, title = "Barcode") {
         ActionSheetRow("Look up barcode", icon = AppIcons.packagedFood) {
@@ -273,9 +298,6 @@ fun MyFoodsScreen(
                 }
             })
     }
-    if (error != null) AlertDialog(onDismissRequest = { error = null },
-        text = { Text(error.orEmpty()) }, confirmButton = { TextButton(onClick = { error = null }) { Text("Close") } })
-
 }
 
 @Composable
