@@ -1,6 +1,6 @@
 # 21 First-party observability and telemetry
 
-Status: Built
+Status: Approved (existing requirements built; spec 33 learning integration planned). Previous status: Built
 
 Ahaarly sends first-party operational metrics, basic app feature usage, non-fatal error
 codes, and crash stack traces to a Cloudflare Worker on the shared domain. The Worker
@@ -277,6 +277,10 @@ Android telemetry, and an update to the privacy text (OB-09) before it ships.
 - OB-L12 A Claude artifact that summarises the overview dashboard through the Grafana
   connector may follow later as a lighter daily view. It reads Grafana only; it never
   becomes a second source of truth or holds alerts.
+
+## Controlled improvement metrics (planned)
+
+RSI-01..03, RSI-16 ([spec 33](33-ai-continuous-improvement.md)) extend OB-L2, not a parallel pipeline. Allow-listed skill/version/stage/outcome/error/recovery, counts, latency and token/cost aggregates; one logical turn, bounded attempts. Track first-attempt validation, confirmed logging, corrections, recovery, repeated failures and duplicate-write regressions with denominators/sample sizes. Keep OB-05..09 opt-out, scrubber, retention and disclosure. No raw reports, chat, images, food names, nutrients, barcodes, account IDs or health values; worker gets aggregates and synthetic/operator-reviewed non-personal reproductions only.
 
 ## Later: audience (countries, devices, sources)
 

@@ -184,3 +184,7 @@ Status: Deferred for the sideload release. Required before publishing on Google 
   new Ahaarly account signs in with the same Google `sub` hash (after GA-L7), the app
   asks whether to keep this phone's data with the new account, then rebinds it. A
   different Google account is still refused, as GA-08 says. *(test)*
+
+## Learning privacy and access (planned)
+
+RSI-02, RSI-07..10, RSI-13 ([spec 33](33-ai-continuous-improvement.md)): no Google/account identifiers in shared learning, cross-account memory or new user-linked learning tables. Existing report/account deletion duties apply to user-linked material. Worker has least-privilege service identity; approval uses authenticated operator allowlist and audit, never user sessions/credentials.

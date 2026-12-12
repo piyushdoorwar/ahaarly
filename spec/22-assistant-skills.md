@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Built
+Status: Approved (existing requirements built; spec 33 learning integration planned). Previous status: Built
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -351,6 +351,10 @@ any other write.
   result is `discarded` with `"reason": "superseded"`, reported as a status update when
   its `pending` result has already been sent (CL-08). With no unsaved card the flag is
   rejected (`replaces_open_proposal: no open proposal`). *(test)*
+
+## Controlled reflection and reusable skill lessons (planned)
+
+RSI-04..06, RSI-08..16 ([spec 33](33-ai-continuous-improvement.md)) extends SK-01..08 rather than replacing validators. Classify typed failures, preserve valid fields, correct within SK-05/MR-05 budgets, reconcile uncertain saves before retry, stop/ask if safe result unavailable. Test missing packaged identity/portion, repeated errors, transient/permanent failure, cancellation and duplicates. Skill-guide candidates are typed drafts with independent scenario evaluation, operator approval and normal versioned release. Contracts/confirmation remain authoritative; suspected software defects become engineering investigations, not learned bypasses.
 
 ## Strict-schema budget
 

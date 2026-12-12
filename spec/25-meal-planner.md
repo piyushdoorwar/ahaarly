@@ -241,6 +241,10 @@ Approved slice: show only in the current default daily chat once the plan projec
 - 17: the dashboard gains the Today's plan panel.
 - 04: Settings gains the **Meal plan suggestion** switch.
 
+## Learning from plans (planned)
+
+RSI-01..03, RSI-06..08 ([spec 33](33-ai-continuous-improvement.md)): acceptance/replacement/rejection are signals, not nutrition-quality proof. Personal preference changes require MP-35..36 confirmation and edit controls. Shared improvements use aggregates or synthetic cases; no plan/digest/health values uploaded. MP-10a/21a hard restrictions, calorie floors, incomplete data, neutral language and MP-26a/27a lifecycle are regression gates. No automatic goals/preferences or unreviewed logging. MP-51 stays deferred until its approved instrumentation slice.
+
 ## Acceptance
 
 - Set a peanut allergy and a vegetarian diet, ask for a plan, and check no item contains

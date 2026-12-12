@@ -28,39 +28,40 @@ its row in the index below; a release review checks that every status matches th
 
 | # | File | Area | Status |
 |---|---|---|---|
-| 00 | [00-product.md](00-product.md) | Goal, scope, milestones, glossary | Approved |
-| 01 | [01-architecture.md](01-architecture.md) | Stack, versions, packages, file layout | Approved |
-| 02 | [02-data-model.md](02-data-model.md) | Room schema and invariants | Approved (ND-01..04 implemented; regression CI pending) |
+| 00 | [00-product.md](00-product.md) | Goal, scope, milestones, glossary | Approved; spec 33 integration planned |
+| 01 | [01-architecture.md](01-architecture.md) | Stack, versions, packages, file layout | Approved; spec 33 integration planned |
+| 02 | [02-data-model.md](02-data-model.md) | Room schema and invariants | Approved (ND-01..04 implemented; regression CI pending); spec 33 integration planned |
 | 03 | [03-health-connect.md](03-health-connect.md) | Permissions, write, update, delete | Built (test to name: HC-20) |
 | 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Built |
 | 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Approved (Built except the DC-04 look, TS-01) |
-| 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (Built except MR-03 label routing and spec 28) |
+| 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (Built except MR-03 label routing and spec 28); spec 33 integration planned |
 | 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync, edit mode | Built; CF-04a implemented (CI passed; device acceptance pending) |
 | 08 | [08-memory.md](08-memory.md) | Folded into 13, 14 and 15 | Superseded |
 | 09 | [09-backup.md](09-backup.md) | Export and import | Built (spec 32 replaces BK-11..BK-13); BK-05a implemented (CI and device acceptance pending) |
-| 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log, estimated cost | Approved (Built except UL-07, which waits for spec 24) |
-| 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved (Built except RL-14 Play app signing, PL-Q9) |
+| 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log, estimated cost | Approved (Built except UL-07, which waits for spec 24); spec 33 integration planned |
+| 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved (Built except RL-14 Play app signing, PL-Q9); spec 33 integration planned |
 | 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Built |
-| 13 | [13-my-foods.md](13-my-foods.md) | Saved foods, nutrition capture, portions, and chat reuse | Built |
-| 14 | [14-chat-interaction.md](14-chat-interaction.md) | Conversations, streaming, dictation, Markdown, and in-app actions | Approved (MN-01..03, OC-01..07 and TS-01..02 implemented; acceptance pending) |
-| 15 | [15-lookup-tools-and-health-context.md](15-lookup-tools-and-health-context.md) | Lookup tools, body and activity data, goals | Built |
+| 13 | [13-my-foods.md](13-my-foods.md) | Saved foods, nutrition capture, portions, and chat reuse | Approved (existing requirements built; spec 33 planned); previously Built |
+| 14 | [14-chat-interaction.md](14-chat-interaction.md) | Conversations, streaming, dictation, Markdown, and in-app actions | Approved (MN-01..03, OC-01..07 and TS-01..02 implemented; acceptance pending); spec 33 integration planned |
+| 15 | [15-lookup-tools-and-health-context.md](15-lookup-tools-and-health-context.md) | Lookup tools, body and activity data, goals | Approved (existing requirements built; spec 33 planned); previously Built |
 | 16 | [16-profile-and-navigation.md](16-profile-and-navigation.md) | Profile in the chat menu footer, Settings entry, header | Approved (PR-09 implemented; visual acceptance pending) |
 | 17 | [17-dashboard-and-hydration.md](17-dashboard-and-hydration.md) | Today and seven-day progress, targets, and drink logging | Approved (ND-01, DH-17..19, MP-38 implemented; DH-20 Activity refresh implemented; regression CI and device acceptance pending) |
-| 18 | [18-packaged-food-backend.md](18-packaged-food-backend.md) | Barcode lookup, PostgreSQL, and same-domain AWS deployment | Approved |
-| 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved (Built except GA-07, a pre-push checklist step) |
+| 18 | [18-packaged-food-backend.md](18-packaged-food-backend.md) | Barcode lookup, PostgreSQL, and same-domain AWS deployment | Approved; spec 33 integration planned |
+| 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved (Built except GA-07, a pre-push checklist step); spec 33 integration planned |
 | 20 | [20-barcode-lookup.md](20-barcode-lookup.md) | Android barcode capture, catalog lookup, and review | Built (spec 27 changes BC-04..BC-06) |
-| 21 | [21-observability.md](21-observability.md) | Cloudflare telemetry Worker, .NET/VM/DB metrics, Android usage and crashes, Grafana dashboards | Built |
-| 22 | [22-assistant-skills.md](22-assistant-skills.md) | Chat skills: tool contracts, validators, self-correction, scenario tests | Built |
+| 21 | [21-observability.md](21-observability.md) | Cloudflare telemetry Worker, .NET/VM/DB metrics, Android usage and crashes, Grafana dashboards | Approved (existing requirements built; spec 33 planned); previously Built |
+| 22 | [22-assistant-skills.md](22-assistant-skills.md) | Chat skills: tool contracts, validators, self-correction, scenario tests | Approved (existing requirements built; spec 33 planned); previously Built |
 | 23 | [23-play-launch.md](23-play-launch.md) | Google Play build, review access, policy forms, listing, closed test | Draft |
 | 24 | [24-hosted-ai-credits.md](24-hosted-ai-credits.md) | Hosted AI through the Ahaarly API, Play Billing credits, cost levers | Draft |
-| 25 | [25-meal-planner.md](25-meal-planner.md) | Food preferences, daily meal plans, week digest, plan nudge | Approved MP-01..04 implemented (CI and device acceptance pending); MP-10..22 and MP-30..32 engine code implemented; chat activation MP-23..27, MP-35..36, MP-45, MP-50 implemented (CI/live/device acceptance pending); MP-12, MP-38, MP-40..42 implemented (CI passed; live/device acceptance pending); MP-10a/MP-21a safeguards implemented (CI passed); MP-26a/MP-27a logging lifecycle implemented (CI pending); optional telemetry deferred |
-| 26 | [26-food-log.md](26-food-log.md) | Food log from the chat header, layout fixes, row actions | Approved (FL-13..16 implemented; acceptance pending) |
-| 27 | [27-shared-food-catalog.md](27-shared-food-catalog.md) | Own barcode catalog from label photos, operator seeding, admin review | Approved (Built except spec 28 OCR sharing, which waits for LR-10) |
-| 28 | [28-label-reading.md](28-label-reading.md) | Label photos read by on-device OCR and rules, Claude on OCR text, photo as last fallback | Approved (Built in My Foods except LR-10 calibration; not in the food chat) |
-| 29 | [29-site-refresh.md](29-site-refresh.md) | Site content refresh, one release on the home page, seamless navigation, one look with `/admin` | Approved admin slice implemented (WS-03, WS-07, admin WS-02; WS-07a operator feedback polish implemented; CI passed; production/visual acceptance pending); remaining public-site refresh Draft |
+| 25 | [25-meal-planner.md](25-meal-planner.md) | Food preferences, daily meal plans, week digest, plan nudge | Approved MP-01..04 implemented (CI and device acceptance pending); MP-10..22 and MP-30..32 engine code implemented; chat activation MP-23..27, MP-35..36, MP-45, MP-50 implemented (CI/live/device acceptance pending); MP-12, MP-38, MP-40..42 implemented (CI passed; live/device acceptance pending); MP-10a/MP-21a safeguards implemented (CI passed); MP-26a/MP-27a logging lifecycle implemented (CI pending); optional telemetry deferred; spec 33 integration planned |
+| 26 | [26-food-log.md](26-food-log.md) | Food log from the chat header, layout fixes, row actions | Approved (FL-13..16 implemented; acceptance pending); spec 33 integration planned |
+| 27 | [27-shared-food-catalog.md](27-shared-food-catalog.md) | Own barcode catalog from label photos, operator seeding, admin review | Approved (Built except spec 28 OCR sharing, which waits for LR-10); spec 33 integration planned |
+| 28 | [28-label-reading.md](28-label-reading.md) | Label photos read by on-device OCR and rules, Claude on OCR text, photo as last fallback | Approved (Built in My Foods except LR-10 calibration; not in the food chat); spec 33 integration planned |
+| 29 | [29-site-refresh.md](29-site-refresh.md) | Site content refresh, one release on the home page, seamless navigation, one look with `/admin` | Approved admin slice implemented (WS-03, WS-07, admin WS-02; WS-07a operator feedback polish implemented; CI passed; production/visual acceptance pending); remaining public-site refresh Draft; spec 33 integration planned |
 | 30 | [30-app-look.md](30-app-look.md) | App look: page band, chat menu, tile cards, table cards, step summary, badges and meters | Approved (Built except LK-19, partly built) |
-| 31 | [31-packaged-food-capture.md](31-packaged-food-capture.md) | One-pass pack capture from photos or a scan, save to My Foods on confirm, ask only for gaps, automatic catalog sharing | Built |
+| 31 | [31-packaged-food-capture.md](31-packaged-food-capture.md) | One-pass pack capture from photos or a scan, save to My Foods on confirm, ask only for gaps, automatic catalog sharing | Approved (existing requirements built; spec 33 planned); previously Built |
 | 32 | [32-drive-sync.md](32-drive-sync.md) | Incremental, continuous Drive backup; later sync with a second device and `/app` | Phase 1 implemented and enabled on main (DS-01..DS-23; DS-24 device acceptance pending; release guard enforced), Draft phase 2 |
+| 33 | [33-ai-continuous-improvement.md](33-ai-continuous-improvement.md) | Controlled RSI: telemetry, recovery, learning service, evaluation and operator governance | Approved (RSI-01..16 planned; RSI-L1 deferred) |
 | -- | [open-questions.md](open-questions.md) | Questions waiting on an answer | -- |
 | -- | [decisions.md](decisions.md) | Decision log | -- |
 
@@ -69,3 +70,4 @@ Design tokens and components live in [../DESIGN.md](../DESIGN.md).
 [13 My Foods](13-my-foods.md) and [14 Chat interaction](14-chat-interaction.md)
 govern overlapping older requirements. [22 Assistant skills](22-assistant-skills.md)
 governs tool contracts and validation where it overlaps 06, 13, 14, 15 and 17.
+[33 AI continuous improvement](33-ai-continuous-improvement.md) governs the shared learning lifecycle; domain contracts, consent and nutrition provenance remain authoritative.

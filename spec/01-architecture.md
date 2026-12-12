@@ -24,6 +24,10 @@ Status: Approved
 | Observability | Cloudflare Worker (`cf`), Workers Analytics Engine + Workers Logs, Grafana Cloud (SQL API) | First-party `.NET`/VM/PostgreSQL metrics and anonymous Android usage/error/crash telemetry (`spec 21`) |
 | Automated tests | JUnit 4 (Android JVM), xUnit + `WebApplicationFactory` (.NET 10), Vitest / Worker unit tests, Docker Compose + PostgreSQL 17 smoke, Playwright Chromium E2E | Every `*(test)*` criterion covered by ID |
 
+## AI continuous improvement (planned)
+
+[Spec 33](33-ai-continuous-improvement.md) RSI-09..10 adds an independently enabled logical .NET background worker using the existing backend/PostgreSQL and provider abstractions. Separate deployment only if justified. Bounded jobs, no Android background wakeups, user credentials, private chat/health access, production mutation or deployment tools; no foreground chat dependency. Existing tool validation and consent remain authoritative.
+
 ## Android UI design workflow
 
 Prototype changes to Android screens and interactions in [the local UI preview](../ui-preview/)

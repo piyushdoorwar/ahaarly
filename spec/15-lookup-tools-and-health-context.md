@@ -1,6 +1,6 @@
 # 15 Lookup tools and health context
 
-Status: Built
+Status: Approved (previous requirements built; spec 33 learning integration planned). Previous status: Built
 
 Claude gets data when it asks for it, instead of in every request. The same mechanism
 lets it read my body and activity data from Health Connect, so it can answer questions
@@ -109,6 +109,10 @@ Dashboard access to step totals is covered separately in
 - HX-06 For "what should I eat tomorrow?" or "how am I doing this week?", Claude may use
   the lookups and answers in chat. A structured plan uses `get_week_digest` and `propose_meal_plan` (MP-11, MP-20..27); nothing is logged or
   written to Health Connect from a plan. Logging still goes through the review.
+
+## Individual learning boundary (planned)
+
+RSI-07 ([spec 33](33-ai-continuous-improvement.md)) reuses About me/My Foods for confirmed durable preferences. Never infer a durable restriction from one correction or share personal context across accounts. HX-01..04 foreground permission/context rules stay; no Health Connect values, history, notes or lookup payloads enter shared learning or worker.
 
 ## Release checks
 

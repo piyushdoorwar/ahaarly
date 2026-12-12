@@ -96,6 +96,10 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
   (`proposal_message_id`) at that message. It is hidden for manual and saved-food entries
   logged from the Food log, and when that message no longer exists.
 
+## Learning and recovery (planned)
+
+RSI-04..06 ([spec 33](33-ai-continuous-improvement.md)): entry edits and failed actions signal recovery through typed outcomes only. Reconcile uncertain saves with current entry/sync state before retry; respect target food day and edit/delete confirmation. Never interpret an edit as new meal or upload log contents as learning evidence.
+
 ## Acceptance
 
 - Open a past day's default chat, tap the Food log icon: the log shows that day. Back

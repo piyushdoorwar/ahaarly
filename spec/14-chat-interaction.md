@@ -409,6 +409,10 @@ from inside the app, and the developer to act on reports.
   reason to Ahaarly, only when I tap **Send report**. Before submitting to Play, re-read
   the current AI-generated content policy and record the check in `decisions.md`.
 
+## Learning from chat outcomes (planned)
+
+RSI-01..06 ([spec 33](33-ai-continuous-improvement.md)) extends FR/SK/OC/RP: measure typed failure/recovery and terminal outcomes with OB-07-safe events, not content. Preserve draft/known answers, ask only for gaps, respect Stop/confirmation, reconcile uncertain writes. Explicit reports retain RP-02 preview/consent and restricted queue; only sanitized operator-reviewed reproductions reach shared learning. No extra AI call on successful turns.
+
 ## Logging without AI
 
 Simple entries do not need Claude. The app reads them with fixed rules, with or without

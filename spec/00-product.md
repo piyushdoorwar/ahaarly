@@ -50,6 +50,7 @@ same code; the Play build drops the in-app updater (UP-09).
 | P-17 | Shared catalog of packaged products from label photos, seeding, and admin review | 27 |
 | P-18 | Publishing on Google Play: Play build, store listing and policy forms, account deletion, closed test, production | 11 RL-14..RL-17, 12 UP-09, 19 GA-L1..GA-L3, new 23 |
 | P-19 | Hosted AI credits through Google Play Billing, next to bring-your-own-key (built in M10b, on sale from the open beta, M10c) | 24 |
+| P-20 | Controlled AI continuous learning: telemetry, recovery, reusable lessons, evaluation and approval | 33, 21, 22, 29 |
 
 ## Out of scope
 

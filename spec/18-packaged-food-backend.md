@@ -177,6 +177,10 @@ Status: Built 2026-12-10 (PB-13..PB-16, server and Android record IDs).
   IDs and data unchanged; their metadata is filled from `CreatedAt` and `LastSeenAt` with
   actor `system`. The release backup (PB-07) runs before this migration as for any other.
 
+## AI improvement service and storage (planned)
+
+RSI-08..10 ([spec 33](33-ai-continuous-improvement.md)) adds logical background service and proposed learning schema: candidates, evaluations, revisions, audit_entries, job_checkpoints. PB-13..15 UUID/metadata, separate audit, draft-only worker privileges, operator approval, retention, concurrency and transaction tests. Existing deployment/database initially; service credentials, bounded idempotent jobs and kill switch. No user-linked meal/chat/health store, private backup access or catalog/auth API change. New planned slice, not built PB-13..16 migration.
+
 ## Capacity and per-user limits (PL-Q11)
 
 - PB-10 Every authenticated endpoint is rate-limited per account, in addition to the per-IP

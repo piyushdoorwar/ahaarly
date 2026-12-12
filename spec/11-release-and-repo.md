@@ -166,6 +166,10 @@ Status: Approved (Built except RL-14 Play app signing, PL-Q9)
   Cloudflare from the Ahaarly server on AWS (PB-06, PB-08).
 - RL-17 `targetSdk` tracks the latest stable level so a Play upload is never blocked by it.
 
+## Learning release gates (planned)
+
+RSI-11..16 ([spec 33](33-ai-continuous-improvement.md)) requires independent synthetic regression evaluation, all hard privacy/safety/contract tests, operator approval tied to immutable evaluated revision and release/rollback path. Reuse spec-first and CL-18 versioning; worker cannot edit repo or deploy. Update RL-16 privacy disclosure and verify Play declarations before enabling new processing. Existing release requirements stay.
+
 ## Public repo hygiene
 
 - RL-08 `.gitignore` covers keystores (`*.jks`, `*.keystore`), `local.properties`,

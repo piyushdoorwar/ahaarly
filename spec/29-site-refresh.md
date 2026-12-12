@@ -242,6 +242,10 @@ Implementation note: server-rendered shell, shared tokens and locally served lic
   admin page renders the sidebar with exactly one `aria-current="page"` item; the icon
   sprite holds every manifest role)*
 
+## AI learning in operator console (planned)
+
+RSI-13..16 ([spec 33](33-ai-continuous-improvement.md)) adds AI learning nav, queue, issue counts, candidate detail/diff, evaluation, history and approve/reject/request-change/rollback controls in WS-07 shell. Reuse WS-07a feedback/status, operator authorization and CSRF. Approval binds immutable evaluated revision, not live prompt deployment; release/rollback via CL-18/RL. Show audit/reasons, exclude private evidence; test authorization, stale approvals, counts and accessibility. Separate from catalog drafts and Reports; not part of built admin slice.
+
 ## Not in scope
 
 - Moving the public pages to React or another framework (WS-06).

@@ -82,3 +82,7 @@ are unchanged: they go to Claude as photos.
   measured. Before release, run the first 50 seeding products (SC-17) through all three
   paths (a debug build can force each path), compare the values with the printed label, and set the LR-04 tolerance and
   column rules from the result. Record the outcome in `decisions.md`.
+
+## Learning from label-reading failures (planned)
+
+RSI-06, RSI-11..12 ([spec 33](33-ai-continuous-improvement.md)): reuse LR-10 path/error categories and synthetic or appropriately licensed label fixtures to evaluate parsing, unit and image-routing improvements. Retain known fields, ask only for gaps. No raw user photos/OCR text in learning telemetry or automatic threshold/routing/nutrition changes. LR-10 calibration and sharing gates stay.

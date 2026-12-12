@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-12 Controlled AI continuous learning (spec 33, RSI-01..16)
+
+- Approve first four backlog slices: telemetry/feedback, bounded reflection/recovery, persistent personal/shared learning and logical background service, then independent evaluation and operator approval/version/rollback. Integrate relevant domain sections; spec 33 governs the lifecycle, not existing SK/FR/MR, RP, OB, MP or catalog contracts.
+- Personal memory stays local/confirmed; shared lessons use aggregate or non-personal synthetic/operator-reviewed evidence. Reuse .NET/PostgreSQL, diagnostic controls, admin shell and spec-first release. Worker drafts only, no user credentials/data or production/repo mutation; approval alone does not change deployed prompts. Backend defects become engineering investigations. Never bypass validation, policy, confirmation or nutrition provenance.
+- Alternatives: autonomous self-modification/fine-tuning (deferred; hard to validate/rollback), parallel telemetry (duplicates OB-L2), separate deployment immediately (unnecessary overhead), raw chat/health collection (privacy risk). Automated prompt search and autonomous workflow generation deferred RSI-L1. Documentation only, no implementation/release change.
+
 ## 2026-12-11 Meal-plan logging lifecycle (MP-26a, MP-27a)
 
 - Inherit a linked proposal's meal reference on explicit replacement and validate its date/slot and new food rows. Pending derives from unresolved proposals and awaiting requests, not retained historical rows. Invalidate stale unanswered requests on plan replacement or retry, check again at commit. Preserve open reviews and confirmed history rather than deleting food when a plan changes. Moving a confirmed entry out of its planned date/slot clears its Logged contribution. No schema migration.

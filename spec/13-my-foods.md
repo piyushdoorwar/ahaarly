@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Built
+Status: Approved (previous requirements built; spec 33 learning integration planned). Previous status: Built
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -205,3 +205,7 @@ as **Add food**.
   draft such as `1 bowl = 100 ml` whose values are the logged ones times 100/250. Then
   log `2 bowls` and check 200 ml worth of nutrients. Log `1 pack` of a snack with no
   pack size shown and check that Claude asks for the size before drafting.
+
+## Learning from corrections (planned)
+
+RSI-06..08 ([spec 33](33-ai-continuous-improvement.md)): confirmed food/portion corrections stay in existing user-local My Foods review. One-time corrections are not global facts. Typed errors and synthetic fixtures improve recovery; preserve known fields, ask only for gaps. No bypass of review, inferred overwrite, personal food upload or reviewed catalog mutation.

@@ -1,6 +1,6 @@
 # 31 Packaged food capture
 
-Status: Built 2026-12-11 (PK-01 to PK-20). Products read by the spec 28 OCR rules are
+Status: Approved (existing requirements built; spec 33 learning integration planned). Previous status: Built 2026-12-11 (PK-01 to PK-20). Products read by the spec 28 OCR rules are
 saved but not shared until the LR-10 calibration is done. PK-Q1..PK-Q5 answered 2026-12-10 with the
 proposed defaults ([open questions](open-questions.md)).
 
@@ -160,6 +160,10 @@ and [28 Label reading](28-label-reading.md).
   chat photos are looked up in the Ahaarly catalog, that a packaged food read from its
   label is saved to My Foods automatically, that a new product's data is shared for
   review automatically when sharing is on, and how to turn each off.
+
+## Recovery and learning (planned)
+
+RSI-04..06, RSI-11 ([spec 33](33-ai-continuous-improvement.md)): retain known packaged identity, label values and portion; resolve only gaps and retry within skill budget. Reconcile uncertain saves first; confirmed log/My Foods/catalog draft side effects remain idempotent. Synthetic tests: packaged cheese spread in a meal, ambiguous size/product, incomplete label, lost save response. Backend failures become engineering defects, not permission to invent nutrition or bypass PK/SC review.
 
 ## Release checks
 

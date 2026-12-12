@@ -260,6 +260,10 @@ not fresh input. Each has a live scenario case (SK-32).
   tool definition, are included in the same version fingerprint.
   *(test)*
 
+## Controlled learning (planned)
+
+RSI-04..06, RSI-14..15 ([spec 33](33-ai-continuous-improvement.md)) extend typed tool-result correction and MR escalation without changing SK-05 budgets or CL-16 policy. Reflect on validated errors/current-turn context, retain known inputs, reconcile uncertain writes before retry, distinguish defects from missing data. Approved instructions use normal CL-18 prompt version/release; no self-modifying prompt or unreviewed lesson. Normal success path needs no extra call. CL-15 body/image/header prohibition stays.
+
 ## Logging
 
 - CL-15 Never log request or response bodies, image data, or headers. Log only purpose,

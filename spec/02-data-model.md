@@ -176,6 +176,10 @@ as text (chat totals strip, reviews, Food log, My Foods, dashboard, copied summa
 - Selected model, effort: DataStore.
 - Photos: files under `filesDir/images/<date>/<uuid>.jpg`, already downscaled.
 
+## Learning data (planned)
+
+RSI-07..10 ([spec 33](33-ai-continuous-improvement.md)) keeps personal preferences and confirmed foods in existing local models and approved backup/sync paths. No central chat/user memory store. Shared non-personal candidates, evaluations, revisions and audit history live in the backend learning schema (18). No new Room table for shared lessons in v1; runtime uses released compatible instructions only.
+
 ## Migrations
 
 Schema is exported. Every version bump ships a Room migration and a migration test.

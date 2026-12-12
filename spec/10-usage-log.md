@@ -43,3 +43,7 @@ Status: Approved (Built except UL-07, which waits for spec 24)
 - UL-08 The Set up AI cost note (ST-18) reads from the same price table and measured
   usage, so the two never disagree.
 - UL-05 "Clear usage log" deletes all rows after a confirmation.
+
+## Learning metrics (planned)
+
+RSI-01..03 ([spec 33](33-ai-continuous-improvement.md)) extends OB-L2 and reuses usage rows and CL-18 provenance. Aggregate requests/tokens/cost, attempts, latency and outcomes per skill without uploading raw rows/content. Distinguish cost per successful task from cost per call; worker uses operator budget, not user credits/BYOK.

@@ -300,6 +300,10 @@ products in bulk costs no Ahaarly AI tokens.
   page URL. Data from Open Food Facts or any other product database is never added, by
   any route.
 
+## Catalog discovery learning (planned)
+
+RSI-06, RSI-08 and RSI-15 ([spec 33](33-ai-continuous-improvement.md)): use aggregate miss/source signals and synthetic lookup cases to propose better resolution/verification/gap-question workflows. Learning events contain no barcode, name or label content. OB-L5 operator catalog sourcing remains within its existing approved scope; no automatic copying into learning. Never infer GTIN, ingredients or nutrients, circumvent LR-10 or publish from a learning candidate; SC provenance/review/draft approval remain authoritative.
+
 ## Label insight, later
 
 Status: idea for a later spec. The aim is that someone who scans a product understands
