@@ -47,7 +47,7 @@ its row in the index below; a release review checks that every status matches th
 | 16 | [16-profile-and-navigation.md](16-profile-and-navigation.md) | Profile in the chat menu footer, Settings entry, header | Approved (PR-09 implemented; visual acceptance pending) |
 | 17 | [17-dashboard-and-hydration.md](17-dashboard-and-hydration.md) | Today and seven-day progress, targets, and drink logging | Approved (ND-01, DH-17..19, MP-38 implemented; DH-20 Activity refresh implemented; regression CI and device acceptance pending) |
 | 18 | [18-packaged-food-backend.md](18-packaged-food-backend.md) | Barcode lookup, PostgreSQL, and same-domain AWS deployment | Approved; spec 33 integration planned |
-| 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved (Built except GA-07, a pre-push checklist step); spec 33 integration planned |
+| 19 | [19-google-auth.md](19-google-auth.md) | Mandatory Google sign-in, user accounts, and basic profile sync | Approved (GA-L2a submission feedback pending; GA-07 pre-push checklist remains); spec 33 integration planned |
 | 20 | [20-barcode-lookup.md](20-barcode-lookup.md) | Android barcode capture, catalog lookup, and review | Built (spec 27 changes BC-04..BC-06) |
 | 21 | [21-observability.md](21-observability.md) | Cloudflare telemetry Worker, .NET/VM/DB metrics, Android usage and crashes, Grafana dashboards | Approved (existing requirements built; spec 33 planned); previously Built |
 | 22 | [22-assistant-skills.md](22-assistant-skills.md) | Chat skills: tool contracts, validators, self-correction, scenario tests | Approved (existing requirements built; spec 33 planned); previously Built |

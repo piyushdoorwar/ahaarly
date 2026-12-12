@@ -1,6 +1,6 @@
 # 19 Google sign-in and user accounts
 
-Status: Approved (Built except GA-07, a pre-push checklist step)
+Status: Approved (GA-L2a submission feedback pending; GA-07 pre-push checklist remains)
 
 Ahaarly requires a verified Google account before entering the app or calling
 application APIs. PostgreSQL stores basic user account details, onboarding state,
@@ -134,6 +134,17 @@ Status: Deferred for the sideload release. Required before publishing on Google 
   request reference and show it before returning to the sign-in screen. A failed
   submission shows how to retry. A subsequent sign-in for a pending request explains
   that access is suspended during review and shows the reference (GA-L6). *(test)*
+- GA-L2a **Reliable request feedback (LK-19).** In the existing Android deletion
+  flow, keep the confirmation open while submitting, show "Submitting request…"
+  immediately, and block duplicate requests, sign-out, and dismissal while busy.
+  Do not label a deletion request as signing out. On a retryable failure, preserve
+  the signed-in account and confirmation, announce a safe error, and offer Retry
+  or Cancel. Cancel only dismisses the local confirmation, not an accepted server
+  request. On acceptance, preserve the existing receipt and pending-deletion gate;
+  on authoritative session rejection, preserve the existing sign-in-to-check recovery.
+  The progress/error uses a polite accessibility live region. No changes to server
+  deletion, local food data, or Drive data. *(test: confirmation, busy guards,
+  retry, cancel and mutual exclusion with sign-out)*
 - GA-L3 An operator reviews pending requests, deletes the Ahaarly account and
   its server-stored profile and session data, and sends a confirmation to the
   verified account email. The request records when review and deletion happened.
