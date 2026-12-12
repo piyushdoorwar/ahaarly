@@ -318,8 +318,15 @@ has the Android version and app version but no country or device model.
   (`Build.MANUFACTURER`, `Build.MODEL`, each trimmed to 40 printable characters), the app's
   language (the two-letter language of the current locale, not the region), and a form
   factor (`phone` or `tablet`, from the smallest screen width) as new fixed columns
-  (`blob11`..`blob14`). Only `app_open` carries them. The scrubber (OB-07) still applies to
-  every field. *(test)*
+  (`blob11`..`blob14`). Only `app_open` carries them; older clients and all other events
+  have empty values in those columns. The app reads these fields only while diagnostics
+  is enabled, with no additional permissions. Classify smallest width of 600 dp or more
+  as tablet, positive smaller widths as phone, and undefined widths as empty. Accept
+  only lowercase two-letter language codes, otherwise empty. For device labels, use
+  trimmed printable ASCII, capped at 40 characters; discard labels containing other
+  characters or matching OB-07 secret/PII patterns before truncation. Apply the same
+  checks on the app and Worker; never include device fields in error/crash logs.
+  Update both privacy disclosures before rollout. *(test)*
 - OB-L16 **Downloads by country and version.** The backend counts responses to
   `/downloads/*.apk` per interval by app version and by the country Cloudflare passes to
   the origin (`CF-IPCountry`), and the heartbeat reports the totals. In-app updates download
