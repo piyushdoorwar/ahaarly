@@ -79,19 +79,26 @@ before it is built in Compose.
     a plain heading without an enclosing border or action. Its label lines up with
     the controls and chat names below it.
   - **Controls.** Leave 8dp after the heading and 6dp between Dashboard, Search chats
-    and New chat. Align the three labels and the leading icons on shared columns.
+    and New chat. Use a shared 40dp leading slot centred horizontally and vertically,
+    a 12dp gap, and a single label start edge for the heading, actions, search (both
+    states), chat rows and profile. Standard action/chat glyphs are 24dp; the calendar
+    is 32dp for legible digits, centred on the same axis.
   - **Dashboard** is a navigation row: 48dp high, 12dp radius, the icon and
     `bodyLarge` label in `ink`. Pressed, the row takes a `primaryTint` fill with
     `accent` text and icon.
-  - **Search chats** is the inline search field (MN-02) below Dashboard, with its icon
-    and placeholder inside the field.
-  - **New chat** is a full-width outlined button below Search chats, with the icon and
-    label aligned to Dashboard. Use the secondary button styling in DESIGN.md.
+  - **Search chats** is the inline search control (MN-02) below Dashboard: 56dp minimum
+    height, 12dp radius, `surfaceRaised` fill, no resting border, and a 2dp `accent`
+    outline on focus. The icon, placeholder/text and field geometry must not shift
+    between inactive and editing states. The clear action stays at the trailing edge.
+  - **New chat** is a borderless full-width navigation action below Search chats,
+    matching Dashboard's height, radius, typography, pressed and focus states.
   - **Chats.** Leave 16dp before the small `labelMedium` `muted` section label "Chats".
-    Chat names keep the same start edge in every row. The open chat's `primary` fill
+    Keep the brand, controls and Chats label pinned above the independently scrollable
+    conversation/search-results viewport (MN-04). Chat names keep the same start edge
+    in every row. The open chat's `primary` fill
     spans the full row, including the space reserved for its options button. Its text
     uses `onPrimary` at medium weight and its calendar or chat icon uses `primaryTint`.
-  - **Footer.** Unchanged (profile and gear). When hosted AI credits (spec 24) are built, a
+  - **Footer.** Pinned profile and gear, centred vertically per PR-09. When hosted AI credits (spec 24) are built, a
     meter (LK-11) of this month's credits sits above it, with "N% of this month's credits
     used" in `labelMedium` `muted`. With my own key there is no meter.
 

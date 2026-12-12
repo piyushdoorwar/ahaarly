@@ -317,7 +317,7 @@ function block(d) {
     case "drawerBrand": return add(el("div", "drawer-brand"), [
       block({ type: "mark", filled: true }), el("h2", "", "Ahaarly")
     ]);
-    case "drawerAction": return act("drawer-action" + (d.outlined ? " outlined" : ""), d.label, d.action, [
+    case "drawerAction": return act("drawer-action", d.label, d.action, [
       add(el("span", "drawer-leading"), [labelIcon(d.name)]), el("span", "", d.label)
     ]);
     case "chatSearch": {
@@ -326,7 +326,7 @@ function block(d) {
           ui.modal.draft.searchActive = true;
           draw();
           activeDialog()?.querySelector('input[name="query"]')?.focus();
-        }, [add(el("span", "drawer-leading"), [labelIcon("search")]), el("span", "search-query", d.value || "Search chats")]);
+        }, [add(el("span", "drawer-leading"), [labelIcon("search")]), el("span", "search-query" + (d.value ? " has-query" : ""), d.value || "Search chats")]);
         const clear = act("icon-button", "Clear search", () => {
           ui.modal.draft.query = "";
           draw();

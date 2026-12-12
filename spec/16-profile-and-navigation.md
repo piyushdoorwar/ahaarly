@@ -16,8 +16,8 @@ and [14 Chat interaction](14-chat-interaction.md).
 
 ## Menu footer
 
-- PR-02 The chat menu (spec 14) has a footer pinned to its bottom edge. The conversation
-  list scrolls above it; the footer does not scroll.
+- PR-02 The chat menu (spec 14) has a footer pinned to its bottom edge. Only the conversation
+  list and search results scroll above it; the footer and top controls do not scroll (MN-04).
 - PR-03 The footer shows my profile on the left: a 40dp round avatar and my name. The
   avatar is my photo, or else my initials on `primaryTint`, or else a person icon when no
   name is set. With no name set, the text reads **Add your name**. Tapping the avatar or
@@ -26,9 +26,9 @@ and [14 Chat interaction](14-chat-interaction.md).
   target. It opens Settings and closes the menu.
 - PR-09 **The footer lines up with the menu above it**, as in the UI preview. The menu
   uses one 16dp start and end inset for everything: the menu actions, the chat rows and
-  the footer. In the footer, the avatar's left edge lines up with the leading icons of
-  the rows above, and the gear's glyph (not only its touch target) ends at the same
-  right edge as the rest of the menu's content. The footer row is at least 64dp high
+  the footer. The avatar is centred in the same 40dp leading slot as the icons above;
+  the name starts on the shared text column. The gear is centred within its 48dp
+  touch target at the trailing edge rather than pushed against the content boundary. The footer row is at least 64dp high
   (64dp at the default font size, grows if accessibility text requires it), with the
   avatar, the name and the gear all centred on one horizontal line; the name is one line
   in `labelLarge`, ellipsized, with 12dp between the avatar and the name. The system
@@ -61,7 +61,8 @@ and [14 Chat interaction](14-chat-interaction.md).
 
 ## Acceptance
 
-- Open the menu: the footer stays put while the conversation list scrolls; the gear opens
+- Open the menu: the footer and top controls stay put while only the conversation list
+  and search results scroll; the gear opens
   Settings; the avatar opens Profile.
 - Set a name and pick a photo, restart the app, and check the footer shows both. Remove
   the photo and check the initials appear. Clear the name and check **Add your name**.

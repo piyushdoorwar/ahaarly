@@ -172,9 +172,11 @@
 .version-row .icon-button { color: var(--muted); }
 
 .drawer .dialog { width: min(360px, 90%); }
-.drawer .dialog-body { padding: 8px 16px 0; gap: 0; }
+.drawer .dialog-body { padding: 8px 16px 0; gap: 0; min-height: 0; overflow: hidden; }
+.drawer .dialog-body > :not([data-filter]) { flex-shrink: 0; }
 .drawer .link-row > .icon:last-child { display: none; }
-.drawer .dialog-body > [data-filter] { gap: 0; }
+.drawer .dialog-body > [data-filter] { gap: 0; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.drawer .dialog-body > [data-filter] > * { flex-shrink: 0; }
 .drawer .history-link { flex: 1; width: auto; min-width: 0; min-height: 58px; gap: 12px; padding: 6px 0 6px 8px; border-radius: 12px; }
 .drawer .history-link .copy { min-width: 0; gap: 0; }
 .drawer .history-link strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; line-height: 24px; font-weight: 400; }
@@ -527,11 +529,10 @@
   padding: 4px 12px; border: 0; border-radius: 12px; background: transparent;
   color: var(--ink); font-size: 16px; font-weight: 500; text-align: start;
 }
-.drawer-action.outlined { background: var(--surface); box-shadow: inset 0 0 0 1px var(--borderStrong); }
 .drawer-action:hover { background: var(--surfaceRaised); }
 .drawer-action:active { background: var(--primaryTint); color: var(--accent); }
 .drawer-chats-label { padding: 16px 12px 4px; }
-.chat-search { display: flex; min-height: 48px; border-radius: 12px; background: var(--surfaceRaised); box-shadow: inset 0 0 0 1px var(--border); }
+.chat-search { display: flex; min-height: 48px; border-radius: 12px; background: var(--surfaceRaised); }
 .chat-search:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
 .chat-search label { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; padding-inline: 12px; }
 .chat-search label .icon { color: var(--muted); }
@@ -593,20 +594,23 @@
 
 /* MN-01/02, PR-09: drawer alignment and inactive search. Calendar annotation is a fixed-size icon. */
 .drawer-brand { gap: 12px; }
-.drawer-brand .mark { margin-inline-end: 4px; }
+.drawer-brand .mark { margin-inline: 2px; }
 .drawer-action { gap: 12px; padding: 4px 8px 4px 0; }
-.drawer-leading { width: 40px; flex: 0 0 40px; display: flex; align-items: center; }
+.drawer-leading { width: 40px; flex: 0 0 40px; display: flex; align-items: center; justify-content: center; }
 .drawer-chats-label { padding-inline: 0; }
 .drawer .history-link { padding-inline-start: 0; gap: 12px; }
-.history-badge { width: 40px; justify-items: start; }
+.history-badge { width: 40px; justify-items: center; color: var(--ink); }
 .history-badge > .icon { width: 24px; height: 24px; }
 .calendar-badge > .icon { width: 32px; height: 32px; }
-.calendar-day { inset: 15.333px auto 0 0; width: 32px; height: 9.333px; font-size: 9px; line-height: 9px; }
+.calendar-day { inset: 15.333px auto 0 50%; transform: translateX(-50%); width: 32px; height: 9.333px; font-size: 9px; line-height: 9px; }
 .chat-search { min-height: 56px; }
 .chat-search label, .chat-search-activate { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 56px; padding: 0 8px 0 0; }
-.chat-search-activate { background: transparent; border: 0; text-align: start; color: var(--muted); border-radius: 12px; }
+.chat-search-activate { background: transparent; border: 0; text-align: start; color: var(--muted); border-radius: 12px; font-size: 16px; }
+.chat-search-activate:focus-visible { outline: none; }
+.chat-search-activate .drawer-leading { color: var(--muted); }
+.chat-search-activate .search-query.has-query { color: var(--ink); }
+.chat-search input { min-height: 56px; }
 .chat-search-activate .search-query, .drawer-footer .profile-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.drawer-footer { min-height: 64px; padding: 0 16px; gap: 0; }
+.drawer-footer { min-height: 64px; padding: 0 16px; gap: 0; flex-shrink: 0; }
 .drawer-footer .link-row { min-height: 48px; gap: 12px; padding: 0; }
-.drawer-footer > .icon-button { justify-items: end; }
-.drawer-footer > .icon-button > .icon { transform: translateX(2px); }
+.drawer-footer > .icon-button { justify-items: center; }

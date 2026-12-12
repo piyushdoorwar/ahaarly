@@ -96,6 +96,16 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   title or date opens the chat. A matching message shows its chat title and an
   excerpt and opens the chat at that message. *(test: a full date selects exactly
   its day and includes both daily and manually started chats shown on that date)*
+- MN-04 **Pinned drawer controls and aligned history.** The Ahaarly heading, Dashboard,
+  Search chats, New chat and Chats label stay fixed above the independently scrollable
+  chat history (including matching message results); the profile/settings footer stays
+  fixed below it. The history viewport takes the remaining height, including when search
+  opens the keyboard. Centre all leading glyphs in a 40dp slot with a 12dp label gap;
+  use the same search geometry before and after activation. Search has a filled resting
+  surface, no resting border and a 2dp accent focus outline. New chat is borderless like
+  Dashboard (LK-05). *(Acceptance: scroll a long history and search results in both
+  directions; header/footer positions remain unchanged; verify icon and text alignment
+  in both search states, light/dark and at enlarged text sizes.)*
 - Give each chat a short title based on what it is about after enough context is
   available. Use **New chat** while there is too little context. As a conversation
   develops, the app may refine the automatic title. **Rename** lets me set the title

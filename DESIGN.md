@@ -136,16 +136,20 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   tint the band beneath the glyph, and keyboard focus uses an `onBand` outline. Tooltips
   are Material tooltips on long-press, drawn above the band so it never clips them.
 - **Chat menu**: align the brand, navigation, search, New chat, and conversation labels
-  on the same start edge. New chat uses the outlined secondary button. The selected
-  conversation fills the full row, including the space for its options. Search
-  rests as an outlined, accessible activation control; it becomes an editable
-  field only on intentional activation (MN-02). Opening the drawer dismisses
-  composer focus and the keyboard; closing ends search editing. A 40dp leading
-  slot and 12dp label gap align the brand, history, navigation and profile rows.
+  on the same start edge. New chat is a borderless navigation row like Dashboard. The
+  selected conversation fills the full row, including the space for its options. Search
+  rests as a filled, borderless, accessible activation control; it becomes an editable
+  field only on intentional activation (MN-02) with identical icon/text geometry and
+  a 2dp accent focus outline. Opening the drawer dismisses
+  composer focus and the keyboard; closing ends search editing. A centred 40dp leading
+  slot and 12dp label gap align the brand, history, navigation and profile rows; 24dp
+  standard and 32dp calendar glyphs share one centre. The heading, actions and Chats
+  label stay pinned; only history/search results scroll (MN-04).
   The calendar number is fitted to actual ink bounds within the icon body, with
   2dp clearance; it is an icon annotation, while the full date text scales normally.
   The 64dp-minimum footer grows if accessibility text needs space, and its
-  navigation-bar inset stays below the row. The settings glyph is optically end-aligned.
+  navigation-bar inset stays below the row. The settings glyph is centred in its 48dp
+  trailing touch target.
 - **Icon tile**: 40dp square, 12dp corners, primaryTint fill and a 20dp accent glyph.
   Table headers use a 32dp tile and an 18dp glyph.
 - **Table cards**: a compact title and count, tinted uppercase column labels and tabular
