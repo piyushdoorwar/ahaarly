@@ -33,6 +33,15 @@ These requirements govern My Foods when they overlap the folded [08 Memory](08-m
   labelled **Re-check catalog** (BC-03). Let the group wrap below the title at narrow widths.
   **Update with AI** is the single full-width primary action pinned at the bottom.
   **Edit** opens the food editor; **Delete** asks for confirmation.
+- MF-16 **Reliable saved-food deletion (LK-19).** The confirmation names the selected
+  saved food and explains that past log entries are unchanged. Delete immediately
+  shows progress and prevents duplicate submissions, cancellation and dismissal until
+  the local deletion finishes. Close and return to the list only after success (an
+  already absent food is also success). On failure retain the target and confirmation,
+  show an inline error, and permit Retry or Cancel. Keep the operation state across
+  activity recreation; a late result must not affect another selected food. No AI,
+  catalog or Health Connect write is initiated by deletion. *(test: duplicate actions,
+  failure and retry, success, cancellation, target identity)*
 - The food editor has a header with its title and a **Close** icon; **Save** is a
   full-width primary action at the bottom.
 
