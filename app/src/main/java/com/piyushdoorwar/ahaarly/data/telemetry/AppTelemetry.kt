@@ -49,6 +49,7 @@ class AppTelemetry(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val queueMutex = Mutex()
+    private val preferenceMutex = Mutex()
     private val crashHandlerInstalled = AtomicBoolean(false)
     private var appOpenRecorded = false
     private var nextUploadAttemptMs = 0L
@@ -60,12 +61,13 @@ class AppTelemetry(
 
     init {
         scope.launch {
-            settings.values.collectLatest { current ->
-                val isOn = current.diagnosticsEnabled
-                enabled = isOn
-                syncDisabledMarker(isOn)
-                if (!isOn) {
-                    clearDiskState()
+            settings.values.collectLatest {
+                preferenceMutex.withLock {
+                    // Read the latest durable choice, not an emission queued before an edit.
+                    val isOn = settings.values.first().diagnosticsEnabled
+                    enabled = isOn
+                    syncDisabledMarker(isOn)
+                    if (!isOn) clearDiskState()
                 }
             }
         }
@@ -100,13 +102,36 @@ class AppTelemetry(
     }
 
     /** OB-05: Toggling off erases installId, clears queued telemetry, and blocks crash persistence. */
-    suspend fun setDiagnosticsEnabled(on: Boolean) {
+    suspend fun setDiagnosticsEnabled(on: Boolean, onOptOutPersisted: () -> Unit = {}) = preferenceMutex.withLock {
+        if (!on) {
+            enabled = false
+            syncDisabledMarker(false)
+        } else if (!settings.values.first().diagnosticsEnabled) {
+            // Do not upload old queued diagnostics after a failed or interrupted opt-out.
+            clearDiskState(requireDeleted = true)
+        }
+        try {
+            settings.setDiagnosticsEnabled(on)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A failed DataStore write must not leave runtime collection out of step.
+            val actual = try {
+                settings.values.first().diagnosticsEnabled
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            enabled = actual
+            syncDisabledMarker(actual)
+            throw e
+        }
+        if (!on) onOptOutPersisted()
         enabled = on
         syncDisabledMarker(on)
-        settings.setDiagnosticsEnabled(on)
-        if (!on) {
-            clearDiskState()
-        }
+        if (!on) clearDiskState(requireDeleted = true)
+        Unit
     }
 
     suspend fun runForegroundUploads() = withContext(Dispatchers.IO) {
@@ -276,9 +301,17 @@ class AppTelemetry(
         }
     }
 
-    private suspend fun clearDiskState() = queueMutex.withLock {
-        try { if (queueFile.exists()) queueFile.delete() } catch (_: Exception) {}
-        try { if (crashFile.exists()) crashFile.delete() } catch (_: Exception) {}
+    private suspend fun clearDiskState(requireDeleted: Boolean = false) = queueMutex.withLock {
+        var failed = false
+        for (file in listOf(queueFile, crashFile)) {
+            try {
+                if (file.exists() && !file.delete() && file.exists()) failed = true
+            } catch (_: Exception) {
+                failed = true
+            }
+        }
+        if (failed && requireDeleted) throw java.io.IOException("Telemetry cleanup incomplete")
+        Unit
     }
 
     private fun readQueueLocked(): List<TelemetryEvent> {

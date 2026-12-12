@@ -22,7 +22,11 @@ import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 @Composable
-internal fun GlassSizeField(value: Double, onSave: (Double) -> Unit) {
+internal fun GlassSizeField(value: Double, onSave: (Double) -> Unit) =
+    GlassSizeField(value, onSave, enabled = true)
+
+@Composable
+internal fun GlassSizeField(value: Double, onSave: (Double) -> Unit, enabled: Boolean) {
     var custom by remember { mutableStateOf(false) }
     var text by remember(value) { mutableStateOf(value.toString()) }
     val colors = LocalAhaarlyColors.current
@@ -30,9 +34,9 @@ internal fun GlassSizeField(value: Double, onSave: (Double) -> Unit) {
     Text("Used for entries like 1 glass water.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(200.0, 250.0, 300.0).forEach { size ->
-            TextButton(onClick = { onSave(size) }) { Text("${size.toInt()} mL") }
+            TextButton(onClick = { onSave(size) }, enabled = enabled) { Text("${size.toInt()} mL") }
         }
-        TextButton(onClick = { text = value.toString(); custom = true }) { Text("Custom") }
+        TextButton(onClick = { text = value.toString(); custom = true }, enabled = enabled) { Text("Custom") }
     }
     if (custom) {
         val parsed = text.toDoubleOrNull()
@@ -40,7 +44,7 @@ internal fun GlassSizeField(value: Double, onSave: (Double) -> Unit) {
             text = { OutlinedTextField(text, { text = it }, label = { Text("Volume in mL") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
                 isError = !validDrinkMl(parsed)) },
-            confirmButton = { TextButton(enabled = validDrinkMl(parsed), onClick = {
+            confirmButton = { TextButton(enabled = enabled && validDrinkMl(parsed), onClick = {
                 onSave(requireNotNull(parsed)); custom = false
             }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { custom = false }) { Text("Cancel") } })

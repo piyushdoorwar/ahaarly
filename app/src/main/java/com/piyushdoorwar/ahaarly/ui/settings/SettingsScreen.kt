@@ -97,6 +97,7 @@ internal fun SettingsScreen(
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val key by vm.key.collectAsStateWithLifecycle()
+    val preferences by vm.preferenceWrites.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     val accountActionBusy = signingOut || deletionRequest.busy
@@ -162,12 +163,16 @@ internal fun SettingsScreen(
                     val options = PhotoPolicy.retentionOptions.map { days ->
                         days to if (days == PhotoPolicy.KEEP_FOREVER) "Keep forever" else "$days days"
                     }
-                    SelectField("Keep photos", value.photoDays, options, onSelect = vm::setPhotoDays)
+                    SelectField("Keep photos", value.photoDays, options,
+                        enabled = preferences.canEdit(SettingsPreference.PHOTO_RETENTION), onSelect = vm::setPhotoDays)
+                    PreferenceFeedbackRow(preferences, SettingsPreference.PHOTO_RETENTION, vm::retryPreference)
                 }
             }
             item {
                 SettingsControlCard("Quick logging") {
-                    GlassSizeField(value.dashboard.quickGlassMl, vm::setGlassSize)
+                    GlassSizeField(value.dashboard.quickGlassMl, vm::setGlassSize,
+                        enabled = preferences.canEdit(SettingsPreference.GLASS_SIZE))
+                    PreferenceFeedbackRow(preferences, SettingsPreference.GLASS_SIZE, vm::retryPreference)
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
@@ -175,8 +180,10 @@ internal fun SettingsScreen(
                             Text("Save complete packaged products when you confirm a food log. When off, you can save them from the receipt.",
                                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                         }
-                        Switch(checked = value.savePackagedFoods, onCheckedChange = vm::setSavePackagedFoods)
+                        Switch(checked = value.savePackagedFoods, onCheckedChange = vm::setSavePackagedFoods,
+                            enabled = preferences.canEdit(SettingsPreference.PACKAGED_FOODS))
                     }
+                    PreferenceFeedbackRow(preferences, SettingsPreference.PACKAGED_FOODS, vm::retryPreference)
                 }
             }
             item {
@@ -188,8 +195,10 @@ internal fun SettingsScreen(
                             Text("Suggest a meal plan in today's chat. Manual planning is always available.",
                                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                         }
-                        Switch(checked = value.mealPlanSuggestion, onCheckedChange = vm::setMealPlanSuggestion)
+                        Switch(checked = value.mealPlanSuggestion, onCheckedChange = vm::setMealPlanSuggestion,
+                            enabled = preferences.canEdit(SettingsPreference.MEAL_SUGGESTION))
                     }
+                    PreferenceFeedbackRow(preferences, SettingsPreference.MEAL_SUGGESTION, vm::retryPreference)
                 }
             }
             item {
@@ -204,8 +213,10 @@ internal fun SettingsScreen(
                             Text("When you photograph or scan a packaged food Ahaarly does not know yet, its barcode, name, brand, pack size and label nutrition are sent for review. Never your photos or what you ate.",
                                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                         }
-                        Switch(checked = value.shareCatalogProducts, onCheckedChange = vm::setShareCatalogProducts)
+                        Switch(checked = value.shareCatalogProducts, onCheckedChange = vm::setShareCatalogProducts,
+                            enabled = preferences.canEdit(SettingsPreference.CATALOG_SHARING))
                     }
+                    PreferenceFeedbackRow(preferences, SettingsPreference.CATALOG_SHARING, vm::retryPreference)
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 56.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -222,8 +233,10 @@ internal fun SettingsScreen(
                         Switch(
                             checked = value.diagnosticsEnabled,
                             onCheckedChange = vm::setDiagnosticsEnabled,
+                            enabled = preferences.canEdit(SettingsPreference.DIAGNOSTICS),
                         )
                     }
+                    PreferenceFeedbackRow(preferences, SettingsPreference.DIAGNOSTICS, vm::retryPreference)
                 }
             }
         }
@@ -283,6 +296,20 @@ internal fun SettingsScreen(
     }
 }
 
+
+@Composable
+private fun PreferenceFeedbackRow(state: PreferenceWriteFeedback, key: SettingsPreference, retry: (SettingsPreference) -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    if (state.active == key) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActivityProgress(Modifier.size(18.dp))
+            Text("Saving…", color = colors.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
+    } else state.failures[key]?.let { failure ->
+        Text(failure.message, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        TextButton(onClick = { retry(key) }, enabled = state.active == null) { Text("Retry") }
+    }
+}
 
 @Composable
 fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,

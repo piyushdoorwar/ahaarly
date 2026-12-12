@@ -97,5 +97,10 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
         internal fun cancelPending(context: Context) {
             WorkManager.getInstance(context).cancelAllWorkByTag(TAG)
         }
+
+        /** ST-21: wait for cancellation to be persisted before permitting a new opt-in. */
+        internal suspend fun cancelPendingAndWait(context: Context) = withContext(Dispatchers.IO) {
+            WorkManager.getInstance(context).cancelAllWorkByTag(TAG).result.get()
+        }
     }
 }

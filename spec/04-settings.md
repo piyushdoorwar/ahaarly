@@ -1,6 +1,6 @@
 # 04 Settings
 
-Status: Approved (ST-21 preference feedback pending; ST-05b implemented; CI/device acceptance pending)
+Status: Approved (ST-21 preference feedback and ST-05b implemented; CI/device acceptance pending)
 
 ## M2 acceptance checks
 

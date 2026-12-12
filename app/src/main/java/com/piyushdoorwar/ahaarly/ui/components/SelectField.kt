@@ -38,16 +38,28 @@ internal fun <T> SelectField(
     options: List<Pair<T, String>>,
     modifier: Modifier = Modifier,
     onSelect: (T) -> Unit,
+) = SelectField(label, value, options, modifier, enabled = true, onSelect = onSelect)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun <T> SelectField(
+    label: String,
+    value: T,
+    options: List<Pair<T, String>>,
+    modifier: Modifier = Modifier,
+    enabled: Boolean,
+    onSelect: (T) -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     var expanded by remember { mutableStateOf(false) }
     val display = options.firstOrNull { it.first == value }?.second ?: options.firstOrNull()?.second.orEmpty()
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }, modifier = modifier.fillMaxWidth()) {
+    ExposedDropdownMenuBox(expanded = expanded && enabled, onExpandedChange = { if (enabled) expanded = it }, modifier = modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = display,
             onValueChange = {},
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = enabled),
             readOnly = true,
+            enabled = enabled,
             singleLine = true,
             shape = MaterialTheme.shapes.medium,
             label = { Text(label) },
@@ -58,13 +70,14 @@ internal fun <T> SelectField(
             },
         )
         ExposedDropdownMenu(
-            expanded = expanded, onDismissRequest = { expanded = false },
+            expanded = expanded && enabled, onDismissRequest = { expanded = false },
             shape = MaterialTheme.shapes.medium, containerColor = colors.surface,
             tonalElevation = 0.dp, shadowElevation = 0.dp, border = BorderStroke(1.dp, colors.border),
         ) {
             options.forEach { (key, text) ->
                 DropdownMenuItem(
                     text = { Text(text) },
+                    enabled = enabled,
                     modifier = Modifier.semantics { selected = key == value },
                     onClick = {
                         expanded = false

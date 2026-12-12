@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -42,6 +43,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val profileAction = _profileAction.asStateFlow()
     private val _usageClear = MutableStateFlow(UsageClearFeedback())
     val usageClear = _usageClear.asStateFlow()
+    private val _preferenceWrites = MutableStateFlow(PreferenceWriteFeedback())
+    val preferenceWrites = _preferenceWrites.asStateFlow()
+    private val preferenceRetries = mutableMapOf<SettingsPreference, suspend (() -> Unit) -> Unit>()
 
     init {
         viewModelScope.launch { container.settings.initializeDashboard() }
@@ -186,8 +190,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.settings.setShared(kind, on) }
     }
 
-    fun setGlassSize(ml: Double) {
-        viewModelScope.launch { container.settings.setGlassSize(ml) }
+    fun setGlassSize(ml: Double) = writePreference(SettingsPreference.GLASS_SIZE) {
+        container.settings.setGlassSize(ml)
     }
 
     fun markAiSetupSeen(accountId: String, onSaved: () -> Unit, onError: () -> Unit) {
@@ -203,33 +207,65 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.settings.markQuickNoticeSeen(); onSaved() }
     }
 
-    fun setPhotoDays(days: Int) {
-        viewModelScope.launch { container.settings.setPhotoDays(days) }
+    fun setPhotoDays(days: Int) = writePreference(SettingsPreference.PHOTO_RETENTION) {
+        container.settings.setPhotoDays(days)
     }
 
-    /** ST-15, OB-05: toggles anonymous diagnostics and usage; turning off clears queued telemetry and resets installId. */
-    fun setDiagnosticsEnabled(enabled: Boolean) {
-        viewModelScope.launch { container.telemetry.setDiagnosticsEnabled(enabled) }
+    /** ST-15, ST-21, OB-05: persist before reporting success; keep privacy cleanup retryable. */
+    fun setDiagnosticsEnabled(enabled: Boolean) = writePreference(SettingsPreference.DIAGNOSTICS) { persisted ->
+        container.telemetry.setDiagnosticsEnabled(enabled, persisted)
     }
 
-    fun setMealPlanSuggestion(enabled: Boolean) {
-        viewModelScope.launch { container.settings.setMealPlanSuggestion(enabled) }
+    fun setMealPlanSuggestion(enabled: Boolean) = writePreference(SettingsPreference.MEAL_SUGGESTION) {
+        container.settings.setMealPlanSuggestion(enabled)
     }
 
-    fun setSavePackagedFoods(enabled: Boolean) {
-        viewModelScope.launch { container.settings.setSavePackagedFoods(enabled) }
+    fun setSavePackagedFoods(enabled: Boolean) = writePreference(SettingsPreference.PACKAGED_FOODS) {
+        container.settings.setSavePackagedFoods(enabled)
     }
 
-    fun setShareCatalogProducts(enabled: Boolean) {
+    fun setShareCatalogProducts(enabled: Boolean) = writePreference(SettingsPreference.CATALOG_SHARING) { persisted ->
+        // Recover interrupted opt-out cleanup even after process recreation, before enabling.
+        if (enabled && !container.settings.values.first().shareCatalogProducts) {
+            clearPendingCatalogShares()
+        }
+        container.settings.setShareCatalogProducts(enabled)
+        if (!enabled) {
+            persisted()
+            clearPendingCatalogShares()
+        }
+    }
+
+    private suspend fun clearPendingCatalogShares() {
+        CatalogDraftWorker.cancelPendingAndWait(getApplication())
+        val dao = container.database.dayDao()
+        dao.actions().filter { it.type == com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE &&
+            it.state in setOf("consent", "ready", "queued") }.forEach {
+            dao.transitionAction(it.id, it.state, "not_shared")
+        }
+    }
+
+    fun retryPreference(key: SettingsPreference) {
+        val work = preferenceRetries[key] ?: return
+        writePreference(key, retry = true, work = work)
+    }
+
+    private fun writePreference(key: SettingsPreference, retry: Boolean = false, work: suspend (() -> Unit) -> Unit) {
+        val before = _preferenceWrites.value
+        val started = before.start(key, retry)
+        if (started == before) return
+        preferenceRetries[key] = work
+        _preferenceWrites.value = started
         viewModelScope.launch {
-            container.settings.setShareCatalogProducts(enabled)
-            if (!enabled) {
-                CatalogDraftWorker.cancelPending(getApplication())
-                val dao = container.database.dayDao()
-                dao.actions().filter { it.type == com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE &&
-                    it.state in setOf("consent", "ready", "queued") }.forEach {
-                    dao.transitionAction(it.id, it.state, "not_shared")
-                }
+            try {
+                work { _preferenceWrites.value = _preferenceWrites.value.persisted(key) }
+                _preferenceWrites.value = _preferenceWrites.value.succeed(key)
+                preferenceRetries.remove(key)
+            } catch (e: CancellationException) {
+                _preferenceWrites.value = _preferenceWrites.value.fail(key)
+                throw e
+            } catch (_: Exception) {
+                _preferenceWrites.value = _preferenceWrites.value.fail(key)
             }
         }
     }
