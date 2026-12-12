@@ -43,7 +43,7 @@ class EntrySyncRepository internal constructor(
         if (message.proposal_resolution != null) return@withLock false
         // HC-07: a repeated or stale confirmation cannot write any part of the old review again.
         if (reviewed.any { it.status != "proposed" || dao.entry(it.id) != it } ||
-            drinkRows.any { it.status != DRINK_PROPOSED || it.proposalMessageId != messageId } ||
+            drinkRows.any { it.proposalMessageId != messageId || !drinks.isCurrentProposal(it) } ||
             reviewed.any { it.proposal_message_id != messageId }) return@withLock false
         val edits = reviewed.mapNotNull { row -> row.editOriginal()?.let { original ->
             ReviewedFoodEdit(original, row, linkedDrinks.firstOrNull { it.foodEntryId == original.id })

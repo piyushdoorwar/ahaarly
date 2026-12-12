@@ -146,6 +146,36 @@ class RepositoryReliabilityTest {
         assertTrue(health.hydration.isEmpty())
     }
 
+    @Test fun `RL-28 DH-13 repeated water-only approval does not sync twice`() = runBlocking {
+        val message = "water-review"
+        dao.insert(ChatMessage(message, date.toString(), "assistant", "Review",
+            api_content = "[]", created_at = time, chat_id = "chat"))
+        val drink = DrinkEntry("00000000-0000-4000-8000-000000000003", date.toString(), time, 0,
+            "Water", true, 250.0, proposalMessageId = message, status = DRINK_PROPOSED)
+        db.drinkDao().insert(drink)
+        assertTrue(sync.approve(emptyList(), listOf(drink), zone, { false }))
+        assertFalse(sync.approve(emptyList(), listOf(drink), zone, { false }))
+        assertEquals(1, health.drinkWrites)
+        assertEquals(DRINK_SYNCED, db.drinkDao().entry(drink.id)?.status)
+        assertTrue(health.food.isEmpty())
+    }
+
+    @Test fun `RL-28 DH-13 a mismatched linked drink rolls back the entire approval`() = runBlocking {
+        val food = proposal()
+        val drink = DrinkEntry("00000000-0000-4000-8000-000000000004", food.date, time + 1000, 0,
+            "Invented drink", false, 250.0, foodEntryId = food.id,
+            proposalMessageId = food.proposal_message_id, status = DRINK_PROPOSED)
+        db.drinkDao().insert(drink)
+        try {
+            sync.approve(listOf(food), listOf(drink), zone, { false })
+            fail("Expected invalid linked drink to roll back")
+        } catch (_: IllegalStateException) { }
+        assertEquals(food, dao.entry(food.id))
+        assertEquals(drink, db.drinkDao().entry(drink.id))
+        assertTrue(health.food.isEmpty())
+        assertTrue(health.hydration.isEmpty())
+    }
+
     @Test fun `RL-28 QE-05 DayChatRepository persists local review atomically without writing health data`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
@@ -217,6 +247,7 @@ class RepositoryReliabilityTest {
         val hydration = linkedMapOf<String, DrinkEntry>()
         val deletes = mutableListOf<String>()
         var writes = 0
+        var drinkWrites = 0
         var failWrite = false
         var failDelete = false
         var failDrink = false
@@ -236,6 +267,7 @@ class RepositoryReliabilityTest {
         }
         override suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> = emptyList()
         override suspend fun writeDrink(drink: DrinkEntry) {
+            drinkWrites++
             if (failDrink) error("Invented hydration failure")
             if (drink.syncVersion >= (hydration[drink.id]?.syncVersion ?: 0L)) hydration[drink.id] = drink
         }

@@ -214,6 +214,9 @@ official release pages for the current stable version and pin it in
   tests (HC-20, HC-20a). `DayChatRepository`, `MyFoodRepository`,
   `DrinkRepository` and `PackagedSaveRepository` each get a test for their writes and the
   invariants in [02 Data model](02-data-model.md). *(test)*
+  `RepositoryReliabilityTest` runs the production Room DAOs in memory under Robolectric
+  with a fake write-side `HealthSyncGateway` and controlled settings. It also covers
+  water-only duplicate review and transaction rollback when a linked drink disagrees.
 - RL-29 **The secure stores and restore are tested.** `ApiKeyStore` and `SessionStore`
   round-trip a value, clear it on sign-out and account deletion, and never write it in plain
   text to preferences, files or the database (CL-15, GA-05). Their encryption is injected so

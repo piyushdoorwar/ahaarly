@@ -37,6 +37,9 @@ class DrinkRepository internal constructor(
     private val dao = database.drinkDao()
     private val mutex = Mutex()
 
+    internal suspend fun isCurrentProposal(row: DrinkEntry): Boolean =
+        row.status == DRINK_PROPOSED && dao.entry(row.id) == row
+
     suspend fun save(entry: DrinkEntry, onLocalSaved: () -> Unit = {}): FoodEntry? = mutex.withLock {
         require(validDrinkMl(entry.volumeMl) && entry.label.isNotBlank() && entry.consumedAt <= Instant.now().toEpochMilli())
         val syncEnabled = preferences.first().hydrationSync

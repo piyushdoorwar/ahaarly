@@ -39,7 +39,7 @@ its row in the index below; a release review checks that every status matches th
 | 08 | [08-memory.md](08-memory.md) | Folded into 13, 14 and 15 | Superseded |
 | 09 | [09-backup.md](09-backup.md) | Export and import | Approved (BK-16a and BK-05a implemented; spec 32 replaces BK-11..BK-13; CI/device acceptance pending) |
 | 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log, estimated cost | Approved (Built except UL-07, which waits for spec 24; UL-05a implemented, CI/device acceptance pending); spec 33 integration planned |
-| 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved (RL-27 shared contract tests implemented; CI acceptance pending; RL-14 Play app signing, PL-Q9, RL-26 coverage gaps and RL-28..RL-30 remain); spec 33 integration planned |
+| 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved (RL-27 CI verified; RL-28 repository tests implemented, CI acceptance pending; RL-14 Play app signing, PL-Q9, RL-26 coverage gaps and RL-29..RL-30 remain); spec 33 integration planned |
 | 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Approved (Built except the `/terms/` page, PL-28) |
 | 13 | [13-my-foods.md](13-my-foods.md) | Saved foods, nutrition capture, portions, and chat reuse | Approved (existing requirements built; MF-16 implemented, acceptance pending; spec 33 planned); previously Built |
 | 14 | [14-chat-interaction.md](14-chat-interaction.md) | Conversations, streaming, dictation, Markdown, and in-app actions | Approved (MN-01..03, OC-01..07 and TS-01..02 implemented; acceptance pending); spec 33 integration planned |
