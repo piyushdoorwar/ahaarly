@@ -68,7 +68,7 @@ class ClaudeService internal constructor(
 
     // CL-19: the opt-in experiment owns a client only for this sequential chat turn.
     // A different service or credential always uses the normal per-call path.
-    private class TurnClient(val owner: ClaudeService, val key: String) :
+    private class TurnClient(val owner: ClaudeService, val credential: String) :
         AbstractCoroutineContextElement(Key) {
         companion object Key : CoroutineContext.Key<TurnClient>
         var client: AnthropicClient? = null
@@ -218,7 +218,7 @@ class ClaudeService internal constructor(
                 .fallbacks(BetaFallbacksParam.ofDefault())
                 .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
                 .build()
-            val scope = coroutineContext[TurnClient]?.takeIf { it.owner === this@ClaudeService && it.key == key }
+            val scope = coroutineContext[TurnClient]?.takeIf { it.owner === this@ClaudeService && it.credential == key }
             val client = scope?.client ?: connect(key).also { if (scope != null) scope.client = it }
             try {
                 runInterruptible { client.beta().messages().withRawResponse().createStreaming(params) }.use { raw ->
