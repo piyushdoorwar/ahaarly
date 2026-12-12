@@ -38,6 +38,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val permissions = _permissions.asStateFlow()
     private val _profileAction = MutableStateFlow(ProfileAction())
     val profileAction = _profileAction.asStateFlow()
+    private val _usageClear = MutableStateFlow(UsageClearFeedback())
+    val usageClear = _usageClear.asStateFlow()
 
     init {
         viewModelScope.launch { container.settings.initializeDashboard() }
@@ -198,8 +200,30 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun requestUsageClear() {
+        _usageClear.value = _usageClear.value.open()
+    }
+
+    fun cancelUsageClear() {
+        _usageClear.value = _usageClear.value.dismiss()
+    }
+
     fun clearUsage() {
-        viewModelScope.launch { container.database.dayDao().clearUsage() }
+        val before = _usageClear.value
+        val started = before.start()
+        if (started == before) return
+        _usageClear.value = started
+        viewModelScope.launch {
+            try {
+                container.database.dayDao().clearUsage()
+                _usageClear.value = started.succeed()
+            } catch (e: CancellationException) {
+                _usageClear.value = started.fail()
+                throw e
+            } catch (_: Exception) {
+                _usageClear.value = started.fail()
+            }
+        }
     }
 
     private fun runKeyAction(run: suspend (KeyState) -> KeyState) {

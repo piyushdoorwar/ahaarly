@@ -30,6 +30,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -69,7 +71,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val rows by vm.usage.collectAsStateWithLifecycle()
     val mealRows by vm.loggedMealGroups.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
-    var confirm by remember { mutableStateOf(false) }
+    val clearFeedback by vm.usageClear.collectAsStateWithLifecycle()
     var period by rememberSaveable { mutableStateOf(UsagePeriod.WEEK) }
     val zone = ZoneId.systemDefault()
     val today = DayBoundary.dayOf(Instant.now(), zone)
@@ -171,14 +173,34 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             }
         }
         if (rows.isNotEmpty()) item {
-            TextButton(onClick = { confirm = true }) { Text("Clear usage log", color = colors.danger) }
+            TextButton(onClick = vm::requestUsageClear, enabled = !clearFeedback.busy) {
+                Text("Clear usage log", color = colors.danger)
+            }
+        }
+        if (clearFeedback.cleared) item {
+            Text("Usage log cleared.", color = colors.accent,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false }, title = { Text("Clear usage log?") },
-        text = { Text("This removes all saved API usage rows.") },
-        confirmButton = { TextButton(onClick = { vm.clearUsage(); confirm = false }) { Text("Clear", color = colors.danger) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+    if (clearFeedback.dialogOpen) AlertDialog(
+        onDismissRequest = vm::cancelUsageClear, title = { Text("Clear usage log?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("This removes all saved API usage rows.")
+                if (clearFeedback.busy) Text("Clearing…",
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                clearFeedback.error?.let {
+                    Text(it, color = colors.warning,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = vm::clearUsage, enabled = !clearFeedback.busy) {
+                Text(if (clearFeedback.busy) "Clearing…" else "Clear", color = colors.danger)
+            }
+        },
+        dismissButton = { TextButton(onClick = vm::cancelUsageClear, enabled = !clearFeedback.busy) { Text("Cancel") } },
     )
 }
 
