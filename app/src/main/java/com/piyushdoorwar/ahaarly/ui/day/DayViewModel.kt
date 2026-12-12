@@ -312,6 +312,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun showDay(date: LocalDate) {
         visibleDay = date
+        if (_logRetry.value?.pending != true) _logRetry.value = null
         _otherNutrition.value = emptyList()
         _logIssues.value = emptyMap()
         _orphans.value = emptyList()
@@ -836,13 +837,47 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         visibleDay?.let(::refreshOtherNutrition)
     }
 
-    fun retryLogEntry(id: String) = runAction(status = "Updating Health Connect…") {
-        container.sync.retryEntry(id, ZoneId.systemDefault(), ::canRead)
-        visibleDay?.let(::refreshOtherNutrition)
+    internal fun retryLogEntry(day: LocalDate, entry: FoodEntry) {
+        val target = LogRetryTarget.from(entry) ?: return
+        if (target.operation != com.piyushdoorwar.ahaarly.core.health.NutritionRetryOperation.WRITE) return
+        startLogRetry(FoodLogRetryFeedback(day, listOf(target))) {
+            container.sync.retryEntry(entry.id, ZoneId.systemDefault(), ::canRead)
+        }
+    }
+
+    internal fun retryLogRemoval(day: LocalDate, entry: FoodEntry) {
+        val target = LogRetryTarget.from(entry) ?: return
+        if (target.operation != com.piyushdoorwar.ahaarly.core.health.NutritionRetryOperation.DELETE) return
+        startLogRetry(FoodLogRetryFeedback(day, listOf(target))) {
+            container.sync.delete(entry, null)
+        }
+    }
+
+    private fun startLogRetry(initial: FoodLogRetryFeedback,
+        retry: suspend () -> Unit) {
+        if (_action.value.busy) return
+        _logRetry.value = initial
+        runAction(status = initial.message, keepLogRetry = true) {
+            try {
+                retry()
+                val current = initial.targets.associate { it.id to dao.entry(it.id) }
+                _logRetry.value = initial.finish(current)
+            } catch (e: CancellationException) {
+                _logRetry.value = initial.interrupted()
+                throw e
+            } catch (_: Exception) {
+                _logRetry.value = initial.interrupted()
+            } finally {
+                visibleDay?.let(::refreshOtherNutrition)
+            }
+        }
     }
 
     private val _logRemoval = MutableStateFlow<LogRemovalAttempt?>(null)
     internal val logRemoval = _logRemoval.asStateFlow()
+
+    private val _logRetry = MutableStateFlow<FoodLogRetryFeedback?>(null)
+    internal val logRetry = _logRetry.asStateFlow()
 
     internal fun requestLogRemoval(entry: FoodEntry, linked: DrinkEntry?) {
         if (!_action.value.busy && _logRemoval.value == null) _logRemoval.value = LogRemovalAttempt(entry, linked)
@@ -882,13 +917,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private fun canRead(day: LocalDate) = foreground && visibleDay == day
 
     /** HC-20: retry every day that has entries missing from Health Connect. */
-    fun retryAll() = runAction(status = "Updating Health Connect…") {
-        val failedDays = NutritionRetrySelection.retryAffectedDays(
-            loadDates = { dao.observeUnsynced().first().map(FoodEntry::date) },
-            retryDay = { date -> container.sync.retry(date, ZoneId.systemDefault(), ::canRead) },
-        )
-        visibleDay?.let(::refreshOtherNutrition)
-        if (failedDays.isNotEmpty()) showError("Couldn't finish retrying ${failedDays.size} food day(s). Remaining entries can be retried.")
+    internal fun retryAll(day: LocalDate) {
+        if (_action.value.busy) return
+        val rows = unsynced.value
+        startLogRetry(FoodLogRetryFeedback(day, rows.mapNotNull(LogRetryTarget::from), all = true)) {
+            NutritionRetrySelection.retryAffectedDays(
+                loadDates = { rows.map(FoodEntry::date) },
+                retryDay = { date -> container.sync.retry(date, ZoneId.systemDefault(), ::canRead) },
+            )
+        }
     }
 
     private val _orphanRecovery = MutableStateFlow<OrphanRecoveryAttempt?>(null)
@@ -1085,8 +1122,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             created_at = now.toInstant().toEpochMilli(), updated_at = now.toInstant().toEpochMilli())
     }
 
-    private fun runAction(sending: Boolean = false, status: String? = null, pendingSend: PendingSend? = null, block: suspend () -> Unit) {
+    private fun runAction(sending: Boolean = false, status: String? = null, pendingSend: PendingSend? = null,
+        keepLogRetry: Boolean = false, block: suspend () -> Unit) {
         if (_action.value.busy) return
+        if (!keepLogRetry) _logRetry.value = null
         _action.value = ChatAction(busy = true, sending = sending, status = status ?: if (sending) null else "Working…", pendingSend = pendingSend)
         actionJob = viewModelScope.launch {
             try {

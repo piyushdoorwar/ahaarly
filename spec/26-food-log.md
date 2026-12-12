@@ -1,6 +1,6 @@
 # 26 Food log
 
-Status: Approved (FL-13..18 implemented; latest regression CI and device visual acceptance pending)
+Status: Approved (FL-13..18 implemented; LK-20/24/26/27 scoped nutrition retry slice implemented; regression CI/device acceptance pending)
 
 The Food log is the dated list of what I logged, with Health Connect state, for one food
 day. It is not a second way through the day: the chat already runs per food day. So the
@@ -148,8 +148,19 @@ meal order and chronological grouping. On device verify the single Add food
 entry point, summary card, meal-only dividers, three-line entry layout and
 large-text touch targets. These visual checks remain pending.
 
-## Interaction polish integration (planned)
+## Interaction polish integration (partial)
 
 LK-20..25 (spec 30): maintain stable row identity, date and scroll anchor during edit, sync, retry and deletion; separate full-row detail targets from trailing actions, keep rare/destructive actions in their existing contextual menu and confirmations, and avoid false synced/saved feedback. Preview pending, partial/failed sync, retry, confirmed deletion and accessibility/focus behavior.
 
 Button microinteractions (LK-26..30): retain existing Add food ActionSheet (manual/saved-food options per domain); do not duplicate it with a speed dial. Keep contextual actions reachable, explain blocked actions and sync recovery, preserve rows/scroll, use confirmed save feedback only once and existing edit/delete review.
+
+Implemented LK-20/24/26/27 nutrition retry slice: per-entry and app-wide retries
+retain their target IDs, show pending on affected rows, keep existing action labels,
+prevent duplicate activation and show terminal feedback based on reread local sync
+receipts (same ID/version and synced, or confirmed absent pending removal). Missing
+or changed write targets and unknown outcomes are not success. Interrupted locally
+confirmed entries remain individually recoverable when no write is active. Stable
+list keys cover section headings and totals; contextual menu includes retry within
+its existing five-action cap. Preview-first fixtures and regression tests added.
+Physical large-text/focus/scroll/400 ms measurements and other interaction flows
+remain pending; no new save pulse for remote sync.

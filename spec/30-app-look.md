@@ -279,3 +279,13 @@ retry fixtures, and remaining app/admin/public surfaces are still pending.
 ### LK-26 clipboard implementation slice
 
 Direct chat clipboard feedback and explicit action-copy outcome now distinguish success, known failure and uncertain interruption without adding permanent per-message controls. Preview and unit tests added; CI and device/browser acceptance pending. Other LK-26 action-state coverage remains planned.
+
+### LK-20/24/26/27 Food log retry implementation slice
+
+Preview-first scoped retry feedback and Android target/receipt checks now distinguish
+running, fully updated, partial and uncertain nutrition sync/removal outcomes, keep
+retry labels and stable section/entry keys, prevent duplicate activation and explain
+busy controls. Interrupted confirmed records show locally saved/sync pending instead
+of claiming a write is running. Existing confirmation, permissions and HC-06
+idempotency remain authoritative. Tests added; CI, timing, device/browser visual,
+focus and accessibility acceptance and other interaction surfaces remain pending.

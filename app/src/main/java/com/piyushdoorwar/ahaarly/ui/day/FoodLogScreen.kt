@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,6 +102,8 @@ fun FoodLogScreen(
     val orphanRecovery by vm.orphanRecovery.collectAsStateWithLifecycle()
     val foods by vm.foods.collectAsStateWithLifecycle(emptyList())
     val action by vm.action.collectAsStateWithLifecycle()
+    val retryFeedback by vm.logRetry.collectAsStateWithLifecycle()
+    val retry = retryFeedback?.takeIf { it.day == day }
     val colors = LocalAhaarlyColors.current
     val logged = rows.filter(FoodEntry::isLogged)
     val pending = rows.filter { it.status == "pending_delete" }
@@ -124,8 +127,13 @@ fun FoodLogScreen(
             tint = LocalHeaderIconColor.current ?: colors.ink, enabled = !action.busy) { addOptions = true }
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        (action.error ?: action.status)?.let { status ->
-            ActivityStatusLine(status, if (action.error == null) ActivityStatus.RUNNING else ActivityStatus.FAILED,
+        (retry?.message ?: action.error ?: action.status ?: if (action.busy) "Wait for the current action to finish." else null)?.let { status ->
+            val state = when {
+                retry?.failed == true || action.error != null -> ActivityStatus.FAILED
+                retry?.pending == false -> if (retry.targets.isEmpty()) ActivityStatus.WAITING else ActivityStatus.DONE
+                else -> ActivityStatus.RUNNING
+            }
+            ActivityStatusLine(status, state,
                 modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 16.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium)
@@ -136,7 +144,7 @@ fun FoodLogScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 pageBand("Food log", dayLabel, onBack, addFood)
                 // HC-20: entries on any day that are not in Health Connect, with one retry for all of them.
-                if (unsynced.isNotEmpty()) item {
+                if (unsynced.isNotEmpty() || retry?.pending == true && retry.all) item(key = "sync-banner") {
                     val days = otherAffectedDays(unsynced.map(FoodEntry::date), day)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("${unsynced.size} ${if (unsynced.size == 1) "entry is" else "entries are"} not in Health Connect",
@@ -148,11 +156,11 @@ fun FoodLogScreen(
                                 }
                             }
                         }
-                        TextButton(enabled = !action.busy, onClick = vm::retryAll) { Text("Retry all") }
+                        TextButton(enabled = !action.busy && unsynced.isNotEmpty(), onClick = { vm.retryAll(day) }) { Text("Retry all") }
                     }
                 }
-                item { FoodLogTotals(logged) }
-                if (logged.isEmpty()) item { Text("Nothing logged for this day.", color = colors.muted) }
+                item(key = "day-totals") { FoodLogTotals(logged) }
+                if (logged.isEmpty()) item(key = "empty-log") { Text("Nothing logged for this day.", color = colors.muted) }
                 val meals = foodLogMeals(logged)
                 meals.forEachIndexed { index, (meal, entries) ->
                     item(key = "meal:${meal.key}") {
@@ -170,25 +178,30 @@ fun FoodLogScreen(
                     items(entries, key = { it.id }) { entry ->
                         val linked = linkedDrinks.firstOrNull { it.foodEntryId == entry.id && it.status != DRINK_DELETING }
                         val origin = origins.firstOrNull { it.id == entry.proposal_message_id }
-                        LogEntryRow(entry, linked, clock, action.busy, logIssues[entry.id], onEdit = { editing = entry },
+                        val writing = logSyncPending(entry.status, retry?.writing(entry.id) == true,
+                            action.busy && action.status == "Syncing…")
+                        LogEntryRow(entry, linked, clock, action.busy, writing, logIssues[entry.id], onEdit = { editing = entry },
                             onRemove = { vm.requestLogRemoval(entry, linked) }, onSaveFood = { onSaveEntry(entry.id) },
-                            onOpenChat = origin?.let { { onOpenChat(it) } }, onRetry = { vm.retryLogEntry(entry.id) },
+                            onOpenChat = origin?.let { { onOpenChat(it) } }, onRetry = { vm.retryLogEntry(day, entry) },
                             onAllow = requestNutritionPermission, onReview = { review = entry to entry })
                     }
                 }
-                if (pending.isNotEmpty()) item { LogGroupHeading("Removal pending") }
+                if (pending.isNotEmpty()) item(key = "removal-heading") { LogGroupHeading("Removal pending") }
                 items(pending, key = { it.id }) { entry ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(entry.summary(), color = colors.warning)
-                        entry.sync_error?.let { Text(it, color = colors.muted) }
+                        val removing = retry?.removing(entry.id) == true
+                        if (removing) ActivityStatusLine("Removing from Health Connect…", ActivityStatus.RUNNING,
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        else entry.sync_error?.let { Text(it, color = colors.muted) }
                         if (entry.sync_error == "Health Connect permission not granted") {
                             TextButton(enabled = !action.busy, onClick = requestNutritionPermission) { Text("Allow Health Connect") }
                         }
-                        TextButton(enabled = !action.busy, onClick = { vm.removeLogged(entry) }) { Text("Retry removal") }
+                        TextButton(enabled = !action.busy, onClick = { vm.retryLogRemoval(day, entry) }) { Text("Retry removal") }
                     }
                 }
                 // HC-19: Ahaarly records in Health Connect with no entry in this log.
-                if (orphans.isNotEmpty()) item {
+                if (orphans.isNotEmpty()) item(key = "orphan-heading") {
                     LogGroupHeading("In Health Connect only", "Ahaarly wrote these, but they are not in this food log.")
                 }
                 items(orphans, key = { "orphan:${it.recordId}" }) { orphan ->
@@ -207,7 +220,7 @@ fun FoodLogScreen(
                         }
                     }
                 }
-                if (others.isNotEmpty()) item {
+                if (others.isNotEmpty()) item(key = "other-heading") {
                     LogGroupHeading("Also in Health Connect", "${displayAmount(others.sumOf { it.kcal ?: 0.0 }, "kcal")} kcal from other apps")
                 }
                 items(others, key = { "other:${it.id}" }) { other ->
@@ -343,12 +356,14 @@ private fun LogGroupHeading(title: String, detail: String? = null) {
 
 @Composable
 private fun LogEntryRow(
-    entry: FoodEntry, drink: DrinkEntry?, clock: DateTimeFormatter, busy: Boolean, issue: String?,
+    entry: FoodEntry, drink: DrinkEntry?, clock: DateTimeFormatter, busy: Boolean, writing: Boolean, issue: String?,
     onEdit: () -> Unit, onRemove: () -> Unit, onSaveFood: () -> Unit, onOpenChat: (() -> Unit)?,
     onRetry: () -> Unit, onAllow: () -> Unit, onReview: () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
-    var menuOpen by remember { mutableStateOf(false) }
+    var menuOpen by remember(entry.id) { mutableStateOf(false) }
+    LaunchedEffect(busy) { if (busy) menuOpen = false }
+    val retryable = entry.status == "confirmed" || entry.status == "sync_failed"
     val time = Instant.ofEpochMilli(entry.eaten_at).atOffset(ZoneOffset.ofTotalSeconds(entry.eaten_at_offset))
     val description = buildList {
         add("${displayAmount(entry.quantity, entry.unit)} ${entry.unit}")
@@ -374,13 +389,14 @@ private fun LogEntryRow(
                         Text(description, color = colors.muted,
                             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
                     }
-                    when (entry.status) {
-                        "confirmed" -> ActivityStatusLine("Saving to Health Connect", ActivityStatus.RUNNING)
-                        "sync_failed" -> StatusBadge("Not in Health Connect", colors.danger)
+                    when {
+                        writing -> ActivityStatusLine("Saving to Health Connect", ActivityStatus.RUNNING)
+                        entry.status == "confirmed" -> ActivityStatusLine("Saved locally · Sync pending", ActivityStatus.WAITING)
+                        entry.status == "sync_failed" -> StatusBadge("Not in Health Connect", colors.danger)
                     }
                 }
                 Text(macros, color = colors.muted, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
-                entry.sync_error?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+                if (!writing) entry.sync_error?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
             }
             Box {
                 HeaderIcon(AppIcons.more, "Options for ${entry.name}", Modifier, enabled = !busy, onClick = { menuOpen = true })
@@ -390,13 +406,14 @@ private fun LogEntryRow(
                     if (entry.source != "my_food") DropdownMenuItem(text = { Text("Save to My Foods") },
                         leadingIcon = { Icon(painterResource(AppIcons.savedFood), null) }, onClick = select(onSaveFood))
                     if (onOpenChat != null) DropdownMenuItem(text = { Text("Open in chat") }, onClick = select(onOpenChat))
+                    if (retryable && !writing) DropdownMenuItem(text = { Text("Retry sync") }, onClick = select(onRetry))
                     DropdownMenuItem(text = { Text("Remove", color = colors.danger) }, onClick = select(onRemove))
                 }
             }
         }
-        if (entry.status == "sync_failed" || entry.sync_error == "Health Connect permission not granted") {
+        if (retryable || writing || entry.sync_error == "Health Connect permission not granted") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (entry.status == "sync_failed") TextButton(enabled = !busy, onClick = onRetry) { Text("Retry sync") }
+                if (retryable || writing) TextButton(enabled = !busy && !writing, onClick = onRetry) { Text("Retry sync") }
                 if (entry.sync_error == "Health Connect permission not granted") {
                     TextButton(enabled = !busy, onClick = onAllow) { Text("Allow Health Connect") }
                 }
