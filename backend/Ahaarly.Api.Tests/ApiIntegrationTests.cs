@@ -406,10 +406,10 @@ internal sealed class StaticJwksRetriever(string expectedAddress, string jwksJso
 
 internal sealed class TestOrigin : IAsyncDisposable
 {
-    private readonly SqliteConnection sqlite;
+    private readonly SqliteConnection? sqlite;
     internal WebApplicationFactory<Program> Factory { get; }
 
-    private TestOrigin(SqliteConnection sqlite, WebApplicationFactory<Program> factory)
+    private TestOrigin(SqliteConnection? sqlite, WebApplicationFactory<Program> factory)
     {
         this.sqlite = sqlite;
         Factory = factory;
@@ -419,16 +419,20 @@ internal sealed class TestOrigin : IAsyncDisposable
         IReadOnlyDictionary<string, string?>? extraConfig = null,
         IDocumentRetriever? documentRetriever = null,
         IGoogleJwksRetriever? googleIssuer = null,
-        TimeProvider? timeProvider = null, bool browser = false)
+        TimeProvider? timeProvider = null, bool browser = false, string? isolatedPostgres = null)
     {
-        var sqlite = new SqliteConnection(new SqliteConnectionStringBuilder
+        SqliteConnection? sqlite = null;
+        if (isolatedPostgres is null)
         {
-            DataSource = $"test-{Guid.NewGuid():N}",
-            Mode = SqliteOpenMode.Memory,
-            Cache = SqliteCacheMode.Shared,
-            Pooling = false,
-        }.ToString());
-        await sqlite.OpenAsync();
+            sqlite = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = $"test-{Guid.NewGuid():N}",
+                Mode = SqliteOpenMode.Memory,
+                Cache = SqliteCacheMode.Shared,
+                Pooling = false,
+            }.ToString());
+            await sqlite.OpenAsync();
+        }
 
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -440,7 +444,11 @@ internal sealed class TestOrigin : IAsyncDisposable
                 services.RemoveAll<DbContextOptions<CatalogDb>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<CatalogDb>>();
                 // The keeper keeps the database alive. Each scope owns its connection.
-                services.AddDbContext<CatalogDb>(options => options.UseSqlite(sqlite.ConnectionString));
+                services.AddDbContext<CatalogDb>(options =>
+                {
+                    if (isolatedPostgres is null) options.UseSqlite(sqlite!.ConnectionString);
+                    else options.UseNpgsql(isolatedPostgres);
+                });
                 if (documentRetriever is not null)
                     services.AddSingleton(documentRetriever);
                 if (googleIssuer is not null)
@@ -478,6 +486,6 @@ internal sealed class TestOrigin : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Factory.DisposeAsync();
-        await sqlite.DisposeAsync();
+        if (sqlite is not null) await sqlite.DisposeAsync();
     }
 }

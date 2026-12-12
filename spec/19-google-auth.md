@@ -127,6 +127,12 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   suspension, deletion and reactivation rules. Verify those paths with concurrent requests
   against PostgreSQL and compare p95 returning sign-in latency before and after. This
   targeted check can run before the broader capacity test in PB-11a.
+  Initial measurement harness implemented (CI pending): isolated PostgreSQL 17,
+  two independent test origins, returning-only and mixed request p95, controlled
+  lock-wait observation, cap/FIFO/session and deletion-cancellation assertions.
+  The controlled wait is not a representative production baseline; no lock change
+  is enabled. Mixed-workload lock wait distribution and representative before/after
+  comparison remain pending.
 
 ## Account deletion request, before Google Play
 

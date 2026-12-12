@@ -108,6 +108,18 @@ jobs:
     needs: changes
     if: needs.changes.outputs.services == 'true'
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - name: Release manifest generator tests
@@ -117,6 +129,10 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Backend unit and HTTP integration tests
         run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj
+      - name: PostgreSQL sign-in contention and lifecycle (GA-11a, RL-30)
+        env:
+          AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~PostgresAdmissionTests --logger "console;verbosity=detailed"
       - uses: actions/setup-node@v7
         with:
           node-version: '24.22.0'
