@@ -208,7 +208,10 @@ interface DayDao {
     suspend fun clearPlanMealRequest(message: String)
     @Query("DELETE FROM chat_action WHERE message_id = :message AND type = 'plan_nudge'")
     suspend fun clearPlanNudge(message: String)
-    @Query("SELECT * FROM chat_action ORDER BY rowid") suspend fun actions(): List<ChatActionRow>
+    @Query("SELECT * FROM chat_action WHERE type = 'packaged_share' AND state IN ('consent', 'ready') ORDER BY rowid")
+    suspend fun pendingPackagedShares(): List<ChatActionRow>
+    @Query("UPDATE chat_action SET state = 'not_shared' WHERE type = 'packaged_share' AND state IN ('consent', 'ready', 'queued')")
+    suspend fun cancelPackagedShares()
     @Query("SELECT * FROM chat_action WHERE message_id = :message") suspend fun actionsForMessage(message: String): List<ChatActionRow>
     @Query("SELECT * FROM chat_action WHERE id = :id") suspend fun action(id: String): ChatActionRow?
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAction(row: ChatActionRow)

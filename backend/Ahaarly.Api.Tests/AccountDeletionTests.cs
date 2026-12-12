@@ -60,6 +60,51 @@ public sealed class AccountDeletionTests
     }
 
     [Fact]
+    public async Task GA_L6_cancellation_restores_waitlist_position_and_counts_a_returning_active_account()
+    {
+        using var issuer = new TestGoogleIssuer();
+        await using var harness = await TestOrigin.CreateAsync(googleIssuer: issuer,
+            extraConfig: new Dictionary<string, string?> { ["Accounts:Cap"] = "1" });
+        using var client = harness.Factory.CreateClient();
+        var active = issuer.MintIdToken("active", "active@example.com");
+        var waiting = issuer.MintIdToken("waiting", "waiting@example.com");
+
+        async Task<HttpResponseMessage> CancelDeletion(string idToken)
+        {
+            using var request = await client.PostAsJsonAsync("/api/v1/account/deletion-request", new { idToken });
+            request.EnsureSuccessStatusCode();
+            var reference = (await request.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("reference").GetGuid();
+            return await client.PostAsJsonAsync("/api/v1/auth/google",
+                new { idToken, cancelDeletion = true, deletionReference = reference });
+        }
+
+        using var first = await client.PostAsJsonAsync("/api/v1/auth/google", new { idToken = active });
+        first.EnsureSuccessStatusCode();
+        using var second = await client.PostAsJsonAsync("/api/v1/auth/google", new { idToken = waiting });
+        Assert.Equal(HttpStatusCode.Forbidden, second.StatusCode);
+
+        using var waitingRestored = await CancelDeletion(waiting);
+        Assert.Equal(HttpStatusCode.Forbidden, waitingRestored.StatusCode);
+        var waitlist = await waitingRestored.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("waitlisted", waitlist.GetProperty("error").GetString());
+        Assert.Equal(1, waitlist.GetProperty("position").GetInt32());
+        Assert.False(waitlist.TryGetProperty("sessionToken", out _));
+
+        using var activeRestored = await CancelDeletion(active);
+        Assert.Equal(HttpStatusCode.OK, activeRestored.StatusCode);
+        using var stillWaiting = await client.PostAsJsonAsync("/api/v1/auth/google", new { idToken = waiting });
+        Assert.Equal(HttpStatusCode.Forbidden, stillWaiting.StatusCode);
+        var stillWaitlisted = await stillWaiting.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("waitlisted", stillWaitlisted.GetProperty("error").GetString());
+        Assert.Equal(1, stillWaitlisted.GetProperty("position").GetInt32());
+
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        Assert.Empty(await db.Deletions.ToListAsync());
+        Assert.Single(await db.Users.Where(user => user.DisabledAt == null && user.WaitlistedAt == null).ToListAsync());
+    }
+
+    [Fact]
     public async Task GA_L3_GA_L7_completed_deletion_removes_account_and_requires_explicit_restart()
     {
         using var issuer = new TestGoogleIssuer();

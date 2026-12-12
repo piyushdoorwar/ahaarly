@@ -549,9 +549,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             try {
                 if (turnOffSharing) {
                     container.settings.setShareCatalogProducts(false)
-                    CatalogDraftWorker.cancelPending(getApplication())
-                    dao.actions().filter { it.type == com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE && it.state in setOf("consent", "ready", "queued") }
-                        .forEach { dao.transitionAction(it.id, it.state, "not_shared") }
+                    CatalogDraftWorker.cancelPendingAndWait(getApplication())
+                    dao.cancelPackagedShares()
                 }
                 container.database.withTransaction {
                     if (sourceAction != null) {

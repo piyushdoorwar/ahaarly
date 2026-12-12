@@ -29,9 +29,9 @@ import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
 import com.piyushdoorwar.ahaarly.data.db.PlanMealLink
 import com.piyushdoorwar.ahaarly.data.db.PlanMealState
 import com.piyushdoorwar.ahaarly.data.db.packagedSaveId
-import com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE
 import com.piyushdoorwar.ahaarly.data.db.packagedShare
 import com.piyushdoorwar.ahaarly.data.catalog.CatalogDraftWorker
+import com.piyushdoorwar.ahaarly.data.catalog.catalogDraftExpired
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogShareDecision
 import com.piyushdoorwar.ahaarly.core.barcode.catalogShareDecision
 import kotlinx.coroutines.sync.Mutex
@@ -636,7 +636,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 try {
                     val settings = container.settings.values.first()
                     val owner = settings.account?.id
-                    for (row in dao.actions().filter { it.type == PACKAGED_SHARE && it.state in setOf("consent", "ready") }) {
+                    for (row in dao.pendingPackagedShares()) {
                         val pending = row.packagedShare()
                         val decision = catalogShareDecision(settings.shareCatalogProducts, settings.catalogSharingNoticeSeen,
                             pending?.owner, owner)
@@ -644,9 +644,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                             dao.transitionAction(row.id, row.state, "not_shared")
                             continue
                         }
+                        // Older receipts stored no draft timestamp. Their owning message supplies an age bound.
+                        val createdAt = pending.createdAt ?: dao.message(row.message_id)?.created_at ?: 0L
+                        if (catalogDraftExpired(createdAt)) {
+                            dao.transitionAction(row.id, row.state, "not_shared")
+                            continue
+                        }
                         if (decision == CatalogShareDecision.CONSENT) continue
                         if (row.state == "consent" && dao.transitionAction(row.id, "consent", "ready") != 1) continue
-                        CatalogDraftWorker.enqueueTracked(getApplication(), pending.owner, pending.draft, row.id)
+                        CatalogDraftWorker.enqueueTracked(getApplication(), pending.owner, pending.draft, row.id, createdAt)
                         dao.transitionAction(row.id, "ready", "queued")
                     }
                 } catch (e: CancellationException) { throw e }
@@ -664,9 +670,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     flushPackagedShares()
                 } else {
                     container.settings.setShareCatalogProducts(false)
-                    CatalogDraftWorker.cancelPending(getApplication())
-                    dao.actions().filter { it.type == PACKAGED_SHARE && it.state in setOf("consent", "ready", "queued") }
-                        .forEach { dao.transitionAction(it.id, it.state, "not_shared") }
+                    CatalogDraftWorker.cancelPendingAndWait(getApplication())
+                    dao.cancelPackagedShares()
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { showError("Couldn't save your sharing preference. Try again.") }

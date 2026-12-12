@@ -89,8 +89,8 @@ internal static class AdminEndpoints
         if (!int.TryParse(form.Get("count"), NumberStyles.None, CultureInfo.InvariantCulture, out var count) ||
             count is < 1 or > 100_000 || form.Get("confirm") != "yes")
             return AdminViews.Problem("Enter a positive number and confirm admission.", 400);
-        await admission.RunAsync(db, () => admission.AdmitAvailableAsync(db, count, ct), ct);
-        return AdminViews.RedirectNotice("/admin", "admission-completed");
+        var admitted = await admission.RunAsync(db, () => admission.AdmitAvailableAsync(db, count, ct), ct);
+        return AdminViews.RedirectNotice("/admin", admitted == 0 ? "admission-unchanged" : "admission-completed");
     }
 
     private static async Task<AdminStats> Stats(CatalogDb db, LookupSnapshot snapshots, TimeProvider time,

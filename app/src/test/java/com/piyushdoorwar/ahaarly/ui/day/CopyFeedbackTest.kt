@@ -34,4 +34,14 @@ class CopyFeedbackTest {
             finish = { false },
         ))
     }
+
+    @Test fun `an unreadable confirmation leaves the clipboard write unconfirmed`() = runBlocking {
+        var writes = 0
+        assertEquals(CopyAttemptResult.UNCERTAIN, runCopyAttempt(
+            claim = { true },
+            write = { writes++; true },
+            finish = { throw IllegalStateException("database is closed") },
+        ))
+        assertEquals(1, writes)
+    }
 }

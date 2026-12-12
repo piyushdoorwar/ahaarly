@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.room.Room
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
 import com.piyushdoorwar.ahaarly.core.barcode.PackagedSave
 import com.piyushdoorwar.ahaarly.core.chat.QuickItem
 import com.piyushdoorwar.ahaarly.core.chat.QuickRead
@@ -11,15 +12,18 @@ import com.piyushdoorwar.ahaarly.core.model.FoodItem
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
+import com.piyushdoorwar.ahaarly.data.catalog.catalogDraftExpired
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
 import com.piyushdoorwar.ahaarly.health.HealthSyncGateway
 import java.time.Instant
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -65,6 +69,37 @@ class RepositoryReliabilityTest {
             api_content = "[]", created_at = time, chat_id = "chat"))
         dao.insertEntries(listOf(food))
         return food
+    }
+
+    @Test fun `catalog drafts retain their original age and opt-out only clears pending shares`() = runBlocking {
+        val messageId = requireNotNull(proposal().proposal_message_id)
+        val draft = CatalogDraftSubmission("01234567890128", "Invented snack", basis = "g",
+            nutrients = mapOf("kcal" to 100.0), source = "label_photo", appVersion = "1.2.3", capture = "chat")
+        val pending = PendingPackagedShare("account", draft, time)
+        val payload = Json.encodeToString(pending)
+        dao.insertAction(ChatActionRow("to-enqueue", messageId, PACKAGED_SHARE, payload, "ready"))
+        dao.insertAction(ChatActionRow("awaiting-consent", messageId, PACKAGED_SHARE,
+            Json.encodeToString(pending.copy(createdAt = null)), "consent"))
+        dao.insertAction(ChatActionRow("already-queued", messageId, PACKAGED_SHARE, payload, "queued"))
+        dao.insertAction(ChatActionRow("already-shared", messageId, PACKAGED_SHARE, payload, "shared"))
+        dao.insertAction(ChatActionRow("other-action", messageId, PACKAGED_SAVE, "{}", "ready"))
+
+        val recoverable = dao.pendingPackagedShares().associateBy { it.id }
+        assertEquals(setOf("to-enqueue", "awaiting-consent"), recoverable.keys)
+        val savedTime = requireNotNull(recoverable["to-enqueue"]?.packagedShare()?.createdAt)
+        assertEquals(time, savedTime)
+        val expiry = time + Duration.ofDays(7).toMillis()
+        assertFalse(catalogDraftExpired(savedTime, expiry - 1))
+        assertTrue(catalogDraftExpired(savedTime, expiry))
+        assertNull(requireNotNull(recoverable["awaiting-consent"]?.packagedShare()).createdAt)
+
+        dao.cancelPackagedShares()
+        assertTrue(dao.pendingPackagedShares().isEmpty())
+        assertEquals("not_shared", dao.action("to-enqueue")?.state)
+        assertEquals("not_shared", dao.action("awaiting-consent")?.state)
+        assertEquals("not_shared", dao.action("already-queued")?.state)
+        assertEquals("shared", dao.action("already-shared")?.state)
+        assertEquals("ready", dao.action("other-action")?.state)
     }
 
     @Test fun `RL-28 HC-06 HC-07 CF-11 proposal never writes before review and repeated confirmation is a no-op`() = runBlocking {

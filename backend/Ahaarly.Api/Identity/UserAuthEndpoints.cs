@@ -59,6 +59,8 @@ internal static class UserAuthEndpoints
                         return AccountDeletionEndpoints.Pending(deletion);
                     user.DisabledAt = null;
                     database.Deletions.Remove(deletion);
+                    // Capacity and queue queries must see the restored account within this transaction.
+                    await database.SaveChangesAsync(cancellation);
                 }
                 else if (deletion?.DeletedAt is { } completed)
                 {

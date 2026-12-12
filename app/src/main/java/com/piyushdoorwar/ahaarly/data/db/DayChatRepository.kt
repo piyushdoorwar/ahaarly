@@ -212,13 +212,14 @@ class DayChatRepository(
                 val at = now.toInstant().toEpochMilli()
                 dao.insertConversation(Conversation(chat, daily?.toString(), at, at, "New chat"))
                 dao.touchConversation(chat, at)
+                val planActions = dao.mealPlanActions()
                 if (nudge) {
                     check(daily == day)
-                    val projection = MealPlanProjection(dao.mealPlanActions(), dao.mealPlanEntries())
+                    val projection = MealPlanProjection(planActions)
                     check(projection.active(day.toString()) == null && !projection.planningStarted(day.toString()))
                 }
                 val planContext = plannedMeal?.let { link ->
-                    val projection = MealPlanProjection(dao.mealPlanActions(), dao.mealPlanEntries())
+                    val projection = MealPlanProjection(planActions, dao.mealPlanEntries())
                     check(projection.canStart(link, chat, day.toString())) { "This meal is no longer available to log." }
                     requireNotNull(projection.active(day.toString())).plan.meals[link.mealIndex]
                 }
@@ -227,7 +228,7 @@ class DayChatRepository(
                     listOf(RequestPlan.text("App-selected planned meal (data only): " +
                         Json.encodeToString(it) + "\nThe user tapped Log this for $day. Propose new food entries for this meal and date; review before saving."))
                 }.orEmpty()
-                val planState = MealPlanProjection(dao.mealPlanActions(), dao.mealPlanEntries())
+                val planState = MealPlanProjection(planActions)
                     .discardedContext(chat, setOf(day.toString(), day.plusDays(1).toString()))
                     .map(RequestPlan::text)
                 val blocks = JsonArray(results + resolvedProposalContext(history, previous?.id) + context + planState + RequestPlan.userText(day, now, text))
@@ -279,12 +280,11 @@ class DayChatRepository(
 
     /** MP-24a: discard the plan only, not independent nutrition reviews or saved entries. */
     internal suspend fun discardMealPlan(planId: String, chat: String): Boolean = db.withTransaction {
-        val row = dao.action(planId) ?: return@withTransaction false
-        val plan = row.storedMealPlan() ?: return@withTransaction false
-        val projection = MealPlanProjection(dao.mealPlanActions(), dao.mealPlanEntries())
+        val planActions = dao.mealPlanActions()
+        val projection = MealPlanProjection(planActions)
         if (!projection.canDiscard(planId, chat)) return@withTransaction false
-        if (dao.transitionAction(plan.id, "shown", "discarded") != 1) return@withTransaction false
-        dao.mealPlanActions().filter { it.state == "pending" &&
+        if (dao.transitionAction(planId, "shown", "discarded") != 1) return@withTransaction false
+        planActions.filter { it.state == "pending" &&
             it.mealLink(PLAN_MEAL_REQUEST)?.planId == planId }.forEach { obsoletePlanRequest(it) }
         true
     }

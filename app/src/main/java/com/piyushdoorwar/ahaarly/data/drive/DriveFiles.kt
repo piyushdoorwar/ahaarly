@@ -17,11 +17,15 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-internal class DriveFailure private constructor(message: String, val retryable: Boolean) : IOException(message) {
+internal class DriveFailure private constructor(
+    message: String,
+    val retryable: Boolean,
+    val diagnosticCode: String,
+) : IOException(message) {
     companion object {
-        val ACCESS get() = DriveFailure("Access was removed; connect again.", false)
-        val FULL get() = DriveFailure("Drive is full.", false)
-        val UNAVAILABLE get() = DriveFailure("Google Drive is temporarily unavailable.", true)
+        val ACCESS get() = DriveFailure("Access was removed; connect again.", false, "permission_denied")
+        val FULL get() = DriveFailure("Drive is full.", false, "http_403")
+        val UNAVAILABLE get() = DriveFailure("Google Drive is temporarily unavailable.", true, "unexpected")
     }
 }
 

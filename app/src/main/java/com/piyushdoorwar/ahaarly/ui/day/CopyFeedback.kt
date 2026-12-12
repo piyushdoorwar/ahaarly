@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.ui.day
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 
 internal const val COPY_IN_FLIGHT = "copying"
 internal const val COPY_FAILED = "copy_failed"
@@ -28,6 +29,13 @@ internal suspend fun runCopyAttempt(
 ): CopyAttemptResult {
     if (!claim()) return CopyAttemptResult.UNAVAILABLE
     val copied = try { write() } catch (_: RuntimeException) { false }
-    if (!finish(if (copied) "confirmed" else COPY_FAILED)) return CopyAttemptResult.UNCERTAIN
+    val recorded = try {
+        finish(if (copied) "confirmed" else COPY_FAILED)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+    if (!recorded) return CopyAttemptResult.UNCERTAIN
     return if (copied) CopyAttemptResult.CONFIRMED else CopyAttemptResult.FAILED
 }

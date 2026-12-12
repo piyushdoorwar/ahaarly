@@ -77,10 +77,6 @@ class SyncRestoreTest {
         try { rebuildSyncRows(base, changes.drop(1), head); fail("Missing segment accepted") }
         catch (_: InvalidSyncFile) { }
     }
-    @Test fun DS_12_only_five_committed_snapshots_are_kept() {
-        assertEquals(setOf(6L,5L,4L,3L,2L), snapshotsToKeep((0L..7L).toList(),6L))
-    }
-
     @Test fun DS_17_legacy_backups_are_retained_until_thirty_days() {
         val first = java.time.Instant.parse("2026-11-11T00:00:00Z")
         assertFalse(legacyCleanupDue(first, first.plusSeconds(30*86400L-1)))

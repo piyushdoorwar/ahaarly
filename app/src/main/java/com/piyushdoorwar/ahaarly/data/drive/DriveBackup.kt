@@ -150,7 +150,7 @@ internal class DriveBackup(
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
-    /** True when a new file was uploaded, false when nothing changed or Drive is disconnected. */
+    /** True when a backup was published. Background work can skip an unavailable connection. */
     suspend fun backUp(automatic: Boolean = false, daily: Boolean = false): Boolean =
         if (INCREMENTAL_BACKUP_ENABLED) incrementalBackUp(automatic, daily) else fullBackUp(automatic)
 
@@ -257,14 +257,13 @@ internal class DriveBackup(
                 syncJson.decodeFromString<SyncHead>(it).also { value -> value.validate(device) }
             } ?: throw DriveFailure.UNAVAILABLE
             val first = current.firstSnapshotAt ?: uploadedHead.writtenAt
+            // The upload has committed. A later maintenance failure can be retried separately.
+            recordVerifiedHead(account, uploadedHead, first, store.uploadedBytes.takeIf { result != null })
             if (daily) _transferProgress.value = BackupTransferProgress(BackupTransferPhase.MAINTENANCE)
             val compacted = if (daily) uploader.compact(reader::rowsForHead) else null
             val head = compacted ?: uploadedHead
             val changed = result != null || compacted != null
-            requireAccount(account)
-            save(status.first().copy(initialSnapshotComplete = true, firstSnapshotAt = first, lastTime = head.writtenAt,
-                lastSize = if (changed) store.uploadedBytes else status.first().lastSize,
-                error = null, lastVerifiedAt = Instant.now().toString()))
+            if (compacted != null) recordVerifiedHead(account, compacted, first, store.uploadedBytes)
             if (daily) DriveSyncMaintenance(drive, reader, syncSource) { requireAccount(account) }
                 .clean(head, Instant.parse(first))
             if (changed) try {
@@ -276,22 +275,33 @@ internal class DriveBackup(
         } catch (e: CancellationException) {
             throw e
         } catch (e: DriveFailure) {
+            telemetry?.recordError("drive_backup_error", "backup", errorCodeOverride = e.diagnosticCode)
             save(status.first().copy(error = e.message))
             throw e
         } catch (e: IOException) {
+            telemetry?.recordError("drive_backup_error", "backup", e)
             save(status.first().copy(error = "No connection. Try again."))
             throw e
         } catch (e: InvalidSyncFile) {
+            telemetry?.recordError("drive_backup_error", "backup", errorCodeOverride = "schema_invalid")
             save(status.first().copy(error = e.message))
             throw DriveFailure.UNAVAILABLE
         } catch (_: Exception) {
             // DS-21: never send exceptions which may contain serialized private rows.
+            telemetry?.recordError("drive_backup_error", "backup", errorCodeOverride = "unexpected")
             save(status.first().copy(error = DriveFailure.UNAVAILABLE.message))
             throw DriveFailure.UNAVAILABLE
         } finally {
             _transferProgress.value = null
             _uploading.value = false
         }
+    }
+
+    private suspend fun recordVerifiedHead(account: SignedInAccount, head: SyncHead, first: String, uploadedBytes: Long?) {
+        requireAccount(account)
+        val previous = status.first()
+        save(previous.copy(initialSnapshotComplete = true, firstSnapshotAt = first, lastTime = head.writtenAt,
+            lastSize = uploadedBytes ?: previous.lastSize, error = null, lastVerifiedAt = Instant.now().toString()))
     }
 
     suspend fun list(account: SignedInAccount) = locked {

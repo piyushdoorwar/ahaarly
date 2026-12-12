@@ -35,6 +35,7 @@ import com.piyushdoorwar.ahaarly.data.db.summary
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -67,10 +68,16 @@ internal fun ChatActionCard(
 
     suspend fun handleCopy(id: String? = null) {
         issue = null
-        val result = vm.executeCopy(row, id) { text ->
-            copyToClipboard(context, if (row.type == "copy_message") readableMarkdown(text) else text)
+        try {
+            val result = vm.executeCopy(row, id) { text ->
+                copyToClipboard(context, if (row.type == "copy_message") readableMarkdown(text) else text)
+            }
+            if (result == CopyAttemptResult.UNAVAILABLE) issue = "This item is unavailable to copy."
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            issue = "Couldn't start copying. Try again."
         }
-        if (result == CopyAttemptResult.UNAVAILABLE) issue = "This item is unavailable to copy."
     }
 
     suspend fun select(id: String) {

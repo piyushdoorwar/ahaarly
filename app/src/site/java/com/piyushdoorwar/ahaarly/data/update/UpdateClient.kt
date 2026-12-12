@@ -8,12 +8,15 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** UP-01, UP-04, UP-08: fetches the manifest and the APK. Logs nothing about content. */
 class UpdateClient(private val userAgent: String) {
 
-    class UpdateException(message: String) : IOException(message)
+    class IntegrityException(message: String) : IOException(message)
+    class HttpFailure(val status: Int) : IOException("HTTP $status")
 
     suspend fun fetchLatest(): LatestRelease? = withContext(Dispatchers.IO) {
         val body = open(UpdateUrls.MANIFEST_URL, UpdateUrls::isAllowedManifestUrl).use { conn ->
@@ -37,10 +40,11 @@ class UpdateClient(private val userAgent: String) {
                         target.outputStream().use { out ->
                             val buf = ByteArray(64 * 1024)
                             while (true) {
+                                currentCoroutineContext().ensureActive()
                                 val n = input.read(buf)
                                 if (n < 0) break
                                 total += n
-                                if (total > release.apkSize) throw UpdateException("larger than expected")
+                                if (total > release.apkSize) throw IntegrityException("larger than expected")
                                 digest.update(buf, 0, n)
                                 out.write(buf, 0, n)
                                 onProgress(total.toFloat() / release.apkSize)
@@ -49,7 +53,7 @@ class UpdateClient(private val userAgent: String) {
                     }
                 }
                 val hex = digest.digest().joinToString("") { "%02x".format(it) }
-                if (total != release.apkSize || hex != release.apkSha256) throw UpdateException("checksum mismatch")
+                if (total != release.apkSize || hex != release.apkSha256) throw IntegrityException("checksum mismatch")
             } catch (e: Exception) {
                 target.delete()
                 throw e
@@ -60,7 +64,7 @@ class UpdateClient(private val userAgent: String) {
     private fun open(start: String, allowed: (String) -> Boolean): Connection {
         var url = start
         repeat(MAX_REDIRECTS + 1) {
-            if (!allowed(url)) throw UpdateException("blocked host")
+            if (!allowed(url)) throw IOException("blocked host")
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = 15_000
@@ -68,20 +72,24 @@ class UpdateClient(private val userAgent: String) {
                 setRequestProperty("User-Agent", userAgent)
                 setRequestProperty("Accept-Encoding", "identity")
             }
-            when (val code = conn.responseCode) {
-                in 200..299 -> return Connection(conn)
-                301, 302, 303, 307, 308 -> {
-                    val next = conn.getHeaderField("Location") ?: throw UpdateException("redirect without location")
-                    conn.disconnect()
-                    url = URL(URL(url), next).toString()
+            var handedOff = false
+            try {
+                when (val code = conn.responseCode) {
+                    in 200..299 -> {
+                        handedOff = true
+                        return Connection(conn)
+                    }
+                    301, 302, 303, 307, 308 -> {
+                        val next = conn.getHeaderField("Location") ?: throw IOException("redirect without location")
+                        url = URL(URL(url), next).toString()
+                    }
+                    else -> throw HttpFailure(code)
                 }
-                else -> {
-                    conn.disconnect()
-                    throw UpdateException("HTTP $code")
-                }
+            } finally {
+                if (!handedOff) conn.disconnect()
             }
         }
-        throw UpdateException("too many redirects")
+        throw IOException("too many redirects")
     }
 
     class Connection(private val conn: HttpURLConnection) : AutoCloseable {
@@ -95,7 +103,7 @@ class UpdateClient(private val userAgent: String) {
         while (true) {
             val n = read(buf)
             if (n < 0) break
-            if (out.size() + n > limit) throw UpdateException("manifest too large")
+            if (out.size() + n > limit) throw IOException("manifest too large")
             out.write(buf, 0, n)
         }
         return out.toByteArray()

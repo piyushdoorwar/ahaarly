@@ -3,9 +3,6 @@ package com.piyushdoorwar.ahaarly.data.drive
 import java.time.Duration
 import java.time.Instant
 
-internal fun snapshotsToKeep(numbers: List<Long>, newest: Long): Set<Long> =
-    numbers.filter { it <= newest }.distinct().sortedDescending().take(5).toSet()
-
 internal fun legacyCleanupDue(firstSnapshot: Instant?, now: Instant): Boolean =
     firstSnapshot != null && Duration.between(firstSnapshot, now) >= Duration.ofDays(30)
 

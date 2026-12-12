@@ -238,11 +238,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun clearPendingCatalogShares() {
         CatalogDraftWorker.cancelPendingAndWait(getApplication())
-        val dao = container.database.dayDao()
-        dao.actions().filter { it.type == com.piyushdoorwar.ahaarly.data.db.PACKAGED_SHARE &&
-            it.state in setOf("consent", "ready", "queued") }.forEach {
-            dao.transitionAction(it.id, it.state, "not_shared")
-        }
+        container.database.dayDao().cancelPackagedShares()
     }
 
     fun retryPreference(key: SettingsPreference) {

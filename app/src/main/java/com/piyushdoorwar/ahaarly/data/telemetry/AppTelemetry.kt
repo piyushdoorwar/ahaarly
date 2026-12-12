@@ -232,14 +232,14 @@ class AppTelemetry(
     fun recordError(
         name: String,
         screen: String,
-        throwable: Throwable,
+        throwable: Throwable? = null,
         httpStatus: Int? = null,
         errorCodeOverride: String? = null,
         reason: String = "",
         tier: String = "",
     ) {
         if (!enabled) return
-        val code = errorCodeOverride ?: TelemetryScrubber.classifyErrorCode(throwable, httpStatus)
+        val code = errorCodeOverride ?: throwable?.let { TelemetryScrubber.classifyErrorCode(it, httpStatus) } ?: "unexpected"
         val event = TelemetryEvent(
             reason = reason,
             tier = tier,
@@ -247,8 +247,8 @@ class AppTelemetry(
             name = name,
             screen = screen,
             errorCode = code,
-            exceptionClass = throwable.javaClass.name,
-            frames = TelemetryScrubber.extractStackFrames(throwable),
+            exceptionClass = throwable?.javaClass?.name.orEmpty(),
+            frames = throwable?.let(TelemetryScrubber::extractStackFrames).orEmpty(),
             count = 1,
         )
         scope.launch {

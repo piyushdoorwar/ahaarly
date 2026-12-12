@@ -22,7 +22,7 @@ internal const val PACKAGED_SAVE = "packaged_save"
 internal const val PACKAGED_SHARE = "packaged_share"
 internal fun packagedShareId(entryId: String) = "packaged-share:$entryId"
 @Serializable
-internal data class PendingPackagedShare(val owner: String, val draft: CatalogDraftSubmission)
+internal data class PendingPackagedShare(val owner: String, val draft: CatalogDraftSubmission, val createdAt: Long? = null)
 internal fun ChatActionRow.packagedShare(): PendingPackagedShare? =
     if (type == PACKAGED_SHARE) runCatching { Json.decodeFromString<PendingPackagedShare>(payload) }.getOrNull() else null
 internal fun packagedSaveId(entryId: String) = "packaged:$entryId"
@@ -122,7 +122,7 @@ internal class PackagedSaveRepository(private val database: AhaarlyDatabase,
                     if (capture.barcodeFromPhoto) LabelBarcodeMatch.MATCHED else LabelBarcodeMatch.NOT_SEEN,
                     appVersion, "claude_image", "chat")
                 if (draft != null) dao.insertAction(ChatActionRow(packagedShareId(row.id), marker.message_id,
-                    PACKAGED_SHARE, Json.encodeToString(PendingPackagedShare(owner, draft)),
+                    PACKAGED_SHARE, Json.encodeToString(PendingPackagedShare(owner, draft, System.currentTimeMillis())),
                     if (decision == CatalogShareDecision.READY) "ready" else "consent"))
             }
         }

@@ -636,7 +636,10 @@ public sealed class CatalogAdminTests
         var form = new Dictionary<string, string> { ["count"] = "1", ["confirm"] = "yes" };
         Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(outsider, "/admin/accounts/admit", form)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(admin, "/admin/accounts/admit", form, null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/accounts/admit", form)).StatusCode);
+        using var unchanged = await PostForm(admin, "/admin/accounts/admit", form);
+        Assert.Equal(HttpStatusCode.Found, unchanged.StatusCode);
+        Assert.Equal("/admin?notice=admission-unchanged", unchanged.Headers.Location?.OriginalString);
+        Assert.Contains("No accounts were admitted.", await admin.GetStringAsync(unchanged.Headers.Location));
         using (var scope = harness.Factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
@@ -644,7 +647,10 @@ public sealed class CatalogAdminTests
             Assert.Empty(await db.Sessions.ToListAsync());
         }
         config["Accounts:Cap"] = "1";
-        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/accounts/admit", form)).StatusCode);
+        using var admitted = await PostForm(admin, "/admin/accounts/admit", form);
+        Assert.Equal(HttpStatusCode.Found, admitted.StatusCode);
+        Assert.Equal("/admin?notice=admission-completed", admitted.Headers.Location?.OriginalString);
+        Assert.Contains("Waiting accounts were admitted.", await admin.GetStringAsync(admitted.Headers.Location));
         using (var scope = harness.Factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();

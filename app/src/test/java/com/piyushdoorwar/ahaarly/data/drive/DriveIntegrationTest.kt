@@ -145,8 +145,11 @@ class DriveIntegrationTest {
             head = engine.compact(reader::rowsForHead)!!
             maintenance.clean(head, first, first.plusSeconds(29 * 86400L))
         }
-        assertEquals(5, reader.list().count { it.kind == RestoreKind.SNAPSHOT })
-        assertEquals(1, reader.list().count { it.kind == RestoreKind.LEGACY })
+        val points = reader.list()
+        val newestSnapshots = (head.segment - 4..head.segment).toSet()
+        assertEquals(newestSnapshots, points.filter { it.kind == RestoreKind.SNAPSHOT }.map { it.number }.toSet())
+        assertEquals(newestSnapshots, drive.objects.keys.mapNotNull { snapshotNumber(it, device) }.toSet())
+        assertEquals(1, points.count { it.kind == RestoreKind.LEGACY })
         assertFalse(drive.objects.keys.any { it.startsWith("seg-") })
         assertEquals(source.live.keys, reader.rowsForHead(head).map { it.id }.toSet())
         maintenance.clean(head, first, today)

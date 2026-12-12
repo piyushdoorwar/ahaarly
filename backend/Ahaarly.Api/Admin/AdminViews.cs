@@ -497,7 +497,8 @@ internal static class AdminViews
             path["/admin/review/".Length..].Length == 14 && path["/admin/review/".Length..].All(char.IsAsciiDigit);
         return code switch
         {
-            "admission-completed" when path == "/admin" => Notice("Admission request completed. See current account counts.", "success"),
+            "admission-completed" when path == "/admin" => Notice("Waiting accounts were admitted. See current account counts.", "success"),
+            "admission-unchanged" when path == "/admin" => Notice("No accounts were admitted. Check the available slots and waitlist.", "info", "info"),
             "already-exists" when product => Notice("This product already exists. No new product was published.", "info", "inventory_2"),
             "product-published" when product => Notice("Product published.", "success"),
             "version-saved" when product => Notice("New product version saved.", "success"),

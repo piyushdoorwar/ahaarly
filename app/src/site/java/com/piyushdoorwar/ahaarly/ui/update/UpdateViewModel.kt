@@ -56,13 +56,20 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
         // UP-04a: the installer's answer replaces "Confirm the update in the Android prompt".
         viewModelScope.launch {
             InstallEvents.outcome.collect { outcome ->
-                val s = _state.value
-                if (outcome is InstallOutcome.Failed && s is UpdateUiState.Installing) {
-                    val detail = if (outcome.message == "Update cancelled") "cancelled" else "failed"
-                    telemetry.recordFeature("update_action", "update", detail = detail)
-                    _state.value = UpdateUiState.Failed(s.release, outcome.message, outcome.canRetry)
-                    InstallEvents.consume()
+                val installing = _state.value as? UpdateUiState.Installing ?: return@collect
+                when (outcome) {
+                    InstallOutcome.Succeeded -> {
+                        telemetry.recordFeature("update_action", "update", detail = "installed")
+                        _state.value = UpdateUiState.Hidden
+                    }
+                    is InstallOutcome.Failed -> {
+                        val detail = if (outcome.message == "Update cancelled") "cancelled" else "failed"
+                        telemetry.recordFeature("update_action", "update", detail = detail)
+                        _state.value = UpdateUiState.Failed(installing.release, outcome.message, outcome.canRetry)
+                    }
+                    null -> return@collect
                 }
+                InstallEvents.consume()
             }
         }
     }
@@ -176,8 +183,7 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
                 InstallEvents.consume()
                 _state.value = UpdateUiState.Installing(r)
                 installer.install(apk)
-                telemetry.recordFeature("update_action", "update", detail = "installed")
-            } catch (e: UpdateClient.UpdateException) {
+            } catch (e: UpdateClient.IntegrityException) {
                 telemetry.recordFeature("update_action", "update", detail = "failed")
                 telemetry.recordError("update_error", "update", e, errorCodeOverride = "hash_mismatch")
                 _state.value = UpdateUiState.Failed(r, "Download was corrupted, try again")
@@ -185,9 +191,12 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 telemetry.recordFeature("update_action", "update", detail = "failed")
-                telemetry.recordError("update_error", "update", e)
-                val message = if (_state.value is UpdateUiState.Installing) "Update could not be installed"
-                    else "Download failed, check your connection"
+                telemetry.recordError("update_error", "update", e, httpStatus = (e as? UpdateClient.HttpFailure)?.status)
+                val message = when {
+                    _state.value is UpdateUiState.Installing -> "Update could not be installed"
+                    e is UpdateClient.HttpFailure -> "Download is temporarily unavailable. Try again."
+                    else -> "Download failed, check your connection"
+                }
                 _state.value = UpdateUiState.Failed(r, message)
             }
         }
