@@ -1,0 +1,39 @@
+package com.piyushdoorwar.ahaarly.data.telemetry
+
+import android.app.Application
+import com.piyushdoorwar.ahaarly.core.telemetry.LearningSummary
+import com.piyushdoorwar.ahaarly.core.telemetry.TelemetryEvent
+import com.piyushdoorwar.ahaarly.core.telemetry.TelemetryScrubber
+import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class, manifest = Config.NONE)
+class LearningOptOutTest {
+    @Test fun `RSI-02 collection off deletes learning queue and blocks further collection`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val settings = SettingsStore(context)
+        val telemetry = AppTelemetry(context, settings)
+        val queue = File(context.cacheDir, "telemetry/queue.json")
+        val event = TelemetryEvent("learning", "turn_execution", learning = LearningSummary(skill = "reply"))
+        try {
+            telemetry.setDiagnosticsEnabled(true)
+            telemetry.enqueueLearning(event)
+            assertEquals("learning", TelemetryScrubber.decodeQueue(queue.readText()).single().category)
+            telemetry.setDiagnosticsEnabled(false)
+            assertFalse(queue.exists())
+            telemetry.enqueueLearning(event)
+            assertFalse(queue.exists())
+            telemetry.setDiagnosticsEnabled(true)
+            telemetry.enqueueLearning(event)
+            assertEquals(1, TelemetryScrubber.decodeQueue(queue.readText()).size)
+        } finally { telemetry.setDiagnosticsEnabled(false) }
+    }
+}

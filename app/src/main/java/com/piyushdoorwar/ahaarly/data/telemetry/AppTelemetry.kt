@@ -173,9 +173,11 @@ class AppTelemetry(
     /** RSI-01: reuse the opt-out, bounded queue and foreground upload path. */
     internal fun recordLearning(event: TelemetryEvent) {
         if (!enabled || event.category != "learning") return
-        scope.launch {
-            if (settings.values.first().diagnosticsEnabled) enqueueInternal(event)
-        }
+        scope.launch { enqueueLearning(event) }
+    }
+
+    internal suspend fun enqueueLearning(event: TelemetryEvent) {
+        if (event.category == "learning" && enabled && settings.values.first().diagnosticsEnabled) enqueueInternal(event)
     }
 
     /** RSI-03: review signals are separate from execution samples, never model-error labels. */

@@ -4,6 +4,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LearningTelemetryTest {
+    @Test fun `RSI-03 pricing uses each provider call and preserves unknown costs`() {
+        val execution = LearningExecution(0).apply {
+            attempts = 3; retry = true
+            recordCost("claude-haiku-5-5", 1000, 1000, 0, 0)
+            recordCost("invented-model", 100, 100, 0, 0)
+        }
+        val summary = requireNotNull(execution.event("reply_ready", endNanos = 1_000_000).learning)
+        assertEquals(600L, summary.knownCostMicros)
+        assertEquals(1, summary.pricedCalls)
+        assertEquals(2, summary.unknownCostCalls)
+        assertTrue(summary.retry)
+        assertEquals("mixed", summary.modelVersion)
+    }
+
     @Test fun `RSI-01 one execution summarizes bounded attempts without content`() {
         val execution = LearningExecution(0L).apply {
             skill = "food_proposal"; attempts = 2; corrections = 1

@@ -3,6 +3,11 @@ package com.piyushdoorwar.ahaarly.data.secure
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.room.Room
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeysetHandle
 import com.google.crypto.tink.RegistryConfiguration
@@ -44,24 +49,28 @@ class SecureBackupReliabilityTest {
     @Test fun `RL-29 ST-02 GA-05 encrypted stores persist ciphertext round trip and clear`() = runBlocking {
         val apiMaster = wrappingKey()
         val sessionMaster = wrappingKey()
-        fun api() = ApiKeyStore(context, { apiMaster }, { apiMaster })
-        fun session() = SessionStore(context, { sessionMaster }, { sessionMaster })
-        api().clear(); session().clear()
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val dir = File(context.cacheDir, "secure-test-" + UUID.randomUUID()).apply { mkdirs() }
+        val apiFile = File(dir, "secrets.preferences_pb")
+        val sessionFile = File(dir, "auth_session.preferences_pb")
+        val apiPrefs = PreferenceDataStoreFactory.create(scope = scope) { apiFile }
+        val sessionPrefs = PreferenceDataStoreFactory.create(scope = scope) { sessionFile }
+        fun api() = ApiKeyStore(apiPrefs, { apiMaster }, { apiMaster })
+        fun session() = SessionStore(sessionPrefs, { sessionMaster }, { sessionMaster })
         try {
             api().save(apiValue); session().save(sessionValue)
             assertEquals(apiValue, api().useSaved())
             assertEquals("6789", api().ending())
             assertEquals(sessionValue, session().useSaved())
-            val dir = File(context.filesDir, "datastore")
-            val files = dir.listFiles().orEmpty().filter { it.name in setOf("secrets.preferences_pb", "auth_session.preferences_pb") }
-            assertEquals(2, files.size)
-            for (file in files) {
+            assertEquals(setOf("key_ciphertext", "keyset_ciphertext"), apiPrefs.data.first().asMap().keys.map { it.name }.toSet())
+            assertEquals(setOf("session_ciphertext", "session_keyset"), sessionPrefs.data.first().asMap().keys.map { it.name }.toSet())
+            for (file in listOf(apiFile, sessionFile)) {
+                assertTrue("Missing persisted preferences: " + file.name, file.isFile && file.length() > 0)
                 val persisted = file.readBytes().toString(Charsets.ISO_8859_1)
                 assertFalse(persisted.contains(apiValue))
                 assertFalse(persisted.contains(sessionValue))
                 assertFalse(persisted.contains(java.util.Base64.getEncoder().encodeToString(apiValue.encodeToByteArray())))
                 assertFalse(persisted.contains(java.util.Base64.getEncoder().encodeToString(sessionValue.encodeToByteArray())))
-                assertTrue(persisted.contains("ciphertext"))
             }
             // Authentication lifecycle clears SessionStore; BYOK has its own explicit remove action.
             session().clear()
@@ -69,7 +78,9 @@ class SecureBackupReliabilityTest {
             assertEquals(apiValue, api().useSaved())
             api().clear()
             assertNull(api().useSaved())
-        } finally { api().clear(); session().clear() }
+            assertTrue(apiPrefs.data.first().asMap().isEmpty())
+            assertTrue(sessionPrefs.data.first().asMap().isEmpty())
+        } finally { scope.cancel(); dir.deleteRecursively() }
     }
 
     @Test fun `RL-29 BK-03 BK-05 BK-06 manual restore preserves domain rows photos and secrets`() = runBlocking {

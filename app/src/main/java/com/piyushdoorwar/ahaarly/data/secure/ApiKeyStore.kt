@@ -1,6 +1,8 @@
 package com.piyushdoorwar.ahaarly.data.secure
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -20,20 +22,23 @@ private val Context.secrets by preferencesDataStore("secrets")
 
 /** ST-02: no fallback to an unencrypted keyset when Android Keystore is unavailable. */
 class ApiKeyStore internal constructor(
-    private val context: Context,
+    private val preferences: DataStore<Preferences>,
     private val createWrappingKey: () -> Aead,
     private val readWrappingKey: () -> Aead,
 ) {
-    constructor(context: Context) : this(context,
+    constructor(context: Context) : this(context.secrets,
         { AndroidKeystoreKmsClient.getOrGenerateNewAeadKey(MASTER_URI) },
         { AndroidKeystoreKmsClient().getAead(MASTER_URI) })
+
+    internal constructor(context: Context, createWrappingKey: () -> Aead, readWrappingKey: () -> Aead) :
+        this(context.secrets, createWrappingKey, readWrappingKey)
 
     private val ciphertext = stringPreferencesKey("key_ciphertext")
     private val keyset = stringPreferencesKey("keyset_ciphertext")
     private val aad = "com.piyushdoorwar.ahaarly:anthropic".encodeToByteArray()
 
     suspend fun useSaved(): String? = withContext(Dispatchers.IO) {
-        val stored = context.secrets.data.first()
+        val stored = preferences.data.first()
         val encrypted = stored[ciphertext] ?: return@withContext null
         val aead = primitive(requireNotNull(stored[keyset]))
         aead.decrypt(Base64.getDecoder().decode(encrypted), aad).decodeToString()
@@ -43,14 +48,14 @@ class ApiKeyStore internal constructor(
 
     suspend fun save(value: String) = withContext(Dispatchers.IO) {
         require(value.isNotBlank())
-        context.secrets.edit { prefs ->
+        preferences.edit { prefs ->
             val encryptedKeyset = prefs[keyset] ?: makeKeyset().also { prefs[keyset] = it }
             val encrypted = primitive(encryptedKeyset).encrypt(value.encodeToByteArray(), aad)
             prefs[ciphertext] = Base64.getEncoder().encodeToString(encrypted)
         }
     }
 
-    suspend fun clear() = context.secrets.edit {
+    suspend fun clear() = preferences.edit {
         it.remove(ciphertext)
         it.remove(keyset)
     }

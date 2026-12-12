@@ -1,6 +1,8 @@
 package com.piyushdoorwar.ahaarly.data.secure
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -20,20 +22,23 @@ private val Context.authSessionStore by preferencesDataStore("auth_session")
 
 /** GA-05: Tink-encrypted Ahaarly bearer session token wrapped by Android Keystore; excluded from backups. */
 class SessionStore internal constructor(
-    private val context: Context,
+    private val preferences: DataStore<Preferences>,
     private val createWrappingKey: () -> Aead,
     private val readWrappingKey: () -> Aead,
 ) {
-    constructor(context: Context) : this(context,
+    constructor(context: Context) : this(context.authSessionStore,
         { AndroidKeystoreKmsClient.getOrGenerateNewAeadKey(MASTER_URI) },
         { AndroidKeystoreKmsClient().getAead(MASTER_URI) })
+
+    internal constructor(context: Context, createWrappingKey: () -> Aead, readWrappingKey: () -> Aead) :
+        this(context.authSessionStore, createWrappingKey, readWrappingKey)
 
     private val ciphertext = stringPreferencesKey("session_ciphertext")
     private val keyset = stringPreferencesKey("session_keyset")
     private val aad = "com.piyushdoorwar.ahaarly:session".encodeToByteArray()
 
     suspend fun useSaved(): String? = withContext(Dispatchers.IO) {
-        val stored = context.authSessionStore.data.first()
+        val stored = preferences.data.first()
         val encrypted = stored[ciphertext] ?: return@withContext null
         val savedKeyset = stored[keyset] ?: return@withContext null
         primitive(savedKeyset).decrypt(Base64.getDecoder().decode(encrypted), aad).decodeToString()
@@ -41,7 +46,7 @@ class SessionStore internal constructor(
 
     suspend fun save(token: String) = withContext(Dispatchers.IO) {
         require(token.isNotBlank())
-        context.authSessionStore.edit { prefs ->
+        preferences.edit { prefs ->
             val encryptedKeyset = prefs[keyset] ?: makeKeyset().also { prefs[keyset] = it }
             val encrypted = primitive(encryptedKeyset).encrypt(token.encodeToByteArray(), aad)
             prefs[ciphertext] = Base64.getEncoder().encodeToString(encrypted)
@@ -49,7 +54,7 @@ class SessionStore internal constructor(
     }
 
     suspend fun clear() = withContext(Dispatchers.IO) {
-        context.authSessionStore.edit {
+        preferences.edit {
             it.remove(ciphertext)
             it.remove(keyset)
         }
