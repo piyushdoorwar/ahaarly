@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
+import com.piyushdoorwar.ahaarly.ui.auth.DeletionRequestFeedback
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.db.UsageRow
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
@@ -88,7 +89,8 @@ import java.util.Locale
 internal fun SettingsScreen(
     vm: SettingsViewModel, updates: UpdateViewModel,
     account: SignedInAccount, signingOut: Boolean, onSignOut: () -> Unit,
-    onRequestDeletion: () -> Unit, deletionError: String?,
+    deletionRequest: DeletionRequestFeedback, onOpenDeletion: () -> Unit,
+    onRequestDeletion: () -> Unit, onDismissDeletion: () -> Unit,
     onBack: () -> Unit,
     onAiSetup: () -> Unit, onHealthConnect: () -> Unit, onBackup: () -> Unit,
     onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
@@ -97,7 +99,7 @@ internal fun SettingsScreen(
     val key by vm.key.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
-    var confirmDeletion by rememberSaveable { mutableStateOf(false) }
+    val accountActionBusy = signingOut || deletionRequest.busy
     val columns = if (LocalConfiguration.current.screenWidthDp >= 600) 2 else 1
     SettingsPage("Settings", onBack, band = "Manage your app and connections") {
         item {
@@ -126,7 +128,7 @@ internal fun SettingsScreen(
                         Text(account.email, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                     }
                     TextButton(
-                        enabled = !signingOut,
+                        enabled = !accountActionBusy && !deletionRequest.dialogOpen,
                         onClick = { confirmSignOut = true },
                         colors = ButtonDefaults.textButtonColors(
                             contentColor = colors.danger,
@@ -139,10 +141,9 @@ internal fun SettingsScreen(
             }
         }
         item {
-            TextButton(onClick = { confirmDeletion = true }, enabled = !signingOut) {
-                Text("Request account deletion", color = colors.danger)
+            TextButton(onClick = onOpenDeletion, enabled = !accountActionBusy) {
+                Text(if (deletionRequest.busy) "Submitting request…" else "Request account deletion", color = colors.danger)
             }
-            deletionError?.let { Text(it, color = colors.warning) }
         }
         item {
             FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = columns,
@@ -235,14 +236,34 @@ internal fun SettingsScreen(
             }
         }
     }
-    if (confirmDeletion) AlertDialog(onDismissRequest = { confirmDeletion = false },
+    if (deletionRequest.dialogOpen) AlertDialog(
+        onDismissRequest = onDismissDeletion,
         title = { Text("Request account deletion?") },
-        text = { Text("Ahaarly will suspend access while an operator reviews your request. Your data on this phone and in your Google Drive remains under your control. You may cancel before deletion is completed.") },
-        confirmButton = { TextButton(onClick = { confirmDeletion = false; onRequestDeletion() }) {
-            Text("Request deletion", color = colors.danger)
-        } },
-        dismissButton = { TextButton(onClick = { confirmDeletion = false }) { Text("Cancel") } })
-    if (confirmSignOut) {
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Ahaarly will suspend access while an operator reviews your request. Your data on this phone and in your Google Drive remains under your control. You may cancel before deletion is completed.")
+                if (deletionRequest.busy) Text("Submitting request…",
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                deletionRequest.error?.let {
+                    Text(it, color = colors.warning,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onRequestDeletion, enabled = !accountActionBusy) {
+                Text(when {
+                    deletionRequest.busy -> "Submitting…"
+                    deletionRequest.error != null -> "Retry"
+                    else -> "Request deletion"
+                }, color = colors.danger)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissDeletion, enabled = !deletionRequest.busy) { Text("Cancel") }
+        },
+    )
+    if (confirmSignOut && !deletionRequest.dialogOpen) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
             title = { Text("Sign out of Ahaarly?") },

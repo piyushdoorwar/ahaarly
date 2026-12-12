@@ -33,7 +33,9 @@ sealed interface AuthGateState {
         val deletion: DeletionNotice? = null, val rebind: Boolean = false,
         val waitlist: WaitlistReceipt? = null) : AuthGateState
     data class SignedIn(val account: SignedInAccount, val signingOut: Boolean = false,
-        val deletionError: String? = null) : AuthGateState
+        val deletionRequest: DeletionRequestFeedback = DeletionRequestFeedback()) : AuthGateState {
+        val accountActionBusy: Boolean get() = signingOut || deletionRequest.busy
+    }
 }
 
 /** GA-05, GA-06: manages mandatory Google Sign-In, Tink session persistence, and background profile sync. */
@@ -203,10 +205,23 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         if (result != null) viewModelScope.launch { ignoreFailure { container.authClient.logout(result.sessionToken) } }
     }
 
+    fun openDeletionConfirmation() {
+        val current = _state.value as? AuthGateState.SignedIn ?: return
+        if (current.accountActionBusy) return
+        _state.value = current.copy(deletionRequest = current.deletionRequest.open())
+    }
+
+    fun dismissDeletionConfirmation() {
+        val current = _state.value as? AuthGateState.SignedIn ?: return
+        _state.value = current.copy(deletionRequest = current.deletionRequest.dismiss())
+    }
+
     fun requestDeletion() {
         val current = _state.value as? AuthGateState.SignedIn ?: return
-        if (current.signingOut) return
-        _state.value = current.copy(signingOut = true, deletionError = null)
+        val started = current.deletionRequest.start(current.signingOut)
+        if (started == current.deletionRequest) return
+        val submitting = current.copy(deletionRequest = started)
+        _state.value = submitting
         viewModelScope.launch {
             sessionChanges.withLock {
                 try {
@@ -221,13 +236,15 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                     clearLocalSession(null)
                     _state.value = AuthGateState.SignedOut(deletion = DeletionNotice(
                         error = "deletion_pending", reference = receipt.reference, requestedAt = receipt.requestedAt))
-                } catch (e: CancellationException) { throw e }
-                catch (e: BackendAuthClient.AuthHttpException) {
+                } catch (e: CancellationException) {
+                    _state.value = submitting.copy(deletionRequest = started.fail())
+                    throw e
+                } catch (e: BackendAuthClient.AuthHttpException) {
                     if (AuthPolicy.isAuthoritativeSignOutStatus(e.statusCode)) {
                         clearLocalSession("Sign in again to check your account deletion request.")
-                    } else _state.value = current.copy(deletionError = "Couldn't submit the request. Try again, or use the deletion page.")
+                    } else _state.value = submitting.copy(deletionRequest = started.fail())
                 } catch (_: Exception) {
-                    _state.value = current.copy(deletionError = "Couldn't submit the request. Try again, or use the deletion page.")
+                    _state.value = submitting.copy(deletionRequest = started.fail())
                 }
             }
         }
@@ -334,12 +351,12 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun matchingSession(expected: String): AuthGateState.SignedIn? {
         val current = _state.value as? AuthGateState.SignedIn ?: return null
-        return current.takeIf { !it.signingOut && container.sessions.useSaved() == expected }
+        return current.takeIf { !it.accountActionBusy && container.sessions.useSaved() == expected }
     }
 
     fun signOut() {
         val current = _state.value
-        if (current !is AuthGateState.SignedIn || current.signingOut) return
+        if (current !is AuthGateState.SignedIn || current.accountActionBusy || current.deletionRequest.dialogOpen) return
         _state.value = current.copy(signingOut = true)
         viewModelScope.launch {
             val token = sessionChanges.withLock {

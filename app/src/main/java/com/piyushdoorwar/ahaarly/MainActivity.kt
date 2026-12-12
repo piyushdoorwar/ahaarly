@@ -338,12 +338,18 @@ class MainActivity : ComponentActivity() {
                             })
                     }
                     composable("settings") {
-                        SettingsScreen(
+                        // Collect inside the destination so request progress is not a captured navigation snapshot.
+                        val currentAuth by auth.state.collectAsStateWithLifecycle()
+                        val currentAccount = currentAuth as? AuthGateState.SignedIn
+                        if (currentAccount != null) SettingsScreen(
                             settings, updates,
-                            account = signedIn.account,
-                            signingOut = signedIn.signingOut,
+                            account = currentAccount.account,
+                            signingOut = currentAccount.signingOut,
                             onSignOut = auth::signOut,
-                            onRequestDeletion = auth::requestDeletion, deletionError = signedIn.deletionError,
+                            deletionRequest = currentAccount.deletionRequest,
+                            onOpenDeletion = auth::openDeletionConfirmation,
+                            onRequestDeletion = auth::requestDeletion,
+                            onDismissDeletion = auth::dismissDeletionConfirmation,
                             onBack = { nav.popBackStack() },
                             onAiSetup = { nav.navigate("ai_setup") },
                             onHealthConnect = { nav.navigate("health_connect") },
