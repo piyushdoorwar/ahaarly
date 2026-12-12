@@ -29,6 +29,7 @@ builder.Services.AddScoped<ProductCatalog>();
 builder.Services.AddScoped<RowActor>();
 builder.Services.AddSingleton<LookupSnapshot>();
 builder.Services.AddSingleton<HttpTelemetryBuffer>();
+builder.Services.AddSingleton<DownloadTelemetryBuffer>();
 builder.Services.AddSingleton<TelemetryReporter>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<TelemetryReporter>());
 builder.Services.AddHttpClient(TelemetryReporter.HttpClientName, client =>
@@ -165,6 +166,12 @@ if (!string.IsNullOrWhiteSpace(published) && Directory.Exists(published))
                 var headers = response.Context.Response.Headers;
                 headers.CacheControl = "public, max-age=31536000, immutable, no-transform";
                 headers.ContentDisposition = "attachment";
+                // OB-L16: only actual release-file responses; no raw requests are retained.
+                var context = response.Context;
+                if (context.RequestServices.GetRequiredService<TelemetryReporter>().IsEnabled)
+                    context.RequestServices.GetRequiredService<DownloadTelemetryBuffer>().Record(
+                        context.Request.Method, context.Response.StatusCode, response.File.Name,
+                        context.Request.Headers["CF-IPCountry"].ToString());
             },
         });
     }

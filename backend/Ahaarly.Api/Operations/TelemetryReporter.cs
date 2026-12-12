@@ -48,7 +48,8 @@ internal sealed record BackendHeartbeatPayload(
     string Version,
     string Route,
     string Status,
-    HeartbeatMetricsPayload Metrics);
+    HeartbeatMetricsPayload Metrics,
+    IReadOnlyList<DownloadCountPayload> Downloads);
 
 internal sealed record BackendServerErrorPayload(
     string Kind,
@@ -122,6 +123,7 @@ internal sealed class TelemetryReporter : BackgroundService
     private readonly IServiceScopeFactory scopes;
     private readonly IHttpClientFactory httpClients;
     private readonly HttpTelemetryBuffer httpBuffer;
+    private readonly DownloadTelemetryBuffer downloads;
     private readonly LookupSnapshot lookups;
     private readonly TimeProvider time;
     private readonly TelemetrySettings? settings;
@@ -144,12 +146,14 @@ internal sealed class TelemetryReporter : BackgroundService
         IServiceScopeFactory scopes,
         IHttpClientFactory httpClients,
         HttpTelemetryBuffer httpBuffer,
+        DownloadTelemetryBuffer downloads,
         LookupSnapshot lookups,
         TimeProvider time)
     {
         this.scopes = scopes;
         this.httpClients = httpClients;
         this.httpBuffer = httpBuffer;
+        this.downloads = downloads;
         this.lookups = lookups;
         this.time = time;
         settings = ReadSettings(configuration);
@@ -413,7 +417,8 @@ internal sealed class TelemetryReporter : BackgroundService
             Version: activeSettings.Version,
             Route: "system",
             Status: pgReady ? "ok" : "db_unavailable",
-            Metrics: metrics);
+            Metrics: metrics,
+            Downloads: downloads.DrainInterval());
     }
 
     private async Task<(bool Ready, double LatencyMs, int Connections, double SizeMb)> ProbeDatabaseAsync(

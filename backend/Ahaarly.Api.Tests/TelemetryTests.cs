@@ -58,6 +58,35 @@ public sealed class TelemetryTests
     }
 
     [Fact]
+    public void OB_L16_counts_only_release_get_responses_and_bounds_interval_dimensions()
+    {
+        var buffer = new DownloadTelemetryBuffer();
+        buffer.Record("GET", 200, "ahaarly-0.3.3.apk", "IN");
+        buffer.Record("GET", 206, "ahaarly-0.3.3.apk", "IN");
+        buffer.Record("GET", 200, "ahaarly-0.3.3.apk", "XX");
+        buffer.Record("GET", 200, "ahaarly-0.3.3.apk", "US\n");
+        buffer.Record("GET", 200, "ahaarly-0.3.4.apk", "GB");
+        buffer.Record("HEAD", 200, "ahaarly-0.3.3.apk", "IN");
+        buffer.Record("GET", 304, "ahaarly-0.3.3.apk", "IN");
+        buffer.Record("GET", 404, "ahaarly-0.3.3.apk", "IN");
+        buffer.Record("GET", 416, "ahaarly-0.3.3.apk", "IN");
+        buffer.Record("GET", 200, "other.apk", "IN");
+        buffer.Record("GET", 200, "ahaarly-0.3.3.apk\n", "IN");
+        var counts = buffer.DrainInterval();
+        Assert.Equal(3, counts.Count);
+        Assert.Contains(new DownloadCountPayload("0.3.3", "IN", 2), counts);
+        Assert.Contains(new DownloadCountPayload("0.3.3", "", 2), counts);
+        Assert.Contains(new DownloadCountPayload("0.3.4", "GB", 1), counts);
+        Assert.Empty(buffer.DrainInterval());
+        Parallel.For(0, 300, i => buffer.Record("GET", 200, $"ahaarly-1.0.{i}.apk", "IN"));
+        var bounded = buffer.DrainInterval();
+        Assert.Equal(257, bounded.Count);
+        Assert.Contains(new DownloadCountPayload("other", "", 44), bounded);
+        Assert.Equal(300L, bounded.Sum(row => row.Count));
+        Assert.Empty(buffer.DrainInterval());
+    }
+
+    [Fact]
     public async Task OB_03_sends_authenticated_heartbeat_with_runtime_db_http_and_catalog_metrics()
     {
         var captured = new ConcurrentQueue<(string? Authorization, string Body)>();
@@ -111,6 +140,9 @@ public sealed class TelemetryTests
         lookups.Record(LookupOutcome.Missing, TimeSpan.FromMilliseconds(85));
         lookups.Record(LookupOutcome.Unavailable, TimeSpan.FromMilliseconds(210));
 
+        var downloadBuffer = factory.Services.GetRequiredService<DownloadTelemetryBuffer>();
+        downloadBuffer.Record("GET", 200, "ahaarly-0.3.3.apk", "IN");
+        downloadBuffer.Record("GET", 206, "ahaarly-0.3.3.apk", "IN");
         var reporter = factory.Services.GetRequiredService<TelemetryReporter>();
         Assert.True(reporter.IsEnabled);
         await reporter.SendHeartbeatOnceAsync(CancellationToken.None);
@@ -133,6 +165,12 @@ public sealed class TelemetryTests
         Assert.Equal(2, metrics.GetProperty("catalogHits").GetInt64());
         Assert.Equal(1, metrics.GetProperty("catalogMisses").GetInt64());
         Assert.Equal(1, metrics.GetProperty("catalogUnavailable").GetInt64());
+        var download = Assert.Single(root.GetProperty("downloads").EnumerateArray());
+        Assert.Equal(3, download.EnumerateObject().Count());
+        Assert.Equal("0.3.3", download.GetProperty("version").GetString());
+        Assert.Equal("IN", download.GetProperty("country").GetString());
+        Assert.Equal(2, download.GetProperty("count").GetInt64());
+        Assert.Empty(downloadBuffer.DrainInterval());
     }
 
     [Fact]

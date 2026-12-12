@@ -11,6 +11,11 @@ Implements [spec 21](../spec/21-observability.md) (`OB-01`, `OB-02`, `OB-07`, `O
 - `grafana/ahaarly-android.json`: Grafana Cloud dashboard for anonymous active installs,
   crashes, non-fatal errors, feature adoption, and Health Connect data-kind operations.
 
+OB-L16: backend dataset rows with `index1 = 'apk_download'` contain only environment
+(`blob1`), APK version (`blob2`), country (`blob3`) and interval response count (`double1`).
+These are origin GET 200/206 responses, not unique downloads; cache hits bypass the origin.
+Existing heartbeat rows retain their layout; filter by `index1` when querying.
+
 ## Local verification
 
 ```sh

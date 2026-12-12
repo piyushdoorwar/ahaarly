@@ -259,6 +259,38 @@ describe("Cloudflare telemetry Worker", () => {
     });
   });
 
+  it("OB-L16 writes only valid authenticated download aggregates and preserves heartbeat", async () => {
+    const ctx = createTestEnv();
+    const payload = {
+      kind: "heartbeat", environment: "production", version: "0.3.4",
+      downloads: [
+        { version: "0.3.3", country: "IN", count: 7, ip: "203.0.113.10", userAgent: "private-agent" },
+        { version: "0.3.3", country: "", count: 2 },
+        { version: "other", country: "", count: 4 },
+        { version: "0.3.3", country: "IN", count: 7 },
+        { version: "0.3.3", country: "XX", count: 1 },
+        { version: "0.3.3", country: "US\n", count: 1 },
+        { version: "0.3.3\n", country: "IN", count: 1 },
+        { version: "person@example.org", country: "IN", count: 1 },
+        { version: "other", country: "IN", count: 1 },
+        { version: "0.3.4", country: "IN", count: 0 },
+        { version: "0.3.4", country: "IN", count: 1.5 },
+      ],
+    };
+    const unauthorized = await worker.fetch(jsonRequest("/telemetry/v1/backend", payload), ctx.env);
+    assert.equal(unauthorized.status, 401);
+    assert.equal(ctx.backendPoints.length, 0);
+    const res = await worker.fetch(jsonRequest("/telemetry/v1/backend", payload,
+      { Authorization: `Bearer ${ctx.env.TELEMETRY_BACKEND_SECRET}` }), ctx.env);
+    assert.equal(res.status, 202);
+    assert.deepEqual(ctx.backendPoints[0].indexes, ["heartbeat"]);
+    assert.deepEqual(ctx.backendPoints.slice(1), [
+      { indexes: ["apk_download"], blobs: ["production", "0.3.3", "IN"], doubles: [7] },
+      { indexes: ["apk_download"], blobs: ["production", "0.3.3", ""], doubles: [2] },
+      { indexes: ["apk_download"], blobs: ["production", "other", ""], doubles: [4] },
+    ]);
+  });
+
   it("OB-02, OB-04, OB-07 scrub secrets, emails, barcodes, and Throwable messages from crash logs", async () => {
     const ctx = createTestEnv();
     const capturedLogs = [];

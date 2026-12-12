@@ -357,6 +357,33 @@ async function handleBackendTelemetry(request, env) {
     });
   }
 
+  // OB-L16: authenticated heartbeat carries interval aggregates, not download records.
+  if (kind === "heartbeat" && Array.isArray(payload.downloads) &&
+      env.BACKEND_METRICS && typeof env.BACKEND_METRICS.writeDataPoint === "function") {
+    const seen = new Set();
+    for (const entry of payload.downloads.slice(0, 257)) {
+      if (!entry || typeof entry !== "object") continue;
+      const apkVersion = entry.version;
+      const country = entry.country;
+      const count = entry.count;
+      if (typeof apkVersion !== "string" || apkVersion.length > 32 ||
+          (apkVersion !== "other" && !/^[0-9]{1,10}\.[0-9]{1,10}\.[0-9]{1,10}$/.test(apkVersion)) ||
+          apkVersion.trim() !== apkVersion ||
+          typeof country !== "string" ||
+          (country !== "" && (country.length !== 2 || !/^[A-Z]{2}$/.test(country) || country === "XX")) ||
+          (apkVersion === "other" && country !== "") ||
+          !Number.isSafeInteger(count) || count < 1 || count > 100_000_000) continue;
+      const key = apkVersion + ":" + country;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      env.BACKEND_METRICS.writeDataPoint({
+        indexes: ["apk_download"],
+        blobs: [environment, apkVersion, country],
+        doubles: [count],
+      });
+    }
+  }
+
   return Response.json({ status: "accepted" }, { status: 202 });
 }
 
