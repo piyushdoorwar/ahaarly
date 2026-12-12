@@ -115,6 +115,14 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   title from the whole chat and puts it in the field for me to edit or save. It shows
   progress while waiting and a short error if the call fails. Saving makes it a custom
   title.
+- MN-03 **Reliable chat rename (LK-19).** Suggesting a title and saving a title are
+  mutually exclusive. While suggesting, show progress and prevent edits or Save until
+  the suggestion resolves; Cancel may close the dialog without applying it. On Save,
+  show Saving immediately, prevent edits, duplicate Save and dismissal until the
+  local database update completes. Close only after one conversation is updated.
+  On failure or missing conversation, retain the entered title and show a retryable
+  inline error. A rename trims the title and limits it to 80 characters as before.
+  *(test: rename state transitions, normalization, missing row, persistence error)*
 
 ## Request context
 
