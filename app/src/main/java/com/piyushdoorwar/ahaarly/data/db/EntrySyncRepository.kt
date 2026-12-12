@@ -92,15 +92,19 @@ class EntrySyncRepository(
         if (dao.entry(row.id) == row && row.status == "confirmed") sync(listOf(row), zone) { false }
     }
 
-    suspend fun delete(reviewed: FoodEntry, linked: DrinkEntry?): String? =
-        mutex.withLock { deleteReviewed(reviewed, linked) }
+    suspend fun delete(reviewed: FoodEntry, linked: DrinkEntry?, onLocalRemoved: () -> Unit = {}): String? =
+        mutex.withLock { deleteReviewed(reviewed, linked, onLocalRemoved) }
 
-    private suspend fun deleteReviewed(reviewed: FoodEntry, linked: DrinkEntry?): String? {
-        val current = dao.entry(reviewed.id) ?: return null
-        check(current == reviewed && (current.isLogged() || current.status == "pending_delete"))
+    private suspend fun deleteReviewed(reviewed: FoodEntry, linked: DrinkEntry?, onLocalRemoved: () -> Unit = {}): String? {
+        val current = dao.entry(reviewed.id)
+        if (!validateLogRemovalSnapshot(reviewed, current)) {
+            onLocalRemoved()
+            return null
+        }
+        requireNotNull(current)
         val pending = current.copy(status = "pending_delete", sync_error = null)
-        drinks.removeFood(current, linked) {
-            check(dao.entry(current.id) == current)
+        drinks.removeFood(current, linked, onCommitted = onLocalRemoved) {
+            if (dao.entry(current.id) != current) throw StaleLogRemoval()
             dao.updateEntries(listOf(pending))
         }
         return try {
@@ -200,4 +204,13 @@ class EntrySyncRepository(
 
     private fun FoodEntry.failed(message: String): FoodEntry =
         copy(status = "sync_failed", sync_error = message, updated_at = System.currentTimeMillis())
+}
+
+/** FL-17: never remove a changed or unconfirmed entry based on an older review. */
+internal class StaleLogRemoval : IllegalStateException()
+
+internal fun validateLogRemovalSnapshot(reviewed: FoodEntry, current: FoodEntry?): Boolean {
+    if (current == null) return false
+    if (current != reviewed || (!current.isLogged() && current.status != "pending_delete")) throw StaleLogRemoval()
+    return true
 }

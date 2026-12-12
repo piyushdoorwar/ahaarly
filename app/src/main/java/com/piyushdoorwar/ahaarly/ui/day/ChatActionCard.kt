@@ -170,12 +170,23 @@ internal fun ChatActionCard(
 }
 
 @Composable
-internal fun DeleteLogDialog(entry: FoodEntry, onDismiss: () -> Unit, drink: DrinkEntry?, onConfirm: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Remove this entry?") },
+internal fun DeleteLogDialog(
+    entry: FoodEntry, onDismiss: () -> Unit, drink: DrinkEntry?,
+    removal: LogRemovalAttempt? = null, enabled: Boolean = true, onConfirm: () -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    val removing = removal?.removing == true
+    AlertDialog(onDismissRequest = { if (!removing) onDismiss() }, title = { Text("Remove this entry?") },
         text = {
-            Text("${entry.summary()} · ${entry.date}\n\nThis removes the entry from the food log and Health Connect." +
-                if (drink == null) "" else "\n\nAlso removes ${displayAmount(drink.volumeMl, "mL")} mL of ${drink.label} from the drink log.")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${entry.summary()} · ${entry.date}\n\nThis removes the entry from the food log and Health Connect." +
+                    if (drink == null) "" else "\n\nAlso removes ${displayAmount(drink.volumeMl, "mL")} mL of ${drink.label} from the drink log.")
+                if (removing) ActivityStatusLine("Removing on this device…", ActivityStatus.RUNNING)
+                removal?.error?.let { Text(it, color = colors.danger) }
+            }
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Remove entry") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+        confirmButton = { TextButton(enabled = enabled && (removal?.canConfirm ?: true), onClick = onConfirm) {
+            Text(if (removing) "Removing…" else if (removal?.error != null && removal.canConfirm) "Retry" else "Remove entry")
+        } },
+        dismissButton = { TextButton(enabled = !removing, onClick = onDismiss) { Text("Cancel") } })
 }

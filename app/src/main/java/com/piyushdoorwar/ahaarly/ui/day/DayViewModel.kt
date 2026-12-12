@@ -768,6 +768,37 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         visibleDay?.let(::refreshOtherNutrition)
     }
 
+    private val _logRemoval = MutableStateFlow<LogRemovalAttempt?>(null)
+    internal val logRemoval = _logRemoval.asStateFlow()
+
+    internal fun requestLogRemoval(entry: FoodEntry, linked: DrinkEntry?) {
+        if (!_action.value.busy && _logRemoval.value == null) _logRemoval.value = LogRemovalAttempt(entry, linked)
+    }
+
+    internal fun dismissLogRemoval(id: String) {
+        if (_logRemoval.value?.canDismiss(id) == true) _logRemoval.value = null
+    }
+
+    internal fun confirmLogRemoval(id: String) {
+        if (_action.value.busy) return
+        val attempt = _logRemoval.value?.begin(id) ?: return
+        _logRemoval.value = attempt
+        runAction(status = "Removing on this device…") {
+            executeLogRemoval(
+                onCommitted = {
+                    if (_logRemoval.value == attempt) _logRemoval.value = null
+                    _action.value = _action.value.copy(status = "Updating Health Connect…")
+                },
+                onLocalFailure = { message, stale ->
+                    if (_logRemoval.value == attempt) _logRemoval.value = attempt.failed(message, stale)
+                },
+                onSyncFailure = ::showError,
+                remove = { committed -> container.sync.delete(attempt.entry, attempt.linked, committed) },
+            )
+            visibleDay?.let(::refreshOtherNutrition)
+        }
+    }
+
     fun removeLogged(reviewed: FoodEntry, actionId: String? = null, linked: DrinkEntry? = null) = runAction(status = "Updating Health Connect…") {
         val error = container.sync.delete(reviewed, linked)
         if (error == null && actionId != null) resolveAction(actionId, "confirmed")

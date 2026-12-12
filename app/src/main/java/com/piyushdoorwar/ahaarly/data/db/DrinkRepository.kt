@@ -87,16 +87,19 @@ class DrinkRepository(
             }
         }
 
-    suspend fun removeFood(original: FoodEntry, reviewed: DrinkEntry?, commitFood: suspend () -> Unit) =
+    suspend fun removeFood(original: FoodEntry, reviewed: DrinkEntry?,
+        onCommitted: () -> Unit = {}, commitFood: suspend () -> Unit) =
         mutex.withLock {
             val enabled = settings.values.first().hydrationSync
             val pending = database.withTransaction {
                 val linked = dao.linked(original.id)?.takeUnless { it.status == DRINK_DELETING }
-                check(linked == reviewed)
+                if (linked != reviewed) throw StaleLogRemoval()
                 commitFood()
                 linked?.let { removeLocal(it) }
             }
-            if (pending != null && enabled) sync(pending)
+            afterDrinkLocalCommit(onCommitted) {
+                if (pending != null && enabled) sync(pending)
+            }
         }
 
     suspend fun removeProposalFood(id: String, commitFood: suspend () -> Unit) = mutex.withLock {

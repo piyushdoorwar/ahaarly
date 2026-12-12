@@ -107,7 +107,7 @@ fun FoodLogScreen(
     var adding by remember(day) { mutableStateOf<FoodEntry?>(null) }
     var editing by remember(day) { mutableStateOf<FoodEntry?>(null) }
     var review by remember(day) { mutableStateOf<Pair<FoodEntry?, FoodEntry>?>(null) }
-    var deleting by remember(day) { mutableStateOf<FoodEntry?>(null) }
+    val removal by vm.logRemoval.collectAsStateWithLifecycle()
     var chooseFood by remember(day) { mutableStateOf(false) }
     var serving by remember(day) { mutableStateOf<FoodReference?>(null) }
     val clock = remember { DateTimeFormatter.ofPattern("HH:mm") }
@@ -170,7 +170,7 @@ fun FoodLogScreen(
                         val linked = linkedDrinks.firstOrNull { it.foodEntryId == entry.id && it.status != DRINK_DELETING }
                         val origin = origins.firstOrNull { it.id == entry.proposal_message_id }
                         LogEntryRow(entry, linked, clock, action.busy, logIssues[entry.id], onEdit = { editing = entry },
-                            onRemove = { deleting = entry }, onSaveFood = { onSaveEntry(entry.id) },
+                            onRemove = { vm.requestLogRemoval(entry, linked) }, onSaveFood = { onSaveEntry(entry.id) },
                             onOpenChat = origin?.let { { onOpenChat(it) } }, onRetry = { vm.retryLogEntry(entry.id) },
                             onAllow = requestNutritionPermission, onReview = { review = entry to entry })
                     }
@@ -276,9 +276,9 @@ fun FoodLogScreen(
             }, enabled = !action.busy, previous = original, drinks = listOfNotNull(revised), hydrationSync = hydrationSync,
             saving = action.savingLocally, saveError = action.error)
     }
-    deleting?.let { entry ->
-        val linked = linkedDrinks.firstOrNull { it.foodEntryId == entry.id && it.status != DRINK_DELETING }
-        DeleteLogDialog(entry, { deleting = null }, linked) { deleting = null; vm.removeLogged(entry, linked = linked) }
+    removal?.takeIf { it.entry.date == day.toString() }?.let { attempt ->
+        DeleteLogDialog(attempt.entry, { vm.dismissLogRemoval(attempt.entry.id) }, attempt.linked,
+            removal = attempt, enabled = !action.busy) { vm.confirmLogRemoval(attempt.entry.id) }
     }
 }
 

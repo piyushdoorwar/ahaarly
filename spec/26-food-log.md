@@ -1,6 +1,6 @@
 # 26 Food log
 
-Status: Approved (FL-13..16 implemented; latest regression CI and device visual acceptance pending)
+Status: Approved (FL-13..17 implemented; latest regression CI and device visual acceptance pending)
 
 The Food log is the dated list of what I logged, with Health Connect state, for one food
 day. It is not a second way through the day: the chat already runs per food day. So the
