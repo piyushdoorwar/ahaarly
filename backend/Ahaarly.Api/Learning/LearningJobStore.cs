@@ -40,8 +40,9 @@ internal sealed class LearningJobCheckpoint
     public string UpdatedBy { get; private set; } = "system";
 
     private LearningJobCheckpoint() { }
-    internal LearningJobCheckpoint(LearningCandidate candidate, DateTimeOffset now)
-        => (Fingerprint, CreatedAt, UpdatedAt, NextAttemptAt) = (candidate.Fingerprint, now, now, now);
+    internal LearningJobCheckpoint(LearningCandidate candidate, DateTimeOffset now) : this(candidate.Fingerprint, now) { }
+    internal LearningJobCheckpoint(string fingerprint, DateTimeOffset now)
+        => (Fingerprint, CreatedAt, UpdatedAt, NextAttemptAt) = (fingerprint, now, now, now);
 
     internal LearningJobLease? Acquire(LearningJobBudget budget, LearningJobReservation reservation, DateTimeOffset now)
     {
@@ -119,18 +120,26 @@ internal sealed class LearningJobStore(LearningDraftDb db)
         CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(candidate);
+        return await AcquireKeyAsync(candidate.Fingerprint, mode, budget, reservation, cancellation);
+    }
+
+    internal async Task<LearningJobLease?> AcquireKeyAsync(string fingerprint,
+        LearningWorkerMode mode, LearningJobBudget budget, LearningJobReservation reservation,
+        CancellationToken cancellation = default)
+    {
         cancellation.ThrowIfCancellationRequested();
+        if (fingerprint.Length != 64 || !fingerprint.All(Uri.IsHexDigit)) return null;
         if (mode == LearningWorkerMode.Killed)
         {
-            await KillAsync(candidate, cancellation);
+            await KillKeyAsync(fingerprint, cancellation);
             return null;
         }
         if (mode != LearningWorkerMode.Enabled || !budget.Valid || !reservation.Valid) return null;
         var now = db.Now();
-        var row = await db.Checkpoints.SingleOrDefaultAsync(x => x.Fingerprint == candidate.Fingerprint, cancellation);
+        var row = await db.Checkpoints.SingleOrDefaultAsync(x => x.Fingerprint == fingerprint, cancellation);
         if (row is null)
         {
-            row = new LearningJobCheckpoint(candidate, now);
+            row = new LearningJobCheckpoint(fingerprint, now);
             db.Checkpoints.Add(row);
         }
         var lease = row.Acquire(budget, reservation, now);
@@ -150,7 +159,7 @@ internal sealed class LearningJobStore(LearningDraftDb db)
             var inserting = db.Entry(row).State == EntityState.Added;
             db.ChangeTracker.Clear();
             if (inserting && await db.Checkpoints.AsNoTracking().AnyAsync(
-                x => x.Fingerprint == candidate.Fingerprint, cancellation)) return null;
+                x => x.Fingerprint == fingerprint, cancellation)) return null;
             throw;
         }
     }
@@ -178,8 +187,13 @@ internal sealed class LearningJobStore(LearningDraftDb db)
     internal async Task<bool> KillAsync(LearningCandidate candidate, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(candidate);
+        return await KillKeyAsync(candidate.Fingerprint, cancellation);
+    }
+
+    internal async Task<bool> KillKeyAsync(string fingerprint, CancellationToken cancellation = default)
+    {
         cancellation.ThrowIfCancellationRequested();
-        var row = await db.Checkpoints.SingleOrDefaultAsync(x => x.Fingerprint == candidate.Fingerprint, cancellation);
+        var row = await db.Checkpoints.SingleOrDefaultAsync(x => x.Fingerprint == fingerprint, cancellation);
         if (row is null) return false;
         row.Halt(db.Now());
         return await SaveAsync(cancellation);

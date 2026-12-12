@@ -1,6 +1,6 @@
 # 33 AI continuous learning and controlled self-improvement
 
-Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic evaluation eligibility gate implemented (CI pending); RSI-09/10 checkpoint and lease/budget foundation implemented (partial; CI pending); RSI-07 and remaining RSI-09..26 planned (RSI-22..26 proof of concept only). Automated
+Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic eligibility gate and offline evaluation runner foundation implemented (partial; CI pending); RSI-09/10 checkpoint and lease/budget foundation implemented (partial; CI pending); RSI-07 and remaining RSI-09..26 planned (RSI-22..26 proof of concept only). Automated
 prompt search, autonomous workflow rewriting and model training are deferred
 (RSI-L1).
 
@@ -191,8 +191,19 @@ base, fixture/model versions, freshness, unique fixture IDs, mandatory area
 coverage, safety/contract results, regressions, minimum target sample/improvement
 counts and configured cost/latency ceilings. A passing result is eligibility for
 operator review only; it cannot activate a draft. Tests cover fail-closed cases.
-The trusted independent evaluator, held-out fixture provenance, persisted evidence,
-uncertainty reporting and governance remain planned. CI acceptance pending.
+Offline evaluation runner slice (partial): fixed independent synthetic scenarios
+cover two scoped target cases and every mandatory area. An unregistered offline
+adapter receives typed scenario inputs, not expected outcomes; baseline and
+candidate observations are compared to exact expected behavior. The runner
+requires matching versions and an existing immutable draft, reserves a bounded
+checkpoint lease, checks cancellation and worker mode between executions, and
+atomically appends typed case results, sample/improvement counts, block reason,
+latency and version metadata with fenced completion. Version/revision-scoped
+run keys allow explicit re-evaluation and dedupe retries. Offline-only evidence
+cannot authorize production promotion; test doubles prove orchestration, not
+real prompt quality. Provider-backed independent evaluation, licensed fixture
+expansion, statistical uncertainty, durable production migration, global budgets,
+and governance remain planned. CI acceptance pending.
 
 - RSI-13 Add AI learning to authenticated /admin WS-07 shell: recurring issues,
   counts/versions, queue, evidence, instruction diff, affected skills, evaluation,

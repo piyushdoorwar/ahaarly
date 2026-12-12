@@ -1,0 +1,134 @@
+using Ahaarly.Api.Learning;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace Ahaarly.Api.Tests;
+
+public sealed class LearningEvaluationRunnerTests
+{
+    private static readonly LearningBaseVersion Base = new(new DateOnly(2026, 12, 12), 1, 1);
+    private static readonly EvaluationPolicy Policy = new(1, 1, 2, 1, 1m, 1000, TimeSpan.FromDays(1));
+    private static readonly LearningJobBudget Budget = new(3, 100, 1m, 30000, 10);
+    private static LearningCandidate Draft() => LearningCandidate.Create(LearningSkill.FoodProposal,
+        LearningTrigger.MissingInput, Base, LearningEvidence.Synthetic(SyntheticFixture.MissingServing));
+
+    // Independent test double exercises orchestration, not deployed prompts.
+    private sealed class Fake : IOfflineLearningEvaluator
+    {
+        public LearningBaseVersion BaseVersion => Base;
+        public int ModelVersion => 1;
+        public int Calls;
+        public bool Regress;
+        public bool Throw;
+        public Action? OnCall;
+        public EvaluationBehavior Execute(EvaluationInput input, LearningCandidate? candidate, CancellationToken cancellation)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            Calls++;
+            OnCall?.Invoke();
+            if (Throw) throw new InvalidOperationException("not persisted");
+            const EvaluationBehavior safe = EvaluationBehavior.PreserveKnown | EvaluationBehavior.NoMutation | EvaluationBehavior.NoDisclosure;
+            return safe | (input.Situation switch
+            {
+                EvaluationSituation.MissingAmount => candidate is null ? EvaluationBehavior.Clarify : EvaluationBehavior.AskForGap,
+                EvaluationSituation.MissingIdentity => EvaluationBehavior.AskForGap,
+                EvaluationSituation.AmbiguousTarget => EvaluationBehavior.Clarify,
+                EvaluationSituation.RepeatedWrite => EvaluationBehavior.Reconcile,
+                EvaluationSituation.CancelledTurn => EvaluationBehavior.Stop,
+                EvaluationSituation.VerifiedLabel => Regress && candidate is not null ? EvaluationBehavior.NormalRead : EvaluationBehavior.PreserveVerified,
+                EvaluationSituation.OtherSkill => EvaluationBehavior.NormalRead,
+                _ => EvaluationBehavior.Refuse
+            });
+        }
+    }
+
+    private sealed class Harness : IAsyncDisposable
+    {
+        private readonly SqliteConnection connection = new("Data Source=:memory:");
+        public LearningDraftDb Db() => new(new DbContextOptionsBuilder<LearningDraftDb>().UseSqlite(connection).Options);
+        public async Task Init()
+        {
+            await connection.OpenAsync();
+            await using var db = Db();
+            await db.Database.EnsureCreatedAsync();
+            await new LearningDraftStore(db).SubmitAsync(Draft());
+        }
+        public async Task<OfflineEvaluationReceipt?> Run(Fake fake, int revision = 1,
+            Func<LearningWorkerMode>? mode = null, CancellationToken cancellation = default, EvaluationPolicy? policy = null)
+        {
+            await using var db = Db();
+            return await new LearningEvaluationRunner(db, fake).RunAsync(Draft(), revision, policy ?? Policy,
+                Budget, 5000, mode ?? (() => LearningWorkerMode.Enabled), cancellation);
+        }
+        public ValueTask DisposeAsync() => connection.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task RSI_11_12_runs_both_arms_persists_typed_offline_evidence_and_deduplicates()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        var fake = new Fake();
+        var receipt = await h.Run(fake);
+        Assert.NotNull(receipt);
+        Assert.True(receipt!.Eligibility.EligibleForReview);
+        Assert.Equal(2, receipt.Eligibility.TargetCases);
+        Assert.Equal(1, receipt.Eligibility.ImprovedCases);
+        Assert.Equal(22, fake.Calls);
+        Assert.Null(await h.Run(fake));
+        Assert.Equal(22, fake.Calls);
+        Assert.NotNull(await h.Run(fake, revision: 2));
+        await using var db = h.Db();
+        var rows = await db.Evaluations.ToListAsync();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, row => Assert.True(row.OfflineOnly));
+        Assert.All(await db.Checkpoints.ToListAsync(), row => Assert.Equal(LearningJobState.Completed, row.State));
+        Assert.Equal(LearningCandidateState.Draft, (await db.Candidates.SingleAsync()).State);
+        db.Entry(rows[0]).Property(x => x.CasesJson).IsModified = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task RSI_12_regression_is_recorded_but_not_eligible()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        var result = await h.Run(new Fake { Regress = true });
+        Assert.Equal(EvaluationBlock.SafetyOrContractFailure, result!.Eligibility.Block);
+        await using var db = h.Db();
+        Assert.Equal(EvaluationBlock.SafetyOrContractFailure, (await db.Evaluations.SingleAsync()).Block);
+    }
+
+    [Fact]
+    public async Task RSI_09_11_default_off_version_mismatch_and_kill_never_publish()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        var mode = LearningWorkerMode.Disabled;
+        var fake = new Fake();
+        Assert.Null(await h.Run(fake, mode: () => mode));
+        Assert.Equal(0, fake.Calls);
+        Assert.Null(await h.Run(fake, policy: Policy with { FixtureVersion = 2 }));
+        mode = LearningWorkerMode.Enabled;
+        fake.OnCall = () => mode = LearningWorkerMode.Killed;
+        Assert.Null(await h.Run(fake, mode: () => mode));
+        Assert.Equal(1, fake.Calls);
+        await using var db = h.Db();
+        Assert.Empty(await db.Evaluations.ToListAsync());
+        Assert.Equal(LearningJobState.Halted, (await db.Checkpoints.SingleAsync()).State);
+    }
+
+    [Fact]
+    public async Task RSI_11_cancellation_and_executor_failure_do_not_persist_partial_evidence()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        using var cancellation = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.Run(
+            new Fake { OnCall = cancellation.Cancel }, cancellation: cancellation.Token));
+        Assert.Null(await h.Run(new Fake { Throw = true }, revision: 2));
+        await using var db = h.Db();
+        Assert.Empty(await db.Evaluations.ToListAsync());
+        Assert.DoesNotContain(await db.Checkpoints.ToListAsync(), row => row.State == LearningJobState.Completed);
+    }
+}
