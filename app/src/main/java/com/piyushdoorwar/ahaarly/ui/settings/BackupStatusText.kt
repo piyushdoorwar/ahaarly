@@ -27,3 +27,11 @@ internal fun backupStatusText(status: DriveStatus, pending: PendingSyncChanges?,
         else -> "Backed up $days days ago"
     }
 }
+
+/** BK-24a: a clean, verified backup is distinct from pending, unknown or failed work. */
+internal fun backupDriveSummary(status: DriveStatus, pending: PendingSyncChanges?, now: Instant): String {
+    val detail = backupStatusText(status, pending, false, now)
+    return if (status.error == null && status.initialSnapshotComplete && pending?.count == 0 &&
+        status.lastTime?.let { runCatching { Instant.parse(it) }.getOrNull() } != null)
+        "Backup is up to date · $detail" else detail
+}

@@ -146,10 +146,10 @@ fun BackupScreen(
                         }
                         val current = drive
                         if (current != null && INCREMENTAL_BACKUP_ENABLED) {
-                            val statusText = backupStatusText(current, pending, uploading, now)
-                            if (!backingUp) Text(if (current.error == null && current.initialSnapshotComplete && pending?.count == 0 && current.lastTime != null)
-                                "Backup is up to date · $statusText" else statusText,
-                                color = if (current.error != null) colors.warning else colors.muted,
+                            val manualError = state.message?.takeIf { state.driveBackup && state.failed }
+                            val statusText = current.error ?: manualError ?: backupDriveSummary(current, pending, now)
+                            if (!backingUp) Text(statusText,
+                                color = if (current.error != null || manualError != null) colors.warning else colors.muted,
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                             if (!backingUp && current.error == null) incrementalOverdueSince(pending?.oldest, now)?.let { since ->
@@ -161,7 +161,7 @@ fun BackupScreen(
                             Text("Changes back up automatically, including on mobile data after the first backup.", color = colors.muted,
                                 style = MaterialTheme.typography.bodySmall)
                         } else {
-                            Text(current?.lastTime?.let { time ->
+                            if (!backingUp) Text(current?.lastTime?.let { time ->
                                 "Last backup ${formatDriveTime(Instant.parse(time))} · ${Formatter.formatFileSize(context, current.lastSize)}"
                             } ?: "No backups yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                             current?.error?.let { Text(it, color = colors.warning) }
@@ -171,7 +171,7 @@ fun BackupScreen(
                             }
                         }
                         val accessRemoved = current?.error == "Access was removed; connect again."
-                        if (state.driveBackup && state.failed && current?.error == null && !backingUp) {
+                        if (!INCREMENTAL_BACKUP_ENABLED && state.driveBackup && state.failed && current?.error == null && !backingUp) {
                             state.message?.let { Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                         }
                         if (backingUp) BackupProgressControl(transfer ?: BackupTransferProgress(BackupTransferPhase.PREPARING))

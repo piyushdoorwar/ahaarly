@@ -152,13 +152,17 @@ internal class DriveBackup(
 
     /** True when a new file was uploaded, false when nothing changed or Drive is disconnected. */
     suspend fun backUp(automatic: Boolean = false, daily: Boolean = false): Boolean =
-        if (INCREMENTAL_BACKUP_ENABLED) incrementalBackUp(automatic, daily) else fullBackUp()
+        if (INCREMENTAL_BACKUP_ENABLED) incrementalBackUp(automatic, daily) else fullBackUp(automatic)
 
-    private suspend fun fullBackUp(): Boolean = locked {
+    private suspend fun fullBackUp(automatic: Boolean): Boolean = locked {
         if (backup.hasPendingRestore()) throw DriveFailure.UNAVAILABLE
         val current = status.first()
-        if (current.error == REVOKE_FAILED) return@locked false
-        val account = settings.values.first().account?.takeIf { it.id == current.owner } ?: return@locked false
+        if (current.error == REVOKE_FAILED) {
+            if (automatic) return@locked false
+            throw DriveFailure.ACCESS
+        }
+        val account = settings.values.first().account?.takeIf { it.id == current.owner }
+            ?: if (automatic) return@locked false else throw DriveFailure.ACCESS
         _transferProgress.value = BackupTransferProgress(BackupTransferPhase.PREPARING)
         _uploading.value = true
         try {
@@ -171,7 +175,10 @@ internal class DriveBackup(
                 currentCoroutineContext().ensureActive()
                 val same = existing.firstOrNull()?.takeIf { it.fingerprint == fingerprint }
                 val coverage = BackupCoverage(local.length()) { _transferProgress.value = it }
-                val latest = if (same != null) same else {
+                val latest = if (same != null) {
+                    coverage.cover(local.length()) { it(local.length()) }
+                    same
+                } else {
                     var uploaded: DriveBackupFile? = null
                     coverage.cover(local.length()) { report ->
                         uploaded = drive.upload(timeName(), local, fingerprint, report)
@@ -213,14 +220,21 @@ internal class DriveBackup(
     /** DS-07/16/19..22: first snapshot requires unmetered data unless explicitly requested. */
     private suspend fun incrementalBackUp(automatic: Boolean, daily: Boolean): Boolean = locked {
         val current = status.first()
-        val account = settings.values.first().account?.takeIf { it.id == current.owner } ?: return@locked false
-        if (current.error == REVOKE_FAILED || automatic && current.automaticBlocked) return@locked false
+        val account = settings.values.first().account?.takeIf { it.id == current.owner }
+            ?: if (automatic) return@locked false else throw DriveFailure.ACCESS
+        if (current.error == REVOKE_FAILED || automatic && current.automaticBlocked) {
+            if (automatic) return@locked false
+            throw DriveFailure.ACCESS
+        }
         if (backup.hasPendingRestore()) {
             if (automatic) return@locked false
             throw DriveFailure.UNAVAILABLE
         }
         if (automatic && !backup.hasLocalData() && !restoreOffered.first()) return@locked false
-        if (!authorization.available()) return@locked false
+        if (!authorization.available()) {
+            if (automatic) return@locked false
+            throw DriveFailure.UNAVAILABLE
+        }
         val network = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         if (initialSyncNeedsUnmetered(current.initialSnapshotComplete, automatic) && network.isActiveNetworkMetered) {
             enqueueIncrementalTrigger(context, immediate = true, unmetered = true)

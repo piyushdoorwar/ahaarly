@@ -682,7 +682,7 @@ const Ahaarly = (() => {
       // Backup: Drive is the everyday path; restore, delete and file export sit one tap away.
       case "backup": return screen("Backup", [
         section("Google Drive", s.drive ? [
-          link(demo.email, "Connected", open("driveAccount"), "", "check"),
+          link(demo.email, "Connected", ui.busy ? null : open("driveAccount"), "", "check"),
           ui.busy?.operation === "driveBackup" ? null : s.driveError ? t(s.driveError, "bodyMedium", "warning")
             : ui.mode === "backup-overdue" && !ui.backupChecked ? t("12 changes waiting to back up", "bodyMedium", "muted")
             : ui.backupChecked ? t("Backup is up to date · Backed up just now", "bodyMedium", "muted")
@@ -696,7 +696,7 @@ const Ahaarly = (() => {
         ] : [t("Back up changes to hidden storage in your Google account within minutes. After the first backup, mobile data may be used. Keep up to five restore points. Ahaarly adds no encryption.", "bodyMedium", "muted"),
           button("Connect Google Drive", open("driveAuth"), "primary", true)]),
         section("Backup file", t("Save or restore a copy of your data as a file on this phone.", "bodyMedium", "muted"),
-          link("Export or import", "", open("backupFile")))
+          link("Export or import", "", ui.busy ? null : open("backupFile")))
       ], opts);
       case "usage": {
         const usagePeriod = ui.usagePeriod || "7 days";

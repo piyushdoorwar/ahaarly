@@ -24,6 +24,14 @@ class BackupStatusTextTest {
         assertEquals("First backup waiting for Wi-Fi or unmetered data", backupStatusText(status.copy(initialSnapshotComplete = false), clean, false, now))
     }
 
+    @Test fun BK_24a_summary_does_not_claim_success_for_unverified_or_pending_work() {
+        assertEquals("Backup is up to date · Backed up just now", backupDriveSummary(status, clean, now))
+        assertEquals("1 change waiting to back up", backupDriveSummary(status, PendingSyncChanges(1, 100, 100), now))
+        assertEquals("Checking backup status…", backupDriveSummary(status, null, now))
+        assertEquals("No backups yet", backupDriveSummary(status.copy(lastTime = "invalid"), clean, now))
+        assertEquals("Drive is full.", backupDriveSummary(status.copy(error = "Drive is full."), clean, now))
+    }
+
     @Test fun DS_10_errors_take_precedence() {
         assertEquals("Drive is full.", backupStatusText(status.copy(error = "Drive is full."), clean, true, now))
     }
