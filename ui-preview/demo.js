@@ -123,6 +123,21 @@ const PreviewDemo = (() => {
 
   const samplePhoto = "assets/demo-meal.webp";
   const unknownBarcode = "9999999999994";
+  // LR-05 fixture only: accepted label data and separately matched catalog identity.
+  const labelSample = "assets/demo-label.svg";
+  function labelEditor(text, photos) {
+    if (photos.length !== 1 || photos[0] !== labelSample) return null;
+    const input = value(text).toLowerCase();
+    const supplied = /^(?:log|i ate|i drank)\s+(\d+(?:\.\d+)?)\s*g$/.exec(input);
+    if (!["", "log", "log this", "log food", "log this food"].includes(input) && !supplied) return null;
+    return {name:"Example snack", amount:supplied?.[1] || "", unit:"g"};
+  }
+  function labelReview(name, quantity) {
+    const clean = value(name), q = amount(quantity);
+    if (!clean || clean.length > 120 || !Number.isFinite(q) || q <= 0) return null;
+    const food = scaleFood({name:clean, amount:100, unit:"g", kcal:100, p:5, c:11, f:4, note:"Read from label"}, q, "g");
+    return nutrients.some(([key,,,max]) => food[key] != null && (food[key] < 0 || food[key] > max)) ? null : food;
+  }
 
   function canonicalBarcode(input) {
     const code = String(input ?? "").trim();
@@ -332,7 +347,7 @@ const PreviewDemo = (() => {
   }
 
   return { value, amount, isPositive, foodEditorBlockReason, clipboardWriteOutcome, validDrink, loggedTime, validDate, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
-    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount,
+    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();
 

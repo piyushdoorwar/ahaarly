@@ -720,6 +720,11 @@ fun DayScreen(
             if (suggestion != null && !action.busy) MealPlanSuggestion(suggestion,
                 onSend = { vm.sendPlanSuggestion(today, hasLoggedForPlan) },
                 onDismiss = { vm.dismissPlanSuggestion(today) })
+            val labelEditor by vm.labelEditor.collectAsStateWithLifecycle()
+            labelEditor?.takeIf { it.chatId == chat.id && it.draft == draft }?.let { editor ->
+                LocalLabelEditorDialog(editor, action.busy, action.error, vm::dismissLabelEditor,
+                    { name, amount -> vm.reviewLabelEditor(editor, name, amount) })
+            }
             ChatComposer(
                 draft = if (pendingSend?.fromComposer == true) ChatDraft() else draft, enabled = !action.busy, vm = vm, draftId = chat.id,
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),

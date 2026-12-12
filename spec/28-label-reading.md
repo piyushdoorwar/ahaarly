@@ -4,8 +4,7 @@ Status: Approved 2026-12-09. Agreed in discussion; the thresholds in LR-04 are t
 the measurement in LR-10 before release. Built in My Foods (LR-01 to LR-09) with a
 provisional LR-04 tolerance. Food chat LR-01..09 includes local explicit single-label
 logging, per-photo OCR text-first routing and one-shot original-photo fallback
-(CI/device and live Claude acceptance pending). Clear single labels ask for user-supplied identity/amount locally; a richer
-catalog-prefilled editor and LR-10 calibration remain planned. Until calibration is done, local OCR-rule-read
+(CI/device and live Claude acceptance pending). Clear single labels support a local catalog-prefilled identity/amount editor (CI/device acceptance pending); LR-10 calibration remains planned. Until calibration is done, local OCR-rule-read
 products are never shared or seeded.
 
 Photos of nutrition labels carry printed text, so the phone can read them without AI. The
@@ -113,5 +112,12 @@ photo-only or simple Log this requests (also available without a key). Each comp
 OCR provider call uses a label-text or label-image usage purpose without changing
 MR-08 routing or the database schema. The local review marker identifies OCR-rule
 reads without creating a fictional provider usage row. Mixed turns may include
-unrelated photo costs. A richer catalog-prefilled local editor and LR-10's real-pack
-calibration remain planned; CI, device and live Claude acceptance pending.
+unrelated photo costs. LR-05 local editor slice: a simple logging request or explicit amount-only request
+with one accepted label opens an editable product name and consumed quantity form.
+Only a uniquely decoded barcode is looked up in the approved catalog; an exact
+usable match pre-fills the name, never the consumed amount or nutrition. Offline,
+no match or no barcode leaves identity blank. Existing saved-food conflicts keep
+their existing path. Confirming the form creates the existing local nutrition
+proposal, not a saved food, Health Connect write, provider call or catalog share.
+Cancel leaves the draft photo attached. The preview uses a synthetic fixture;
+CI, real device acceptance and LR-10 real-pack calibration remain pending.

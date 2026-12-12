@@ -825,7 +825,19 @@ const Ahaarly = (() => {
       ]);
       case "attachments": return modal("Add attachment", [link("Take photo", "", open("pickPhoto", { target: "composer", mode: "camera" }, true), "", "camera"),
         link("Choose photos", "", open("pickPhoto", { target: "composer" }, true), "", "photos"),
+        !data.editor && link("Use sample nutrition label", "Preview fixture", ["sampleLabel"], "", "photos"),
         !data.editor && link("Scan barcode", "", open("scanner", { origin: "day" }, true), "", "packaged-food")], "sheet");
+      case "localLabel": {
+        const food = D.labelReview(draft.name, draft.amount);
+        return modal("Read from label", [
+          t("Product name from catalog. Nutrition from your photo."),
+          field("Product name", "name", draft.name),
+          field("Amount consumed (g)", "amount", draft.amount, "number"),
+          food ? t(number(food.kcal) + " kcal for this amount") : t("Enter a valid name and amount to continue.", "bodyMedium", "muted"),
+          t("Review the nutrition before saving. Nothing is logged yet.", "bodyMedium", "muted"),
+          row("end", cancel(), button("Review nutrition", food ? ["reviewLocalLabel"] : null))
+        ]);
+      }
       case "pickPhoto": {
         if (data.mode === "camera") return modal("Take photo", [
           node("viewfinder", { photo: D.samplePhoto }),

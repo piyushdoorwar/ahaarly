@@ -192,6 +192,34 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             }
         }
     }
+    internal data class LabelEditorState(val chatId: String, val draft: ChatDraft,
+        val evidence: com.piyushdoorwar.ahaarly.data.images.PhotoLabelRead,
+        val fields: com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry.Editor, val id: String)
+
+    private val _labelEditor = MutableStateFlow<LabelEditorState?>(null)
+    internal val labelEditor = _labelEditor.asStateFlow()
+
+    internal fun dismissLabelEditor() { _labelEditor.value = null }
+
+    internal fun reviewLabelEditor(editor: LabelEditorState, name: String, amount: String) {
+        if (_action.value.busy || _labelEditor.value != editor) return
+        val chat = _selected.value
+        if (chat.id != editor.chatId || _drafts.value[chat.id] != editor.draft) {
+            dismissLabelEditor()
+            return
+        }
+        runAction(status = "Preparing label review…") {
+            val settings = container.settings.values.first()
+            if (container.chat.reviewLocalLabel(chat.id, chat.daily, name, amount, editor.draft.photos,
+                    editor.evidence, settings, ZonedDateTime.now(), editor.id)) {
+                dismissLabelEditor()
+                setDrafts(_drafts.value - chat.id)
+            } else {
+                _action.value = ChatAction(error = "Couldn't prepare this label. Check the amount or use the existing saved food.")
+            }
+        }
+    }
+
     private val _action = MutableStateFlow(ChatAction())
     val action = _action.asStateFlow()
     private var actionJob: Job? = null
@@ -504,6 +532,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     private fun send(turnId: String?, choice: ChoiceAnswer?, plannedMeal: PlanMealLink? = null, plannedText: String? = null, nudge: Boolean = false) {
+        if (_action.value.busy) return
+        dismissLabelEditor()
         val chat = _selected.value
         val draft = plannedText?.let { ChatDraft(text = it) } ?: choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
         if (turnId == null && draft.text.isBlank() && draft.photos.isEmpty()) return
@@ -536,6 +566,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 if (container.chat.tryLocalLabelTurn(chat.id, chat.daily, draft.text.trim(), draft.photos,
                         settings, now, requireNotNull(pending).id) { singleLabel }) {
                     setDrafts(_drafts.value - chat.id)
+                    return@runAction
+                }
+                _action.value = _action.value.copy(status = "Checking packaged food…")
+                val editor = container.chat.localLabelEditor(draft.text, singleLabel)
+                if (editor != null && _selected.value.id == chat.id && _drafts.value[chat.id] == draft) {
+                    _labelEditor.value = LabelEditorState(chat.id, draft, singleLabel, editor, requireNotNull(pending).id)
                     return@runAction
                 }
             }

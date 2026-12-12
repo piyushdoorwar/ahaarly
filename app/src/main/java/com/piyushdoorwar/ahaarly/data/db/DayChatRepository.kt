@@ -174,6 +174,27 @@ class DayChatRepository(
         }
     }
 
+    /** LR-05: send only a uniquely decoded barcode to the approved catalog, never the photo.
+     * Saved foods retain their existing identity/portion authority. */
+    internal suspend fun localLabelEditor(text: String, evidence: PhotoLabelRead): LocalLabelEntry.Editor? {
+        val empty = LocalLabelEntry.editor(text, evidence.reading, evidence.barcodes, null) ?: return null
+        val code = evidence.barcodes.singleOrNull() ?: return empty
+        if (foods.usable().any { it.food.barcode == code }) return null
+        val catalog = try { lookupCatalogProduct(code) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { null }
+        return LocalLabelEntry.editor(text, evidence.reading, evidence.barcodes, catalog)
+    }
+
+    internal suspend fun reviewLocalLabel(chat: String, daily: LocalDate?, name: String, amount: String,
+        staged: List<File>, evidence: PhotoLabelRead, settings: Settings, now: ZonedDateTime, userId: String): Boolean {
+        if (staged.size != 1 || evidence.barcodes.size > 1) return false
+        val read = LocalLabelEntry.review(name, amount, evidence.reading) ?: return false
+        val item = read.items.single() as QuickItem.Food
+        return persistLocalLabel(chat, daily, "Log ${item.amount} ${item.unit} of ${item.name}",
+            staged, evidence, read, settings, now, userId)
+    }
+
     /** LR-01..05/09: inspect a single staged photo before checking the AI key. */
     internal suspend fun tryLocalLabelTurn(chat: String, daily: LocalDate?, text: String, staged: List<File>,
         settings: Settings, now: ZonedDateTime, userId: String,
@@ -184,6 +205,11 @@ class DayChatRepository(
         catch (_: Exception) { return false }
         if (evidence.barcodes.size > 1) return false
         val read = LocalLabelEntry.read(text, evidence.reading) ?: return false
+        return persistLocalLabel(chat, daily, text, staged, evidence, read, settings, now, userId)
+    }
+
+    private suspend fun persistLocalLabel(chat: String, daily: LocalDate?, text: String, staged: List<File>,
+        evidence: PhotoLabelRead, read: QuickRead, settings: Settings, now: ZonedDateTime, userId: String): Boolean {
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
         val foodDay = daily ?: day
         if (foodDay > day || read.items.any { it.loggedAt(foodDay, now).isAfter(now) }) return false

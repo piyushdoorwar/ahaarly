@@ -938,6 +938,12 @@ function send(answer) {
   const text = answer?.labels.join(", ") ?? value(ui.composer);
   const photos = answer ? [] : ui.photos;
   if (!text && !photos.length) return;
+  const editor = !answer && ui.page === "day" ? V.labelEditor(text, photos) : null;
+  if (editor) {
+    open("localLabel", { editor, chatId:state.dayChat });
+    ui.modal.draft = {...editor};
+    return;
+  }
   if (!state.settings.key) {
     ui.error = "Add an Anthropic API key to chat.";
     return;
@@ -1340,6 +1346,17 @@ function dispatch(action) {
     }
     case "dictate": ui.composer = [ui.composer, "I had two rotis and a bowl of dal for lunch."].filter(Boolean).join(" "); close(true); break;
     case "samplePhoto": dispatch(["setPhotos", a, [samplePhoto]]); return;
+    case "sampleLabel": dispatch(["setPhotos", "composer", [V.labelSample]]); return;
+    case "reviewLocalLabel": {
+      const food = V.labelReview(draft.name, draft.amount);
+      if (!food || state.dayChat !== data.chatId || !V.labelEditor(ui.composer, ui.photos)) break;
+      const chat = day(), time = new Date().toTimeString().slice(0, 5);
+      chat.messages.push({role:"user", text:"Log " + food.amount + " g of " + food.name, photos:[...ui.photos], date:V.today, time});
+      chat.messages.push({role:"assistant", text:"Read from label. Review before saving.", date:V.today, time,
+        proposal:{foods:[food],drinks:[]}});
+      ui.composer = ""; ui.photos = []; ui.error = "";
+      close(true); break;
+    }
     case "setPhotos":
       if (a === "profile") { ui.fields.photo = b[0]; }
       else ui.photos = [...ui.photos, ...b].slice(0, 4);

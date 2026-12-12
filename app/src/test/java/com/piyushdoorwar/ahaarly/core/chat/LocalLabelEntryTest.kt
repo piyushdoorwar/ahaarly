@@ -23,6 +23,30 @@ class LocalLabelEntryTest {
         assertNull(LocalLabelEntry.hint("", LabelRules.read("Meal photo"), false))
     }
 
+    @Test fun `LR-05 catalog identity is exact and never supplies consumed quantity or nutrition`() {
+        val code = "00012345678905"
+        val catalog = com.piyushdoorwar.ahaarly.core.model.MyFood(name = "Example snack", barcode = code,
+            portion = 100.0, unit = "g", nutrients = mapOf("kcal" to 500.0, "protein_g" to 20.0,
+                "carbs_g" to 50.0, "fat_g" to 20.0, "fiber_g" to 8.0))
+        val editor = LocalLabelEntry.editor("log this", label, setOf(code), catalog)!!
+        assertEquals("Example snack", editor.name)
+        assertEquals("", editor.amount)
+        assertTrue(editor.catalogNamed)
+        assertNull(LocalLabelEntry.review(editor.name, editor.amount, label))
+        val food = LocalLabelEntry.review(editor.name, "25", label)!!.items.single() as QuickItem.Food
+        assertEquals(25.0, food.values.getValue("kcal"), 1e-9)
+        assertFalse("fiber_g" in food.values)
+        assertNull(food.saved)
+        assertEquals("", LocalLabelEntry.editor("log this", label, emptySet(), catalog)!!.name)
+        assertEquals("", LocalLabelEntry.editor("log this", label, setOf(code), catalog.copy(barcode = null))!!.name)
+        assertNull(LocalLabelEntry.editor("log this", label, setOf(code, "other"), catalog))
+        assertEquals("25", LocalLabelEntry.editor("log 25 g", label, setOf(code), catalog)!!.amount)
+        assertNull(LocalLabelEntry.editor("log 25 ml", label, setOf(code), catalog))
+        assertNull(LocalLabelEntry.editor("Read this label", label, setOf(code), catalog))
+        assertNull(LocalLabelEntry.review("Example snack", "NaN", label))
+        assertNull(LocalLabelEntry.review("", "25", label))
+    }
+
     @Test fun `LR-04 LR-09 unclear amount identity unit or label never creates a local review`() {
         for (text in listOf("log this", "log 25 g", "log 25 ml of Example snack",
             "log 25 g of snack and milk", "log 25 g of snack yesterday", "log 0 g of snack",

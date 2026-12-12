@@ -2,6 +2,8 @@ package com.piyushdoorwar.ahaarly.core.chat
 
 import com.piyushdoorwar.ahaarly.core.barcode.LabelReading
 import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 
 /** LR-05: a narrow explicit local logging grammar, never a guessed product or eaten amount. */
@@ -9,10 +11,43 @@ internal object LocalLabelEntry {
     private val request = Regex("""^(?:log|i ate|i drank)\s+([0-9]+(?:\.[0-9]+)?)\s*(g|ml)\s+of\s+([\p{L}\p{N}][\p{L}\p{N} .'-]{0,79})$""", RegexOption.IGNORE_CASE)
     private val ambiguous = Regex("""\b(and|or|with|plus|without|instead|yesterday|tomorrow|today|at|for|breakfast|lunch|dinner)\b""", RegexOption.IGNORE_CASE)
 
+    private val amountOnly = Regex("""^(?:log|i ate|i drank)\s+([0-9]+(?:\.[0-9]+)?)\s*(g|ml)$""", RegexOption.IGNORE_CASE)
+    private fun simple(text: String) = text.trim().lowercase(java.util.Locale.ROOT) in
+        setOf("", "log", "log this", "log food", "log this food")
+
+    /** LR-05: the catalog supplies identity only; the accepted photo supplies nutrition. */
+    data class Editor(val name: String, val amount: String, val unit: String, val catalogNamed: Boolean)
+
+    fun editor(text: String, label: LabelReading, barcodes: Set<String>, catalog: MyFood?): Editor? {
+        val unit = label.capture?.basis?.value?.unit ?: return null
+        if (barcodes.size > 1) return null
+        val supplied = amountOnly.matchEntire(text.trim())
+        if (!simple(text) && supplied == null) return null
+        if (supplied != null && !supplied.groupValues[2].equals(unit, true)) return null
+        val code = barcodes.singleOrNull()?.takeIf { canonicalBarcode(it) == it }
+        val name = catalog?.takeIf { code != null && it.barcode == code && it.issues().isEmpty() }
+            ?.name.orEmpty()
+        return Editor(name, supplied?.groupValues?.get(1).orEmpty(), unit, name.isNotBlank())
+    }
+
+    /** Structured fields are not interpreted as chat instructions. No inferred consumed portion. */
+    fun review(name: String, amount: String, label: LabelReading): QuickRead? {
+        val capture = label.capture ?: return null
+        val unit = capture.basis?.value?.unit ?: return null
+        val clean = name.trim()
+        if (clean.isEmpty() || clean.length > 120 || clean.any { it.isISOControl() }) return null
+        val quantity = amount.trim().replace(',', '.').toDoubleOrNull()
+            ?.takeIf { it.isFinite() && it > 0 } ?: return null
+        val values = capture.per100.mapValues { (_, fact) -> fact.value * (quantity / 100.0) }
+        if (NutrientCatalog.required.any { it.key !in values } ||
+            values.any { (key, value) -> NutrientCatalog[key]?.let { value.isFinite() && value in 0.0..it.max } != true }) return null
+        return QuickRead(listOf(QuickItem.Food(clean, quantity, unit, MealType.UNKNOWN, values)), true)
+    }
+
     /** Keep the draft/photo, ask for the two facts the local parser cannot infer. */
     fun hint(text: String, label: LabelReading, hasKey: Boolean): String? {
         val dimension = label.capture?.basis?.value?.unit ?: return null
-        val simpleRequest = text.trim().lowercase(java.util.Locale.ROOT) in setOf("", "log", "log this", "log food", "log this food")
+        val simpleRequest = simple(text)
         if (hasKey && !simpleRequest) return null
         return "Read from label. Enter the product name and the amount you consumed, e.g. Log 25 $dimension of product name. Your photo is still attached."
     }
