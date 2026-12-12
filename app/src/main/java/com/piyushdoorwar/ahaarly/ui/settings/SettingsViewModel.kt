@@ -34,6 +34,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _key = MutableStateFlow(KeyState())
     val key = _key.asStateFlow()
+    private val _keyRemoval = MutableStateFlow(KeyRemovalFeedback())
+    val keyRemoval = _keyRemoval.asStateFlow()
     private val _permissions = MutableStateFlow<Set<String>>(emptySet())
     val permissions = _permissions.asStateFlow()
     private val _profileAction = MutableStateFlow(ProfileAction())
@@ -75,7 +77,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun saveKey(text: String): String? {
-        if (_key.value.busy) return null
+        if (_key.value.busy || _keyRemoval.value.dialogOpen) return null
+        _keyRemoval.value = KeyRemovalFeedback()
         val saveId = java.util.UUID.randomUUID().toString()
         runKeyAction {
             val value = text.trim()
@@ -106,12 +109,43 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun removeKey() = runKeyAction {
-        container.keys.clear()
-        val removed = it.copy(ending = null)
-        _key.value = removed.copy(busy = true)
-        container.settings.clearModels()
-        removed.copy(message = "Key removed")
+    fun requestKeyRemoval() {
+        if (!_key.value.busy) _keyRemoval.value = _keyRemoval.value.open()
+    }
+
+    fun cancelKeyRemoval() {
+        _keyRemoval.value = _keyRemoval.value.dismiss()
+    }
+
+    fun removeKey() {
+        val before = _keyRemoval.value
+        val started = before.start()
+        if (_key.value.busy || started == before) return
+        _keyRemoval.value = started
+        val original = _key.value.copy(verifiedSaveId = null)
+        _key.value = original.copy(busy = true)
+        viewModelScope.launch {
+            try {
+                // Idempotent, including retries after the ciphertext was already removed.
+                container.keys.clear()
+                _keyRemoval.value = _keyRemoval.value.deleted()
+                _key.value = original.copy(ending = null, busy = true, message = null)
+                container.settings.clearModels()
+                _key.value = KeyState(message = "Key removed")
+                _keyRemoval.value = _keyRemoval.value.succeed()
+            } catch (e: CancellationException) {
+                finishKeyRemovalFailure(original)
+                throw e
+            } catch (_: Exception) {
+                finishKeyRemovalFailure(original)
+            }
+        }
+    }
+
+    private fun finishKeyRemovalFailure(original: KeyState) {
+        val failed = _keyRemoval.value.fail()
+        _key.value = if (failed.keyDeleted) KeyState(message = failed.error) else original
+        _keyRemoval.value = failed
     }
 
     fun profilePhoto(filename: String) = container.photos.profilePhoto(filename)
@@ -228,7 +262,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun runKeyAction(run: suspend (KeyState) -> KeyState) {
         val state = _key.value.copy(verifiedSaveId = null)
-        if (state.busy) return
+        if (state.busy || _keyRemoval.value.dialogOpen) return
         _key.value = state.copy(busy = true, message = null)
         viewModelScope.launch {
             _key.value = try {

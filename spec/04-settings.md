@@ -1,6 +1,6 @@
 # 04 Settings
 
-Status: Approved (ST-05b removal feedback pending; existing requirements built)
+Status: Approved (ST-05b removal feedback implemented; CI/device acceptance pending; existing requirements built)
 
 ## M2 acceptance checks
 

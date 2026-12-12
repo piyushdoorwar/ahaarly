@@ -58,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -270,7 +272,13 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
     val input = remember { TextFieldState() }
     val suffix = key.ending
     var replacing by remember { mutableStateOf(false) }
-    var confirmRemove by remember { mutableStateOf(false) }
+    val removal by vm.keyRemoval.collectAsStateWithLifecycle()
+    LaunchedEffect(removal.completed) {
+        if (removal.completed) {
+            replacing = false
+            input.edit { replace(0, length, "") }
+        }
+    }
     var awaitingSaveId by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     var linkError by remember { mutableStateOf(false) }
@@ -323,7 +331,12 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                     key.message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
                     if (suffix == null && cannotRead) {
                         TooltipIconButton(AppIcons.delete, "Remove key", tint = colors.danger, enabled = !key.busy) {
-                            confirmRemove = true
+                            vm.requestKeyRemoval()
+                        }
+                    }
+                    if (removal.keyDeleted && !removal.completed && !removal.dialogOpen) {
+                        TextButton(onClick = vm::requestKeyRemoval, enabled = !key.busy) {
+                            Text("Retry model cleanup")
                         }
                     }
                 } else {
@@ -345,7 +358,7 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                                         replacing = true
                                     }
                                     TooltipIconButton(AppIcons.delete, "Remove key", tint = colors.danger, enabled = !key.busy) {
-                                        confirmRemove = true
+                                        vm.requestKeyRemoval()
                                     }
                                 }
                             }
@@ -384,16 +397,33 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
             }
         }
     }
-    if (confirmRemove) AlertDialog(
-        onDismissRequest = { confirmRemove = false }, title = { Text("Remove API key?") },
-        text = { Text("Ahaarly can't talk to Claude until you add a key again.") },
-        confirmButton = { TextButton(onClick = {
-            confirmRemove = false
-            replacing = false
-            input.edit { replace(0, length, "") }
-            vm.removeKey()
-        }) { Text("Remove", color = colors.danger) } },
-        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
+    if (removal.dialogOpen) AlertDialog(
+        onDismissRequest = vm::cancelKeyRemoval,
+        title = { Text(if (removal.keyDeleted) "Finish key removal" else "Remove API key?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (removal.keyDeleted) "Your API key has been removed. Finish clearing the cached models."
+                    else "Ahaarly can't talk to Claude until you add a key again.")
+                if (removal.busy) Text("Removing…",
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                removal.error?.let {
+                    Text(it, color = colors.warning,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = vm::removeKey, enabled = !key.busy && !removal.busy) {
+                Text(when {
+                    removal.busy -> "Removing…"
+                    removal.error != null -> "Retry"
+                    else -> "Remove"
+                }, color = colors.danger)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = vm::cancelKeyRemoval, enabled = !removal.busy) { Text("Cancel") }
+        },
     )
 }
 
