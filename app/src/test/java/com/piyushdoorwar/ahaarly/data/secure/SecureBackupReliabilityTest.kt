@@ -79,7 +79,9 @@ class SecureBackupReliabilityTest {
         val settings = SettingsStore(context)
         val photos = PhotoStore(context)
         val db = Room.inMemoryDatabaseBuilder(context, AhaarlyDatabase::class.java)
-            .addCallback(syncOutboxCallback(context)).build()
+            .build()
+        // Manual restore needs the clock row, not incremental sync triggers or Android assets.
+        db.openHelper.writableDatabase.execSQL("INSERT INTO sync_clock (id, last_change) VALUES (1, 0)")
         val dao = db.dayDao()
         val tables = db.backupDao()
         val file = File.createTempFile("manual-backup-", ".json", context.cacheDir)

@@ -560,7 +560,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     // LT-02: name the lookup while it runs; the next reply streams fresh.
                     text.clear()
                     _action.value = _action.value.copy(replyText = "", status = status)
-                }, onCommitting = { _action.value = _action.value.copy(sending = false) })
+                }, onCommitting = { _action.value = _action.value.copy(sending = false) }, explicitRetry = turnId != null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -590,6 +590,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 container.packaged.editReview(original, row, changedNutrients)
                 dao.updateEntries(listOf(row.copy(updated_at = System.currentTimeMillis())))
             }
+            original.proposal_message_id?.let { dao.message(it) }?.takeIf { it.ai_model != null }?.let {
+                container.telemetry.recordReview("user_edited", it.prompt_version, it.ai_model)
+            }
         }
 
     internal fun removeItem(original: FoodEntry, onSaved: () -> Unit, onFailed: (ProposalEditFailure) -> Unit) =
@@ -598,11 +601,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
 
     fun discard(messageId: String) = runAction {
+        val origin = dao.message(messageId)
+        val hadProposal = dao.proposalEntries(messageId).any { it.status == "proposed" } ||
+            container.database.drinkDao().proposal(messageId).any { it.status == "proposed" }
         container.database.withTransaction {
             if (dao.message(messageId)?.isCopiedReply() == true) dao.resolveProposal(messageId, "user_discarded")
             dao.discardProposal(messageId)
             container.database.drinkDao().discard(messageId)
         }
+        if (hadProposal && origin?.ai_model != null) container.telemetry.recordReview("discarded", origin.prompt_version, origin.ai_model)
     }
 
     internal fun skipPackagedSave(entryId: String) = runAction { container.packaged.skip(entryId) }
@@ -700,6 +707,14 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             }) {
                 showError("This proposal changed. Review the current entries before saving.")
                 return@runAction
+            }
+            val messageId = entries.firstOrNull()?.proposal_message_id ?: drinkRows.firstOrNull()?.proposalMessageId
+            val origin = messageId?.let { dao.message(it) }
+            if (origin?.ai_model != null) {
+                val foodStates = entries.map { dao.entry(it.editOriginal()?.id ?: it.id)?.status }
+                val drinkStates = drinkRows.map { container.database.drinkDao().entry(it.id)?.status }
+                val pending = foodStates.any { it != "synced" } || drinkStates.any { it !in setOf("synced", "local") }
+                container.telemetry.recordReview("confirmed", origin.prompt_version, origin.ai_model, pending)
             }
             flushPackagedShares()
             if (entries.isNotEmpty()) {

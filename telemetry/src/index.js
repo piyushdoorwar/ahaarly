@@ -181,8 +181,9 @@ async function handleAndroidTelemetry(request, env) {
       prepared.push({ dataPoint: {
         indexes: ["learning"],
         blobs: ["learning", name, appVersion, "", "day_chat", summary.skill, summary.promptVersion,
-          summary.outcome, summary.tier, "", "", "", "", "", summary.error],
-        doubles: [1, finiteMetric(rawEvent.durationMs ?? 0, 3_600_000), 0, ...summary.values],
+          summary.outcome, summary.tier, "", "", "", "", "", summary.error, summary.modelVersion],
+        doubles: [1, finiteMetric(rawEvent.durationMs ?? 0, 3_600_000), 0, ...summary.values,
+          summary.retry ? 1 : 0, summary.knownCostMicros, summary.pricedCalls, summary.unknownCostCalls, summary.syncPending ? 1 : 0],
       } });
       continue;
     }

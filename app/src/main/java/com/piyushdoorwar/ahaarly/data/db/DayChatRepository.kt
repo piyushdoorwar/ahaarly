@@ -303,10 +303,11 @@ class DayChatRepository(
         onText: (String) -> Unit,
         onStatus: (String) -> Unit = {},
         onCommitting: () -> Unit = {},
+        explicitRetry: Boolean = false,
     ): String? {
         if (telemetry == null || !settings.diagnosticsEnabled)
             return completeTracked(chat, turnId, key, settings, now, onText, onStatus, onCommitting, null)
-        val learning = com.piyushdoorwar.ahaarly.core.telemetry.LearningExecution()
+        val learning = com.piyushdoorwar.ahaarly.core.telemetry.LearningExecution().apply { retry = explicitRetry }
         var result = "local_failure"
         var error = "local_failure"
         try {
@@ -450,6 +451,8 @@ class DayChatRepository(
                     it.output += completedReply.outputTokens
                     it.cacheWrite += completedReply.cacheWrite
                     it.cacheRead += completedReply.cacheRead
+                    it.recordCost(completedReply.model, completedReply.inputTokens, completedReply.outputTokens,
+                        completedReply.cacheWrite, completedReply.cacheRead)
                 }
                 dao.recordUsage("chat", route, day)(completedReply)
             })

@@ -60,7 +60,7 @@ describe("Cloudflare telemetry Worker", () => {
     assert.equal(res.status, 202);
     const point = ctx.androidPoints[0];
     assert.deepEqual(point.indexes, ["learning"]);
-    assert.deepEqual(point.doubles, [1, 100, 0, 2, 0, 1, 0, 200, 0, 0, 0]);
+    assert.deepEqual(point.doubles, [1, 100, 0, 2, 0, 1, 0, 200, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert.ok(!JSON.stringify(point).includes("private example"));
     assert.ok(!JSON.stringify(point).includes(payload.installId));
     assert.equal(point.blobs[5], "food_proposal");

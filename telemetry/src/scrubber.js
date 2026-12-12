@@ -20,7 +20,7 @@ export const ANDROID_SCREENS = new Set([
 /** @type {Record<string, ReadonlySet<string>>} */
 export const ANDROID_EVENTS_BY_CATEGORY = {
   lifecycle: new Set(["app_open"]),
-  learning: new Set(["turn_execution"]),
+  learning: new Set(["turn_execution", "proposal_review"]),
   feature: new Set([
     "dashboard_opened",
     "chat_message_sent",
@@ -252,7 +252,7 @@ export function finiteMetric(value, max = 1e12) {
 export function sanitizeLearning(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const skills = ["unknown", "reply", "food_proposal", "meal_plan", "app_action", "choice"];
-  const outcomes = ["proposal_ready", "reply_ready", "unresolved", "invalid", "denied", "cancelled", "provider_failure", "local_failure"];
+  const outcomes = ["proposal_ready", "reply_ready", "unresolved", "invalid", "denied", "cancelled", "provider_failure", "local_failure", "confirmed", "user_edited", "discarded"];
   const errors = new Set(["", "correction_limit", "lookup_limit", "plan_meal_obsolete", "refused", "cut_off", "stopped", "local_failure", ...ALLOWED_ERROR_REASONS]);
   const {skill = "unknown", outcome = "unresolved", promptVersion = "", tier = "", error = ""} = raw;
   if (!skills.includes(skill) || !outcomes.includes(outcome) || !errors.has(error)) return null;
@@ -264,5 +264,10 @@ export function sanitizeLearning(raw) {
     if (!Number.isInteger(n) || n < 0 || n > (key.endsWith("Tokens") ? 100_000_000 : 32)) return null;
     values.push(n);
   }
-  return {skill, outcome, promptVersion, tier, error, values};
+  const {retry = false, modelVersion = "", knownCostMicros = 0, pricedCalls = 0, unknownCostCalls = 0, syncPending = false} = raw;
+  const models = ["", "unknown", "mixed", "claude-haiku-5-5", "claude-haiku-4-5", "claude-haiku-4-5-20251001", "claude-sonnet-4-5", "claude-sonnet-4-5-20250929", "claude-sonnet-4-6", "claude-sonnet-5", "claude-sonnet-5-5"];
+  if (!models.includes(modelVersion) || typeof retry !== "boolean" || typeof syncPending !== "boolean" ||
+      !Number.isInteger(knownCostMicros) || knownCostMicros < 0 || knownCostMicros > 1_000_000_000 ||
+      [pricedCalls, unknownCostCalls].some(n => !Number.isInteger(n) || n < 0 || n > 32)) return null;
+  return {skill, outcome, promptVersion, tier, error, values, retry, modelVersion, knownCostMicros, pricedCalls, unknownCostCalls, syncPending};
 }

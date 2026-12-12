@@ -99,7 +99,7 @@ object TelemetryScrubber {
 
     val eventsByCategory: Map<String, Set<String>> = mapOf(
         "lifecycle" to setOf("app_open"),
-        "learning" to setOf("turn_execution"),
+        "learning" to setOf("turn_execution", "proposal_review"),
         "feature" to setOf(
             "dashboard_opened",
             "chat_message_sent",
@@ -276,7 +276,7 @@ object TelemetryScrubber {
 
         if (event.category == "learning") {
             val summary = event.learning?.sanitized() ?: return null
-            return TelemetryEvent("learning", "turn_execution", screen = "day_chat", count = 1,
+            return TelemetryEvent("learning", event.name, screen = "day_chat", count = 1,
                 durationMs = durationMs, learning = summary)
         }
         return if (event.category == "error" || event.category == "crash") {

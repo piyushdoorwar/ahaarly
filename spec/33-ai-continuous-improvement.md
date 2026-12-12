@@ -43,10 +43,11 @@ Initial implementation (partial): DayChatRepository emits a single bounded summa
 execution, including in-turn correction/lookup/escalation counts, terminal outcome,
 prompt version, tier, duration and completed provider token counts. The existing
 Worker discards installation and device dimensions for learning rows. Grafana has a
-skill/version baseline table. Explicit user retries are separate executions; durable
-logical-turn deduplication, per-model version, user corrections, confirmed logging,
-uncertain/duplicate writes, cost per success, and independent opt-out integration and
-privacy disclosure acceptance remain open. Reports are not ingested by this path.
+skill/version baseline table. Explicit user retries are tagged separately from initial sends. Known model versions,
+per-call estimated pricing, unpriced calls and separate review signals (confirm, edit,
+discard, pending sync) are included. Privacy copy is updated. Durable cross-execution
+aggregation, complete correction/duplicate-write coverage, cost per confirmed task,
+independent opt-out acceptance and live Grafana verification remain open. Reports are not ingested by this path.
 
 ## Phase 2: reflection and recovery
 

@@ -178,6 +178,15 @@ class AppTelemetry(
         }
     }
 
+    /** RSI-03: review signals are separate from execution samples, never model-error labels. */
+    internal fun recordReview(outcome: String, promptVersion: String?, model: String?, syncPending: Boolean = false) {
+        recordLearning(TelemetryEvent("learning", "proposal_review", screen = "day_chat",
+            learning = com.piyushdoorwar.ahaarly.core.telemetry.LearningSummary(
+                skill = "food_proposal", outcome = outcome, promptVersion = promptVersion.orEmpty(),
+                modelVersion = com.piyushdoorwar.ahaarly.core.telemetry.LearningSummary.model(model),
+                syncPending = syncPending)))
+    }
+
     fun recordFeature(name: String, screen: String, detail: String = "", secondary: Double = 0.0) {
         if (!enabled) return
         val event = TelemetryEvent(
