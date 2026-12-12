@@ -236,9 +236,16 @@ fun BackupScreen(
         } }, dismissButton = { TextButton(onClick = { disconnect = false }) { Text("Cancel") } },
     )
     driveFiles?.let { files ->
-        AlertDialog(onDismissRequest = vm::hideDriveBackups, title = { Text("Restore from Drive") },
+        AlertDialog(onDismissRequest = { if (!state.busy) vm.hideDriveBackups() }, title = { Text("Restore from Drive") },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    if (state.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActivityProgress()
+                        Text(state.progress ?: "Reading backup…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                    if (!state.busy && state.failed) state.message?.let {
+                        Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
                     if (files.isEmpty()) Text("No Ahaarly backups found for this Google account.")
                     for (kind in listOf(RestoreKind.LATEST, RestoreKind.SNAPSHOT, RestoreKind.LEGACY)) {
                         val points = files.filter { it.kind == kind }
@@ -256,7 +263,7 @@ fun BackupScreen(
                         }
                     }
                 }
-            }, confirmButton = { TextButton(onClick = vm::hideDriveBackups) { Text("Cancel") } })
+            }, confirmButton = { TextButton(onClick = vm::hideDriveBackups, enabled = !state.busy) { Text("Cancel") } })
     }
     if (deleteDrive) AlertDialog(
         onDismissRequest = { deleteDrive = false }, title = { Text("Delete backups from Drive?") },
