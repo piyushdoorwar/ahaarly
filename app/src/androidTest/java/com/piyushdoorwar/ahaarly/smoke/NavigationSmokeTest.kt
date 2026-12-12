@@ -40,7 +40,7 @@ class NavigationSmokeTest {
         clickText("Continue with Google")
         waitText("Message Ahaarly")
         assertNotNull(runBlocking { app.container.sessions.useSaved() })
-        compose.onNode(hasSetTextAction() and isDisplayed()).performTextInput("250 ml water")
+        compose.onNode(hasSetTextAction()).assertIsDisplayed().performTextInput("250 ml water")
         clickIcon("Send")
         clickText("Review and save")
         waitText("Review drinks")
