@@ -15,6 +15,6 @@
   <ItemGroup>
     <ProjectReference Include="../Ahaarly.Api/Ahaarly.Api.csproj" />
     <Using Include="Xunit" />
-    <None Include="../../app/src/test/resources/contracts/auth.json" Link="contracts/auth.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../app/src/test/resources/contracts/*.json" Link="contracts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -5,6 +5,9 @@ import com.piyushdoorwar.ahaarly.core.auth.AuthPolicy
 import com.piyushdoorwar.ahaarly.core.auth.UpdateProfilePayload
 import com.piyushdoorwar.ahaarly.core.auth.RemoteProfilePayload
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
+import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
+import com.piyushdoorwar.ahaarly.core.barcode.BarcodeProduct
+import kotlinx.serialization.json.int
 import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import com.piyushdoorwar.ahaarly.data.catalog.shouldRetryCatalogDraft
 import com.sun.net.httpserver.HttpServer
@@ -160,6 +163,95 @@ class BackendAuthClientHttpTest {
         val me = client.fetchMe(result.sessionToken)
         assertEquals("/api/v1/me", request().path)
         assertEquals(example("profileResponse"), Json.parseToJsonElement(responseJson.encodeToString(me)))
+    }
+
+
+    @Test fun `RL-27 shared catalog report deletion and logout contracts`() = runBlocking {
+        val contract = Json.parseToJsonElement(
+            checkNotNull(javaClass.getResourceAsStream("/contracts/operations.json")).bufferedReader().use { it.readText() }
+        ).jsonObject
+        fun example(name: String) = contract.getValue(name)
+        fun status(name: String) = example(name).jsonPrimitive.int
+        fun body(name: String) = example(name).toString()
+        fun sent(method: String, path: String, expectedBody: String? = null) {
+            val actual = request()
+            assertEquals(method, actual.method)
+            assertEquals(path, actual.path)
+            assertEquals("Bearer $session", actual.authorization)
+            if (expectedBody == null) assertEquals("", actual.body)
+            else assertEquals(Json.parseToJsonElement(expectedBody), Json.parseToJsonElement(actual.body))
+        }
+
+        val draft = CatalogDraftSubmission("01234567890128", "Invented snack", "Example", "180 g", "g",
+            mapOf("kcal" to 350.0, "protein_g" to 18.0, "carbs_g" to 56.0, "fat_g" to 6.0, "sodium" to 120.0),
+            "label_photo", "matched", "claude_image", "1.2.3", capture = "chat")
+        val draftJson = Json.encodeToString(draft)
+        replies.add(Response(202, body("draftResponse")))
+        client.submitCatalogDraft(draftJson, session)
+        sent("POST", "/api/v1/catalog/drafts", body("draftRequest"))
+
+        for ((code, name) in listOf(409 to "draftConflict", 429 to "draftQuota")) {
+            replies.add(Response(code, body(name)))
+            val error = failure { client.submitCatalogDraft(draftJson, session) }
+            assertEquals(code, error.statusCode)
+            assertEquals(example(name).jsonObject.getValue("error").jsonPrimitive.content, error.errorCode)
+            assertFalse(shouldRetryCatalogDraft(code, error.errorCode))
+            sent("POST", "/api/v1/catalog/drafts", body("draftRequest"))
+        }
+
+        val lookupPath = "/api/v1/catalog/products/${draft.barcode}"
+        replies.add(Response(200, body("lookupResponse")))
+        val lookup = client.lookupBarcode(draft.barcode, session)
+        assertEquals(BarcodeProduct(draft.barcode,
+            BarcodeProduct.Facts(draft.name, draft.brand, draft.quantity, draft.basis, draft.nutrients),
+            1, "label_photo"), lookup)
+        sent("GET", lookupPath)
+        replies.add(Response(404, body("missingProduct")))
+        assertEquals("product_not_found", failure { client.lookupBarcode(draft.barcode, session) }.errorCode)
+        sent("GET", lookupPath)
+
+        replies.add(Response(200, body("capabilitiesResponse")))
+        assertFalse(client.canSeedCatalog(session))
+        sent("GET", "/api/v1/catalog/capabilities")
+        replies.add(Response(status("localMatchStatus")))
+        client.recordLocalCatalogMatch(session)
+        sent("POST", "/api/v1/catalog/local-match")
+
+        val report = ReplyReportPayload("00000000-0000-0000-0000-000000000002", "Invented reply",
+            "other", null, null, null, "1.2.3")
+        replies.add(Response(status("reportStatus")))
+        client.submitReplyReport(session, report)
+        sent("POST", "/api/v1/reports", body("reportRequest"))
+        replies.add(Response(400, body("invalidReport")))
+        assertEquals("invalid_report", failure { client.submitReplyReport(session, report) }.errorCode)
+        sent("POST", "/api/v1/reports", body("reportRequest"))
+
+        replies.add(Response(200, body("deletionResponse")))
+        val receipt = client.requestDeletion(session)
+        assertEquals(example("deletionResponse"), Json.parseToJsonElement(Json.encodeToString(receipt)))
+        sent("POST", "/api/v1/me/deletion-request")
+
+        replies.add(Response(204))
+        client.logout(session)
+        sent("POST", "/api/v1/auth/logout")
+        assertEquals(204, status("logoutStatus"))
+        replies.add(Response(401, body("unauthorized")))
+        assertEquals("unauthorized", failure { client.fetchMe(session) }.errorCode)
+        sent("GET", "/api/v1/me")
+
+        for ((code, name) in listOf(403 to "pendingDeletion", 409 to "completedDeletion")) {
+            replies.add(Response(code, body(name)))
+            val error = failure { client.exchangeGoogleIdToken("invented-google-value") }
+            val notice = checkNotNull(error.deletion)
+            assertEquals(example(name), Json.parseToJsonElement(Json { explicitNulls = false }.encodeToString(notice)))
+            assertEquals(code, error.statusCode)
+            assertNull(request().authorization)
+        }
+        replies.add(Response(403, body("waitlisted")))
+        val wait = checkNotNull(failure { client.exchangeGoogleIdToken("invented-google-value") }.waitlist)
+        assertEquals(example("waitlisted").jsonObject.getValue("accountId").jsonPrimitive.content, wait.accountId)
+        assertEquals(example("waitlisted").jsonObject.getValue("position").jsonPrimitive.int, wait.position)
+        assertNull(request().authorization)
     }
 
     @Test fun `RL-26 GA-05 production guard refuses unapproved origins before transport`() = runBlocking {

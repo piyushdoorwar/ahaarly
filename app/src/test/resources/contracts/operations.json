@@ -1,0 +1,98 @@
+{
+  "draftRequest": {
+    "barcode": "01234567890128",
+    "name": "Invented snack",
+    "brand": "Example",
+    "quantity": "180 g",
+    "basis": "g",
+    "nutrients": {
+      "kcal": 350.0,
+      "protein_g": 18.0,
+      "carbs_g": 56.0,
+      "fat_g": 6.0,
+      "sodium": 120.0
+    },
+    "source": "label_photo",
+    "barcodeMatch": "matched",
+    "labelReader": "claude_image",
+    "appVersion": "1.2.3",
+    "capture": "chat"
+  },
+  "draftResponse": {
+    "id": "00000000-0000-0000-0000-000000000002"
+  },
+  "lookupResponse": {
+    "barcode": "01234567890128",
+    "product": {
+      "barcode": "01234567890128",
+      "name": "Invented snack",
+      "brand": "Example",
+      "quantity": "180 g",
+      "basis": "g",
+      "nutrients": {
+        "kcal": 350.0,
+        "protein_g": 18.0,
+        "carbs_g": 56.0,
+        "fat_g": 6.0,
+        "sodium": 120.0
+      },
+      "source": "label_photo",
+      "barcodeMatch": "matched",
+      "labelReader": "claude_image",
+      "appVersion": "1.2.3",
+      "capture": "chat"
+    },
+    "source": "label_photo",
+    "version": 1,
+    "updatedAt": "2026-12-12T00:00:00+00:00"
+  },
+  "capabilitiesResponse": {
+    "canSeed": false
+  },
+  "reportRequest": {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "reply": "Invented reply",
+    "reason": "other",
+    "comment": null,
+    "model": null,
+    "promptVersion": null,
+    "appVersion": "1.2.3"
+  },
+  "deletionResponse": {
+    "reference": "00000000-0000-0000-0000-000000000002",
+    "requestedAt": "2026-12-12T00:00:00+00:00"
+  },
+  "pendingDeletion": {
+    "error": "deletion_pending",
+    "reference": "00000000-0000-0000-0000-000000000002",
+    "requestedAt": "2026-12-12T00:00:00+00:00"
+  },
+  "completedDeletion": {
+    "error": "account_deleted",
+    "reference": "00000000-0000-0000-0000-000000000002",
+    "deletedAt": "2026-12-12T00:00:00+00:00"
+  },
+  "waitlisted": {
+    "error": "waitlisted",
+    "accountId": "00000000-0000-0000-0000-000000000002",
+    "position": 1
+  },
+  "unauthorized": {
+    "error": "unauthorized"
+  },
+  "missingProduct": {
+    "error": "product_not_found"
+  },
+  "draftConflict": {
+    "error": "catalog_product_exists"
+  },
+  "draftQuota": {
+    "error": "daily_draft_limit"
+  },
+  "invalidReport": {
+    "error": "invalid_report"
+  },
+  "logoutStatus": 204,
+  "reportStatus": 204,
+  "localMatchStatus": 204
+}
