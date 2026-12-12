@@ -52,6 +52,18 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
   `sync_failed`. Retry is never offered while a write is running.
 - FL-10 Progress and errors from an action show where I can see them: a status line under
   the header or a snackbar, not as the last list item below a long log.
+- FL-17 **Reliable food log removal (LK-19, HC-19).** On Remove from the Food log,
+  capture the reviewed food and linked drink together. Show immediate local removal
+  progress in the confirmation and block duplicate confirmation and dismissal. Compare
+  the reviewed snapshots in the same local transaction; changed entries require Cancel
+  and reopening, and an already absent food counts as locally removed. On a local
+  failure keep the confirmation and show an inline retryable error. Close only after
+  the local transaction commits (or the entry is already absent), then show Health
+  Connect progress outside the dialog. A subsequent sync failure leaves removal pending
+  with its existing retry action; never invite a second local removal. The confirmation
+  state survives activity recreation. Past My Foods reference values are unchanged.
+  *(tests: reviewed snapshots, duplicate confirmation, retry/stale states, local commit
+  precedes linked drink synchronization, post-commit failure)*
 
 - FL-12 The HC-20 banner keeps its app-wide count and **Retry all**. Its other affected
   days no longer switch the log's date. Each day button opens that day's default chat;
