@@ -147,3 +147,7 @@ FL-13..16 acceptance: `DayNutritionSummaryTest` covers logged totals, canonical
 meal order and chronological grouping. On device verify the single Add food
 entry point, summary card, meal-only dividers, three-line entry layout and
 large-text touch targets. These visual checks remain pending.
+
+## Interaction polish integration (planned)
+
+LK-20..25 (spec 30): maintain stable row identity, date and scroll anchor during edit, sync, retry and deletion; separate full-row detail targets from trailing actions, keep rare/destructive actions in their existing contextual menu and confirmations, and avoid false synced/saved feedback. Preview pending, partial/failed sync, retry, confirmed deletion and accessibility/focus behavior.

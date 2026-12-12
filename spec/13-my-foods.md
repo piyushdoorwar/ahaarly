@@ -218,3 +218,7 @@ as **Add food**.
 ## Learning from corrections (planned)
 
 RSI-06..08 ([spec 33](33-ai-continuous-improvement.md)): confirmed food/portion corrections stay in existing user-local My Foods review. One-time corrections are not global facts. Typed errors and synthetic fixtures improve recovery; preserve known fields, ask only for gaps. No bypass of review, inferred overwrite, personal food upload or reviewed catalog mutation.
+
+## Interaction polish integration (planned)
+
+LK-20..25 (spec 30): preserve list identity/scroll and selection during search, recheck, edit and save; give scan/add/search reachable, labelled targets; expose contextual secondary actions without concealing manual entry. Keep unknown nutrition and provenance visible. Confirm only successful persistence, distinguish shared/catalog review from local save, preserve draft values and support retry. Preview scan, lookup/no match, edit, confirmed save and failure.

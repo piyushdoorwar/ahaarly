@@ -260,3 +260,7 @@ official release pages for the current stable version and pin it in
   links to it); enable secret scanning and push protection; add a branch rule on `main`
   blocking force pushes and deletion; enable Pages (GitHub Actions source) with the custom
   domain and HTTPS; set the repo homepage to the site.
+
+## UI polish acceptance (planned)
+
+For LK-20..25 and WS-08/09, require a preview-first interaction review and real device/browser acceptance evidence before marking implementation Built: light/dark where supported, narrow/wide, large text, keyboard/TalkBack, reduced motion, delayed/offline/failed requests, duplicate activation and input-to-visible-feedback measurements. Do not expand the existing public release approval or require a framework migration. CI tests should cover state/semantics and regression contracts; visual and measured acceptance may require manual checks.

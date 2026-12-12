@@ -200,3 +200,7 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   "Access was removed; connect again".
 
 - BK-24a **Backup progress in place.** In the Google Drive section, replace Back up now with a non-interactive progress control of the same minimum 48dp height: dark green track, primary green fill, loading glyph and percentage when known. Preparation and maintenance are indeterminate. Use the actual acknowledged staged bytes (DS-25), not a time estimate. Keep the control until the backup attempt finishes; reserve 100% for committed success. Restore the normal action and show success, pending changes or error next to the Drive account, never duplicate Drive backup progress or results below Backup file. Disable competing Drive actions during transfer. Keep file operations distinct and retain their existing feedback. Respect reduced motion and accessibility progress semantics (LK-19a).
+
+## Interaction polish integration (planned)
+
+LK-20..25 (spec 30) extends BK-24a without replacing it: retain in-place progress, phase/percentage semantics, stable target and owning-section retry/terminal status. Acknowledge immediately; never fake progress or success before Drive commit and verification per spec 32. Retain prior backup metadata and usable local data on error. Review/restore remains a staged, accessible confirmation. Preview first backup, subsequent backup, unchanged, unknown denominator, offline, failure/retry and reduced motion.

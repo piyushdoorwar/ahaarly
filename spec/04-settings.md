@@ -158,3 +158,7 @@ Policy, and Terms of Service (PL-Q5). About shows the version and links to the s
 ## Account management
 
 - GA-L1: keep Request account deletion at the bottom, after About, in a separate Account management card with a short explanation and danger-coloured action. Keep confirmation and backend behavior unchanged.
+
+## Interaction polish integration (planned)
+
+LK-20..25 (spec 30): immediate truthful preference feedback, stable controls and preserved input on error, reachable labelled rows, progressive disclosure of advanced settings, and staged confirmations for account deletion and other destructive operations. Keep safety/privacy/help choices discoverable, preserve existing ST-21 and GA-L1 rules, and respect reduced motion.

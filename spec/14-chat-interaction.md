@@ -513,3 +513,7 @@ TS-01/02 acceptance: `DayNutritionSummaryTest` covers the shared totals, 4/4/9
 macro-energy split and empty track. DayScreen gates the strip to daily chats.
 Verify strip height, label wrapping and alignment on narrow screens and at enlarged
 font sizes before marking visual acceptance complete.
+
+## Interaction polish integration (planned)
+
+Apply LK-20..25 (spec 30) to composer Send/Stop/mic, chat menu/search, streaming/step disclosures, outcome cards and retry. Keep the composer, controls and list anchors stable; acknowledge Send/Stop within 400 ms; preserve drafts on errors, keep the drawer search opt-in (MN-03), suppress background animation when the menu/sheet opens, and return focus logically without reopening the keyboard. Keep primary actions distinct from rare actions. Distinguish saved locally, syncing, failed and synced. Preview rapid taps, streaming, cancellation, failure/retry and reduced motion. Existing chat and confirmation contracts remain authoritative.

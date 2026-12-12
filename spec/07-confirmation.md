@@ -1,6 +1,6 @@
 # 07 Confirmation card
 
-Status: Built; CF-04a proposal editor persistence feedback implemented 2026-12-12 (regression CI and device acceptance pending)
+Status: Approved (existing behavior built; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (regression CI and device acceptance pending)
 
 - CF-01 A proposal renders as a table card in the thread, one row per item. Columns: item
   (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small
@@ -48,3 +48,7 @@ Status: Built; CF-04a proposal editor persistence feedback implemented 2026-12-1
   nutrients stay blank. **Review and save** opens CF-11. Cancel or dismiss before approving
   the review to leave the log and Health Connect untouched. Use `source = manual` for a
   from-scratch entry and `my_food` for a saved food.
+
+## Interaction polish integration (planned)
+
+LK-20..25 (spec 30): the reviewed proposal stays the same identifiable element through edit, pending, local save and sync; use stable geometry, a single meaningful confirmed-save pulse, honest sync status, and focused review/return focus. Do not pulse for an estimate or pending remote write. Preserve draft on failure, prevent duplicate commits, retain explicit review and cancellation. Preview save, failure, uncertain remote state and retry at large text/reduced motion.

@@ -1513,3 +1513,7 @@ app remains the place to verify Android permissions, components, and service int
   the user to convert the eaten tablespoon into grams merely to save nutrition per
   100 g from its label. Preserve the original entry; do not manufacture comparison
   values or carry unknown optional nutrients across an unconvertible portion.
+
+## 2026-12-12 Cross-surface UX interaction polish (LK-20..25, WS-08/09)
+
+- Extend the existing motion/accessibility/response rules from Spec 30 and Spec 29 instead of duplicating them or introducing a new design system. The uploaded video largely validates the current direction. Prioritize meaningful feedback, continuity, reachability, progressive disclosure, and measurable responsiveness over decorative animation. Keep Android masked reveals excluded; public-site illustration reveals optional and gated. Preserve public-site Draft scope, existing admin server rendering, domain confirmation/sync/provenance rules and reduced-motion accessibility. Preview first; spec-only approval does not mark features built.

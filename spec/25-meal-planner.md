@@ -276,3 +276,7 @@ RSI-17..20 ([spec 33](33-ai-continuous-improvement.md)): evaluate reuse of uncha
 - Open today with no logs: the chip reads **Plan today's meals**; close it and check it
   stays hidden until tomorrow; turn the Settings switch off and check it never appears.
 - Send a plain logging message and check no digest lookup happens.
+
+## Interaction polish integration (planned)
+
+LK-20..25 (spec 30): Today's plan and plan cards retain stable identity while generating/editing, show timely pending/terminal state, expose the next meaningful action and progressively disclose swaps/advanced choices. Keep allergies, diet, provenance, explicit review and discard accessible. No saved/logged pulse until the corresponding commit, no duplicate log on retry. Preview generation, edits, discard, failure and retry.

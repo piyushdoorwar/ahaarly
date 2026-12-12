@@ -269,3 +269,7 @@ plain-water subtotal stays on View drinks.
 ## Today's plan (MP-38)
 
 On Today only, show a read-only panel for the active meal plan, its meal titles, planned calories and derived Logged marks. Display planned day total against the current calorie target, with logged-at-planning plus planned total labelled for rest-of-day plans. Open in chat navigates to the stored plan message. Hide the panel when no active plan exists.
+
+## Interaction polish integration (planned)
+
+LK-20..25 (spec 30): keep Activity refresh and drinks controls in stable, labelled 48dp slots, retain existing LK-19a and DH-20 behavior, keep existing values while checking, and disclose details in place where helpful. Distinguish drink saved locally from Health Connect sync. Keep frequent logging and date navigation quiet; one primary next action per section. Preview no-data, unchanged, failure/retry, fast refresh and large text/reduced motion.

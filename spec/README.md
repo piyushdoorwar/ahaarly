@@ -35,7 +35,7 @@ its row in the index below; a release review checks that every status matches th
 | 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Approved (ST-21 preference feedback and ST-05b implemented; CI/device acceptance pending; Terms link not built, PL-28) |
 | 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Approved (Built except the DC-04 look, TS-01) |
 | 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (Built except MR-03 label routing and spec 28); spec 33 integration planned |
-| 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync, edit mode | Built; CF-04a implemented (CI passed; device acceptance pending) |
+| 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync, edit mode | Approved (existing behavior built; UX integration planned); CF-04a implemented (CI passed; device acceptance pending) |
 | 08 | [08-memory.md](08-memory.md) | Folded into 13, 14 and 15 | Superseded |
 | 09 | [09-backup.md](09-backup.md) | Export and import | Approved (BK-16a and BK-05a implemented; spec 32 replaces BK-11..BK-13; CI/device acceptance pending) |
 | 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log, estimated cost | Approved (Built except UL-07, which waits for spec 24; UL-05a implemented, CI/device acceptance pending); spec 33 integration planned |
@@ -57,8 +57,8 @@ its row in the index below; a release review checks that every status matches th
 | 26 | [26-food-log.md](26-food-log.md) | Food log from the chat header, layout fixes, row actions | Approved (FL-13..18 implemented; acceptance pending); spec 33 integration planned |
 | 27 | [27-shared-food-catalog.md](27-shared-food-catalog.md) | Own barcode catalog from label photos, operator seeding, admin review | Approved (Built except spec 28 OCR sharing, which waits for LR-10); spec 33 integration planned |
 | 28 | [28-label-reading.md](28-label-reading.md) | Label photos read by on-device OCR and rules, Claude on OCR text, photo as last fallback | Approved (Built in My Foods except LR-10 calibration; not in the food chat); spec 33 integration planned |
-| 29 | [29-site-refresh.md](29-site-refresh.md) | Site content refresh, one release on the home page, seamless navigation, one look with `/admin` | Approved admin slice implemented (WS-03, WS-07, admin WS-02; WS-07a operator feedback polish implemented; CI passed; production/visual acceptance pending); remaining public-site refresh Draft; spec 33 integration planned |
-| 30 | [30-app-look.md](30-app-look.md) | App look: page band, chat menu, tile cards, table cards, step summary, badges and meters | Approved (Built except LK-19, partly built) |
+| 29 | [29-site-refresh.md](29-site-refresh.md) | Site content refresh, one release on the home page, seamless navigation, one look with `/admin` | Approved admin slice implemented (WS-03, WS-07, admin WS-02; WS-07a operator feedback polish implemented; CI passed; production/visual acceptance pending); remaining public-site refresh Draft; WS-08/09 UX guardrails planned; spec 33 integration planned |
+| 30 | [30-app-look.md](30-app-look.md) | App look: page band, chat menu, tile cards, table cards, step summary, badges and meters | Approved (existing look built except LK-19 partly built; LK-20..25 planned) |
 | 31 | [31-packaged-food-capture.md](31-packaged-food-capture.md) | One-pass pack capture from photos or a scan, save to My Foods on confirm, ask only for gaps, automatic catalog sharing | Approved (existing requirements built; spec 33 planned); previously Built |
 | 32 | [32-drive-sync.md](32-drive-sync.md) | Incremental, continuous Drive backup; later sync with a second device and `/app` | Phase 1 implemented and enabled on main (DS-01..DS-23; DS-24 device acceptance pending; guard warns until the first Play upload, DS-24a), Draft phase 2 |
 | 33 | [33-ai-continuous-improvement.md](33-ai-continuous-improvement.md) | Controlled RSI: telemetry, recovery, learning service, governance, guarded execution and optional memory PoC | Approved (RSI-01..26 planned; RSI-22..26 PoC only; RSI-L1..L2 deferred) |
@@ -71,3 +71,5 @@ Design tokens and components live in [../DESIGN.md](../DESIGN.md).
 govern overlapping older requirements. [22 Assistant skills](22-assistant-skills.md)
 governs tool contracts and validation where it overlaps 06, 13, 14, 15 and 17.
 [33 AI continuous improvement](33-ai-continuous-improvement.md) governs the shared learning lifecycle; domain contracts, consent and nutrition provenance remain authoritative.
+
+Cross-surface interaction polish: [Spec 30 LK-20..25](30-app-look.md#cross-surface-interaction-polish-lk-2025-approved-2026-12-12-planned) and [Spec 29 WS-08/09](29-site-refresh.md) govern planned UI improvements across Android, public site, operator console and preview. Domain integrations in 04, 07, 09, 13, 14, 17, 25, 26, 31 and release acceptance in 11 remain planned; current implementation statuses and public-site Draft scope are unchanged except as explicitly noted.

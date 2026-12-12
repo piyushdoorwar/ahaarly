@@ -179,3 +179,7 @@ RSI-17..20 ([spec 33](33-ai-continuous-improvement.md)): evaluate guarded reuse 
 - In My Foods, scan an unknown barcode and photograph only the back: the session asks for
   the name and nothing else, and never asks for the barcode.
 - Edit a nutrient in the review: the food is saved as `manual` and is not shared.
+
+## Interaction polish integration (planned)
+
+LK-20..25 (spec 30): show capture/session progress in the existing element, ask only for missing facts and preserve typed/verified values through retry, use reachable scan/photo/manual controls and a single next step, keep nutrition uncertainty and source visible, stage review focus and confirm only successful persistence. Do not treat OCR/catalog match as saved or shared. Preview cancellation, no match, incomplete label, error, retry and confirmed save.

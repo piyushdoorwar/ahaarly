@@ -272,3 +272,9 @@ Use a 48dp trailing icon target with an accessible name/tooltip, stable progress
 ### Long-running primary actions (BK-24a)
 
 For a measurable foreground/background transfer, replace the triggering primary button in place with a stable-height, non-interactive progress control. Use a dark primary track, primary fill and on-primary text with a motion-aware loading glyph. Show an honest percentage only when work has a known denominator; otherwise use a named indeterminate phase. Reserve completion for the actual commit. Keep outcome and retry in the owning section rather than duplicating progress at page bottom.
+
+## Cross-surface interaction standard (LK-20..25, WS-08/09)
+
+Keep Ahaarly calm and quick. Prefer native behavior and stable element identity; use existing 120/150/200 ms transitions only when they explain a state change. Rare confirmed saves can pulse once; pending or remote sync is not success. No decoration on repeated actions; respect reduced motion, keep accessible status even without animation. No custom bounce. Optional masked reveal only for a validated nonessential public-site illustration (not app/admin).
+
+Use one dominant action per section, progressive disclosure and context-specific menus (app max five item actions; admin max three direct row actions). Keep critical confirmations and provenance visible. Android targets at least 48dp; important touch web/admin actions at least 44 CSS px on coarse-pointer layouts; separate adjacent hit areas and label icons. Stage focus in modals, block the background and restore focus to the appropriate control. Acknowledge actions visibly within 400 ms; show truthful pending, error, retry and completion in place. Do not confuse local save, remote sync, unchanged data or review-ready. Keep scroll, inputs and previous usable values stable and guard repeat submissions. Follow LK-25 preview and device/browser acceptance; implementation remains planned.
