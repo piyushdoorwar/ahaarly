@@ -1,6 +1,6 @@
 # 09 Backup
 
-Status: Built
+Status: Built; BK-05a restore failure recovery approved 2026-12-12
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
   permission). Default name `ahaarly-backup-2026-12-06.json`.
@@ -45,6 +45,24 @@ Status: Built
   transaction. Keep the profile and settings restore in that same transaction as a
   pending update, and finish applying it before opening the restored data. If the app
   stops after the transaction, finish applying the update at next startup.
+- BK-05a **Restore failure recovery** (approved 2026-12-12; BK-15, DS-17, LK-19).
+  Show operation-specific progress immediately for manual export/import and Drive actions.
+  Keep the inspected counts, older-point warning and staged attachments during replacement;
+  block dismissal, duplicate restores and other backup actions until it finishes. On a
+  definitely rolled-back pre-commit failure, remove only newly installed files, keep the
+  inspected preview and allow retry or cancel. Recheck the missing logged-entry count in
+  the replacement transaction; if it changes, show the revised count and require a new
+  confirmation. If staging is lost or the Drive owner changes, invalidate the preview and
+  require a new inspection. Once rows have committed (or commit status cannot be established),
+  never offer a second destructive restore: finish the durable pending update via startup
+  recovery; do not claim success until recovery finishes. Cleanup and optional telemetry /
+  Drive scheduling failures cannot misreport a completed restore as failed. Preserve the
+  existing Drive history rotation before replacement (a failed pre-commit restore may start
+  a fresh backup history; it must not append to the old head after replacement). Device
+  acceptance remains required; no change to the DS-24 release guard. *(tests: pre/post-commit
+  failures, staging lifetime, retry/reconfirmation, progress, meal-plan actions and settings
+  in manual and incremental restore)*
+
 - BK-06 Import does not write to Health Connect. Entries keep their status; because client
   record ids are the entry ids, a later Retry sync cannot duplicate records.
 - BK-07 Older backup versions are migrated forward by `BackupMigrations`; a newer version

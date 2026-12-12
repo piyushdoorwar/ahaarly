@@ -120,6 +120,7 @@ local storage, offline included. Drive holds the user's data; PostgreSQL never d
 - DS-17 Old `ahaarly-backup-*.json` files in `appDataFolder` stay listed under **Restore
   from Drive** as "Older full backups". Restoring one works as before. They are deleted
   when a snapshot is 30 days old, or by **Delete backups from Drive** (BK-16).
+- DS-17a Manual/legacy and incremental restore use the same BK-05a commit-boundary recovery and preview rules. Never retry replacement after a possible commit. DS-24 physical-device acceptance is unchanged.
 - DS-18 **Delete backups from Drive** deletes every file this app keeps in
   `appDataFolder`: heads, segments, snapshots, photos and old full backups. Local data
   and the change log are untouched; the next upload starts again with DS-16.

@@ -35,9 +35,9 @@ its row in the index below; a release review checks that every status matches th
 | 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Built |
 | 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Approved (Built except the DC-04 look, TS-01) |
 | 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (Built except MR-03 label routing and spec 28) |
-| 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync, edit mode | Built; CF-04a implemented (CI/device acceptance pending) |
+| 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync, edit mode | Built; CF-04a implemented (CI passed; device acceptance pending) |
 | 08 | [08-memory.md](08-memory.md) | Folded into 13, 14 and 15 | Superseded |
-| 09 | [09-backup.md](09-backup.md) | Export and import | Built (spec 32 replaces BK-11..BK-13) |
+| 09 | [09-backup.md](09-backup.md) | Export and import | Built (spec 32 replaces BK-11..BK-13); BK-05a approved |
 | 10 | [10-usage-log.md](10-usage-log.md) | Per-call token log, estimated cost | Approved (Built except UL-07, which waits for spec 24) |
 | 11 | [11-release-and-repo.md](11-release-and-repo.md) | CI, signing, public-repo hygiene | Approved (Built except RL-14 Play app signing, PL-Q9) |
 | 12 | [12-site-and-updates.md](12-site-and-updates.md) | Download site, release manifest, in-app updates | Built |
