@@ -3,7 +3,9 @@ package com.piyushdoorwar.ahaarly.data.db
 import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
-import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import com.piyushdoorwar.ahaarly.health.HealthSyncGateway
+import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -24,17 +26,20 @@ internal suspend fun afterDrinkLocalCommit(onCommitted: () -> Unit, sync: suspen
     sync()
 }
 
-class DrinkRepository(
+class DrinkRepository internal constructor(
     private val database: AhaarlyDatabase,
-    private val health: HealthConnectGateway,
-    private val settings: SettingsStore,
+    private val health: HealthSyncGateway,
+    private val preferences: Flow<Settings>,
 ) {
+    constructor(database: AhaarlyDatabase, health: HealthSyncGateway, settings: SettingsStore) :
+        this(database, health, settings.values)
+
     private val dao = database.drinkDao()
     private val mutex = Mutex()
 
     suspend fun save(entry: DrinkEntry, onLocalSaved: () -> Unit = {}): FoodEntry? = mutex.withLock {
         require(validDrinkMl(entry.volumeMl) && entry.label.isNotBlank() && entry.consumedAt <= Instant.now().toEpochMilli())
-        val syncEnabled = settings.values.first().hydrationSync
+        val syncEnabled = preferences.first().hydrationSync
         val (saved, changedFood) = database.withTransaction {
             val current = dao.entry(entry.id)
             check(current == null || (current.isLoggedDrink() && current.syncVersion == entry.syncVersion))
@@ -74,7 +79,7 @@ class DrinkRepository(
     suspend fun editWithFood(original: FoodEntry, edited: FoodEntry, reviewed: DrinkEntry?,
         onCommitted: () -> Unit = {}, commitFood: suspend () -> Unit) =
         mutex.withLock {
-            val enabled = settings.values.first().hydrationSync
+            val enabled = preferences.first().hydrationSync
             val changed = database.withTransaction {
                 val current = dao.linked(original.id)?.takeUnless { it.status == DRINK_DELETING }
                 check(current == reviewed)
@@ -90,7 +95,7 @@ class DrinkRepository(
     suspend fun removeFood(original: FoodEntry, reviewed: DrinkEntry?,
         onCommitted: () -> Unit = {}, commitFood: suspend () -> Unit) =
         mutex.withLock {
-            val enabled = settings.values.first().hydrationSync
+            val enabled = preferences.first().hydrationSync
             val pending = database.withTransaction {
                 val linked = dao.linked(original.id)?.takeUnless { it.status == DRINK_DELETING }
                 if (linked != reviewed) throw StaleLogRemoval()
@@ -113,7 +118,7 @@ class DrinkRepository(
     internal suspend fun <T> approveWithFood(
         entries: List<DrinkEntry>, edits: List<ReviewedFoodEdit>, onCommitted: () -> Unit = {}, commitFood: suspend () -> T,
     ): T = mutex.withLock {
-        val enabled = settings.values.first().hydrationSync
+        val enabled = preferences.first().hydrationSync
         val (result, approved) = database.withTransaction {
             val foodResult = commitFood()
             val drinks = entries.map { row ->
@@ -183,14 +188,14 @@ class DrinkRepository(
 
     suspend fun retry(id: String): Unit = mutex.withLock {
         val row = dao.entry(id) ?: return@withLock
-        if (row.status in setOf(DRINK_PENDING, DRINK_DELETING) && settings.values.first().hydrationSync) sync(row)
+        if (row.status in setOf(DRINK_PENDING, DRINK_DELETING) && preferences.first().hydrationSync) sync(row)
     }
 
     suspend fun delete(entry: DrinkEntry) = mutex.withLock {
         val current = dao.entry(entry.id) ?: return@withLock
         if (current.syncVersion != entry.syncVersion || current.status == DRINK_PROPOSED) return@withLock
         val pending = removeLocal(current)
-        if (pending != null && settings.values.first().hydrationSync) sync(pending)
+        if (pending != null && preferences.first().hydrationSync) sync(pending)
     }
 
     private suspend fun removeLocal(current: DrinkEntry): DrinkEntry? {
@@ -203,7 +208,7 @@ class DrinkRepository(
 
     suspend fun reviewedExisting(entries: List<DrinkEntry>) = mutex.withLock {
         for (reviewed in entries) {
-            if (!settings.values.first().hydrationSync) break
+            if (!preferences.first().hydrationSync) break
             val current = dao.entry(reviewed.id) ?: continue
             if (current.syncVersion != reviewed.syncVersion || current.status != reviewed.status ||
                 current.status !in setOf(DRINK_LOCAL, DRINK_PENDING, DRINK_DELETING)

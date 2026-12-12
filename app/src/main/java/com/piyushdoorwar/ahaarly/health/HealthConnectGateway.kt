@@ -29,17 +29,33 @@ import com.piyushdoorwar.ahaarly.data.telemetry.AppTelemetry
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 
+/** RL-28: write-side boundary, including optional nutrition read-back verification. */
+interface HealthSyncGateway {
+    val writePermission: String
+    val readPermission: String
+    val hydrationWritePermission: String
+    val ownPackageName: String
+    fun availability(): HealthConnectGateway.Availability
+    suspend fun grantedPermissions(): Set<String>
+    suspend fun hasWritePermission(): Boolean
+    suspend fun write(items: List<FoodItem>): List<String>
+    suspend fun delete(clientId: String)
+    suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord>
+    suspend fun writeDrink(drink: DrinkEntry)
+    suspend fun deleteDrink(id: String)
+}
+
 /** HC-01..HC-17 and HX-01..HX-02: the only place that talks to Health Connect. */
 class HealthConnectGateway(
     private val context: Context,
     private val telemetry: AppTelemetry? = null,
-) {
+) : HealthSyncGateway {
 
     enum class Availability { AVAILABLE, NEEDS_UPDATE, UNAVAILABLE }
 
     /** HC-01: write and read nutrition, nothing else. */
-    val writePermission = HealthPermission.getWritePermission(NutritionRecord::class)
-    val readPermission = HealthPermission.getReadPermission(NutritionRecord::class)
+    override val writePermission = HealthPermission.getWritePermission(NutritionRecord::class)
+    override val readPermission = HealthPermission.getReadPermission(NutritionRecord::class)
     val permissions = setOf(writePermission, readPermission)
 
     /** HX-01: one read permission per body and activity kind, requested only when I turn it on. */
@@ -51,7 +67,7 @@ class HealthConnectGateway(
     })
 
     val hydrationReadPermission = HealthPermission.getReadPermission(HydrationRecord::class)
-    val hydrationWritePermission = HealthPermission.getWritePermission(HydrationRecord::class)
+    override val hydrationWritePermission = HealthPermission.getWritePermission(HydrationRecord::class)
 
     fun dashboardPermission(source: DashboardSource): String = when (source) {
         DashboardSource.NUTRITION -> readPermission
@@ -70,7 +86,7 @@ class HealthConnectGateway(
             )[StepsRecord.COUNT_TOTAL]
         } else null
 
-    suspend fun writeDrink(drink: DrinkEntry) = observeHc(write = true, kind = "hydration") {
+    override suspend fun writeDrink(drink: DrinkEntry) = observeHc(write = true, kind = "hydration") {
         val time = Instant.ofEpochMilli(drink.consumedAt)
         val offset = ZoneOffset.ofTotalSeconds(drink.offsetSeconds)
         client.insertRecords(listOf(HydrationRecord(
@@ -82,11 +98,11 @@ class HealthConnectGateway(
         Unit
     }
 
-    suspend fun deleteDrink(id: String) = observeHc(write = true, kind = "hydration") {
+    override suspend fun deleteDrink(id: String) = observeHc(write = true, kind = "hydration") {
         client.deleteRecords(HydrationRecord::class, emptyList(), listOf(id))
     }
 
-    val ownPackageName: String get() = context.packageName
+    override val ownPackageName: String get() = context.packageName
 
     fun sourceLabel(packageName: String): String = try {
         val manager = context.packageManager
@@ -98,7 +114,7 @@ class HealthConnectGateway(
     private val client by lazy { HealthConnectClient.getOrCreate(context) }
 
     /** HC-04 */
-    fun availability(): Availability = when (HealthConnectClient.getSdkStatus(context)) {
+    override fun availability(): Availability = when (HealthConnectClient.getSdkStatus(context)) {
         HealthConnectClient.SDK_AVAILABLE -> Availability.AVAILABLE
         HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> Availability.NEEDS_UPDATE
         else -> Availability.UNAVAILABLE
@@ -106,11 +122,11 @@ class HealthConnectGateway(
 
     fun manageDataIntent() = HealthConnectClient.getHealthConnectManageDataIntent(context)
 
-    suspend fun grantedPermissions(): Set<String> =
+    override suspend fun grantedPermissions(): Set<String> =
         if (availability() == Availability.AVAILABLE) client.permissionController.getGrantedPermissions()
         else emptySet()
 
-    suspend fun hasWritePermission(): Boolean = writePermission in grantedPermissions()
+    override suspend fun hasWritePermission(): Boolean = writePermission in grantedPermissions()
 
     /** HC-03: hand this to `rememberLauncherForActivityResult`. */
     fun permissionContract() = PermissionController.createRequestPermissionResultContract()
@@ -119,11 +135,11 @@ class HealthConnectGateway(
      * HC-06, HC-07: one insert for all items. Client record ids make it an upsert, so
      * writing the same item twice leaves one record. Returns the Health Connect record ids.
      */
-    suspend fun write(items: List<FoodItem>): List<String> = observeHc(write = true, kind = "nutrition") {
+    override suspend fun write(items: List<FoodItem>): List<String> = observeHc(write = true, kind = "nutrition") {
         client.insertRecords(items.map(NutritionRecordMapper::toRecord)).recordIdsList
     }
 
-    suspend fun delete(clientId: String) = observeHc(write = true, kind = "nutrition") {
+    override suspend fun delete(clientId: String) = observeHc(write = true, kind = "nutrition") {
         client.deleteRecords(NutritionRecord::class, emptyList(), listOf(clientId))
     }
 
@@ -178,7 +194,7 @@ class HealthConnectGateway(
     private fun round(value: Double): String = "%.1f".format(java.util.Locale.ROOT, value).removeSuffix(".0")
 
     /** HC-13: every nutrition record in [start, end), from any app. Foreground only (HC-17). */
-    suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> =
+    override suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> =
         observeHc(write = false, kind = "nutrition") { records(NutritionRecord::class, start, end) }
 
     private suspend fun <T> observeHc(write: Boolean, kind: String, block: suspend () -> T): T = try {

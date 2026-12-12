@@ -6,6 +6,9 @@ import com.piyushdoorwar.ahaarly.core.model.NutritionRules
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import com.piyushdoorwar.ahaarly.health.HealthSyncGateway
+import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import kotlinx.coroutines.flow.Flow
 import com.piyushdoorwar.ahaarly.health.NutritionRecordMapper
 import java.time.LocalDate
 import java.time.Instant
@@ -15,11 +18,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-class EntrySyncRepository(
-    private val dao: DayDao, private val gateway: HealthConnectGateway, private val settings: SettingsStore,
+class EntrySyncRepository internal constructor(
+    private val dao: DayDao, private val gateway: HealthSyncGateway, private val preferences: Flow<Settings>,
     private val drinks: DrinkRepository,
     private val packagedApproval: suspend (FoodEntry) -> FoodEntry = { it },
 ) {
+    constructor(dao: DayDao, gateway: HealthSyncGateway, settings: SettingsStore, drinks: DrinkRepository,
+        packagedApproval: suspend (FoodEntry) -> FoodEntry = { it }) :
+        this(dao, gateway, settings.values, drinks, packagedApproval)
+
     private val mutex = Mutex()
 
     suspend fun approve(
@@ -32,11 +39,16 @@ class EntrySyncRepository(
     ): Boolean = mutex.withLock {
         val messageId = (reviewed.firstOrNull()?.proposal_message_id ?: drinkRows.firstOrNull()?.proposalMessageId)
             ?: return@withLock false
-        if (dao.message(messageId)?.proposal_resolution != null) return@withLock false
+        val message = dao.message(messageId) ?: return@withLock false
+        if (message.proposal_resolution != null) return@withLock false
+        // HC-07: a repeated or stale confirmation cannot write any part of the old review again.
+        if (reviewed.any { it.status != "proposed" || dao.entry(it.id) != it } ||
+            drinkRows.any { it.status != DRINK_PROPOSED || it.proposalMessageId != messageId } ||
+            reviewed.any { it.proposal_message_id != messageId }) return@withLock false
         val edits = reviewed.mapNotNull { row -> row.editOriginal()?.let { original ->
             ReviewedFoodEdit(original, row, linkedDrinks.firstOrNull { it.foodEntryId == original.id })
         } }.associateBy { it.proposed.id }
-        val autoSave = settings.values.first().savePackagedFoods
+        val autoSave = preferences.first().savePackagedFoods
         val approved = try {
             drinks.approveWithFood(drinkRows, edits.values.toList(), onCommitted = onLocalSaved) {
                 if (dao.message(messageId)?.proposal_resolution != null) throw StaleFoodEdit()

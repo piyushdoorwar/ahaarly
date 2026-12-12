@@ -1,0 +1,247 @@
+package com.piyushdoorwar.ahaarly.data.db
+
+import android.app.Application
+import androidx.health.connect.client.records.NutritionRecord
+import androidx.room.Room
+import com.piyushdoorwar.ahaarly.claude.ClaudeService
+import com.piyushdoorwar.ahaarly.core.barcode.PackagedSave
+import com.piyushdoorwar.ahaarly.core.chat.QuickItem
+import com.piyushdoorwar.ahaarly.core.chat.QuickRead
+import com.piyushdoorwar.ahaarly.core.model.FoodItem
+import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
+import com.piyushdoorwar.ahaarly.data.images.PhotoStore
+import com.piyushdoorwar.ahaarly.data.prefs.Settings
+import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
+import com.piyushdoorwar.ahaarly.health.HealthSyncGateway
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** RL-28: real generated Room DAOs/transactions, with no device or network Health Connect. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class, manifest = Config.NONE)
+class RepositoryReliabilityTest {
+    private lateinit var db: AhaarlyDatabase
+    private lateinit var dao: DayDao
+    private lateinit var health: FakeHealth
+    private lateinit var drinks: DrinkRepository
+    private lateinit var sync: EntrySyncRepository
+    private val settings = MutableStateFlow(Settings(emptyList(), null, 7, hydrationSync = true))
+    private val date = LocalDate.parse("2026-12-10")
+    private val zone = ZoneOffset.UTC
+    private val time = date.atTime(12, 0).toInstant(zone).toEpochMilli()
+
+    @Before fun open() {
+        db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AhaarlyDatabase::class.java).build()
+        dao = db.dayDao()
+        health = FakeHealth()
+        drinks = DrinkRepository(db, health, settings)
+        sync = EntrySyncRepository(dao, health, settings, drinks)
+    }
+
+    @After fun close() { db.close() }
+
+    private fun row(id: String = "00000000-0000-4000-8000-000000000001", message: String = "message") = FoodEntry(
+        id = id, date = date.toString(), eaten_at = time, eaten_at_offset = 0, meal_type = "lunch",
+        name = "Invented snack", brand = null, quantity = 100.0, unit = "g", kcal = 100.0,
+        protein_g = 5.0, carbs_g = 11.0, fat_g = 4.0, fiber_g = null, nutrients = "{}",
+        confidence = "high", note = null, proposal_message_id = message, created_at = time, updated_at = time,
+    )
+
+    private suspend fun proposal(food: FoodEntry = row()): FoodEntry {
+        dao.insert(ChatMessage(requireNotNull(food.proposal_message_id), food.date, "assistant", "Review",
+            api_content = "[]", created_at = time, chat_id = "chat"))
+        dao.insertEntries(listOf(food))
+        return food
+    }
+
+    @Test fun `RL-28 HC-06 HC-07 CF-11 proposal never writes before review and repeated confirmation is a no-op`() = runBlocking {
+        val food = proposal()
+        sync.retry(date, zone) { false }
+        assertEquals("proposed", dao.entry(food.id)?.status)
+        assertTrue(health.food.isEmpty())
+        assertTrue(sync.approve(listOf(food), emptyList(), zone, { false }))
+        assertFalse(sync.approve(listOf(food), emptyList(), zone, { false }))
+        assertEquals(1, health.food.size)
+        assertEquals(1, health.writes)
+        assertEquals("synced", dao.entry(food.id)?.status)
+        assertEquals(food.id, health.food.values.single().id)
+    }
+
+    @Test fun `RL-28 HC-08 failed write keeps the local row and retry upserts the same client id`() = runBlocking {
+        val food = proposal()
+        health.failWrite = true
+        assertTrue(sync.approve(listOf(food), emptyList(), zone, { false }))
+        assertEquals("sync_failed", dao.entry(food.id)?.status)
+        assertNotNull(dao.entry(food.id)?.sync_error)
+        health.failWrite = false
+        sync.retryEntry(food.id, zone) { false }
+        assertEquals("synced", dao.entry(food.id)?.status)
+        assertNull(dao.entry(food.id)?.sync_error)
+        assertEquals(setOf(food.id), health.food.keys)
+        assertEquals(1L, health.food.getValue(food.id).hcVersion)
+    }
+
+    @Test fun `RL-28 HC-09 HC-10 edit increments version and failed deletion retries before removing Room row`() = runBlocking {
+        val food = proposal()
+        sync.approve(listOf(food), emptyList(), zone, { false })
+        val original = requireNotNull(dao.entry(food.id))
+        sync.approveEdit(original, original.copy(name = "Edited snack"), null, zone, { false })
+        val edited = requireNotNull(dao.entry(food.id))
+        assertEquals(2L, edited.hc_version)
+        assertEquals(2L, health.food.getValue(food.id).hcVersion)
+        assertEquals("Edited snack", health.food.getValue(food.id).name)
+        assertEquals(1, health.food.size)
+        health.beforeDelete = { id -> assertEquals("pending_delete", dao.entry(id)?.status) }
+        health.failDelete = true
+        assertNotNull(sync.delete(edited, null))
+        assertEquals("pending_delete", dao.entry(food.id)?.status)
+        assertNotNull(dao.entry(food.id)?.sync_error)
+        assertTrue(food.id in health.food)
+        health.failDelete = false
+        sync.retry(date, zone) { false }
+        assertNull(dao.entry(food.id))
+        assertTrue(health.food.isEmpty())
+        assertEquals(listOf(food.id, food.id), health.deletes)
+    }
+
+    @Test fun `RL-28 DH-13 proposed drink waits for review and retry preserves hydration identity`() = runBlocking {
+        val food = proposal()
+        val drink = DrinkEntry("00000000-0000-4000-8000-000000000002", food.date, time, 0, "Water",
+            true, 250.0, proposalMessageId = food.proposal_message_id, status = DRINK_PROPOSED)
+        db.drinkDao().insert(drink)
+        drinks.retry(drink.id)
+        assertTrue(health.hydration.isEmpty())
+        health.failDrink = true
+        assertTrue(sync.approve(listOf(food), listOf(drink), zone, { false }))
+        assertEquals(DRINK_PENDING, db.drinkDao().entry(drink.id)?.status)
+        assertTrue(requireNotNull(db.drinkDao().entry(drink.id)).mayBeSynced)
+        health.failDrink = false
+        drinks.retry(drink.id)
+        val saved = requireNotNull(db.drinkDao().entry(drink.id))
+        assertEquals(DRINK_SYNCED, saved.status)
+        assertEquals(setOf(drink.id), health.hydration.keys)
+        drinks.save(saved.copy(volumeMl = 300.0))
+        val edited = requireNotNull(db.drinkDao().entry(drink.id))
+        assertEquals(2L, edited.syncVersion)
+        assertEquals(300.0, health.hydration.getValue(drink.id).volumeMl, 0.0)
+        health.failDrinkDelete = true
+        drinks.delete(edited)
+        assertEquals(DRINK_DELETING, db.drinkDao().entry(drink.id)?.status)
+        health.failDrinkDelete = false
+        drinks.retry(drink.id)
+        assertNull(db.drinkDao().entry(drink.id))
+        assertTrue(health.hydration.isEmpty())
+    }
+
+    @Test fun `RL-28 QE-05 DayChatRepository persists local review atomically without writing health data`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val chat = DayChatRepository(db, PhotoStore(context), ClaudeService(context), HealthConnectGateway(context))
+        val now = date.atTime(15, 0).atZone(zone)
+        val read = QuickRead(listOf(QuickItem.Food("Invented snack", 100.0, "g", MealType.fromKey("lunch"),
+            mapOf("kcal" to 100.0, "protein_g" to 5.0, "carbs_g" to 11.0, "fat_g" to 4.0)),
+            QuickItem.Water(250.0)), true)
+        chat.saveLocalTurn("chat", date, "Invented snack and water", read, settings.value, now)
+        val messages = dao.messages("chat")
+        assertEquals(listOf("user", "assistant"), messages.map { it.role })
+        val food = dao.entries(date.toString()).single()
+        val drink = db.drinkDao().all().single()
+        assertEquals("proposed", food.status)
+        assertEquals(DRINK_PROPOSED, drink.status)
+        assertEquals(messages.last().id, food.proposal_message_id)
+        assertEquals(messages.last().id, drink.proposalMessageId)
+        assertTrue(db.backupDao().loggedFoodIds().isEmpty())
+        assertTrue(db.drinkDao().loggedIds().isEmpty())
+    }
+
+    private fun libraryFood() = MyFood(name = "Invented snack", brand = "Example", size = "100 g",
+        portion = 100.0, unit = "g", nutrients = mapOf("kcal" to 100.0, "protein_g" to 5.0,
+            "carbs_g" to 11.0, "fat_g" to 4.0), barcode = "01234567890128", source = MyFoodSource.LABEL_PHOTO)
+
+    @Test fun `RL-28 MyFoodRepository rejects duplicate barcodes and stale card edits`() = runBlocking {
+        val repo = MyFoodRepository(db)
+        repo.save(libraryFood())
+        val first = repo.snapshot().single()
+        try {
+            repo.save(libraryFood().copy(name = "Duplicate"))
+            fail("Expected duplicate barcode rejection")
+        } catch (_: IllegalArgumentException) { }
+        assertEquals(listOf(first), repo.snapshot())
+        assertTrue(repo.editFromCard(first, first.food.copy(name = "Updated snack")))
+        assertFalse(repo.editFromCard(first, first.food.copy(name = "Stale edit")))
+        assertEquals(first.id, repo.snapshot().single().id)
+        assertEquals("Updated snack", repo.snapshot().single().food.name)
+    }
+
+    @Test fun `RL-28 PK-07 PK-09 packaged approval creates one library item and undo preserves the logged food`() = runBlocking {
+        val repo = PackagedSaveRepository(db)
+        val proposed = proposal()
+        dao.insertAction(packagedSaveAction(proposed.id, requireNotNull(proposed.proposal_message_id),
+            PackagedSave(libraryFood(), emptyList())))
+        val approval = EntrySyncRepository(dao, health, settings, drinks, repo::approve)
+        assertTrue(approval.approve(listOf(proposed), emptyList(), zone, { false }))
+        val logged = requireNotNull(dao.entry(proposed.id))
+        assertNotNull(logged.my_food_id)
+        assertEquals(1, dao.foods().size)
+        assertEquals("created", dao.action(packagedSaveId(proposed.id))?.state)
+        assertFalse(approval.approve(listOf(proposed), emptyList(), zone, { false }))
+        assertEquals(1, dao.foods().size)
+        repo.undo(proposed.id)
+        assertEquals(logged.copy(my_food_id = null), dao.entry(proposed.id))
+        assertTrue(dao.foods().isEmpty())
+        assertEquals("undone", dao.action(packagedSaveId(proposed.id))?.state)
+        assertEquals(1, health.writes)
+    }
+
+    private class FakeHealth : HealthSyncGateway {
+        override val writePermission = "nutrition-write"
+        override val readPermission = "nutrition-read"
+        override val hydrationWritePermission = "hydration-write"
+        override val ownPackageName = "com.example.fixture"
+        override fun availability() = HealthConnectGateway.Availability.AVAILABLE
+        override suspend fun grantedPermissions() = setOf(writePermission, hydrationWritePermission)
+        override suspend fun hasWritePermission() = true
+        val food = linkedMapOf<String, FoodItem>()
+        val hydration = linkedMapOf<String, DrinkEntry>()
+        val deletes = mutableListOf<String>()
+        var writes = 0
+        var failWrite = false
+        var failDelete = false
+        var failDrink = false
+        var failDrinkDelete = false
+        var beforeDelete: suspend (String) -> Unit = {}
+        override suspend fun write(items: List<FoodItem>): List<String> {
+            writes++
+            if (failWrite) error("Invented write failure")
+            for (item in items) if (item.hcVersion >= (food[item.id]?.hcVersion ?: 0L)) food[item.id] = item
+            return items.map { "record-${it.id}" }
+        }
+        override suspend fun delete(clientId: String) {
+            deletes += clientId
+            beforeDelete(clientId)
+            if (failDelete) error("Invented delete failure")
+            food.remove(clientId)
+        }
+        override suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> = emptyList()
+        override suspend fun writeDrink(drink: DrinkEntry) {
+            if (failDrink) error("Invented hydration failure")
+            if (drink.syncVersion >= (hydration[drink.id]?.syncVersion ?: 0L)) hydration[drink.id] = drink
+        }
+        override suspend fun deleteDrink(id: String) {
+            if (failDrinkDelete) error("Invented hydration deletion failure")
+            hydration.remove(id)
+        }
+    }
+}

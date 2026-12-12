@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved (RL-27 shared contract tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 coverage gaps, RL-28..RL-30)
+Status: Approved (RL-27 shared contract tests CI verified. RL-28 repository tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 coverage gaps, RL-29..RL-30)
 
 ## Identity
 

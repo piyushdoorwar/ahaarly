@@ -26,6 +26,8 @@ barcodeScanning = "17.3.0"
 textRecognition = "16.0.1"
 googleAuth = "21.6.0"
 junit = "4.13.2"
+# RL-28: stable release checked 2026-12-12.
+robolectric = "4.18.1"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -62,6 +64,7 @@ mlkit-barcode-scanning = { module = "com.google.mlkit:barcode-scanning", version
 mlkit-text-latin = { module = "com.google.mlkit:text-recognition", version.ref = "textRecognition" }
 mlkit-text-devanagari = { module = "com.google.mlkit:text-recognition-devanagari", version.ref = "textRecognition" }
 junit = { module = "junit:junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
