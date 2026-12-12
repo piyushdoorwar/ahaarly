@@ -9,7 +9,7 @@ using System.Reflection;
 
 namespace Ahaarly.Api.Admin;
 
-internal static class AdminViews
+internal static partial class AdminViews
 {
     private static readonly (string Key, string Name)[] ProductFields =
     [
@@ -396,6 +396,7 @@ internal static class AdminViews
             var path = http.Request.Path;
             var current = path.StartsWithSegments("/admin/catalog") ? "catalog"
                 : path.StartsWithSegments("/admin/review") ? "review"
+                : path.StartsWithSegments("/admin/learning") ? "learning"
                 : path.StartsWithSegments("/admin/reports") ? "reports"
                 : path.StartsWithSegments("/admin/account-deletions") ? "deletions" : "home";
             var email = AdminAccess.Actor(http);
@@ -408,6 +409,7 @@ internal static class AdminViews
             {
                 "catalog" => "Find, add and maintain packaged foods.",
                 "review" => "Review submitted product changes against the current catalog.",
+                "learning" => "Review inactive AI learning proposals and evaluation evidence.",
                 "reports" => "Review reported assistant replies.",
                 "deletions" => "Manage verified account deletion requests.",
                 _ => "Manage packaged foods available to barcode scans.",
@@ -430,6 +432,7 @@ internal static class AdminViews
                     {Nav("catalog", "/admin/catalog", "Product catalog", "inventory_2")}
                     {Nav("review", "/admin/review", "Review queue", "fact_check", count)}
                     <span class="nav-label">Operations</span>
+                    {Nav("learning", "/admin/learning", "AI learning", "fact_check")}
                     {Nav("reports", "/admin/reports", "Reports", "report")}
                     {Nav("deletions", "/admin/account-deletions", "Account deletions", "delete")}
                     </nav><div class="sidebar-foot"><a href="/">{Icon("arrow_back")}Back to site</a>
@@ -511,6 +514,7 @@ internal static class AdminViews
             "draft-approved" when path == "/admin/review" => Notice("Draft approved.", "success"),
             "drafts-approved" when path == "/admin/review" => Notice("Selected drafts approved.", "success"),
             "group-rejected" when path == "/admin/review" => Notice("Group rejected.", "success", "block"),
+            "learning-reviewed" when path == "/admin/learning" => Notice("Learning review recorded. No runtime change was made.", "success"),
             "report-reviewed" when path == "/admin/reports" => Notice("Report marked reviewed.", "success"),
             _ => "",
         };

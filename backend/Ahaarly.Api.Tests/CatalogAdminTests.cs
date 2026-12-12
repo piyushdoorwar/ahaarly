@@ -35,7 +35,7 @@ public sealed class CatalogAdminTests
         await using var harness = await OriginAsync(keys, google);
         using var admin = Admin(harness, keys.Token());
         foreach (var path in new[] { "/admin", "/admin/catalog", "/admin/catalog/new", "/admin/review",
-            "/admin/review/new", "/admin/reports", "/admin/account-deletions" })
+            "/admin/review/new", "/admin/reports", "/admin/account-deletions", "/admin/learning" })
         {
             using var response = await admin.GetAsync(path);
             response.EnsureSuccessStatusCode();
@@ -58,6 +58,69 @@ public sealed class CatalogAdminTests
         var manifest = await admin.GetFromJsonAsync<JsonElement>("/assets/admin-icons.json");
         foreach (var role in manifest.GetProperty("roles").EnumerateArray())
             Assert.Contains($"id=\"{role.GetString()}\"", sprite);
+    }
+
+    [Fact]
+    public async Task RSI_13_14_learning_console_is_guarded_disabled_by_default_and_never_activates()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var disabled = await OriginAsync(keys, google);
+        using var disabledAdmin = Admin(disabled, keys.Token());
+        Assert.Contains("Learning storage is not configured", await disabledAdmin.GetStringAsync("/admin/learning"));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,
+            (await PostForm(disabledAdmin, "/admin/learning/" + Guid.NewGuid(), new())).StatusCode);
+
+        await using var keeper = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        await keeper.OpenAsync();
+        await using var harness = await TestOrigin.CreateAsync(
+            extraConfig: new Dictionary<string, string?>
+            {
+                ["CloudflareAccess:Issuer"] = Issuer, ["CloudflareAccess:Audience"] = Audience,
+                ["Admin:AllowedEmails"] = Operator, ["Admin:Origin"] = Origin
+            }, documentRetriever: keys.Retriever, googleIssuer: google,
+            configureServices: services => services.AddDbContext<Ahaarly.Api.Learning.LearningDraftDb>(
+                options => options.UseSqlite(keeper)));
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Ahaarly.Api.Learning.LearningDraftDb>();
+        await db.Database.EnsureCreatedAsync();
+        var candidate = Ahaarly.Api.Learning.LearningCandidate.Create(Ahaarly.Api.Learning.LearningSkill.FoodProposal,
+            Ahaarly.Api.Learning.LearningTrigger.MissingInput, new(new DateOnly(2026, 12, 12), 1, 1),
+            Ahaarly.Api.Learning.LearningEvidence.Synthetic(Ahaarly.Api.Learning.SyntheticFixture.MissingServing));
+        var receipt = await new Ahaarly.Api.Learning.LearningDraftStore(db).SubmitAsync(candidate);
+        var url = "/admin/learning/" + receipt.CandidateId;
+        using var admin = Admin(harness, keys.Token());
+        using var anonymous = harness.Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var outsider = Admin(harness, keys.Token("outsider@example.com"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await outsider.GetAsync(url)).StatusCode);
+        Assert.Contains(receipt.CandidateId.ToString(), await admin.GetStringAsync("/admin/learning"));
+        var detail = await admin.GetStringAsync(url);
+        Assert.Contains("Proposed guidance", detail);
+        Assert.Contains("Approval is unavailable", detail);
+        Assert.Contains("No evaluation yet", detail);
+        var form = new Dictionary<string, string>
+        {
+            ["action"] = "approve", ["reason"] = "InsufficientEvidence", ["confirm"] = "yes",
+            ["fingerprint"] = candidate.Fingerprint, ["version"] = "1", ["evaluation"] = ""
+        };
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, url, form)).StatusCode);
+        form["action"] = "request-changes";
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(admin, url, form, "https://other.example")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(admin, url, form, null)).StatusCode);
+        form["evaluation"] = Guid.NewGuid().ToString();
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, url, form)).StatusCode);
+        form["evaluation"] = "";
+        form["reason"] = "invalid";
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostForm(admin, url, form)).StatusCode);
+        form["reason"] = "InsufficientEvidence";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, url, form)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await PostForm(admin, url, form)).StatusCode);
+        Assert.Contains("Changes requested", await admin.GetStringAsync(url));
+        var decision = await db.ReviewDecisions.AsNoTracking().SingleAsync();
+        Assert.Equal(Operator, decision.Actor);
+        Assert.Equal(candidate.Fingerprint, decision.Fingerprint);
+        Assert.Equal(Ahaarly.Api.Learning.LearningCandidateState.Draft, (await db.Candidates.SingleAsync()).State);
     }
 
     [Fact]

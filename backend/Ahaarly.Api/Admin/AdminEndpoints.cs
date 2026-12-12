@@ -76,6 +76,7 @@ internal static class AdminEndpoints
             return email is null ? AdminViews.Problem("No pending deletion request found.", 409)
                 : AdminViews.AccountDeleted(email);
         });
+        admin.MapLearningReview();
         admin.MapMcp();
     }
 

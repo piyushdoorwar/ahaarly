@@ -419,7 +419,8 @@ internal sealed class TestOrigin : IAsyncDisposable
         IReadOnlyDictionary<string, string?>? extraConfig = null,
         IDocumentRetriever? documentRetriever = null,
         IGoogleJwksRetriever? googleIssuer = null,
-        TimeProvider? timeProvider = null, bool browser = false, string? isolatedPostgres = null)
+        TimeProvider? timeProvider = null, bool browser = false, string? isolatedPostgres = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         SqliteConnection? sqlite = null;
         if (isolatedPostgres is null)
@@ -458,6 +459,7 @@ internal sealed class TestOrigin : IAsyncDisposable
                     services.RemoveAll<TimeProvider>();
                     services.AddSingleton(timeProvider);
                 }
+                configureServices?.Invoke(services);
             });
         });
 

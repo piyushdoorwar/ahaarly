@@ -1,0 +1,167 @@
+using System.Text.Json;
+using Ahaarly.Api.Learning;
+using Ahaarly.Api.Operations;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Ahaarly.Api.Admin;
+
+internal static class LearningReviewEndpoints
+{
+    internal static void MapLearningReview(this RouteGroupBuilder admin)
+    {
+        // The parent /admin group supplies Access authentication, operator
+        // allowlist, private headers and mandatory same-origin POST checks.
+        // No learning context is registered by production startup.
+        admin.MapGet("/learning", async (HttpContext http, CancellationToken ct) =>
+        {
+            var db = http.RequestServices.GetService<LearningDraftDb>();
+            if (db is null) return AdminViews.LearningUnavailable();
+            var page = Page(http);
+            return AdminViews.LearningQueue(await new LearningReviewStore(db).QueueAsync(page, ct), page);
+        });
+        admin.MapGet("/learning/{id:guid}", async (Guid id, HttpContext http, CancellationToken ct) =>
+        {
+            var db = http.RequestServices.GetService<LearningDraftDb>();
+            if (db is null) return AdminViews.LearningUnavailable();
+            var store = new LearningReviewStore(db);
+            var item = await store.DetailAsync(id, ct);
+            var page = Page(http);
+            return item is null ? AdminViews.Problem("Learning candidate not found.", 404) :
+                AdminViews.LearningDetail(item, await store.HistoryAsync(id, page, ct), page);
+        });
+        admin.MapPost("/learning/{id:guid}", async (Guid id, HttpContext http, CancellationToken ct) =>
+        {
+            var db = http.RequestServices.GetService<LearningDraftDb>();
+            if (db is null) return AdminViews.Problem("Learning storage is not enabled.", 503);
+            if (!http.Request.HasFormContentType) return AdminViews.Problem("Use the review form.", 400);
+            var form = await AdminForm.Read(http, ct);
+            // Explicitly reject approval even if an offline evaluation passed.
+            if (form.Get("action") == "approve")
+                return AdminViews.Problem("Approval is blocked until trusted production-quality evaluation is available.", 409);
+            var action = form.Get("action") switch
+            {
+                "request-changes" => LearningReviewAction.RequestChanges,
+                "reject" => LearningReviewAction.Reject,
+                _ => (LearningReviewAction)0
+            };
+            var reasonText = form.Get("reason");
+            if (!Enum.TryParse<LearningReviewReason>(reasonText, out var reason) ||
+                reason.ToString() != reasonText || !Enum.IsDefined(reason) ||
+                !Enum.IsDefined(action) || form.Get("confirm") != "yes" || form.Version < 1 ||
+                form.Get("fingerprint") is not { Length: 64 } fingerprint)
+                return AdminViews.Problem("Choose a decision and reason, and confirm the review.", 400);
+            Guid? evaluationId = null;
+            if (form.Get("evaluation") is not { } raw)
+                return AdminViews.Problem("Review the current evaluation first.", 400);
+            if (raw.Length != 0)
+            {
+                if (!Guid.TryParse(raw, out var parsed)) return AdminViews.Problem("Invalid evaluation reference.", 400);
+                evaluationId = parsed;
+            }
+            var saved = await new LearningReviewStore(db).RecordAsync(id, fingerprint, form.Version,
+                evaluationId, AdminAccess.Actor(http), action, reason, ct);
+            return saved ? AdminViews.RedirectNotice("/admin/learning", "learning-reviewed") :
+                AdminViews.Problem("The review changed or was already recorded. Open the latest candidate.", 409);
+        });
+    }
+
+    private static int Page(HttpContext http) =>
+        int.TryParse(http.Request.Query["page"], out var page) && page is >= 1 and <= 100000 ? page : 1;
+}
+
+internal static partial class AdminViews
+{
+    internal static IResult LearningUnavailable() => Page("AI learning",
+        Notice("Learning storage is not configured. No worker, candidate approval or runtime activation is enabled.", "info", "info"));
+
+    internal static IResult LearningQueue(LearningReviewItem[] items, int page)
+    {
+        var rows = string.Join("", items.Take(50).Select(item => $"""
+            <tr><td><a href="/admin/learning/{item.Candidate.Id}">{H(item.Candidate.Skill.ToString())}</a></td>
+            <td>{H(item.Candidate.Trigger.ToString())}</td><td>{H(item.Candidate.Risk.ToString())}</td>
+            <td>{H(LearningStatus(item))}</td></tr>
+            """));
+        return Page("AI learning", $"""
+            {Notice("All proposals remain inactive. Offline evidence is not approval or deployment.", "info", "info")}
+            {(items.Length == 0 ? Notice("No learning candidates.", "empty") : $"""
+            <section class="panel"><h2>Candidate queue</h2><div class="table-scroll"><table>
+            <thead><tr><th>Skill</th><th>Trigger</th><th>Risk</th><th>Review status</th></tr></thead>
+            <tbody>{rows}</tbody></table></div></section>
+            """)}
+            {Pagination(page, items.Length > 50, "/admin/learning")}
+            """);
+    }
+
+    private static string LearningStatus(LearningReviewItem item) => item.Decision is { } decision
+        ? decision.Action == LearningReviewAction.Reject ? "Rejected · inactive" : "Changes requested · inactive"
+        : item.Evaluation is null ? "Awaiting evaluation" : item.Evaluation.Block is not null
+            ? "Evaluation blocked" : "Offline evaluation passed · inactive";
+
+    internal static IResult LearningDetail(LearningReviewItem item, LearningEvaluationRow[] history, int page)
+    {
+        var draft = item.Candidate;
+        var evaluation = item.Evaluation;
+        var evidence = draft.EvidenceKind == LearningEvidenceKind.Aggregate
+            ? $"{draft.FailureCount} failures / {draft.SampleCount} samples" : $"Synthetic scenario: {draft.Fixture}";
+        var historyRows = string.Join("", history.Take(50).Select(run => $"""
+            <tr><td>{Date(run.CompletedAt)}</td><td>{run.Revision}</td>
+            <td>{run.FixtureVersion} / {run.ModelVersion}</td><td>{run.ImprovedCases} / {run.TargetCases}</td>
+            <td>{run.MaximumLatencyMs} ms</td><td>{H(run.Block?.ToString() ?? "Offline pass")}</td></tr>
+            """));
+        var caseRows = "";
+        if (evaluation is not null)
+        {
+            try
+            {
+                var cases = JsonSerializer.Deserialize<EvaluationCase[]>(evaluation.CasesJson) ?? [];
+                caseRows = string.Join("", cases.Take(100).Select(c => $"""
+                    <tr><td>{c.FixtureId}</td><td>{H(c.Area.ToString())}</td>
+                    <td>{(c.BaselinePassed ? "Pass" : "Fail")}</td><td>{(c.CandidatePassed ? "Pass" : "Fail")}</td></tr>
+                    """));
+            }
+            catch (JsonException) { caseRows = """<tr><td colspan="4">Invalid evaluation evidence.</td></tr>"""; }
+        }
+        var reasons = string.Join("", Enum.GetValues<LearningReviewReason>().Select(reason =>
+            $"""<option value="{H(reason.ToString())}">{H(reason.ToString())}</option>"""));
+        var decision = item.Decision is { } reviewed ? $"""
+            <p>{H(LearningStatus(item))} · {H(reviewed.Reason.ToString())}</p>
+            <p>Operator: {H(reviewed.Actor)} · {Date(reviewed.CreatedAt)}</p>
+            <p>Bound evaluation: {H(reviewed.EvaluationId?.ToString() ?? "None")} · Candidate version {reviewed.CandidateVersion}</p>
+            """ : $"""
+            <form method="post" action="/admin/learning/{draft.Id}">
+            <input type="hidden" name="fingerprint" value="{H(draft.Fingerprint)}">
+            <input type="hidden" name="version" value="{draft.Version}">
+            <input type="hidden" name="evaluation" value="{evaluation?.Id.ToString() ?? ""}">
+            <label>Decision reason<select name="reason" required><option value="">Select a reason</option>{reasons}</select></label>
+            <label><input type="checkbox" name="confirm" value="yes" required> Confirm this review decision</label>
+            <div class="actions"><button name="action" value="request-changes">Request changes</button>
+            <button name="action" value="reject">Reject</button>
+            <button type="button" disabled>Approve</button></div>
+            <p>Approval is unavailable: trusted evaluation and release governance are not enabled.</p>
+            </form>
+            """;
+        return Page("AI learning", $"""
+            <a class="back" href="/admin/learning">Back to candidate queue</a>
+            {Notice(LearningStatus(item), "info", "info")}
+            <section class="panel"><h2>Proposed guidance</h2>
+            <p>{H(draft.Skill.ToString())} · {H(draft.Trigger.ToString())} · {H(draft.Risk.ToString())}</p>
+            <p>Base prompt {draft.PromptDate:yyyy-MM-dd} revision {draft.PromptRevision} · Skill version {draft.SkillVersion}</p>
+            <p>Candidate version {draft.Version} · Fingerprint <code>{H(draft.Fingerprint)}</code></p>
+            <h3>Additive instruction (not deployed)</h3><p>{H(draft.Instruction)}</p>
+            <h3>Rationale</h3><p>{H(draft.Rationale)}</p><h3>Evidence</h3><p>{H(evidence)}</p>
+            </section>
+            <section class="panel"><h2>Latest evaluation</h2>
+            {(evaluation is null ? "<p>No evaluation yet.</p>" : $"""
+            <p>Offline synthetic evidence · {H(evaluation.Block?.ToString() ?? "Passed offline gate")} · Provider cost: none (offline)</p>
+            <p>Target improvements {evaluation.ImprovedCases} / {evaluation.TargetCases}; not a statistical estimate.</p>
+            <div class="table-scroll"><table><thead><tr><th>Fixture</th><th>Area</th><th>Baseline</th><th>Candidate</th></tr></thead>
+            <tbody>{caseRows}</tbody></table></div>
+            """)}
+            </section>
+            <section class="panel"><h2>Evaluation history</h2>
+            <div class="table-scroll"><table><thead><tr><th>Completed</th><th>Run</th><th>Fixture/model</th><th>Improved/target</th><th>Latency</th><th>Result</th></tr></thead>
+            <tbody>{historyRows}</tbody></table></div>{Pagination(page, history.Length > 50, "/admin/learning/" + draft.Id)}</section>
+            <section class="panel"><h2>Operator review</h2>{decision}</section>
+            """);
+    }
+}

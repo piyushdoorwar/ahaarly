@@ -1,6 +1,6 @@
 # 33 AI continuous learning and controlled self-improvement
 
-Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic eligibility gate and offline evaluation runner foundation implemented (partial; CI pending); RSI-09/10 checkpoint and lease/budget foundation implemented (partial; CI pending); RSI-07 and remaining RSI-09..26 planned (RSI-22..26 proof of concept only). Automated
+Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic eligibility gate and offline evaluation runner foundation implemented (partial; CI pending); RSI-09/10 checkpoint and lease/budget foundation implemented (partial; CI pending); RSI-13/14 inactive operator review console foundation implemented (partial; CI pending); RSI-07 and remaining RSI-09..26 planned (RSI-22..26 proof of concept only). Automated
 prompt search, autonomous workflow rewriting and model training are deferred
 (RSI-L1).
 
@@ -220,6 +220,20 @@ and governance remain planned. CI acceptance pending.
   cannot promise instant rollback on offline clients. Preserve caching and
   provenance. Any remote registry needs separately approved auth, integrity,
   fallback/cache, compatibility and kill-switch design. *(test)*
+RSI-13/14 operator review slice (partial): the authenticated /admin shell links
+to AI learning, showing an explicit disabled state unless the isolated learning
+context is supplied. The queue and detail show scoped guidance, aggregate or
+synthetic evidence, base versions, additive instruction, evaluation outcomes and
+paginated history. Same-origin allowlisted POST records one immutable
+request-changes/reject decision per candidate with a typed reason, operator,
+timestamp, candidate fingerprint/version and viewed evaluation reference.
+The review does not change candidate state or runtime prompts. Approval is
+explicitly blocked even for offline passes. No production context registration,
+database migration, approval/release/rollback path or worker credentials are
+introduced. Separate production operator/worker DB permissions, full lifecycle,
+trusted evaluation, stale-evidence checks for future approval, production
+migration and browser/device acceptance remain planned. CI pending.
+
 - RSI-15 No learned rule overrides validators, immutable policies, permissions,
   authoritative nutrition/catalog data, user goals, access controls or confirmation.
   No autonomous code/prompt/schema deployment, training or production writes.

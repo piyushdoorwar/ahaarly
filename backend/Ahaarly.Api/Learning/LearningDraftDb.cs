@@ -11,6 +11,7 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
     internal DbSet<LearningDraftAuditRow> Audit => Set<LearningDraftAuditRow>();
     internal DbSet<LearningJobCheckpoint> Checkpoints => Set<LearningJobCheckpoint>();
     internal DbSet<LearningEvaluationRow> Evaluations => Set<LearningEvaluationRow>();
+    internal DbSet<LearningReviewDecision> ReviewDecisions => Set<LearningReviewDecision>();
     internal DateTimeOffset Now()
     {
         var now = (time ?? TimeProvider.System).GetUtcNow();
@@ -57,6 +58,19 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
         evaluations.Property(row => row.CasesJson).HasMaxLength(16000);
         evaluations.Property(row => row.Block).HasConversion<string>().HasMaxLength(40);
         evaluations.HasOne<LearningDraftRow>().WithMany().HasForeignKey(row => row.CandidateId)
+            .OnDelete(DeleteBehavior.Restrict);
+        var decisions = model.Entity<LearningReviewDecision>();
+        decisions.ToTable("review_decisions", "learning");
+        decisions.HasKey(row => row.Id);
+        decisions.Property(row => row.Id).ValueGeneratedNever();
+        decisions.HasIndex(row => row.CandidateId).IsUnique();
+        decisions.Property(row => row.Fingerprint).HasMaxLength(64);
+        decisions.Property(row => row.Actor).HasMaxLength(254);
+        decisions.Property(row => row.Action).HasConversion<string>().HasMaxLength(24);
+        decisions.Property(row => row.Reason).HasConversion<string>().HasMaxLength(32);
+        decisions.HasOne<LearningDraftRow>().WithMany().HasForeignKey(row => row.CandidateId)
+            .OnDelete(DeleteBehavior.Restrict);
+        decisions.HasOne<LearningEvaluationRow>().WithMany().HasForeignKey(row => row.EvaluationId)
             .OnDelete(DeleteBehavior.Restrict);
         foreach (var entity in model.Model.GetEntityTypes())
         {

@@ -1,0 +1,86 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace Ahaarly.Api.Learning;
+
+// Only non-promoting decisions exist in this slice. Free-form report/chat
+// contents never enter the learning store via the review surface.
+internal enum LearningReviewAction { RequestChanges = 1, Reject }
+internal enum LearningReviewReason { InsufficientEvidence = 1, Regression, UnsafeGuidance, ScopeMismatch, Duplicate, EngineeringReview }
+internal sealed class LearningReviewDecision : LearningDraftMetadata
+{
+    public Guid Id { get; private set; } = Guid.CreateVersion7();
+    public Guid CandidateId { get; private set; }
+    public Guid? EvaluationId { get; private set; }
+    public string Fingerprint { get; private set; } = "";
+    public int CandidateVersion { get; private set; }
+    public string Actor { get; private set; } = "";
+    public LearningReviewAction Action { get; private set; }
+    public LearningReviewReason Reason { get; private set; }
+    private LearningReviewDecision() { }
+    internal LearningReviewDecision(LearningDraftRow draft, Guid? evaluationId, string actor,
+        LearningReviewAction action, LearningReviewReason reason)
+    {
+        CandidateId = draft.Id;
+        Fingerprint = draft.Fingerprint;
+        CandidateVersion = draft.Version;
+        EvaluationId = evaluationId;
+        Actor = actor;
+        Action = action;
+        Reason = reason;
+    }
+}
+
+internal sealed record LearningReviewItem(LearningDraftRow Candidate,
+    LearningEvaluationRow? Evaluation, LearningReviewDecision? Decision);
+
+internal sealed class LearningReviewStore(LearningDraftDb db)
+{
+    internal async Task<LearningReviewItem?> DetailAsync(Guid id, CancellationToken ct)
+    {
+        var draft = await db.Candidates.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (draft is null) return null;
+        var evaluation = await LatestAsync(id, ct);
+        var decision = await db.ReviewDecisions.AsNoTracking().SingleOrDefaultAsync(x => x.CandidateId == id, ct);
+        return new(draft, evaluation, decision);
+    }
+
+    internal async Task<LearningReviewItem[]> QueueAsync(int page, CancellationToken ct)
+    {
+        var drafts = await db.Candidates.AsNoTracking().OrderBy(x => x.Id)
+            .Skip((page - 1) * 50).Take(51).ToArrayAsync(ct);
+        var ids = drafts.Select(x => x.Id).ToArray();
+        var decisions = await db.ReviewDecisions.AsNoTracking().Where(x => ids.Contains(x.CandidateId))
+            .ToDictionaryAsync(x => x.CandidateId, ct);
+        // A bounded per-draft latest query avoids loading unbounded historical case JSON.
+        var items = new List<LearningReviewItem>();
+        foreach (var draft in drafts)
+            items.Add(new(draft, await LatestAsync(draft.Id, ct), decisions.GetValueOrDefault(draft.Id)));
+        return items.ToArray();
+    }
+
+    internal Task<LearningEvaluationRow[]> HistoryAsync(Guid id, int page, CancellationToken ct) =>
+        db.Evaluations.AsNoTracking().Where(x => x.CandidateId == id)
+            .OrderByDescending(x => x.Id).Skip((page - 1) * 50).Take(51).ToArrayAsync(ct);
+
+    private Task<LearningEvaluationRow?> LatestAsync(Guid id, CancellationToken ct) =>
+        db.Evaluations.AsNoTracking().Where(x => x.CandidateId == id)
+            .OrderByDescending(x => x.Id).FirstOrDefaultAsync(ct);
+
+    internal async Task<bool> RecordAsync(Guid id, string fingerprint, int version, Guid? evaluationId,
+        string actor, LearningReviewAction action, LearningReviewReason reason, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(action) || !Enum.IsDefined(reason) || string.IsNullOrWhiteSpace(actor) ||
+            actor.Length > 254 || actor.Any(char.IsControl)) return false;
+        var item = await DetailAsync(id, ct);
+        if (item is null || item.Decision is not null || item.Candidate.Fingerprint != fingerprint ||
+            item.Candidate.Version != version || item.Evaluation?.Id != evaluationId) return false;
+        db.ReviewDecisions.Add(new(item.Candidate, evaluationId, actor, action, reason));
+        try { await db.SaveChangesAsync(ct); return true; }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear();
+            if (await db.ReviewDecisions.AsNoTracking().AnyAsync(x => x.CandidateId == id, ct)) return false;
+            throw;
+        }
+    }
+}
