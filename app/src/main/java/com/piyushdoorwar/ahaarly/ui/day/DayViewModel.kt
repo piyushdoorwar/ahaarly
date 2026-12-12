@@ -344,10 +344,13 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val known = dayEntries.map(FoodEntry::id).toSet()
                 if (visibleDay != date) return@launch
                 // HC-19: Ahaarly's own records with no local entry, such as after restoring an older backup.
-                _orphans.value = records.filter {
+                val orphanRecords = records.filter {
                     it.metadata.dataOrigin.packageName == health.ownPackageName && it.metadata.clientRecordId !in known &&
-                        it.startTime >= start && it.startTime < end
+                        it.startTime >= start && it.startTime < end &&
+                        (it.metadata.clientRecordId?.let { id -> dao.entry(id) == null } != false)
                 }.sortedBy { it.startTime }.map { record -> orphan(record, date, zone) }
+                if (visibleDay != date) return@launch
+                _orphans.value = orphanRecords
                 _logIssues.value = local.mapNotNull { entry ->
                     val stored = own[entry.id]
                     when {
@@ -816,17 +819,93 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         visibleDay?.let(::refreshOtherNutrition)
     }
 
-    /** HC-19: remove a record that exists only in Health Connect, after confirmation in the UI. */
-    fun removeOrphan(record: OrphanRecord) = runAction(status = "Updating Health Connect…") {
-        container.health.deleteRecord(record.recordId)
-        visibleDay?.let(::refreshOtherNutrition)
+    private val _orphanRecovery = MutableStateFlow<OrphanRecoveryAttempt?>(null)
+    internal val orphanRecovery = _orphanRecovery.asStateFlow()
+
+    internal fun requestOrphanRemoval(day: LocalDate, record: OrphanRecord) {
+        if (_action.value.busy || _orphanRecovery.value?.busy == true) return
+        _orphanRecovery.value = OrphanRecoveryAttempt(day, record, OrphanRecoveryKind.REMOVE)
     }
 
-    /** HC-19: bring the record back into the food log as a synced entry with the same client id. */
-    fun restoreOrphan(record: OrphanRecord) = runAction {
-        val entry = record.entry ?: return@runAction
-        if (dao.entry(entry.id) == null) dao.insertEntries(listOf(entry))
-        visibleDay?.let(::refreshOtherNutrition)
+    internal fun dismissOrphanRemoval(day: LocalDate, recordId: String) {
+        val attempt = _orphanRecovery.value ?: return
+        if (attempt.kind == OrphanRecoveryKind.REMOVE && attempt.matches(day, recordId) && !attempt.busy)
+            _orphanRecovery.value = null
+    }
+
+    internal fun confirmOrphanRemoval(day: LocalDate, recordId: String) {
+        val attempt = _orphanRecovery.value ?: return
+        if (attempt.kind == OrphanRecoveryKind.REMOVE && attempt.matches(day, recordId))
+            startOrphanRecovery(attempt)
+    }
+
+    internal fun restoreOrphan(day: LocalDate, record: OrphanRecord) {
+        if (_action.value.busy || _orphanRecovery.value?.busy == true || record.entry == null) return
+        startOrphanRecovery(OrphanRecoveryAttempt(day, record, OrphanRecoveryKind.RESTORE))
+    }
+
+    private fun startOrphanRecovery(review: OrphanRecoveryAttempt) {
+        if (_action.value.busy || _orphanRecovery.value?.busy == true) return
+        val attempt = review.begin() ?: return
+        _orphanRecovery.value = attempt
+        runAction(status = attempt.kind.progress) {
+            try {
+                val failure = executeOrphanRecovery(attempt.kind) {
+                    val fresh = readOrphanForRecovery(attempt)
+                    if (attempt.kind == OrphanRecoveryKind.RESTORE) {
+                        val entry = fresh.entry ?: throw StaleOrphanRecovery()
+                        container.database.withTransaction {
+                            if (dao.entry(entry.id) != null) throw StaleOrphanRecovery()
+                            dao.insertEntries(listOf(entry))
+                        }
+                    } else {
+                        // A Health Connect operation cannot share a transaction with Room.
+                        if (fresh.entry?.id?.let { dao.entry(it) != null } == true) throw StaleOrphanRecovery()
+                        container.health.deleteRecord(fresh.recordId)
+                    }
+                }
+                if (failure == null) {
+                    if (visibleDay == attempt.day) {
+                        readJob?.cancel()
+                        _orphans.value = _orphans.value.filterNot { it.recordId == attempt.record.recordId }
+                    }
+                    if (_orphanRecovery.value == attempt) _orphanRecovery.value = null
+                    visibleDay?.let(::refreshOtherNutrition)
+                } else {
+                    if (_orphanRecovery.value == attempt) _orphanRecovery.value = attempt.failed(failure)
+                    if (failure.stale) {
+                        if (attempt.kind == OrphanRecoveryKind.RESTORE) showError(failure.message)
+                        visibleDay?.let(::refreshOtherNutrition)
+                    }
+                }
+            } catch (e: CancellationException) {
+                if (_orphanRecovery.value == attempt) _orphanRecovery.value = attempt.failed(
+                    OrphanRecoveryFailure("Recovery interrupted. Review the current record before trying again.", stale = true))
+                throw e
+            }
+        }
+    }
+
+    /** HC-19 / FL-18: revalidate ownership and identity on the visible day before acting. */
+    private suspend fun readOrphanForRecovery(attempt: OrphanRecoveryAttempt): OrphanRecord {
+        if (!canRead(attempt.day)) throw OrphanRecoveryUnavailable()
+        val health = container.health
+        val granted = health.grantedPermissions()
+        if (health.readPermission !in granted ||
+            (attempt.kind == OrphanRecoveryKind.REMOVE && health.writePermission !in granted)) throw SecurityException()
+        val zone = ZoneId.systemDefault()
+        val start = DayBoundary.startOf(attempt.day, zone).toInstant()
+        val end = DayBoundary.endExclusive(attempt.day, zone).toInstant()
+        val record = health.readRange(start, end).firstOrNull {
+            it.metadata.id == attempt.record.recordId && it.startTime >= start && it.startTime < end
+        } ?: throw StaleOrphanRecovery()
+        if (!canRead(attempt.day)) throw OrphanRecoveryUnavailable()
+        val clientId = record.metadata.clientRecordId
+        val localExists = clientId?.let { dao.entry(it) != null } == true
+        if (!matchesOrphanTarget(attempt.record, record.metadata.id, clientId,
+                record.metadata.dataOrigin.packageName == health.ownPackageName, localExists)) throw StaleOrphanRecovery()
+        if (!canRead(attempt.day)) throw OrphanRecoveryUnavailable()
+        return orphan(record, attempt.day, zone)
     }
 
     private fun orphan(record: NutritionRecord, date: LocalDate, zone: ZoneId): OrphanRecord {

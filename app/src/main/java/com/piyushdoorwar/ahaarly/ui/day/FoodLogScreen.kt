@@ -97,7 +97,7 @@ fun FoodLogScreen(
     val logIssues by vm.logIssues.collectAsStateWithLifecycle()
     val orphans by vm.orphans.collectAsStateWithLifecycle()
     val unsynced by vm.unsynced.collectAsStateWithLifecycle()
-    var removingOrphan by remember(day) { mutableStateOf<OrphanRecord?>(null) }
+    val orphanRecovery by vm.orphanRecovery.collectAsStateWithLifecycle()
     val foods by vm.foods.collectAsStateWithLifecycle(emptyList())
     val action by vm.action.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
@@ -194,11 +194,15 @@ fun FoodLogScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("${orphan.name} · ${orphan.time.format(clock)}" +
                             (orphan.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
+                        val recovery = orphanRecovery?.takeIf { it.day == day &&
+                            it.record.recordId == orphan.recordId && it.kind == OrphanRecoveryKind.RESTORE }
+                        if (recovery?.busy == true) ActivityStatusLine("Adding back to my log…", ActivityStatus.RUNNING)
+                        recovery?.error?.let { ActivityStatusLine(it, ActivityStatus.FAILED) }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (orphan.entry != null) TextButton(enabled = !action.busy, onClick = { vm.restoreOrphan(orphan) }) {
-                                Text("Add back to my log")
+                            if (orphan.entry != null) TextButton(enabled = !action.busy, onClick = { vm.restoreOrphan(day, orphan) }) {
+                                Text(if (recovery?.error != null && !recovery.stale) "Retry add back" else "Add back to my log")
                             }
-                            TextButton(enabled = !action.busy, onClick = { removingOrphan = orphan }) { Text("Remove from Health Connect") }
+                            TextButton(enabled = !action.busy, onClick = { vm.requestOrphanRemoval(day, orphan) }) { Text("Remove from Health Connect") }
                         }
                     }
                 }
@@ -223,12 +227,23 @@ fun FoodLogScreen(
             chooseFood = true
         }
     }
-    removingOrphan?.let { orphan ->
-        AlertDialog(onDismissRequest = { removingOrphan = null },
+    orphanRecovery?.takeIf { it.day == day && it.kind == OrphanRecoveryKind.REMOVE }?.let { attempt ->
+        AlertDialog(onDismissRequest = { vm.dismissOrphanRemoval(day, attempt.record.recordId) },
             title = { Text("Remove from Health Connect?") },
-            text = { Text("${orphan.name} will be deleted from Health Connect. This can't be undone.") },
-            confirmButton = { TextButton(onClick = { removingOrphan = null; vm.removeOrphan(orphan) }) { Text("Remove", color = colors.danger) } },
-            dismissButton = { TextButton(onClick = { removingOrphan = null }) { Text("Cancel") } })
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${attempt.record.name} will be deleted from Health Connect. This can't be undone.")
+                    if (attempt.busy) ActivityStatusLine("Removing from Health Connect…", ActivityStatus.RUNNING)
+                    attempt.error?.let { ActivityStatusLine(it, ActivityStatus.FAILED) }
+                }
+            },
+            confirmButton = { TextButton(enabled = !action.busy && attempt.canStart,
+                onClick = { vm.confirmOrphanRemoval(day, attempt.record.recordId) }) {
+                Text(if (attempt.busy) "Removing…" else if (attempt.error != null && !attempt.stale) "Retry" else "Remove",
+                    color = if (attempt.canStart && !action.busy) colors.danger else colors.muted)
+            } },
+            dismissButton = { TextButton(enabled = !attempt.busy,
+                onClick = { vm.dismissOrphanRemoval(day, attempt.record.recordId) }) { Text("Cancel") } })
     }
     if (chooseFood) SavedFoodPicker(foods, onDismiss = { chooseFood = false }, onPick = { chooseFood = false; serving = it })
     serving?.let { ref ->
