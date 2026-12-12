@@ -1,0 +1,167 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace Ahaarly.Api.Learning;
+
+// RSI-10: isolated draft-only model. Not registered in Program, not part of CatalogDb,
+// and deliberately has no production migration or connection string in this slice.
+internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options, TimeProvider? time = null)
+    : DbContext(options)
+{
+    internal DbSet<LearningDraftRow> Candidates => Set<LearningDraftRow>();
+    internal DbSet<LearningDraftAuditRow> Audit => Set<LearningDraftAuditRow>();
+    internal DateTimeOffset Now()
+    {
+        var now = (time ?? TimeProvider.System).GetUtcNow();
+        return now.AddTicks(-(now.Ticks % 10));
+    }
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        var candidates = model.Entity<LearningDraftRow>();
+        candidates.ToTable("candidates", "learning");
+        candidates.HasKey(row => row.Id);
+        candidates.Property(row => row.Id).ValueGeneratedNever();
+        candidates.Property(row => row.Fingerprint).HasMaxLength(64);
+        candidates.HasIndex(row => row.Fingerprint).IsUnique();
+        candidates.Property(row => row.State).HasConversion<string>().HasMaxLength(16);
+        candidates.Property(row => row.Version).IsConcurrencyToken();
+        candidates.Property(row => row.Instruction).HasMaxLength(320);
+        candidates.Property(row => row.Rationale).HasMaxLength(320);
+        candidates.HasIndex(row => row.CreatedAt);
+
+        var audit = model.Entity<LearningDraftAuditRow>();
+        audit.ToTable("audit_entries", "learning");
+        audit.HasKey(row => row.Id);
+        audit.Property(row => row.Id).ValueGeneratedNever();
+        audit.Property(row => row.Action).HasMaxLength(32);
+        audit.HasOne<LearningDraftRow>().WithMany().HasForeignKey(row => row.CandidateId)
+            .OnDelete(DeleteBehavior.Restrict);
+        foreach (var entity in model.Model.GetEntityTypes())
+        {
+            model.Entity(entity.ClrType).Property("CreatedBy").HasMaxLength(32);
+            model.Entity(entity.ClrType).Property("UpdatedBy").HasMaxLength(32);
+        }
+    }
+
+    private void StampAndGuard()
+    {
+        // No update/delete/approval path is exposed by this draft-only context.
+        // A later independently authorized governance context must own those transitions.
+        foreach (var entry in ChangeTracker.Entries<LearningDraftMetadata>())
+        {
+            if (entry.State is EntityState.Modified or EntityState.Deleted)
+                throw new InvalidOperationException("Learning draft history is immutable.");
+            if (entry.State == EntityState.Added)
+                entry.Entity.Stamp(Now());
+        }
+    }
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        StampAndGuard();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        StampAndGuard();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+}
+
+internal abstract class LearningDraftMetadata
+{
+    public DateTimeOffset CreatedAt { get; private set; }
+    public DateTimeOffset UpdatedAt { get; private set; }
+    public string CreatedBy { get; private set; } = "system";
+    public string UpdatedBy { get; private set; } = "system";
+    internal void Stamp(DateTimeOffset now) => (CreatedAt, UpdatedAt, CreatedBy, UpdatedBy) = (now, now, "system", "system");
+}
+
+internal sealed class LearningDraftRow : LearningDraftMetadata
+{
+    public Guid Id { get; private set; } = Guid.CreateVersion7();
+    public string Fingerprint { get; private set; } = "";
+    public int Version { get; private set; } = 1;
+    public int ContractVersion { get; private set; } = LearningCandidate.ContractVersion;
+    public LearningCandidateState State { get; private set; } = LearningCandidateState.Draft;
+    public LearningSkill Skill { get; private set; }
+    public LearningTrigger Trigger { get; private set; }
+    public LearningGuidance Guidance { get; private set; }
+    public LearningRisk Risk { get; private set; }
+    public DateOnly PromptDate { get; private set; }
+    public int PromptRevision { get; private set; }
+    public int SkillVersion { get; private set; }
+    public string Instruction { get; private set; } = "";
+    public string Rationale { get; private set; } = "";
+    public LearningEvidenceKind EvidenceKind { get; private set; }
+    public int? SampleCount { get; private set; }
+    public int? FailureCount { get; private set; }
+    public SyntheticFixture? Fixture { get; private set; }
+
+    private LearningDraftRow() { } // EF
+    internal LearningDraftRow(LearningCandidate candidate)
+    {
+        Fingerprint = candidate.Fingerprint;
+        Skill = candidate.Skill;
+        Trigger = candidate.Trigger;
+        Guidance = candidate.Guidance;
+        Risk = candidate.Risk;
+        PromptDate = candidate.BaseVersion.PromptDate;
+        PromptRevision = candidate.BaseVersion.PromptRevision;
+        SkillVersion = candidate.BaseVersion.SkillVersion;
+        Instruction = candidate.Instruction;
+        Rationale = candidate.Rationale;
+        EvidenceKind = candidate.Evidence.Kind;
+        SampleCount = candidate.Evidence.SampleCount;
+        FailureCount = candidate.Evidence.FailureCount;
+        Fixture = candidate.Evidence.Fixture;
+    }
+}
+
+internal sealed class LearningDraftAuditRow : LearningDraftMetadata
+{
+    public Guid Id { get; private set; } = Guid.CreateVersion7();
+    public Guid CandidateId { get; private set; }
+    public string Action { get; private set; } = "draft_created";
+    public int CandidateVersion { get; private set; } = 1;
+    private LearningDraftAuditRow() { } // EF
+    internal LearningDraftAuditRow(Guid id) => CandidateId = id;
+}
+
+internal readonly record struct LearningDraftReceipt(Guid CandidateId, bool Created);
+
+// This is not a runtime lesson provider. Use a fresh isolated context per submission.
+internal sealed class LearningDraftStore(LearningDraftDb db)
+{
+    internal async Task<LearningDraftReceipt> SubmitAsync(LearningCandidate candidate, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        cancellation.ThrowIfCancellationRequested();
+        if (await ExistingAsync(candidate.Fingerprint, cancellation) is { } existing)
+            return new(existing, false);
+
+        var row = new LearningDraftRow(candidate);
+        var audit = new LearningDraftAuditRow(row.Id);
+        db.Candidates.Add(row);
+        db.Audit.Add(audit);
+        try
+        {
+            // EF relational SaveChanges atomically writes the draft and its audit record.
+            await db.SaveChangesAsync(cancellation);
+            return new(row.Id, true);
+        }
+        catch (DbUpdateException)
+        {
+            db.Entry(audit).State = EntityState.Detached;
+            db.Entry(row).State = EntityState.Detached;
+            // The unique fingerprint also handles two concurrent submissions. Only an
+            // actual existing draft receipt can resolve a conflict; other failures propagate.
+            if (await ExistingAsync(candidate.Fingerprint, cancellation) is { } winner)
+                return new(winner, false);
+            throw;
+        }
+    }
+
+    private Task<Guid?> ExistingAsync(string fingerprint, CancellationToken cancellation) =>
+        db.Candidates.AsNoTracking().Where(row => row.Fingerprint == fingerprint)
+            .Select(row => (Guid?)row.Id).SingleOrDefaultAsync(cancellation);
+}

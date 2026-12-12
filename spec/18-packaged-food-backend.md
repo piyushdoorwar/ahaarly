@@ -185,7 +185,7 @@ Status: Built 2026-12-10 (PB-13..PB-16, server and Android record IDs).
   IDs and data unchanged; their metadata is filled from `CreatedAt` and `LastSeenAt` with
   actor `system`. The release backup (PB-07) runs before this migration as for any other.
 
-## AI improvement service and storage (planned)
+## AI improvement service and storage (foundation partial)
 
 RSI-08..10 ([spec 33](33-ai-continuous-improvement.md)) adds logical background service and proposed learning schema: candidates, evaluations, revisions, audit_entries, job_checkpoints. PB-13..15 UUID/metadata, separate audit, draft-only worker privileges, operator approval, retention, concurrency and transaction tests. Existing deployment/database initially; service credentials, bounded idempotent jobs and kill switch. No user-linked meal/chat/health store, private backup access or catalog/auth API change. New planned slice, not built PB-13..16 migration.
 
@@ -245,3 +245,11 @@ unless the beta shows it is needed (PL-Q14).
   expiration. Exclude `Authorization`, cookies, session or ID tokens, and request
   or response bodies (`CL-15`, `GA-01`), and keep barcode lookups unlinked to user
   accounts (`RL-16`).
+
+RSI-08/10: isolated, unregistered LearningDraftDb maps candidates and draft-created
+audit entries to the learning schema and enforces immutable append-only draft
+receipts, UUIDv7, metadata and unique fingerprints. SQLite integration tests
+exercise the relational contract. Production PostgreSQL migrations and separate
+least-privilege credentials, remaining tables, retention, evaluation and the
+RSI-09 worker are not deployed or enabled. Existing catalog and identity model
+and service registration remain unchanged.

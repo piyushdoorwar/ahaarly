@@ -1,6 +1,6 @@
 # 33 AI continuous learning and controlled self-improvement
 
-Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-07..26 planned (RSI-22..26 proof of concept only). Automated
+Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-07, RSI-09 and remaining RSI-10..26 planned (RSI-22..26 proof of concept only). Automated
 prompt search, autonomous workflow rewriting and model training are deferred
 (RSI-L1).
 
@@ -135,6 +135,28 @@ remain partial/planned.
   with configurable retention (initial proposed 90 days); keep non-personal
   approved revision/audit history for rollback. Existing report account-deletion
   obligations apply. *(test)*
+
+Initial RSI-08/10 foundation (partial): the backend Learning namespace creates only
+inactive, immutable drafts from an allow-listed skill/trigger matrix, fixed
+reviewable guidance and rationale, compatible numeric prompt/skill versions,
+risk classification and either bounded aggregate counts (minimum cohort of 20,
+not a release/evaluation threshold) or a matching synthetic scenario key.
+No free-form strings, user identifiers, report contents, food facts, executable
+instructions or external references enter this contract. The stable SHA-256
+fingerprint binds contract/scope/trigger/guidance/content/base versions/risk,
+excluding evidence counts so a retry never inflates evidence or duplicates a
+lesson. The first evidence snapshot is retained; additional evidence consolidation
+and stale/conflicting candidate retirement are future work.
+
+An isolated, unregistered EF context maps draft candidates and draft-created audit
+records to learning.candidates and learning.audit_entries, with UUIDv7 IDs, row
+metadata, a unique fingerprint, version token and atomic append-only writes.
+Synthetic SQLite integration tests exercise persistence, duplicate protection,
+rollback, immutability and cancellation. The context is not registered in
+the production service and has no migration, credential, endpoint, hosted job,
+approval or runtime reader. PostgreSQL migration/least-privilege roles,
+evaluation/revision/checkpoint tables, retention, worker budgets, governance and
+live evaluation remain planned; no production learning is enabled. CI pending.
 
 ## Phase 4: evaluation, admin approval, versioning and rollback
 
