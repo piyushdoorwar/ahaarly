@@ -1,6 +1,6 @@
 # 09 Backup
 
-Status: Approved (BK-16a pending; BK-05a implemented; CI/device acceptance pending)
+Status: Approved (BK-16a and BK-05a implemented; CI/device acceptance pending)
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
   permission). Default name `ahaarly-backup-2026-12-06.json`.

@@ -88,8 +88,8 @@ fun BackupScreen(
         if (connected && vm.driveAvailable) vm.recordConnectedBackupSeen(account)
         onPauseOrDispose { }
     }
-    var deleteDrive by rememberSaveable { mutableStateOf(false) }
-    var disconnect by rememberSaveable { mutableStateOf(false) }
+    val driveAction = state.driveAction?.takeIf { it.accountId == account.id }
+    LaunchedEffect(account.id, state.busy) { vm.clearStaleDriveAction(account.id) }
     var driveOptions by rememberSaveable { mutableStateOf(false) }
     var fileOptions by rememberSaveable { mutableStateOf(false) }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -121,7 +121,7 @@ fun BackupScreen(
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                 .clickable(enabled = !state.busy, role = Role.Button, onClickLabel = "Disconnect Google Drive") {
-                                    disconnect = true
+                                    vm.openDriveAction(account, DriveDestructiveAction.DISCONNECT)
                                 }.padding(vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -171,7 +171,7 @@ fun BackupScreen(
                     }
                     disconnectPending -> {
                         Text(REVOKE_FAILED, color = colors.warning)
-                        TextButton(onClick = { vm.disconnectDrive(account) }, enabled = !state.busy) { Text("Disconnect") }
+                        TextButton(onClick = { vm.openDriveAction(account, DriveDestructiveAction.DISCONNECT) }, enabled = !state.busy) { Text("Disconnect") }
                     }
                     else -> {
                         Text(if (INCREMENTAL_BACKUP_ENABLED)
@@ -192,14 +192,15 @@ fun BackupScreen(
                 SettingsRow("Export or import", onClick = { fileOptions = true }, enabled = !state.busy)
             }
         }
-        if (state.busy && state.counts == null) item {
+        if (state.busy && state.counts == null && driveAction == null) item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActivityProgress(Modifier.padding(8.dp))
                 Text(state.progress ?: "Working…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
         }
         if (state.counts == null) state.message?.let { message ->
-            item { Text(message, color = if (state.failed) colors.warning else colors.muted) }
+            item { Text(message, color = if (state.failed) colors.warning else colors.muted,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         }
     }
     if (driveOptions) ActionSheet(onDismiss = { driveOptions = false }) {
@@ -211,7 +212,7 @@ fun BackupScreen(
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp))
         ActionSheetRow("Delete backups from Drive", "Remove Ahaarly's copies from your Drive", danger = true) {
             driveOptions = false
-            deleteDrive = true
+            vm.openDriveAction(account, DriveDestructiveAction.DELETE_BACKUPS)
         }
     }
     if (fileOptions) ActionSheet(onDismiss = { fileOptions = false }) {
@@ -228,12 +229,31 @@ fun BackupScreen(
                 style = MaterialTheme.typography.bodySmall)
         }
     }
-    if (disconnect) AlertDialog(
-        onDismissRequest = { disconnect = false }, title = { Text("Disconnect Google Drive?") },
-        text = { Text("Automatic backups stop for ${account.email}. Backups already in Drive stay there until you delete them.") },
-        confirmButton = { TextButton(onClick = { disconnect = false; vm.disconnectDrive(account) }) {
-            Text("Disconnect", color = colors.danger)
-        } }, dismissButton = { TextButton(onClick = { disconnect = false }) { Text("Cancel") } },
+    if (driveAction != null) AlertDialog(
+        onDismissRequest = vm::dismissDriveAction,
+        title = { Text(driveAction.action.title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(when (driveAction.action) {
+                    DriveDestructiveAction.DISCONNECT -> "Automatic backups stop for ${account.email}. Backups already in Drive stay there until you delete them."
+                    DriveDestructiveAction.DELETE_BACKUPS -> "This permanently deletes Ahaarly's backup copies from Google Drive. Your local data is unchanged. If Drive stays connected, the next backup starts again from this phone."
+                })
+                if (driveAction.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActivityProgress()
+                    Text(driveAction.action.progress, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+                driveAction.error?.let {
+                    Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { vm.confirmDriveAction(account) }, enabled = !state.busy) {
+                Text(if (driveAction.busy) driveAction.action.progress else if (driveAction.error != null) "Retry" else driveAction.action.confirmLabel,
+                    color = colors.danger)
+            }
+        },
+        dismissButton = { TextButton(onClick = vm::dismissDriveAction, enabled = !state.busy) { Text("Cancel") } },
     )
     driveFiles?.let { files ->
         AlertDialog(onDismissRequest = { if (!state.busy) vm.hideDriveBackups() }, title = { Text("Restore from Drive") },
@@ -265,13 +285,6 @@ fun BackupScreen(
                 }
             }, confirmButton = { TextButton(onClick = vm::hideDriveBackups, enabled = !state.busy) { Text("Cancel") } })
     }
-    if (deleteDrive) AlertDialog(
-        onDismissRequest = { deleteDrive = false }, title = { Text("Delete backups from Drive?") },
-        text = { Text("This permanently deletes Ahaarly's backup copies from Google Drive. Your local data is unchanged. If Drive stays connected, the next backup starts again from this phone.") },
-        confirmButton = { TextButton(onClick = { deleteDrive = false; vm.deleteDriveBackups(account) }) {
-            Text("Delete backups", color = colors.danger)
-        } }, dismissButton = { TextButton(onClick = { deleteDrive = false }) { Text("Cancel") } },
-    )
     state.counts?.let { counts ->
         AlertDialog(onDismissRequest = { if (!state.busy) vm.cancelImport() }, title = { Text("Replace local data?") },
             text = {

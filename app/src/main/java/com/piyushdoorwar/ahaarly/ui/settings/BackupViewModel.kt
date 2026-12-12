@@ -34,6 +34,7 @@ data class BackupUiState(
     val failed: Boolean = false,
     val olderDrivePoint: Boolean = false,
     val progress: String? = null,
+    val driveAction: DriveActionFeedback? = null,
 ) {
     internal fun restoring() = copy(busy = true, message = null, failed = false, progress = "Restoring backup…")
     internal fun retryableFailure(reason: String) = copy(busy = false, message = reason, failed = true, progress = null)
@@ -178,14 +179,49 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         showPreview(inspected, olderDrivePoint = older)
     }
 
-    internal fun disconnectDrive(account: SignedInAccount) = runBackup("Disconnecting Google Drive…", "Couldn't revoke Drive access. Try Disconnect again.") {
-        drive.disconnect(account)
-        _state.value = BackupUiState(message = "Google Drive disconnected.")
+    internal fun openDriveAction(account: SignedInAccount, action: DriveDestructiveAction) {
+        if (_state.value.busy || preview != null || _files.value != null ||
+            connecting != null || _startup.value != BackupStartup.READY) return
+        _state.value = BackupUiState(driveAction = DriveActionFeedback(account.id, action))
     }
 
-    internal fun deleteDriveBackups(account: SignedInAccount) = runBackup("Deleting Drive backups…", "Couldn't delete the Drive backups.") {
-        drive.deleteAll(account)
-        _state.value = BackupUiState(message = "Drive backups deleted.")
+    internal fun dismissDriveAction() {
+        val current = _state.value
+        if (!current.busy && current.driveAction != null) _state.value = BackupUiState()
+    }
+
+    internal fun clearStaleDriveAction(accountId: String) {
+        val current = _state.value
+        if (!current.busy && current.driveAction?.accountId?.let { it != accountId } == true) {
+            _state.value = BackupUiState()
+        }
+    }
+
+    internal fun confirmDriveAction(account: SignedInAccount) {
+        val current = _state.value
+        val feedback = current.driveAction ?: return
+        val started = feedback.start(account.id)
+        if (started == feedback || current.busy || preview != null ||
+            connecting != null || _startup.value != BackupStartup.READY) return
+        _state.value = BackupUiState(busy = true, progress = feedback.action.progress, driveAction = started)
+        viewModelScope.launch {
+            try {
+                if (container.settings.values.first().account?.id != account.id) {
+                    _state.value = BackupUiState(message = "Google account changed. Open Backup again.", failed = true)
+                    return@launch
+                }
+                when (feedback.action) {
+                    DriveDestructiveAction.DISCONNECT -> drive.disconnect(account)
+                    DriveDestructiveAction.DELETE_BACKUPS -> drive.deleteAll(account)
+                }
+                _state.value = BackupUiState(message = feedback.action.success)
+            } catch (e: CancellationException) {
+                _state.value = BackupUiState(driveAction = started.fail())
+                throw e
+            } catch (_: Exception) {
+                _state.value = BackupUiState(driveAction = started.fail())
+            }
+        }
     }
 
     fun cancelImport() {
@@ -250,7 +286,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun runBackup(progress: String, error: String, work: suspend () -> Unit) {
-        if (_state.value.busy || preview != null || _startup.value != BackupStartup.READY) return
+        if (_state.value.busy || _state.value.driveAction != null || preview != null || _startup.value != BackupStartup.READY) return
         _state.value = BackupUiState(busy = true, progress = progress)
         viewModelScope.launch {
             try {
