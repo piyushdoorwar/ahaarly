@@ -963,10 +963,11 @@ const Ahaarly = (() => {
       case "foodEditor": {
         const source = data.food || (data.draft ? ui.draft : data.id ? s.foods.find(f => f.id === data.id) : s.foodLog.find(f => f.id === data.fromLog));
         const f = { name: "", amount: 1, unit: "serving", ...source, ...draft };
+        const save = node("foodEditorSave", { reason: D.foodEditorBlockReason(f, data.equivalentFor) });
         if (data.equivalentFor) return modal("Edit saved food", [
           t(f.name, "title"), t("Reference portion: " + portion(f), "label", "muted"),
           row("split", field("Equivalent", "equivalent", f.equivalent, "decimal"), field("g or ml", "equivalentUnit", f.equivalentUnit)),
-          actionFooter("Save", ["saveFood"])
+          save
         ], "sheet");
         return modal(data.id ? "Edit saved food" : data.barcode && data.origin === "day" ? "Packaged food details" : "Save to My Foods", [
           f.code && t("Barcode " + f.code, "label", "muted"),
@@ -981,7 +982,7 @@ const Ahaarly = (() => {
           // SK-27: a serving or piece without a weight or volume cannot convert g or mL amounts later.
           !/^(g|kg|ml|l)$/i.test(f.unit || "") && !(Number(f.equivalent) > 0) && t("Add a weight or volume so other amounts can be logged.", "label", "muted"),
           section("Nutrition per reference portion", nutrientFields(f), draft.more && nutrientFields(f, true)),
-          button(draft.more ? "Show fewer fields" : "More nutrients", ["formToggle", "more"], "text"), actionFooter("Save", ["saveFood"])
+          button(draft.more ? "Show fewer fields" : "More nutrients", ["formToggle", "more"], "text"), save
         ], "sheet");
       }
       case "shareCatalogProduct": return modal(data.seed ? "Submit this product for review?" : "Share this product for review?", [

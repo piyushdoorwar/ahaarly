@@ -21,6 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -88,6 +90,8 @@ fun MyFoodEditor(
         listOfNotNull("Equivalent weight or volume".takeIf { equivalent.isNotBlank() && equivalent.number() == null },
             "Brand".takeIf { captureDetails && food.brand.isNullOrBlank() },
             "Pack size".takeIf { captureDetails && food.size.isNullOrBlank() })).distinct()
+    val blockedReason = foodEditorSaveBlockReason(busy, problems,
+        requestedEquivalent == null || food.supportsEquivalent(requestedEquivalent))
     val colors = LocalAhaarlyColors.current
     val decimals = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     val fields = NutrientCatalog.all.filter {
@@ -140,7 +144,6 @@ fun MyFoodEditor(
                     if (food.needsEquivalent) Text("Add a weight or volume so other amounts can be logged.", color = colors.muted)
                     if (onBarcode != null) TextButton(enabled = !busy, onClick = onBarcode) { Text("Scan barcode") }
                     if (onEstimate != null) TextButton(enabled = !busy, onClick = onEstimate) { Text("Estimate from label photo with AI") }
-                    if (problems.isNotEmpty()) Text("Check: ${problems.joinToString(", ")}", color = colors.warning)
                     if (requestedEquivalent != null) {
                         Text(initial.label, style = MaterialTheme.typography.titleSmall)
                         Text("Reference portion: ${initial.serving}", color = colors.muted)
@@ -170,8 +173,11 @@ fun MyFoodEditor(
                 }
                 if ((attemptedSave || showSaveErrorOnOpen) && !busy && saveError != null) Text(saveError, color = colors.danger,
                     modifier = Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall)
-                PrimaryButton(enabled = !busy && problems.isEmpty() && (requestedEquivalent == null || food.supportsEquivalent(requestedEquivalent)),
-                    onClick = { attemptedSave = true; onSave(food) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                if (!busy && blockedReason != null) Text(blockedReason, color = colors.muted,
+                    modifier = Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall)
+                PrimaryButton(enabled = blockedReason == null,
+                    onClick = { attemptedSave = true; onSave(food) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                        .semantics { if (!busy && blockedReason != null) stateDescription = blockedReason }) {
                     Text(if (busy) "Saving…" else "Save")
                 }
             }
@@ -204,3 +210,11 @@ private fun LoggedPortionSummary(seed: LoggedFoodSeed, food: MyFood) {
 
 internal fun String.number(): Double? = trim().replace(',', '.').toDoubleOrNull()?.takeIf(Double::isFinite)
 private fun String.optional(): String? = trim().takeIf(String::isNotBlank)
+
+/** LK-27: keep the explanation and the save gate driven by the same validation. */
+internal fun foodEditorSaveBlockReason(busy: Boolean, problems: List<String>, supportsEquivalent: Boolean): String? = when {
+    busy -> "Saving…"
+    problems.isNotEmpty() -> "Check: " + problems.joinToString(", ")
+    !supportsEquivalent -> "Enter an equivalent in the requested measure."
+    else -> null
+}

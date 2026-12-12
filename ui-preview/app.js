@@ -380,6 +380,18 @@ function block(d) {
       button.setAttribute("aria-checked", Boolean(d.checked));
       return button;
     }
+    case "foodEditorSave": {
+      const reason = el("p", "t bodyMedium muted", d.reason);
+      reason.id = "food-editor-save-reason";
+      reason.hidden = !d.reason;
+      const save = act("button primary", "Save", ["saveFood"]);
+      save.disabled = Boolean(d.reason);
+      if (d.reason) save.setAttribute("aria-describedby", reason.id);
+      const footer = add(el("div", "col"), [reason,
+        add(el("div", "row end"), [act("button text", "Cancel", ["close"]), save])]);
+      footer.dataset.foodEditorSave = "";
+      return footer;
+    }
     case "field": return fieldControl(d);
     case "filter": { const list = add(el("div", "col"), children()); list.dataset.filter = d.key; return list; }
     case "mark": return add(el("span", "mark" + (d.filled ? " mark-filled" : "")), [labelIcon("bowl")]);
@@ -676,6 +688,17 @@ function refreshScaledNutrients() {
 }
 function refreshFoodChanges() {
   const children = V.overlay(state, ui)?.children || [];
+  const footer = app.querySelector(".dialog [data-food-editor-save]");
+  const saveState = children.find(node => node.type === "foodEditorSave");
+  if (footer && saveState) {
+    const reason = footer.querySelector("#food-editor-save-reason");
+    const button = footer.querySelector('button[aria-label="Save"]');
+    if (reason.textContent !== saveState.reason) reason.textContent = saveState.reason;
+    reason.hidden = !saveState.reason;
+    button.disabled = Boolean(saveState.reason);
+    if (saveState.reason) button.setAttribute("aria-describedby", reason.id);
+    else button.removeAttribute("aria-describedby");
+  }
   for (const [attribute, type] of [["food-changes", "foodChanges"], ["log-portion-comparison", "logPortionComparison"]]) {
     const comparison = app.querySelector(".dialog [data-" + attribute + "]");
     const update = children.find(node => node.type === type);
@@ -1507,9 +1530,8 @@ function dispatch(action) {
     case "saveFood": {
       const source = data.food || (data.draft ? ui.draft : data.id ? state.foods.find(f => f.id === data.id) : state.foodLog.find(f => f.id === data.fromLog));
       const f = { amount: 1, unit: "serving", ...source, ...draft };
-      if (!value(f.name) || !value(f.unit) || !isPositive(f.amount) || !["kcal", "p", "c", "f"].every(key => value(f[key]) && Number.isFinite(amount(f[key])) && amount(f[key]) >= 0)) {
-        notify("Enter a name, reference portion, and calories, protein, carbs, and fat."); break;
-      }
+      const blocked = V.foodEditorBlockReason(f, data.equivalentFor);
+      if (blocked) { notify(blocked); break; }
       if (!setNutrients(f, source || {}, draft)) break;
       delete f.more;
       if (f.equivalent || f.equivalentUnit) {

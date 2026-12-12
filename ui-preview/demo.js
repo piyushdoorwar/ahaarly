@@ -184,6 +184,26 @@ const PreviewDemo = (() => {
   const value = input => String(input ?? "").trim();
   const amount = input => Number(value(input).replace(",", "."));
   const isPositive = input => Number.isFinite(amount(input)) && amount(input) > 0;
+  // LK-27: share the preview's save gate between the rendered control and dispatch.
+  function foodEditorBlockReason(food, requestedEquivalent) {
+    if (!value(food.name)) return "Enter a food name.";
+    if (!isPositive(food.amount) || !value(food.unit)) return "Enter a positive reference portion and unit.";
+    for (const [key, label, , max] of nutrients) {
+      const raw = value(food[key]);
+      if (!raw) {
+        if (["kcal", "p", "c", "f"].includes(key)) return "Enter " + label.toLowerCase() + " for the reference portion.";
+        continue;
+      }
+      if (!Number.isFinite(amount(raw)) || amount(raw) < 0 || amount(raw) > max)
+        return label + " is outside the supported range.";
+    }
+    if ((value(food.equivalent) || value(food.equivalentUnit)) &&
+        (!isPositive(food.equivalent) || !/^(g|ml)$/i.test(value(food.equivalentUnit))))
+      return "Enter an equivalent amount in g or mL.";
+    if (requestedEquivalent && needsSavedEquivalent(food, requestedEquivalent))
+      return "Enter an equivalent in the requested measure.";
+    return "";
+  }
   const validDrink = input => isPositive(input) && amount(input) <= 100000;
   const loggedTime = input => /^([01]\d|2[0-3]):[0-5]\d$/.test(input || "");
 
@@ -306,7 +326,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { value, amount, isPositive, validDrink, loggedTime, validDate, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { value, amount, isPositive, foodEditorBlockReason, validDrink, loggedTime, validDate, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

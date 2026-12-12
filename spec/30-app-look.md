@@ -263,3 +263,7 @@ Acceptance extends LK-25: add preview fixture cases for pending→success/error/
   Send a message and stop it: Send and Stop cross-fade, never swap hard (LK-16). Open the
   review sheet: the chat behind dims and stays still (LK-17). With "remove animations" on,
   each change happens at once.
+
+### LK-27 incremental implementation
+
+- My Foods/capture editor: the existing validation gate drives a visible reason immediately beside Save and its accessibility state description, including a missing requested equivalent. The fixture preview uses the same preview save gate for live feedback and dispatch. Regression tests added; CI and device/browser visual acceptance pending. Other LK-27 surfaces remain planned.

@@ -24,6 +24,8 @@ jobs:
         run: python3 scripts/test_release_secrets.py
       - name: Device acceptance guard tests (DS-24)
         run: python3 scripts/test_drive_acceptance.py
+      - name: UI preview interaction unit tests (LK-27)
+        run: node --test ui-preview/food-editor.test.js
       # RL-03a: skip jobs a change cannot affect; unknown paths and new branches run everything.
       - name: Detect changed areas
         id: areas
