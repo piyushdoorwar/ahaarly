@@ -83,6 +83,13 @@ receipt reconciliation across domains, remaining typed error producers,
 end-to-end packaged-food recovery and deduplicated defect candidates remain
 planned; unit and CI acceptance pending.
 
+RSI-04/06 classification coverage: existing My Foods editor missing name, unit,
+nutrient, brand and size errors now map to missing input; invalid portion, unknown,
+invalid or duplicate nutrient and invalid meal plan map to invalid input. Tests
+exercise the actual editor validator, typed result and meal-plan error mapping.
+No change to correction budgets, nutrition authority, persistence or telemetry;
+uncertain-write reconciliation and other Phase 2 work remain planned; CI pending.
+
 ## Phase 3: persistent learning and service
 
 - RSI-07 Personal learning stays local in existing About me, My Foods and

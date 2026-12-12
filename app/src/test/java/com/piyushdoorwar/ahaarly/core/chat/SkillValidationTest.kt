@@ -109,6 +109,36 @@ class SkillValidationTest {
         assertTrue(result.getValue("next").jsonPrimitive.content.contains("verified label values"))
     }
 
+    @Test fun `RSI-04 RSI-06 editor validation emits classified recovery for missing and invalid fields`() {
+        val input = """{"name":null,"brand":null,"size":null,"aliases":[],"portion":0,"unit":null,
+            "equivalent_amount":null,"equivalent_unit":null,"values":[
+            {"nutrient":"fixture_unknown","amount":1},{"nutrient":"fixture_unknown","amount":2},
+            {"nutrient":"kcal","amount":-1}],"packaged":true}"""
+        val rejected = try {
+            ChatPayload.editorDraft(input)
+            throw AssertionError("Invalid packaged food was accepted")
+        } catch (error: SkillRejected) {
+            error
+        }
+        val missing = setOf("missing_name", "missing_unit", "missing_nutrient", "missing_brand", "missing_size")
+        val invalid = setOf("invalid_portion", "unknown_nutrient", "invalid_nutrient", "duplicate_nutrient")
+        assertEquals(missing + invalid, rejected.issues.map { it.code }.toSet())
+        rejected.issues.forEach {
+            assertEquals(it.code, if (it.code in missing) RecoveryCategory.MISSING_INPUT else RecoveryCategory.INVALID_INPUT,
+                recoveryCategory(it.code))
+        }
+        val result = Json.parseToJsonElement(SkillLimits.errorResult(
+            rejected.issues.map { it.readable() }, false, rejected.issues)).jsonObject
+        assertEquals(setOf("missing_input", "invalid_input"),
+            result.getValue("recovery_categories").jsonArray.map { it.jsonPrimitive.content }.toSet())
+        assertTrue(result.getValue("next").jsonPrimitive.content.contains("verified label values"))
+    }
+
+    @Test fun `RSI-04 meal plan validation is typed invalid input`() {
+        assertEquals(RecoveryCategory.INVALID_INPUT, recoveryCategory("invalid_plan"))
+        assertEquals(RecoveryCategory.UNCLASSIFIED, recoveryCategory("missing_unregistered_fixture"))
+    }
+
     @Test fun `RSI-05 unchanged invalid inputs stop even with new tool IDs and reordered fields`() {
         val route = ModelRouting.chat(emptyList(), newPhotos = false)
         val budget = SkillLimits.CorrectionBudget()

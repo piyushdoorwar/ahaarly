@@ -16,11 +16,13 @@ internal enum class RecoveryCategory {
 
 internal fun recoveryCategory(code: String): RecoveryCategory = when (code) {
     "missing_volume", "missing_bottle_size", "missing_target", "missing_digest",
-    "incomplete_equivalent", "missing_identity", "missing_portion" -> RecoveryCategory.MISSING_INPUT
+    "incomplete_equivalent", "missing_identity", "missing_portion", "missing_name",
+    "missing_unit", "missing_nutrient", "missing_brand", "missing_size" -> RecoveryCategory.MISSING_INPUT
     "ambiguous_target", "ambiguous_product", "ambiguous_portion" -> RecoveryCategory.AMBIGUITY
     "multiple_calls", "invalid_input", "unknown_tool", "unknown_screen", "exclusive_volume",
     "invalid_fraction", "invalid_volume", "exclusive_link", "unknown_food_index", "unknown_food_id",
-    "removed_value", "invalid_label", "wrong_planned_meal" -> RecoveryCategory.INVALID_INPUT
+    "removed_value", "invalid_label", "wrong_planned_meal", "invalid_plan", "invalid_portion",
+    "unknown_nutrient", "invalid_nutrient", "duplicate_nutrient" -> RecoveryCategory.INVALID_INPUT
     "transient_failure", "network_failure" -> RecoveryCategory.TRANSIENT_FAILURE
     "unavailable_capability", "label_photo_unavailable" -> RecoveryCategory.UNAVAILABLE_CAPABILITY
     "uncertain_mutation" -> RecoveryCategory.UNCERTAIN_MUTATION
