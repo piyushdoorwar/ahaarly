@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import worker from "../src/index.js";
 import { sanitizeExceptionClass, sanitizeStackFrames, scrubString } from "../src/scrubber.js";
@@ -50,41 +51,12 @@ function jsonRequest(path, body, headers = {}) {
 describe("Cloudflare telemetry Worker", () => {
   it("OB-01 accepts valid Android usage and Health Connect batches without embedded credentials", async () => {
     const ctx = createTestEnv();
-    const installId = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
-    const res = await worker.fetch(
-      jsonRequest("/telemetry/v1/android", {
-        installId,
-        appVersion: "0.3.3",
-        sdkInt: 35,
-        events: [
-          {
-            category: "feature",
-            name: "chat_message_sent",
-            screen: "day_chat",
-            detail: "with_photo",
-            count: 1,
-          },
-          {
-            category: "health_connect",
-            name: "hc_read",
-            screen: "dashboard",
-            detail: "steps",
-            count: 1,
-          },
-          {
-            category: "feature",
-            name: "proposal_confirmed",
-            screen: "day_chat",
-            detail: "food",
-            count: 1,
-            secondary: 3,
-          },
-        ],
-      }),
-      ctx.env,
-    );
-
+    // RL-27: Kotlin serializes the same invented fixture, Worker accepts it.
+    const contract = JSON.parse(readFileSync(new URL("../../app/src/test/resources/contracts/telemetry.json", import.meta.url), "utf8"));
+    const installId = contract.request.installId;
+    const res = await worker.fetch(jsonRequest("/telemetry/v1/android", contract.request), ctx.env);
     assert.equal(res.status, 202);
+    assert.deepEqual(await res.json(), contract.response);
     assert.equal(ctx.androidPoints.length, 3);
     assert.deepEqual(ctx.androidPoints[0], {
       indexes: [installId],

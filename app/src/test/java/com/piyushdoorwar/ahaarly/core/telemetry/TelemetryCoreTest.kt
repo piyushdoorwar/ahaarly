@@ -1,6 +1,8 @@
 package com.piyushdoorwar.ahaarly.core.telemetry
 
 import java.net.SocketTimeoutException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -9,6 +11,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TelemetryCoreTest {
+    @Test fun `RL-27 telemetry request matches the shared Worker fixture`() {
+        val example = Json.parseToJsonElement(checkNotNull(javaClass.getResourceAsStream("/contracts/telemetry.json"))
+            .bufferedReader().use { it.readText() }).jsonObject.getValue("request")
+        val batch = TelemetryBatch("7c9e6679-7425-40de-944b-e07fc1f90ae7", "0.3.3", 35, listOf(
+            TelemetryEvent("feature", "chat_message_sent", "day_chat", "with_photo"),
+            TelemetryEvent("health_connect", "hc_read", "dashboard", "steps"),
+            TelemetryEvent("feature", "proposal_confirmed", "day_chat", "food", secondary = 3.0),
+        ))
+        assertEquals(example, Json.parseToJsonElement(TelemetryScrubber.encodeBatch(batch)))
+    }
+
 
     @Test
     fun `OB-05 validates anonymous UUIDv4 install IDs and suppresses dev build uploads`() {

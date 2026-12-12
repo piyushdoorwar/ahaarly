@@ -10,6 +10,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpdateCoreTest {
+    @Test fun `RL-27 the shared release manifest is accepted by the Android parser`() {
+        val text = checkNotNull(javaClass.getResourceAsStream("/contracts/release.json"))
+            .bufferedReader().use { it.readText() }
+        val release = checkNotNull(LatestRelease.parse(text))
+        assertEquals(AppVersion(0, 2, 11), release.appVersion)
+        assertEquals(AppVersion(0, 2, 10), release.minimumVersion)
+        assertEquals("v0.2.11", release.tag)
+        assertEquals("https://github.com/piyushdoorwar/ahaarly/releases/download/v0.2.11/ahaarly-0.2.11.apk", release.apkUrl)
+        assertEquals("a".repeat(64), release.apkSha256)
+        assertEquals(1254439L, release.apkSize)
+        assertEquals("2026-12-08T10:00:00Z", release.publishedAt)
+        assertEquals("Invented release", release.notes)
+    }
+
     @Test fun `UP-10 a manifest minimum blocks only releases below it`() {
         val release = LatestRelease.parse(manifest().dropLast(1) + ""","min_supported":"0.0.2"}""")!!
         val old = BackendVersionGate("0.0.1")

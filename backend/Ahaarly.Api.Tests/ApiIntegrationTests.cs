@@ -30,7 +30,8 @@ public sealed class ApiIntegrationTests
         var publication = Directory.CreateTempSubdirectory("ahaarly-version-floor-");
         try
         {
-            const string latest = """{"schema":1,"version":"0.2.11","min_supported":"0.2.10"}""";
+            // RL-27: the same manifest is parsed by Android and served by the origin.
+            var latest = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "contracts", "release.json"));
             var manifest = Path.Combine(publication.FullName, "latest.json");
             await File.WriteAllTextAsync(manifest, latest);
             await using var harness = await TestOrigin.CreateAsync(extraConfig: new Dictionary<string, string?>

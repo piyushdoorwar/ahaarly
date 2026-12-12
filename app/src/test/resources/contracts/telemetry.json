@@ -1,0 +1,32 @@
+{
+  "request": {
+    "installId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "appVersion": "0.3.3",
+    "sdkInt": 35,
+    "events": [
+      {
+        "category": "feature",
+        "name": "chat_message_sent",
+        "screen": "day_chat",
+        "detail": "with_photo"
+      },
+      {
+        "category": "health_connect",
+        "name": "hc_read",
+        "screen": "dashboard",
+        "detail": "steps"
+      },
+      {
+        "category": "feature",
+        "name": "proposal_confirmed",
+        "screen": "day_chat",
+        "detail": "food",
+        "secondary": 3.0
+      }
+    ]
+  },
+  "response": {
+    "status": "accepted",
+    "written": 3
+  }
+}

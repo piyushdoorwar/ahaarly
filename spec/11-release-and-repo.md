@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved (Built except RL-14 Play app signing, PL-Q9, and the test coverage in RL-26..RL-30)
+Status: Approved (RL-27 shared contract tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 coverage gaps, RL-28..RL-30)
 
 ## Identity
 
@@ -200,6 +200,10 @@ official release pages for the current stable version and pin it in
   values, and both the Android tests (RL-26) and the backend tests read them: the app
   serialises and parses them, the backend accepts and produces them. A field renamed or
   dropped on one side fails CI on that side. *(test)*
+  Shared fixtures live in `app/src/test/resources/contracts/`, including auth/profile,
+  catalog/report/deletion operations, the public release manifest and Android telemetry
+  (the Worker consumes the telemetry fixture). Server-generated IDs and timestamps are
+  checked for their wire types before normalization; no real account or food data is used.
 - RL-28 **Health Connect sync and the repositories that hold user data are tested.**
   `HealthConnectGateway` sits behind an interface so tests can use an in-memory fake.
   Against an in-memory Room database and that fake: confirming twice leaves one record

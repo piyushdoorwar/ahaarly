@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "version": "0.2.11",
+  "tag": "v0.2.11",
+  "published_at": "2026-12-08T10:00:00Z",
+  "apk_url": "https://github.com/piyushdoorwar/ahaarly/releases/download/v0.2.11/ahaarly-0.2.11.apk",
+  "apk_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "apk_size": 1254439,
+  "notes": "Invented release",
+  "min_supported": "0.2.10"
+}
