@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -360,7 +359,7 @@ private fun BackupProgressControl(progress: BackupTransferProgress) {
         BackupTransferPhase.MAINTENANCE -> "Maintaining restore points…"
     }
     Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium)
-        .background(lerp(colors.primary, Color.Black, 0.55f))
+        .background(lerp(colors.primary, colors.scrim, 0.55f))
         .semantics {
             progressBarRangeInfo = if (percent == null) ProgressBarRangeInfo.Indeterminate
                 else ProgressBarRangeInfo(percent.toFloat(), 0f..100f)
