@@ -1,0 +1,1203 @@
+{
+  "uid": "ahaarly-audience",
+  "title": "Ahaarly — Audience and acquisition",
+  "description": "OB-L17: independent aggregate audience stages; no person-level linkage. Read telemetry/README.md for dependencies, definitions and privacy.",
+  "tags": [
+    "ahaarly",
+    "audience"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "utc",
+  "refresh": "",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "CF_WEB_ANALYTICS",
+        "label": "Cloudflare read-only Infinity data source",
+        "type": "datasource",
+        "query": "yesoreyeram-infinity-datasource",
+        "regex": "/^Ahaarly Cloudflare Web Analytics$/",
+        "current": {},
+        "hide": 0,
+        "refresh": 1
+      },
+      {
+        "name": "CF_ACCOUNT_ID",
+        "type": "constant",
+        "label": "Cloudflare account ID",
+        "query": "REPLACE_ACCOUNT_ID",
+        "current": {
+          "text": "REPLACE_ACCOUNT_ID",
+          "value": "REPLACE_ACCOUNT_ID"
+        },
+        "hide": 2
+      },
+      {
+        "name": "CF_ZONE_ID",
+        "type": "constant",
+        "label": "Cloudflare zone ID",
+        "query": "REPLACE_ZONE_ID",
+        "current": {
+          "text": "REPLACE_ZONE_ID",
+          "value": "REPLACE_ZONE_ID"
+        },
+        "hide": 2
+      },
+      {
+        "name": "datasource",
+        "label": "Cloudflare Analytics Engine",
+        "type": "datasource",
+        "query": "vertamedia-clickhouse-datasource",
+        "regex": "/^Cloudflare Analytics Engine$/",
+        "current": {},
+        "hide": 0
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "Website audience",
+      "type": "link",
+      "url": "/d/ahaarly-website-audience",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "title": "Android observability",
+      "type": "link",
+      "url": "/d/ahaarly-android-obs",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "title": "Backend observability",
+      "type": "link",
+      "url": "/d/ahaarly-backend-obs",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 100,
+      "title": "How to interpret this dashboard",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 5
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Independent aggregates, not a cohort funnel.** Visits are Cloudflare RUM estimates; APK responses count origin GET 200/206 (cache hits and GitHub updates excluded); installations are distinct anonymous IDs observed in the range, not people or new installs. No identity joins or conversion percentages. Country totals can overlap across the range. Blank/error is not zero. Use a range of seven days by default and never exceed the provider's dataset limit."
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "transparent": true
+    },
+    {
+      "id": 101,
+      "title": "Stage 1 · Website visits by country",
+      "type": "table",
+      "description": "Independent RUM country totals, not unique people.",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 8,
+        "h": 9
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 250, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { countryName } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.countryName",
+              "text": "Country",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 102,
+      "title": "Stage 2 · Origin APK responses by country",
+      "type": "table",
+      "description": "Counts successful origin responses, including ranges; not unique downloads.",
+      "gridPos": {
+        "x": 8,
+        "y": 5,
+        "w": 8,
+        "h": 9
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT if(blob3 = '', 'Unknown', blob3) AS country, SUM(_sample_interval * double1) AS responses FROM ahaarly_backend WHERE index1 = 'apk_download' AND blob1 = 'production' AND $timeFilter GROUP BY country ORDER BY responses DESC LIMIT 250",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 103,
+      "title": "Stage 3 · Active installs by country",
+      "type": "table",
+      "description": "Only countries with at least five observed distinct IDs. Other shown separately below; no country labels for smaller groups.",
+      "gridPos": {
+        "x": 16,
+        "y": 5,
+        "w": 8,
+        "h": 9
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob10 AS country, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob10 != '' GROUP BY country HAVING installs >= 5 ORDER BY installs DESC LIMIT 250",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 104,
+      "title": "Other / unknown country install counts",
+      "type": "stat",
+      "description": "Sum of distinct install counts across countries with fewer than five IDs and unknown country. An install may occur in more than one country.",
+      "gridPos": {
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT SUM(installs) AS installs FROM (SELECT COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter GROUP BY blob10 HAVING installs < 5 OR blob10 = '')",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 105,
+      "title": "All observed active installs",
+      "type": "stat",
+      "description": "Distinct IDs across all events in the selected range, not a sum of country groups.",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 5
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 106,
+      "title": "Stage 4 · Signed-in accounts (unavailable)",
+      "type": "text",
+      "gridPos": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 5
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "OB-L1 account aggregates are not implemented yet. When available, show global daily/weekly/monthly account counts only; no country attribution and no installation-to-account joins."
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "transparent": true
+    },
+    {
+      "id": 107,
+      "title": "Origin APK responses by release version",
+      "type": "table",
+      "description": "Includes other overflow bucket; cache hits not included.",
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob2 AS apk_version, SUM(_sample_interval * double1) AS responses FROM ahaarly_backend WHERE index1 = 'apk_download' AND blob1 = 'production' AND $timeFilter GROUP BY apk_version ORDER BY responses DESC LIMIT 30",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 108,
+      "title": "Origin APK responses by country and version",
+      "type": "table",
+      "description": "Top 100 aggregate response groups, not unique downloads.",
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT if(blob3 = '', 'Unknown', blob3) AS country, blob2 AS apk_version, SUM(_sample_interval * double1) AS responses FROM ahaarly_backend WHERE index1 = 'apk_download' AND blob1 = 'production' AND $timeFilter GROUP BY country, apk_version ORDER BY responses DESC LIMIT 100",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 110,
+      "title": "Active installs by App version",
+      "type": "table",
+      "description": "All observed events. Named groups require five observed distinct IDs; missing/smaller groups are not shown. Dimensions may overlap.",
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob3 AS app_version, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob3 != '' GROUP BY app_version HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 111,
+      "title": "Active installs by Android SDK",
+      "type": "table",
+      "description": "All observed events. Named groups require five observed distinct IDs; missing/smaller groups are not shown. Dimensions may overlap.",
+      "gridPos": {
+        "x": 8,
+        "y": 27,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob4 AS android_sdk, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob4 != '' GROUP BY android_sdk HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 112,
+      "title": "Active installs by Manufacturer",
+      "type": "table",
+      "description": "App-open events only. Named groups require five observed distinct IDs; missing/smaller groups are not shown. Dimensions may overlap.",
+      "gridPos": {
+        "x": 16,
+        "y": 27,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob11 AS manufacturer, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob11 != '' GROUP BY manufacturer HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 113,
+      "title": "Active installs by Device model",
+      "type": "table",
+      "description": "App-open events only. Named groups require five observed distinct IDs; missing/smaller groups are not shown. Dimensions may overlap.",
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob12 AS device_model, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob12 != '' GROUP BY device_model HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 114,
+      "title": "Active installs by Language",
+      "type": "table",
+      "description": "App-open events only. Named groups require five observed distinct IDs; missing/smaller groups are not shown. Dimensions may overlap.",
+      "gridPos": {
+        "x": 8,
+        "y": 35,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob13 AS language, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob13 != '' GROUP BY language HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 115,
+      "title": "Active installs by Form factor",
+      "type": "table",
+      "description": "App-open events only. Named groups require five observed distinct IDs; missing/smaller groups are not shown. Dimensions may overlap.",
+      "gridPos": {
+        "x": 16,
+        "y": 35,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob14 AS form_factor, COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND blob1 = 'lifecycle' AND blob2 = 'app_open' AND blob14 != '' GROUP BY form_factor HAVING installs >= 5 ORDER BY installs DESC LIMIT 50",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 201,
+      "title": "Website page views and visits",
+      "type": "timeseries",
+      "description": "Cloudflare Web Analytics estimates; visits are not unique people. Range up to 30 days, subject to dataset limits.",
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "timeseries",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 31, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [date_ASC]) { count sum { visits } dimensions { date } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 202,
+      "title": "Website audience by country",
+      "type": "geomap",
+      "description": "Country codes as returned by Cloudflare; unmapped values remain in the adjacent table.",
+      "gridPos": {
+        "x": 0,
+        "y": 51,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 250, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { countryName } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.countryName",
+              "text": "Country",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "view": {
+          "id": "zero",
+          "lat": 0,
+          "lon": 0,
+          "zoom": 1
+        },
+        "layers": [
+          {
+            "name": "Page views",
+            "type": "markers",
+            "location": {
+              "mode": "lookup",
+              "lookup": "Country",
+              "gazetteer": "public/gazetteer/countries.json"
+            },
+            "config": {
+              "style": {
+                "size": {
+                  "field": "Page views",
+                  "min": 4,
+                  "max": 20
+                },
+                "color": {
+                  "fixed": "blue"
+                },
+                "opacity": 0.65
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 204,
+      "title": "Browsers",
+      "type": "table",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 50, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { userAgentBrowser } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.userAgentBrowser",
+              "text": "Browser",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 205,
+      "title": "Operating systems",
+      "type": "table",
+      "description": "",
+      "gridPos": {
+        "x": 8,
+        "y": 60,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 50, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { userAgentOS } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.userAgentOS",
+              "text": "Operating system",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 206,
+      "title": "Device types",
+      "type": "table",
+      "description": "",
+      "gridPos": {
+        "x": 16,
+        "y": 60,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 20, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { deviceType } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.deviceType",
+              "text": "Device type",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 207,
+      "title": "Top referrer hosts",
+      "type": "table",
+      "description": "Top 25 by page views. Host only; no referrer path or query.",
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 25, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { refererHost } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.refererHost",
+              "text": "Referrer",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 208,
+      "title": "Top pages",
+      "type": "table",
+      "description": "Top 25 by page views. Path only; no query strings.",
+      "gridPos": {
+        "x": 12,
+        "y": 68,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "table",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 25, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [count_DESC]) { count sum { visits } dimensions { requestPath } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.requestPath",
+              "text": "Page",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 209,
+      "title": "Edge HTTP requests (not visits)",
+      "type": "timeseries",
+      "description": "All client requests to this hostname, including assets, API and cached responses; separate from website visits.",
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "timeseries",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { zones(filter: { zoneTag: \\\"${CF_ZONE_ID}\\\" }) { rows: httpRequestsAdaptiveGroups(limit: 31, filter: { clientRequestHTTPHost: \\\"ahaarly.piyushdoorwar.com\\\", requestSource: \\\"eyeball\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [date_ASC]) { count  dimensions { date } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.zones[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.zones[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "count",
+              "text": "Edge requests",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}

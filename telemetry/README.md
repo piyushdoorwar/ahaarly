@@ -38,6 +38,32 @@ References: [Cloudflare GraphQL limits](https://developers.cloudflare.com/analyt
 [Infinity configuration](https://grafana.com/docs/plugins/yesoreyeram-infinity-datasource/latest/configure/),
 [Infinity URL options](https://grafana.com/docs/plugins/yesoreyeram-infinity-datasource/latest/advanced-features/url/).
 
+## Unified audience dashboard (OB-L17)
+
+Import `grafana/ahaarly-audience.json` after configuring the two read-only data sources
+above: the dedicated Web Analytics Infinity source and the existing Cloudflare
+Analytics Engine Altinity source (named `Cloudflare Analytics Engine`). Set the
+same account/zone variables as the website dashboard. The existing three dashboards
+link to it; link it from the separate OB-L11 overview when that is built.
+
+The acquisition stages are adjacent country tables, not joined cohorts. Website
+visits, origin APK responses and observed active installation IDs have different
+denominators. Do not calculate conversions from them. The global distinct install
+count is separate from country-group counts; travel/version changes can produce
+overlap. Countries with fewer than five observed distinct IDs, or missing country,
+are returned only as a single Other/unknown aggregate (sum of per-country distinct
+counts). No small-country labels leave SQL. Named device dimensions require five
+observed IDs and are queried one at a time; missing/small device groups are omitted.
+Device dimensions use app-open events only, so legacy builds may be absent.
+Production download counts are sample-weighted origin responses, not total downloads.
+
+OB-L1 signed-in account aggregates are not implemented; the fourth stage explicitly
+shows unavailable. When available, add global totals only, never country attribution
+or an install/account join. No new telemetry collection is required for OB-L17.
+Verify the actual panels with both sources configured before rollout; compare
+same-range totals to the individual dashboards, verify small-country suppression,
+and distinguish missing telemetry or query errors from zero traffic.
+
 ## Local verification
 
 ```sh

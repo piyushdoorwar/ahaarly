@@ -12,12 +12,19 @@
   "title": "Ahaarly Backend, VM & PostgreSQL",
   "uid": "ahaarly-backend-obs",
   "description": "First-party VM, .NET 10 runtime, PostgreSQL, API traffic, and barcode catalog metrics from Cloudflare Workers Analytics Engine (spec 21).",
-  "tags": ["ahaarly", "backend", "cloudflare"],
+  "tags": [
+    "ahaarly",
+    "backend",
+    "cloudflare"
+  ],
   "timezone": "browser",
   "schemaVersion": 39,
   "version": 1,
   "refresh": "1m",
-  "time": { "from": "now-24h", "to": "now" },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
   "templating": {
     "list": [
       {
@@ -35,8 +42,16 @@
       "id": 1,
       "type": "stat",
       "title": "PostgreSQL Readiness (%)",
-      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "percent",
@@ -44,9 +59,18 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "red", "value": null },
-              { "color": "yellow", "value": 99 },
-              { "color": "green", "value": 99.9 }
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 99
+              },
+              {
+                "color": "green",
+                "value": 99.9
+              }
             ]
           }
         },
@@ -67,10 +91,21 @@
       "id": 2,
       "type": "stat",
       "title": "API Requests",
-      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "fieldConfig": {
-        "defaults": { "unit": "short", "decimals": 0 },
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
         "overrides": []
       },
       "targets": [
@@ -88,8 +123,16 @@
       "id": 3,
       "type": "stat",
       "title": "HTTP 5xx Errors",
-      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -97,8 +140,14 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "red", "value": 1 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
             ]
           }
         },
@@ -119,10 +168,21 @@
       "id": 4,
       "type": "stat",
       "title": "PostgreSQL DB Size",
-      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "fieldConfig": {
-        "defaults": { "unit": "decmbytes", "decimals": 1 },
+        "defaults": {
+          "unit": "decmbytes",
+          "decimals": 1
+        },
         "overrides": []
       },
       "targets": [
@@ -140,10 +200,21 @@
       "id": 5,
       "type": "timeseries",
       "title": "VM & Process Utilisation (.NET CPU %, VM RAM %, VM Disk %)",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "fieldConfig": {
-        "defaults": { "unit": "percent", "min": 0 },
+        "defaults": {
+          "unit": "percent",
+          "min": 0
+        },
         "overrides": []
       },
       "targets": [
@@ -161,10 +232,21 @@
       "id": 6,
       "type": "timeseries",
       "title": ".NET 10 Memory: Working Set vs Managed GC Heap (MB)",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "fieldConfig": {
-        "defaults": { "unit": "decmbytes", "min": 0 },
+        "defaults": {
+          "unit": "decmbytes",
+          "min": 0
+        },
         "overrides": []
       },
       "targets": [
@@ -182,10 +264,21 @@
       "id": 7,
       "type": "timeseries",
       "title": ".NET 10 ThreadPool Threads, Pending Queue & Gen 2 GC",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 12
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "fieldConfig": {
-        "defaults": { "unit": "short", "min": 0 },
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
         "overrides": []
       },
       "targets": [
@@ -203,10 +296,21 @@
       "id": 8,
       "type": "timeseries",
       "title": "PostgreSQL Ping Latency (ms) & Active Connections",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "fieldConfig": {
-        "defaults": { "unit": "ms", "min": 0 },
+        "defaults": {
+          "unit": "ms",
+          "min": 0
+        },
         "overrides": []
       },
       "targets": [
@@ -224,10 +328,21 @@
       "id": 9,
       "type": "timeseries",
       "title": "API Requests, Rate Limits (429), 5xx & p95 Latency (ms)",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 20
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "fieldConfig": {
-        "defaults": { "unit": "short", "min": 0 },
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
         "overrides": []
       },
       "targets": [
@@ -245,10 +360,21 @@
       "id": 10,
       "type": "timeseries",
       "title": "Barcode lookup results",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 20
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "fieldConfig": {
-        "defaults": { "unit": "short", "min": 0 },
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
         "overrides": []
       },
       "targets": [
@@ -266,8 +392,16 @@
       "id": 11,
       "type": "table",
       "title": "Unhandled Backend Server Errors by Route & Exception",
-      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 28 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 28
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -278,6 +412,16 @@
           "query": "SELECT blob3 AS route, blob5 AS exception_type, blob2 AS version, SUM(_sample_interval * double1) AS occurrences FROM ahaarly_backend WHERE index1 = 'server_error' AND $timeFilter GROUP BY route, exception_type, version ORDER BY occurrences DESC LIMIT 25"
         }
       ]
+    }
+  ],
+  "links": [
+    {
+      "title": "Unified audience",
+      "type": "link",
+      "url": "/d/ahaarly-audience",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false
     }
   ]
 }
