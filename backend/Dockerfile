@@ -9,7 +9,7 @@ COPY app/src/main/resources/ahaarly-nutrients.json /src/app/src/main/resources/
 COPY site/ /src/site/
 RUN dotnet publish Ahaarly.Api --configuration Release --no-restore --output /out
 RUN ConnectionStrings__Catalog='Host=localhost;Database=ahaarly;Username=postgres' \
-    dotnet ef migrations bundle --project Ahaarly.Api --configuration Release --output /out/efbundle
+    dotnet ef migrations bundle --project Ahaarly.Api --context CatalogDb --configuration Release --output /out/efbundle
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
