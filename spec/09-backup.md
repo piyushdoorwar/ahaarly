@@ -198,3 +198,5 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
   profile, and photos are back, the API key is not, and Health Connect has no duplicates.
 - Revoke the app's access in the Google account settings, then check Backup shows
   "Access was removed; connect again".
+
+- BK-24a **Backup progress in place.** In the Google Drive section, replace Back up now with a non-interactive progress control of the same minimum 48dp height: dark green track, primary green fill, loading glyph and percentage when known. Preparation and maintenance are indeterminate. Use the actual acknowledged staged bytes (DS-25), not a time estimate. Keep the control until the backup attempt finishes; reserve 100% for committed success. Restore the normal action and show success, pending changes or error next to the Drive account, never duplicate Drive backup progress or results below Backup file. Disable competing Drive actions during transfer. Keep file operations distinct and retain their existing feedback. Respect reduced motion and accessibility progress semantics (LK-19a).

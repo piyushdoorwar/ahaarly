@@ -220,3 +220,5 @@ Not built until phase 1 is Built and the open questions below are answered.
   sees "Sign up in the Ahaarly app first" with the download link, and nothing is created
   (as GA-L5). An account with no Drive sync data (no head in `appDataFolder`, DS-30) sees
   "Connect Google Drive in the app first". *(test)*
+
+- DS-25 **Observable transfer coverage.** After consistent capture and payload serialization, use the sum of staged photo and snapshot/segment bytes as the stable denominator for the captured batch. Count Drive-acknowledged chunk offsets and verified already-present objects; do not count bytes merely sent, double-count retries, or include changes created after capture. Report monotonic progress capped at 99% until head publication, account recheck, outbox acknowledgement and status persistence complete. Preparation, no-change verification and daily restore-point maintenance have no invented percentage. A failed or cancelled run must clear the running UI without claiming success; pending changes remain visible. Do not expose content in progress telemetry.

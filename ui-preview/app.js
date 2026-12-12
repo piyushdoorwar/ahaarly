@@ -301,6 +301,18 @@ function block(d) {
     ]);
     case "center": return add(el("div", "centered"), children());
     case "rule": return el("div", "divider rule");
+    case "backupProgress": {
+      const control = el("div", "backup-progress");
+      control.setAttribute("role", "progressbar");
+      control.setAttribute("aria-label", d.label);
+      if (d.percent != null) {
+        control.setAttribute("aria-valuenow", d.percent);
+        const fill = el("div", "backup-progress-fill");
+        fill.style.width = d.percent + "%";
+        control.append(fill);
+      }
+      return add(control, [add(el("div", "backup-progress-label status is-busy"), [labelIcon("status-running"), d.label + (d.percent == null ? "" : " " + d.percent + "%")])]);
+    }
     case "button": return act("button " + d.variant + (d.block ? " block" : ""), d.label, d.action,
       [d.name && labelIcon(d.name), d.label]);
     case "google": return act("button primary block", d.busy ? "Signing in…" : "Continue with Google", d.busy ? null : d.action);
@@ -1591,16 +1603,38 @@ function dispatch(action) {
       });
       break;
     case "disconnectDrive": state.drive = false; close(true); notify("Google Drive disconnected"); break;
-    case "backupDrive":
-      simulate("drive", online => {
-        if (!online) { state.driveError = "No connection. Try again."; return; }
-        state.driveError = null;
-        ui.backupChecked = true;
-        state.driveFiles.unshift({ id: nextId(), label: "Ahaarly backup · " + V.dateLabel(V.today), size: "Demo backup", copy: structuredClone(snapshot()) });
-        state.driveFiles = state.driveFiles.slice(0, 5);
-        notify("Backup saved to demo Drive");
-      });
+    case "backupDrive": {
+      if (ui.busy) break;
+      ui.busy = { operation: "driveBackup" };
+      ui.backupPhase = "Preparing backup…";
+      ui.backupPercent = null;
+      const online = ui.mode !== "offline";
+      // Browser-only fixture: simulate discrete acknowledged chunks, not a production estimate.
+      const stages = online ? [0, 18, 46, 72, 99] : [0, 18];
+      const next = () => {
+        if (ui.busy?.operation !== "driveBackup") return;
+        if (stages.length) {
+          ui.backupPercent = stages.shift();
+          ui.backupPhase = ui.backupPercent === 99 ? "Finalizing backup…" : "Backing up…";
+          draw();
+          serviceTimer = setTimeout(next, 650);
+          return;
+        }
+        delete ui.busy;
+        delete ui.backupPercent;
+        delete ui.backupPhase;
+        if (!online) state.driveError = "No connection. Try again.";
+        else {
+          state.driveError = null;
+          ui.backupChecked = true;
+          state.driveFiles.unshift({ id: nextId(), label: "Ahaarly backup · " + V.dateLabel(V.today), size: "Demo backup", copy: structuredClone(snapshot()) });
+          state.driveFiles = state.driveFiles.slice(0, 5);
+        }
+        persist(); draw();
+      };
+      serviceTimer = setTimeout(next, 600);
       break;
+    }
     case "prepareRestore": prepareRestore(state.driveFiles.find(f => f.id === a)?.copy); return;
     case "sampleBackup": {
       const sample = V.seed();

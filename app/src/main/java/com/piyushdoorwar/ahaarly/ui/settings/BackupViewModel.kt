@@ -35,6 +35,7 @@ data class BackupUiState(
     val olderDrivePoint: Boolean = false,
     val progress: String? = null,
     val driveAction: DriveActionFeedback? = null,
+    val driveBackup: Boolean = false,
 ) {
     internal fun restoring() = copy(busy = true, message = null, failed = false, progress = "Restoring backup…")
     internal fun retryableFailure(reason: String) = copy(busy = false, message = reason, failed = true, progress = null)
@@ -47,6 +48,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     internal val driveStatus = drive.status
     internal val pendingChanges = container.database.syncOutbox().observePending()
     internal val uploading = drive.uploading
+    internal val transferProgress = drive.transferProgress
     internal val driveAvailable get() = drive.authorization.available()
     private val _authorization = MutableStateFlow<PendingIntent?>(null)
     internal val authorization = _authorization.asStateFlow()
@@ -147,9 +149,9 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    internal fun backUpNow() = runBackup("Backing up to Drive…", "Couldn't back up to Drive.") {
-        val uploaded = drive.backUp()
-        _state.value = BackupUiState(message = if (uploaded) "Backed up to Google Drive." else "Your Drive backup is up to date.")
+    internal fun backUpNow() = runBackup("Backing up to Drive…", "Couldn't back up to Drive.", driveBackup = true) {
+        drive.backUp()
+        _state.value = BackupUiState(driveBackup = true)
     }
 
     internal fun recordConnectedBackupSeen(account: SignedInAccount) {
@@ -285,9 +287,9 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         try { work() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
     }
 
-    private fun runBackup(progress: String, error: String, work: suspend () -> Unit) {
+    private fun runBackup(progress: String, error: String, driveBackup: Boolean = false, work: suspend () -> Unit) {
         if (_state.value.busy || _state.value.driveAction != null || preview != null || _startup.value != BackupStartup.READY) return
-        _state.value = BackupUiState(busy = true, progress = progress)
+        _state.value = BackupUiState(busy = true, progress = progress, driveBackup = driveBackup)
         viewModelScope.launch {
             try {
                 work()
@@ -302,7 +304,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
             } catch (_: Exception) {
                 _state.value = BackupUiState(message = error, failed = true)
             } finally {
-                if (_state.value.busy) _state.value = _state.value.copy(busy = false, progress = null)
+                if (_state.value.busy || driveBackup) _state.value = _state.value.copy(busy = false, progress = null, driveBackup = driveBackup)
             }
         }
     }

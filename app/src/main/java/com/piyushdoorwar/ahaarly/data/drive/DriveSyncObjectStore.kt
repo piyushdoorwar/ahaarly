@@ -34,7 +34,10 @@ internal class DriveSyncObjectStore(
         }
     }
 
-    override suspend fun put(name: String, file: File, mime: String, replace: Boolean) {
+    override suspend fun put(name: String, file: File, mime: String, replace: Boolean) =
+        putWithProgress(name, file, mime, replace) {}
+
+    override suspend fun putWithProgress(name: String, file: File, mime: String, replace: Boolean, onCovered: (Long) -> Unit) {
         val photo = mime == "image/jpeg"
         val fingerprint = file.sha256()
         if (photo) {
@@ -49,14 +52,16 @@ internal class DriveSyncObjectStore(
         if (existing != null) {
             if (existing.fingerprint == fingerprint && existing.bytes == file.length()) {
                 checkAccount()
+                onCovered(file.length())
                 return
             }
             if (!replace) throw InvalidSyncFile("A backup photo does not match its hash.")
         }
-        val uploaded = files.uploadSync(name, file, fingerprint, mime, device, existing)
+        val uploaded = files.uploadSync(name, file, fingerprint, mime, device, existing, onCovered)
         checkAccount()
         if (uploaded.name != name || uploaded.fingerprint != fingerprint || uploaded.bytes != file.length())
             throw DriveFailure.UNAVAILABLE
         uploadedBytes += file.length()
+        onCovered(file.length())
     }
 }

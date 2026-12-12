@@ -48,6 +48,28 @@ class IncrementalUploaderTest {
     private fun uploader(source: Source, store: Store) =
         IncrementalUploader(source, store, device, "Phone", "test", { "2026-12-11T00:00:00Z" })
 
+    @Test fun BK_24a_progress_covers_staged_bytes_and_waits_for_head() = runBlocking {
+        val source = Source()
+        val store = Store()
+        val events = mutableListOf<BackupTransferProgress>()
+        val engine = IncrementalUploader(source, store, device, "Phone", "test",
+            { "2026-12-11T00:00:00Z" }, onProgress = { events += it })
+        store.beforeHeadWrite = {
+            assertEquals(BackupTransferPhase.FINALIZING, events.last().phase)
+            assertEquals(99, events.last().percent)
+            assertTrue(source.acknowledgements.isEmpty())
+        }
+        engine.upload()
+        assertEquals(0, events.first().percent)
+        val values = events.mapNotNull { it.percent }
+        assertEquals(values.sorted(), values)
+        assertTrue(values.all { it in 0..99 })
+        assertEquals(listOf(10L), source.acknowledgements)
+        events.clear()
+        assertNull(engine.upload())
+        assertTrue(events.isEmpty())
+    }
+
     @Test fun DS_08_photos_then_snapshot_then_head_then_acknowledgement() = runBlocking {
         val source = Source()
         val store = Store()

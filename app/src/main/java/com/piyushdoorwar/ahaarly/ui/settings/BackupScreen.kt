@@ -1,6 +1,16 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import com.piyushdoorwar.ahaarly.data.drive.BackupTransferProgress
+import com.piyushdoorwar.ahaarly.data.drive.BackupTransferPhase
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
@@ -74,6 +84,8 @@ fun BackupScreen(
     val driveFiles by vm.files.collectAsStateWithLifecycle()
     val pending by vm.pendingChanges.collectAsStateWithLifecycle(initialValue = null)
     val uploading by vm.uploading.collectAsStateWithLifecycle()
+    val transfer by vm.transferProgress.collectAsStateWithLifecycle()
+    val backingUp = uploading || (state.busy && state.driveBackup)
     val connected = drive?.owner == account.id && drive?.error != REVOKE_FAILED
     val disconnectPending = drive?.owner == account.id && drive?.error == REVOKE_FAILED
     var now by remember { mutableStateOf(Instant.now()) }
@@ -120,7 +132,7 @@ fun BackupScreen(
                     connected -> {
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .clickable(enabled = !state.busy, role = Role.Button, onClickLabel = "Disconnect Google Drive") {
+                                .clickable(enabled = !state.busy && !backingUp, role = Role.Button, onClickLabel = "Disconnect Google Drive") {
                                     vm.openDriveAction(account, DriveDestructiveAction.DISCONNECT)
                                 }.padding(vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
@@ -135,10 +147,12 @@ fun BackupScreen(
                         val current = drive
                         if (current != null && INCREMENTAL_BACKUP_ENABLED) {
                             val statusText = backupStatusText(current, pending, uploading, now)
-                            Text(statusText, color = if (current.error != null) colors.warning else colors.muted,
+                            if (!backingUp) Text(if (current.error == null && current.initialSnapshotComplete && pending?.count == 0 && current.lastTime != null)
+                                "Backup is up to date · $statusText" else statusText,
+                                color = if (current.error != null) colors.warning else colors.muted,
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                            if (current.error == null) incrementalOverdueSince(pending?.oldest, now)?.let { since ->
+                            if (!backingUp && current.error == null) incrementalOverdueSince(pending?.oldest, now)?.let { since ->
                                 val date = since.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
                                 Text("No backup since $date", color = colors.warning, style = MaterialTheme.typography.bodyMedium)
                             }
@@ -157,15 +171,15 @@ fun BackupScreen(
                             }
                         }
                         val accessRemoved = current?.error == "Access was removed; connect again."
-                        PrimaryButton(onClick = { if (accessRemoved) vm.connectDrive(account) else vm.backUpNow() },
-                            modifier = Modifier.fillMaxWidth(), enabled = !state.busy && !uploading) {
-                            Text(when {
-                                uploading -> "Backing up…"
-                                accessRemoved -> "Connect again"
-                                else -> "Back up now"
-                            })
+                        if (state.driveBackup && state.failed && current?.error == null && !backingUp) {
+                            state.message?.let { Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                         }
-                        TextButton(onClick = { driveOptions = true }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+                        if (backingUp) BackupProgressControl(transfer ?: BackupTransferProgress(BackupTransferPhase.PREPARING))
+                        else PrimaryButton(onClick = { if (accessRemoved) vm.connectDrive(account) else vm.backUpNow() },
+                            modifier = Modifier.fillMaxWidth(), enabled = !state.busy) {
+                            Text(if (accessRemoved) "Connect again" else "Back up now")
+                        }
+                        TextButton(onClick = { driveOptions = true }, enabled = !state.busy && !backingUp, modifier = Modifier.fillMaxWidth()) {
                             Text("More options")
                         }
                     }
@@ -192,13 +206,13 @@ fun BackupScreen(
                 SettingsRow("Export or import", onClick = { fileOptions = true }, enabled = !state.busy)
             }
         }
-        if (state.busy && state.counts == null && driveAction == null) item {
+        if (state.busy && !state.driveBackup && state.counts == null && driveAction == null) item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActivityProgress(Modifier.padding(8.dp))
                 Text(state.progress ?: "Working…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
         }
-        if (state.counts == null) state.message?.let { message ->
+        if (state.counts == null && !state.driveBackup) state.message?.let { message ->
             item { Text(message, color = if (state.failed) colors.warning else colors.muted,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         }
@@ -336,3 +350,32 @@ fun BackupRecoveryScreen(failed: Boolean, retry: () -> Unit) {
 private fun formatDriveTime(time: Instant): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .format(time.atZone(ZoneId.systemDefault()))
+
+/** BK-24a: replace the primary action with progress; no second status at the page bottom. */
+@Composable
+private fun BackupProgressControl(progress: BackupTransferProgress) {
+    val colors = LocalAhaarlyColors.current
+    val percent = progress.percent
+    val label = when (progress.phase) {
+        BackupTransferPhase.PREPARING -> "Preparing backup…"
+        BackupTransferPhase.TRANSFERRING -> "Backing up…"
+        BackupTransferPhase.FINALIZING -> "Finalizing backup…"
+        BackupTransferPhase.MAINTENANCE -> "Maintaining restore points…"
+    }
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium)
+        .background(lerp(colors.primary, Color.Black, 0.55f))
+        .semantics {
+            progressBarRangeInfo = if (percent == null) ProgressBarRangeInfo.Indeterminate
+                else ProgressBarRangeInfo(percent.toFloat(), 0f..100f)
+        }, contentAlignment = Alignment.Center) {
+        if (percent != null) Box(Modifier.matchParentSize()) {
+            Box(Modifier.fillMaxWidth(percent / 100f).fillMaxHeight().background(colors.primary))
+        }
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActivityProgress(Modifier.size(18.dp), colors.onPrimary)
+            Text(if (percent == null) label else "$label $percent%", color = colors.onPrimary,
+                style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}

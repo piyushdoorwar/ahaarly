@@ -83,6 +83,8 @@ internal class DriveBackup(
     private val operation = Mutex()
     private val _uploading = MutableStateFlow(false)
     val uploading = _uploading.asStateFlow()
+    private val _transferProgress = MutableStateFlow<BackupTransferProgress?>(null)
+    val transferProgress = _transferProgress.asStateFlow()
     val status = context.drivePrefs.data.map { prefs ->
         prefs[STATUS]?.let { Json.decodeFromString<DriveStatus>(it) } ?: DriveStatus()
     }
@@ -157,6 +159,8 @@ internal class DriveBackup(
         val current = status.first()
         if (current.error == REVOKE_FAILED) return@locked false
         val account = settings.values.first().account?.takeIf { it.id == current.owner } ?: return@locked false
+        _transferProgress.value = BackupTransferProgress(BackupTransferPhase.PREPARING)
+        _uploading.value = true
         try {
             val drive = files(account)
             val existing = drive.backups()
@@ -166,7 +170,16 @@ internal class DriveBackup(
                 requireAccount(account)
                 currentCoroutineContext().ensureActive()
                 val same = existing.firstOrNull()?.takeIf { it.fingerprint == fingerprint }
-                val latest = same ?: drive.upload(timeName(), local, fingerprint)
+                val coverage = BackupCoverage(local.length()) { _transferProgress.value = it }
+                val latest = if (same != null) same else {
+                    var uploaded: DriveBackupFile? = null
+                    coverage.cover(local.length()) { report ->
+                        uploaded = drive.upload(timeName(), local, fingerprint, report)
+                        report(local.length())
+                    }
+                    requireNotNull(uploaded)
+                }
+                coverage.finalizing()
                 save(current.copy(lastTime = latest.created.toString(), lastSize = latest.bytes.takeIf { it > 0 } ?: local.length(),
                     error = null, lastVerifiedAt = Instant.now().toString()))
                 val remaining = if (same == null) drive.backups() else existing
@@ -191,6 +204,9 @@ internal class DriveBackup(
             telemetry?.recordError("drive_backup_error", "backup", e)
             save(status.first().copy(error = DriveFailure.UNAVAILABLE.message))
             throw DriveFailure.UNAVAILABLE
+        } finally {
+            _transferProgress.value = null
+            _uploading.value = false
         }
     }
 
@@ -210,6 +226,7 @@ internal class DriveBackup(
             enqueueIncrementalTrigger(context, immediate = true, unmetered = true)
             return@locked false
         }
+        _transferProgress.value = BackupTransferProgress(BackupTransferPhase.PREPARING)
         _uploading.value = true
         try {
             val device = current.deviceId ?: java.util.UUID.randomUUID().toString().also {
@@ -219,12 +236,14 @@ internal class DriveBackup(
             val store = DriveSyncObjectStore(drive, device, context.cacheDir) { requireAccount(account) }
             val reader = DriveSyncReader(drive, context.cacheDir) { requireAccount(account) }
             val uploader = IncrementalUploader(syncSource, store, device, Build.MODEL, appVersion,
-                checkActive = { requireAccount(account) })
+                checkActive = { requireAccount(account) }, onProgress = { _transferProgress.value = it })
             val result = uploader.upload()
+            if (result == null) _transferProgress.value = BackupTransferProgress(BackupTransferPhase.FINALIZING)
             val uploadedHead = result ?: store.head(SyncNames.head(device))?.let {
                 syncJson.decodeFromString<SyncHead>(it).also { value -> value.validate(device) }
             } ?: throw DriveFailure.UNAVAILABLE
             val first = current.firstSnapshotAt ?: uploadedHead.writtenAt
+            if (daily) _transferProgress.value = BackupTransferProgress(BackupTransferPhase.MAINTENANCE)
             val compacted = if (daily) uploader.compact(reader::rowsForHead) else null
             val head = compacted ?: uploadedHead
             val changed = result != null || compacted != null
@@ -256,6 +275,7 @@ internal class DriveBackup(
             save(status.first().copy(error = DriveFailure.UNAVAILABLE.message))
             throw DriveFailure.UNAVAILABLE
         } finally {
+            _transferProgress.value = null
             _uploading.value = false
         }
     }

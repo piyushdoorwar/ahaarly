@@ -53,7 +53,7 @@ internal interface DriveSyncFiles {
     fun syncObjects(): List<DriveBackupFile>
     fun syncObject(name: String): DriveBackupFile?
     suspend fun uploadSync(name: String, file: File, fingerprint: String, mime: String,
-        device: String, existing: DriveBackupFile?): DriveBackupFile
+        device: String, existing: DriveBackupFile?, onAcknowledged: (Long) -> Unit = {}): DriveBackupFile
     suspend fun download(file: DriveBackupFile, destination: File, maxBytes: Long = Long.MAX_VALUE)
     fun delete(id: String)
 }
@@ -90,17 +90,17 @@ internal class DriveFiles(private val accessToken: String) : DriveSyncFiles {
             .sortedWith(compareByDescending(DriveBackupFile::created).thenByDescending(DriveBackupFile::id))
     }
 
-    suspend fun upload(name: String, file: File, fingerprint: String): DriveBackupFile =
-        uploadObject(name, file, fingerprint, "application/json", BACKUP_KIND)
+    suspend fun upload(name: String, file: File, fingerprint: String, onAcknowledged: (Long) -> Unit = {}): DriveBackupFile =
+        uploadObject(name, file, fingerprint, "application/json", BACKUP_KIND, onAcknowledged = onAcknowledged)
 
     override suspend fun uploadSync(
         name: String, file: File, fingerprint: String, mime: String,
-        device: String, existing: DriveBackupFile?,
-    ): DriveBackupFile = uploadObject(name, file, fingerprint, mime, SYNC_KIND, device, existing)
+        device: String, existing: DriveBackupFile?, onAcknowledged: (Long) -> Unit,
+    ): DriveBackupFile = uploadObject(name, file, fingerprint, mime, SYNC_KIND, device, existing, onAcknowledged)
 
     private suspend fun uploadObject(
         name: String, file: File, fingerprint: String, mime: String, kind: String,
-        device: String? = null, existing: DriveBackupFile? = null,
+        device: String? = null, existing: DriveBackupFile? = null, onAcknowledged: (Long) -> Unit = {},
     ): DriveBackupFile {
         val length = file.length()
         val path = "/upload/drive/v3/files" + (existing?.let { "/${encoded(it.id)}" } ?: "")
@@ -131,6 +131,7 @@ internal class DriveFiles(private val accessToken: String) : DriveSyncFiles {
                 if (progress.offset !in offset until length || progress.offset > end) throw DriveFailure.UNAVAILABLE
                 if (progress.offset == offset && ++disruptions > 2) throw DriveFailure.UNAVAILABLE
                 offset = progress.offset
+                onAcknowledged(offset)
             }
         }
         throw DriveFailure.UNAVAILABLE

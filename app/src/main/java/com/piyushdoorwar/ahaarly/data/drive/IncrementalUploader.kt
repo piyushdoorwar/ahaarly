@@ -23,6 +23,10 @@ internal interface SyncObjectStore {
     suspend fun head(name: String): String?
     /** Photos and published snapshots are immutable; an unpublished segment can be replaced. */
     suspend fun put(name: String, file: File, mime: String, replace: Boolean)
+    suspend fun putWithProgress(name: String, file: File, mime: String, replace: Boolean, onCovered: (Long) -> Unit) {
+        put(name, file, mime, replace)
+        onCovered(file.length())
+    }
 }
 
 /** DS-08: the head is the commit marker, never a partially uploaded segment. */
@@ -31,6 +35,7 @@ internal class IncrementalUploader(
     private val device: String, private val label: String, private val appVersion: String,
     private val now: () -> String = { Instant.now().toString() },
     private val checkActive: suspend () -> Unit = {},
+    private val onProgress: (BackupTransferProgress) -> Unit = {},
 ) {
     private val mutex = Mutex()
 
@@ -45,23 +50,31 @@ internal class IncrementalUploader(
             if (previous != null && batch.rows.isEmpty()) return@withLock null
             check(previous == null || batch.through > previous.through)
             val number = previous?.let { Math.addExact(it.segment, 1) } ?: 0L
-            batch.photos.toSortedMap().forEach { (hash, file) ->
-                check(file.sha256() == hash)
-                store.put(SyncNames.photo(hash), file, "image/jpeg", replace = false)
-            }
+            // Serialize the staged payload before transfer so the denominator is real.
             val payload = File(batch.staging, "payload.json")
-            if (previous == null) {
+            val payloadName = if (previous == null) {
                 val snapshot = SyncSnapshot(device, number, batch.through, batch.rows)
                 snapshot.validate(device)
                 payload.writeText(syncJson.encodeToString(snapshot))
-                // A snapshot not yet referenced by a head may be replaced on retry.
-                store.put(SyncNames.snapshot(device, number), payload, "application/json", replace = true)
+                SyncNames.snapshot(device, number)
             } else {
                 val segment = SyncSegment(device, number, batch.through, batch.rows)
                 segment.validate(device)
                 payload.writeText(syncJson.encodeToString(segment))
-                store.put(SyncNames.segment(device, number), payload, "application/json", replace = true)
+                SyncNames.segment(device, number)
             }
+            val total = batch.photos.values.sumOf { it.length() } + payload.length()
+            val progress = BackupCoverage(total, onProgress)
+            batch.photos.toSortedMap().forEach { (hash, file) ->
+                check(file.sha256() == hash)
+                progress.cover(file.length()) { report ->
+                    store.putWithProgress(SyncNames.photo(hash), file, "image/jpeg", replace = false, onCovered = report)
+                }
+            }
+            progress.cover(payload.length()) { report ->
+                store.putWithProgress(payloadName, payload, "application/json", replace = true, onCovered = report)
+            }
+            progress.finalizing()
             val next = SyncHead(device, number, previous?.snapshot ?: number, batch.through,
                 label, appVersion, now(), restorePoints = previous?.restorePoints ?: listOf(number))
             next.validate(device)

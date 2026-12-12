@@ -31,10 +31,11 @@ class DriveIntegrationTest {
         override fun syncObjects() = objects.values.map { it.first }
         override fun syncObject(name: String) = objects[name]?.first
         override suspend fun uploadSync(name: String, file: File, fingerprint: String, mime: String,
-            device: String, existing: DriveBackupFile?): DriveBackupFile {
+            device: String, existing: DriveBackupFile?, onAcknowledged: (Long) -> Unit): DriveBackupFile {
             if (name == failName) throw IOException("fixture interruption")
             val metadata = DriveBackupFile(existing?.id ?: name, name, first.toString(), file.length().toString(),
                 mapOf("format" to SYNC_FORMAT, "version" to SYNC_VERSION.toString(), "device" to device, "fingerprint" to fingerprint))
+            onAcknowledged(file.length() / 2)
             objects[name] = metadata to file.readBytes()
             afterWrite?.invoke(name)
             return metadata

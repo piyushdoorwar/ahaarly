@@ -683,16 +683,16 @@ const Ahaarly = (() => {
       case "backup": return screen("Backup", [
         section("Google Drive", s.drive ? [
           link(demo.email, "Connected", open("driveAccount"), "", "check"),
-          s.driveError ? t(s.driveError, "bodyMedium", "warning")
-            : ui.busy?.operation === "drive" ? t("Backing up…", "bodyMedium", "muted")
+          ui.busy?.operation === "driveBackup" ? null : s.driveError ? t(s.driveError, "bodyMedium", "warning")
             : ui.mode === "backup-overdue" && !ui.backupChecked ? t("12 changes waiting to back up", "bodyMedium", "muted")
-            : ui.backupChecked ? t("Backed up just now", "bodyMedium", "muted")
+            : ui.backupChecked ? t("Backup is up to date · Backed up just now", "bodyMedium", "muted")
             : s.driveFiles.length ? t("Backed up 2 hours ago", "bodyMedium", "muted")
             : t("First backup waiting for Wi-Fi or unmetered data", "bodyMedium", "muted"),
-          ui.mode === "backup-overdue" && !ui.backupChecked && !s.driveError && t("No backup since " + dateLabel(addDate(today, -4)), "bodyMedium", "warning"),
+          ui.busy?.operation !== "driveBackup" && ui.mode === "backup-overdue" && !ui.backupChecked && !s.driveError && t("No backup since " + dateLabel(addDate(today, -4)), "bodyMedium", "warning"),
           t("Changes back up automatically, including on mobile data after the first backup.", "bodyMedium", "muted"),
-          button(ui.busy?.operation === "drive" ? "Backing up…" : "Back up now", ui.busy ? null : ["backupDrive"], "primary", true),
-          button("More options", open("driveMore"), "text")
+          ui.busy?.operation === "driveBackup" ? node("backupProgress", { percent: ui.backupPercent, label: ui.backupPhase })
+            : button("Back up now", ui.busy ? null : ["backupDrive"], "primary", true),
+          button("More options", ui.busy ? null : open("driveMore"), "text")
         ] : [t("Back up changes to hidden storage in your Google account within minutes. After the first backup, mobile data may be used. Keep up to five restore points. Ahaarly adds no encryption.", "bodyMedium", "muted"),
           button("Connect Google Drive", open("driveAuth"), "primary", true)]),
         section("Backup file", t("Save or restore a copy of your data as a file on this phone.", "bodyMedium", "muted"),

@@ -268,3 +268,7 @@ named in data, so the same thing always has the same icon.
 ### Explicit refresh and check actions (LK-19a)
 
 Use a 48dp trailing icon target with an accessible name/tooltip, stable progress slot, duplicate-tap guard and reduced-motion support. Fast explicit checks retain progress for at least 600ms, then report actual updated/unchanged/no-data/error or review-ready outcomes through transient or existing inline feedback. Keep previous usable data while checking; routine background reads are quiet. A sync review is not a successful write. On Drinks, place sync-review then add icons on the date card, not in body buttons.
+
+### Long-running primary actions (BK-24a)
+
+For a measurable foreground/background transfer, replace the triggering primary button in place with a stable-height, non-interactive progress control. Use a dark primary track, primary fill and on-primary text with a motion-aware loading glyph. Show an honest percentage only when work has a known denominator; otherwise use a named indeterminate phase. Reserve completion for the actual commit. Keep outcome and retry in the owning section rather than duplicating progress at page bottom.
