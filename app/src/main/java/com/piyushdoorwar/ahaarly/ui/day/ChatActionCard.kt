@@ -1,7 +1,5 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -58,20 +56,21 @@ internal fun ChatActionCard(
     }
     val colors = LocalAhaarlyColors.current
     val scope = rememberCoroutineScope()
-    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+    val context = LocalContext.current
     var choose by remember(row.id) { mutableStateOf(false) }
     var review by remember(row.id) { mutableStateOf<FoodEntry?>(null) }
     var issue by remember(row.id) { mutableStateOf<String?>(null) }
 
     val copy = row.type.startsWith("copy_")
     val canReview = row.type in setOf("save_food", "suggest_food", "delete_entry")
-    val open = row.state in setOf("ready", "offered")
+    val open = row.state in setOf("ready", "offered") || (copy && row.state == COPY_FAILED)
 
     suspend fun handleCopy(id: String? = null) {
-        val text = vm.claimCopy(row, id)
-        if (text != null) clipboard.setPrimaryClip(ClipData.newPlainText("Ahaarly",
-            if (row.type == "copy_message") readableMarkdown(text) else text))
-        else issue = "This item is unavailable to copy."
+        issue = null
+        val result = vm.executeCopy(row, id) { text ->
+            copyToClipboard(context, if (row.type == "copy_message") readableMarkdown(text) else text)
+        }
+        if (result == CopyAttemptResult.UNAVAILABLE) issue = "This item is unavailable to copy."
     }
 
     suspend fun select(id: String) {
@@ -114,6 +113,8 @@ internal fun ChatActionCard(
         savesFood && open -> "Save to My Foods?"
         row.type == "delete_entry" && row.state == "confirmed" -> "Removed from ${details.targets.singleOrNull()?.meal ?: "Food log"}"
         copy && row.state == "confirmed" -> "Copied"
+        copy && row.state == COPY_FAILED -> "Copy failed"
+        copy && row.state == COPY_IN_FLIGHT -> "Copy not yet confirmed"
         else -> details.title
     }
     val icon = when {
@@ -138,13 +139,17 @@ internal fun ChatActionCard(
         if (row.state == "dismissed") Text("Dismissed", color = colors.muted)
     }
     issue?.let { ActivityStatusLine(it, ActivityStatus.FAILED, Modifier.padding(start = 32.dp)) }
+    if (copy && row.state == COPY_FAILED) Text("Couldn't write to the clipboard. Try again.",
+        Modifier.padding(start = 32.dp), color = colors.danger, style = MaterialTheme.typography.bodySmall)
+    if (copy && row.state == COPY_IN_FLIGHT) Text("If this status remains, copy manually from the message.",
+        Modifier.padding(start = 32.dp), color = colors.muted, style = MaterialTheme.typography.bodySmall)
     if (open && savesFood) {
         FlowRow(Modifier.padding(start = 32.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AssistChip(enabled = !busy, onClick = { scope.launch { openReview() } }, label = { Text("Save") })
             AssistChip(enabled = !busy, onClick = { vm.dismissAction(row.id) }, label = { Text("Not now") })
         }
     } else if (open && (copy || canReview)) {
-        TextButton(enabled = !busy, onClick = { scope.launch { openReview() } }) { Text(if (copy) "Copy" else "Review") }
+        TextButton(enabled = !busy, onClick = { scope.launch { openReview() } }) { Text(if (copy && row.state == COPY_FAILED) "Retry copy" else if (copy) "Copy" else "Review") }
     }
     if (row.type == "open_screen") TextButton(enabled = !busy, onClick = { onOpenScreen(details) }) { Text("Open again") }
 

@@ -958,13 +958,24 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         else showError("Couldn't add this food. You may have reached the limit; review Foods I avoid in Profile.")
     }
 
-    suspend fun claimCopy(row: ChatActionRow, entryId: String? = null): String? {
-        if (row.type !in setOf("copy_entry", "copy_message", "copy_log")) return null
+    internal suspend fun executeCopy(row: ChatActionRow, entryId: String? = null, write: (String) -> Boolean): CopyAttemptResult {
+        if (row.type !in setOf("copy_entry", "copy_message", "copy_log") ||
+            row.state !in setOf("ready", "offered", COPY_FAILED)) return CopyAttemptResult.UNAVAILABLE
         val details = Json.decodeFromString<ActionDetails>(row.payload)
-        val text = if (entryId != null && details.targets.any { it.id == entryId }) dao.entry(entryId)?.copyText()
-            else details.text
-        if (text == null) return null
-        return text.takeIf { resolveAction(row.id, "confirmed") }
+        val text = if (entryId != null) {
+            if (details.targets.none { it.id == entryId }) return CopyAttemptResult.UNAVAILABLE
+            dao.entry(entryId)?.copyText()
+        } else details.text
+        if (text.isNullOrBlank()) return CopyAttemptResult.UNAVAILABLE
+        // Reserve before touching the clipboard; confirm only after the OS accepts it.
+        // A process death in the reserved state is uncertain, never auto-replayed.
+        return withContext(NonCancellable) {
+            runCopyAttempt(
+                claim = { dao.transitionAction(row.id, row.state, COPY_IN_FLIGHT) == 1 },
+                write = { write(text) },
+                finish = { state -> dao.transitionAction(row.id, COPY_IN_FLIGHT, state) == 1 },
+            )
+        }
     }
 
     internal fun saveCardFood(ref: FoodReference, food: MyFood, onSaved: () -> Unit) = runAction(status = "Saving on this device…") {

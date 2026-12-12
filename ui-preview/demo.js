@@ -204,6 +204,11 @@ const PreviewDemo = (() => {
       return "Enter an equivalent in the requested measure.";
     return "";
   }
+  // LK-26: clipboard completion is local and is never inferred from starting a write.
+  async function clipboardWriteOutcome(text, write) {
+    if (!text || typeof write !== "function") return false;
+    try { await write(text); return true; } catch { return false; }
+  }
   const validDrink = input => isPositive(input) && amount(input) <= 100000;
   const loggedTime = input => /^([01]\d|2[0-3]):[0-5]\d$/.test(input || "");
 
@@ -326,7 +331,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { value, amount, isPositive, foodEditorBlockReason, validDrink, loggedTime, validDate, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { value, amount, isPositive, foodEditorBlockReason, clipboardWriteOutcome, validDrink, loggedTime, validDate, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

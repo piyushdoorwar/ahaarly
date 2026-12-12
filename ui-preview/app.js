@@ -711,11 +711,11 @@ function refreshFilter(key) {
   const filter = view?.children.find(node => node.type === "filter" && node.key === key);
   if (container && filter) container.replaceChildren(...filter.children.map(block));
 }
-function notify(message) {
+function notify(message, duration = 3200) {
   toastNode.hidden = false;
   toastNode.textContent = message;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toastNode.hidden = true; }, 3200);
+  toastTimer = setTimeout(() => { toastNode.hidden = true; }, duration);
 }
 function persist() {
   try {
@@ -1186,7 +1186,13 @@ function lookup(input, data) {
 function handleChatAction(index, target) {
   const entry = day().messages[index]?.action;
   if (!entry || entry.done) return;
-  if (entry.type === "copy") { copyText(entry.text, () => { entry.done = "Copied"; persist(); draw(); }); return; }
+  if (entry.type === "copy") {
+    if (copyingEntries.has(entry)) return;
+    copyingEntries.add(entry);
+    copyText(entry.text, () => { entry.done = "Copied"; persist(); draw(); })
+      .finally(() => copyingEntries.delete(entry));
+    return;
+  }
   const targets = entry.targets.filter(id => state.foodLog.some(food => food.id === id));
   if (!targets.length) { notify("This item is no longer available."); return; }
   if (target == null && targets.length > 1) { open("chooseEntry", { index, targets }); return; }
@@ -1194,10 +1200,11 @@ function handleChatAction(index, target) {
   if (entry.type === "remove") open("removeFood", { id: selected, actionIndex: index });
   else beginFromEntry(state.foodLog.find(food => food.id === selected), { actionIndex: index });
 }
-function copyText(text, done = () => {}) {
-  if (!text) return;
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => { notify("Copied"); done(); }, () => notify("Clipboard unavailable in this preview"));
-  else notify("Clipboard unavailable in this preview");
+const copyingEntries = new WeakSet();
+async function copyText(text, done = () => {}) {
+  const succeeded = await V.clipboardWriteOutcome(text, navigator.clipboard?.writeText?.bind(navigator.clipboard));
+  if (succeeded) { notify("Copied", 1500); done(); }
+  else notify("Copy failed. Open the message and try again, or select the text manually.");
 }
 function dispatch(action) {
   const [id, a, b, replace] = action;

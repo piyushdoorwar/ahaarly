@@ -267,3 +267,7 @@ Acceptance extends LK-25: add preview fixture cases for pending→success/error/
 ### LK-27 incremental implementation
 
 - My Foods/capture editor: the existing validation gate drives a visible reason immediately beside Save and its accessibility state description, including a missing requested equivalent. The fixture preview uses the same preview save gate for live feedback and dispatch. Regression tests added; CI and device/browser visual acceptance pending. Other LK-27 surfaces remain planned.
+
+### LK-26 clipboard implementation slice
+
+Direct chat clipboard feedback and explicit action-copy outcome now distinguish success, known failure and uncertain interruption without adding permanent per-message controls. Preview and unit tests added; CI and device/browser acceptance pending. Other LK-26 action-state coverage remains planned.

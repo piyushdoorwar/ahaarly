@@ -1,7 +1,5 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
@@ -85,6 +83,7 @@ internal fun MessageMeta(at: Long) {
 private fun MessageActionSheet(text: String, onReport: (() -> Unit)?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalAhaarlyColors.current
+    var copyFailed by remember(text) { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.surface, contentColor = colors.ink,
@@ -96,10 +95,14 @@ private fun MessageActionSheet(text: String, onReport: (() -> Unit)?, onDismiss:
                 overflow = TextOverflow.Ellipsis,
             )
             if (text.isNotBlank()) SheetAction(AppIcons.copy, "Copy") {
-                context.getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("Ahaarly message", text))
-                onDismiss()
+                // minSdk 34: Android supplies its own successful clipboard confirmation.
+                // Keep the sheet open on failure, so the user can retry.
+                if (copyToClipboard(context, text)) onDismiss()
+                else copyFailed = true
             }
+            if (copyFailed) Text("Copy failed. Try again or share the message instead.",
+                Modifier.padding(horizontal = 24.dp, vertical = 4.dp), color = colors.danger,
+                style = MaterialTheme.typography.bodySmall)
             if (text.isNotBlank()) SheetAction(AppIcons.share, "Share") {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                 context.startActivity(Intent.createChooser(send, null))
