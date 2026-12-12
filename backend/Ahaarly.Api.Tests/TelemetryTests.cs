@@ -90,7 +90,14 @@ public sealed class TelemetryTests
     public async Task OB_03_sends_authenticated_heartbeat_with_runtime_db_http_and_catalog_metrics()
     {
         var captured = new ConcurrentQueue<(string? Authorization, string Body)>();
-        await using var sqlite = new SqliteConnection("Data Source=:memory:");
+        // The keeper keeps a shared in-memory database alive; each scope owns its own
+        // connection, because the retention services query it while the test creates it.
+        await using var sqlite = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = $"telemetry-{Guid.NewGuid():N}",
+            Mode = SqliteOpenMode.Memory,
+            Cache = SqliteCacheMode.Shared,
+        }.ToString());
         await sqlite.OpenAsync();
 
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -110,7 +117,7 @@ public sealed class TelemetryTests
             {
                 services.RemoveAll<DbContextOptions<CatalogDb>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<CatalogDb>>();
-                services.AddDbContext<CatalogDb>(options => options.UseSqlite(sqlite));
+                services.AddDbContext<CatalogDb>(options => options.UseSqlite(sqlite.ConnectionString));
                 services.AddHttpClient(TelemetryReporter.HttpClientName)
                     .ConfigurePrimaryHttpMessageHandler(() => new StubHandler((request, body) =>
                     {
