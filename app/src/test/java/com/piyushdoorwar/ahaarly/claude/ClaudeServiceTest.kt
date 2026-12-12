@@ -14,6 +14,10 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -23,6 +27,79 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ClaudeServiceTest {
+    @Test fun `CL-19 baseline and candidate isolate client lifecycle across turns`() = runBlocking {
+        val opened = AtomicInteger()
+        val closed = AtomicInteger()
+        withServer("/v1/messages", contentType = "text/event-stream",
+            response = { _, _ -> streamFixture() },
+            onConnect = { opened.incrementAndGet() }, onClose = { closed.incrementAndGet() },
+        ) { service ->
+            val route = ModelRouting.chat(emptyList(), newPhotos = false)
+            val turns = listOf(JsonObjectMessage("""{"role":"user","content":"Invented meal"}"""))
+            service.withTurnClient("fixture") {
+                repeat(2) { service.reply("fixture", route, turns) }
+            }
+            assertEquals(2, opened.get())
+            assertEquals(2, closed.get())
+            service.withTurnClient("fixture", reuse = true) {
+                repeat(2) { service.reply("fixture", route, turns) }
+                assertEquals(3, opened.get())
+                assertEquals(2, closed.get())
+                service.reply("different-fixture", route, turns)
+                assertEquals(4, opened.get())
+                assertEquals(3, closed.get())
+            }
+            assertEquals(4, closed.get())
+            service.withTurnClient("fixture", reuse = true) {
+                service.reply("fixture", route, turns)
+            }
+            assertEquals(5, opened.get())
+            assertEquals(5, closed.get())
+        }
+    }
+
+    @Test fun `CL-19 closes on failure and Stop and permits a fresh explicit retry`() = runBlocking {
+        val opened = AtomicInteger()
+        val closed = AtomicInteger()
+        val calls = AtomicInteger()
+        withServer("/v1/messages", contentType = "text/event-stream",
+            response = { _, _ ->
+                if (calls.incrementAndGet() == 2) streamFixture().substringBefore("event: message_stop")
+                else streamFixture()
+            },
+            onConnect = { opened.incrementAndGet() }, onClose = { closed.incrementAndGet() },
+        ) { service ->
+            val route = ModelRouting.chat(emptyList(), newPhotos = false)
+            val turns = listOf(JsonObjectMessage("""{"role":"user","content":"Invented meal"}"""))
+            val error = runCatching {
+                service.withTurnClient("fixture", reuse = true) {
+                    service.reply("fixture", route, turns)
+                    service.reply("fixture", route, turns)
+                }
+            }.exceptionOrNull()
+            assertTrue((error as ClaudeCallException).cause is InterruptedReply)
+            assertEquals(1, opened.get())
+            assertEquals(1, closed.get())
+            val ready = CompletableDeferred<Unit>()
+            val stopped = launch {
+                service.withTurnClient("fixture", reuse = true) {
+                    service.reply("fixture", route, turns)
+                    ready.complete(Unit)
+                    awaitCancellation()
+                }
+            }
+            ready.await()
+            stopped.cancelAndJoin()
+            assertEquals(2, opened.get())
+            assertEquals(2, closed.get())
+            service.withTurnClient("fixture", reuse = true) {
+                service.reply("fixture", route, turns)
+            }
+            assertEquals(3, opened.get())
+            assertEquals(3, closed.get())
+        }
+    }
+
     @Test fun `UL-01 records a completed lookup before an interrupted follow-up`() = runBlocking {
         val calls = AtomicInteger()
         val lookup = streamFixture("get_food_log", "{}")
@@ -175,6 +252,8 @@ class ClaudeServiceTest {
         contentType: String = "application/json",
         status: Int = 200,
         response: (String, HttpExchange) -> String,
+        onConnect: () -> Unit = {},
+        onClose: () -> Unit = {},
         check: suspend (ClaudeService) -> Unit,
     ) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -192,12 +271,17 @@ class ClaudeServiceTest {
             val service = ClaudeService(
                 loadTool = { File("src/main/assets/$it.json").readText() },
                 connect = { key ->
+                    onConnect()
                     AnthropicOkHttpClient.builder()
                         .baseUrl("http://127.0.0.1:${server.address.port}")
                         .apiKey(key)
                         .maxRetries(0)
                         .logLevel(LogLevel.OFF)
                         .build()
+                },
+                closeStreamingClient = { client ->
+                    client.close()
+                    onClose()
                 },
             )
             check(service)

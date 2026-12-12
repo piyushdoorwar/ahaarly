@@ -35,6 +35,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 data class ClaudeReply(
     val stopReason: String?,
@@ -51,6 +53,7 @@ data class ClaudeReply(
 class ClaudeService internal constructor(
     private val loadTool: (String) -> String,
     private val connect: (String) -> AnthropicClient,
+    private val closeStreamingClient: (AnthropicClient) -> Unit = { it.close() },
 ) {
     constructor(context: Context) : this(
         loadTool = { name -> context.assets.open("$name.json").bufferedReader().use { it.readText() } },
@@ -61,6 +64,29 @@ class ClaudeService internal constructor(
         /** The client the app uses; CL-05f's live check uses the same one. */
         internal fun client(key: String): AnthropicClient =
             AnthropicOkHttpClient.builder().apiKey(key).logLevel(LogLevel.OFF).build()
+    }
+
+    // CL-19: the opt-in experiment owns a client only for this sequential chat turn.
+    // A different service or credential always uses the normal per-call path.
+    private class TurnClient(val owner: ClaudeService, val key: String) :
+        AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<TurnClient>
+        var client: AnthropicClient? = null
+    }
+
+    internal suspend fun <T> withTurnClient(key: String, reuse: Boolean = false, block: suspend () -> T): T {
+        // Keep the existing production baseline until lifecycle and latency acceptance.
+        if (!reuse) return block()
+        val scope = TurnClient(this, key)
+        try {
+            return withContext(scope) { block() }
+        } finally {
+            // Stop/cancellation must not prevent closing an acquired client.
+            withContext(NonCancellable + Dispatchers.IO) {
+                scope.client?.let(closeStreamingClient)
+                scope.client = null
+            }
+        }
     }
 
     private val mapper by lazy { jsonMapper() }
@@ -192,7 +218,8 @@ class ClaudeService internal constructor(
                 .fallbacks(BetaFallbacksParam.ofDefault())
                 .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.of(route.effort)).build())
                 .build()
-            val client = connect(key)
+            val scope = coroutineContext[TurnClient]?.takeIf { it.owner === this@ClaudeService && it.key == key }
+            val client = scope?.client ?: connect(key).also { if (scope != null) scope.client = it }
             try {
                 runInterruptible { client.beta().messages().withRawResponse().createStreaming(params) }.use { raw ->
                     val accumulator = BetaMessageAccumulator.create()
@@ -237,7 +264,7 @@ class ClaudeService internal constructor(
                     ).also { withContext(NonCancellable) { onComplete(it) } }
                 }
             } finally {
-                client.close()
+                if (scope == null) closeStreamingClient(client)
             }
         }
 }

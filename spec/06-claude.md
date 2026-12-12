@@ -2,7 +2,7 @@
 
 Status: Approved (Built except label-photo routing in MR-03 and spec 28)
 
-CL-09b and CL-19 are approved near-term experiments pending implementation and validation.
+CL-09b remains planned. CL-19 has an opt-in turn-client candidate and lifecycle regression tests; CI, in-flight Stop and performance acceptance remain pending. Default chat continues to use one client per call.
 
 All calls go to the Messages API through the official Java SDK, with my key, from the
 phone. No proxy.

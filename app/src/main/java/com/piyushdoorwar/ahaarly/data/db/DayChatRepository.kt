@@ -305,14 +305,20 @@ class DayChatRepository(
         onCommitting: () -> Unit = {},
         explicitRetry: Boolean = false,
     ): String? {
+        // CL-19: both diagnostic and non-diagnostic paths use the same experiment boundary.
+        // Reuse remains off until the candidate passes its acceptance checks.
+        suspend fun runTurn(learning: com.piyushdoorwar.ahaarly.core.telemetry.LearningExecution?) =
+            claude.withTurnClient(key) {
+                completeTracked(chat, turnId, key, settings, now, onText, onStatus, onCommitting, learning)
+            }
         if (telemetry == null || !settings.diagnosticsEnabled)
-            return completeTracked(chat, turnId, key, settings, now, onText, onStatus, onCommitting, null)
+            return runTurn(null)
         val generation = telemetry.learningGeneration()
         val learning = com.piyushdoorwar.ahaarly.core.telemetry.LearningExecution().apply { retry = explicitRetry }
         var result = "local_failure"
         var error = "local_failure"
         try {
-            val failure = completeTracked(chat, turnId, key, settings, now, onText, onStatus, onCommitting, learning)
+            val failure = runTurn(learning)
             error = failure.orEmpty()
             result = when (failure) {
                 null -> if (learning.committedProposalId != null) "proposal_ready" else "reply_ready"
