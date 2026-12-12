@@ -1,6 +1,6 @@
 # 33 AI continuous learning and controlled self-improvement
 
-Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-07, RSI-09 and remaining RSI-10..26 planned (RSI-22..26 proof of concept only). Automated
+Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic evaluation eligibility gate implemented (CI pending); RSI-07, RSI-09 and remaining RSI-10..26 planned (RSI-22..26 proof of concept only). Automated
 prompt search, autonomous workflow rewriting and model training are deferred
 (RSI-L1).
 
@@ -172,6 +172,15 @@ live evaluation remain planned; no production learning is enabled. CI pending.
   improvement or reproducible defect fix, cost/latency within documented
   budget. Record sample size/uncertainty; re-evaluate any candidate/base version
   change. Insufficient, stale or failed evaluations block activation. *(test)*
+Initial RSI-11/12 gate (partial): the unregistered backend Learning namespace
+checks a typed evaluation snapshot against the immutable draft fingerprint, current
+base, fixture/model versions, freshness, unique fixture IDs, mandatory area
+coverage, safety/contract results, regressions, minimum target sample/improvement
+counts and configured cost/latency ceilings. A passing result is eligibility for
+operator review only; it cannot activate a draft. Tests cover fail-closed cases.
+The trusted independent evaluator, held-out fixture provenance, persisted evidence,
+uncertainty reporting and governance remain planned. CI acceptance pending.
+
 - RSI-13 Add AI learning to authenticated /admin WS-07 shell: recurring issues,
   counts/versions, queue, evidence, instruction diff, affected skills, evaluation,
   cost, status/history; request changes, reject/approve with reason, rollback/
