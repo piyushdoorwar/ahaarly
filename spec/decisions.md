@@ -2,6 +2,11 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-12 Performance, capacity and recovery improvements approved
+
+- **Near-term.** Reduce optional Claude history to lower token usage (item 1, [CL-09b](06-claude.md#closing-the-tool-loop)), measure and address sign-in lock contention if confirmed (item 3, [GA-11a](19-google-auth.md#account-cap-and-waitlist)), and reuse the Claude client within a turn to reduce follow-up latency (item 4, [CL-19](06-claude.md#responses-and-errors)).
+- **Scheduled later.** Benchmark concurrent usage on the current VM size before the production release gate (item 2, [PB-11a](18-packaged-food-backend.md#capacity-and-per-user-limits-pl-q11)) and reconcile the S3 recovery settings with the deployment template (item 5, [PB-09a](18-packaged-food-backend.md#code-and-deployment)). The review found limited traffic on which to base a capacity or savings estimate, so keep the current VM size pending benchmark results.
+
 ## 2026-12-12 DS-24 device gate warns until the first Play upload (DS-24a)
 
 - **Site releases go out while the real-device Drive checklist is pending.** The guard

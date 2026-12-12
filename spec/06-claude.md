@@ -2,6 +2,8 @@
 
 Status: Approved (Built except label-photo routing in MR-03 and spec 28)
 
+CL-09b and CL-19 are approved near-term experiments pending implementation and validation.
+
 All calls go to the Messages API through the official Java SDK, with my key, from the
 phone. No proxy.
 
@@ -148,6 +150,18 @@ phone. No proxy.
   as plain text only (no thinking blocks; each removed photo becomes
   `[photo removed after N days]`). The exact accepted shape is verified against the API
   at M3 and recorded in `decisions.md`.
+- CL-09b **Approved, near-term.** Evaluate sending less optional history on long chats.
+  Prefer omitting older photos and condensing settled turns when the next request can still
+  resolve references to foods, dates, quantities, label sources and entries to correct.
+  Keep the current turn and photo, preserve pending and terminal tool outcomes, and keep
+  tool calls and results paired. Keep the local transcript intact and use the existing
+  replay path when exact context is needed. Verify that the provider accepts the request
+  shape, including any retained thinking blocks. Compare against full replay on synthetic
+  follow-ups involving older photos, OCR fallback, saved foods, corrections and cancelled
+  turns. Measure billed input and cache reads and writes, output tokens, latency, first-pass
+  correctness and cost per successful proposal using the matched denominators in
+  [RSI-03](33-ai-continuous-improvement.md). Keep the current replay behavior until the
+  candidate shows savings and preserves correctness and the privacy rules in CL-15.
 
 ## Responses and errors
 
@@ -173,6 +187,13 @@ phone. No proxy.
   detail line also appears under that copy until the app restarts. It is not stored with
   the message. Settings (key test) and summaries keep the messages above.
 - CL-13 Every successful call writes a `usage_log` row (spec 10).
+- CL-19 **Approved, near-term.** Reuse one SDK client within a chat turn so follow-up
+  Claude calls after tool results can reuse the connection when available. Scope the client
+  to that turn and its credential. Close each stream when its call finishes and close the
+  client when the turn ends, including on Stop, cancellation and failure. Preserve the
+  existing retry behavior. Compare connection setup, time to first response on the second
+  and later calls, and total turn time against the per-call client baseline. Verify the
+  multi-call, retry and Stop paths before enabling the change.
 
 ## Model routing
 

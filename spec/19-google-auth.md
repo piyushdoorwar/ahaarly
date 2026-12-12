@@ -119,6 +119,14 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   last queue position (not Google tokens); reopen attempts fresh authorized Google
   credentials, and Check again permits interactive verification if needed. A check
   for a different Google account cannot silently switch the waiting account. *(test)*
+- GA-11a **Approved, near-term.** Measure PostgreSQL lock waits and end-to-end latency
+  for returning sign-ins while sign-ups, waitlist checks and operator admissions run.
+  If meaningful contention is confirmed, shorten the admission transaction or keep
+  returning sign-ins outside its lock where the existing account state allows it. Preserve
+  atomic cap enforcement, queue ordering, session creation and revocation, and the existing
+  suspension, deletion and reactivation rules. Verify those paths with concurrent requests
+  against PostgreSQL and compare p95 returning sign-in latency before and after. This
+  targeted check can run before the broader capacity test in PB-11a.
 
 ## Account deletion request, before Google Play
 

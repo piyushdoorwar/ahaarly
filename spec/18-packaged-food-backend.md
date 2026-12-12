@@ -87,6 +87,14 @@ Status: Approved (Built and live: the backend API, PostgreSQL schema, container 
   existing installs, verify `/`, `/latest.json`, `/downloads/*.apk`, Google Sign-In,
   and barcode lookup over Cloudflare -> AWS, and only then retire GitHub Pages or
   change repository visibility. *(test)*
+- PB-09a **Approved, scheduled later.** Reconcile the live private deployment bucket with
+  [the deployment template](../backend/deploy/aws.yaml). The review found live expiry
+  for current deployment bundles at 7 days and database backups at 30 days. The template
+  also declares versioning and expiry for noncurrent objects. Confirm the live settings
+  again before applying the intended versioning and lifecycle rules. Verify both current
+  and noncurrent expiry, measure retained storage, and restore an older database backup
+  into an isolated database to confirm it is usable. Preserve bucket access controls and
+  encryption.
 
 ## Catalog sourcing (draft)
 
@@ -206,6 +214,16 @@ RSI-22..26 evaluates optional provider-neutral retain/recall/reflect in the back
   concurrent users and open streams it holds at acceptable latency and memory, in
   `decisions.md`. Resize the Lightsail VM, or set the limits lower, if the result is below
   the closed-test peak with headroom. Never load-test against Anthropic's real API.
+- PB-11a **Approved, scheduled later, before the PB-11 release gate.** Start with the
+  shipped catalog and account endpoints on an isolated VM matching production (2 vCPU,
+  2 GB RAM, 60 GB storage, Sydney). Test catalog hits and misses on a cold and warm service,
+  Google sign-in and session/profile requests, and overlap with backup or deployment.
+  Set latency and error targets before the run. Record sustained requests per second and
+  concurrent clients at those targets, with p50/p95 latency, errors and rate limits, VM
+  memory and CPU burst headroom, and PostgreSQL connections and lock waits. Add the AI
+  proxy scenario with a stub when that path exists. Use these results to decide whether
+  to tune, resize or raise the account cap. Keep the current VM size until that evidence
+  supports changing it.
 - PB-12 Before production, add Grafana alerts (OB-L6) for VM memory above 85% for 10
   minutes, AI proxy error rate above 5% for 10 minutes, and AI proxy time to first byte
   above a threshold set from PB-11.
