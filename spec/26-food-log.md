@@ -64,6 +64,19 @@ and [17 Dashboard and hydration](17-dashboard-and-hydration.md) (DH-01).
   state survives activity recreation. Past My Foods reference values are unchanged.
   *(tests: reviewed snapshots, duplicate confirmation, retry/stale states, local commit
   precedes linked drink synchronization, post-commit failure)*
+- FL-18 **Health Connect-only recovery feedback (HC-19, LK-19).** For Add back to
+  my log, show operation-specific progress and any retryable error on the record row.
+  For Remove from Health Connect, keep the confirmation open with progress until the
+  external deletion succeeds; show failures inline and allow Retry or Cancel. Block
+  duplicate and conflicting actions while either operation is running. Keep the target
+  and confirmation across activity recreation. Before acting, re-read the visible food
+  day's own Health Connect records with foreground read permission, match the reviewed
+  record ID and client ID, and refuse if the client ID is already in the local database
+  on any day. A changed or unavailable target requires a fresh review. Restore the
+  current record as synced in a local transaction without overwriting an existing row
+  or writing to Health Connect; removal deletes only the reviewed external record.
+  After success, remove the recovered record from the orphan list immediately and refresh.
+  *(tests: target identity, duplicate actions, retry and stale review, success and cancellation)*
 
 - FL-12 The HC-20 banner keeps its app-wide count and **Retry all**. Its other affected
   days no longer switch the log's date. Each day button opens that day's default chat;
