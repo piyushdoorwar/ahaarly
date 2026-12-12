@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.data.auth
 import com.piyushdoorwar.ahaarly.core.auth.AuthConfig
 import com.piyushdoorwar.ahaarly.core.auth.AuthPolicy
 import com.piyushdoorwar.ahaarly.core.auth.UpdateProfilePayload
+import com.piyushdoorwar.ahaarly.core.auth.RemoteProfilePayload
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
 import com.piyushdoorwar.ahaarly.core.update.BackendVersionGate
 import com.piyushdoorwar.ahaarly.data.catalog.shouldRetryCatalogDraft
@@ -132,6 +133,33 @@ class BackendAuthClientHttpTest {
         assertFalse(sent.body.contains(session))
         assertEquals(setOf("id", "reply", "reason", "comment", "model", "promptVersion", "appVersion"),
             Json.parseToJsonElement(sent.body).jsonObject.keys)
+    }
+
+
+    @Test fun `RL-27 shared auth and profile contract examples match Android HTTP requests and responses`() = runBlocking {
+        val contract = Json.parseToJsonElement(
+            checkNotNull(javaClass.getResourceAsStream("/contracts/auth.json")).bufferedReader().use { it.readText() }
+        ).jsonObject
+        fun example(name: String) = contract.getValue(name)
+        val responseJson = Json { encodeDefaults = true; explicitNulls = false }
+
+        replies.add(Response(200, example("signInResponse").toString()))
+        val result = client.exchangeGoogleIdToken("invented-google-value")
+        assertEquals(example("signInRequest"), Json.parseToJsonElement(request().body))
+        assertEquals(example("signInResponse"), Json.parseToJsonElement(responseJson.encodeToString(result)))
+
+        val update = UpdateProfilePayload("Contract Updated",
+            RemoteProfilePayload(1995, "other", "maintain", 2000, 110, 2500, 9000, "Invented preferences"),
+            listOf("nutrition_prompt_v1"))
+        replies.add(Response(200, example("profileResponse").toString()))
+        val updated = client.updateProfile(result.sessionToken, update)
+        assertEquals(example("profileRequest"), Json.parseToJsonElement(request().body))
+        assertEquals(example("profileResponse"), Json.parseToJsonElement(responseJson.encodeToString(updated)))
+
+        replies.add(Response(200, example("profileResponse").toString()))
+        val me = client.fetchMe(result.sessionToken)
+        assertEquals("/api/v1/me", request().path)
+        assertEquals(example("profileResponse"), Json.parseToJsonElement(responseJson.encodeToString(me)))
     }
 
     @Test fun `RL-26 GA-05 production guard refuses unapproved origins before transport`() = runBlocking {
