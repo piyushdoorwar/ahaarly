@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-12 Status: the AWS origin is live, account deletion is built
+
+- **PB-06..PB-09 are live; the GA-L section is built.** The operator confirmed the Lightsail
+  VM, Cloudflare Tunnel, domain cutover and AWS publishing are in production; spec 18 still
+  called them "Approved for deployment". The account deletion section of spec 19 still said
+  "Deferred" though the Settings action, the backend endpoints and tests, and the
+  `/delete-account` page exist. Why: status lines must match the code (spec README). PB-11
+  and PB-12 stay open for M11.
+
 ## 2026-12-12 Test coverage outside the AI path before the closed test (RL-26..RL-30)
 
 - **The layers between `core/` and the backend get their own tests before M10.** A review of

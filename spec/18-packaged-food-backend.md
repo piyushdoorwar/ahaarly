@@ -1,6 +1,6 @@
 # 18 Packaged food backend and hosting
 
-Status: Approved (backend API, PostgreSQL schema, container stack, transition updater `UP-08`, and CI/CD workflows `PB-01`..`PB-05` are Built and tested; AWS Lightsail VM, Cloudflare Tunnel, and domain cutover `PB-06`..`PB-09` are Approved for deployment)
+Status: Approved (Built and live: the backend API, PostgreSQL schema, container stack, transition updater `UP-08`, CI/CD `PB-01`..`PB-05`, the Lightsail VM, Cloudflare Tunnel, domain cutover and AWS publishing `PB-06`..`PB-09`, and the per-account rate limits `PB-10`. Not built: the load test `PB-11` and Grafana alerts `PB-12`, both before production, M11)
 
 ## Product lookup
 

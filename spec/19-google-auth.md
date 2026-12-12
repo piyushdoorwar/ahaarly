@@ -122,7 +122,7 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
 
 ## Account deletion request, before Google Play
 
-Status: Deferred for the sideload release. Required before publishing on Google Play.
+Status: Built (GA-L1..GA-L8), in the app, the backend and the `/delete-account` page. Required before publishing on Google Play.
 
 - GA-L1 Add **Request account deletion** in Settings. Explain that Ahaarly will
   suspend access while the request is reviewed. Explain that local data and files
