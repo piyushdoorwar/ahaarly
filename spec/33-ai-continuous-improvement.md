@@ -251,7 +251,7 @@ RSI-15/16 foundation (partial): the offline evaluator reconstructs stored draft 
 
 ## Phase 5: efficient execution harness (HarnessMM-inspired)
 
-Status: Approved 2026-12-12; RSI-17/18 inactive Android graph/validator and guarded decision eligibility foundations implemented (CI pending); RSI-19..21 planned, not built. Adopt the principles
+Status: Approved 2026-12-12; RSI-17/18 inactive Android graph/validator and guarded decision eligibility foundations implemented (CI pending); RSI-19 inactive callback certification boundary implemented (CI pending); RSI-20..21 planned, not built. Adopt the principles
 of [HarnessMM](https://www.microsoft.com/en-us/research/publication/harnessmm-recursive-self-improvement-for-harness-token-efficiency/)
 natively in the existing Kotlin/.NET harness; no research framework dependency
 or autonomous harness rewriting is approved. The paper's coding benchmarks
@@ -305,6 +305,17 @@ evaluation and per-skill activation remain gated by RSI-19/20. CI pending.
   deletes, consent changes, catalog publication or Health Connect mutations.
   Reconcile uncertain results under RSI-05. Never claim success before the
   native result. *(test)*
+RSI-19 implementation slice (partial): inactive Kotlin closed callback identities and exact argument
+matching sit on the RSI-18 turn-owned session. A trusted native adapter must serialize the
+attempt against authoritative state changes and call the ordinary tool/validator/budget path.
+Only a validated observed outcome produces an in-memory certificate binding graph/node/version,
+direct predecessor certificates, resolved action and callback identity. Pre-dispatch rejection
+uses the normal path; after dispatch an invalid, unavailable or uncertain result requires
+reconciliation, not automatic replay. Cancellation propagates and invalidates. No production
+adapter, actual model callback omission, diagnostics serialization, write path or optimization
+activation is introduced. Synthetic adapter unit tests added; CI pending. Real native registration,
+atomic state/dispatch integration and RSI-20 evaluation/approval remain prerequisites.
+
 - RSI-20 Roll out per skill behind a default-off, independently disableable
   versioned flag. Use synthetic shadow evaluation with fake/non-mutating tools;
   do not duplicate real calls or writes for comparison. Compare baseline and
