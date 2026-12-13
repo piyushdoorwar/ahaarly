@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL-29 secure-store and manual restore tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 worker HTTP and credential regression tests implemented (CI pending; session lifecycle acceptance remaining), RL-30 partially implemented (GA-11a PostgreSQL sign-in harness and SC-09 concurrent catalog quota/retry regression; CI acceptance pending; remaining PostgreSQL cases planned))
+Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL-29 secure-store and manual restore tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 worker HTTP, credential and authoritative session lifecycle regression tests implemented (CI acceptance pending), RL-30 partially implemented (GA-11a PostgreSQL sign-in harness and SC-09 concurrent catalog quota/retry regression; CI acceptance pending; remaining PostgreSQL cases planned))
 
 ## Identity
 
@@ -200,8 +200,9 @@ official release pages for the current stable version and pin it in
   identical retry body, accepted draft, existing product, terminal errors and
   transient throttling. The report transport rejects known session credentials
   and credential-like API key strings; the app checks its saved API key before
-  transport. CI and full authoritative session-clear/local-data retention
-  lifecycle acceptance remain pending. WorkManager scheduling itself is not
+  transport. Authoritative session-clear/local-data retention regression tests now cover the production
+  rejection and clearing helpers, real loopback status responses, and actual encrypted
+  session, settings and Room stores. CI and device acceptance remain pending. WorkManager scheduling itself is not
   exercised by these JVM attempt tests.
 - RL-27 **One set of JSON examples is the contract between app and server.** Request and
   response bodies for every endpoint the app calls live once in the repo, with invented

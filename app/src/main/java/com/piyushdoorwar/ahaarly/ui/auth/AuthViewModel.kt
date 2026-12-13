@@ -338,12 +338,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         if (!AuthPolicy.isAuthoritativeSignOutStatus(status)) return
         viewModelScope.launch {
             sessionChanges.withLock {
-                if (matchingSession(rejectedSession) == null) return@withLock
-                clearLocalSession(if (status == 403) {
-                    "Your Ahaarly account access was disabled."
-                } else {
-                    "Your session expired. Sign in with Google again to continue."
-                })
+                rejectCurrentSession(status, rejectedSession,
+                    currentToken = { rejectedSession.takeIf { matchingSession(rejectedSession) != null } },
+                    signOut = { clearLocalSession(it) })
             }
         }
     }
@@ -385,8 +382,10 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun clearLocalSession(error: String?) {
-        ignoreFailure { container.sessions.clear() }
-        ignoreFailure { container.settings.clearAccount() }
+        clearAuthenticationState(
+            clearSession = { container.sessions.clear() },
+            clearAccount = { container.settings.clearAccount() },
+        )
         _state.value = AuthGateState.SignedOut(error = error)
     }
 

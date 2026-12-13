@@ -369,6 +369,50 @@ class BackendAuthClientHttpTest {
         assertNull(request().authorization)
     }
 
+
+    @Test fun `RL-26 GA-03 GA-06 HTTP rejection clears only matching current session`() = runBlocking {
+        var activeToken: String? = session
+        var signOuts = 0
+        var message: String? = null
+        suspend fun handle(status: Int, rejected: String): Boolean =
+            com.piyushdoorwar.ahaarly.ui.auth.rejectCurrentSession(status, rejected,
+                currentToken = { activeToken },
+                signOut = { reason -> activeToken = null; signOuts++; message = reason })
+        for (status in listOf(429, 503)) {
+            replies.add(Response(status, """{"error":"unavailable"}"""))
+            val error = failure { client.fetchMe(session) }
+            assertFalse(handle(error.statusCode, session))
+            assertEquals(session, activeToken)
+            request()
+        }
+        disconnectNext.set(true)
+        try { client.fetchMe(session); fail("Expected outage") }
+        catch (_: IOException) { }
+        assertEquals(session, activeToken)
+        assertEquals(0, signOuts)
+        assertNoRequest()
+        replies.add(Response(401, """{"error":"session_expired"}"""))
+        val expired = failure { client.fetchMe(session) }
+        request()
+        activeToken = "invented-new-session"
+        assertFalse(handle(expired.statusCode, session))
+        assertEquals("invented-new-session", activeToken)
+        activeToken = session
+        assertTrue(handle(expired.statusCode, session))
+        assertNull(activeToken)
+        assertTrue(message.orEmpty().contains("expired"))
+        assertFalse(handle(expired.statusCode, session))
+        assertEquals(1, signOuts)
+        activeToken = session
+        replies.add(Response(403, """{"error":"account_disabled"}"""))
+        val revoked = failure { client.fetchMe(session) }
+        request()
+        assertTrue(handle(revoked.statusCode, session))
+        assertNull(activeToken)
+        assertTrue(message.orEmpty().contains("disabled"))
+        assertEquals(2, signOuts)
+    }
+
     @Test fun `RL-26 GA-05 production guard refuses unapproved origins before transport`() = runBlocking {
         for (origin in listOf("http://ahaarly.piyushdoorwar.com", "https://example.invalid", "https://ahaarly.piyushdoorwar.com:444")) {
             val blocked = BackendAuthClient("1.2.3", BackendVersionGate("1.2.3"), origin)

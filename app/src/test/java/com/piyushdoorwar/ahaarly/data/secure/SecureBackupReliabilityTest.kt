@@ -83,6 +83,62 @@ class SecureBackupReliabilityTest {
         } finally { scope.cancel(); dir.deleteRecursively() }
     }
 
+
+    @Test fun `RL-26 GA-03 authoritative sign out clears credentials but preserves actual local stores`() = runBlocking {
+        val master = wrappingKey()
+        val api = ApiKeyStore(context, { master }, { master })
+        val session = SessionStore(context, { master }, { master })
+        val settings = SettingsStore(context)
+        val db = Room.inMemoryDatabaseBuilder(context, AhaarlyDatabase::class.java).build()
+        val dao = db.dayDao()
+        val date = "2026-12-10"
+        val owner = UUID.randomUUID().toString()
+        val account = com.piyushdoorwar.ahaarly.core.auth.SignedInAccount(owner, "fixture@example.invalid", "Fixture")
+        val chat = Conversation("session-chat", date, 1, 2, "Fixture chat")
+        val message = ChatMessage("session-message", date, "assistant", "Fixture reply",
+            api_content = "[]", created_at = 1, chat_id = chat.id)
+        val food = FoodEntry("session-food", date, 1, 0, "lunch", "Fixture meal", null,
+            100.0, "g", 100.0, 5.0, 11.0, 4.0, null, "{}", "high", null,
+            proposal_message_id = message.id, status = "synced", hc_record_id = "fixture-hc",
+            hc_version = 3, created_at = 1, updated_at = 2)
+        try {
+            api.save(apiValue)
+            session.save(sessionValue)
+            settings.saveProfile("Fixture profile", AboutMe(goal = "maintain"), null, null)
+            assertTrue(settings.claimLocalLibrary(owner))
+            settings.saveAccount(account, 100L)
+            dao.insertConversation(chat); dao.insert(message); dao.insertEntries(listOf(food))
+            MyFoodRepository(db).save(MyFood(name = "Fixture library food", portion = 100.0, unit = "g",
+                nutrients = NutrientCatalog.required.associate { it.key to 0.0 }))
+            val library = dao.foods()
+            val before = settings.values.first()
+            for (status in listOf(401, 403)) {
+                session.save(sessionValue)
+                settings.saveAccount(account, 100L)
+                assertTrue(com.piyushdoorwar.ahaarly.ui.auth.rejectCurrentSession(status, sessionValue,
+                    currentToken = { session.useSaved() },
+                    signOut = {
+                        com.piyushdoorwar.ahaarly.ui.auth.clearAuthenticationState(
+                            clearSession = { session.clear() }, clearAccount = { settings.clearAccount() })
+                    }))
+                assertNull(session.useSaved())
+                val after = settings.values.first()
+                assertNull(after.account)
+                assertNull(after.accountCheckedAt)
+                assertEquals(before.profileName, after.profileName)
+                assertEquals(before.aboutMe, after.aboutMe)
+                assertEquals(before.profileSyncVersion, after.profileSyncVersion)
+                assertEquals(apiValue, api.useSaved())
+                assertEquals(chat, dao.conversation(chat.id))
+                assertEquals(message, dao.message(message.id))
+                assertEquals(food, dao.entry(food.id))
+                assertEquals(library, dao.foods())
+                assertFalse(settings.claimLocalLibrary(UUID.randomUUID().toString()))
+                assertTrue(settings.claimLocalLibrary(owner))
+            }
+        } finally { db.close(); api.clear(); session.clear(); settings.clearAccount() }
+    }
+
     @Test fun `RL-29 BK-03 BK-05 BK-06 manual restore preserves domain rows photos and secrets`() = runBlocking {
         val master = wrappingKey()
         val api = ApiKeyStore(context, { master }, { master })
