@@ -6,6 +6,9 @@
 !app/src/main/
 !app/src/main/resources/
 !app/src/main/resources/ahaarly-nutrients.json
+!shared/
+!shared/label-insights/
+!shared/label-insights/LI-2026-1.json
 !backend/
 !backend/global.json
 !backend/dotnet-tools.json

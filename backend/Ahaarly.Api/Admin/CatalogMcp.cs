@@ -224,7 +224,8 @@ internal static class CatalogMcp
                 return (new { error = outcome, message = "No product matches this barcode." }, true);
             }
             if (name == "get_product")
-                return (current!, false);
+                return (new { current!.Product, current.Version, current.UpdatedAt, current.Retired,
+                    insights = LabelInsights.ForProduct(current) }, false);
 
             var action = name switch
             {

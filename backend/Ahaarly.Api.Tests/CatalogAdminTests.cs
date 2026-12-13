@@ -244,13 +244,31 @@ public sealed class CatalogAdminTests
         Assert.DoesNotContain("Masala Chana", await admin.GetStringAsync("/admin/catalog?q=unrelated"));
         var initial = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
         Assert.Equal(120, initial.GetProperty("product").GetProperty("nutrients").GetProperty("sodium").GetDecimal());
+        // LI-17: derived insights are siblings, never stored as product nutrients.
+        var insights = initial.GetProperty("insights");
+        Assert.Equal("LI-2026-1", insights.GetProperty("ruleset").GetString());
+        var protein = Assert.Single(insights.GetProperty("labels").EnumerateArray());
+        Assert.Equal("high_protein", protein.GetProperty("id").GetString());
+        Assert.Equal("positive", protein.GetProperty("kind").GetString());
+        Assert.Equal("per_100", protein.GetProperty("rule").GetString());
+        Assert.Equal(18, protein.GetProperty("value").GetDouble());
+        Assert.Equal(10, protein.GetProperty("limit").GetDouble());
+        Assert.Equal("g", protein.GetProperty("unit").GetString());
+        Assert.Equal(21, protein.GetProperty("energyPercent").GetInt32());
+        Assert.Contains("sugar", insights.GetProperty("notChecked").EnumerateArray().Select(x => x.GetString()));
+        Assert.False(initial.GetProperty("product").TryGetProperty("insights", out _));
 
         form["version"] = "1";
         form["reason"] = "Correct the printed name";
         form["name"] = "Masala Chana & Makhana";
+        form["sodium"] = "800";
         Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, EditUrl, form)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await PostForm(admin, EditUrl, form)).StatusCode);
         Assert.Contains("Version 1", await admin.GetStringAsync(EditUrl));
+        var updated = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        Assert.Equal(2, updated.GetProperty("version").GetInt32());
+        Assert.Contains(updated.GetProperty("insights").GetProperty("labels").EnumerateArray(),
+            item => item.GetProperty("id").GetString() == "high_salt" && item.GetProperty("value").GetDouble() == 2.0);
 
         var state = new Dictionary<string, string>
         {
@@ -412,6 +430,9 @@ public sealed class CatalogAdminTests
             ["draft"] = draft.GetProperty("draftId").GetString()!,
         })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await phone.GetAsync(ProductUrl)).StatusCode);
+        var mcpProduct = await Tool(operatorClient, "get_product", new { barcode = CatalogFixtures.Barcode });
+        var apiProduct = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        Assert.Equal(apiProduct.GetProperty("insights").ToString(), mcpProduct.GetProperty("insights").ToString());
 
         var update = await Tool(operatorClient, "update_product", new
         {

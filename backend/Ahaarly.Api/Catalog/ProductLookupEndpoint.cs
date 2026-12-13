@@ -52,6 +52,7 @@ internal static class ProductLookupEndpoint
                     result.Product.SourceUrl,
                     result.Version,
                     result.UpdatedAt,
+                    insights = LabelInsights.ForProduct(result),
                 });
         }).AddEndpointFilter<SessionAuthFilter>();
 
