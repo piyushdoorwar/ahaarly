@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -71,24 +73,27 @@ internal fun LabelInsightAccess(
     onOpenTerms: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false,
 ) {
     var opened by remember(name, basis, result) { mutableStateOf(false) }
+    val opener = remember(name, basis, result) { FocusRequester() }
+    val modalFocus = rememberModalFocusOwner()
     LaunchedEffect(enabled) { if (!enabled) opened = false }
+    modalFocus.RestoreWhenClosed(opened && enabled)
     if (!showInsightRow(enabled, result, compact) || result == null) return
     if (compact) {
-        InsightInfoButton { opened = true }
+        InsightInfoButton(Modifier.focusRequester(opener)) { modalFocus.capture(opener); opened = true }
     } else {
         FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             result.labels.forEach { label -> InsightPill(label.label, label.kind) }
-            InsightInfoButton { opened = true }
+            InsightInfoButton(Modifier.focusRequester(opener)) { modalFocus.capture(opener); opened = true }
         }
     }
     if (opened) LabelInsightSheet(name, basis, result, onOpenTerms) { opened = false }
 }
 
 @Composable
-private fun InsightInfoButton(onClick: () -> Unit) {
+private fun InsightInfoButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = LocalAhaarlyColors.current
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+    IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
         Icon(painterResource(AppIcons.info), contentDescription = "About these labels",
             modifier = Modifier.size(20.dp), tint = colors.muted)
     }

@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation); CI/preview/device acceptance pending)
+Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation); CI/preview/device acceptance pending)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -339,3 +339,7 @@ planned meals, scopes the pending request and retry/discard controls, retains op
 on plan replacement, and derives Logged only from committed local matching food records.
 No real AI/Health Connect writes; automated projection and validation tests added.
 Browser/device timing, focus return and accessibility acceptance remain pending.
+
+### LK-21 shared modal focus implementation slice
+
+Preview first (LK-25): scoped opener identity, nested dismissal, focus preservation on modal redraw and Tab/Shift+Tab wrapping exclude disabled, hidden and inert background controls; Escape follows existing cancellation. Android shared ActionSheet/CaptureSheet and DialogHeader stage keyboard focus on Close (or the first available action for an untitled sheet), retain native modal accessibility/window isolation, and route Escape to the existing guarded dismissal. Attachment, food log add, My Foods barcode/manual add, message options, label insight and backup option openers use a window-aware return target; nested capture/review chains wait for the surviving window and removed targets fall back where available. No forced keyboard display, added animation, scroll reset or save bypass. Existing native AlertDialog and other specialised modal paths are not all migrated. CI smoke, device TalkBack/keyboard, browser focus, reduced-motion and timing acceptance remain pending.

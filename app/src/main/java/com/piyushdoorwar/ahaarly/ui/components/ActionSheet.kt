@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRequester
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +45,10 @@ internal fun ActionSheet(
         containerColor = colors.surface,
         contentColor = colors.ink,
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp),
+        val entry = if (title == null) rememberModalEntryFocus() else null
+        val focus = if (entry != null) Modifier.focusRequester(entry).focusGroup() else Modifier
+        Column(Modifier.fillMaxWidth().modalEscape(onDismiss).then(focus)
+            .navigationBarsPadding().padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (title != null) {
                 Column(Modifier.padding(horizontal = 12.dp)) { DialogHeader(title, onDismiss) }

@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.components.modalEscape
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -131,7 +132,7 @@ fun MyFoodEditor(
     val close = { if (!busy) onDismiss() }
     Dialog(onDismissRequest = close) {
         Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
-            Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.modalEscape(close).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DialogHeader(title, close)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 530.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {

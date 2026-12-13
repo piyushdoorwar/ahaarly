@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.heading
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -100,23 +102,25 @@ fun HeaderIcon(
 @Composable
 internal fun TooltipIconButton(
     @DrawableRes icon: Int, label: String, tint: Color = LocalHeaderIconColor.current ?: LocalAhaarlyColors.current.accent,
-    enabled: Boolean = true, onClick: () -> Unit,
+    enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit,
 ) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {
-        HeaderIcon(icon, label, Modifier, tint = tint, enabled = enabled, onClick = onClick)
+        HeaderIcon(icon, label, modifier, tint = tint, enabled = enabled, onClick = onClick)
     }
 }
 
 /** DESIGN.md dialog header: close X and title on the left, icon actions on the right. */
 @Composable
 fun DialogHeader(title: String, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        HeaderIcon(AppIcons.close, "Close", onClose)
-        Text(title, Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleLarge, maxLines = 2)
+    val focus = rememberModalEntryFocus()
+    Row(Modifier.fillMaxWidth().modalEscape(onClose), verticalAlignment = Alignment.CenterVertically) {
+        HeaderIcon(AppIcons.close, "Close", Modifier.focusRequester(focus), onClick = onClose)
+        Text(title, Modifier.weight(1f).padding(start = 4.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge, maxLines = 2)
         actions()
     }
 }

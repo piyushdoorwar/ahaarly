@@ -1,5 +1,9 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import android.content.Intent
 import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
@@ -13,15 +17,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,12 +51,16 @@ internal fun MessageWithActions(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var sheet by remember { mutableStateOf(false) }
+    val opener = remember { FocusRequester() }
+    val modalFocus = rememberModalFocusOwner()
+    modalFocus.RestoreWhenClosed(sheet)
     val haptics = LocalHapticFeedback.current
-    val press = if (text.isNullOrBlank() && onReport == null) Modifier else Modifier.combinedClickable(
+    val press = if (text.isNullOrBlank() && onReport == null) Modifier else Modifier.focusRequester(opener).combinedClickable(
         interactionSource = remember { MutableInteractionSource() }, indication = null,
         onLongClickLabel = "Message options",
         onLongClick = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            modalFocus.capture(opener)
             sheet = true
         },
         onClick = {},
@@ -78,17 +82,13 @@ internal fun MessageMeta(at: Long) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MessageActionSheet(text: String, onReport: (() -> Unit)?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalAhaarlyColors.current
     var copyFailed by remember(text) { mutableStateOf(false) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = colors.surface, contentColor = colors.ink,
-    ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
+    ActionSheet(onDismiss = onDismiss, title = "Message options") {
+        Column(Modifier.fillMaxWidth()) {
             Text(
                 text, Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp),
                 color = colors.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 3,

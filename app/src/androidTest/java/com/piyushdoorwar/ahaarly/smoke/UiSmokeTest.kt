@@ -1,5 +1,14 @@
 package com.piyushdoorwar.ahaarly.smoke
 
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
+import com.piyushdoorwar.ahaarly.ui.components.CaptureSheet
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
@@ -77,6 +86,45 @@ class UiSmokeTest {
         compose.runOnIdle { enabled.value = false }
         compose.onNodeWithText("High in sugar", substring = false).assertDoesNotExist()
         compose.onNodeWithContentDescription("About these labels").assertDoesNotExist()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun LK_21_sheet_chain_escape_and_close_preserve_opener_and_draft() {
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                var stage by remember { mutableIntStateOf(0) }
+                var draft by remember { mutableStateOf("Invented draft") }
+                val opener = remember { FocusRequester() }
+                val owner = rememberModalFocusOwner()
+                owner.RestoreWhenClosed(stage != 0)
+                Column {
+                    Text(draft)
+                    TextButton(onClick = { owner.capture(opener); stage = 1 },
+                        modifier = Modifier.focusRequester(opener)) { Text("Open actions") }
+                }
+                when (stage) {
+                    1 -> ActionSheet(onDismiss = { stage = 0 }, title = "Actions") {
+                        ActionSheetRow("Choose capture") { stage = 2 }
+                    }
+                    2 -> CaptureSheet("Capture", onClose = { stage = 0 }) {
+                        TextButton(onClick = { draft = "Changed"; stage = 0 }) { Text("Confirm capture") }
+                    }
+                }
+            }
+        }
+        // Enter keyboard mode using an actual key event, then activate the opener.
+        compose.onNodeWithText("Open actions").performKeyInput { pressKey(Key.Tab) }
+        compose.onNodeWithText("Open actions").performClick()
+        compose.onNodeWithText("Actions").assertIsDisplayed()
+        compose.onNodeWithText("Choose capture").performClick()
+        compose.onNodeWithText("Capture").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithText("Capture").assertDoesNotExist()
+        compose.onNodeWithText("Invented draft").assertIsDisplayed()
+        compose.onNodeWithText("Open actions").performClick()
+        compose.onNodeWithContentDescription("Close").performKeyInput { pressKey(Key.Escape) }
+        compose.onNodeWithText("Actions").assertDoesNotExist()
+        compose.onNodeWithText("Invented draft").assertIsDisplayed()
     }
 
     @Test fun LK_22_attachment_open_and_remove_targets_are_separate() {

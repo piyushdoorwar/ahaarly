@@ -577,10 +577,11 @@ internal fun SettingsRow(
     onClick: () -> Unit,
     detail: String? = null,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     val colors = LocalAhaarlyColors.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),

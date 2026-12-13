@@ -59,7 +59,7 @@ internal fun CaptureSheet(title: String, onClose: () -> Unit, content: @Composab
         containerColor = colors.surface,
         dragHandle = null,
     ) {
-        Column(Modifier.fillMaxWidth().heightIn(max = limit).verticalScroll(rememberScrollState()).padding(16.dp),
+        Column(Modifier.fillMaxWidth().modalEscape(onClose).heightIn(max = limit).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DialogHeader(title, onClose)
             content()

@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
@@ -123,9 +126,20 @@ fun FoodLogScreen(
     }
     val list = rememberLazyListState()
     val dayLabel = foodLogDayLabel(day, today)
+    val bandAdd = remember(day) { FocusRequester() }
+    val pinnedAdd = remember(day) { FocusRequester() }
+    val modalFocus = rememberModalFocusOwner()
+    modalFocus.RestoreWhenClosed(addOptions || adding != null || chooseFood || serving != null ||
+        review != null || editing != null || action.busy)
     val addFood: @Composable () -> Unit = {
+        val band = LocalHeaderIconColor.current != null
+        val opener = if (band) bandAdd else pinnedAdd
         TooltipIconButton(AppIcons.add, "Add food",
-            tint = LocalHeaderIconColor.current ?: colors.ink, enabled = !action.busy) { addOptions = true }
+            tint = LocalHeaderIconColor.current ?: colors.ink, enabled = !action.busy,
+            modifier = Modifier.focusRequester(opener)) {
+            modalFocus.capture(opener, if (band) pinnedAdd else bandAdd)
+            addOptions = true
+        }
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         (retry?.message ?: action.error ?: action.status ?: if (action.busy) "Wait for the current action to finish." else null)?.let { status ->

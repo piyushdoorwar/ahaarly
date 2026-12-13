@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -105,6 +108,11 @@ fun BackupScreen(
     LaunchedEffect(account.id, state.busy) { vm.clearStaleDriveAction(account.id) }
     var driveOptions by rememberSaveable { mutableStateOf(false) }
     var fileOptions by rememberSaveable { mutableStateOf(false) }
+    val driveOpener = remember(account.id) { FocusRequester() }
+    val fileOpener = remember(account.id) { FocusRequester() }
+    val modalFocus = rememberModalFocusOwner()
+    modalFocus.RestoreWhenClosed(driveOptions || fileOptions || driveAction != null || driveFiles != null ||
+        state.counts != null || state.busy)
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         vm.finishDriveConnection(result.data.takeIf { result.resultCode == Activity.RESULT_OK })
     }
@@ -180,7 +188,8 @@ fun BackupScreen(
                             modifier = Modifier.fillMaxWidth(), enabled = !state.busy) {
                             Text(if (accessRemoved) "Connect again" else "Back up now")
                         }
-                        TextButton(onClick = { driveOptions = true }, enabled = !state.busy && !backingUp, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { modalFocus.capture(driveOpener, fileOpener); driveOptions = true },
+                            enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(driveOpener).fillMaxWidth()) {
                             Text("More options")
                         }
                     }
@@ -204,7 +213,8 @@ fun BackupScreen(
             SettingsSection("Backup file") {
                 Text("Save or restore a copy of your data as a file on this phone.", color = colors.muted,
                     style = MaterialTheme.typography.bodyMedium)
-                SettingsRow("Export or import", onClick = { fileOptions = true }, enabled = !state.busy)
+                SettingsRow("Export or import", onClick = { modalFocus.capture(fileOpener); fileOptions = true },
+                    enabled = !state.busy, modifier = Modifier.focusRequester(fileOpener))
             }
         }
         if (state.busy && !state.driveBackup && state.counts == null && driveAction == null) item {

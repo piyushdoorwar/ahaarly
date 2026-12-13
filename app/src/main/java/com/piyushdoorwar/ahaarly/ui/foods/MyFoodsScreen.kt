@@ -1,5 +1,8 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.LocalHeaderIconColor
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -120,6 +123,11 @@ fun MyFoodsScreen(
     var attachBarcodeTo by remember { mutableStateOf<FoodReference?>(null) }
     val barcodeDismissals by vm.barcodeNudgeDismissals.collectAsStateWithLifecycle(initialValue = null)
     var barcodeActions by rememberSaveable { mutableStateOf(false) }
+    val bandBarcode = remember { FocusRequester() }
+    val pinnedBarcode = remember { FocusRequester() }
+    val bandAdd = remember { FocusRequester() }
+    val pinnedAdd = remember { FocusRequester() }
+    val modalFocus = rememberModalFocusOwner()
     var recheck by remember { mutableStateOf<FoodReference?>(null) }
     var match by remember { mutableStateOf<BarcodeMatch?>(null) }
     var matchedSavedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -163,10 +171,19 @@ fun MyFoodsScreen(
     else Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         val list = rememberLazyListState()
         val actions: @Composable () -> Unit = {
-            HeaderIcon(AppIcons.packagedFood, "Barcode") {
+            val band = LocalHeaderIconColor.current != null
+            val barcodeOpener = if (band) bandBarcode else pinnedBarcode
+            val addOpener = if (band) bandAdd else pinnedAdd
+            HeaderIcon(AppIcons.packagedFood, "Barcode", Modifier.focusRequester(barcodeOpener)) {
+                modalFocus.capture(barcodeOpener, if (band) pinnedBarcode else bandBarcode)
                 if (canSeed) barcodeActions = true else barcodeOpen = true
             }
-            HeaderIcon(AppIcons.add, "Add food") { if (needsApiKey) addManually = true else openChat(null, null, false, false) }
+            HeaderIcon(AppIcons.add, "Add food", Modifier.focusRequester(addOpener)) {
+                if (needsApiKey) {
+                    modalFocus.capture(addOpener, if (band) pinnedAdd else bandAdd)
+                    addManually = true
+                } else openChat(null, null, false, false)
+            }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
@@ -324,6 +341,7 @@ fun MyFoodsScreen(
     )
     var webReview by remember { mutableStateOf<Pair<BarcodeMatch, MyFood>?>(null) }
     var webAttempt by remember(webReview) { mutableStateOf(FoodSaveAttempt()) }
+    modalFocus.RestoreWhenClosed(barcodeActions || barcodeOpen || match != null || webReview != null || addManually || storing)
     match?.let { result ->
         if (webReview == null) MyFoodEditor(result.food, busy = editorBusy, saveError = editorAttempt.error,
             onDismiss = { match = null }, onSave = { food ->

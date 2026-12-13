@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -96,6 +97,9 @@ fun ChatComposer(
     needsApiKey: Boolean = false,
 ) {
     var attachmentSheet by remember(draftId) { mutableStateOf<AttachmentSheet?>(null) }
+    val attachmentOpener = remember(draftId) { FocusRequester() }
+    val modalFocus = rememberModalFocusOwner()
+    modalFocus.RestoreWhenClosed(attachmentSheet != null)
     var focused by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Int?>(null) }
     val dictation = remember(draftId) { DictationStatus() }
@@ -145,9 +149,9 @@ fun ChatComposer(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 IconButton(
-                    onClick = { attachmentSheet = AttachmentSheet.Actions },
+                    onClick = { modalFocus.capture(attachmentOpener); attachmentSheet = AttachmentSheet.Actions },
                     enabled = enabled && (slots > 0 || onBarcode != null),
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.focusRequester(attachmentOpener).size(48.dp),
                 ) {
                     Icon(painterResource(AppIcons.add), "Add attachment", Modifier.size(24.dp))
                 }
