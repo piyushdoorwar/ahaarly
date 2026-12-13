@@ -58,3 +58,47 @@ window.addEventListener("pageshow", () => {
     : "Search interrupted. You can search again.";
   active = null;
 });
+
+// WS-10 / LK-26: enhance only explicit public catalog barcode affordances.
+// No clipboard reads, telemetry, automatic copying, or hidden sensitive values.
+for (const row of document.querySelectorAll("main .admin-copy")) {
+  const value = row.querySelector(".admin-copy-value");
+  if (!value || !/^\d{8,14}$/.test(value.textContent)) continue;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "admin-copy-button";
+  button.setAttribute("aria-label", "Copy barcode");
+  button.textContent = "Copy barcode";
+  const status = document.createElement("span");
+  status.className = "admin-copy-status";
+  status.setAttribute("role", "status");
+  row.append(button, status);
+  let pending = false;
+  let reset;
+  button.addEventListener("click", async () => {
+    if (pending) return;
+    clearTimeout(reset);
+    button.textContent = "Copy barcode";
+    status.textContent = "";
+    pending = true;
+    button.setAttribute("aria-disabled", "true");
+    try {
+      if (typeof navigator.clipboard?.writeText !== "function") {
+        status.textContent = "Clipboard unavailable. Select the barcode to copy manually.";
+        return;
+      }
+      await navigator.clipboard.writeText(value.textContent);
+      button.textContent = "Copied";
+      status.textContent = "Barcode copied.";
+      reset = setTimeout(() => {
+        button.textContent = "Copy barcode";
+        status.textContent = "";
+      }, 1600);
+    } catch {
+      status.textContent = "Copy failed. Select the barcode to copy manually.";
+    } finally {
+      pending = false;
+      button.removeAttribute("aria-disabled");
+    }
+  });
+}

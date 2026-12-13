@@ -109,6 +109,32 @@ try {
   await page.getByRole("heading", { name: "Edit product" }).waitFor();
   assert.equal(await page.locator('[name="name"]').inputValue(), "Masala Chana");
   await page.getByRole("status").filter({ hasText: "Product published." }).waitFor();
+
+  // WS-10 / LK-26: copy a persisted public product identifier only on explicit activation.
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(baseURL).origin });
+  const copy = page.getByRole("button", { name: "Copy barcode", exact: true });
+  const copyBounds = await copy.boundingBox();
+  await copy.click();
+  await page.getByRole("status").filter({ hasText: "Barcode copied." }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "01234567890128");
+  assert.equal(await copy.innerText(), "Copied");
+  assert.deepEqual(await copy.boundingBox(), copyBounds);
+  await page.waitForFunction(() => document.querySelector(".admin-copy-button").textContent === "Copy barcode");
+
+  // Denied clipboard access must not claim success; the rendered GTIN remains selectable.
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    configurable: true, value: { writeText: async () => { throw new DOMException("Denied", "NotAllowedError"); } },
+  }));
+  await copy.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("status").filter({ hasText: "Copy failed. Select the barcode to copy manually." }).waitFor();
+  assert.equal(await copy.innerText(), "Copy barcode");
+  assert.equal(await page.locator(".admin-copy-value").innerText(), "01234567890128");
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined }));
+  await copy.click();
+  await page.getByRole("status").filter({ hasText: "Clipboard unavailable. Select the barcode to copy manually." }).waitFor();
+  assert.deepEqual(await copy.boundingBox(), copyBounds);
+  assert.equal(await page.locator(".admin-copy-value").evaluate(node => getComputedStyle(node).userSelect), "text");
   assert.equal(await page.locator(".result-notice.success").evaluate(node => getComputedStyle(node).animationName), "none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   assert.equal(await page.locator(".result-notice.success").evaluate(node => getComputedStyle(node).animationName), "notice-pulse");
@@ -126,6 +152,10 @@ try {
   await page.getByRole("link", { name: "Review queue" }).click();
   await page.getByRole("link", { name: "01234567890128" }).click();
   await page.getByText("MCP proposal", { exact: false }).waitFor();
+  assert.equal(await page.locator(".admin-copy-value").innerText(), "01234567890128");
+  await page.setViewportSize({ width: 393, height: 852 });
+  assert(await page.getByRole("button", { name: "Copy barcode", exact: true }).evaluate(node => node.getBoundingClientRect().height) >= 44);
+  await page.setViewportSize({ width: 1320, height: 920 });
   await page.screenshot({ path: join(output, "admin-review.png"), fullPage: true });
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await page.getByText("No drafts waiting for review.").waitFor();
@@ -198,6 +228,9 @@ try {
     await nativePage.getByRole("button", { name: "Search" }).click();
     await nativePage.getByRole("link", { name: "Masala Chana" }).waitFor();
     assert.equal(await nativePage.locator(".admin-form-status").count(), 0);
+    await nativePage.getByRole("link", { name: "Masala Chana" }).click();
+    assert.equal(await nativePage.locator(".admin-copy-value").innerText(), "01234567890128");
+    assert.equal(await nativePage.getByRole("button", { name: "Copy barcode", exact: true }).count(), 0);
   } finally {
     await native.close();
   }

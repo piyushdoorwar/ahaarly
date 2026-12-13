@@ -170,6 +170,7 @@ internal static partial class AdminViews
             <a class="back" href="{back}">Back to {(draft is not null ? "review group" : newDraft ? "review queue" : "catalog")}</a>
             {(active is null ? "<p class=\"notice\">Enter values as printed on the product label or cited page.</p>" : $"""<p class="notice">Version {active.Version} · {AvailabilityBadge(active.Retired)} · {Date(active.UpdatedAt)}</p>""")}
             {messages}{Error("form")}
+            {(barcode is null ? "" : CopyBarcode(barcode))}
             <form method="post" action="{action}">
                 {version}
                 <section class="panel"><h2>Product details</h2>
@@ -304,6 +305,7 @@ internal static partial class AdminViews
             """;
         return Page($"Review {barcode}", $"""
             <a class="back" href="/admin/review">Back to review queue</a><p class="notice">Changed values are highlighted against the current version.</p>
+            {CopyBarcode(barcode)}
             <div class="comparisons">{active}{string.Join("", cards)}</div>
             <section class="panel"><h2>Reject group</h2>
                 <p>Reject every pending draft for this barcode without changing the current product.</p>
@@ -448,6 +450,10 @@ internal static partial class AdminViews
             await Results.Content(html, "text/html; charset=utf-8", statusCode: code).ExecuteAsync(http);
         }
     }
+
+    // WS-10: only the already-visible catalog GTIN is eligible, never account IDs or private values.
+    private static string CopyBarcode(string barcode) =>
+        $"""<div class="admin-copy"><span>Barcode <code class="admin-copy-value">{H(barcode)}</code></span></div>""";
 
     private static string Icon(string name) =>
         $"""<svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/admin-icons.svg#{name}"></use></svg>""";
