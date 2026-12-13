@@ -92,14 +92,15 @@ internal static partial class AdminViews
             """);
     }
 
-    private static string LearningStatus(LearningReviewItem item) => item.Decision is { } decision
-        ? decision.Action == LearningReviewAction.Reject ? "Rejected · inactive" : "Changes requested · inactive"
-        : item.EvidenceStatus switch
+    private static string LearningStatus(LearningReviewItem item) => item.Lifecycle switch
         {
-            LearningEvidenceStatus.None => "Awaiting evaluation",
-            LearningEvidenceStatus.OfflinePass => "Offline evaluation passed · inactive",
-            LearningEvidenceStatus.OfflineBlocked => "Evaluation blocked",
-            _ => "Evaluation provenance invalid or stale · inactive"
+            LearningLifecycle.Rejected => "Rejected · inactive",
+            LearningLifecycle.ChangesRequested => "Changes requested · inactive",
+            LearningLifecycle.Evaluating => "Evaluating · inactive",
+            LearningLifecycle.AwaitingTrustedEvaluation => "Offline evaluation passed · awaiting trusted evidence · inactive",
+            LearningLifecycle.EvaluationBlocked => "Evaluation blocked",
+            LearningLifecycle.StaleEvidence => "Evaluation provenance invalid or stale · inactive",
+            _ => "Awaiting evaluation"
         };
 
     internal static IResult LearningDetail(LearningReviewItem item, LearningEvaluationRow[] history, int page)
@@ -152,6 +153,8 @@ internal static partial class AdminViews
             <p>{H(draft.Skill.ToString())} · {H(draft.Trigger.ToString())} · {H(draft.Risk.ToString())}</p>
             <p>Base prompt {draft.PromptDate:yyyy-MM-dd} revision {draft.PromptRevision} · Skill version {draft.SkillVersion}</p>
             <p>Candidate version {draft.Version} · Fingerprint <code>{H(draft.Fingerprint)}</code></p>
+            {(item.PredecessorId is { } predecessor ? $"""<p><a href="/admin/learning/{predecessor}">Previous draft</a></p>""" : "")}
+            {(item.SuccessorId is { } successor ? $"""<p><a href="/admin/learning/{successor}">Replacement draft</a></p>""" : "")}
             <h3>Additive instruction (not deployed)</h3><p>{H(draft.Instruction)}</p>
             <h3>Rationale</h3><p>{H(draft.Rationale)}</p><h3>Evidence</h3><p>{H(evidence)}</p>
             </section>

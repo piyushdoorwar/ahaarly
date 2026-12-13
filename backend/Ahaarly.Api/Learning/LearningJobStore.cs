@@ -25,6 +25,8 @@ internal sealed class LearningJobCheckpoint
 {
     public Guid Id { get; private set; } = Guid.CreateVersion7();
     public string Fingerprint { get; private set; } = "";
+    // Historical identity: not a cascading FK, since retention preserves reservations.
+    public Guid? CandidateId { get; private set; }
     public LearningJobState State { get; private set; } = LearningJobState.Pending;
     public long Version { get; private set; }
     public int Attempts { get; private set; }
@@ -41,8 +43,8 @@ internal sealed class LearningJobCheckpoint
 
     private LearningJobCheckpoint() { }
     internal LearningJobCheckpoint(LearningCandidate candidate, DateTimeOffset now) : this(candidate.Fingerprint, now) { }
-    internal LearningJobCheckpoint(string fingerprint, DateTimeOffset now)
-        => (Fingerprint, CreatedAt, UpdatedAt, NextAttemptAt) = (fingerprint, now, now, now);
+    internal LearningJobCheckpoint(string fingerprint, DateTimeOffset now, Guid? candidateId = null)
+        => (Fingerprint, CreatedAt, UpdatedAt, NextAttemptAt, CandidateId) = (fingerprint, now, now, now, candidateId);
 
     internal LearningJobLease? Acquire(LearningJobBudget budget, LearningJobReservation reservation, DateTimeOffset now)
     {
@@ -149,8 +151,13 @@ internal sealed class LearningJobStore(LearningDraftDb db)
         var row = await db.Checkpoints.SingleOrDefaultAsync(x => x.Fingerprint == fingerprint, cancellation);
         if (row is null)
         {
-            row = new LearningJobCheckpoint(fingerprint, now);
+            row = new LearningJobCheckpoint(fingerprint, now, requiredDraftId);
             db.Checkpoints.Add(row);
+        }
+        else if (requiredDraftId is not null && row.CandidateId != requiredDraftId)
+        {
+            db.ChangeTracker.Clear();
+            return null;
         }
         var lease = row.Acquire(budget, reservation, now);
         try

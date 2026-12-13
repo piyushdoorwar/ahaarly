@@ -229,6 +229,35 @@ public sealed class LearningEvaluationRunnerTests
     }
 
     [Fact]
+    public async Task RSI_14_lifecycle_projects_live_lease_and_offline_pass_without_approval()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        Guid id;
+        await using (var db = h.Db())
+        {
+            id = (await db.Candidates.AsNoTracking().SingleAsync()).Id;
+            Assert.Equal(LearningLifecycle.Draft, (await new LearningReviewStore(db).DetailAsync(id, default))!.Lifecycle);
+        }
+        var fake = new Fake();
+        fake.OnCall = () =>
+        {
+            fake.OnCall = null;
+            using var db = h.Db();
+            Assert.Equal(LearningLifecycle.Evaluating, new LearningReviewStore(db)
+                .DetailAsync(id, default).GetAwaiter().GetResult()!.Lifecycle);
+        };
+        Assert.NotNull(await h.Run(fake));
+        await using (var db = h.Db())
+            Assert.Equal(LearningLifecycle.AwaitingTrustedEvaluation,
+                (await new LearningReviewStore(db).DetailAsync(id, default))!.Lifecycle);
+        await h.Decide(reject: false);
+        await using var check = h.Db();
+        Assert.Equal(LearningLifecycle.ChangesRequested,
+            (await new LearningReviewStore(check).DetailAsync(id, default))!.Lifecycle);
+    }
+
+    [Fact]
     public async Task RSI_12_regression_is_recorded_but_not_eligible()
     {
         await using var h = new Harness();

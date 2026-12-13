@@ -284,6 +284,20 @@ exercise both orders of competing review and publication. Live PostgreSQL
 concurrency acceptance and production lifecycle authorization remain planned;
 no approval, release or activation path is enabled. CI pending.
 
+RSI-14 inactive lifecycle and draft lineage: checkpoints retain the original
+draft identity, allowing a review decision to halt associated pending/leased
+jobs atomically without refunding reservations. The admin projection distinguishes
+draft, live evaluation, offline pass awaiting trusted evidence, blocked/stale
+evidence, rejection and changes requested. Expired leases do not claim active
+evaluation. A separate immutable link binds one new same-scope successor to a
+specific prior change request, with actor/timestamp and strictly newer,
+non-regressing base versions. A replacement inherits no evaluation or approval.
+Linked drafts are protected from retention; existing links appear in admin
+details. Creation is internal only, not an authorized route. Tests cover
+lifecycle, rejected and stale revision requests, duplicate successors and
+immutable lineage. No trusted evaluator, approval, release, rollback or
+production authorization is enabled. CI and live PostgreSQL acceptance pending.
+
 - RSI-15 No learned rule overrides validators, immutable policies, permissions,
   authoritative nutrition/catalog data, user goals, access controls or confirmation.
   No autonomous code/prompt/schema deployment, training or production writes.

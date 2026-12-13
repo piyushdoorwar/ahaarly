@@ -45,6 +45,7 @@ internal sealed class LearningRetentionStore(LearningDraftDb db)
                 .Where(x => x.State == LearningCandidateState.Draft && x.Version == 1 &&
                     x.CreatedAt < cutoff &&
                     !db.ReviewDecisions.Any(r => r.CandidateId == x.Id) &&
+                    !db.RevisionLinks.Any(r => r.PredecessorId == x.Id || r.SuccessorId == x.Id) &&
                     !db.Evaluations.Any(e => e.CandidateId == x.Id &&
                         (!e.OfflineOnly || e.CreatedAt >= cutoff || e.CompletedAt >= cutoff)))
                 .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).Select(x => x.Id)
@@ -59,6 +60,7 @@ internal sealed class LearningRetentionStore(LearningDraftDb db)
             var candidates = await db.Candidates.Where(x => ids.Contains(x.Id) &&
                     x.State == LearningCandidateState.Draft && x.Version == 1 && x.CreatedAt < cutoff &&
                     !db.ReviewDecisions.Any(r => r.CandidateId == x.Id) &&
+                    !db.RevisionLinks.Any(r => r.PredecessorId == x.Id || r.SuccessorId == x.Id) &&
                     !db.Evaluations.Any(e => e.CandidateId == x.Id))
                 .ExecuteDeleteAsync(ct);
             if (candidates != ids.Length) return new(LearningRetentionStatus.Conflict);

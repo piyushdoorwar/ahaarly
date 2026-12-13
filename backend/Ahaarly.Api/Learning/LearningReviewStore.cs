@@ -30,9 +30,30 @@ internal sealed class LearningReviewDecision : LearningDraftMetadata
     }
 }
 
+internal enum LearningLifecycle
+{
+    Draft, Evaluating, AwaitingTrustedEvaluation, EvaluationBlocked, StaleEvidence, ChangesRequested, Rejected
+}
+
 internal sealed record LearningReviewItem(LearningDraftRow Candidate,
     LearningEvaluationRow? Evaluation, LearningReviewDecision? Decision,
-    LearningEvidenceStatus EvidenceStatus);
+    LearningEvidenceStatus EvidenceStatus, bool Evaluating = false,
+    Guid? PredecessorId = null, Guid? SuccessorId = null)
+{
+    internal LearningLifecycle Lifecycle => Decision?.Action switch
+    {
+        LearningReviewAction.Reject => LearningLifecycle.Rejected,
+        LearningReviewAction.RequestChanges => LearningLifecycle.ChangesRequested,
+        _ when Evaluating => LearningLifecycle.Evaluating,
+        _ => EvidenceStatus switch
+        {
+            LearningEvidenceStatus.OfflinePass => LearningLifecycle.AwaitingTrustedEvaluation,
+            LearningEvidenceStatus.OfflineBlocked => LearningLifecycle.EvaluationBlocked,
+            LearningEvidenceStatus.Invalid => LearningLifecycle.StaleEvidence,
+            _ => LearningLifecycle.Draft
+        }
+    };
+}
 
 internal sealed class LearningReviewStore(LearningDraftDb db)
 {
@@ -42,7 +63,7 @@ internal sealed class LearningReviewStore(LearningDraftDb db)
         if (draft is null) return null;
         var evaluation = await LatestAsync(id, ct);
         var decision = await db.ReviewDecisions.AsNoTracking().SingleOrDefaultAsync(x => x.CandidateId == id, ct);
-        return new(draft, evaluation, decision, await EvidenceStatusAsync(draft, evaluation, ct));
+        return await ProjectAsync(draft, evaluation, decision, ct);
     }
 
     internal async Task<LearningReviewItem[]> QueueAsync(int page, CancellationToken ct)
@@ -57,10 +78,23 @@ internal sealed class LearningReviewStore(LearningDraftDb db)
         foreach (var draft in drafts)
         {
             var evaluation = await LatestAsync(draft.Id, ct);
-            items.Add(new(draft, evaluation, decisions.GetValueOrDefault(draft.Id),
-                await EvidenceStatusAsync(draft, evaluation, ct)));
+            items.Add(await ProjectAsync(draft, evaluation, decisions.GetValueOrDefault(draft.Id), ct));
         }
         return items.ToArray();
+    }
+
+    private async Task<LearningReviewItem> ProjectAsync(LearningDraftRow draft,
+        LearningEvaluationRow? evaluation, LearningReviewDecision? decision, CancellationToken ct)
+    {
+        var now = db.Now();
+        var running = decision is null && await db.Checkpoints.AsNoTracking().AnyAsync(x =>
+            x.CandidateId == draft.Id && x.State == LearningJobState.Leased && x.LeaseUntil > now, ct);
+        var predecessor = await db.RevisionLinks.AsNoTracking().Where(x => x.SuccessorId == draft.Id)
+            .Select(x => (Guid?)x.PredecessorId).SingleOrDefaultAsync(ct);
+        var successor = await db.RevisionLinks.AsNoTracking().Where(x => x.PredecessorId == draft.Id)
+            .Select(x => (Guid?)x.SuccessorId).SingleOrDefaultAsync(ct);
+        return new(draft, evaluation, decision, await EvidenceStatusAsync(draft, evaluation, ct),
+            running, predecessor, successor);
     }
 
     internal Task<LearningEvaluationRow[]> HistoryAsync(Guid id, int page, CancellationToken ct) =>
@@ -94,6 +128,9 @@ internal sealed class LearningReviewStore(LearningDraftDb db)
             return false;
         }
         db.ReviewDecisions.Add(new(item.Candidate, evaluationId, actor, action, reason));
+        var jobs = await db.Checkpoints.Where(x => x.CandidateId == id &&
+            (x.State == LearningJobState.Pending || x.State == LearningJobState.Leased)).ToListAsync(ct);
+        foreach (var job in jobs) job.Halt(db.Now());
         try { await db.SaveChangesAsync(ct); return true; }
         catch (DbUpdateConcurrencyException) { db.ChangeTracker.Clear(); return false; }
         catch (DbUpdateException)

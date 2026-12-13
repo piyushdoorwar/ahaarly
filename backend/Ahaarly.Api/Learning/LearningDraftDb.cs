@@ -13,6 +13,7 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
     internal DbSet<LearningWorkerControl> WorkerControls => Set<LearningWorkerControl>();
     internal DbSet<LearningEvaluationRow> Evaluations => Set<LearningEvaluationRow>();
     internal DbSet<LearningReviewDecision> ReviewDecisions => Set<LearningReviewDecision>();
+    internal DbSet<LearningRevisionLink> RevisionLinks => Set<LearningRevisionLink>();
     internal DateTimeOffset Now()
     {
         var now = (time ?? TimeProvider.System).GetUtcNow();
@@ -47,6 +48,7 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
         checkpoints.Property(row => row.Id).ValueGeneratedNever();
         checkpoints.Property(row => row.Fingerprint).HasMaxLength(64);
         checkpoints.HasIndex(row => row.Fingerprint).IsUnique();
+        checkpoints.HasIndex(row => row.CandidateId);
         checkpoints.Property(row => row.State).HasConversion<string>().HasMaxLength(16);
         checkpoints.Property(row => row.Version).IsConcurrencyToken();
         checkpoints.Property(row => row.ReservedCost).HasPrecision(24, 12);
@@ -78,6 +80,9 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
                 v => new DateTimeOffset(v, TimeSpan.Zero));
             evaluations.Property(row => row.CompletedAt).HasConversion(v => v.UtcTicks,
                 v => new DateTimeOffset(v, TimeSpan.Zero));
+            checkpoints.Property(row => row.LeaseUntil).HasConversion<long?>(
+                v => v.HasValue ? v.Value.UtcTicks : null,
+                v => v.HasValue ? new DateTimeOffset(v.Value, TimeSpan.Zero) : null);
         }
         evaluations.HasOne<LearningDraftRow>().WithMany().HasForeignKey(row => row.CandidateId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -93,6 +98,19 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
         decisions.HasOne<LearningDraftRow>().WithMany().HasForeignKey(row => row.CandidateId)
             .OnDelete(DeleteBehavior.Restrict);
         decisions.HasOne<LearningEvaluationRow>().WithMany().HasForeignKey(row => row.EvaluationId)
+            .OnDelete(DeleteBehavior.Restrict);
+        var links = model.Entity<LearningRevisionLink>();
+        links.ToTable("revision_links", "learning");
+        links.HasKey(row => row.Id);
+        links.Property(row => row.Id).ValueGeneratedNever();
+        links.HasIndex(row => row.PredecessorId).IsUnique();
+        links.HasIndex(row => row.SuccessorId).IsUnique();
+        links.Property(row => row.Actor).HasMaxLength(254);
+        links.HasOne<LearningDraftRow>().WithMany().HasForeignKey(row => row.PredecessorId)
+            .OnDelete(DeleteBehavior.Restrict);
+        links.HasOne<LearningDraftRow>().WithMany().HasForeignKey(row => row.SuccessorId)
+            .OnDelete(DeleteBehavior.Restrict);
+        links.HasOne<LearningReviewDecision>().WithMany().HasForeignKey(row => row.DecisionId)
             .OnDelete(DeleteBehavior.Restrict);
         foreach (var entity in model.Model.GetEntityTypes())
         {
