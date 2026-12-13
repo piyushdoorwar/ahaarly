@@ -1,6 +1,6 @@
 # 19 Google sign-in and user accounts
 
-Status: Approved (GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link are not built, PL-28)
+Status: Approved (GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link implemented; CI/device acceptance and publication pending, PL-28)
 
 Ahaarly requires a verified Google account before entering the app or calling
 application APIs. PostgreSQL stores basic user account details, onboarding state,

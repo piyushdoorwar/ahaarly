@@ -2,8 +2,7 @@
 
 Status: Approved 2026-12-12. Every Play question is answered (PL-Q18..PL-Q20 settled the
 last Data safety points, see [open-questions.md](open-questions.md)). Built: the `play`
-flavor (PL-09). Not built: the internal-track upload (PL-10), the CI acceptance of full navigation smoke tests (PL-26)
-and the terms page (PL-28). The rest is Play Console and operator work, done when each
+flavor (PL-09). Not built: the internal-track upload (PL-10), the CI acceptance of full navigation smoke tests (PL-26). PL-28 terms page and links implemented, awaiting operator wording approval, CI and live publication. The rest is Play Console and operator work, done when each
 milestone (M8 to M11, [00 Product](00-product.md)) reaches it.
 
 Ahaarly ships on Google Play next to the signed APK on the site. This spec collects what

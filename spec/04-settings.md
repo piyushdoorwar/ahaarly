@@ -1,6 +1,6 @@
 # 04 Settings
 
-Status: Approved (ST-21 preference feedback and ST-05b implemented; CI/device acceptance pending; the Terms of Service link in Settings is not built, PL-28)
+Status: Approved (ST-21 preference feedback and ST-05b implemented; CI/device acceptance pending; Terms of Service link implemented, CI/device acceptance and publication pending, PL-28)
 
 ## M2 acceptance checks
 
