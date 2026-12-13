@@ -100,6 +100,13 @@ class FoodSessionStore(directory: File) {
     }
 
     @Synchronized
+    internal fun clearSessionIf(id: String): SavedFoodSession? {
+        val saved = load()?.takeIf { it.id == id } ?: return null
+        if (file.exists() && !file.delete()) throw IOException("Couldn't clear the matching food session")
+        return saved
+    }
+
+    @Synchronized
     fun save(session: SavedFoodSession?) {
         if (session == null || !session.unfinished) {
             file.delete()

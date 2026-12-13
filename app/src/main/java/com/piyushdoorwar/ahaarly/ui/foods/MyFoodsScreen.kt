@@ -124,6 +124,17 @@ fun MyFoodsScreen(
     var match by remember { mutableStateOf<BarcodeMatch?>(null) }
     var matchedSavedId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorAttempt by remember(addManually, selectedId, edit, match) { mutableStateOf(FoodSaveAttempt()) }
+    // After process recreation, an old rememberSaveable editor flag may reopen
+    // a blank manual form. Surface the durable recovery instead of a fresh save.
+    LaunchedEffect(recovery?.operationId) {
+        val interrupted = recovery ?: return@LaunchedEffect
+        if (!storing && interrupted.operationId != editorAttempt.operationId) {
+            addManually = false
+            edit = false
+            selectedId = null
+            match = null
+        }
+    }
     fun saveEditor(food: MyFood, id: String?, onSaved: () -> Unit) {
         if (storing || editorAttempt.saving) return
         editorAttempt = editorAttempt.begin(food)

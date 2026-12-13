@@ -254,8 +254,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             if (_session.value.turns.isEmpty()) _pending.value = sessionStore.load()
             try {
                 val review = sessionStore.loadReviewedSave()
-                if (review != null && review.ownerId == container.settings.values.first().account?.id)
-                    _saveRecovery.value = review
+                if (review != null) {
+                    if (review.ownerId == container.settings.values.first().account?.id) _saveRecovery.value = review
+                    else _saveRecoveryError.value = "An interrupted review belongs to a different account. Discard the review before starting another save."
+                }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { _saveRecoveryError.value = "An interrupted save could not be read. Discard its review before starting another save." }
         }
@@ -558,6 +560,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         }
         val hadAiTurns = sessionId != null && _session.value.turns.any { !it.localOnly }
         viewModelScope.launch {
+            var savedLocally = false
             try {
                 val owner = container.settings.values.first().account?.id
                 val previous = withContext(sessionWrites) { sessionStore.loadReviewedSave() }
@@ -590,6 +593,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     onError()
                     return@launch
                 }
+                savedLocally = true
                 if (result == ReviewedFoodSaveResult.COMMITTED) {
                     container.savedFoodFeedback.committed(edit = id != null)
                 }
@@ -610,8 +614,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
-                _saveRecoveryError.value = "Couldn't finish checking the save. Your reviewed food is retained."
-                onError()
+                if (savedLocally) {
+                    android.widget.Toast.makeText(getApplication(), "Food saved locally. Reopen My Foods to check it.", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    _saveRecoveryError.value = "Couldn't finish checking the save. Your reviewed food is retained."
+                    onError()
+                }
             } finally { _storing.value = false }
         }
     }
@@ -628,16 +636,22 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         if (result != ReviewedFoodSaveResult.CONFLICT) {
             // Clear the matching chat before its receipt; a process death between
             // the two cleanup steps still leaves a safe receipt to check.
-            val saved = withContext(sessionWrites) {
-                val session = sessionStore.load()?.takeIf { it.id == review.sessionId }
-                if (session != null) sessionStore.save(null)
-                sessionStore.saveReviewedSave(null)
-                session
+            try {
+                val saved = withContext(sessionWrites) {
+                    val session = review.sessionId?.let(sessionStore::clearSessionIf)
+                    sessionStore.saveReviewedSave(null)
+                    session
+                }
+                if (review.sessionId != null && _pending.value?.id == review.sessionId) _pending.value = null
+                saved?.photoNames?.map(container.photos::draftPhoto)?.forEach(File::delete)
+                _saveRecovery.value = null
+                _saveRecoveryError.value = null
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                // The database has already committed. Keep the review for a later
+                // cleanup check, but never claim that the food failed to save.
+                _saveRecoveryError.value = "Food saved locally. The interrupted review could not be cleared; check it again."
             }
-            if (review.sessionId != null && _pending.value?.id == review.sessionId) _pending.value = null
-            saved?.photoNames?.map(container.photos::draftPhoto)?.forEach(File::delete)
-            _saveRecovery.value = null
-            _saveRecoveryError.value = null
         }
         return result
     }
@@ -648,13 +662,16 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         if (!_storing.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
-                when (completeReviewedSave(review)) {
+                val result = completeReviewedSave(review)
+                when (result) {
                     ReviewedFoodSaveResult.COMMITTED -> container.savedFoodFeedback.committed(edit = review.original != null)
                     ReviewedFoodSaveResult.RECONCILED ->
                         android.widget.Toast.makeText(getApplication(), "Food was already saved.", android.widget.Toast.LENGTH_SHORT).show()
                     ReviewedFoodSaveResult.CONFLICT ->
                         _saveRecoveryError.value = "The saved food or source action changed. Review the current record before trying again."
                 }
+                if (result != ReviewedFoodSaveResult.CONFLICT && review.sessionId != null &&
+                    _session.value.id == review.sessionId) end()
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { _saveRecoveryError.value = "Couldn't finish checking the save. Try again." }
             finally { _storing.value = false }

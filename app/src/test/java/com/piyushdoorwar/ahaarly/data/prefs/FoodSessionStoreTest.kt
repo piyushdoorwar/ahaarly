@@ -23,9 +23,13 @@ class FoodSessionStoreTest {
             val reopened = FoodSessionStore(dir)
             assertEquals(review, reopened.loadReviewedSave())
             assertEquals(draft, reopened.load())
+            assertNull(reopened.clearSessionIf("different-session"))
+            assertEquals(draft, reopened.load())
             reopened.saveReviewedSave(null)
             assertNull(FoodSessionStore(dir).loadReviewedSave())
             assertEquals(draft, reopened.load())
+            assertEquals(draft, reopened.clearSessionIf("session"))
+            assertNull(reopened.load())
         } finally { dir.deleteRecursively() }
     }
 
