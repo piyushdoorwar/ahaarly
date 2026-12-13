@@ -30,19 +30,36 @@ internal object LocalLabelEntry {
         return Editor(name, supplied?.groupValues?.get(1).orEmpty(), unit, name.isNotBlank())
     }
 
-    /** Structured fields are not interpreted as chat instructions. No inferred consumed portion. */
-    fun review(name: String, amount: String, label: LabelReading): QuickRead? {
-        val capture = label.capture ?: return null
-        val unit = capture.basis?.value?.unit ?: return null
-        val clean = name.trim()
-        if (clean.isEmpty() || clean.length > 120 || clean.any { it.isISOControl() }) return null
-        val quantity = amount.trim().replace(',', '.').toDoubleOrNull()
-            ?.takeIf { it.isFinite() && it > 0 } ?: return null
-        val values = capture.per100.mapValues { (_, fact) -> fact.value * (quantity / 100.0) }
-        if (NutrientCatalog.required.any { it.key !in values } ||
-            values.any { (key, value) -> NutrientCatalog[key]?.let { value.isFinite() && value in 0.0..it.max } != true }) return null
-        return QuickRead(listOf(QuickItem.Food(clean, quantity, unit, MealType.UNKNOWN, values)), true)
+    enum class ReviewIssue(val message: String) {
+        NAME_REQUIRED("Enter the product name."),
+        NAME_INVALID("Use a product name of at most 120 characters without control characters."),
+        AMOUNT_INVALID("Enter a positive consumed amount."),
+        LABEL_UNAVAILABLE("Label nutrition is unavailable. Cancel and check the label photo."),
+        NUTRITION_RANGE("Nutrition exceeds supported limits. Check the consumed amount."),
     }
+
+    data class ReviewValidation(val read: QuickRead? = null, val issue: ReviewIssue? = null)
+
+    /** LK-27 / LR-05: one authoritative validation for feedback and actual review. */
+    fun validateReview(name: String, amount: String, label: LabelReading): ReviewValidation {
+        fun blocked(issue: ReviewIssue) = ReviewValidation(issue = issue)
+        val capture = label.capture ?: return blocked(ReviewIssue.LABEL_UNAVAILABLE)
+        val unit = capture.basis?.value?.unit ?: return blocked(ReviewIssue.LABEL_UNAVAILABLE)
+        val clean = name.trim()
+        if (clean.isEmpty()) return blocked(ReviewIssue.NAME_REQUIRED)
+        if (clean.length > 120 || clean.any { it.isISOControl() }) return blocked(ReviewIssue.NAME_INVALID)
+        val quantity = amount.trim().replace(',', '.').toDoubleOrNull()
+            ?.takeIf { it.isFinite() && it > 0 } ?: return blocked(ReviewIssue.AMOUNT_INVALID)
+        val values = capture.per100.mapValues { (_, fact) -> fact.value * (quantity / 100.0) }
+        if (NutrientCatalog.required.any { it.key !in values }) return blocked(ReviewIssue.LABEL_UNAVAILABLE)
+        if (values.any { (key, value) -> NutrientCatalog[key]?.let { value.isFinite() && value in 0.0..it.max } != true })
+            return blocked(ReviewIssue.NUTRITION_RANGE)
+        return ReviewValidation(read = QuickRead(listOf(QuickItem.Food(clean, quantity, unit, MealType.UNKNOWN, values)), true))
+    }
+
+    /** Structured fields are not interpreted as chat instructions. No inferred consumed portion. */
+    fun review(name: String, amount: String, label: LabelReading): QuickRead? =
+        validateReview(name, amount, label).read
 
     /** Keep the draft/photo, ask for the two facts the local parser cannot infer. */
     fun hint(text: String, label: LabelReading, hasKey: Boolean): String? {

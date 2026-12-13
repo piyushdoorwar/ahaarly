@@ -876,13 +876,13 @@ const Ahaarly = (() => {
         !data.editor && link("Use sample nutrition label", "Preview fixture", ["sampleLabel"], "", "photos"),
         !data.editor && link("Scan barcode", "", open("scanner", { origin: "day" }, true), "", "packaged-food")], "sheet");
       case "localLabel": {
-        const food = D.labelReview(draft.name, draft.amount);
+        const {food, reason} = D.labelReviewValidation(draft.name, draft.amount);
         return modal("Read from label", [
           t("Product name from catalog. Nutrition from your photo."),
           field("Product name", "name", draft.name),
           field("Amount consumed (g)", "amount", draft.amount, "decimal"),
-          node("structured", {className:"col", localLabelFooter:true}, [
-            food ? t(number(food.kcal) + " kcal for this amount") : t("Enter a valid name and amount to continue.", "bodyMedium", "muted"),
+          node("structured", {className:"col", localLabelFooter:true, localLabelReason:reason}, [
+            food ? t(number(food.kcal) + " kcal for this amount") : t(reason, "bodyMedium", "muted"),
             t("Review the nutrition before saving. Nothing is logged yet.", "bodyMedium", "muted"),
             row("end", cancel(), button("Review nutrition", food ? ["reviewLocalLabel"] : null))
           ])

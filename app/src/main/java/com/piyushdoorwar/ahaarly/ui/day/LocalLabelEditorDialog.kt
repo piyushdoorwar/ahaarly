@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry
@@ -25,8 +27,9 @@ internal fun LocalLabelEditorDialog(editor: DayViewModel.LabelEditorState, busy:
     onClose: () -> Unit, onReview: (String, String) -> Unit) {
     var name by rememberSaveable(editor.id) { mutableStateOf(editor.fields.name) }
     var amount by rememberSaveable(editor.id) { mutableStateOf(editor.fields.amount) }
-    val read = LocalLabelEntry.review(name, amount, editor.evidence.reading)
-    val food = read?.items?.singleOrNull() as? QuickItem.Food
+    val validation = LocalLabelEntry.validateReview(name, amount, editor.evidence.reading)
+    val issue = validation.issue
+    val food = validation.read?.items?.singleOrNull() as? QuickItem.Food
     AlertDialog(
         onDismissRequest = { if (!busy) onClose() },
         title = { Text("Read from label") },
@@ -35,17 +38,20 @@ internal fun LocalLabelEditorDialog(editor: DayViewModel.LabelEditorState, busy:
                 Text(if (editor.fields.catalogNamed) "Product name from catalog. Nutrition from your photo."
                     else "Nutrition from your photo. Enter the product name.")
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = !busy,
-                    label = { Text("Product name") }, singleLine = true)
+                    label = { Text("Product name") }, singleLine = true,
+                    isError = issue == LocalLabelEntry.ReviewIssue.NAME_REQUIRED || issue == LocalLabelEntry.ReviewIssue.NAME_INVALID)
                 OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), enabled = !busy,
                     label = { Text("Amount consumed (${editor.fields.unit})") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    isError = issue == LocalLabelEntry.ReviewIssue.AMOUNT_INVALID || issue == LocalLabelEntry.ReviewIssue.NUTRITION_RANGE)
                 if (food != null) Text("${com.piyushdoorwar.ahaarly.core.model.displayAmount(food.values.getValue("kcal"))} kcal for this amount")
-                else Text("Enter a valid name and amount to continue.")
+                else issue?.let { Text(it.message) }
                 error?.let { Text(it) }
                 Text("Review the nutrition before saving. Nothing is logged yet.")
             }
         },
-        confirmButton = { TextButton(enabled = !busy && read != null,
+        confirmButton = { TextButton(enabled = !busy && validation.read != null,
+            modifier = Modifier.semantics { if (!busy && issue != null) stateDescription = issue.message },
             onClick = { onReview(name, amount) }) { Text(if (busy) "Preparing…" else "Review nutrition") } },
         dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Cancel") } },
     )

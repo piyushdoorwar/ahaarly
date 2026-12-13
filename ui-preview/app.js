@@ -289,7 +289,17 @@ function block(d) {
     case "dashboardAmount": return add(el("div", "dashboard-amount"), [d.value, el("small", "", d.unit)]);
     case "structured": {
       const node = add(el("div", d.className), children());
-      if (d.localLabelFooter) node.dataset.localLabelFooter = "";
+      if (d.localLabelFooter) {
+        node.dataset.localLabelFooter = "";
+        if (d.localLabelReason) {
+          const reason = node.querySelector("p");
+          const review = node.querySelector('button[aria-label="Review nutrition"]');
+          if (reason && review) {
+            reason.id = "local-label-review-reason";
+            review.setAttribute("aria-describedby", reason.id);
+          }
+        }
+      }
       return node;
     }
     case "logPortionComparison": {

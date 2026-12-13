@@ -139,11 +139,20 @@ const PreviewDemo = (() => {
     if (!["", "log", "log this", "log food", "log this food"].includes(input) && !supplied) return null;
     return {name:"Example snack", amount:supplied?.[1] || "", unit:"g"};
   }
-  function labelReview(name, quantity) {
+  // LK-27: the fixture's reason and action share the same validation.
+  function labelReviewValidation(name, quantity) {
     const clean = value(name), q = amount(quantity);
-    if (!clean || clean.length > 120 || !Number.isFinite(q) || q <= 0) return null;
+    if (!clean) return {food:null, reason:"Enter the product name."};
+    if (clean.length > 120 || /[\u0000-\u001f\u007f-\u009f]/.test(clean))
+      return {food:null, reason:"Use a product name of at most 120 characters without control characters."};
+    if (!Number.isFinite(q) || q <= 0) return {food:null, reason:"Enter a positive consumed amount."};
     const food = scaleFood({name:clean, amount:100, unit:"g", kcal:100, p:5, c:11, f:4, note:"Read from label"}, q, "g");
-    return nutrients.some(([key,,,max]) => food[key] != null && (food[key] < 0 || food[key] > max)) ? null : food;
+    if (!food || nutrients.some(([key,,,max]) => food[key] != null && (!Number.isFinite(food[key]) || food[key] < 0 || food[key] > max)))
+      return {food:null, reason:"Nutrition exceeds supported limits. Check the consumed amount."};
+    return {food, reason:null};
+  }
+  function labelReview(name, quantity) {
+    return labelReviewValidation(name, quantity).food;
   }
 
   function canonicalBarcode(input) {
@@ -354,7 +363,7 @@ const PreviewDemo = (() => {
   }
 
   return { value, amount, isPositive, foodEditorBlockReason, clipboardWriteOutcome, validDrink, loggedTime, validDate, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
-    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount,
+    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();
 

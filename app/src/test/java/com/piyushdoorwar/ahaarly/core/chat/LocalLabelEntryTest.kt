@@ -47,6 +47,30 @@ class LocalLabelEntryTest {
         assertNull(LocalLabelEntry.review("", "25", label))
     }
 
+    @Test fun `LK-27 LR-05 validation explains the first blocker without relaxing the review gate`() {
+        val cases = listOf(
+            Triple("", "25", LocalLabelEntry.ReviewIssue.NAME_REQUIRED),
+            Triple("x".repeat(121), "25", LocalLabelEntry.ReviewIssue.NAME_INVALID),
+            Triple("Snack\u0000name", "25", LocalLabelEntry.ReviewIssue.NAME_INVALID),
+            Triple("Snack", "", LocalLabelEntry.ReviewIssue.AMOUNT_INVALID),
+            Triple("Snack", "0", LocalLabelEntry.ReviewIssue.AMOUNT_INVALID),
+            Triple("Snack", "Infinity", LocalLabelEntry.ReviewIssue.AMOUNT_INVALID),
+            Triple("Snack", "999999999", LocalLabelEntry.ReviewIssue.NUTRITION_RANGE),
+        )
+        for ((name, amount, expected) in cases) {
+            val result = LocalLabelEntry.validateReview(name, amount, label)
+            assertEquals(expected, result.issue)
+            assertNull(result.read)
+            assertNull(LocalLabelEntry.review(name, amount, label))
+        }
+        val corrected = LocalLabelEntry.validateReview("Snack", "25,5", label)
+        assertNull(corrected.issue)
+        val food = corrected.read!!.items.single() as QuickItem.Food
+        assertEquals(25.5, food.values.getValue("kcal"), 1e-9)
+        assertEquals(LocalLabelEntry.ReviewIssue.LABEL_UNAVAILABLE,
+            LocalLabelEntry.validateReview("Snack", "25", LabelRules.read("Meal photo")).issue)
+    }
+
     @Test fun `LR-04 LR-09 unclear amount identity unit or label never creates a local review`() {
         for (text in listOf("log this", "log 25 g", "log 25 ml of Example snack",
             "log 25 g of snack and milk", "log 25 g of snack yesterday", "log 0 g of snack",
