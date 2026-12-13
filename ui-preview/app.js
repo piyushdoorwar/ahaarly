@@ -468,7 +468,7 @@ function block(d) {
     case "nutrientLine": return add(el("div", "facts-nutrient" + (d.indented ? " indented" : "") + (d.separateValue ? " separate-value" : "")), [
       el("span", "nutrient-name", d.label), el("span", "", d.value)
     ]);
-    case "proposal": return act("look", "Edit " + d.food.name, d.action, [
+    case "proposal": return act("look proposal-edit", "Edit " + d.food.name, d.action, [
       add(el("div", "row between"), [
         add(el("span", "row nowrap"), [V.foodSourceIcon(d.food) && labelIcon(V.foodSourceIcon(d.food)), el("strong", "bodyMedium", d.food.name)]),
         el("strong", "bodyMedium", V.number(d.food.kcal) + " kcal")]),
