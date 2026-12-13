@@ -39,6 +39,9 @@ today=$(date -u +%F)
   || fail "CHECKED_ON is $checked. Review Anthropic's pricing page, update the table, set CHECKED_ON to $today, commit and push."
 python3 scripts/check_pricing_review.py
 
+step "3b/5 Terms reviewed for this release (TM-05)"
+python3 scripts/check_terms_review.py || fail "review the Terms (TM-05)."
+
 step "4/5 Tests, lint and guards"
 python3 scripts/check_drive_acceptance.py
 python3 scripts/test_drive_acceptance.py
@@ -46,6 +49,7 @@ python3 scripts/test_sync_schema.py
 python3 scripts/public_guard.py --history
 python3 scripts/test_conversation_migration.py
 python3 scripts/test_release_secrets.py
+python3 scripts/test_terms_review.py
 (cd .github/scripts && python3 -m unittest test_release_generator)
 ./gradlew --no-daemon --console=plain testSiteDebugUnitTest testPlayDebugUnitTest lintSiteDebug lintPlayDebug
 

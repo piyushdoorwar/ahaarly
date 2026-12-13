@@ -54,6 +54,13 @@ Package `com.piyushdoorwar.ahaarly`. The repo is public; user data never is.
 - **Releases follow [spec 11](spec/11-release-and-repo.md) RL-21 to RL-23:** preflight before
   the tag, watch the run until Verify passes, and fix a failed check on the tagged commit
   with a new patch tag, never by moving a pushed tag.
+- **The Terms of Service are a release blocker ([spec 12](spec/12-site-and-updates.md) TM-01..TM-05).**
+  The operator is one person with personal liability. Every behaviour spec change states its
+  Terms impact; any new feature, AI output, data flow, third-party service or user-content
+  path updates `site/terms/` in the same release. Before every tag, read the Terms against
+  all changes since the last tag and set the `ahaarly-terms-reviewed` date;
+  `scripts/check_terms_review.py` enforces it. No clause that Indian law voids (no-suit,
+  shortened claim periods); keep arbitration, the cap and severability intact.
 - **Nothing reaches Health Connect without the review table** (CF-11). Nutrients go through
   `NutrientCatalog`; never hard-code a nutrient list anywhere else.
 

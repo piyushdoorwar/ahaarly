@@ -111,6 +111,8 @@ jobs:
           python3 scripts/test_sync_schema.py
       - name: Verify pricing was checked for this release
         run: python3 scripts/check_pricing_review.py
+      - name: Verify the Terms were reviewed for this release (TM-05)
+        run: python3 scripts/check_terms_review.py
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
