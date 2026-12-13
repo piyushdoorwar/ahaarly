@@ -1,6 +1,6 @@
 # 16 Profile and navigation
 
-Status: Approved (PR-09 implementation updated; device visual acceptance pending); NB-01..12 back navigation and transitions Draft 2026-12-13, not built
+Status: Approved (PR-09 implementation updated; device visual acceptance pending); NB-01..12 back navigation and transitions Draft 2026-12-13, not built, except the NB-07 pop guard (Approved and built 2026-12-13)
 
 A small profile (name and photo) sits at the bottom of the chat menu, next to the way into
 Settings. The chat header keeps only what I use while logging. These requirements govern
@@ -186,6 +186,15 @@ the "different place" report is most likely the double pop. Device check pending
   (Backup restore finishing, Food log "open chat", AI setup returning to its draft) keep
   their existing explicit destinations and are not triggered by back. *(test: from
   Settings, then Health Connect, two rapid arrow taps leave the user on Settings)*
+  The pop guard alone is Approved and built ahead of the rest of NB (2026-12-13, see
+  decisions): every arrow, close or "done" pop goes through one helper that pops only when
+  the page asking is still the top of the back stack. A page that is already leaving can
+  still take a tap during its exit transition; that tap is ignored. Field report on
+  v0.15.0: Food log, then its back arrow, then a quick tap on the chat's menu button
+  (which sits where the Food log arrow was) popped the chat itself, the root page, and
+  left an empty screen until the app was restarted. Back never empties the back stack.
+  *(test: NB-07, on the real activity: Food log, back arrow, then a second tap on the
+  leaving page's back arrow inside its exit transition leaves the chat showing)*
 - NB-08 **The root behaves like Android.** On the chat page with nothing open, back leaves
   the app with the system back-to-home animation; the app does not intercept it, show
   "press again to exit" or pop to another page. The chat opened from Food log is not the

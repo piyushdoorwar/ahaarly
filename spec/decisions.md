@@ -1634,3 +1634,21 @@ app remains the place to verify Android permissions, components, and service int
   page; always-on `BackHandler`s, which remove the preview, are replaced by predictive
   handling with guards applied on commit; pops are accepted only from the resumed page so a
   double tap cannot pop two levels. Terms impact: none; navigation and motion only.
+
+## 2026-12-13 Build the NB-07 pop guard ahead of the rest of NB (blank screen fix)
+
+- **Accept a back pop only from the page on top of the back stack, now, before NB-01..12.**
+  Why: on v0.15.0 a quick second tap after the Food log back arrow landed on the leaving
+  Food log page, still drawn and still taking input during its exit fade, and its arrow
+  called `popBackStack()` again. With only the chat left that popped the root, the
+  `NavHost` had nothing to show, and the app stayed on an empty screen with no crash until
+  restarted. The user hit it often, because the chat's menu button sits exactly where the
+  Food log arrow was. NB-07 already required the guard; the rest of NB (transitions,
+  shared handlers, dialogs) is a larger Draft and waits for its own approval.
+  Check: "the page asking is the current back stack entry" rather than "the page is
+  RESUMED", so a back tap during a page's own enter transition still works (NB-09: no page
+  waits for an animation before it accepts input). Alternatives: disabling input on
+  leaving pages, rejected as wider and dependent on transition internals; refusing only
+  the root pop, rejected because a quick double tap would still skip a level (NB-07).
+  Terms impact: none; navigation only, no new feature, data flow or service (TM-04).
+
