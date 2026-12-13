@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL-29 secure-store and manual restore tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 worker HTTP, credential and authoritative session lifecycle regression tests implemented (CI acceptance pending), RL-30 partially implemented (GA-11a PostgreSQL sign-in harness, SC-09 concurrent catalog quota/retry and GA-L2 real serialization retry regression; CI acceptance pending; migration upgrade coverage remains planned))
+Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL-29 secure-store and manual restore tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 worker HTTP, credential and authoritative session lifecycle regression tests implemented (CI acceptance pending), RL-30 PostgreSQL sign-in, quota and real deletion serialization retry CI verified; staged migration upgrade regression implemented (CI acceptance pending))
 
 ## Identity
 
@@ -245,7 +245,12 @@ official release pages for the current stable version and pin it in
   GA-L2 PostgreSQL slice: a serializable snapshot reads an account before an independent
   HTTP deletion commits; the stale write must observe PostgreSQL 40001. The production
   retry clears tracked state, rereads the winning deletion and verifies one receipt,
-  revoked sessions and the narrow idempotent receipt endpoint. CI acceptance pending.
+  revoked sessions and the narrow idempotent receipt endpoint. CI passed.
+  PB-05 migration regression extends the real deployment-bundle smoke test: upgrade
+  populated historical schemas, preserve identity/session/catalog/deletion/report data,
+  verify application-role access and FK/unique semantics, discard the obsolete OFF
+  cache, retain existing admission state and reapply the latest migration without
+  changing history. CI acceptance pending.
 
 ## Public repo hygiene
 

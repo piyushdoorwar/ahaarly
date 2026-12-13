@@ -133,34 +133,154 @@ cleanup() {
 trap cleanup EXIT
 
 compose up -d --wait postgres provider
+# RL-30 / PB-05: use the production migration bundle against populated historical schemas.
 compose run --rm migrate UserAccountsAndSessions
 compose exec -T postgres psql -U catalog_migrator -d ahaarly -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO products ("Barcode", "Document", "CheckedAt", "NextCheckAt")
 VALUES ('00000096385074', '{"name":"Legacy cache fixture"}', now(), now() + interval '1 day');
-INSERT INTO users ("Id", "GoogleSub", "Email", "DisplayName", "SeenNoticesJson", "SignInCount", "CreatedAt", "LastSeenAt")
-VALUES ('2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60', 'smoke-legacy-sub', 'legacy@example.com', 'Legacy fixture', '[]', 1,
-    now() - interval '2 days', now() - interval '1 day');
+INSERT INTO users ("Id", "GoogleSub", "Email", "DisplayName", "ProfileJson", "SeenNoticesJson", "SignInCount", "CreatedAt", "LastSeenAt", "DisabledAt")
+VALUES
+('2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60', 'smoke-legacy-sub', 'legacy@example.com', 'Legacy fixture',
+ '{"calorieTarget":1900}', '["welcome_v1"]', 7, '2026-12-07T01:00:00Z', '2026-12-08T01:00:00Z', NULL),
+('2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f61', 'smoke-disabled-sub', 'disabled@example.com', 'Disabled fixture',
+ NULL, '[]', 2, '2026-12-07T01:00:00Z', '2026-12-08T01:00:00Z', '2026-12-09T01:00:00Z');
+INSERT INTO user_sessions ("Id", "UserId", "TokenHash", "CreatedAt", "LastSeenAt", "ExpiresAt", "RevokedAt")
+VALUES
+('2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f62', '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60', repeat('a',64),
+ '2026-12-07T02:00:00Z', '2026-12-08T02:00:00Z', '2027-01-01T00:00:00Z', NULL),
+('2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f63', '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f61', repeat('b',64),
+ '2026-12-07T02:00:00Z', '2026-12-08T02:00:00Z', '2027-01-01T00:00:00Z', '2026-12-09T01:00:00Z');
 SQL
-compose run --rm migrate
-# PB-13 / PB-16: the cache table is gone, nothing is left in public, and live users moved with their data.
-legacy_tables=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly -tAc \
-    "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename <> '__EFMigrationsHistory';")
-[[ $legacy_tables == "0" ]] || { echo "PB-13 public schema still has $legacy_tables tables" >&2; exit 1; }
-moved=$(compose exec -T postgres psql -U catalog_migrator -d ahaarly -tA <<'SQL'
-SET ROLE catalog_app;
-SELECT concat_ws('|', "Id", "CreatedBy", "UpdatedBy", "UpdatedAt" = "LastSeenAt")
-FROM identity.users WHERE "GoogleSub" = 'smoke-legacy-sub';
-SQL
-)
-[[ $moved == *"2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60|system|system|t" ]] || { echo "PB-16 user move failed: $moved" >&2; exit 1; }
 
+compose run --rm migrate DatabaseSchemas
 compose exec -T postgres psql -U catalog_migrator -d ahaarly -v ON_ERROR_STOP=1 <<'SQL'
+-- Seed the first-party catalog before subsequent identity migrations, not after them.
 INSERT INTO catalog.products ("Id", "Barcode", "Document", "SearchName", "SearchBrand", "Version", "Retired", "Served",
     "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy")
 VALUES ('01900000-0000-7000-8000-000000000001', '01234567890128',
     '{"barcode":"01234567890128","name":"Test rice crackers","brand":"Example","basis":"g","source":"label_photo","nutrients":{"kcal":301,"protein_g":5,"carbs_g":59,"fat_g":5}}',
     'test rice crackers','example',1,false,false,now(),'system',now(),'system');
+INSERT INTO catalog.revisions ("ProductId", "Version", "Document", "Retired", "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy")
+SELECT "Id", "Version", "Document", false, "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy"
+FROM catalog.products WHERE "Barcode" = '01234567890128';
+INSERT INTO catalog.drafts ("Id", "Barcode", "Document", "Channel", "Action", "BaseVersion", "SubmitterId",
+    "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy")
+SELECT '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f64', "Barcode", "Document", 'android', 'update', 1,
+    '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60', now(), 'app', now(), 'app'
+FROM catalog.products WHERE "Barcode" = '01234567890128';
+INSERT INTO catalog.draft_quotas ("UserId", "Day", "Count", "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy")
+VALUES ('2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60', '2026-12-08', 2, now(), 'app', now(), 'app');
 SQL
+
+compose run --rm migrate AccountDeletionLifecycle
+compose exec -T postgres psql -U catalog_migrator -d ahaarly -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO identity.account_deletions ("Id", "UserId", "SubjectHash", "RequestedAt")
+VALUES ('2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f65', '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f61',
+    repeat('c',64), '2026-12-09T01:00:00Z');
+SQL
+
+compose run --rm migrate AiReplyReports
+compose exec -T postgres psql -U catalog_migrator -d ahaarly -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO identity.ai_reply_reports ("Id", "ReporterId", "Reply", "Reason", "AppVersion",
+    "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy")
+VALUES ('2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f66', '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60',
+    'Invented reply fixture', 'incorrect', '1.2.3', now(), 'app', now(), 'app');
+SQL
+compose run --rm migrate
+
+migration_history() {
+    compose exec -T postgres psql -U catalog_migrator -d ahaarly -tAc \
+        'SELECT "MigrationId" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId";'
+}
+history_before=$(migration_history)
+for migration in 20261207110749_InitialCatalog 20261207130558_UserAccountsAndSessions \
+    20261210041605_DatabaseSchemas 20261210120000_AccountDeletionLifecycle \
+    20261210130000_AiReplyReports 20261210140000_AccountWaitlist; do
+    grep -Fxq "$migration" <<< "$history_before" || { echo "PB-05 missing migration: $migration" >&2; exit 1; }
+done
+# Applying the same deployment bundle again must neither replay history nor alter data.
+compose run --rm migrate
+[[ $(migration_history) == "$history_before" ]] || { echo "PB-05 migration history changed on repeat" >&2; exit 1; }
+
+# Validate the final schema using the actual restricted application role.
+compose exec -T postgres psql -U catalog_migrator -d ahaarly -v ON_ERROR_STOP=1 <<'SQL'
+SET ROLE catalog_app;
+DO $$
+BEGIN
+    IF EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename <> '__EFMigrationsHistory')
+        OR EXISTS (SELECT FROM catalog.products WHERE "Barcode" = '00000096385074') THEN
+        RAISE EXCEPTION 'PB-13/SC-14 legacy cache or tables survived';
+    END IF;
+    IF NOT EXISTS (
+        SELECT FROM identity.users WHERE "Id" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60'
+        AND "GoogleSub" = 'smoke-legacy-sub' AND "Email" = 'legacy@example.com'
+        AND "DisplayName" = 'Legacy fixture' AND "SignInCount" = 7
+        AND "ProfileJson" = '{"calorieTarget":1900}'::jsonb AND "SeenNoticesJson" = '["welcome_v1"]'::jsonb
+        AND "CreatedAt" = '2026-12-07T01:00:00Z' AND "LastSeenAt" = '2026-12-08T01:00:00Z'
+        AND "CreatedBy" = 'system' AND "UpdatedBy" = 'system' AND "UpdatedAt" = "LastSeenAt"
+        AND "DisabledAt" IS NULL AND "WaitlistedAt" IS NULL
+    ) OR NOT EXISTS (
+        SELECT FROM identity.users WHERE "Id" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f61'
+        AND "DisabledAt" = '2026-12-09T01:00:00Z' AND "WaitlistedAt" IS NULL
+    ) THEN RAISE EXCEPTION 'PB-16/GA-11 account data or admission changed'; END IF;
+    IF NOT EXISTS (
+        SELECT FROM identity.sessions WHERE "Id" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f62'
+        AND "UserId" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60' AND "TokenHash" = repeat('a',64)
+        AND "CreatedAt" = '2026-12-07T02:00:00Z' AND "LastSeenAt" = '2026-12-08T02:00:00Z'
+        AND "ExpiresAt" = '2027-01-01T00:00:00Z' AND "RevokedAt" IS NULL
+        AND "CreatedBy" = 'system' AND "UpdatedBy" = 'system' AND "UpdatedAt" = "LastSeenAt"
+    ) OR NOT EXISTS (
+        SELECT FROM identity.sessions WHERE "Id" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f63'
+        AND "UserId" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f61' AND "TokenHash" = repeat('b',64)
+        AND "RevokedAt" = '2026-12-09T01:00:00Z'
+    ) THEN RAISE EXCEPTION 'PB-16 session data or revocation changed'; END IF;
+    IF NOT EXISTS (
+        SELECT FROM catalog.products p JOIN catalog.revisions r ON r."ProductId" = p."Id"
+        WHERE p."Barcode" = '01234567890128' AND p."Version" = 1 AND r."Version" = 1
+        AND p."Document" = r."Document" AND p."Document"->>'name' = 'Test rice crackers'
+        AND NOT p."Served" AND NOT p."Retired"
+    ) OR NOT EXISTS (
+        SELECT FROM catalog.drafts WHERE "Id" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f64'
+        AND "SubmitterId" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60' AND "BaseVersion" = 1 AND "ReviewedAt" IS NULL
+    ) OR NOT EXISTS (
+        SELECT FROM catalog.draft_quotas WHERE "UserId" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60'
+        AND "Day" = '2026-12-08' AND "Count" = 2
+    ) THEN RAISE EXCEPTION 'PB-05 catalog data changed'; END IF;
+    IF NOT EXISTS (
+        SELECT FROM identity.account_deletions WHERE "Id" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f65'
+        AND "UserId" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f61' AND "SubjectHash" = repeat('c',64)
+        AND "RequestedAt" = '2026-12-09T01:00:00Z' AND "DeletedAt" IS NULL
+    ) OR NOT EXISTS (
+        SELECT FROM identity.ai_reply_reports WHERE "Id" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f66'
+        AND "ReporterId" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60' AND "Reply" = 'Invented reply fixture'
+        AND "ReviewedAt" IS NULL
+    ) THEN RAISE EXCEPTION 'PB-05 deletion/report data changed'; END IF;
+    BEGIN
+        UPDATE identity.sessions SET "TokenHash" = repeat('a',64)
+        WHERE "Id" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f63';
+        RAISE EXCEPTION 'PB-05 session token uniqueness missing';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+END $$;
+
+-- Test actual FK behavior, then roll back so downstream HTTP fixtures retain their data.
+BEGIN;
+DELETE FROM identity.users WHERE "Id" IN
+    ('2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60', '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f61');
+DO $$
+BEGIN
+    IF EXISTS (SELECT FROM identity.sessions WHERE "Id" IN
+        ('2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f62', '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f63'))
+        OR EXISTS (SELECT FROM catalog.draft_quotas WHERE "UserId" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f60')
+        OR NOT EXISTS (SELECT FROM catalog.drafts WHERE "Id" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f64' AND "SubmitterId" IS NULL)
+        OR NOT EXISTS (SELECT FROM identity.ai_reply_reports WHERE "Id" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f66' AND "ReporterId" IS NULL)
+        OR NOT EXISTS (SELECT FROM identity.account_deletions WHERE "Id" = '2f0c7a52-9d41-4c5e-8a63-1b2c3d4e5f65' AND "UserId" IS NULL)
+    THEN RAISE EXCEPTION 'PB-05 account deletion FK semantics changed'; END IF;
+END $$;
+ROLLBACK;
+SQL
+echo "RL-30/PB-05 staged PostgreSQL upgrade, data preservation, role access, constraints and repeat migration verified"
+
 compose up -d app
 for ((attempt = 1; attempt <= 25; attempt++)); do
     if curl -fsS "http://127.0.0.1:$AHAARLY_PORT/api/health" >/dev/null 2>&1; then break; fi
