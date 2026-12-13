@@ -324,7 +324,16 @@ any other write.
   entry, and never pair `delete_entry` with a new proposal for a correction. Use
   `delete_entry` only when the user wants the entry gone. A call may mix new items and
   edits. When the thing being corrected is still an unsaved proposal card in this chat,
-  send the corrected proposal with `replaces_open_proposal: true` instead.
+  send the corrected proposal with `replaces_open_proposal: true` instead. A changed
+  amount scales the entry's nutrient values in proportion, including values the user
+  stated as totals for the old amount, unless the user gives new values. When exactly one
+  logged entry fits the correction (for example, a short "actually it was 3" right after
+  a confirmed result that lists one item), Claude proposes the scaled edit directly and
+  does not ask with `ask_choice`, neither which entry nor whether to scale; the review
+  card is the confirmation. Claude asks which entry only when two or more fit.
+  *(Observed: after "2 rotis, 240 kcal in total" was logged, Haiku answered "actually it
+  was 3" with an `ask_choice` between scaling to 360 kcal and keeping 240 kcal in about
+  1 live run in 4, SK-32.)*
 - SK-54 **Edit mode on the card.** A proposal that edits entries shows that it is editing
   before anything else: a header strip with the edit (pencil) icon and **Editing 1 logged
   entry** (or **Editing 2 logged entries**; a mixed call reads **Editing 1 entry, adding

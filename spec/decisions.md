@@ -1584,3 +1584,15 @@ app remains the place to verify Android permissions, components, and service int
   commercial clones that publish source), private and all rights reserved (loses free
   CI and public verification). The operator is the sole author, so relicensing needs no
   other consent. Code already published under MIT stays MIT.
+
+## 2026-12-13 A quantity correction scales and edits, without asking (SK-53)
+
+- **A changed amount scales the logged nutrients in proportion, and with one matching
+  entry Claude proposes the edit instead of asking.** Why: during the v0.15.0 release
+  check, Haiku answered "actually it was 3" (after "2 rotis, 240 kcal in total" was
+  logged) with an `ask_choice` between scaling to 360 kcal and keeping 240 kcal, in
+  about 1 live run in 4 (SK-32). The request had not changed since v0.14.0. The rule
+  "keep all fields and nutrients the user did not change" left it unsure whether stated
+  totals follow the amount. A question here adds a tap for an obvious answer, and the
+  review card already confirms the edit before anything is written (CF-11). Terms
+  impact: none; no new feature, data flow or AI output type.
