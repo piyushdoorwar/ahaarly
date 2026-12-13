@@ -251,7 +251,7 @@ RSI-15/16 foundation (partial): the offline evaluator reconstructs stored draft 
 
 ## Phase 5: efficient execution harness (HarnessMM-inspired)
 
-Status: Approved 2026-12-12; RSI-17/18 inactive Android graph/validator and guarded decision eligibility foundations implemented (CI pending); RSI-19 inactive callback certification boundary implemented (CI pending); RSI-20..21 planned, not built. Adopt the principles
+Status: Approved 2026-12-12; RSI-17/18 inactive Android graph/validator and guarded decision eligibility foundations implemented (CI pending); RSI-19 inactive callback certification boundary implemented (CI pending); RSI-20 synthetic evaluation foundation partial (CI pending); RSI-21 planned, not built. Adopt the principles
 of [HarnessMM](https://www.microsoft.com/en-us/research/publication/harnessmm-recursive-self-improvement-for-harness-token-efficiency/)
 natively in the existing Kotlin/.NET harness; no research framework dependency
 or autonomous harness rewriting is approved. The paper's coding benchmarks
@@ -328,6 +328,22 @@ atomic state/dispatch integration and RSI-20 evaluation/approval remain prerequi
   in calls/tokens or latency without shifting excessive cost elsewhere.
   Set budgets/thresholds before each pilot; no benchmark savings assumed.
   *(test)*
+RSI-20 implementation slice (partial): inactive Kotlin version-matched per-skill shadow
+controls default off and can be disabled independently. An offline-only synthetic gate
+requires exact mandatory scenario coverage, matching graph/skill/tool/prompt/model/fixture
+versions, frozen expected terminal/dispatch/validated-step assertions, hard checks,
+no fallback regression or extra simulated callbacks, and predeclared bounded synthetic
+budgets. Unit fixtures compare an ordinary simulated callback path and the RSI-19
+certification path on isolated non-mutating fake tools, including stale context, ambiguity,
+missing input, changed target/portion, Stop, conflicting/uncertain results, revoked permission,
+offline, required fresh read and exhausted budget. The single target measures simulated
+callback avoidance only; it is not a provider token, cost, latency or quality measurement.
+Both skill flags exercise the same generic synthetic saved-food/portion fixture suite,
+not separate production skill integrations. A pass grants no runtime capability. Independent
+held-out/live-equivalent evaluation, complete RSI-11/12 privacy/safety/contract gates,
+native adapter integration, production pilot budgets, measured costs/latency, governance
+and approval remain prerequisites; no real shadow calls or production rollout. CI pending.
+
 - RSI-21 Extend RSI-03/OB-L2 with allow-listed graph/skill version and counts of
   eligible continuations, executed reuse, skipped callbacks, guard failures
   (reason category), fallbacks and invalidations. Measure actual provider calls,
