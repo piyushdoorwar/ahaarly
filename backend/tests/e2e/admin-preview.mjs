@@ -76,30 +76,35 @@ try {
   // not masked by an unhandled response timeout during fixture teardown.
   response.catch(() => {});
   try {
-    const elapsed = await publish.evaluate(button => {
+    // Inspect DOM synchronously in the activation task; Playwright locators
+    // intentionally wait for navigation and would deadlock on the held POST.
+    const observed = await publish.evaluate(button => {
       const started = performance.now();
       button.click();
       const status = button.form.querySelector(".admin-form-status");
-      return status.textContent && status.getBoundingClientRect().height > 0
-        ? performance.now() - started : Infinity;
-    });
-    assert(elapsed <= 400, "Pending feedback must be visible within 400ms");
-    await page.getByRole("status").filter({ hasText: "Submitting" }).waitFor();
-    assert.equal(await publish.getAttribute("aria-disabled"), "true");
-    const pending = await publish.boundingBox();
-    assert.equal(pending.width, before.width);
-    assert.equal(pending.height, before.height);
-    assert.equal(await page.locator('[name="name"]').inputValue(), "Masala Chana");
-    await publish.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      const state = {
+        elapsed: performance.now() - started,
+        text: status.textContent,
+        visible: status.getBoundingClientRect().height > 0,
+        disabled: button.getAttribute("aria-disabled"),
+        width: rect.width, height: rect.height,
+        name: button.form.elements.namedItem("name").value,
+        success: document.querySelectorAll(".result-notice.success").length,
+      };
       button.click();
-      // Also exercise the submit-event guard without asking Chromium to start
-      // a second native navigation while its first request is intercepted.
       const duplicate = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: button });
-      if (button.form.dispatchEvent(duplicate)) throw new Error("Duplicate submission was not canceled");
+      return { ...state, duplicateBlocked: !button.form.dispatchEvent(duplicate) };
     });
-    await page.waitForTimeout(500);
+    assert(observed.elapsed <= 400 && observed.visible && observed.text.includes("Submitting"));
+    assert.equal(observed.disabled, "true");
+    assert.equal(observed.width, before.width);
+    assert.equal(observed.height, before.height);
+    assert.equal(observed.name, "Masala Chana");
+    assert.equal(observed.success, 0);
+    assert.equal(observed.duplicateBlocked, true);
+    await new Promise(resolve => setTimeout(resolve, 500));
     assert.equal(posts, 1);
-    assert.equal(await page.locator(".result-notice.success").count(), 0);
   } finally {
     releasePost();
   }
