@@ -1,6 +1,6 @@
 # 33 AI continuous learning and controlled self-improvement
 
-Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic eligibility gate and offline evaluation runner foundation implemented (partial; CI pending); RSI-09/10 checkpoint and lease/budget foundation implemented (partial; CI pending); RSI-13/14 inactive operator review console foundation implemented (partial; CI pending); RSI-07 local confirmation claim/account guard implemented (CI and device acceptance pending); RSI-17 inactive Android typed graph and validation foundation implemented (CI pending); remaining RSI-09..26 planned (RSI-22..26 proof of concept only). Automated
+Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic eligibility gate and offline evaluation runner foundation implemented (partial; CI pending); RSI-09/10 checkpoint and lease/budget foundation implemented (partial; CI pending); RSI-13/14 inactive operator review console foundation implemented (partial; CI pending); RSI-07 local confirmation claim/account guard implemented (CI and device acceptance pending); RSI-17/18 inactive Android typed graph, validation and guarded receipt eligibility foundations implemented (CI pending); remaining RSI-09..26 planned (RSI-22..26 proof of concept only). Automated
 prompt search, autonomous workflow rewriting and model training are deferred
 (RSI-L1).
 
@@ -248,7 +248,7 @@ migration and browser/device acceptance remain planned. CI pending.
 
 ## Phase 5: efficient execution harness (HarnessMM-inspired)
 
-Status: Approved 2026-12-12; RSI-17 inactive Android graph/validator foundation implemented (CI pending); RSI-18..21 planned, not built. Adopt the principles
+Status: Approved 2026-12-12; RSI-17/18 inactive Android graph/validator and guarded decision eligibility foundations implemented (CI pending); RSI-19..21 planned, not built. Adopt the principles
 of [HarnessMM](https://www.microsoft.com/en-us/research/publication/harnessmm-recursive-self-improvement-for-harness-token-efficiency/)
 natively in the existing Kotlin/.NET harness; no research framework dependency
 or autonomous harness rewriting is approved. The paper's coding benchmarks
@@ -282,6 +282,16 @@ approval are prerequisites to any execution; no savings claimed. CI pending.
   ambiguity, cancellation, expiry, unavailable source or uncertain result;
   fall back to the existing model/choice/error path, never invent a decision.
   Preserve correction/lookup/time limits and fresh reads where required. *(test)*
+RSI-18 implementation slice: process-local turn-owned session checks exact scope, permissions,
+source availability, cancellation, freshness and caller/graph budgets at claim and receipt recording.
+Only one matching node may be claimed, with typed arguments resolved from observed predecessor
+receipts. Claims are single-use and identity-bound to the session; mismatched or uncertain results
+and changed state permanently invalidate it. No automatic retry or reuse across turns. In-flight
+duplicate claims are blocked. Caller-provided current state and native observed outcomes must be
+authoritative; no model input, tool invocation, callback omission, persistent cache or telemetry.
+Native adapter integration, atomic check/dispatch with existing validators and budgets, .NET parity,
+evaluation and per-skill activation remain gated by RSI-19/20. CI pending.
+
 - RSI-19 Certified callback substitution (CCS-inspired): skip a registered
   redundant model callback only for a uniquely eligible, fully resolved
   continuation; invoke the same native tool/validator as ordinary execution.
