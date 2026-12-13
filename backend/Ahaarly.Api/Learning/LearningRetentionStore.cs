@@ -41,13 +41,15 @@ internal sealed class LearningRetentionStore(LearningDraftDb db)
                 return new(LearningRetentionStatus.WorkerNotQuiescent);
 
             var cutoff = now.AddDays(-policy.Days);
+            var cutoffDay = DateOnly.FromDateTime(cutoff.UtcDateTime).DayNumber;
             var ids = await db.Candidates.AsNoTracking()
                 .Where(x => x.State == LearningCandidateState.Draft && x.Version == 1 &&
                     x.CreatedAt < cutoff &&
                     !db.ReviewDecisions.Any(r => r.CandidateId == x.Id) &&
                     !db.RevisionLinks.Any(r => r.PredecessorId == x.Id || r.SuccessorId == x.Id) &&
                     !db.Evaluations.Any(e => e.CandidateId == x.Id &&
-                        (!e.OfflineOnly || e.CreatedAt >= cutoff || e.CompletedAt >= cutoff)))
+                        (!e.OfflineOnly || e.CreatedAt >= cutoff || e.CompletedAt >= cutoff)) &&
+                    !db.EvidenceWindows.Any(w => w.CandidateId == x.Id && w.UtcDay >= cutoffDay))
                 .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).Select(x => x.Id)
                 .Take(policy.BatchSize).ToArrayAsync(ct);
             if (ids.Length == 0) return new(LearningRetentionStatus.Completed);
@@ -57,11 +59,14 @@ internal sealed class LearningRetentionStore(LearningDraftDb db)
                     e.OfflineOnly && e.CreatedAt < cutoff && e.CompletedAt < cutoff &&
                     !db.ReviewDecisions.Any(r => r.CandidateId == e.CandidateId))
                 .ExecuteDeleteAsync(ct);
+            await db.EvidenceWindows.Where(w => ids.Contains(w.CandidateId) && w.UtcDay < cutoffDay)
+                .ExecuteDeleteAsync(ct);
             var candidates = await db.Candidates.Where(x => ids.Contains(x.Id) &&
                     x.State == LearningCandidateState.Draft && x.Version == 1 && x.CreatedAt < cutoff &&
                     !db.ReviewDecisions.Any(r => r.CandidateId == x.Id) &&
                     !db.RevisionLinks.Any(r => r.PredecessorId == x.Id || r.SuccessorId == x.Id) &&
-                    !db.Evaluations.Any(e => e.CandidateId == x.Id))
+                    !db.Evaluations.Any(e => e.CandidateId == x.Id) &&
+                    !db.EvidenceWindows.Any(w => w.CandidateId == x.Id))
                 .ExecuteDeleteAsync(ct);
             if (candidates != ids.Length) return new(LearningRetentionStatus.Conflict);
             foreach (var id in ids) db.Audit.Add(LearningDraftAuditRow.Expired(id));

@@ -142,7 +142,8 @@ internal sealed class LearningJobStore(LearningDraftDb db)
         // identity under the same version fence that excludes concurrent retention.
         if (requiredDraftId is { } id &&
             (!await db.Candidates.AsNoTracking().AnyAsync(x => x.Id == id, cancellation) ||
-             await db.ReviewDecisions.AsNoTracking().AnyAsync(x => x.CandidateId == id, cancellation)))
+             await db.ReviewDecisions.AsNoTracking().AnyAsync(x => x.CandidateId == id, cancellation) ||
+             await new LearningEvidenceStore(db).HasConflictAsync(id, cancellation)))
         {
             db.ChangeTracker.Clear();
             return null;

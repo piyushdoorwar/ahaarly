@@ -5,7 +5,7 @@ namespace Ahaarly.Api.Learning;
 // Only non-promoting decisions exist in this slice. Free-form report/chat
 // contents never enter the learning store via the review surface.
 internal enum LearningReviewAction { RequestChanges = 1, Reject }
-internal enum LearningReviewReason { InsufficientEvidence = 1, Regression, UnsafeGuidance, ScopeMismatch, Duplicate, EngineeringReview }
+internal enum LearningReviewReason { InsufficientEvidence = 1, Regression, UnsafeGuidance, ScopeMismatch, Duplicate, EngineeringReview, StaleVersion, ConflictingEvidence }
 internal sealed class LearningReviewDecision : LearningDraftMetadata
 {
     public Guid Id { get; private set; } = Guid.CreateVersion7();
@@ -33,18 +33,20 @@ internal sealed class LearningReviewDecision : LearningDraftMetadata
 internal enum LearningLifecycle
 {
     Draft, Evaluating, AwaitingTrustedEvaluation, EvaluationBlocked, StaleEvidence, ChangesRequested, Rejected,
-    EngineeringInvestigation
+    EngineeringInvestigation, EvidenceConflict, Retired
 }
 
 internal sealed record LearningReviewItem(LearningDraftRow Candidate,
     LearningEvaluationRow? Evaluation, LearningReviewDecision? Decision,
     LearningEvidenceStatus EvidenceStatus, bool Evaluating = false,
-    Guid? PredecessorId = null, Guid? SuccessorId = null)
+    Guid? PredecessorId = null, Guid? SuccessorId = null, LearningEvidenceSummary Evidence = default)
 {
     internal LearningLifecycle Lifecycle => Decision?.Action switch
     {
+        LearningReviewAction.Reject when Decision?.Reason is LearningReviewReason.StaleVersion or LearningReviewReason.ConflictingEvidence => LearningLifecycle.Retired,
         LearningReviewAction.Reject => LearningLifecycle.Rejected,
         LearningReviewAction.RequestChanges => LearningLifecycle.ChangesRequested,
+        _ when Evidence.HasConflict => LearningLifecycle.EvidenceConflict,
         _ when Candidate.Trigger == LearningTrigger.SuspectedDefect => LearningLifecycle.EngineeringInvestigation,
         _ when Evaluating => LearningLifecycle.Evaluating,
         _ => EvidenceStatus switch
@@ -96,7 +98,7 @@ internal sealed class LearningReviewStore(LearningDraftDb db)
         var successor = await db.RevisionLinks.AsNoTracking().Where(x => x.PredecessorId == draft.Id)
             .Select(x => (Guid?)x.SuccessorId).SingleOrDefaultAsync(ct);
         return new(draft, evaluation, decision, await EvidenceStatusAsync(draft, evaluation, ct),
-            running, predecessor, successor);
+            running, predecessor, successor, await new LearningEvidenceStore(db).SummaryAsync(draft.Id, ct));
     }
 
     internal Task<LearningEvaluationRow[]> HistoryAsync(Guid id, int page, CancellationToken ct) =>
@@ -121,6 +123,8 @@ internal sealed class LearningReviewStore(LearningDraftDb db)
     {
         if (!Enum.IsDefined(action) || !Enum.IsDefined(reason) || string.IsNullOrWhiteSpace(actor) ||
             actor.Length > 254 || actor.Any(char.IsControl)) return false;
+        if (reason is LearningReviewReason.StaleVersion or LearningReviewReason.ConflictingEvidence &&
+            action != LearningReviewAction.Reject) return false;
         if (!await new LearningWorkerControlStore(db).FenceGovernanceAsync(ct)) return false;
         var item = await DetailAsync(id, ct);
         if (item is null || item.Decision is not null || item.Candidate.Fingerprint != fingerprint ||

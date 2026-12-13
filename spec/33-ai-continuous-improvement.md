@@ -1,6 +1,6 @@
 # 33 AI continuous learning and controlled self-improvement
 
-Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard and isolated engineering-only defect intake implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic eligibility gate and offline evaluation runner foundation implemented (partial; CI pending); RSI-09/10 checkpoint and lease/budget foundation implemented (partial; CI pending); RSI-13/14 inactive operator review console foundation implemented (partial; CI pending); RSI-07 local confirmation claim/account guard implemented (CI and device acceptance pending); RSI-17/18 inactive Android typed graph, validation and guarded receipt eligibility foundations implemented (CI pending); remaining RSI-09..26 planned (RSI-22..26 proof of concept only). Automated
+Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard and isolated engineering-only defect intake implemented (partial; CI pending); RSI-08/10 inactive typed draft, isolated storage and evidence consolidation foundation implemented (CI pending); RSI-11/12 deterministic eligibility gate and offline evaluation runner foundation implemented (partial; CI pending); RSI-09/10 checkpoint and lease/budget foundation implemented (partial; CI pending); RSI-13/14 inactive operator review console foundation implemented (partial; CI pending); RSI-07 local confirmation claim/account guard implemented (CI and device acceptance pending); RSI-17/18 inactive Android typed graph, validation and guarded receipt eligibility foundations implemented (CI pending); remaining RSI-09..26 planned (RSI-22..26 proof of concept only). Automated
 prompt search, autonomous workflow rewriting and model training are deferred
 (RSI-L1).
 
@@ -126,7 +126,7 @@ queue identifies engineering-only candidates and their code/scenario; even passi
 evidence cannot enter the runtime-lesson evaluation path. No ticket creation, repo mutation,
 foreground retries, live telemetry intake, independent reproduction execution or production
 registration is introduced. The trusted aggregate adapter and actual reproduction verification
-remain planned; CI pending. Evidence consolidation is a separate RSI-08/10 slice.
+remain planned; CI pending. Evidence consolidation is described in RSI-08/10 below.
 
 ## Phase 3: persistent learning and service
 
@@ -174,8 +174,24 @@ No free-form strings, user identifiers, report contents, food facts, executable
 instructions or external references enter this contract. The stable SHA-256
 fingerprint binds contract/scope/trigger/guidance/content/base versions/risk,
 excluding evidence counts so a retry never inflates evidence or duplicates a
-lesson. The first evidence snapshot is retained; additional evidence consolidation
-and stale/conflicting candidate retirement are future work.
+lesson. The first evidence snapshot is retained separately because it has no proven
+non-overlap with subsequent aggregates.
+
+RSI-08/10 evidence consolidation slice (partial): the isolated evidence ledger accepts
+one canonical, already aggregated cohort per completed UTC day per candidate, up to
+90 days back. Each cohort must satisfy the existing typed evidence policy; a future
+trusted adapter must guarantee each execution belongs to exactly one day and cohort.
+The unique candidate/day key and immutable audit prevent retry inflation; identical
+counts are a no-op, conflicting counts append one conflict marker and exclude the day
+from the 90-day summary. The original snapshot is never summed. Conflict blocks new
+lesson evaluation and halts pending/leased jobs under the shared concurrency fence;
+operator Reject with StaleVersion or ConflictingEvidence explicitly retires the draft
+without deleting its history. No automatic selection of a newer version or merging
+of contradictory instructions. Recent windows protect unreviewed candidates from
+retention; stale unreviewed candidate purge deletes its windows atomically and retains
+audit. Reviewed history remains preserved. The operator view exposes counts and
+conflict status, not personal events. Live adapter, automatic stale-version discovery,
+cross-candidate semantic consolidation and production migration remain planned; CI pending.
 
 An isolated, unregistered EF context maps draft candidates and draft-created audit
 records to learning.candidates and learning.audit_entries, with UUIDv7 IDs, row

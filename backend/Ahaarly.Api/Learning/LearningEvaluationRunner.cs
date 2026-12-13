@@ -156,8 +156,9 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
         if (candidate.Trigger == LearningTrigger.SuspectedDefect) return null;
         // RSI-13/14: a non-promoting operator decision closes this immutable draft.
         // A change request must not be bypassed by selecting a new evaluation revision.
-        Task<bool> ReviewedAsync() => db.ReviewDecisions.AsNoTracking().AnyAsync(
-            decision => decision.CandidateId == storedDraft.Id, cancellation);
+        async Task<bool> ReviewedAsync() => await db.ReviewDecisions.AsNoTracking().AnyAsync(
+            decision => decision.CandidateId == storedDraft.Id, cancellation) ||
+            await new LearningEvidenceStore(db).HasConflictAsync(storedDraft.Id, cancellation);
         if (await ReviewedAsync()) return null;
         var lease = await jobs.AcquireKeyAsync(key, initial, budget, new(0, 0, timeMs), cancellation,
             requiredDraftId: storedDraft.Id);

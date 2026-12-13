@@ -221,7 +221,7 @@ flowchart TB
     Review --> Summary
 
     subgraph Learning["◆ Isolated .NET learning foundations · not deployed"]
-        Draft["📝 Typed inactive candidate / engineering triage"]
+        Draft["📝 Typed inactive candidate / engineering triage / daily evidence"]
         Jobs["⚙️ Checkpointed jobs · leases / budgets / retries"]
         Offline["🧪 Offline held-out fixture evaluation"]
         Governance["🛡️ Review · reject / request changes · immutable successor"]
@@ -229,7 +229,7 @@ flowchart TB
         Control["⏸️ Persistent pause / kill and concurrency fence"]
         Retention["🕒 Bounded stale-evidence retention"]
         LearningDB[("🐘 Separate LearningDraftDb model · learning schema")]
-        Draft -->|"Lesson candidates only"| Jobs --> Offline --> Governance
+        Draft -->|"Lesson candidates without evidence conflicts"| Jobs --> Offline --> Governance
         Draft -->|"Engineering-only investigations"| Governance
         Governance -->|"New draft only"| Draft
         Monitor -->|"Regression / safety / budget block"| Control
@@ -273,7 +273,7 @@ flowchart TB
 The isolated subsystem contains the draft, evaluation, checkpoint, review, revision-link,
 monitoring and retention stores. It preserves decisions and audit history, prevents
 stale evaluation publication, and cannot enable itself or change runtime instructions.
-Engineering investigations reuse the isolated candidate store and operator queue but cannot enter the runtime-lesson evaluation path. No live defect intake is wired. A passing synthetic evaluation does not approve a candidate. No production learning
+Engineering investigations reuse the isolated candidate store and operator queue but cannot enter the runtime-lesson evaluation path. No live defect intake is wired. The isolated daily evidence ledger deduplicates complete UTC windows, excludes conflicts and preserves operator retirement history. A passing synthetic evaluation does not approve a candidate. No production learning
 migration, hosted evaluator, automatic scheduler, trusted cohort ingestion, approval or
 rollback path has been enabled. The protected learning page reports that storage is
 unavailable without the isolated context. There is no foreground dependency on learning.

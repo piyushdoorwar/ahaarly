@@ -15,6 +15,7 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
     internal DbSet<LearningReviewDecision> ReviewDecisions => Set<LearningReviewDecision>();
     internal DbSet<LearningRevisionLink> RevisionLinks => Set<LearningRevisionLink>();
     internal DbSet<LearningMonitoringRow> Monitoring => Set<LearningMonitoringRow>();
+    internal DbSet<LearningEvidenceWindow> EvidenceWindows => Set<LearningEvidenceWindow>();
     internal DateTimeOffset Now()
     {
         var now = (time ?? TimeProvider.System).GetUtcNow();
@@ -34,6 +35,14 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
         candidates.Property(row => row.Instruction).HasMaxLength(320);
         candidates.Property(row => row.Rationale).HasMaxLength(320);
         candidates.HasIndex(row => row.CreatedAt);
+
+        var windows = model.Entity<LearningEvidenceWindow>();
+        windows.ToTable("evidence_windows", "learning");
+        windows.HasKey(row => row.Id);
+        windows.Property(row => row.Id).ValueGeneratedNever();
+        windows.HasIndex(row => new { row.CandidateId, row.UtcDay, row.Conflict }).IsUnique();
+        windows.HasOne<LearningDraftRow>().WithMany().HasForeignKey(row => row.CandidateId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         var audit = model.Entity<LearningDraftAuditRow>();
         audit.ToTable("audit_entries", "learning");
@@ -216,6 +225,8 @@ internal sealed class LearningDraftAuditRow : LearningDraftMetadata
     internal LearningDraftAuditRow(Guid id) => CandidateId = id;
     internal static LearningDraftAuditRow Expired(Guid id) =>
         new(id) { Action = "draft_expired" };
+    internal static LearningDraftAuditRow Evidence(Guid id, bool conflict) =>
+        new(id) { Action = conflict ? "evidence_conflict" : "evidence_added" };
 }
 
 internal readonly record struct LearningDraftReceipt(Guid CandidateId, bool Created);

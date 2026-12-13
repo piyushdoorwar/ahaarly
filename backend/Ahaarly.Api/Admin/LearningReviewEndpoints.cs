@@ -133,6 +133,8 @@ internal static partial class AdminViews
             LearningLifecycle.EvaluationBlocked => "Evaluation blocked",
             LearningLifecycle.StaleEvidence => "Evaluation provenance invalid or stale · inactive",
             LearningLifecycle.EngineeringInvestigation => "Engineering investigation only · inactive",
+            LearningLifecycle.EvidenceConflict => "Conflicting evidence · investigation required · inactive",
+            LearningLifecycle.Retired => "Retired · inactive",
             _ => "Awaiting evaluation"
         };
 
@@ -191,7 +193,10 @@ internal static partial class AdminViews
             {(item.SuccessorId is { } successor ? $"""<p><a href="/admin/learning/{successor}">Replacement draft</a></p>""" : "")}
             {(draft.DefectCode is { } code && Enum.IsDefined(code) ? $"""<p>Error code: {H(code.ToString())} · Reproduction scenario: {H(EngineeringDefectIntake.FixtureFor(code).ToString())}</p>""" : "")}
             <h3>{(engineering ? "Engineering action (not runtime guidance)" : "Additive instruction (not deployed)")}</h3><p>{H(draft.Instruction)}</p>
-            <h3>Rationale</h3><p>{H(draft.Rationale)}</p><h3>Evidence</h3><p>{H(evidence)}</p>
+            <h3>Rationale</h3><p>{H(draft.Rationale)}</p><h3>Original evidence snapshot (not added to the ledger)</h3><p>{H(evidence)}</p>
+            <h3>Consolidated evidence · completed UTC days, last 90 days</h3>
+            <p>{item.Evidence.Windows} non-conflicting windows · {item.Evidence.Failures} failures / {item.Evidence.Samples} samples.</p>
+            <p>{(item.Evidence.HasConflict ? "Conflicting window excluded. Lesson evaluation is blocked; retire the candidate or investigate." : "Counts are for triage only, not evaluation or approval.")}</p>
             </section>
             <section class="panel"><h2>Latest evaluation</h2>
             {(evaluation is null ? "<p>No evaluation yet.</p>" : $"""
