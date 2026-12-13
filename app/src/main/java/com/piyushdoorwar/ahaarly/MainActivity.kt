@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
                             onDeletionAction = { if (gate.rebind) auth.confirmRebind() else auth.signInWithGoogle(this@MainActivity, gate.deletion) },
                             onDismissGate = auth::dismissDeletionGate,
                             onOpenPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
+                            onOpenTerms = { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://ahaarly.piyushdoorwar.com/terms/"))) },
                             updateRequired = updateRequired?.let { requirement ->
                                 { UpdateRequiredNotice(updates, requirement, "Install a newer version to sign in to Ahaarly.") }
                             },
@@ -355,6 +356,7 @@ class MainActivity : ComponentActivity() {
                             onHealthConnect = { nav.navigate("health_connect") },
                             onBackup = { nav.navigate("backup") },
                             onPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },
+                            onTerms = { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://ahaarly.piyushdoorwar.com/terms/"))) },
                             onUsage = { nav.navigate("usage") },
                             openIntent = ::startActivity,
                         )

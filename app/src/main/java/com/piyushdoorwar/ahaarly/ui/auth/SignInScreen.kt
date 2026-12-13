@@ -43,6 +43,7 @@ fun SignInScreen(
     error: String?,
     onContinueWithGoogle: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenTerms: () -> Unit,
     updateRequired: (@Composable () -> Unit)? = null,
     deletion: DeletionNotice? = null, rebind: Boolean = false,
     onDeletionAction: () -> Unit = {}, onDismissGate: () -> Unit = {},
@@ -159,6 +160,8 @@ fun SignInScreen(
                                 }
                             }
                         }
+                        Text("By continuing you confirm you are 18 or older and agree to the Terms of Service",
+                            style = MaterialTheme.typography.bodySmall, color = colors.muted, textAlign = TextAlign.Center)
                         if (error != null) {
                             Text(
                                 text = error,
@@ -170,8 +173,13 @@ fun SignInScreen(
                     }
                 }
             }
-            TextButton(onClick = onOpenPrivacy, enabled = !busy) {
-                Text("Privacy Policy", color = colors.accent)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onOpenTerms, enabled = !busy) {
+                    Text("Terms of Service", color = colors.accent)
+                }
+                TextButton(onClick = onOpenPrivacy, enabled = !busy) {
+                    Text("Privacy Policy", color = colors.accent)
+                }
             }
         }
     }

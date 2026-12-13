@@ -93,7 +93,7 @@ internal fun SettingsScreen(
     onRequestDeletion: () -> Unit, onDismissDeletion: () -> Unit,
     onBack: () -> Unit,
     onAiSetup: () -> Unit, onHealthConnect: () -> Unit, onBackup: () -> Unit,
-    onPrivacy: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
+    onPrivacy: () -> Unit, onTerms: () -> Unit, onUsage: () -> Unit, openIntent: (Intent) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val key by vm.key.collectAsStateWithLifecycle()
@@ -150,6 +150,7 @@ internal fun SettingsScreen(
                 SettingsTile("Backup", "Google Drive and backup files", AppIcons.backup, width, onBackup)
                 SettingsTile("Usage", "Claude requests and token use", AppIcons.dashboard, width, onUsage)
                 SettingsTile("Privacy Policy", "How Ahaarly handles your data", AppIcons.privacy, width, onPrivacy)
+                SettingsTile("Terms of Service", "Eligibility and conditions of use", AppIcons.info, width, onTerms)
             }
         }
         settings?.let { value ->

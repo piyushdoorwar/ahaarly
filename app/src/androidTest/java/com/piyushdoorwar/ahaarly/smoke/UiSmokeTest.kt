@@ -112,7 +112,7 @@ class UiSmokeTest {
                 var saved by remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
                 if (!signedIn) {
-                    SignInScreen(false, null, onContinueWithGoogle = { signedIn = true }, onOpenPrivacy = {})
+                    SignInScreen(false, null, onContinueWithGoogle = { signedIn = true }, onOpenPrivacy = {}, onOpenTerms = {})
                 } else Column {
                     val actions = object : DraftActions {
                         override fun type(text: String) { draft = draft.copy(text = text) }
@@ -148,6 +148,9 @@ class UiSmokeTest {
                 }
             }
         }
+        compose.onNodeWithText("By continuing you confirm you are 18 or older and agree to the Terms of Service").assertIsDisplayed()
+        compose.onNodeWithText("Terms of Service", substring = false).assertIsDisplayed()
+        compose.onNodeWithText("Privacy Policy", substring = false).assertIsDisplayed()
         compose.onNodeWithText("Continue with Google").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("250 ml water")
         compose.onNodeWithContentDescription("Send").performClick()

@@ -558,8 +558,8 @@ const Ahaarly = (() => {
           ui.error && statusLine(ui.error, "failed")
         ] : [t("Sign in to Ahaarly", "large"),
           t("Continue with a verified Google account to use Ahaarly. Your food log, daily chats, and photos stay on this phone.", "bodyLarge", "muted"),
-          card(node("google", { action: open("google"), busy: ui.busy?.operation === "signIn" }), ui.error && t(ui.error, "bodyMedium", "warning"))],
-        button("Privacy Policy", ui.busy ? null : go("privacy"), "text"))], { className: "sign-in" });
+          card(node("google", { action: open("google"), busy: ui.busy?.operation === "signIn" }), t("By continuing you confirm you are 18 or older and agree to the Terms of Service", "bodySmall", "muted"), ui.error && t(ui.error, "bodyMedium", "warning"))],
+        button("Terms of Service", ui.busy ? null : open("terms"), "text"), button("Privacy Policy", ui.busy ? null : go("privacy"), "text"))], { className: "sign-in" });
       case "privacy": return screen("Privacy", [privacy.map(([title, description]) => col(t(title, "title"), t(description))), button("Request account deletion", open("accountDeletion"), "danger"), button("Full privacy policy", open("privacyPolicy"), "text")], opts);
       case "day": {
         const busy = ui.busy?.scope === current;
@@ -700,7 +700,8 @@ const Ahaarly = (() => {
           link("Health Connect", "What Ahaarly reads and writes", go("health"), "", "link"),
           link("Backup", "Google Drive and backup files", go("backup"), "", "backup"),
           link("Usage", "Claude requests and token use", go("usage"), "", "dashboard"),
-          link("Privacy Policy", "How Ahaarly handles your data", go("privacy"), "", "privacy")
+          link("Privacy Policy", "How Ahaarly handles your data", go("privacy"), "", "privacy"),
+          link("Terms of Service", "Eligibility and conditions of use", open("terms"), "", "info")
         ]),
         section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), setting: true }),
         section("Privacy", toggle("Share new products with Ahaarly", sx.shareCatalogProducts ?? true, ["toggle", "shareCatalogProducts"],
@@ -1159,6 +1160,7 @@ const Ahaarly = (() => {
       case "clearUsage": return confirm("Clear usage log?", "This removes all saved API usage rows.", "Clear", ["clearUsage"], "danger");
       case "installer": return confirm("Install update?", "Ahaarly 0.5.0 is ready to install in this preview.", "Install", ["install"]);
       case "source": return modal("Source code and licence", [t("Ahaarly · Open source Android app"), t("github.com/piyushdoorwar/ahaarly", "bodyMedium", "muted"), button("Close", ["close"])]);
+      case "terms": return modal("Terms of Service", [t("18 or older. Nutrition estimates and experimental label insights are general information, not medical advice."), t("ahaarly.piyushdoorwar.com/terms/", "bodyMedium", "muted"), button("Close", ["close"])]);
       case "privacyPolicy": return modal("Privacy policy", [t("Ahaarly uses Google sign-in to verify your identity. Chats, photos and logged entries stay on the device. Optional connections let you sync approved nutrition and hydration or keep backups in your own Drive."), button("Close", ["close"])]);
       default: return null;
     }
