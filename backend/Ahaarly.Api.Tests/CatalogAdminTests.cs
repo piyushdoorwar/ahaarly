@@ -461,7 +461,8 @@ public sealed class CatalogAdminTests
 
         using var scope = harness.Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
-        Assert.Equal(6, await db.Audit.CountAsync(row => row.CreatedBy == Operator && row.Channel == "via_mcp"));
+        // LI-17: the explicit get_product parity check adds one audited read.
+        Assert.Equal(7, await db.Audit.CountAsync(row => row.CreatedBy == Operator && row.Channel == "via_mcp"));
         Assert.Equal(0, await db.Drafts.CountAsync(row => row.ReviewedAt == null));
     }
 
