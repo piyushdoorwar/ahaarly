@@ -208,6 +208,23 @@ async function handleAndroidTelemetry(request, env) {
       ? rawEvent.screen
       : "app";
 
+    // OB-L7: only counts and an allow-listed prior version/screen; no OS diagnostics or logs.
+    if (category === "process_exit") {
+      const version = rawEvent.exitVersion;
+      const count = rawEvent.count ?? 1;
+      if (typeof version !== "string" ||
+          (version !== "unknown" && !/^[0-9]{1,10}\.[0-9]{1,10}\.[0-9]{1,10}$/.test(version)) ||
+          !Number.isSafeInteger(count) || count < 1 || count > 64 || sdkInt < 30) {
+        return Response.json({ error: "invalid_process_exit" }, { status: 400 });
+      }
+      prepared.push({ dataPoint: {
+        indexes: [installId],
+        blobs: [category, name, version, "", screen, "", "", "", "", "", "", "", "", ""],
+        doubles: [count, 0, 0],
+      } });
+      continue;
+    }
+
     let detail = "";
     let topFrame = "";
     let reason = "";

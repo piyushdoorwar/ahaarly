@@ -47,6 +47,7 @@ class AppTelemetry(
     private val queueFile = File(dir, "queue.json")
     private val crashFile = File(dir, "pending-crash.json")
     private val disabledMarker = File(dir, "disabled")
+    private val historicalExits = HistoricalExitReporter(context.applicationContext, appVersion)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val queueMutex = Mutex()
@@ -76,8 +77,16 @@ class AppTelemetry(
     }
 
     fun setActiveScreen(screen: String) {
-        if (screen in TelemetryScrubber.allowedScreens) {
+        if (screen in TelemetryScrubber.allowedScreens && screen != activeScreen) {
             activeScreen = screen
+            if (enabled) scope.launch {
+                preferenceMutex.withLock {
+                    if (enabled && !disabledMarker.exists() && activeScreen == screen &&
+                        settings.values.first().diagnosticsEnabled) {
+                        historicalExits.publishScreen(screen)
+                    }
+                }
+            }
         }
     }
 
@@ -143,6 +152,13 @@ class AppTelemetry(
 
         while (true) {
             if (enabled && settings.values.first().diagnosticsEnabled) {
+                // OB-L7: query once per process/consent epoch, before the ordinary foreground flush.
+                preferenceMutex.withLock {
+                    if (enabled && !disabledMarker.exists() && settings.values.first().diagnosticsEnabled) {
+                        historicalExits.readOnce().forEach { enqueueInternal(it) }
+                        historicalExits.publishScreen(activeScreen)
+                    }
+                }
                 if (!appOpenRecorded) {
                     // OB-L15: only read device metadata in the enabled app-open path.
                     val config = appResources.configuration
@@ -348,7 +364,7 @@ class AppTelemetry(
 
     private suspend fun clearDiskState(requireDeleted: Boolean = false) = queueMutex.withLock {
         learningReceipts.clear()
-        var failed = false
+        var failed = !historicalExits.clear()
         for (file in listOf(queueFile, crashFile)) {
             try {
                 if (file.exists() && !file.delete() && file.exists()) failed = true

@@ -40,6 +40,7 @@ export const ANDROID_EVENTS_BY_CATEGORY = {
     "update_error",
   ]),
   crash: new Set(["uncaught_exception"]),
+  process_exit: new Set(["anr_exit", "low_memory_exit"]),
 };
 
 export const ALLOWED_FEATURE_DETAILS = new Set([

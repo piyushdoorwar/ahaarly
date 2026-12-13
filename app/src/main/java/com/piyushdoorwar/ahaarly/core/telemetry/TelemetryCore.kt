@@ -70,6 +70,8 @@ data class TelemetryEvent(
     val formFactor: String = "",
     val learning: LearningSummary? = null,
     val harness: HarnessTelemetrySummary? = null,
+    /** OB-L7: version of the exited process, never the version uploading its history. */
+    val exitVersion: String = "",
 )
 
 @Serializable
@@ -120,6 +122,7 @@ object TelemetryScrubber {
             "update_error",
         ),
         "crash" to setOf("uncaught_exception"),
+        "process_exit" to setOf("anr_exit", "low_memory_exit"),
     )
 
     val allowedFeatureDetails = setOf(
@@ -274,6 +277,12 @@ object TelemetryScrubber {
         } else if (event.secondary.isFinite() && event.secondary >= 0.0) {
             event.secondary.coerceAtMost(10_000.0)
         } else 0.0
+
+        if (event.category == "process_exit") {
+            if (event.count !in 1..ExitHistory.MAX_RECORDS || !ExitHistory.isVersion(event.exitVersion)) return null
+            return TelemetryEvent("process_exit", event.name, screen = screen,
+                count = event.count, exitVersion = event.exitVersion)
+        }
 
         if (event.category == "learning") {
             if (event.name == "harness_execution") {

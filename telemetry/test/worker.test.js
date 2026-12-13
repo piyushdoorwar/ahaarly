@@ -49,6 +49,35 @@ function jsonRequest(path, body, headers = {}) {
 }
 
 describe("Cloudflare telemetry Worker", () => {
+  it("OB-L7 stores only bounded process-exit counts with prior build and screen", async () => {
+    const ctx = createTestEnv();
+    const payload = { installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7", appVersion: "0.4.0", sdkInt: 35,
+      events: [{ category: "process_exit", name: "anr_exit", exitVersion: "0.3.3", count: 2,
+        screen: "dashboard", pid: 12345, timestamp: 123456, detail: "private description",
+        frames: [{ className: "private" }], manufacturer: "private" }] };
+    const send = () => worker.fetch(jsonRequest("/telemetry/v1/android", payload), ctx.env);
+    assert.equal((await send()).status, 202);
+    assert.deepEqual(ctx.androidPoints[0], { indexes: [payload.installId],
+      blobs: ["process_exit", "anr_exit", "0.3.3", "", "dashboard", "", "", "", "", "", "", "", "", ""],
+      doubles: [2, 0, 0] });
+    payload.events = [{ category: "process_exit", name: "low_memory_exit", exitVersion: "unknown",
+      screen: "unlisted-private-screen" }];
+    assert.equal((await send()).status, 202);
+    assert.equal(ctx.androidPoints[1].blobs[4], "app");
+    assert.equal(ctx.androidPoints[1].blobs[2], "unknown");
+    assert.deepEqual(ctx.androidPoints[1].doubles, [1, 0, 0]);
+    for (const bad of [{ count: 0 }, { count: 65 }, { count: 1.5 }, { exitVersion: "secret" },
+      { name: "uncaught_exception" }, { exitVersion: "" }]) {
+      const original = payload.events[0];
+      payload.events[0] = { ...original, ...bad };
+      assert.equal((await send()).status, 400);
+      payload.events[0] = original;
+    }
+    payload.sdkInt = 29;
+    assert.equal((await send()).status, 400);
+    assert.equal(ctx.androidPoints.length, 2);
+  });
+
   it("RSI-21 stores anonymous harness measurements and preserves missing denominators", async () => {
     const ctx = createTestEnv();
     const harness = {skill: "food_log", graphVersion: 1, skillVersion: 1, mode: "optimized",

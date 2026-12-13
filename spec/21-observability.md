@@ -1,6 +1,6 @@
 # 21 First-party observability and telemetry
 
-Status: Approved (OB-L1 account aggregate heartbeat, Worker and dashboards implemented; CI/live acceptance pending; OB-L14 edge country and OB-L15 app-open device metadata and OB-L16 origin APK counts implemented; CI and rollout acceptance pending; OB-L13 dashboard and query contracts implemented (live data source configuration/acceptance pending); OB-L17 dashboard implemented (live setup/acceptance and OB-L11 dependency and OB-L1 live acceptance pending); spec 33 learning integration planned). Previous status: Built
+Status: Approved (OB-L7 historical Android exit reporting implemented; CI/device/live acceptance pending; OB-L1 account aggregate heartbeat, Worker and dashboards implemented; CI/live acceptance pending; OB-L14 edge country and OB-L15 app-open device metadata and OB-L16 origin APK counts implemented; CI and rollout acceptance pending; OB-L13 dashboard and query contracts implemented (live data source configuration/acceptance pending); OB-L17 dashboard implemented (live setup/acceptance and OB-L11 dependency and OB-L1 live acceptance pending); spec 33 learning integration planned). Previous status: Built
 
 Ahaarly sends first-party operational metrics, basic app feature usage, non-fatal error
 codes, and crash stack traces to a Cloudflare Worker on the shared domain. The Worker
@@ -272,6 +272,15 @@ Android telemetry, and an update to the privacy text (OB-09) before it ships.
   `ActivityManager.getHistoricalProcessExitReasons` (Android 11+) for exits since the last
   read and reports ANRs and low-memory kills as counts with app version and screen area.
   Play builds also rely on Play Console Android vitals.
+  Implemented: bounded main-process history (64 records), local atomic no-backup checkpoint,
+  first-enable/reset baseline with no pre-consent backfill, and prior OS state summary with
+  only release version and allow-listed screen; missing summary is unknown/app. Claim the
+  checkpoint before enqueueing to avoid local recount after interruption (may lose a sample).
+  Only ANR and low-memory exit reasons count; no raw trace, PID, timestamp or memory data.
+  Existing anonymous install index and bounded foreground queue, separate process_exit event
+  category and Grafana counts; no country/device dimensions and no uncaught-crash reclassification.
+  Opt-out clears checkpoint and current summary. Worker must be updated before Android rollout;
+  real-device and live acceptance pending. *(test)*
 - OB-L8 **Capacity.** The Android dataset stays within the Workers Free allowance of
   100,000 data points a day; at about 70% of it for a week, move to the Workers Paid plan
   or sample `feature` events (never `error`, `crash`, or `ai_turn`).

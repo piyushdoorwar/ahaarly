@@ -750,6 +750,32 @@
         }
       ],
       "description": "Latest aggregate snapshot within the selected range. All account records, including waitlisted or disabled accounts; activity is based on LastSeenAt, not device installs. No sample is no data, not zero."
+    },
+    {
+      "id": 65,
+      "type": "table",
+      "title": "Historical ANR and low-memory exits",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 80
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob2 AS exit_reason, blob3 AS app_version, blob5 AS screen, SUM(_sample_interval * double1) AS exits FROM ahaarly_android WHERE blob1 = 'process_exit' AND $timeFilter GROUP BY exit_reason, app_version, screen ORDER BY exits DESC"
+        }
+      ],
+      "description": "OB-L7: OS-recorded exit counts by prior process version and last known screen, observed at the next enabled startup. Not live ANR rate or uncaught crashes. Unknown version/screen are not attributed to the uploading build. No data is not zero."
     }
   ],
   "links": [

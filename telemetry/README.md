@@ -108,3 +108,23 @@ Learning schema extension: blob16 is an allow-listed model version or mixed/unkn
 RSI-03 extension: double17 is a locally matched confirmation-cost flag and double18 counts observed validation failures in an execution. A bounded in-memory receipt keyed by the local proposal is consumed at confirm/discard and cleared on opt-out; no key enters a telemetry event, queue, backup or server. A lost, evicted or unmatched receipt is explicitly unknown. Review costs include only the matched proposal-producing execution, not earlier explicit retries. The dashboard separates matched fully priced confirmations from missing/partial pricing and reports validation-affected executions, ready-after-recovery and not-ready retries. Blocked reviews count prevented stale/repeated requests, never actual duplicate writes. User edits include food/drink removal and drink edits.
 
 RSI-03 task-chain extension: doubles 19 and 20 are observed executions in a matched confirmation chain and complete-prefix flag. Same local unanswered turn key links explicit retries in bounded memory; only the final review carries combined known cost/call counts. Execution samples are unchanged. Missing prefix, restart, opt-out, eviction, overflow and legacy rows never enter fully priced task cost. Complete chain does not imply complete pricing; require positive priced calls and zero unpriced calls as well. No key leaves memory; durable attribution and full intent denominators remain open.
+
+## OB-L7 historical Android exits
+
+On an enabled startup, Android's own bounded historical process-exit list supplies ANR
+and low-memory exit counts. The prior process stores only a release-version string and
+an allow-listed screen in the OS state summary. Missing state is unknown version and
+app screen, not the uploading build. A local atomic no-backup checkpoint prevents
+recounting; first enable/reset does not backfill. Advancing before queueing deliberately
+prefers a lost diagnostic to a repeated local observation on interruption. OS history is
+bounded and best effort; unsupported low-memory attribution is not guessed. The ordinary
+telemetry queue can retry delivery, so these counts are not an exactly-once or live ANR rate.
+
+Worker rows use blob1=process_exit, blob2=anr_exit or low_memory_exit, blob3=prior
+version, blob5=screen, double1=count, and the existing anonymous install index. No OS
+timestamp, process ID, description, trace, memory values, country or device dimensions
+are stored. The Android dashboard groups the sampled counts by reason, prior version,
+and screen. Deploy the updated Worker before offering the Android build so its new
+event names are accepted. Verify real process exits on an opted-in physical device,
+opt-out/reset, and dashboard ingestion before release acceptance; use Play Console
+Android vitals independently.

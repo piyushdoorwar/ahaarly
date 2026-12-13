@@ -160,7 +160,9 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
     Cloud. Food and drink names, chat messages, photos, barcodes, Health Connect values,
     profile notes, Google account identity, session tokens, and the Anthropic API key are
     never included. Turning the switch off stops collection, deletes queued events on the
-    device, and resets the install ID.
+    device, and resets the install ID. Enabled diagnostics also report counts of Android
+    system-recorded ANR and low-memory exits by prior app version and last known screen area;
+    no process ID, raw exit timestamp, system trace, description or memory measurements are sent.
   - **Server account counts (OB-L1):** independent of device diagnostics, the server sends
     only global aggregate counts of accounts, new registrations and 1/7/30-day activity
     to the existing authenticated telemetry receiver. No account or install IDs, location,
