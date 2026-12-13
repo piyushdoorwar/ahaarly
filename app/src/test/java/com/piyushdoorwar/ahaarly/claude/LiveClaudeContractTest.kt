@@ -171,7 +171,9 @@ class LiveClaudeContractTest {
             val message = JsonObjectMessage("""{"role":"user","content":[{"type":"tool_result","tool_use_id":${call.getValue("id")},"content":${JsonPrimitive(status)}},{"type":"text","text":${JsonPrimitive(text)}}]}""")
             val corrected = accepted("SK-32 correction") { service.reply(key, route, listOf(meal, assistant, message)) }
             val tool = corrected.blocks.map { it.jsonObject }.single { it["type"]?.jsonPrimitive?.content == "tool_use" }
-            assertEquals(RequestPlan.PROPOSAL_TOOL, tool["name"]?.jsonPrimitive?.content)
+            // Invented fixture only: the tool input names no real food or user data.
+            assertEquals("SK-32 \"$text\" returned ${tool.getValue("input")}",
+                RequestPlan.PROPOSAL_TOOL, tool["name"]?.jsonPrimitive?.content)
             val input = tool.getValue("input").toString()
             val item = ProposalParser.parse(input).single()
             if (text.startsWith("Actually")) {
