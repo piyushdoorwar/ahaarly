@@ -327,3 +327,7 @@ CF-02/10 / LK-27 food entry editor slice: Apply and Review and save now expose t
 ### CF-11 final confirmation feedback
 
 CF-11 / LK-24/26/27 final review slice: Android exposes a shared Save blocker with accessible disabled-state text for pending, stale, invalid and empty review states. Preview uses the same gate at rendering and dispatch, highlights invalid nutrient cells, locks repeated actions during local persistence, preserves the review on browser storage failure and reports local save separately from simulated sync. Regression tests added; CI and actual device/browser acceptance pending. Existing Health Connect and local transaction contracts remain unchanged.
+
+### MP-40/41 meal-plan generation feedback
+
+MP-40/41 / LK-24/26/27 generation feedback slice: the suggestion keeps a scoped generating state until the existing chat operation completes; pre-request errors retain a retryable suggestion, and persisted requests continue to use the existing chat retry/discard path. The synthetic preview supports revising an existing plan, retaining it on generation/storage failure and replacing it only on local commit. No nutrition write or preference mutation is introduced. CI, live Claude and device/browser acceptance pending; typed manual planning continues to use normal chat status, and complete linked review preview remains planned.

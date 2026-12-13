@@ -766,9 +766,13 @@ fun DayScreen(
             val suggestion = suggestionSettings?.let { (enabled, dismissed) ->
                 mealPlans?.let { mealPlanSuggestionText(today, chat.daily, enabled, dismissed, it, hasLoggedForPlan) }
             }
-            if (suggestion != null && !action.busy) MealPlanSuggestion(suggestion,
+            val generatingPlan = action.busy && action.planGenerationChatId == chat.id
+            val generationError = action.error?.takeIf { !action.busy && action.planGenerationChatId == chat.id }
+            if (suggestion != null || generatingPlan) MealPlanSuggestion(
+                suggestion ?: if (hasLoggedForPlan) "Plan the rest of today" else "Plan today's meals",
                 onSend = { vm.sendPlanSuggestion(today, hasLoggedForPlan) },
-                onDismiss = { vm.dismissPlanSuggestion(today) })
+                onDismiss = { vm.dismissPlanSuggestion(today) }, busy = action.busy,
+                generating = generatingPlan, error = generationError)
             val labelEditor by vm.labelEditor.collectAsStateWithLifecycle()
             labelEditor?.takeIf { it.chatId == chat.id && it.draft == draft }?.let { editor ->
                 LocalLabelEditorDialog(editor, action.busy, action.error, vm::dismissLabelEditor,

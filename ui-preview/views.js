@@ -349,12 +349,18 @@ const Ahaarly = (() => {
     if (!active || !isToday) return { label: "", enabled: false };
     return { label: "Log this", enabled: !busy };
   }
+  function mealPlanGenerationFeedback(busy, targeted, error, existing) {
+    if (targeted && busy) return {label: "Generating meal plan…", enabled: false, detail: "Nothing is logged while planning."};
+    return {label: error ? "Retry plan generation" : existing ? "Revise sample plan" : "Generate sample plan",
+      enabled: !busy, detail: error || (busy ? "Wait for the current action to finish." : "")};
+  }
   function mealPlanFixture(plan, index, ui) {
     const busy = !!ui.busy;
     const target = ui.busy?.operation === "planAction" && ui.planAction?.index === index;
-    const active = !plan.discarded;
+    const active = !plan.discarded && !plan.replaced;
+    const generation = mealPlanGenerationFeedback(busy, ui.busy?.operation === "planGeneration" && ui.planGeneration?.index === index, plan.generationError, active);
     return card(t("Meal plan · " + dateLabel(plan.date), "title"),
-      t(plan.discarded ? "Discarded" : "Full day", "label", "muted"),
+      t(plan.discarded ? "Discarded" : plan.replaced ? "Replaced" : "Full day", "label", "muted"),
       plan.meals.map((meal, i) => {
         const feedback = mealPlanFeedback(meal.state, active, plan.date === today, busy,
           target && ui.planAction.meal === i);
@@ -367,6 +373,8 @@ const Ahaarly = (() => {
       active && busy && t(target ? "Wait for this meal-plan action to finish." : "Wait for the current chat action to finish.", "label", "muted"),
       active && button(target && ui.planAction.meal == null ? "Discarding plan…" : "Discard plan",
         busy ? null : ["fixturePlanAction", index, null], "text", true),
+      active && button(generation.label, generation.enabled ? ["fixturePlanGeneration", index] : null, "text", true),
+      active && generation.detail && t(generation.detail, "bodyMedium", plan.generationError ? "warning" : "muted"),
       plan.error && !target && statusLine(plan.error, "failed"),
       plan.discarded && t("Kept in chat for reference. Previously logged meals and separate reviews are unchanged.", "label", "muted"));
   }
@@ -1181,7 +1189,7 @@ const Ahaarly = (() => {
       : remaining === 0 ? "Health Connect updated."
       : remaining + (remaining === 1 ? " entry still needs attention." : " entries still need attention.") };
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, recoveryFeedback };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

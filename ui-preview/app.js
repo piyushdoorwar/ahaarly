@@ -1623,11 +1623,39 @@ function dispatch(action) {
         : go(opened.page, opened.page === "foodLog" ? { date: day().date || V.today } : {});
       break;
     }
+    case "fixturePlanGeneration": {
+      const chat = day();
+      const plan = chat.messages[a]?.mealPlanFixture;
+      if (ui.busy || !plan || plan.discarded || plan.replaced) break;
+      delete plan.generationError;
+      ui.planGeneration = { index: a };
+      simulate("planGeneration", (online, mode) => {
+        delete ui.planGeneration;
+        if (!online || mode === "key-rejected" || mode === "claude-follow-up" || !state.settings.key) {
+          plan.generationError = "Couldn’t generate a plan. Check AI setup or connection and try again. Your existing plan is unchanged.";
+          return;
+        }
+        const next = {...structuredClone(plan), meals: plan.meals.map(meal => ({...meal, state: "available"}))};
+        delete next.error;
+        delete next.generationError;
+        plan.replaced = true;
+        chat.messages.push({role:"assistant", text:"Sample revised plan (preview only).", mealPlanFixture:next});
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(state));
+          ui.storageWarning = false;
+        } catch {
+          chat.messages.pop();
+          delete plan.replaced;
+          plan.generationError = "Couldn’t save the revised plan. Your existing plan is unchanged. Try again.";
+        }
+      }, chat);
+      break;
+    }
     case "fixturePlanAction": {
       const chat = day();
       const plan = chat.messages[a]?.mealPlanFixture;
       const meal = b == null ? null : plan?.meals[b];
-      if (ui.busy || !plan || plan.discarded || (b != null &&
+      if (ui.busy || !plan || plan.discarded || plan.replaced || (b != null &&
           (!meal || meal.state !== "available" || plan.date !== V.today))) break;
       delete plan.error;
       ui.planAction = { index: a, meal: b };
