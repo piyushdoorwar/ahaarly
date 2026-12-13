@@ -88,7 +88,7 @@
             </details>`
           : ""
       }
-      ${apk ? `<div class="release-links"><a href="${esc(apk)}">${icon("download")}Download APK</a></div>` : ""}
+      ${apk ? `<div class="release-links"><a data-apk-link href="${esc(apk)}">${icon("download")}<span class="btn-label">Download APK<small data-download-feedback aria-hidden="true"></small></span></a></div>` : ""}
     </article>`;
   }
 

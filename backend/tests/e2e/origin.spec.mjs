@@ -99,6 +99,42 @@ for (const [scenario, manifest] of [
   });
 }
 
+test("WS-09/10: APK activation acknowledges request without claiming completion or changing geometry", async ({ page, baseURL }) => {
+  guardExternalRequests(page, baseURL);
+  // Native browser download event from a synthetic attachment; never fetch the real APK.
+  await page.route("https://ahaarly.piyushdoorwar.com/downloads/ahaarly-1.2.3.apk", route => route.fulfill({
+    contentType: "application/vnd.android.package-archive",
+    headers: { "Content-Disposition": 'attachment; filename="fixture.apk"' },
+    body: "fixture",
+  }));
+  await page.goto("/");
+  const link = page.locator("[data-download]").first();
+  await expect(link).toHaveAttribute("href", /ahaarly-1\.2\.3\.apk$/);
+  await expect(page.locator("[data-download-meta]").first()).toContainText("Version 1.2.3");
+  const before = await link.boundingBox();
+  await link.focus();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
+  expect(download.suggestedFilename()).toBe("fixture.apk");
+  await expect(link.locator("[data-download-feedback]")).toHaveText("Download requested");
+  await expect(page.locator(".download-live-status")).toHaveText("Download requested. Check your browser downloads.");
+  expect(await link.boundingBox()).toEqual(before);
+  await expect(link.locator("[data-download-feedback]")).toHaveText("");
+  await expect(page.locator(".download-live-status")).toHaveText("");
+  await expect(link).toHaveAttribute("href", /ahaarly-1\.2\.3\.apk$/);
+});
+
+test("WS-09/10: native no-JS download fallback remains a release link", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.goto(new URL("/", baseURL).href);
+    const link = page.locator("[data-download]").first();
+    await expect(link).toHaveAttribute("href", "releases/");
+    await link.click();
+    await expect(page).toHaveURL(new URL("/releases/", baseURL).href);
+  } finally { await context.close(); }
+});
+
 test("PB-08 / PB-09 / SU-02: releases page renders release notes, SHA-256 checksum, and a first-party APK", async ({
   page,
   baseURL,

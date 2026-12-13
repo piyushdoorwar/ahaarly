@@ -46,6 +46,41 @@
       .catch(() => {});
   }
 
+  // WS-09/10: acknowledge only an actual native APK link activation. Never infer
+  // transfer progress, success or installation; the browser owns the download.
+  // Delegation also covers release links inserted after the manifest loads.
+  const downloadStatus = document.createElement("div");
+  downloadStatus.className = "download-live-status";
+  downloadStatus.setAttribute("role", "status");
+  downloadStatus.setAttribute("aria-atomic", "true");
+  document.body.append(downloadStatus);
+  let feedbackTimer;
+  let activeFeedback;
+  const clearDownloadFeedback = () => {
+    clearTimeout(feedbackTimer);
+    if (activeFeedback) activeFeedback.textContent = "";
+    activeFeedback = null;
+    downloadStatus.textContent = "";
+  };
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.("a[data-download], a[data-apk-link]");
+    if (!link || event.defaultPrevented || event.button !== 0 ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const url = new URL(link.href, document.baseURI);
+    if (url.origin !== "https://ahaarly.piyushdoorwar.com" ||
+        !/^\/downloads\/ahaarly-\d+\.\d+\.\d+\.apk$/.test(url.pathname)) return;
+    const feedback = link.querySelector("[data-download-feedback]");
+    if (!feedback) return;
+    clearDownloadFeedback();
+    activeFeedback = feedback;
+    feedback.textContent = "Download requested";
+    downloadStatus.textContent = "Download requested. Check your browser downloads.";
+    feedbackTimer = setTimeout(clearDownloadFeedback, 1800);
+    // Keep native navigation, keyboard, browser download manager and repeat attempts.
+  });
+  window.addEventListener("pagehide", clearDownloadFeedback);
+  window.addEventListener("pageshow", (event) => { if (event.persisted) clearDownloadFeedback(); });
+
   // Scroll reveal
   const revealEls = document.querySelectorAll("[data-reveal]");
   if ("IntersectionObserver" in window) {
