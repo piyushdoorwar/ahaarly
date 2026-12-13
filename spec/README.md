@@ -33,7 +33,7 @@ its row in the index below; a release review checks that every status matches th
 | 02 | [02-data-model.md](02-data-model.md) | Room schema and invariants | Approved (ND-01..04 implemented; regression CI pending); spec 33 integration planned |
 | 03 | [03-health-connect.md](03-health-connect.md) | Permissions, write, update, delete | Built (HC-20/HC-20a implemented; CI/device acceptance pending) |
 | 04 | [04-settings.md](04-settings.md) | API key storage, model choice, effort | Approved (ST-21 preference feedback, LI-14 label insights preference and ST-05b implemented; CI/device acceptance pending; Terms link implemented, publication pending, PL-28) |
-| 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Approved (Built except the DC-04 look, TS-01) |
+| 05 | [05-day-chat.md](05-day-chat.md) | Date picker, day thread, photos | Built (DC-04 look via TS-01; visual acceptance tracked in 14) |
 | 06 | [06-claude.md](06-claude.md) | Request assembly, tool schema, caching, errors | Approved (Built except MR-03 label routing and spec 28; CL-09b evaluation candidate partial; CL-19 gated candidate implemented, validation pending); spec 33 integration planned |
 | 07 | [07-confirmation.md](07-confirmation.md) | Editable proposal card, confirm, sync, edit mode | Approved (existing behavior built; UX integration planned); CF-04a implemented (CI passed; LK-26/27 drink proposal slice implemented, CI/device acceptance pending) |
 | 08 | [08-memory.md](08-memory.md) | Folded into 13, 14 and 15 | Superseded |

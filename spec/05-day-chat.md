@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved (Built except the DC-04 look in TS-01)
+Status: Built (the DC-04 look is TS-01, implemented under spec 14; its visual acceptance on a narrow screen is tracked there)
 
 ## Date
 
