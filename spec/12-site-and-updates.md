@@ -213,7 +213,7 @@ document. A lawyer still reviews them before the Play production release (M11, S
   user data, local storage and backups (user keeps own backups; no liability for loss);
   acceptable use and prohibited conduct; catalog contributions (user warrants the right
   to share, grants a perpetual, irrevocable, worldwide, royalty-free licence, and the
-  operator may edit or remove); feedback; intellectual property and the open-source
+  operator may edit or remove); feedback; intellectual property and the source-available
   licence of the code being separate from the service; free of charge, with any future
   paid feature only on new, explicitly accepted terms; changes to or ending of the
   service, features or the Terms; suspension and termination; disclaimer of warranties
