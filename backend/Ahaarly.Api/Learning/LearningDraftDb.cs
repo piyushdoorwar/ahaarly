@@ -14,6 +14,7 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
     internal DbSet<LearningEvaluationRow> Evaluations => Set<LearningEvaluationRow>();
     internal DbSet<LearningReviewDecision> ReviewDecisions => Set<LearningReviewDecision>();
     internal DbSet<LearningRevisionLink> RevisionLinks => Set<LearningRevisionLink>();
+    internal DbSet<LearningMonitoringRow> Monitoring => Set<LearningMonitoringRow>();
     internal DateTimeOffset Now()
     {
         var now = (time ?? TimeProvider.System).GetUtcNow();
@@ -112,6 +113,16 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
             .OnDelete(DeleteBehavior.Restrict);
         links.HasOne<LearningReviewDecision>().WithMany().HasForeignKey(row => row.DecisionId)
             .OnDelete(DeleteBehavior.Restrict);
+        var monitoring = model.Entity<LearningMonitoringRow>();
+        monitoring.ToTable("monitoring", "learning");
+        monitoring.HasKey(row => row.Id);
+        monitoring.Property(row => row.Id).ValueGeneratedNever();
+        monitoring.Property(row => row.InputHash).HasMaxLength(64);
+        monitoring.HasIndex(row => row.InputHash).IsUnique();
+        monitoring.Property(row => row.InputJson).HasMaxLength(8192);
+        monitoring.Property(row => row.Block).HasConversion<string>().HasMaxLength(40);
+        monitoring.Property(row => row.Before).HasConversion<string>().HasMaxLength(16);
+        monitoring.Property(row => row.After).HasConversion<string>().HasMaxLength(16);
         foreach (var entity in model.Model.GetEntityTypes())
         {
             model.Entity(entity.ClrType).Property("CreatedBy").HasMaxLength(32);

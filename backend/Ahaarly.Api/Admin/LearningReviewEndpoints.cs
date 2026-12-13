@@ -17,7 +17,9 @@ internal static class LearningReviewEndpoints
             var db = http.RequestServices.GetService<LearningDraftDb>();
             if (db is null) return AdminViews.LearningUnavailable();
             var page = Page(http);
-            return AdminViews.LearningQueue(await new LearningReviewStore(db).QueueAsync(page, ct), page);
+            var monitoring = new LearningMonitoringStore(db);
+            return AdminViews.LearningQueue(await new LearningReviewStore(db).QueueAsync(page, ct), page,
+                await monitoring.RecentAsync(ct), await monitoring.RestrictionAsync(ct));
         });
         admin.MapGet("/learning/{id:guid}", async (Guid id, HttpContext http, CancellationToken ct) =>
         {
@@ -74,7 +76,8 @@ internal static partial class AdminViews
     internal static IResult LearningUnavailable() => Page("AI learning",
         Notice("Learning storage is not configured. No worker, candidate approval or runtime activation is enabled.", "info", "info"));
 
-    internal static IResult LearningQueue(LearningReviewItem[] items, int page)
+    internal static IResult LearningQueue(LearningReviewItem[] items, int page,
+        LearningMonitoringRow[]? monitoring = null, LearningWorkerRestriction? restriction = null)
     {
         var rows = string.Join("", items.Take(50).Select(item => $"""
             <tr><td><a href="/admin/learning/{item.Candidate.Id}">{H(item.Candidate.Skill.ToString())}</a></td>
@@ -83,6 +86,7 @@ internal static partial class AdminViews
             """));
         return Page("AI learning", $"""
             {Notice("All proposals remain inactive. Offline evidence is not approval or deployment.", "info", "info")}
+            {LearningMonitoringPanel(monitoring ?? [], restriction)}
             {(items.Length == 0 ? Notice("No learning candidates.", "empty") : $"""
             <section class="panel"><h2>Candidate queue</h2><div class="table-scroll"><table>
             <thead><tr><th>Skill</th><th>Trigger</th><th>Risk</th><th>Review status</th></tr></thead>
@@ -90,6 +94,34 @@ internal static partial class AdminViews
             """)}
             {Pagination(page, items.Length > 50, "/admin/learning")}
             """);
+    }
+
+    private static string LearningMonitoringPanel(LearningMonitoringRow[] records, LearningWorkerRestriction? restriction)
+    {
+        var state = restriction switch
+        {
+            LearningWorkerRestriction.None => "No persistent restriction (not an enablement signal)",
+            LearningWorkerRestriction.Paused => "Paused",
+            LearningWorkerRestriction.Killed => "Killed",
+            _ => "Unknown; fail closed"
+        };
+        var rows = string.Join("", records.Select(row => $"""
+            <tr><td>{Date(row.CreatedAt)}</td><td>{H(row.Skill.ToString())}</td>
+            <td>{row.BaselineTasks} / {row.CurrentTasks}</td>
+            <td>{H(row.Block?.ToString() ?? "No block detected")}</td>
+            <td>{H(row.After.ToString())}</td><td>{H(LearningMonitoringGuidance.For(row.Block))}</td></tr>
+            """));
+        return $"""
+            <section class="panel"><h2>Regression monitoring</h2>
+            <p>Persistent worker restriction: <strong>{H(state)}</strong></p>
+            <p>Isolated aggregate checks only. No live monitor, automatic resume, deployment or rollback is enabled.</p>
+            {(records.Length == 0 ? "<p>No monitoring records yet.</p>" : $"""
+            <div class="table-scroll"><table><thead><tr><th>Recorded</th><th>Skill</th>
+            <th>Baseline / current tasks</th><th>Decision</th><th>Recorded restriction</th><th>Operator guidance</th>
+            </tr></thead><tbody>{rows}</tbody></table></div>
+            """)}
+            </section>
+            """;
     }
 
     private static string LearningStatus(LearningReviewItem item) => item.Lifecycle switch

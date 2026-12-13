@@ -309,7 +309,25 @@ production authorization is enabled. CI and live PostgreSQL acceptance pending.
   activate a version based on feedback alone. *(test)*
 
 
-RSI-15/16 foundation (partial): the offline evaluator reconstructs stored draft instructions and evidence from the code-owned allowlist before acquiring a lease, rejecting tampered or incompatible rows without invoking the adapter. Provenance checks share the same reconstruction. An unregistered aggregate-only monitoring policy checks compatible, non-overlapping skill/model/version cohorts, required sample denominators and unknowns, hard incidents, cost per successful task, p95 latency and quality regression; its typed decision can only restrict an already-enabled worker and recommend operator investigation/rollback review, never approve, release, resume or mutate production. Thresholds are supplied by the future reviewed pilot policy; no production defaults or live measurements are asserted. Tests added. CI pending; durable monitoring ingestion, independent trusted cohorts, global pause persistence, operator guidance UI and actual release/rollback integration remain planned.
+RSI-15/16 foundation (partial): the offline evaluator reconstructs stored draft instructions and evidence from the code-owned allowlist before acquiring a lease, rejecting tampered or incompatible rows without invoking the adapter. Provenance checks share the same reconstruction. An unregistered aggregate-only monitoring policy checks compatible, non-overlapping skill/model/version cohorts, required sample denominators and unknowns, hard incidents, cost per successful task, p95 latency and quality regression; its typed decision can only restrict an already-enabled worker and recommend operator investigation/rollback review, never approve, release, resume or mutate production. Thresholds are supplied by the future reviewed pilot policy; no production defaults or live measurements are asserted. Tests added. CI pending.
+
+RSI-03/16 monitoring integration (isolated): typed aggregate baseline/current
+snapshots and the explicit pilot policy are evaluated by the existing regression
+guard, hashed after UTC normalization, and recorded in append-only monitoring
+history together with the decision and before/after worker restriction. An
+investigation block persistently pauses an unrestricted worker, including when
+local execution is off; a pass cannot resume or weaken a pause/kill. Recording
+and the versioned safety fence commit atomically; exact input replays return
+the original receipt without overriding a later explicit operator action.
+Conflicts require retry by the future trusted adapter; failed transactions
+must not claim a pause. The authenticated learning queue displays the latest
+ten records, current restriction, task counts and typed investigation/rollback
+guidance without offering release, rollback or resume. SQLite tests cover
+persistent pause, replay, kill preservation, rollback on failure and stale
+worker writes. No live ingestion adapter, production schedule, independently
+verified cohort source, automatic deployment or rollback is enabled. Live
+PostgreSQL concurrency, audit retention policy, and trusted monitoring source
+integration remain planned; CI pending.
 
 ## Phase 5: efficient execution harness (HarnessMM-inspired)
 
