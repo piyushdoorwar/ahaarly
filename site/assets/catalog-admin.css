@@ -166,13 +166,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 form[data-admin-pending] button[aria-disabled="true"] { cursor: wait; }
 
 /* WS-10: a fixed-width copy control with a quiet, reserved feedback line. */
-.admin-copy { display: grid; grid-template-columns: max-content 116px; align-items: center; gap: 4px 12px; margin-block: 8px 12px; }
+.admin-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-block: 8px 12px; }
 .admin-copy-value { user-select: text; }
-.admin-copy-button { width: 116px; }
-.admin-copy-status { grid-column: 1 / -1; min-height: 1.5em; font-size: 12px; color: var(--muted); }
+.admin-copy-button { flex: 0 0 116px; width: 116px; }
+/* Full-width feedback has no influence on the preceding control positions. */
+.admin-copy-status { flex: 0 0 100%; min-width: 0; min-height: 1.5em; overflow-wrap: anywhere; font-size: 12px; color: var(--muted); }
 @media (pointer: coarse), (max-width: 600px) {
   .admin-copy-button { min-height: 44px; }
-}
-@media (max-width: 340px) {
-  .admin-copy { grid-template-columns: minmax(0,1fr); }
 }
