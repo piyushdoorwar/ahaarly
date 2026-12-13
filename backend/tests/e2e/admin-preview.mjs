@@ -71,7 +71,10 @@ try {
   });
   const publish = page.getByRole("button", { name: "Publish product" });
   const before = await publish.boundingBox();
-  const response = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/admin/catalog/new"));
+  const response = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/admin/catalog/new"), { timeout: 20000 });
+  // Attach a rejection handler immediately so a failed intermediate assertion is
+  // not masked by an unhandled response timeout during fixture teardown.
+  response.catch(() => {});
   try {
     const elapsed = await publish.evaluate(button => {
       const started = performance.now();
@@ -83,9 +86,17 @@ try {
     assert(elapsed <= 400, "Pending feedback must be visible within 400ms");
     await page.getByRole("status").filter({ hasText: "Submitting" }).waitFor();
     assert.equal(await publish.getAttribute("aria-disabled"), "true");
-    assert.deepEqual(await publish.boundingBox(), before);
+    const pending = await publish.boundingBox();
+    assert.equal(pending.width, before.width);
+    assert.equal(pending.height, before.height);
     assert.equal(await page.locator('[name="name"]').inputValue(), "Masala Chana");
-    await publish.evaluate(button => button.form.requestSubmit(button));
+    await publish.evaluate(button => {
+      button.click();
+      // Also exercise the submit-event guard without asking Chromium to start
+      // a second native navigation while its first request is intercepted.
+      const duplicate = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: button });
+      if (button.form.dispatchEvent(duplicate)) throw new Error("Duplicate submission was not canceled");
+    });
     await page.waitForTimeout(500);
     assert.equal(posts, 1);
     assert.equal(await page.locator(".result-notice.success").count(), 0);

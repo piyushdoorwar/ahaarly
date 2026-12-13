@@ -8,6 +8,20 @@ for (const form of forms) {
   status.setAttribute("role", "status");
   form.append(status);
 
+  // Block repeat activation before native submission starts. A second native
+  // navigation attempt may otherwise interrupt the first in some browsers.
+  form.addEventListener("click", event => {
+    const control = event.target.closest("button, input");
+    if (active && control?.form === form && ["submit", "image"].includes(control.type)) {
+      event.preventDefault();
+    }
+  }, true);
+  form.addEventListener("keydown", event => {
+    if (active && event.key === "Enter" && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+    }
+  }, true);
+
   form.addEventListener("submit", event => {
     if (event.defaultPrevented) return;
     if (active) {
