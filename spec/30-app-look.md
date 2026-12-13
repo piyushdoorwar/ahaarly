@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback and local label review validation); CI/preview/device acceptance pending)
+Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review and packaged portion validation); CI/preview/device acceptance pending)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -307,3 +307,7 @@ GA-L6 recovery and waitlist actions identify the operation while busy and explai
 ### LK-27 local label review validation
 
 The LR-05 editor now exposes the first actionable blocker using the existing review validation, marks the relevant field and describes the disabled action accessibly. Preview updates the existing footer without replacing input fields. No new save, catalog share or Health Connect path. Regression tests added; CI and device/browser acceptance pending.
+
+### LK-27 packaged portion validation
+
+BC-05 packaged portion review now shares the displayed blocker and dispatch gate, validates scaled nutrition and optional time, and marks affected inputs. Preview updates the existing review footer in place. Unit/preview tests added; CI/device/browser acceptance pending.

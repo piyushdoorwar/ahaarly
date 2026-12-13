@@ -1,6 +1,6 @@
 # 20 Android barcode lookup and packaged food UX
 
-Status: Built (BC-04..BC-06 change under spec 27)
+Status: Approved (existing BC-04..BC-06 changes under spec 27 built; BC-05/LK-27 portion validation implemented, CI/device acceptance pending)
 
 Packaged foods can be found by scanning or typing a barcode in **My Foods** or in the
 food-logging chat. Barcode lookup uses the signed-in Ahaarly session ([spec 19](19-google-auth.md))
@@ -101,3 +101,5 @@ CF-11).
     uses the same code. Manual entry keeps the validated canonical barcode and opens
     the existing editor. When rechecking a saved food, open it prefilled for editing
     and leave the saved item intact until **Save**.
+
+BC-05 / LK-27 follow-up: the packaged portion review shows the first actionable reason near its disabled review action and exposes the reason through accessibility semantics. The same gate checks required product details, positive finite amount, scaled nutrition bounds, food day and strict optional time before review. Preview and regression tests cover correcting invalid fields without resetting other inputs. No changes to confirmation or persistence. CI/device acceptance pending.

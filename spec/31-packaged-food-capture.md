@@ -1,6 +1,6 @@
 # 31 Packaged food capture
 
-Status: Approved (existing requirements built; spec 33 learning integration planned). Previous status: Built 2026-12-11 (PK-01 to PK-20). Products read by the spec 28 OCR rules are
+Status: Approved (existing requirements built; BC-05/LK-27 portion validation implemented (CI/device acceptance pending); spec 33 learning integration planned). Previous status: Built 2026-12-11 (PK-01 to PK-20). Products read by the spec 28 OCR rules are
 saved but not shared until the LR-10 calibration is done. PK-Q1..PK-Q5 answered 2026-12-10 with the
 proposed defaults ([open questions](open-questions.md)).
 
@@ -185,3 +185,5 @@ RSI-17..20 ([spec 33](33-ai-continuous-improvement.md)): evaluate guarded reuse 
 LK-20..25 (spec 30): show capture/session progress in the existing element, ask only for missing facts and preserve typed/verified values through retry, use reachable scan/photo/manual controls and a single next step, keep nutrition uncertainty and source visible, stage review focus and confirm only successful persistence. Do not treat OCR/catalog match as saved or shared. Preview cancellation, no match, incomplete label, error, retry and confirmed save.
 
 Button microinteractions (LK-26..32): keep existing capture choices, show blocked/invalid field reasons and scoped recovery, retain verified fields, distinguish lookup/OCR/draft from save. Optional photo-overlay translucency or image-to-preview transition is prototype-only with opaque fallback/contrast and no sensitive-content blur; retain existing capture/review routes.
+
+BC-05 / LK-27 portion review follow-up: retain the existing scanned/saved product and portion inputs while explaining invalid quantity, time, date or missing product details; reject scaled nutrition outside supported limits before opening the existing review. No catalog sharing or local logging before confirmation. CI and device acceptance pending.

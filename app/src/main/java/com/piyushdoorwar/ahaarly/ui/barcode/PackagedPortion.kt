@@ -21,11 +21,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.barcode.defaultBarcodeAmount
 import com.piyushdoorwar.ahaarly.core.model.MealType
+import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.ui.components.FoodInitialTile
@@ -36,6 +39,38 @@ import com.piyushdoorwar.ahaarly.ui.foods.number
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
+
+internal enum class PackagedReviewIssue(val message: String) {
+    DETAILS("Complete the required product details."),
+    AMOUNT("Enter a positive amount eaten."),
+    NUTRITION("Nutrition exceeds supported limits. Check the amount eaten."),
+    DATE("Choose today or an earlier food date."),
+    TIME("Enter a valid time (HH:mm), or leave it blank."),
+}
+
+internal data class PackagedReviewValidation(
+    val amount: Double? = null,
+    val time: LocalTime? = null,
+    val issue: PackagedReviewIssue? = null,
+)
+
+/** BC-05 / LK-27: use the same gate for disabled-state feedback and review dispatch. */
+internal fun validatePackagedReview(
+    food: MyFood, amount: String, time: String, day: LocalDate, today: LocalDate,
+): PackagedReviewValidation {
+    fun blocked(issue: PackagedReviewIssue) = PackagedReviewValidation(issue = issue)
+    if (food.issues().isNotEmpty()) return blocked(PackagedReviewIssue.DETAILS)
+    val quantity = amount.number()?.takeIf { it > 0 } ?: return blocked(PackagedReviewIssue.AMOUNT)
+    val values = food.scale(quantity, food.unit.orEmpty()) ?: return blocked(PackagedReviewIssue.NUTRITION)
+    if (values.any { (key, value) -> NutrientCatalog[key]?.let { value.isFinite() && value in 0.0..it.max } != true })
+        return blocked(PackagedReviewIssue.NUTRITION)
+    if (day > today) return blocked(PackagedReviewIssue.DATE)
+    val parsedTime = if (time.isBlank()) null else runCatching {
+        LocalTime.parse(time, DateTimeFormatter.ofPattern("H:mm").withResolverStyle(ResolverStyle.STRICT))
+    }.getOrNull() ?: return blocked(PackagedReviewIssue.TIME)
+    return PackagedReviewValidation(amount = quantity, time = parsedTime)
+}
 
 @Composable
 internal fun PackagedPortion(
@@ -55,8 +90,8 @@ internal fun PackagedPortion(
     var meal by remember { mutableStateOf(MealType.UNKNOWN) }
     var selectMeal by remember { mutableStateOf(false) }
     var saveFood by remember { mutableStateOf(false) }
-    val parsedAmount = amount.number()?.takeIf { it > 0 }
-    val parsedTime = runCatching { LocalTime.parse(time, DateTimeFormatter.ofPattern("H:mm")) }.getOrNull()
+    val validation = validatePackagedReview(food, amount, time, day, today)
+    val issue = validation.issue
     val needsDetails = food.issues().isNotEmpty()
 
     if (editing) {
@@ -89,10 +124,11 @@ internal fun PackagedPortion(
                     TextButton(onClick = onCamera) { Text("Snap nutrition label for AI") }
                 }
                 OutlinedTextField(amount, { amount = it }, label = { Text("Amount eaten (${food.unit.orEmpty()})") },
-                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    isError = issue == PackagedReviewIssue.AMOUNT || issue == PackagedReviewIssue.NUTRITION)
                 FoodDatePicker(day, today, enabled = true) { day = it }
                 OutlinedTextField(time, { time = it }, label = { Text("Time (HH:mm), optional") },
-                    singleLine = true, isError = time.isNotBlank() && parsedTime == null)
+                    singleLine = true, isError = issue == PackagedReviewIssue.TIME)
                 FilterChip(selectMeal, { selectMeal = !selectMeal }, label = { Text("Meal · ${meal.label}") },
                     leadingIcon = { Icon(painterResource(meal.icon()), null) })
                 if (selectMeal) MealType.entries.forEach { option ->
@@ -105,10 +141,14 @@ internal fun PackagedPortion(
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = !needsDetails && parsedAmount != null && (time.isBlank() || parsedTime != null),
-                onClick = { parsedAmount?.let { onReview(product, it, day, parsedTime, meal, saveFood) } },
-            ) { Text("Review nutrition") }
+            Column(horizontalAlignment = Alignment.End) {
+                issue?.let { Text(it.message, style = androidx.compose.material3.MaterialTheme.typography.bodySmall) }
+                TextButton(
+                    enabled = issue == null,
+                    modifier = Modifier.semantics { if (issue != null) stateDescription = issue.message },
+                    onClick = { if (issue == null) validation.amount?.let { onReview(product, it, day, validation.time, meal, saveFood) } },
+                ) { Text("Review nutrition") }
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

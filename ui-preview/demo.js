@@ -215,6 +215,18 @@ const PreviewDemo = (() => {
   const value = input => String(input ?? "").trim();
   const amount = input => Number(value(input).replace(",", "."));
   const isPositive = input => Number.isFinite(amount(input)) && amount(input) > 0;
+  // BC-05 / LK-27: the same gate drives the preview button and dispatch.
+  function packagedReviewReason(food, quantity, date, time) {
+    if (foodEditorBlockReason(food)) return "Complete the required product details.";
+    if (!isPositive(quantity)) return "Enter a positive amount eaten.";
+    const scaled = scaleFood(food, amount(quantity), food.unit);
+    if (nutrients.some(([key,,,max]) => scaled[key] != null &&
+        (!Number.isFinite(scaled[key]) || scaled[key] < 0 || scaled[key] > max)))
+      return "Nutrition exceeds supported limits. Check the amount eaten.";
+    if (!validDate(date)) return "Choose today or an earlier food date.";
+    if (time && !/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(time)) return "Enter a valid time (HH:mm), or leave it blank.";
+    return "";
+  }
   // LK-27: share the preview's save gate between the rendered control and dispatch.
   function foodEditorBlockReason(food, requestedEquivalent) {
     if (!value(food.name)) return "Enter a food name.";
@@ -363,7 +375,7 @@ const PreviewDemo = (() => {
   }
 
   return { value, amount, isPositive, foodEditorBlockReason, clipboardWriteOutcome, validDrink, loggedTime, validDate, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
-    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount,
+    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();
 

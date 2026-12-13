@@ -162,6 +162,19 @@ function fieldControl(d) {
       const updated = V.overlay(state, ui)?.children.find(node => node.localLabelFooter);
       if (footer && updated) footer.replaceWith(block(updated));
     }
+    if (ui.modal?.id === "packaged") {
+      const footer = app.querySelector(".dialog [data-packaged-review-footer]");
+      const updated = V.overlay(state, ui)?.children.find(node => node.type === "packagedReviewFooter");
+      if (footer && updated) {
+        const reason = footer.querySelector("#packaged-review-reason");
+        const review = footer.querySelector('button[aria-label="Review nutrition"]');
+        reason.textContent = updated.reason;
+        reason.hidden = !updated.reason;
+        review.disabled = Boolean(updated.reason);
+        if (updated.reason) review.setAttribute("aria-describedby", reason.id);
+        else review.removeAttribute("aria-describedby");
+      }
+    }
     if (!ui.modal && ui.page === "profile") refreshProfileSave();
   });
   if (d.input === "select") {
@@ -301,6 +314,18 @@ function block(d) {
         }
       }
       return node;
+    }
+    case "packagedReviewFooter": {
+      const reason = el("p", "t bodyMedium muted", d.reason);
+      reason.id = "packaged-review-reason";
+      reason.hidden = !d.reason;
+      const review = act("button primary", "Review nutrition", ["reviewPackaged"]);
+      review.disabled = Boolean(d.reason);
+      if (d.reason) review.setAttribute("aria-describedby", reason.id);
+      const cancel = act("button text", "Cancel", ["close"]);
+      const footer = add(el("div", "col"), [reason, add(el("div", "row end"), [cancel, review])]);
+      footer.dataset.packagedReviewFooter = "";
+      return footer;
     }
     case "logPortionComparison": {
       const comparison = add(el("div", "col"), children());
@@ -1626,9 +1651,10 @@ function dispatch(action) {
     case "reviewPackaged": {
       const f = data.food;
       const quantity = draft.amount ?? V.packagedAmount(f);
-      const time = draft.time || new Date().toTimeString().slice(0, 5);
-      const date = draft.date || data.date || day().date || V.today;
-      if (!isPositive(quantity) || !loggedTime(time) || !validDate(date)) { notify("Enter a valid amount, date, and time."); break; }
+      const date = draft.date ?? data.date ?? day().date ?? V.today;
+      const reason = V.packagedReviewReason(f, quantity, date, draft.time ?? "");
+      if (reason) { notify(reason); break; }
+      const time = draft.time ? draft.time.padStart(5, "0") : new Date().toTimeString().slice(0, 5);
       review([{ ...scaleFood(f, amount(quantity), f.unit), id: undefined, date, time, meal: draft.meal || "Other" }], [], draft.add ? f : undefined); break;
     }
     case "draftFood": beginFoodDraft(a, state.foods.find(f => f.id === a) || null); break;

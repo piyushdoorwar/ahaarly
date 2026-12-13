@@ -1038,13 +1038,16 @@ const Ahaarly = (() => {
       case "packaged": {
         const f = data.food || product;
         const source = data.saved ? "This barcode is already in My Foods." : f.catalog ? "Ahaarly catalog · Version 1" : "";
+        const reason = D.packagedReviewReason(f, draft.amount ?? packagedAmount(f),
+          draft.date ?? data.date ?? chat.date ?? today, draft.time ?? "");
         return modal("Log packaged food", [
           node("foodHeading", { label: f.name }), source && t(source, "label", "muted"), t("Nutrition per " + portion(f)), t(macros(f), "label", "muted"),
           editAmount("Amount eaten (" + f.unit + ")", draft.amount ?? packagedAmount(f)),
           field("Food date (YYYY-MM-DD)", "date", draft.date ?? data.date ?? chat.date ?? today, "date"),
           field("Time (HH:mm), optional", "time", draft.time ?? "", "time"),
           field("Meal", "meal", draft.meal ?? "Other", "select", meals),
-          !data.saved && toggle("Save to My Foods", !!draft.add, ["formToggle", "add"]), actionFooter("Review nutrition", ["reviewPackaged"])
+          !data.saved && toggle("Save to My Foods", !!draft.add, ["formToggle", "add"]),
+          node("packagedReviewFooter", { reason })
         ]);
       }
       case "foodEditor": {
