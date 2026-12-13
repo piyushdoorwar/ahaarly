@@ -93,20 +93,8 @@ jobs:
           target: default
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: |
-            status=0
-            ./gradlew --no-daemon --console=plain --max-workers=2 connectedPlayDebugAndroidTest || status=$?
-            # Print the exact failing test and assertion into Actions logs; retain XML artifacts.
-            python3 - <<'PY'
-            import pathlib
-            import xml.etree.ElementTree as ET
-            for report in pathlib.Path("app/build/outputs/androidTest-results/connected").rglob("TEST-*.xml"):
-                for case in ET.parse(report).iter("testcase"):
-                    for failure in list(case.findall("failure")) + list(case.findall("error")):
-                        print("FAILED:", case.get("classname"), case.get("name"))
-                        print(failure.text or failure.get("message", "No failure details"))
-            PY
-            exit "$status"
+          # The runner executes each script line in its own sh -c; keep this one line.
+          script: bash .github/scripts/run_android_smoke.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
