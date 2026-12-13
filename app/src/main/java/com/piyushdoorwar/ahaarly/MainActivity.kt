@@ -131,7 +131,7 @@ class MainActivity : ComponentActivity() {
                             waitlist = gate.waitlist,
                             onLeaveWaitlist = auth::leaveWaitlist,
                             onContinueWithGoogle = { auth.signInWithGoogle(this@MainActivity) },
-                            deletion = gate.deletion, rebind = gate.rebind,
+                            deletion = gate.deletion, rebind = gate.rebind, recoveryOperation = gate.recoveryOperation,
                             onDeletionAction = { if (gate.rebind) auth.confirmRebind() else auth.signInWithGoogle(this@MainActivity, gate.deletion) },
                             onDismissGate = auth::dismissDeletionGate,
                             onOpenPrivacy = { startActivity(Intent(this@MainActivity, PrivacyActivity::class.java)) },

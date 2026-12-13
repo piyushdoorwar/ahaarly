@@ -29,6 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
@@ -45,6 +48,7 @@ fun SignInScreen(
     onDeletionAction: () -> Unit = {}, onDismissGate: () -> Unit = {},
     waitlist: com.piyushdoorwar.ahaarly.core.auth.WaitlistReceipt? = null,
     onLeaveWaitlist: () -> Unit = {},
+    recoveryOperation: RecoveryOperation? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     var confirm by rememberSaveable { mutableStateOf(false) }
@@ -82,15 +86,19 @@ fun SignInScreen(
                 deletion?.reference?.let { Text("Reference: $it", style = MaterialTheme.typography.bodyMedium) }
                 deletion?.requestedAt?.let { Text("Requested: ${it.take(10)}") }
                 deletion?.deletedAt?.let { Text("Deleted: ${it.take(10)}") }
-                error?.let { Text(it, color = colors.warning) }
-                PrimaryButton(onClick = { confirm = true }, enabled = !busy) { Text(action) }
+                error?.let { Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                PrimaryButton(onClick = { if (!busy) confirm = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(recoveryActionLabel(action, busy, recoveryOperation))
+                }
+                if (busy) Text("Wait for verification to finish.", color = colors.muted,
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 TextButton(onClick = onDismissGate, enabled = !busy) { Text("Sign out") }
-                if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+                if (confirm && !busy) AlertDialog(onDismissRequest = { confirm = false },
                     title = { Text("$action?") },
                     text = { Text(if (pending) "Withdraw the deletion request and restore account access?"
                         else if (rebind) "Reconnect this phone's data to the new account?"
                         else "Create a fresh Ahaarly account with this Google identity?") },
-                    confirmButton = { TextButton(onClick = { confirm = false; onDeletionAction() }) { Text(action) } },
+                    confirmButton = { TextButton(enabled = !busy, onClick = { if (!busy) { confirm = false; onDeletionAction() } }) { Text(action) } },
                     dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
             } else if (waitlist != null) {
                 Text("Ahaarly is full right now", style = MaterialTheme.typography.headlineSmall,
@@ -100,10 +108,15 @@ fun SignInScreen(
                 Text("We check again each time you open the app. You may need to verify your Google account again.",
                     textAlign = TextAlign.Center, color = colors.muted)
                 PrimaryButton(onClick = onContinueWithGoogle, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (busy) "Checking..." else "Check again")
+                    Text(if (busy && recoveryOperation != RecoveryOperation.LEAVE_WAITLIST) "Checking…" else "Check again")
                 }
-                TextButton(onClick = onLeaveWaitlist, enabled = !busy) { Text("Sign out") }
-                if (error != null) Text(error, color = colors.warning, textAlign = TextAlign.Center)
+                TextButton(onClick = onLeaveWaitlist, enabled = !busy) {
+                    Text(if (busy && recoveryOperation == RecoveryOperation.LEAVE_WAITLIST) "Signing out…" else "Sign out")
+                }
+                if (busy) Text("Wait for the current account action to finish.", color = colors.muted,
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                if (error != null) Text(error, color = colors.warning, textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             } else {
                 Text(
                     text = "Sign in to Ahaarly",

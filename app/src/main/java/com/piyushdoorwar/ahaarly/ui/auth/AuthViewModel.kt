@@ -30,7 +30,7 @@ sealed interface AuthGateState {
     data object Loading : AuthGateState
     data class SignedOut(val busy: Boolean = false, val error: String? = null,
         val deletion: DeletionNotice? = null, val rebind: Boolean = false,
-        val waitlist: WaitlistReceipt? = null) : AuthGateState
+        val waitlist: WaitlistReceipt? = null, val recoveryOperation: RecoveryOperation? = null) : AuthGateState
     data class SignedIn(val account: SignedInAccount, val signingOut: Boolean = false,
         val deletionRequest: DeletionRequestFeedback = DeletionRequestFeedback()) : AuthGateState {
         val accountActionBusy: Boolean get() = signingOut || deletionRequest.busy
@@ -92,7 +92,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     fun leaveWaitlist() {
         val current = _state.value as? AuthGateState.SignedOut ?: return
         if (current.busy || current.waitlist == null) return
-        _state.value = current.copy(busy = true)
+        _state.value = current.copy(busy = true, error = null, recoveryOperation = RecoveryOperation.LEAVE_WAITLIST)
         viewModelScope.launch {
             try {
                 container.settings.saveWaitlist(null)
@@ -107,7 +107,13 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val current = _state.value as? AuthGateState.SignedOut ?: return
         if (current.busy || current.rebind) return
         lastWaitlistCheck = android.os.SystemClock.elapsedRealtime()
-        _state.value = current.copy(busy = true, error = null)
+        val operation = when {
+            deletion?.error == "deletion_pending" -> RecoveryOperation.CANCEL_DELETION
+            deletion != null -> RecoveryOperation.RESTART
+            current.waitlist != null -> RecoveryOperation.CHECK_WAITLIST
+            else -> null
+        }
+        _state.value = current.copy(busy = true, error = null, recoveryOperation = operation)
         viewModelScope.launch {
             when (val google = container.requestGoogleIdToken(activityContext, authorizedOnly)) {
                 GoogleIdTokenOutcome.Cancelled -> _state.value = current.copy(busy = false)
@@ -181,8 +187,8 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     fun confirmRebind() {
         val result = pendingRebind ?: return
         val current = _state.value as? AuthGateState.SignedOut ?: return
-        if (current.busy) return
-        _state.value = current.copy(busy = true)
+        if (current.busy || !current.rebind) return
+        _state.value = current.copy(busy = true, error = null, recoveryOperation = RecoveryOperation.REBIND)
         viewModelScope.launch {
             try {
                 if (container.settings.claimLocalLibrary(result.user.id, result.user.googleSubjectHash, rebind = true)) {
@@ -198,6 +204,8 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissDeletionGate() {
+        val current = _state.value as? AuthGateState.SignedOut ?: return
+        if (current.busy || (current.deletion == null && !current.rebind)) return
         val result = pendingRebind
         pendingRebind = null
         _state.value = AuthGateState.SignedOut()

@@ -1,6 +1,6 @@
 # 19 Google sign-in and user accounts
 
-Status: Approved (GA-L2a submission feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link are not built, PL-28)
+Status: Approved (GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link are not built, PL-28)
 
 Ahaarly requires a verified Google account before entering the app or calling
 application APIs. PostgreSQL stores basic user account details, onboarding state,
@@ -222,3 +222,5 @@ RSI-18/23..25 ([spec 33](33-ai-continuous-improvement.md)): guarded decisions ca
 ## Button microinteraction integration (planned)
 
 LK-26..28 and WS-10: sign-in/waitlist/account-deletion submission gives truthful pending/terminal status and a visible safe reason for an unavailable action. Preserve accessible existing confirmation, authorization and identity checks; no hold/slide-only action, no invented success or disclosure of privileged eligibility details.
+
+GA-L6/LK-24/26/27 recovery slice: account-gate operations distinguish verification, reconnection, waitlist checking and leaving, explain disabled actions, announce scoped status/errors and reject gate dismissal while busy. Confirmation, verified identity, session and library binding remain authoritative. Preview fixture and unit tests added; CI and device timing/accessibility acceptance pending.

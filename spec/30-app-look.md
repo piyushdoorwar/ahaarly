@@ -299,3 +299,7 @@ focus and accessibility acceptance and other interaction surfaces remain pending
 ### LK-24/26/27 meal-plan action feedback
 
 Preview-first MP-26/24a slice adds a scoped preparing/discarding state, reserved meal action slot and busy explanations; persisted projection alone indicates review pending, logged or discarded. Existing linked request guards and confirmation remain authoritative. Tests cover targeted, blocked, pending, logged and unavailable states. CI and actual accessibility/geometry/timing acceptance pending; plan generation and review polish remain planned.
+
+### LK-24/26/27 account recovery feedback
+
+GA-L6 recovery and waitlist actions identify the operation while busy and explain blocked actions. Existing confirmation and identity checks remain unchanged. Preview fixture and unit tests added; CI and device acceptance pending.
