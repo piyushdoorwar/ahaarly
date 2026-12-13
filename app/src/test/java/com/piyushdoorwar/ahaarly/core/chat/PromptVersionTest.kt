@@ -24,6 +24,7 @@ class PromptVersionTest {
         "2026-12-12.1" to "58fbec7ee55f840fbdd47e3a669fa1af3e35592ec20d08b6c365e0746bc3933a",
         // Static baseline unchanged; the optional non-strict LR-07 variant derives from the pinned schema.
         "2026-12-12.2" to "58fbec7ee55f840fbdd47e3a669fa1af3e35592ec20d08b6c365e0746bc3933a",
+        "2026-12-13.1" to "76707d0e04dcf9d571754df521fef68863a30a89dfa9fe72bcc03bfe5f94f03c",
     )
 
     @Test fun `CL-18 static prompt, web search and tool changes require a version bump`() {
