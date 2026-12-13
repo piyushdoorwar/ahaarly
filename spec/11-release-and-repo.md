@@ -285,6 +285,19 @@ official release pages for the current stable version and pin it in
   bodies, and nothing may be committed that could not be public. Standard GitHub-hosted
   runners cost no Actions minutes on a public repo, which is why CI runs on every push
   (RL-03a); larger runners would be billed and are not used.
+- RL-18a **Licence: FSL-1.1-ALv2 (source-available), from v0.15.0.** The code stays public
+  but is licensed under the Functional Source License 1.1 with the Apache 2.0 future
+  licence: anyone may read, run, modify and contribute for any purpose except a Competing
+  Use (a commercial product or service that substitutes for Ahaarly or offers
+  substantially similar functionality), and each version becomes Apache 2.0 on the second
+  anniversary of its release. `LICENSE` holds the unmodified official template with the
+  notice "Copyright 2026 Piyush Doorwar". The name and logo are not licensed (the FSL
+  trademark clause and Terms section 14). Versions published before the change remain
+  available under MIT; the change applies to v0.15.0 onwards. Outside contributions need
+  the contributor's agreement that they are licensed under the same terms (CONTRIBUTING).
+  Terms: section 14 names the licence (TM-04). Why: Ahaarly is a product, and MIT let
+  anyone republish it as a rival app; the public code still backs the privacy claims and
+  keeps standard runners free (RL-18).
 - RL-19 Settings, set with `gh`: description, topics, no wiki and no projects (the spec
   lives in the repo), issues on, merge commits off (trunk on `main`), Dependabot alerts and
   security updates on.

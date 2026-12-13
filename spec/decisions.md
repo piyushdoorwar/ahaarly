@@ -1573,3 +1573,14 @@ app remains the place to verify Android permissions, components, and service int
   impact (TM-04).** Why: a feature shipped without matching Terms is an uncovered risk.
 - **Clickwrap acceptance with a recorded version (GA-05b).** Why: an explicit tick is
   stronger evidence of agreement than continuing past a line of text. Not built yet.
+
+## 2026-12-13 Licence changes from MIT to FSL-1.1-ALv2 (RL-18a)
+
+- **Source-available, not private.** Why: MIT allowed anyone to republish Ahaarly as a
+  competing app. FSL blocks competing commercial use while keeping the repo public, so
+  CI on standard runners stays free (RL-18; a private repo's billing hold stopped
+  v0.11.0) and anyone can verify that personal data stays on the phone. Alternatives:
+  PolyForm Shield (similar, no conversion, less familiar), AGPL-3.0 (still allows
+  commercial clones that publish source), private and all rights reserved (loses free
+  CI and public verification). The operator is the sole author, so relicensing needs no
+  other consent. Code already published under MIT stays MIT.
