@@ -423,7 +423,8 @@ internal static partial class AdminViews
                 <!doctype html>
                 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
                 <meta name="robots" content="noindex"><title>{H(title)} · Ahaarly Admin</title>
-                <link rel="stylesheet" href="/assets/catalog-admin.css"></head>
+                <link rel="stylesheet" href="/assets/catalog-admin.css">
+                <script src="/assets/catalog-admin-actions.js" defer></script></head>
                 <body><a class="skip" href="#content">Skip to content</a><div class="console">
                 <aside class="sidebar"><a class="brand" href="/admin" aria-label="Ahaarly Admin home">
                     <img src="/assets/ahaarly.svg" width="34" height="34" alt=""><span>Ahaarly<small>Admin</small></span></a>

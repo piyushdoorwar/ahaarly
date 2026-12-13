@@ -49,8 +49,12 @@ public sealed class CatalogAdminTests
             Assert.Contains("aria-label=\"Admin\"", html);
             Assert.Contains("class=\"status-bar\"", html);
             Assert.Contains("class=\"band\"", html);
-            Assert.DoesNotContain("<script", html);
+            Assert.Contains("script-src 'self'", csp);
+            Assert.Contains("<script src=\"/assets/catalog-admin-actions.js\" defer></script>", html);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<script\\b").Cast<System.Text.RegularExpressions.Match>());
         }
+        var actions = await admin.GetStringAsync("/assets/catalog-admin-actions.js");
+        Assert.Contains("requestSubmit", actions);
         var css = await admin.GetStringAsync("/assets/catalog-admin.css");
         Assert.Contains("tokens.css", css);
         Assert.DoesNotMatch("#[0-9a-fA-F]{3,8}\\b", css);

@@ -1,6 +1,6 @@
 @import url("./tokens.css");
 
-/* WS-07: server-rendered responsive console. No scripts or external assets. */
+/* WS-07: server-rendered responsive console; no external assets. */
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; color: var(--body); background: var(--background); font: 400 14px/1.5 var(--font); }
 h1,h2,p,dl,dd { margin: 0; }
@@ -160,3 +160,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   }
   main summary { min-height: 44px; padding-block: 10px; }
 }
+
+/* WS-08/10: reserve a quiet status line without resizing the submit control. */
+.admin-form-status { min-height: 1.5em; margin: 0; color: var(--muted); font-size: 12px; flex-basis: 100%; }
+form[data-admin-pending] button[aria-disabled="true"] { cursor: wait; }

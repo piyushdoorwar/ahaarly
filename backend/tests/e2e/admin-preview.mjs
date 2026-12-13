@@ -45,10 +45,55 @@ try {
   await page.getByLabel("Source", { exact: true }).selectOption("label_photo");
   await page.screenshot({ path: join(output, "admin-add-product.png"), fullPage: true });
 
-  const [published] = await Promise.all([
+  // WS-08/10: real server validation preserves entered values and allows correction.
+  await page.locator('[name="barcode"]').fill("123");
+  const [invalid] = await Promise.all([
     page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/admin/catalog/new")),
     page.getByRole("button", { name: "Publish product" }).click(),
   ]);
+  assert.equal(invalid.status(), 400);
+  await page.getByRole("alert").filter({ hasText: "Check the highlighted fields" }).waitFor();
+  assert.equal(await page.locator('[name="name"]').inputValue(), "Masala Chana");
+  await page.locator('[name="barcode"]').fill("1234567890128");
+
+  // Delay a real fixture POST, not a synthetic success. The browser must acknowledge
+  // immediately, keep geometry/input stable and ignore a repeated submit.
+  let releasePost;
+  const gate = new Promise(resolve => { releasePost = resolve; });
+  let posts = 0;
+  const routePattern = "**/admin/catalog/new";
+  await page.route(routePattern, async route => {
+    if (route.request().method() === "POST") {
+      posts++;
+      await gate;
+    }
+    await route.continue();
+  });
+  const publish = page.getByRole("button", { name: "Publish product" });
+  const before = await publish.boundingBox();
+  const response = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/admin/catalog/new"));
+  try {
+    const elapsed = await publish.evaluate(button => {
+      const started = performance.now();
+      button.click();
+      const status = button.form.querySelector(".admin-form-status");
+      return status.textContent && status.getBoundingClientRect().height > 0
+        ? performance.now() - started : Infinity;
+    });
+    assert(elapsed <= 400, "Pending feedback must be visible within 400ms");
+    await page.getByRole("status").filter({ hasText: "Submitting" }).waitFor();
+    assert.equal(await publish.getAttribute("aria-disabled"), "true");
+    assert.deepEqual(await publish.boundingBox(), before);
+    assert.equal(await page.locator('[name="name"]').inputValue(), "Masala Chana");
+    await publish.evaluate(button => button.form.requestSubmit(button));
+    await page.waitForTimeout(500);
+    assert.equal(posts, 1);
+    assert.equal(await page.locator(".result-notice.success").count(), 0);
+  } finally {
+    releasePost();
+  }
+  const published = await response;
+  await page.unroute(routePattern);
   assert.equal(published.status(), 302, await page.locator("body").innerText());
   await page.getByRole("heading", { name: "Edit product" }).waitFor();
   assert.equal(await page.locator('[name="name"]').inputValue(), "Masala Chana");
@@ -131,6 +176,20 @@ try {
   assert(await moreNutrients.evaluate(node => node.parentElement.open),
     "Native disclosure remains keyboard operable");
   await page.screenshot({ path: join(output, "admin-phone.png"), fullPage: true });
+
+  // Native search is fully functional without JavaScript.
+  const native = await browser.newContext({ baseURL, javaScriptEnabled: false,
+    extraHTTPHeaders: { "Cf-Access-Jwt-Assertion": assertion } });
+  try {
+    const nativePage = await native.newPage();
+    await nativePage.goto("/admin/catalog");
+    await nativePage.getByRole("searchbox").fill("kafi");
+    await nativePage.getByRole("button", { name: "Search" }).click();
+    await nativePage.getByRole("link", { name: "Masala Chana" }).waitFor();
+    assert.equal(await nativePage.locator(".admin-form-status").count(), 0);
+  } finally {
+    await native.close();
+  }
 } finally {
   await browser.close();
 }
