@@ -1,8 +1,8 @@
 # 34 Label insights
 
-Status: Draft (raised 2026-12-13; LI-Q1..LI-Q5 open). Replaces the "Label insight, later"
+Status: Approved 2026-12-13 (LI-Q1..LI-Q5 answered with the proposed defaults; not built; LI-L1..LI-L2 remain Draft). Replaces the "Label insight, later"
 idea in [27 Shared food catalog](27-shared-food-catalog.md) (SC-L1..SC-L4) and answers
-SC-Q4 with a proposal.
+SC-Q4 (now LI-Q1).
 
 When I scan a packaged food, or open one that is already known, I want to see at a glance
 whether it is high in sugar, fat, saturated fat or salt, or high in protein or fibre,
@@ -54,7 +54,7 @@ Checked 2026-12-13 against the primary documents:
   - a saved food in My Foods linked to a barcode (BC-03).
   A food estimated by AI (a home-cooked dish, a restaurant meal) gets no labels, because
   the numbers are not reliable enough to label. See LI-Q3 for saved foods read from a
-  label but saved without a barcode. *(test)*
+  label but saved without a barcode (v1: no labels until `my_food` stores provenance). *(test)*
 - LI-02 **Per 100 basis.** Rules read nutrients per 100 g or per 100 ml (`NutrientCatalog`
   keys). A saved food stored per serving is scaled to per 100 only when its serving unit
   is `g` or `ml`. Otherwise it gets no labels. Basis `ml` uses the drink thresholds and
@@ -194,6 +194,6 @@ Checked 2026-12-13 against the primary documents:
 - LI-20 Any threshold, label or wording change is a spec edit and a new ruleset ID
   (`LI-YYYY-n`), committed with its updated vectors. The decision log says what source
   changed. Rulesets are never edited in place.
-- LI-21 Before **Approved**: answer LI-Q1..LI-Q5. Before **Built**: golden vectors pass
+- LI-21 Before **Built**: golden vectors pass
   on both runners, the sheet and badges are checked in light and dark on a phone, and
   TalkBack reads each badge as its full label.

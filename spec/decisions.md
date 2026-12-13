@@ -1531,7 +1531,7 @@ app remains the place to verify Android permissions, components, and service int
 
 - Adopt truthful spinner/check, explicit transient copy acknowledgment, visible disabled reasons and accessible validation. Extend existing shared-element/card, save-feedback, ActionSheet and ST-21 switch contracts rather than duplicate. Adapt heart pop and bouncy switch to existing restrained native feedback; no new favorites/rewards. Hold/slide for rare high-impact operations, brief error emphasis, selective shared-element navigation and image-only translucency require prototype review; never substitute gestures for existing accessible confirmation, nor add a glass theme. Public redesign stays Draft. Preview-first and documentation-only now; implementation and real acceptance remain pending.
 
-## 2026-12-13 Label insights: per-100 thresholds decide, percent of calories explains (spec 34, proposed)
+## 2026-12-13 Label insights: per-100 thresholds decide, percent of calories explains (spec 34, approved)
 
 - **UK front-of-pack "high" criteria until FSSAI notifies its own.** Why: the Supreme
   Court's 2026-11-26 order makes FSSAI set front-of-pack warning thresholds for total sugars,
