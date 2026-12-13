@@ -24,6 +24,39 @@ Status: Approved
 | Observability | Cloudflare Worker (`cf`), Workers Analytics Engine + Workers Logs, Grafana Cloud (SQL API) | First-party `.NET`/VM/PostgreSQL metrics and anonymous Android usage/error/crash telemetry (`spec 21`) |
 | Automated tests | JUnit 4 (Android JVM), xUnit + `WebApplicationFactory` (.NET 10), Vitest / Worker unit tests, Docker Compose + PostgreSQL 17 smoke, Playwright Chromium E2E | Every `*(test)*` criterion covered by ID |
 
+## Architecture documentation maintenance
+
+- ARCH-01 (Approved 2026-12-13): Architecture diagrams are living documentation.
+  Every change that adds, removes, replaces or materially changes an architectural
+  component or connection, however small, must update the affected diagrams as part
+  of the same implementation change, before it is considered complete. This includes
+  services, data stores and caches, queues/workers, integrations and dependencies,
+  data flows, trust/authentication boundaries, deployment topology, observability,
+  and AI execution/learning lifecycle or safety controls.
+- Update the relevant architecture specification first, following the spec-first
+  workflow. In the implementation commit, update the affected editable `.drawio`
+  source and matching `.svg` in [docs/architecture/](../docs/architecture/), and
+  the corresponding detailed Mermaid reference, architecture text and rollout
+  status in the [root README](../README.md#architecture) where affected. Keep both
+  diagrams consistent when a change crosses their scopes.
+- Show relationships, directions, data ownership, security boundaries and whether
+  capabilities are implemented, default-off, deployed, or only planned. Preserve
+  unaffected connections. Keep the SVG self-contained and its editable source in
+  sync; verify links, rendering/legibility and factual accuracy against the code
+  and deployment configuration. Do not expose credentials or private data.
+- Purely internal refactors, dependency patch updates and UI changes with no
+  architectural impact do not require diagram edits. Explicitly assess architectural
+  impact during implementation review and state why diagrams are unchanged when
+  relevant. A proposed service is not a deployed service.
+- Example (illustrative, not an approved design): if Redis is introduced for barcode
+  lookup caching, document the cache, its API/database read path, hit/miss fallback,
+  invalidation/TTL and ownership/failure boundaries at the appropriate level.
+  Update the deployment path if Redis is provisioned separately. Do not depict
+  Redis as present until the corresponding architecture change is implemented.
+
+Acceptance is a documentation review in the same change; diagrams are not a
+substitute for code tests or deployment acceptance.
+
 ## AI continuous improvement (planned)
 
 [Spec 33](33-ai-continuous-improvement.md) RSI-09..10 adds an independently enabled logical .NET background worker using the existing backend/PostgreSQL and provider abstractions. Separate deployment only if justified. Bounded jobs, no Android background wakeups, user credentials, private chat/health access, production mutation or deployment tools; no foreground chat dependency. Existing tool validation and consent remain authoritative.

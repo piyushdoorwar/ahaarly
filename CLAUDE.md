@@ -24,6 +24,15 @@ Package `com.piyushdoorwar.ahaarly`. The repo is public; user data never is.
 
 ## Hard rules
 
+- **Architecture diagrams must stay current (ARCH-01).** Before implementing a change,
+  assess its architectural impact. Any changed service, cache/store, dependency, data
+  flow, trust boundary, deployment path or learning lifecycle must update the affected
+  draw.io source, matching SVG and README Mermaid/reference text in the same implementation
+  change. Verify diagrams against code/configuration and distinguish planned/default-off
+  capabilities from deployed ones. See [spec 01](spec/01-architecture.md#architecture-documentation-maintenance)
+  and [diagram maintenance](docs/architecture/README.md). No diagram change is needed for
+  an internal-only refactor with no architectural impact.
+
 - **Never log, print, persist outside `ApiKeyStore`, back up, or put in a URL the API key.**
   Never log request/response bodies or images (CL-15).
 - **No real personal data in the repo**: no food logs, backups, screenshots with real data,

@@ -76,3 +76,14 @@ Constraints for each level:
 - MUST flag best practices and explain trade-offs
 - MUST still execute the user's choice if they disagree with a suggestion
 <!-- END AWS Agent Toolkit rules -->
+
+## Ahaarly project rule: living architecture diagrams
+
+Follow [CLAUDE.md](CLAUDE.md) and [ARCH-01](spec/01-architecture.md#architecture-documentation-maintenance).
+Before implementation, assess whether the change affects any architectural component,
+connection, data flow, trust boundary, deployment or AI learning lifecycle. If it does,
+update the affected editable draw.io files and matching SVGs in
+[docs/architecture/](docs/architecture/README.md), together with the root README's
+Mermaid reference and relevant architecture/rollout text, in the same implementation
+change. Validate the diagram against the code and configuration; distinguish planned,
+default-off and deployed capabilities. Internal-only refactors need no diagram edits.
