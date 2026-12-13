@@ -223,6 +223,31 @@ try {
     "Native disclosure remains keyboard operable");
   await page.screenshot({ path: join(output, "admin-phone.png"), fullPage: true });
 
+  // WS-08/10: exercise the restored history marker on a fresh GET document.
+  // It represents a lost POST response, not proof of a commit or failure.
+  const recoveryPage = await context.newPage();
+  await recoveryPage.goto("/admin/catalog/new");
+  await recoveryPage.evaluate(() => history.replaceState({ahaarlyAdminPostPending: true}, ""));
+  await recoveryPage.reload();
+  const recovery = recoveryPage.getByRole("region", {name: "Uncertain submission"});
+  await recovery.getByRole("status").filter({hasText: "server may have committed"}).waitFor();
+  const check = recovery.getByRole("link", {name: "Check current records (new tab)"});
+  assert.equal(await check.getAttribute("href"), "/admin/catalog");
+  assert.equal(await check.getAttribute("target"), "_blank");
+  await recoveryPage.locator('[name="name"]').fill("Retained operator draft");
+  const blocked = await recoveryPage.getByRole("button", {name: "Publish product"}).evaluate(button => {
+    const event = new SubmitEvent("submit", {bubbles: true, cancelable: true, submitter: button});
+    return !button.form.dispatchEvent(event);
+  });
+  assert.equal(blocked, true);
+  assert.equal(await recoveryPage.locator('[name="name"]').inputValue(), "Retained operator draft");
+  assert.equal(await recoveryPage.evaluate(() => history.state.ahaarlyAdminPostPending), true);
+  await recovery.getByRole("button", {name: "I checked the record — allow manual retry"}).click();
+  await recovery.getByRole("status").filter({hasText: "Manual submission is available"}).waitFor();
+  assert.equal(await recoveryPage.evaluate(() => history.state.ahaarlyAdminPostPending), undefined);
+  assert.equal(await recoveryPage.locator('[name="name"]').inputValue(), "Retained operator draft");
+  await recoveryPage.close();
+
   // Native search is fully functional without JavaScript.
   const native = await browser.newContext({ baseURL, javaScriptEnabled: false,
     extraHTTPHeaders: { "Cf-Access-Jwt-Assertion": assertion } });

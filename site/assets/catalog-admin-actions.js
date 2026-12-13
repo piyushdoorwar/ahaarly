@@ -1,6 +1,61 @@
 // WS-08/10 / LK-24/26: progressive enhancement, never replace native navigation.
 // Keep submitter name/value and formaction intact: a disabled submitter would be omitted.
 let active = null;
+// Persist only a boolean on the originating browser history entry. No form
+// fields, CSRF tokens, action URLs, operator identifiers or request bodies.
+const pendingKey = "ahaarlyAdminPostPending";
+let uncertain = false;
+let recovery = null;
+let pageWasHidden = false;
+window.addEventListener("pagehide", () => { pageWasHidden = true; });
+function markPostPending(pending) {
+  try {
+    const state = history.state && typeof history.state === "object" ? {...history.state} : {};
+    if (pending) state[pendingKey] = true;
+    else delete state[pendingKey];
+    history.replaceState(state, "");
+  } catch { /* in-memory recovery still works for a restored document */ }
+}
+function recoveryDestination() {
+  const path = location.pathname;
+  // Fixed read-only destinations; never navigate to a mutation URL or replay
+  // the originating POST. A separate tab keeps the original draft in place.
+  for (const section of ["catalog", "review", "reports", "account-deletions", "learning"]) {
+    if (path === "/admin/" + section || path.startsWith("/admin/" + section + "/"))
+      return "/admin/" + section;
+  }
+  return "/admin";
+}
+function showRecovery() {
+  uncertain = true;
+  if (recovery && recovery.querySelector("button")) return;
+  recovery?.remove();
+  const main = document.querySelector("main");
+  if (!main) return;
+  recovery = document.createElement("section");
+  recovery.className = "admin-recovery";
+  recovery.setAttribute("aria-label", "Uncertain submission");
+  const text = document.createElement("p");
+  text.setAttribute("role", "status");
+  text.textContent = "Submission outcome is unknown. The server may have committed the change. Check the current record before retrying; do not resubmit blindly.";
+  const check = document.createElement("a");
+  check.href = recoveryDestination();
+  check.target = "_blank";
+  check.rel = "noopener noreferrer";
+  check.textContent = "Check current records (new tab)";
+  const acknowledge = document.createElement("button");
+  acknowledge.type = "button";
+  acknowledge.textContent = "I checked the record — allow manual retry";
+  acknowledge.addEventListener("click", () => {
+    uncertain = false;
+    markPostPending(false);
+    text.textContent = "Manual submission is available. Retry only if the change is still needed.";
+    check.remove();
+    acknowledge.remove();
+  });
+  recovery.append(text, check, acknowledge);
+  main.prepend(recovery);
+}
 const forms = document.querySelectorAll("main form");
 for (const form of forms) {
   const status = document.createElement("p");
@@ -34,9 +89,22 @@ for (const form of forms) {
     const target = submitter?.getAttribute("formtarget") || form.target;
     const method = (submitter?.getAttribute("formmethod") || form.method).toLowerCase();
     if (action.origin !== location.origin || !["", "_self"].includes(target) || !["get", "post"].includes(method)) return;
+    if (method === "post" && uncertain) {
+      event.preventDefault();
+      status.textContent = "Check the current record and acknowledge the uncertain submission before retrying.";
+      return;
+    }
     const controls = [...form.elements].filter(control =>
       (control.type === "submit" || control.type === "image") && !control.disabled);
     active = { form, status, controls: controls.map(control => [control, control.getAttribute("aria-disabled")]), method };
+    if (method === "post") markPostPending(true);
+    const attempt = active;
+    attempt.timer = setTimeout(() => {
+      if (active !== attempt) return;
+      status.textContent = method === "post"
+        ? "Still waiting for the server. The outcome is not known yet. Do not submit again."
+        : "Still loading results…";
+    }, 8000);
     form.dataset.adminPending = "";
     for (const control of controls) control.setAttribute("aria-disabled", "true");
     status.textContent = method === "get" ? "Loading results…" : "Submitting… Waiting for the server.";
@@ -45,9 +113,16 @@ for (const form of forms) {
 
 // Native history restoration may bring back the original document after an
 // uncertain POST. Never silently replay or claim that the write succeeded.
-window.addEventListener("pageshow", () => {
-  if (!active) return;
-  const { form, status, controls, method } = active;
+window.addEventListener("pageshow", event => {
+  if (!active) {
+    if (history.state?.[pendingKey] === true) showRecovery();
+    return;
+  }
+  // Only history restoration, never the initial document load, unlocks a pending native navigation.
+  if (!event.persisted && !pageWasHidden) return;
+  pageWasHidden = false;
+  const { form, status, controls, method, timer } = active;
+  clearTimeout(timer);
   delete form.dataset.adminPending;
   for (const [control, previous] of controls) {
     if (previous === null) control.removeAttribute("aria-disabled");
@@ -57,7 +132,13 @@ window.addEventListener("pageshow", () => {
     ? "Submission outcome is unknown. Check the current record before retrying."
     : "Search interrupted. You can search again.";
   active = null;
+  if (method === "post") showRecovery();
 });
+window.addEventListener("offline", () => {
+  if (active?.method === "post")
+    active.status.textContent = "Connection lost. Submission outcome is not known. Do not submit again.";
+});
+if (history.state?.[pendingKey] === true) showRecovery();
 
 // WS-10 / LK-26: enhance only explicit public catalog barcode affordances.
 // No clipboard reads, telemetry, automatic copying, or hidden sensitive values.

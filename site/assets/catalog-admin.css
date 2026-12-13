@@ -163,6 +163,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* WS-08/10: reserve a quiet status line without resizing the submit control. */
 .admin-form-status { min-height: 1.5em; margin: 0; color: var(--muted); font-size: 12px; flex-basis: 100%; }
+.admin-recovery { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px; margin-bottom: 16px; border: 1px solid var(--border); border-radius: 8px; }
+.admin-recovery p { flex-basis: 100%; margin: 0; }
+.admin-recovery a, .admin-recovery button { min-height: 44px; display: inline-flex; align-items: center; }
 form[data-admin-pending] button[aria-disabled="true"] { cursor: wait; }
 
 /* WS-10: a fixed-width copy control with a quiet, reserved feedback line. */
