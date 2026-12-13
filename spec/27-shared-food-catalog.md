@@ -306,19 +306,9 @@ RSI-06, RSI-08 and RSI-15 ([spec 33](33-ai-continuous-improvement.md)): use aggr
 
 ## Label insight, later
 
-Status: idea for a later spec. The aim is that someone who scans a product understands
-what is in it without reading the label.
-
-- SC-L1 Flags such as "high sodium", "high added sugar", "contains palm oil" or "refined
-  flour first", each shown with its reason. Plain flags come first; a single score maybe
-  later.
-- SC-L2 Fixed rules applied to the stored nutrients and ingredients decide the flags, not
-  AI, so the same product always gets the same answer and the rules can be tested.
-- SC-L3 Thresholds come from a named published standard chosen when this is specified
-  (SC-Q4). Before choosing, check the Nutri-Score trademark terms and the current status
-  of FSSAI's Indian Nutrition Rating. Wording is general information, not medical advice.
-- SC-L4 This needs the ingredients text, another reason contributions are read from the
-  label.
+Moved to [34 Label insights](34-label-insights.md) on 2026-12-13. SC-L1 (nutrient flags)
+and SC-L2 (fixed rules, not AI) are LI-01..LI-18, SC-L3 (the standard, SC-Q4) is set out
+under "Why these thresholds", and SC-L4 (ingredient flags) is LI-L1.
 
 ## What this replaces
 

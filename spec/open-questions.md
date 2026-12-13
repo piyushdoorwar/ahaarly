@@ -18,6 +18,11 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | DS-Q1 | Can the website's Web OAuth client read the files the Android client wrote to `appDataFolder`? Google's docs say only "the application that created" them can, without saying whether that means one Cloud project or one client id. | Test with both clients of project `362336860135` before phase 2 is approved. If not shared, the website cannot use Drive sync as designed. | 32 DS-30 |
 | DS-Q2 | Should photos wait for Wi-Fi while rows go up on any network? | No; one photo is a few hundred KB and is sent once. Revisit if users ask. | 32 DS-07, DS-09 |
 | DS-Q3 | Phase 2: with two Android phones, should both write web or other-device entries to their own Health Connect? | Yes; each phone's Health Connect is separate and client record ids prevent duplicates within it | 32 DS-33 |
+| LI-Q1 | Label insight thresholds (was SC-Q4): until FSSAI notifies its front-of-pack thresholds, use the UK front-of-pack "high" criteria for sugar, fat, saturated fat and salt, FSSAI's trans-fat-free condition, and FSSAI Schedule I "high" conditions for protein and fibre. Plain labels, no score. | Yes, as spec 34 LI-05..LI-07 | 34 |
+| LI-Q2 | FSSAI's "high protein" is 20% of RDA per 100 g, but the labelling regulations give no protein reference value. Use 50 g a day (10 g per 100 g, 5 g per 100 ml), or the ICMR-NIN adult RDA? | 50 g until an FSSAI or ICMR-NIN figure is confirmed from the source | 34 LI-07 |
+| LI-Q3 | A saved food read from a label but saved without a barcode has no stored provenance, so the app cannot tell it from an AI estimate. Label it anyway, or add a provenance field to `my_food`? | Barcode-linked and catalog foods only in v1; add provenance with the next `my_food` migration | 34 LI-01, 02 |
+| LI-Q4 | When should ingredient flags (palm oil, maida first, added sugar names) follow? | After most catalog rows have ingredients text; separate ruleset | 34 LI-L1 |
+| LI-Q5 | Should Claude see a food's labels, for example when I ask "is this a good snack?" | Not in v1; no tool or prompt change | 34 LI-18, 06 |
 | DS-Q4 | Phase 2: should chatting on the website send each turn to Drive right away so the phone sees it within seconds, or on the same 30-second debounce? | Same debounce as the app (DS-07) | 32 DS-07, DS-32 |
 
 ## Pending: token cost per chat message (raised 2026-12-09)
@@ -52,7 +57,6 @@ start date drives the launch date.
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
 | SC-Q3 | Should home-cooked dishes (AI estimates per 100 g) go into the shared catalog too, or only barcoded products? | Barcoded products only at first; revisit once the review load is known | 27 |
-| SC-Q4 | Which published standard sets the label insight thresholds, and do flags come before a score? | Plain flags first; pick the standard when SC-L1 becomes its own spec | 27 SC-L1..SC-L4 |
 
 ## Answered (2026-12-12)
 

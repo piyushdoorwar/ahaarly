@@ -1530,3 +1530,22 @@ app remains the place to verify Android permissions, components, and service int
 ## 2026-12-12 Button microinteractions from second UX video (LK-26..32, WS-10)
 
 - Adopt truthful spinner/check, explicit transient copy acknowledgment, visible disabled reasons and accessible validation. Extend existing shared-element/card, save-feedback, ActionSheet and ST-21 switch contracts rather than duplicate. Adapt heart pop and bouncy switch to existing restrained native feedback; no new favorites/rewards. Hold/slide for rare high-impact operations, brief error emphasis, selective shared-element navigation and image-only translucency require prototype review; never substitute gestures for existing accessible confirmation, nor add a glass theme. Public redesign stays Draft. Preview-first and documentation-only now; implementation and real acceptance remain pending.
+
+## 2026-12-13 Label insights: per-100 thresholds decide, percent of calories explains (spec 34, proposed)
+
+- **UK front-of-pack "high" criteria until FSSAI notifies its own.** Why: the Supreme
+  Court's 2026-11-26 order makes FSSAI set front-of-pack warning thresholds for total sugars,
+  saturated fat and salt, but none are notified yet (FSSAI labelling compendium Version IX,
+  2026-12-04). The UK criteria are published, per 100 g/ml with a drink table, and already
+  use total sugars and saturated fat. Positive labels use FSSAI's own claim conditions.
+- **Percent of calories alone does not trigger a label.** Why: a PAHO-style "10% of
+  calories from sugar" rule labels plain milk and curd and breaks down for near-zero-calorie
+  drinks, and the court warned against thresholds so low that almost everything is flagged.
+  The percent is still shown, since it is the most intuitive figure. Alternative: PAHO
+  model as the trigger; rejected for the false positives above.
+- **Computed on read, never stored; one ruleset file for app and server.** Why: thresholds
+  will change when FSSAI acts. Recomputing avoids migrations and backfills, and a shared
+  vector file stops the Kotlin and .NET runners drifting.
+- **Pill badges, not hexagons, and no score.** Why: Ahaarly is not the regulator. A
+  look-alike of the coming FSSAI symbol or a rating would read as an official verdict.
+
