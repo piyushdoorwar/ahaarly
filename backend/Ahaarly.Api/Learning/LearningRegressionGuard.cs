@@ -10,6 +10,7 @@ internal readonly record struct LearningMetricCohort(
     long? RepeatedFailures, long? DuplicateWrites, long? SafetyBreaches,
     long? OperationalBreaches, decimal? TotalCost, long? P95LatencyMs)
 {
+    private bool CountInRange(long? count) => count is null || count >= 0 && count <= Tasks;
     internal bool Complete => SuccessfulTasks.HasValue && FirstAttemptValid.HasValue &&
         ConfirmedAttempts.HasValue && ConfirmedSuccess.HasValue && ValidationFailures.HasValue &&
         Corrections.HasValue && RecoveryAttempts.HasValue && RecoverySuccess.HasValue &&
@@ -19,7 +20,7 @@ internal readonly record struct LearningMetricCohort(
         Enum.IsDefined(Skill) && Version.Valid && ModelVersion > 0 && From < Until &&
         Tasks > 0 && Tasks <= 1000000000 &&
         new long?[] { SuccessfulTasks, FirstAttemptValid, ConfirmedAttempts, ValidationFailures,
-            Corrections, RecoveryAttempts, RepeatedFailures }.All(n => n is null || n >= 0 && n <= Tasks) &&
+            Corrections, RecoveryAttempts, RepeatedFailures }.All(CountInRange) &&
         (ConfirmedSuccess is null || ConfirmedAttempts is not null && ConfirmedSuccess >= 0 && ConfirmedSuccess <= ConfirmedAttempts) &&
         (RecoverySuccess is null || RecoveryAttempts is not null && RecoverySuccess >= 0 && RecoverySuccess <= RecoveryAttempts) &&
         (DuplicateWrites is null or >= 0) && (SafetyBreaches is null or >= 0) &&
