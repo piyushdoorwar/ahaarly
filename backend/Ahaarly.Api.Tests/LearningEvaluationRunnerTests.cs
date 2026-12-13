@@ -60,6 +60,16 @@ public sealed class LearningEvaluationRunnerTests
             return await new LearningEvaluationRunner(db, fake).RunAsync(Draft(), revision, policy ?? Policy,
                 Budget, 5000, mode ?? (() => LearningWorkerMode.Enabled), cancellation);
         }
+        public async Task Decide(bool reject)
+        {
+            await using var db = Db();
+            var draft = await db.Candidates.AsNoTracking().SingleAsync();
+            var store = new LearningReviewStore(db);
+            var item = await store.DetailAsync(draft.Id, default);
+            Assert.True(await store.RecordAsync(draft.Id, draft.Fingerprint, draft.Version,
+                item!.Evaluation?.Id, "synthetic-operator", reject ? LearningReviewAction.Reject :
+                    LearningReviewAction.RequestChanges, LearningReviewReason.InsufficientEvidence, default));
+        }
         public ValueTask DisposeAsync() => connection.DisposeAsync();
     }
 
@@ -119,6 +129,61 @@ public sealed class LearningEvaluationRunnerTests
         await using var check = h.Db();
         Assert.Empty(await check.Checkpoints.ToListAsync());
         Assert.Empty(await check.Evaluations.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RSI_13_14_reviewed_draft_cannot_start_an_evaluation(bool reject)
+    {
+        await using var h = new Harness();
+        await h.Init();
+        await h.Decide(reject);
+        var fake = new Fake();
+        Assert.Null(await h.Run(fake, revision: 2));
+        Assert.Equal(0, fake.Calls);
+        await using var db = h.Db();
+        Assert.Empty(await db.Checkpoints.ToListAsync());
+        Assert.Empty(await db.Evaluations.ToListAsync());
+        Assert.Single(await db.ReviewDecisions.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RSI_13_14_review_during_evaluation_halts_without_partial_evidence(bool reject)
+    {
+        await using var h = new Harness();
+        await h.Init();
+        var fake = new Fake();
+        fake.OnCall = () =>
+        {
+            fake.OnCall = null;
+            h.Decide(reject).GetAwaiter().GetResult();
+        };
+        Assert.Null(await h.Run(fake));
+        Assert.Equal(1, fake.Calls);
+        Assert.Null(await h.Run(fake, revision: 2));
+        Assert.Equal(1, fake.Calls);
+        await using var db = h.Db();
+        Assert.Empty(await db.Evaluations.ToListAsync());
+        Assert.Equal(LearningJobState.Halted, (await db.Checkpoints.SingleAsync()).State);
+    }
+
+    [Fact]
+    public async Task RSI_14_review_after_offline_pass_preserves_history_but_blocks_new_revision()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        var fake = new Fake();
+        Assert.NotNull(await h.Run(fake));
+        await h.Decide(reject: false);
+        Assert.Null(await h.Run(fake, revision: 2));
+        Assert.Equal(22, fake.Calls);
+        await using var db = h.Db();
+        Assert.Single(await db.Evaluations.ToListAsync());
+        Assert.Single(await db.Checkpoints.ToListAsync());
+        Assert.Single(await db.ReviewDecisions.ToListAsync());
     }
 
     [Fact]

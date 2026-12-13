@@ -152,6 +152,11 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
         // Evidence counts are intentionally not part of the fingerprint. Run the
         // authoritative stored candidate, never a replacement supplied by the caller.
         candidate = canonical;
+        // RSI-13/14: a non-promoting operator decision closes this immutable draft.
+        // A change request must not be bypassed by selecting a new evaluation revision.
+        Task<bool> ReviewedAsync() => db.ReviewDecisions.AsNoTracking().AnyAsync(
+            decision => decision.CandidateId == storedDraft.Id, cancellation);
+        if (await ReviewedAsync()) return null;
         var lease = await jobs.AcquireKeyAsync(key, initial, budget, new(0, 0, timeMs), cancellation);
         if (lease is not { } owned) return null;
         // Reload before completion so another context's kill or lease takeover is visible.
@@ -167,11 +172,11 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
         {
             foreach (var fixture in HeldOutLearningFixtures.For(candidate))
             {
-                if (!Running()) break;
+                if (!Running() || await ReviewedAsync()) break;
                 var t = Stopwatch.StartNew();
                 var baseline = evaluator.Execute(fixture.Input, null, deadline.Token);
                 maxLatency = Math.Max(maxLatency, t.ElapsedMilliseconds);
-                if (!Running()) break;
+                if (!Running() || await ReviewedAsync()) break;
                 t.Restart();
                 var actual = evaluator.Execute(fixture.Input, candidate, deadline.Token);
                 maxLatency = Math.Max(maxLatency, t.ElapsedMilliseconds);
@@ -183,11 +188,17 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
         catch (Exception) when (!cancellation.IsCancellationRequested)
         {
             // Do not persist exception text or partial evidence.
-            if (mode() == LearningWorkerMode.Killed) await jobs.KillKeyAsync(key, cancellation);
+            if (mode() == LearningWorkerMode.Killed || await ReviewedAsync())
+                await jobs.KillKeyAsync(key, cancellation);
             else await jobs.FinishAsync(owned, LearningJobOutcome.RetryableFailure, mode(), budget, cancellation);
             return null;
         }
         cancellation.ThrowIfCancellationRequested();
+        if (await ReviewedAsync())
+        {
+            await jobs.KillKeyAsync(key, cancellation);
+            return null;
+        }
         if (!Running() || cases.Count != HeldOutLearningFixtures.For(candidate).Count)
         {
             if (mode() == LearningWorkerMode.Killed) await jobs.KillKeyAsync(key, cancellation);
@@ -199,6 +210,14 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
             evaluator.ModelVersion, now, cases.AsReadOnly(), 0, maxLatency);
         var eligibility = LearningEvaluationGate.Check(candidate, evaluator.BaseVersion, policy, evidence, now);
         var checkpoint = await db.Checkpoints.SingleOrDefaultAsync(x => x.Id == owned.JobId, cancellation);
+        // Recheck immediately before publishing. The isolated slice has no
+        // production governance transaction; a concurrent decision after this
+        // read remains a lifecycle/concurrency integration gate.
+        if (await ReviewedAsync())
+        {
+            await jobs.KillKeyAsync(key, cancellation);
+            return null;
+        }
         if (mode() != LearningWorkerMode.Enabled || checkpoint is null ||
             !checkpoint.Finish(owned, LearningJobOutcome.Succeeded, budget, db.Now())) return null;
         var row = new LearningEvaluationRow(storedDraft.Id, key, revision, evidence, eligibility, policy);

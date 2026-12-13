@@ -236,6 +236,17 @@ introduced. Separate production operator/worker DB permissions, full lifecycle,
 trusted evaluation, stale-evidence checks for future approval, production
 migration and browser/device acceptance remain planned. CI pending.
 
+RSI-13/14 offline evaluation guard: a recorded rejection or request-changes
+decision blocks new evaluations of the immutable candidate, including new run
+revisions. The runner rechecks decisions between synthetic calls and before
+publication; an observed decision during execution halts the checkpoint without
+publishing partial evidence. Previously recorded evaluations remain immutable.
+Regression tests cover both decisions before/during evaluation and a request
+for changes following an offline pass. CI pending. This is not an atomic
+cross-context governance transaction; the final review/publication race and
+production lifecycle authorization remain planned. No approval or activation
+path is enabled.
+
 - RSI-15 No learned rule overrides validators, immutable policies, permissions,
   authoritative nutrition/catalog data, user goals, access controls or confirmation.
   No autonomous code/prompt/schema deployment, training or production writes.
