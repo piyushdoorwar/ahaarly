@@ -601,8 +601,8 @@ OCR or remote requests for an identified/label capture. Distinct conflicting cod
 block the request without changing the draft; repeated reads of the same canonical
 barcode are allowed. Existing known label facts and typed nutrition are preserved
 on follow-up draft replies before ordinary editor validation, with compatible
-reference scaling, missing fields restored and conflicts returned as typed
-invalid_label corrections within the existing correction budget. The app's existing
+reference scaling, original known reference preserved, missing fields restored and conflicts returned as typed
+invalid_label corrections within the existing correction budget. New nutrient fields require supplied label evidence and a label-source draft or the existing dedicated manual answer path; an estimate cannot inherit label provenance. This is an evidence gate, not proof of extraction accuracy. The app's existing
 missing-field cards and manual editor remain the route for completing or explicitly
 correcting product facts. The barcode portion dialog retains a typed eaten amount
 only when its measure is still compatible; a changed unit or named serving/pack

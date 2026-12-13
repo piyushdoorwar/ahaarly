@@ -78,9 +78,29 @@ internal object CatalogCapturePolicy {
      * are filled, while a conflict becomes a typed correction rather than a mutation.
      * The user can explicitly correct product facts in the existing manual editor.
      */
-    fun preserveCaptureFollowUp(old: MyFood, candidate: MyFood): MyFood {
+    fun preserveCaptureFollowUp(old: MyFood, candidate: MyFood, hasLabelEvidence: Boolean = false): MyFood {
+        // Do not let an estimate or an unsupported claim inherit prior label provenance.
+        // Typed missing nutrients use the existing local CaptureQuestions answer path.
+        val addedNutrients = candidate.nutrients.keys - old.nutrients.keys
+        if (addedNutrients.isNotEmpty() &&
+            (!hasLabelEvidence || candidate.source != MyFoodSource.LABEL_PHOTO)) {
+            throw SkillRejected(listOf(SkillIssue("invalid_label", "draft_my_food.values",
+                "New nutrition requires readable label evidence or a dedicated manual answer. Keep known values and ask only for missing evidence.")))
+        }
         return try {
-            preserveSaved(old, candidate)
+            val merged = preserveSaved(old, candidate)
+            // Keep the existing reference once known. The editor's normal update path
+            // carries forward an omitted equivalent, so do not reinterpret it on unit changes.
+            if (old.nutrients.isNotEmpty() && old.portion != null && old.unit != null) {
+                val values = requireNotNull(
+                    if (old.equivalent_amount != null && old.equivalent_unit != null)
+                        merged.scale(old.equivalent_amount, old.equivalent_unit)
+                    else merged.scale(old.portion, old.unit)
+                ) { "Reference portion differs from the captured product" }
+                merged.copy(portion = old.portion, unit = old.unit,
+                    equivalent_amount = old.equivalent_amount, equivalent_unit = old.equivalent_unit,
+                    nutrients = values + old.nutrients)
+            } else merged
         } catch (_: IllegalArgumentException) {
             throw SkillRejected(listOf(SkillIssue("invalid_label", "draft_my_food",
                 "Keep the captured product identity, nutrition values and compatible reference. Fill only missing fields; ask for review if evidence conflicts.")))

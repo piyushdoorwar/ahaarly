@@ -1029,7 +1029,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                                 CaptureQuestions.hasManualNutrition(before.userFacts))
                         val kept = when {
                             before.recheckCapture || protectCapture ->
-                                CatalogCapturePolicy.preserveCaptureFollowUp(before.food, candidate)
+                                CatalogCapturePolicy.preserveCaptureFollowUp(before.food, candidate, hasPhotoEvidence)
                             else -> candidate
                         }
                         val replacingEstimate = before.foodId == null && before.hasProposal &&

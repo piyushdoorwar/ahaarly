@@ -93,6 +93,25 @@ class CatalogCapturePolicyTest {
         assertEquals(food.nutrients, complete.scale(100.0, "ml"))
     }
 
+    @Test fun RSI_06_new_nutrients_require_label_evidence_and_keep_original_reference() {
+        val partial = food.copy(portion = 1.0, unit = "serving", equivalent_amount = 200.0,
+            equivalent_unit = "ml", nutrients = food.nutrients.mapValues { it.value * 2 })
+        val incoming = food.copy(nutrients = food.nutrients + ("fiber_g" to 1.0))
+        for ((candidate, evidence) in listOf(incoming to false,
+            incoming.copy(source = MyFoodSource.AI_ESTIMATE) to true,
+            incoming.copy(source = MyFoodSource.MANUAL) to true)) {
+            assertThrows(com.piyushdoorwar.ahaarly.core.chat.SkillRejected::class.java) {
+                CatalogCapturePolicy.preserveCaptureFollowUp(partial, candidate, evidence)
+            }
+        }
+        val merged = CatalogCapturePolicy.preserveCaptureFollowUp(partial, incoming, true)
+        assertEquals(partial.portion, merged.portion)
+        assertEquals(partial.unit, merged.unit)
+        assertEquals(partial.equivalent_amount, merged.equivalent_amount)
+        assertEquals(partial.nutrients, merged.nutrients.filterKeys { it in partial.nutrients })
+        assertEquals(2.0, merged.nutrients.getValue("fiber_g"), 1e-9)
+    }
+
     @Test fun RSI_04_conflicting_follow_up_is_typed_and_never_replaces_existing_label() {
         for (candidate in listOf(food.copy(size = "250 ml"), food.copy(unit = "g"),
             food.copy(nutrients = food.nutrients + ("kcal" to 80.0)),
