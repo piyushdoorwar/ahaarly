@@ -1555,3 +1555,21 @@ app remains the place to verify Android permissions, components, and service int
   get a "Label insights" section, and the feature does not ship until that section is live.
   Why: the thresholds are not FSSAI's, and a missing or misread value silently drops a
   label. Users need to know that a label not showing is not evidence the food is fine.
+
+## 2026-12-13 Terms protect a single-person operator, stay current, and gate every release (TM-01..TM-05, GA-05b)
+
+- **Comprehensive Terms, firm but enforceable.** Ahaarly is run by one individual, so
+  liability is personal. The Terms add an INR 1,000 aggregate cap, exclusion of indirect
+  loss, user indemnity, disclaimers, licence for catalog contributions and severability,
+  each "to the fullest extent permitted by law". Why: Indian courts and consumer
+  commissions can set aside one-sided standard terms; a defensible clause protects more
+  than an absolute one that fails.
+- **Arbitration in Mumbai, not "you may not sue".** The operator asked about Disney's 2024
+  attempt to rely on a Disney+ free-trial arbitration clause. In India, Contract Act
+  section 28 voids agreements barring legal proceedings or shortening the time to claim,
+  but allows arbitration. Consumer commissions remain open regardless (Supreme Court), so
+  the Terms say so. Alternative rejected: a no-suit or shortened-limitation clause, void.
+- **Terms are reviewed before every tag (TM-05) and every behaviour spec states its Terms
+  impact (TM-04).** Why: a feature shipped without matching Terms is an uncovered risk.
+- **Clickwrap acceptance with a recorded version (GA-05b).** Why: an explicit tick is
+  stronger evidence of agreement than continuing past a line of text. Not built yet.

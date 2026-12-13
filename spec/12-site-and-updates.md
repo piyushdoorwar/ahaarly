@@ -1,6 +1,6 @@
 # 12 Site and in-app updates
 
-Status: Approved (SU-02 terms page and links implemented; operator wording approval, CI and live publication pending, PL-28)
+Status: Approved (SU-02 terms page and links implemented; TM-01..TM-05 Terms contents, upkeep and release gate approved 2026-12-13, rewrite and guard being implemented; lawyer review before M11; PL-28)
 
 Ahaarly is distributed from its own site, not an app store (for now). The site serves the
 latest signed APK from its own `/downloads/` path (PB-09), and the app checks the site for
@@ -34,7 +34,7 @@ release, the in-app update downloads the APK from the GitHub release instead of 
     and pay for their own Anthropic key, acceptable use of the shared catalog (SC-07),
     account deletion (GA-L1..GA-L5), the label insights limits (spec 34 LI-22:
     experimental, not from FSSAI, can be wrong, missing data means missing labels), and
-    the law that governs the terms. Linked from the
+    the law that governs the terms; full contents in TM-01..TM-05. Linked from the
     footer of every page, the sign-in screen (GA-05) and Settings. Live before the Play
     closed test (M10, PL-28); a lawyer reviews the text before the Play production release
     (M11).
@@ -185,3 +185,78 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   apps itself). Both are signed with the same app signing key (RL-14), so either can
   update the other. *(test: the `play` merged manifest has no `REQUEST_INSTALL_PACKAGES`
   and no updater component)*
+
+## Terms of service (TM)
+
+Ahaarly is run by one person, not a company, so a gap in the Terms is a personal financial
+risk to the operator. The Terms are written to protect the operator as far as Indian law
+allows, while staying fair enough that a court or consumer commission will not strike them
+down: an unreasonable clause is worse than a firm, defensible one. They are a living
+document. A lawyer still reviews them before the Play production release (M11, SU-02).
+
+- TM-01 **Who the parties are.** The Terms name the operator as an individual (Piyush
+  Doorwar, India), not a company, and give one published contact for legal notices and
+  complaints, `piyushdoorwar+ahaarly.legal@gmail.com`. The same address is the grievance
+  contact for the shared catalog (IT Rules 2021 rule 3(2): acknowledge within 24 hours,
+  resolve within 15 days).
+- TM-02 **Required sections.** The Terms cover, in plain words: acceptance and the
+  binding agreement; eligibility (18 or older, capacity to contract, not barred by law);
+  the account and the user's responsibility for it, their device and API key; what
+  Ahaarly is and is not (a logging tool; not a medical device, not medical, dietary,
+  allergy, diagnosis or treatment advice; no doctor-patient or fiduciary relationship);
+  AI output and nutrition estimates (can be wrong; user reviews every value before
+  saving; sole responsibility for reliance); the review step before Health Connect
+  (CF-11) and that the user decides what is written; label insights (LI-22); the user's
+  own Anthropic key and every charge made through it, including when caused by a bug or
+  retry; third-party services (Anthropic, Google, Health Connect, Google Drive,
+  Cloudflare, AWS, GitHub) under their own terms and outside the operator's control;
+  user data, local storage and backups (user keeps own backups; no liability for loss);
+  acceptable use and prohibited conduct; catalog contributions (user warrants the right
+  to share, grants a perpetual, irrevocable, worldwide, royalty-free licence, and the
+  operator may edit or remove); feedback; intellectual property and the open-source
+  licence of the code being separate from the service; free of charge, with any future
+  paid feature only on new, explicitly accepted terms; changes to or ending of the
+  service, features or the Terms; suspension and termination; disclaimer of warranties
+  ("as is", "as available"); limitation of liability with an aggregate cap; exclusion
+  of indirect and consequential loss; indemnity by the user; force majeure; the user's
+  assumption of risk for reliance on estimates; dispute resolution (TM-03a); governing
+  law (India); severability, no waiver, entire agreement, assignment, survival, no
+  third-party beneficiaries, language and how notices are given. The Terms do not
+  shorten the time to bring a claim. Why: Indian Contract Act section 28 voids
+  agreements that bar legal proceedings or extinguish rights before the limitation
+  period, so such a clause would fail and weaken the rest.
+- TM-03 **Firm but enforceable.** Each limitation applies "to the fullest extent
+  permitted by law" and the Terms state that nothing excludes liability or rights that
+  cannot lawfully be excluded (fraud, and mandatory consumer and data protection
+  rights). Severability keeps the rest in force if one clause fails. The liability cap
+  for a free service is INR 1,000 in total. Why: Indian courts and consumer commissions
+  can set aside one-sided standard terms; a reasonable cap with carve-outs is more
+  likely to survive than a total exclusion.
+- TM-03a **Disputes: notice, then arbitration in Mumbai.** A user first sends written
+  notice to the TM-01 address and both sides try to settle for 30 days. Unresolved
+  disputes go to final, binding arbitration under the Arbitration and Conciliation Act,
+  1996, by a sole arbitrator appointed by agreement (otherwise under the Act, never
+  appointed by the operator alone), seated in Mumbai, in English, conducted online or on
+  documents where the arbitrator allows. Claims are brought individually, not as a class
+  or representative action, to the extent the law allows. Courts at Mumbai have
+  exclusive jurisdiction for anything not arbitrable and for interim relief. The Terms
+  say plainly that this does not take away a right the law gives to approach a consumer
+  commission. Why: section 28's exception allows arbitration while a "you may not sue"
+  clause is void; the Supreme Court has held that consumer complaints may proceed
+  despite an arbitration clause, so claiming otherwise would be unenforceable and look
+  unfair. Unilateral appointment of an arbitrator has been held invalid.
+- TM-04 **The Terms stay current.** Every spec change that adds or changes user-visible
+  behaviour, an AI or health-related output, a data flow, a third-party service, user
+  content handling, a paid feature or an account rule states its Terms impact in the
+  same spec change ("Terms: no change" or what changes). Code that ships such a change
+  ships with the Terms update in the same release. The Terms page shows a version date;
+  a material change is announced in the app and needs re-acceptance (GA-05b).
+- TM-05 **Release gate.** Before every tag the operator (or the session preparing the
+  release, with the operator's approval) reads the Terms against every change since the
+  last tag and records the review in the Terms page:
+  `<meta name="ahaarly-terms-reviewed" content="YYYY-MM-DD">`.
+  `scripts/check_terms_review.py` fails unless that date is no earlier than the UTC date
+  of the commit being tagged and no later than today, and the visible version date is
+  present. It runs in `scripts/release_preflight.sh` (RL-21) and in the tagged release's
+  prepare job, like the pricing guard (UL-06). *(test: the guard rejects a stale or
+  missing review date)*

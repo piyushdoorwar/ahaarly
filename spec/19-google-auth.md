@@ -1,6 +1,6 @@
 # 19 Google sign-in and user accounts
 
-Status: Approved (GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link implemented; CI/device acceptance and publication pending, PL-28)
+Status: Approved (GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link implemented; GA-05b clickwrap acceptance approved, not built; CI/device acceptance and publication pending, PL-28)
 
 Ahaarly requires a verified Google account before entering the app or calling
 application APIs. PostgreSQL stores basic user account details, onboarding state,
@@ -71,6 +71,16 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   and encrypt the returned session token with Tink AEAD backed by Android Keystore
   (`SessionStore`). Never include the session token or ID token in logs, URLs, or
   backups (`BK-03`). *(test)*
+- GA-05b **Explicit acceptance (clickwrap), not built yet.** Replaces GA-05's "By
+  continuing" line. The sign-in screen shows an unticked checkbox: "I am 18 or older and I
+  have read and agree to the Terms of Service and Privacy Policy", with both links.
+  **Continue with Google** stays disabled until it is ticked (with a visible reason,
+  LK-27). The accepted Terms version and the acceptance time are stored on the account
+  on the server (additive field, RL-24) and locally. When the Terms change materially
+  (TM-04), a signed-in user sees the change summary and must accept again before using
+  the app; declining offers sign-out and account deletion. Terms: this is the acceptance
+  mechanism itself. Why: an explicit tick with a recorded version is the strongest proof
+  of agreement under Indian law; implied acceptance is weaker. *(test)*
 - GA-06 Keep the user signed in across app restarts and temporary offline periods
   so local chat, food/drink logging, and Health Connect sync continue offline once
   authenticated. Hydrate blank local `profileName`, `AboutMe` / daily targets, and
