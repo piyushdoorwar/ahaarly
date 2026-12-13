@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-13 LR-10 evaluation harness; calibration pending
+
+- Use an explicitly opted-in, isolated debug test to compare the three label readers independently against 50 verified printed labels. Separate rejection/missing, basis mismatch, incorrect and unverified fields; record tokens and elapsed time. No paid run or real-pack evidence yet. Keep LR-04 provisional and OCR-only catalog sharing/seeding blocked. Alternatives: treating synthetic fixtures or Claude consensus as ground truth (rejected). See spec 28 for the operator procedure.
+
 ## 2026-12-12 Performance, capacity and recovery improvements approved
 
 - **Near-term.** Reduce optional Claude history to lower token usage (item 1, [CL-09b](06-claude.md#closing-the-tool-loop)), measure and address sign-in lock contention if confirmed (item 3, [GA-11a](19-google-auth.md#account-cap-and-waitlist)), and reuse the Claude client within a turn to reduce follow-up latency (item 4, [CL-19](06-claude.md#responses-and-errors)).

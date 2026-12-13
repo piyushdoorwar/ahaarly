@@ -4,7 +4,7 @@ Status: Approved 2026-12-09. Agreed in discussion; the thresholds in LR-04 are t
 the measurement in LR-10 before release. Built in My Foods (LR-01 to LR-09) with a
 provisional LR-04 tolerance. Food chat LR-01..09 includes local explicit single-label
 logging, per-photo OCR text-first routing and one-shot original-photo fallback
-(CI/device and live Claude acceptance pending). Clear single labels support a local catalog-prefilled identity/amount editor (CI/device acceptance pending); LR-10 calibration remains planned. Until calibration is done, local OCR-rule-read
+(CI/device and live Claude acceptance pending). Clear single labels support a local catalog-prefilled identity/amount editor (CI/device acceptance pending); LR-10 three-path debug evaluation harness implemented (CI pending); real 50-pack calibration remains planned. Until calibration is done, local OCR-rule-read
 products are never shared or seeded.
 
 Photos of nutrition labels carry printed text, so the phone can read them without AI. The
@@ -121,3 +121,15 @@ their existing path. Confirming the form creates the existing local nutrition
 proposal, not a saved food, Health Connect write, provider call or catalog share.
 Cancel leaves the draft photo attached. The preview uses a synthetic fixture;
 CI, real device acceptance and LR-10 real-pack calibration remain pending.
+
+## LR-10 operator calibration procedure (debug only)
+
+Use a disposable debug/emulator install, not a personal production device. Prepare the first 50 distinct seeding packs in their original sequence, with rights to send the pack photos to Claude. Transcribe and independently verify each printed per-100 table before running; never use model output as truth. In the target app's private files directory create `lr10-calibration/` and put `manifest.json`, the 50 normalized JPEGs (each ≤4 MB, no personal metadata), and a temporary `provider.key` for the explicitly approved paid test. Manifest is a JSON array, with entries shaped as:
+
+```json
+{"id":"fixture-01","barcode":"04006381333931","photo":"fixture-01.jpg","basis":"ml","printed":{"kcal":60,"protein_g":3,"carbs_g":8,"fat_g":2,"sodium":50},"verified":true,"rounding":{}}
+```
+
+The example is synthetic. Use the catalog's units and include every printed supported nutrient, including explicit zeros; leave absent facts absent. Optional rounding tolerances must be independently justified per field, in the field's units (default exact apart from floating-point epsilon). Run `LabelCalibrationInstrumentedTest#compareFirst50SeedingPacks` with instrumentation argument `lr10=1`, e.g. `./gradlew :app:connectedSiteDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.piyushdoorwar.ahaarly.smoke.LabelCalibrationInstrumentedTest -Pandroid.testInstrumentationRunnerArguments.lr10=1`. This may make up to 100 paid provider attempts plus model discovery; standard CI skips it. No key or fixture files belong in git. Remove the temporary key and benchmark data after collecting the private `results.jsonl`. Existing results cannot be overwritten accidentally.
+
+Each pack is read independently by the bundled OCR/rules, the fast model with only OCR text and the deep model with only the JPEG. No answers, truth values or earlier path outputs are shared between paths. No fallback within a measured path; refusals, missing text and invalid drafts count as unsuccessful reads. Result rows contain fixture ID, path, outcome, basis agreement, matched/missing/wrong/unverified nutrient keys, absolute errors, printed and read macro-energy residual, elapsed time and provider model/prompt/token usage. OCR has no provider usage. No raw image, OCR text, provider response or credential is written into results. This is a controlled one-shot extraction benchmark, not the full interactive correction workflow. Calculate accuracy with rejected reads included and review false acceptances, wrong columns and unit errors before proposing a threshold; use model-specific prices for cost. Record actual results and the approved LR-04 rule decision here and in decisions.md. No threshold or sharing gate changes until evidence is reviewed.
