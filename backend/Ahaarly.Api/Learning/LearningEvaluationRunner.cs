@@ -86,6 +86,8 @@ internal sealed class LearningEvaluationRow : LearningDraftMetadata
     public int SkillVersion { get; private set; }
     public DateTimeOffset CompletedAt { get; private set; }
     public string CasesJson { get; private set; } = "";
+    public string PolicyJson { get; private set; } = "";
+    public decimal TotalCost { get; private set; }
     public long MaximumLatencyMs { get; private set; }
     public int TargetCases { get; private set; }
     public int ImprovedCases { get; private set; }
@@ -94,7 +96,7 @@ internal sealed class LearningEvaluationRow : LearningDraftMetadata
     public bool OfflineOnly { get; private set; } = true;
     private LearningEvaluationRow() { }
     internal LearningEvaluationRow(Guid candidateId, string runKey, int revision,
-        EvaluationEvidence evidence, EvaluationEligibility eligibility)
+        EvaluationEvidence evidence, EvaluationEligibility eligibility, EvaluationPolicy policy)
     {
         CandidateId = candidateId;
         CandidateFingerprint = evidence.Fingerprint;
@@ -107,6 +109,8 @@ internal sealed class LearningEvaluationRow : LearningDraftMetadata
         SkillVersion = evidence.BaseVersion.SkillVersion;
         CompletedAt = evidence.CompletedAt;
         CasesJson = JsonSerializer.Serialize(evidence.Cases);
+        PolicyJson = JsonSerializer.Serialize(policy);
+        TotalCost = evidence.TotalCost;
         MaximumLatencyMs = evidence.MaximumLatencyMs;
         TargetCases = eligibility.TargetCases;
         ImprovedCases = eligibility.ImprovedCases;
@@ -193,7 +197,7 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
         var checkpoint = await db.Checkpoints.SingleOrDefaultAsync(x => x.Id == owned.JobId, cancellation);
         if (mode() != LearningWorkerMode.Enabled || checkpoint is null ||
             !checkpoint.Finish(owned, LearningJobOutcome.Succeeded, budget, db.Now())) return null;
-        var row = new LearningEvaluationRow(candidateId.Value, key, revision, evidence, eligibility);
+        var row = new LearningEvaluationRow(candidateId.Value, key, revision, evidence, eligibility, policy);
         db.Evaluations.Add(row);
         try
         {

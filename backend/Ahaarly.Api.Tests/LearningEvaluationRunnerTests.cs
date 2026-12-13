@@ -82,6 +82,20 @@ public sealed class LearningEvaluationRunnerTests
         var rows = await db.Evaluations.ToListAsync();
         Assert.Equal(2, rows.Count);
         Assert.All(rows, row => Assert.True(row.OfflineOnly));
+        var draft = await db.Candidates.AsNoTracking().SingleAsync();
+        var checkpoints = await db.Checkpoints.AsNoTracking().ToListAsync();
+        foreach (var row in rows)
+        {
+            var checkpoint = checkpoints.Single(c => c.Fingerprint == row.RunKey);
+            Assert.Equal(LearningEvidenceStatus.OfflinePass,
+                LearningEvidenceProvenance.Check(draft, row, checkpoint, db.Now()));
+            Assert.Equal(LearningEvidenceStatus.Invalid,
+                LearningEvidenceProvenance.Check(draft, row, null, db.Now()));
+            Assert.Equal(LearningEvidenceStatus.Invalid,
+                LearningEvidenceProvenance.Check(draft, row, checkpoint, db.Now().AddDays(2)));
+        }
+        var review = await new LearningReviewStore(db).DetailAsync(draft.Id, default);
+        Assert.Equal(LearningEvidenceStatus.OfflinePass, review!.EvidenceStatus);
         Assert.All(await db.Checkpoints.ToListAsync(), row => Assert.Equal(LearningJobState.Completed, row.State));
         Assert.Equal(LearningCandidateState.Draft, (await db.Candidates.SingleAsync()).State);
         db.Entry(rows[0]).Property(x => x.CasesJson).IsModified = true;

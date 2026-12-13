@@ -109,11 +109,13 @@ public sealed class CatalogAdminTests
         // Synthetic persistence fixture, not proof of a complete passing evaluation.
         var evaluation = new Ahaarly.Api.Learning.LearningEvaluationRow(receipt.CandidateId,
             Ahaarly.Api.Learning.LearningEvaluationRunner.RunKey(candidate, 1, 1), 1, evidence,
-            new Ahaarly.Api.Learning.EvaluationEligibility(null, 1, 1));
+            new Ahaarly.Api.Learning.EvaluationEligibility(null, 1, 1),
+            new Ahaarly.Api.Learning.EvaluationPolicy(1, 1, 2, 1, 1m, 1000, TimeSpan.FromDays(1)));
         db.Evaluations.Add(evaluation);
         await db.SaveChangesAsync();
         detail = await admin.GetStringAsync(url);
-        Assert.Contains("Passed offline gate", detail);
+        Assert.Contains("Invalid or stale evaluation provenance", detail);
+        Assert.DoesNotContain("Passed offline gate", detail);
         Assert.Contains("Evaluation history", detail);
         Assert.Contains("Approval is unavailable", detail);
         var form = new Dictionary<string, string>

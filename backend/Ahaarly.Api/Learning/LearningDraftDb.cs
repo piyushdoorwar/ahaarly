@@ -56,6 +56,8 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
         evaluations.HasIndex(row => row.RunKey).IsUnique();
         evaluations.Property(row => row.CandidateFingerprint).HasMaxLength(64);
         evaluations.Property(row => row.CasesJson).HasMaxLength(16000);
+        evaluations.Property(row => row.PolicyJson).HasMaxLength(2000);
+        evaluations.Property(row => row.TotalCost).HasPrecision(24, 12);
         evaluations.Property(row => row.Block).HasConversion<string>().HasMaxLength(40);
         evaluations.HasOne<LearningDraftRow>().WithMany().HasForeignKey(row => row.CandidateId)
             .OnDelete(DeleteBehavior.Restrict);

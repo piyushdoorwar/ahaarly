@@ -31,7 +31,8 @@ internal sealed class LearningReviewDecision : LearningDraftMetadata
 }
 
 internal sealed record LearningReviewItem(LearningDraftRow Candidate,
-    LearningEvaluationRow? Evaluation, LearningReviewDecision? Decision);
+    LearningEvaluationRow? Evaluation, LearningReviewDecision? Decision,
+    LearningEvidenceStatus EvidenceStatus);
 
 internal sealed class LearningReviewStore(LearningDraftDb db)
 {
@@ -41,7 +42,7 @@ internal sealed class LearningReviewStore(LearningDraftDb db)
         if (draft is null) return null;
         var evaluation = await LatestAsync(id, ct);
         var decision = await db.ReviewDecisions.AsNoTracking().SingleOrDefaultAsync(x => x.CandidateId == id, ct);
-        return new(draft, evaluation, decision);
+        return new(draft, evaluation, decision, await EvidenceStatusAsync(draft, evaluation, ct));
     }
 
     internal async Task<LearningReviewItem[]> QueueAsync(int page, CancellationToken ct)
@@ -54,7 +55,11 @@ internal sealed class LearningReviewStore(LearningDraftDb db)
         // A bounded per-draft latest query avoids loading unbounded historical case JSON.
         var items = new List<LearningReviewItem>();
         foreach (var draft in drafts)
-            items.Add(new(draft, await LatestAsync(draft.Id, ct), decisions.GetValueOrDefault(draft.Id)));
+        {
+            var evaluation = await LatestAsync(draft.Id, ct);
+            items.Add(new(draft, evaluation, decisions.GetValueOrDefault(draft.Id),
+                await EvidenceStatusAsync(draft, evaluation, ct)));
+        }
         return items.ToArray();
     }
 
@@ -65,6 +70,15 @@ internal sealed class LearningReviewStore(LearningDraftDb db)
     private Task<LearningEvaluationRow?> LatestAsync(Guid id, CancellationToken ct) =>
         db.Evaluations.AsNoTracking().Where(x => x.CandidateId == id)
             .OrderByDescending(x => x.Id).FirstOrDefaultAsync(ct);
+
+    private async Task<LearningEvidenceStatus> EvidenceStatusAsync(LearningDraftRow draft,
+        LearningEvaluationRow? evaluation, CancellationToken ct)
+    {
+        if (evaluation is null) return LearningEvidenceStatus.None;
+        var checkpoint = await db.Checkpoints.AsNoTracking().SingleOrDefaultAsync(
+            x => x.Fingerprint == evaluation.RunKey, ct);
+        return LearningEvidenceProvenance.Check(draft, evaluation, checkpoint, db.Now());
+    }
 
     internal async Task<bool> RecordAsync(Guid id, string fingerprint, int version, Guid? evaluationId,
         string actor, LearningReviewAction action, LearningReviewReason reason, CancellationToken ct)

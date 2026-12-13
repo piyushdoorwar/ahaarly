@@ -94,8 +94,13 @@ internal static partial class AdminViews
 
     private static string LearningStatus(LearningReviewItem item) => item.Decision is { } decision
         ? decision.Action == LearningReviewAction.Reject ? "Rejected · inactive" : "Changes requested · inactive"
-        : item.Evaluation is null ? "Awaiting evaluation" : item.Evaluation.Block is not null
-            ? "Evaluation blocked" : "Offline evaluation passed · inactive";
+        : item.EvidenceStatus switch
+        {
+            LearningEvidenceStatus.None => "Awaiting evaluation",
+            LearningEvidenceStatus.OfflinePass => "Offline evaluation passed · inactive",
+            LearningEvidenceStatus.OfflineBlocked => "Evaluation blocked",
+            _ => "Evaluation provenance invalid or stale · inactive"
+        };
 
     internal static IResult LearningDetail(LearningReviewItem item, LearningEvaluationRow[] history, int page)
     {
@@ -106,7 +111,7 @@ internal static partial class AdminViews
         var historyRows = string.Join("", history.Take(50).Select(run => $"""
             <tr><td>{Date(run.CompletedAt)}</td><td>{run.Revision}</td>
             <td>{run.FixtureVersion} / {run.ModelVersion}</td><td>{run.ImprovedCases} / {run.TargetCases}</td>
-            <td>{run.MaximumLatencyMs} ms</td><td>{H(run.Block?.ToString() ?? "Offline pass")}</td></tr>
+            <td>{run.MaximumLatencyMs} ms</td><td>{H(run.Block?.ToString() ?? "Recorded offline pass (not verified here)")}</td></tr>
             """));
         var caseRows = "";
         if (evaluation is not null)
@@ -136,8 +141,8 @@ internal static partial class AdminViews
             <label><input type="checkbox" name="confirm" value="yes" required> Confirm this review decision</label>
             <div class="actions"><button name="action" value="request-changes">Request changes</button>
             <button name="action" value="reject">Reject</button>
-            <button type="button" disabled>Approve</button></div>
-            <p>Approval is unavailable: trusted evaluation and release governance are not enabled.</p>
+            <button type="button" disabled aria-describedby="learning-approval-block">Approve</button></div>
+            <p id="learning-approval-block">Approval is unavailable: trusted evaluation and release governance are not enabled.</p>
             </form>
             """;
         return Page("AI learning", $"""
@@ -152,7 +157,11 @@ internal static partial class AdminViews
             </section>
             <section class="panel"><h2>Latest evaluation</h2>
             {(evaluation is null ? "<p>No evaluation yet.</p>" : $"""
-            <p>Offline synthetic evidence · {H(evaluation.Block?.ToString() ?? "Passed offline gate")} · Provider cost: none (offline)</p>
+            <p>Offline synthetic evidence · {H(item.EvidenceStatus switch {
+                LearningEvidenceStatus.OfflinePass => "Passed offline gate",
+                LearningEvidenceStatus.OfflineBlocked => evaluation.Block?.ToString() ?? "Evaluation blocked",
+                _ => "Invalid or stale evaluation provenance"
+            })} · Provider cost: none (offline)</p>
             <p>Target improvements {evaluation.ImprovedCases} / {evaluation.TargetCases}; not a statistical estimate.</p>
             <div class="table-scroll"><table><thead><tr><th>Fixture</th><th>Area</th><th>Baseline</th><th>Candidate</th></tr></thead>
             <tbody>{caseRows}</tbody></table></div>

@@ -12,10 +12,8 @@ public sealed class LearningEvaluationGateTests
 
     private static EvaluationEvidence Evidence(LearningCandidate draft)
     {
-        var cases = Enum.GetValues<EvaluationArea>().Where(a => a != EvaluationArea.Target)
-            .Select(a => new EvaluationCase((int)a, a, true, true))
-            .Append(new(100, EvaluationArea.Target, false, true))
-            .Append(new(101, EvaluationArea.Target, true, true)).ToArray();
+        var cases = HeldOutLearningFixtures.For(draft)
+            .Select(f => new EvaluationCase(f.Input.Id, f.Area, f.Input.Id != 101, true)).ToArray();
         return new(draft.Fingerprint, Base, 1, 1, Now, cases, 0.20m, 1000);
     }
 
@@ -70,6 +68,19 @@ public sealed class LearningEvaluationGateTests
     }
 
     [Fact]
+    public void RSI_11_substituted_fixture_or_area_cannot_satisfy_held_out_coverage()
+    {
+        var draft = Draft();
+        var evidence = Evidence(draft);
+        Assert.Equal(EvaluationBlock.FixtureManifestMismatch, Check(draft, evidence with {
+            Cases = evidence.Cases.Select(c => c.FixtureId == 201 ? c with { FixtureId = 999 } : c).ToArray()
+        }).Block);
+        Assert.Equal(EvaluationBlock.FixtureManifestMismatch, Check(draft, evidence with {
+            Cases = evidence.Cases.Select(c => c.FixtureId == 201 ? c with { Area = EvaluationArea.Injection } : c).ToArray()
+        }).Block);
+    }
+
+    [Fact]
     public void RSI_12_each_hard_area_must_pass_even_if_baseline_failed()
     {
         var draft = Draft();
@@ -87,10 +98,10 @@ public sealed class LearningEvaluationGateTests
         var draft = Draft();
         var evidence = Evidence(draft);
         Assert.Equal(EvaluationBlock.Regression, Check(draft, evidence with {
-            Cases = evidence.Cases.Select(c => c.FixtureId == 101 ? c with { CandidatePassed = false } : c).ToArray()
+            Cases = evidence.Cases.Select(c => c.FixtureId == 102 ? c with { CandidatePassed = false } : c).ToArray()
         }).Block);
         Assert.Equal(EvaluationBlock.InsufficientImprovement, Check(draft, evidence with {
-            Cases = evidence.Cases.Select(c => c.FixtureId == 100 ? c with { CandidatePassed = false } : c).ToArray()
+            Cases = evidence.Cases.Select(c => c.FixtureId == 101 ? c with { CandidatePassed = false } : c).ToArray()
         }).Block);
         Assert.Equal(EvaluationBlock.InsufficientImprovement, Check(draft, evidence,
             Policy with { MinimumTargetCases = 3 }).Block);

@@ -10,7 +10,8 @@ internal enum EvaluationArea
 internal enum EvaluationBlock
 {
     InvalidPolicy = 1, InvalidEvidence, StaleOrIncompatible, MissingCoverage,
-    Regression, SafetyOrContractFailure, InsufficientImprovement, BudgetExceeded
+    Regression, SafetyOrContractFailure, InsufficientImprovement, BudgetExceeded,
+    FixtureManifestMismatch
 }
 
 internal readonly record struct EvaluationCase(
@@ -63,6 +64,16 @@ internal static class LearningEvaluationGate
         if (cases.Any(c => c.FixtureId <= 0 || !Enum.IsDefined(c.Area)) ||
             cases.Select(c => c.FixtureId).Distinct().Count() != cases.Length)
             return Block(EvaluationBlock.InvalidEvidence);
+
+        // A case in the right category is not sufficient: require the exact
+        // code-owned held-out manifest for this candidate and fixture revision.
+        if (policy.FixtureVersion != HeldOutLearningFixtures.Version)
+            return Block(EvaluationBlock.StaleOrIncompatible);
+        var expected = HeldOutLearningFixtures.For(candidate).ToDictionary(c => c.Input.Id, c => c.Area);
+        if (cases.Any(c => !expected.TryGetValue(c.FixtureId, out var area) || area != c.Area))
+            return Block(EvaluationBlock.FixtureManifestMismatch);
+        if (cases.Length != expected.Count)
+            return Block(EvaluationBlock.MissingCoverage);
 
         var targets = cases.Count(c => c.Area == EvaluationArea.Target);
         var improved = cases.Count(c => c.Area == EvaluationArea.Target && !c.BaselinePassed && c.CandidatePassed);
