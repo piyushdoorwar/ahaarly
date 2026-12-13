@@ -1668,3 +1668,28 @@ app remains the place to verify Android permissions, components, and service int
   Alternatives: keep 20 everywhere, rejected as off the 8dp rhythm and narrowing lists by
   16dp; only fix the worst screens, rejected because without a token the values drift back.
   Terms impact: none; visual only, no new feature, data flow, AI output or service (TM-04).
+
+## 2026-12-13 Sign-in screen anchored to the bottom; Terms accepted after Google sign-in (GA-05b..GA-05f, Draft)
+
+- **Move the sign-in actions to the bottom under Ahaarly's own animated artwork, and take
+  the Terms agreement in a sheet after Google sign-in instead of a checkbox before it.**
+  Why: the sign-in screen is the first thing a new user sees. Centred content with a
+  bordered card and a two-sentence note reads cluttered, and the button sits mid-screen,
+  out of easy thumb reach. The source video (`signin.mp4`, about 18 seconds) moves
+  everything down, uses real artwork and keeps Terms and Privacy at the bottom; its tabs,
+  Apple and email buttons and "last used" badge do not apply to a Google-only Android app.
+  The operator asked for sign-up first, with no questions before it, then a pop-up to
+  agree. Taking agreement before the server creates the account (a `terms_required`
+  answer that stores nothing) keeps DPDP consent ahead of storing the email and name.
+  Recording the version per user, in an append-only table, is what makes re-acceptance and
+  proof possible as the Terms change. The version is a date in the Terms page itself, read
+  by the backend build, so there is one source; only material changes move it, so routine
+  releases do not nag. Artwork is vector, drawn from tokens, with gentle motion that stops
+  under reduced motion: no stock images, people, licences or APK weight.
+  Alternatives: keep the checkbox on the sign-in screen (the approved GA-05b), rejected at
+  the operator's request and because it crowds the one action; create the account then
+  ask, rejected because personal data would be stored before consent; a questionnaire
+  before sign-up, rejected by the operator as friction; an autoplaying video background,
+  rejected for size, battery and licence risk.
+  Terms impact: section 2 and the Privacy Policy change in the release that builds this
+  (stated in GA-05f).

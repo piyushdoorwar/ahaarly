@@ -19,6 +19,7 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | DS-Q2 | Should photos wait for Wi-Fi while rows go up on any network? | No; one photo is a few hundred KB and is sent once. Revisit if users ask. | 32 DS-07, DS-09 |
 | DS-Q3 | Phase 2: with two Android phones, should both write web or other-device entries to their own Health Connect? | Yes; each phone's Health Connect is separate and client record ids prevent duplicates within it | 32 DS-33 |
 | DS-Q4 | Phase 2: should chatting on the website send each turn to Drive right away so the phone sees it within seconds, or on the same 30-second debounce? | Same debounce as the app (DS-07) | 32 DS-07, DS-32 |
+| GA-Q3 | When an account is deleted (GA-L3), should its Terms acceptance rows (GA-05d) go with it, or be kept as evidence for a dispute? | Keep only version and acceptance time, linked to the deletion tombstone (GA-L7), for three years (the Limitation Act period for contract claims), then delete; say so in the Privacy Policy | 19 GA-05d, GA-L7 |
 
 ## Pending: token cost per chat message (raised 2026-12-09)
 

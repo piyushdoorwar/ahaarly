@@ -1,6 +1,6 @@
 # 19 Google sign-in and user accounts
 
-Status: Approved (GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link implemented; GA-05b clickwrap acceptance approved, not built; CI/device acceptance and publication pending, PL-28)
+Status: Approved (GA-L2a submission and GA-L6 recovery/waitlist feedback implemented; CI/device acceptance pending; GA-07 pre-push checklist remains; GA-05's 18-or-older line and Terms of Service link implemented; GA-05b..GA-05f sign-in screen and post-sign-in Terms acceptance revised 2026-12-13, Draft, not built; CI/device acceptance and publication pending, PL-28)
 
 Ahaarly requires a verified Google account before entering the app or calling
 application APIs. PostgreSQL stores basic user account details, onboarding state,
@@ -71,16 +71,108 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   and encrypt the returned session token with Tink AEAD backed by Android Keystore
   (`SessionStore`). Never include the session token or ID token in logs, URLs, or
   backups (`BK-03`). *(test)*
-- GA-05b **Explicit acceptance (clickwrap), not built yet.** Replaces GA-05's "By
-  continuing" line. The sign-in screen shows an unticked checkbox: "I am 18 or older and I
-  have read and agree to the Terms of Service and Privacy Policy", with both links.
-  **Continue with Google** stays disabled until it is ticked (with a visible reason,
-  LK-27). The accepted Terms version and the acceptance time are stored on the account
-  on the server (additive field, RL-24) and locally. When the Terms change materially
-  (TM-04), a signed-in user sees the change summary and must accept again before using
-  the app; declining offers sign-out and account deletion. Terms: this is the acceptance
-  mechanism itself. Why: an explicit tick with a recorded version is the strongest proof
-  of agreement under Indian law; implied acceptance is weaker. *(test)*
+- GA-05b **Explicit acceptance after Google sign-in (clickwrap), revised 2026-12-13, Draft,
+  not built.** Replaces GA-05's "By continuing" line and the earlier plan of a checkbox on
+  the sign-in screen. The user signs in first; nothing is asked before **Continue with
+  Google** (GA-05c). When the server answers that this Google account has not accepted the
+  current Terms (GA-05d), the app shows the acceptance sheet over the sign-in screen,
+  before any other screen, profile question or setup step:
+  - Title "Before you start", then three short plain lines: estimates can be wrong and are
+    not medical advice; AI features use your own Anthropic key and its charges are yours;
+    your food log, chats and photos stay on this phone (and your own Google Drive if you
+    turn on sync).
+  - **Terms of Service** and **Privacy Policy** links that open the full pages, and the
+    sheet stays as it was when the user comes back.
+  - One unticked checkbox: "I am 18 or older and I agree to the Terms of Service and
+    Privacy Policy". **Agree and continue** (primary, 48dp) stays disabled until it is
+    ticked, with a visible reason (LK-27). **Not now** (text button) closes the sheet.
+  - The sheet cannot be dismissed by an outside tap. Back, or **Not now**, returns to the
+    sign-in screen, discards the Google ID token and stores nothing on the phone or the
+    server. Signing in again shows the sheet again.
+  - While the acceptance is being sent, **Agree and continue** shows progress in place and
+    ignores repeat taps (LK-26). A failure keeps the tick and says what to do; an expired
+    ID token re-runs Google sign-in once without asking again.
+  Why after sign-in, not before: the sign-in screen stays one clear action, and the
+  agreement is a single deliberate step instead of a small checkbox beside the button;
+  an explicit tick with a recorded version is still the strongest proof of agreement
+  under Indian law. Why before the account exists: under the DPDP Act the account's
+  personal data (email, name) should not be stored before the user has seen and accepted
+  the Privacy Policy. *(test: a declined sheet stores no account and no local session;
+  Agree stays disabled until the box is ticked)*
+- GA-05c **The sign-in screen is anchored to the bottom, with artwork above, revised
+  2026-12-13, Draft, not built.** Today the mark, heading, a two-sentence note, a bordered
+  card holding the button, and the links all sit centred. Instead:
+  - **Artwork fills the top.** The upper part of the screen, edge to edge under the status
+    bar, is Ahaarly's own artwork: an Indian meal theme (a thali, its bowls, steam) drawn as
+    vector shapes in the `AhaarlyColors` green family, so it works in light and dark with no
+    raw colours. It is decorative: skipped by TalkBack, no text in it. It may move gently
+    (steam rising, bowls drifting a few dp, one loop of 6 to 10 seconds, ease in-out); the
+    motion stops at a still frame when "Remove animations" is on, pauses when the screen is
+    not visible, and never delays input. No video, photo, stock image or person, so it adds
+    little to the APK (under 100 KB) and carries no licence or personal-data risk.
+  - **Everything to act on sits at the bottom**, in the thumb zone, at the page margin
+    (LK-38) and above the navigation bar inset: the app mark and name, one short line
+    ("Log what you eat by chatting"), then **Continue with Google** full width at 48dp,
+    then any error, then **Terms of Service** and **Privacy Policy** as small links on the
+    last line. The bordered card around the button and the two-sentence note are removed;
+    no "Welcome back" or other filler line.
+  - **Fit.** On a 360 by 640dp screen at default font size the bottom block and the
+    artwork both show without scrolling. With large text or a short screen the artwork
+    shrinks first, down to nothing; the bottom block never scrolls off. At 600dp and wider
+    the block keeps a 420dp maximum width, centred under the artwork.
+  - **Other states use the same frame.** Update required, waitlist (GA-10), pending
+    deletion, deleted account and rebind (GA-L6..GA-L8) keep their content and actions but
+    show them in the bottom block, over a still, shorter artwork.
+  - **Not taken from the source video**: sign in and sign up tabs (there is one way in),
+    Apple and email buttons (Android, Google only, GA-05), and a "last used" badge (one
+    method; Credential Manager already offers the last account).
+  Preview first (LK-25) in light and dark, 360dp and 600dp widths, large text and reduced
+  motion. *(test: the artwork has no content description and its animation is off when
+  animations are disabled)*
+- GA-05d **The accepted Terms version is recorded per user, revised 2026-12-13, Draft, not
+  built.** The current Terms version is the date in the Terms page's
+  `<meta name="ahaarly-terms-version" content="YYYY-MM-DD">`, beside a short "What changed"
+  summary on the page (at most three lines). The backend build reads both from
+  `site/terms/index.html`, so the page and the server cannot disagree. Only a material
+  change (TM-04) moves the version; the per-release review date (TM-05) does not, so a
+  routine release never shows the sheet again.
+  - `POST /api/v1/auth/google` for a Google account with no `users` row and no
+    `acceptedTermsVersion` in the request verifies the token, stores nothing, and returns
+    `409` with reason `terms_required`, the current version and summary. The app then
+    shows GA-05b. Agreeing re-sends the token with `acceptedTermsVersion`; the server
+    rejects a version that is not the current one, otherwise creates the `users` row and
+    the acceptance in one transaction, and only then applies the cap and waitlist (GA-09,
+    GA-10).
+  - A new append-only table `identity.terms_acceptances` keeps the proof: `Id`, `UserId`,
+    `TermsVersion`, `AcceptedAt` (server time), `AppVersion`, `Platform` (`android` or
+    `web`) and `Kind` (`first` or `updated`). No IP address or device identifier.
+    `users.AcceptedTermsVersion` mirrors the latest row for a fast check. The app keeps the
+    accepted version locally too, so it can show the gate offline.
+  - `/me` and the sign-in response carry `acceptedTermsVersion`, `currentTermsVersion` and
+    the summary. *(test: no `users` row exists after a `terms_required` answer; acceptance
+    rows are never updated or deleted except by account deletion)*
+- GA-05e **Re-acceptance when the Terms change, revised 2026-12-13, Draft, not built.**
+  When a signed-in user's accepted version is older than the current one, the app learns
+  it at the next sign-in, `/me` refresh (GA-06) or app open while online, and shows the
+  sheet before the next screen: title "We have updated our Terms", the new version date,
+  the "What changed" lines, the links, the same tick and **Agree and continue**. **Not
+  now** offers **Sign out** or **Request account deletion** (GA-L1). Until the user agrees,
+  server endpoints other than `/me`, `POST /api/v1/me/terms` (the acceptance itself),
+  logout and account deletion return `403` with reason `terms_required`, and the app keeps
+  everything else closed. Local data is never deleted by declining. While offline the app
+  keeps working on the version it last knew; it never blocks on a version it has not seen.
+  Agreeing appends a `Kind = updated` row. *(test)*
+- GA-05f **No questions before sign-in.** Install, then the sign-in screen, then the
+  acceptance sheet, then the app. There is no intro carousel, survey or profile question
+  before the account exists; profile, targets and AI setup stay optional and come later,
+  where they are used (ST-16..ST-20, the existing nutrition prompt).
+  Terms impact (GA-05b..GA-05f): Terms section 2 ("Accepting these terms") says acceptance
+  happens in the app after Google sign-in, that the accepted version and time are recorded,
+  and that a material update is shown in the app and must be accepted to keep using the
+  service; the Privacy Policy lists the acceptance record (version, time, app version,
+  platform) and why it is kept. Both ship in the release that builds this. ARCH-01: the new
+  table and the `terms_required` flow update the backend data and auth diagrams with the
+  code.
 - GA-06 Keep the user signed in across app restarts and temporary offline periods
   so local chat, food/drink logging, and Health Connect sync continue offline once
   authenticated. Hydrate blank local `profileName`, `AboutMe` / daily targets, and

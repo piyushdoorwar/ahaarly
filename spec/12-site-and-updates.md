@@ -250,13 +250,16 @@ document. A lawyer still reviews them before the Play production release (M11, S
   content handling, a paid feature or an account rule states its Terms impact in the
   same spec change ("Terms: no change" or what changes). Code that ships such a change
   ships with the Terms update in the same release. The Terms page shows a version date;
-  a material change is announced in the app and needs re-acceptance (GA-05b).
+  a material change moves `ahaarly-terms-version` and its "What changed" summary, is
+  announced in the app and needs re-acceptance (GA-05d, GA-05e). Editorial fixes and the
+  per-release review (TM-05) do not move the version.
 - TM-05 **Release gate.** Before every tag the operator (or the session preparing the
   release, with the operator's approval) reads the Terms against every change since the
   last tag and records the review in the Terms page:
   `<meta name="ahaarly-terms-reviewed" content="YYYY-MM-DD">`.
   `scripts/check_terms_review.py` fails unless that date is no earlier than the UTC date
   of the commit being tagged and no later than today, and the visible version date is
-  present. It runs in `scripts/release_preflight.sh` (RL-21) and in the tagged release's
+  present. Once GA-05d is built it also fails unless `ahaarly-terms-version` and the
+  "What changed" summary are present and the version is no later than the review date. It runs in `scripts/release_preflight.sh` (RL-21) and in the tagged release's
   prepare job, like the pricing guard (UL-06). *(test: the guard rejects a stale or
   missing review date)*
