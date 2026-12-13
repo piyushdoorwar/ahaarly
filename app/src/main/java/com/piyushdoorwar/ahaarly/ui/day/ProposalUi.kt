@@ -276,11 +276,20 @@ fun ReviewSheet(
     readWithoutAi: Boolean = false,
     saving: Boolean = false,
     saveError: String? = null,
+    blockedReason: String? = null,
 ) {
     var attemptedSave by remember { mutableStateOf(false) }
     val colors = LocalAhaarlyColors.current
     val records = remember(rows) { rows.map { NutritionRecordMapper.review(it.foodItem()) } }
     val issues = remember(rows) { rows.map { NutritionRules.violations(it.foodItem()) } }
+    val reason = reviewSaveBlockReason(saving, enabled, targetChanged, blockedReason,
+        rows.size + drinks.size + revisedDrinks.size,
+        rows.zip(issues).firstOrNull { it.second.isNotEmpty() }?.let { (row, invalid) ->
+            "Edit ${row.name}: check ${invalid.joinToString { it.nutrient.label }}."
+        },
+        (drinks + revisedDrinks).firstOrNull { !validDrinkMl(it.volumeMl) }?.let {
+            "Check the drink volume for ${it.label}."
+        })
     val totals = remember(records) {
         NutrientCatalog.all.associateWith { nutrient -> records.mapNotNull { it.nutrients[nutrient.key] }.takeIf { it.isNotEmpty() }?.sum() }
     }
@@ -383,13 +392,28 @@ fun ReviewSheet(
             }
             if (attemptedSave && !saving && saveError != null)
                 Text(saveError, color = colors.danger, style = MaterialTheme.typography.bodySmall)
+            if (reason != null && reason != saveError)
+                Text(reason, color = if (saving) colors.muted else colors.warning, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(onClick = { attemptedSave = true; onApprove() }, enabled = !saving && enabled && issues.all { it.isEmpty() } &&
-                    (drinks + revisedDrinks).all { validDrinkMl(it.volumeMl) }) { Text(if (saving) "Saving…" else "Save") }
+                PrimaryButton(onClick = { attemptedSave = true; onApprove() }, enabled = reason == null,
+                    modifier = Modifier.semantics { reason?.let { stateDescription = it } }) { Text(if (saving) "Saving…" else "Save") }
                 TextButton(onClick = onDismiss, enabled = !saving) { Text("Back") }
             }
         }
     }
+}
+
+/** CF-11 / LK-27: one reason drives the Save gate and its accessible explanation. */
+internal fun reviewSaveBlockReason(
+    saving: Boolean, enabled: Boolean, targetChanged: Boolean, blockedReason: String?,
+    count: Int, nutrientIssue: String?, drinkIssue: String?,
+): String? = when {
+    saving -> "Saving to Ahaarly. Health Connect sync follows if enabled."
+    targetChanged -> "This entry changed. Close and reopen the review."
+    !enabled -> blockedReason ?: "Another action is in progress. Try again when it finishes."
+    count == 0 -> "Add an item before saving."
+    nutrientIssue != null -> nutrientIssue
+    else -> drinkIssue
 }
 
 private fun foodEditChanges(before: FoodEntry, after: FoodEntry): List<Pair<String, String>> = buildList {

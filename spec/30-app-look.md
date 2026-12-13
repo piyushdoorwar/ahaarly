@@ -323,3 +323,7 @@ CF-04a drink proposal validation exposes the first actionable blocker, highlight
 ### LK-27 food entry editor validation
 
 CF-02/10 / LK-27 food entry editor slice: Apply and Review and save now expose the first actionable input blocker and accessible disabled-state explanation using the existing Android validation gate. The preview exposes and checks the same input categories before dispatch, and regression tests cover invalid values and valid zero. CI and device/browser acceptance pending; proposal persistence and final review behavior are unchanged.
+
+### CF-11 final confirmation feedback
+
+CF-11 / LK-24/26/27 final review slice: Android exposes a shared Save blocker with accessible disabled-state text for pending, stale, invalid and empty review states. Preview uses the same gate at rendering and dispatch, highlights invalid nutrient cells, locks repeated actions during local persistence, preserves the review on browser storage failure and reports local save separately from simulated sync. Regression tests added; CI and actual device/browser acceptance pending. Existing Health Connect and local transaction contracts remain unchanged.

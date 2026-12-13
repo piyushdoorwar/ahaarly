@@ -928,16 +928,18 @@ const Ahaarly = (() => {
         const foods = review?.foods || [];
         const drinks = review?.drinks || [];
         const editing = foods.some(f => f.before);
+        const pending = Boolean(selectedModal.pending);
+        const reason = pending ? "Saving to Ahaarly. Health Connect sync follows if enabled." : D.reviewSaveReason(review, s.foodLog, Boolean(ui.busy));
         return modal(editing ? "Review changes" : foods.length ? (drinks.length ? "Review and save" : "Save to Health Connect") : "Review drinks", [
           editing && foods.map(f => f.before ? t(f.name + " · Was: " + previousDetails(f) + " → " + portion(f) + " · " + number(f.kcal) + " kcal", "label") : t("Add " + f.name, "label")),
           foods.length > 0 && t("Tap an item to edit it. Scroll across to see all nutrients.", "bodyMedium", "muted"),
-          foods.length > 0 && node("review", { foods, source: data.source, message: data.message }),
+          foods.length > 0 && node("review", { foods, source: data.source, message: data.message, pending }),
           drinks.length > 0 && section(s.settings.syncDrinks ? "Drinks · Sync to Health Connect" : "Drinks · Save to Ahaarly",
-            drinks.map((d, index) => link(d.name, number(d.amount) + " mL · " + d.time, open("editDrink", { proposal: true, index, message: data.message }), "", "drink"))),
+            drinks.map((d, index) => link(d.name, number(d.amount) + " mL · " + d.time, pending ? null : open("editDrink", { proposal: true, index, message: data.message }), "", "drink"))),
           review?.saveFood && foodChanges(s.foods, review.saveFood),
-          data.source === "chat" && equivalentButtons(s, chat.messages[data.message]?.equivalentOffers, false),
-          button("Save", (foods.length || drinks.length) && !foods.some(f => D.changedLogTarget(f, s.foodLog))
-            ? ["saveReview", data.source, data.message] : null, "primary", true), button("Back", ["close"], "text")], "sheet");
+          data.source === "chat" && !pending && equivalentButtons(s, chat.messages[data.message]?.equivalentOffers, false),
+          selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
+          node("reviewSaveFooter", {reason, pending, source: data.source, message: data.message})], "sheet");
       }
       case "editItem": {
         const source = data.manual || (data.proposal ? proposal?.foods[data.index] : data.review ? ui.review?.foods[data.index] : s.foodLog.find(f => f.id === data.id));

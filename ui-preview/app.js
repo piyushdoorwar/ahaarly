@@ -339,6 +339,15 @@ function block(d) {
       }
       return node;
     }
+    case "reviewSaveFooter": {
+      const reason = el("p", "t bodyMedium muted", d.reason);
+      reason.id = "review-save-reason";
+      reason.hidden = !d.reason;
+      reason.setAttribute("role", "status");
+      const save = act("button primary block", d.pending ? "Saving…" : "Save", d.reason ? null : ["saveReview", d.source, d.message]);
+      if (d.reason) save.setAttribute("aria-describedby", reason.id);
+      return add(el("div", "col"), [reason, save, act("button text", "Back", d.pending ? null : ["close"])]);
+    }
     case "entryEditFooter": {
       const reason = el("p", "t bodyMedium muted", d.reason);
       reason.id = "entry-edit-reason";
@@ -637,13 +646,16 @@ function reviewTable(d) {
   const columns = V.nutrients.filter(([key]) => d.foods.some(food => food[key] != null));
   const header = add(el("tr"), ["Item / time / meal", ...columns.map(([, name, unit]) => name + " (" + unit + ")")].map(label => el("th", "", label)));
   const rows = d.foods.map((f, index) => add(el("tr"), [
-    add(el("td"), [act("row nowrap", "Edit " + f.name, ["open", "editItem", { index, proposal: d.source === "chat", review: d.source !== "chat", message: d.message }],
+    add(el("td"), [act("row nowrap", "Edit " + f.name, d.pending ? null : ["open", "editItem", { index, proposal: d.source === "chat", review: d.source !== "chat", message: d.message }],
       [V.foodSourceIcon(f) && labelIcon(V.foodSourceIcon(f)), f.name]),
       el("div", "muted", f.date + " · " + f.time),
       add(el("div", "muted row nowrap"), [labelIcon(V.mealIcon(f.meal)), el("span", "", f.meal)])]),
-    columns.map(([key]) => {
+    columns.map(([key, label, , max]) => {
       const after = f[key] == null ? "—" : V.number(f[key]);
-      return el("td", "", f.before && f.before[key] !== f[key] ? (f.before[key] == null ? "—" : V.number(f.before[key])) + " → " + after : after);
+      const invalid = V.reviewNutrientInvalid(f,key,max);
+      const cell = el("td", invalid ? "warning" : "", f.before && f.before[key] !== f[key] ? (f.before[key] == null ? "—" : V.number(f.before[key])) + " → " + after : after);
+      if (invalid) cell.setAttribute("aria-label", label + ": " + after + ", outside supported range");
+      return cell;
     })
   ]));
   const total = add(el("tr"), [el("th", "", "Total"), columns.map(([key]) => el("td", "", V.number(V.sum(d.foods, key))))]);
@@ -687,7 +699,7 @@ function overlayLayer(overlay, id) {
   } else if (overlay.kind !== "drawer") {
     add(dialog, [add(el("header", "dialog-header"), [
       overlay.title && el("h2", "", overlay.title),
-      overlay.kind !== "alert" && act("icon-button", "Close", ["close"], [labelIcon("close")])
+      overlay.kind !== "alert" && act("icon-button", "Close", id === "review" && ui.modal?.pending ? null : ["close"], [labelIcon("close")])
     ])]);
   }
   const body = add(el("div", "dialog-body"), overlay.children.map(block));
@@ -1163,13 +1175,10 @@ function saveReview(source, index) {
   const chat = day();
   const message = index == null ? chat : chat.messages[index];
   const pending = source === "chat" ? proposalAt(chat, index) : ui.review;
-  if (!pending || (!pending.foods.length && !pending.drinks.length)) return;
-  if (pending.foods.some(food => V.nutrients.some(([key, , , max]) => food[key] != null && (food[key] < 0 || food[key] > max)))) {
-    notify("Review the highlighted nutrient amounts."); return;
-  }
-  const online = ui.mode !== "offline";
+  const blocked = V.reviewSaveReason(pending, state.foodLog, Boolean(ui.busy));
+  if (blocked) { ui.modal.error = blocked; return; }
+  const previous = structuredClone(state);
   const writesNutrition = state.settings.nutrition && !ui.busy;
-  if (pending.resolution || pending.foods.some(food => V.changedLogTarget(food, state.foodLog))) { close(true); return; }
   const saved = { foods: [], drinks: [], edits: [] };
   for (const food of pending.foods) {
     const { before, ...values } = food;
@@ -1183,8 +1192,8 @@ function saveReview(source, index) {
     } else saved.foods.push(item.id);
   }
   for (const drink of pending.drinks) {
-    const item = { ...drink, synced: state.settings.syncDrinks && online };
-    if (state.settings.syncDrinks && !online) item.syncError = "Couldn't sync to Health Connect";
+    const item = { ...drink, synced: false };
+    if (state.settings.syncDrinks) item.syncError = "Health Connect sync pending";
     else delete item.syncError;
     upsert(state.drinks, item);
     saved.drinks.push(item.id);
@@ -1209,10 +1218,19 @@ function saveReview(source, index) {
       return [{ id, key }];
     });
   }
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+    ui.storageWarning = false;
+  } catch {
+    state = previous;
+    ui.modal.error = "Couldn’t save to Ahaarly. Your review is still open. Try again.";
+    return;
+  }
   ui.review = null;
   close(true);
-  if (writesNutrition && written.length) syncLog(written);
-  notify(count === 1 ? "Entry saved" : count + " entries saved");
+  const drinkWrites = state.settings.syncDrinks ? saved.drinks : [];
+  if ((writesNutrition && written.length) || drinkWrites.length) syncLog(writesNutrition ? written : [], drinkWrites);
+  notify(count === 1 ? "Entry saved locally" : count + " entries saved locally");
 }
 function syncLog(ids, drinkIds = []) {
   if (ui.busy) return;
@@ -1223,7 +1241,8 @@ function syncLog(ids, drinkIds = []) {
   if (logDate) ui.foodLogRetry = { date: logDate, pending: true };
   ui.foodWrites = foods.map(food => food.id);
   ui.foodRemovals = removals.map(food => food.id);
-  simulate("foodSync", online => {
+  simulate("foodSync", (online, mode) => {
+    online = online && mode !== "health-unavailable";
     const canWrite = online && state.settings.nutrition;
     const reason = !state.settings.nutrition ? "Health Connect permission not granted" : "Couldn't sync to Health Connect";
     for (const food of foods) {
@@ -1241,7 +1260,10 @@ function syncLog(ids, drinkIds = []) {
     delete ui.foodRemovals;
     const result = V.foodLogRetryResult(targets, state.foodLog, state.pendingRemovals || []);
     if (logDate) ui.foodLogRetry = { date: logDate, ...result, pending: false };
-    else notify(targets.length ? result.message : online ? "Updated Health Connect" : "Couldn't update Health Connect");
+    else {
+      const drinkFailures = drinkIds.filter(id => !state.drinks.some(drink => drink.id === id && drink.synced)).length;
+      notify(drinkFailures ? "Some drinks still need Health Connect sync." : targets.length ? result.message : online ? "Updated Health Connect" : "Couldn't update Health Connect");
+    }
   });
 }
 function saveProduct(food) {
@@ -1422,7 +1444,7 @@ function dispatch(action) {
   const data = m.data;
   const draft = m.draft;
   const previousModal = ui.modal?.id;
-  if (m.id === "editDrink" && m.data.proposal && m.pending) return;
+  if ((m.id === "review" || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
     case "go": go(a, b); break;
     case "back": back(); break;
@@ -1634,7 +1656,25 @@ function dispatch(action) {
       }
       close(); break;
     }
-    case "saveReview": saveReview(a, b); break;
+    case "saveReview": {
+      if (m.id !== "review" || a !== data.source || b !== data.message) return;
+      const pending = a === "chat" ? proposalAt(day(), b) : ui.review;
+      const blocked = V.reviewSaveReason(pending, state.foodLog, Boolean(ui.busy));
+      if (blocked) { m.error = blocked; draw(); return; }
+      m.pending = true;
+      m.error = "";
+      draw();
+      setTimeout(() => {
+        if (ui.modal !== m) return;
+        delete m.pending;
+        saveReview(a, b);
+        draw();
+        if (ui.modal) focusOverlay();
+        else if (lastFocus) Array.from(document.querySelectorAll("button")).find(button =>
+          (button.getAttribute("aria-label") || button.textContent) === lastFocus)?.focus();
+      }, 350);
+      return;
+    }
     case "healthUnavailable": notify("Health Connect is unavailable on this device."); break;
     case "refreshSteps": {
       if (ui.stepsRefreshing || ui.healthChecking || !state.settings.steps || ui.mode === "health-unavailable") break;

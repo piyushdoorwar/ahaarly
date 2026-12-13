@@ -264,6 +264,24 @@ const PreviewDemo = (() => {
     }
     return "";
   }
+  // CF-11 / LK-27: review and dispatch share the same blockers.
+  function reviewNutrientInvalid(food, key, max) {
+    const n = food[key];
+    return n != null && (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > max);
+  }
+  function reviewSaveReason(review, log = [], busy = false) {
+    if (review?.resolution || review?.foods?.some(f => changedLogTarget(f, log)))
+      return "This entry changed. Close and reopen the review.";
+    if (busy) return "Another action is in progress. Try again when it finishes.";
+    if (!review || (!review.foods.length && !review.drinks.length)) return "Add an item before saving.";
+    for (const food of review.foods) {
+      const invalid = nutrients.filter(([key,,,max]) => reviewNutrientInvalid(food,key,max));
+      if (invalid.length) return "Edit " + food.name + ": check " + invalid.map(([,label]) => label).join(", ") + ".";
+    }
+    for (const drink of review.drinks) if (!validDrink(drink.amount))
+      return "Edit " + drink.name + ": enter a supported drink volume.";
+    return "";
+  }
   // LK-26: clipboard completion is local and is never inferred from starting a write.
   async function clipboardWriteOutcome(text, write) {
     if (!text || typeof write !== "function") return false;
@@ -415,7 +433,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { value, amount, isPositive, foodEditorBlockReason, entryEditReason, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

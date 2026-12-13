@@ -870,6 +870,12 @@ fun DayScreen(
         drinks = reviewDrinks, hydrationSync = hydrationSync, onEditDrink = { openDrinkEditor(it) },
         editOriginals = reviewOriginals, revisedDrinks = changedDrinks, targetChanged = reviewResolved,
         saving = action.savingLocally, saveError = action.error,
+        blockedReason = when {
+            action.busy -> "Another action is in progress. Try again when it finishes."
+            editing != null || editingDrink != null || selectedEquivalent != null -> "Finish or close the item editor before saving."
+            reviewOriginals.isNotEmpty() && (targets == null || linked == null) -> "Checking the original entries. Try again when the check finishes."
+            else -> null
+        },
         readWithoutAi = thread.firstOrNull { it.id == reviewing }?.isQuickReply() == true,
         equivalentActions = if (equivalentOffers.any { it.first.message_id == reviewing }) ({ equivalentButtons(reviewing) }) else null,
     )
