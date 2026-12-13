@@ -627,3 +627,7 @@
 .composer .send { width: 48px; height: 48px; margin: 0; }
 button.proposal-edit { min-height: 48px; }
 .date-label .button { min-height: 48px; }
+
+/* LK-26: reserve the meal action slot during a pending review. */
+.meal-plan-action-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(124px,42%); align-items:center; gap:8px; }
+.meal-plan-action-row > .button { width:100%; overflow-wrap:anywhere; }

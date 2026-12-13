@@ -1419,6 +1419,23 @@ function dispatch(action) {
         : go(opened.page, opened.page === "foodLog" ? { date: day().date || V.today } : {});
       break;
     }
+    case "fixturePlanAction": {
+      const chat = day();
+      const plan = chat.messages[a]?.mealPlanFixture;
+      const meal = b == null ? null : plan?.meals[b];
+      if (ui.busy || !plan || plan.discarded || (b != null &&
+          (!meal || meal.state !== "available" || plan.date !== V.today))) break;
+      delete plan.error;
+      ui.planAction = { index: a, meal: b };
+      simulate("planAction", (online, mode) => {
+        delete ui.planAction;
+        if (b == null) plan.discarded = true; // fixture local commit, works offline
+        else if (!online || mode === "key-rejected" || !state.settings.key)
+          plan.error = "Couldn't prepare the review. Check AI setup or connection and try again.";
+        else meal.state = "pending"; // no fixture log or Health Connect write
+      }, chat);
+      break;
+    }
     case "discardProposal":
       if (a == null) delete day().proposal; else delete day().messages[a]?.proposal;
       notify("Estimate discarded");

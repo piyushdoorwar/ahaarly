@@ -67,13 +67,20 @@ const PreviewDemo = (() => {
   const sum = (rows, key) => rows.reduce((total, row) => total + Number(row[key] || 0), 0);
   const entry = (id, food) => ({ ...food, id, synced: true });
   const seed = () => ({
-    signed: false, date: today, dayChat: 1, nextId: 41, chats: [
+    signed: false, date: today, dayChat: 1, nextId: 42, chats: [
       { id: 1, title: "Today's chat", date: today, messages: [] },
       { id: 2, title: "Lunch and water", date: addDate(today, -1), messages: [{ role: "user", text: "Dal tadka and two rotis for lunch." }, { role: "assistant", saved: { foods: [12, 15], drinks: [] } }] },
       { id: 3, title: "Breakfast ideas", date: addDate(today, -2), messages: [{ role: "user", text: "Suggest a quick breakfast." }, { role: "assistant", text: "Try oats with curd and sliced banana." }] },
       { id: 34, title: "Lunch portions and protein", created: addDate(today, -2), messages: [{ role: "user", text: "How much protein is in a bowl of dal?" }, { role: "assistant", text: "A bowl of the sample dal has 11 g protein." }] },
       { id: 35, title: "Dinner at home", date: addDate(today, -3), messages: [{ role: "user", text: "I had roti and dal tadka for dinner." }] },
       { id: 36, title: "Using saved foods when planning meals for the week", created: addDate(today, -3), messages: [{ role: "user", text: "What could I plan around the foods I’ve saved?" }] },
+      { id: 41, title: "Meal plan feedback fixture", created: today, messages: [
+        { role: "assistant", mealPlanFixture: { date: today, discarded: false, meals: [
+          { title: "Breakfast · oats", description: "1 bowl · 350 kcal", state: "logged" },
+          { title: "Lunch · dal and roti", description: "1 bowl + 2 roti · 460 kcal", state: "available" },
+          { title: "Dinner · paneer", description: "1 portion · 420 kcal", state: "available" }
+        ] } }
+      ] },
       { id: 39, title: "Packaged food receipt", created: today, messages: [
         { role: "user", text: "Log 100 g of these rolled oats." },
         { role: "assistant", text: "Logged the portion.", saved: { foods: [40], drinks: [] },

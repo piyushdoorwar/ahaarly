@@ -330,6 +330,35 @@ const Ahaarly = (() => {
       answered ? (choice.typed && t("Answered in chat", "label", "muted"))
         : col(button("Other", busy ? null : ["focusComposer"], "text"), button("Send", picked.length && !busy ? ["sendChoice", index, editor] : null)));
   }
+  // MP-26 / LK-24/26/27: only durable fixture state may say Logged or Review pending.
+  function mealPlanFeedback(state, active, isToday, busy, targeted) {
+    if (state === "logged") return { label: "Logged", enabled: false };
+    if (targeted && busy) return { label: "Preparing review…", enabled: false };
+    if (state === "pending") return { label: "Review pending", enabled: false };
+    if (!active || !isToday) return { label: "", enabled: false };
+    return { label: "Log this", enabled: !busy };
+  }
+  function mealPlanFixture(plan, index, ui) {
+    const busy = !!ui.busy;
+    const target = ui.busy?.operation === "planAction" && ui.planAction?.index === index;
+    const active = !plan.discarded;
+    return card(t("Meal plan · " + dateLabel(plan.date), "title"),
+      t(plan.discarded ? "Discarded" : "Full day", "label", "muted"),
+      plan.meals.map((meal, i) => {
+        const feedback = mealPlanFeedback(meal.state, active, plan.date === today, busy,
+          target && ui.planAction.meal === i);
+        return col(node("structured", { className: "meal-plan-action-row" }, [
+          col(t(meal.title, "title"), t(meal.description, "bodyMedium", "muted")),
+          feedback.label && button(feedback.label, feedback.enabled ? ["fixturePlanAction", index, i] : null, "text")
+        ]));
+      }),
+      active && t("Nothing is logged until you confirm a meal.", "label", "muted"),
+      active && busy && t(target ? "Wait for this meal-plan action to finish." : "Wait for the current chat action to finish.", "label", "muted"),
+      active && button(target && ui.planAction.meal == null ? "Discarding plan…" : "Discard plan",
+        busy ? null : ["fixturePlanAction", index, null], "text", true),
+      plan.error && !target && statusLine(plan.error, "failed"),
+      plan.discarded && t("Kept in chat for reference. Previously logged meals and separate reviews are unchanged.", "label", "muted"));
+  }
   function chatTurn(m, index, priorDate, s, busy, editor = false, running, ui) {
     const photos = m.photos || (m.photo ? [m.photo] : []);
     return node("chatMessage", { index }, [
@@ -344,6 +373,7 @@ const Ahaarly = (() => {
           ["auth", "missing_key"].includes(m.failure) && button("Open Settings", busy ? null : go("ai"), "text"))),
       m.proposal && estimate(m.proposal, index, busy, s),
       m.choice && choiceCard(m.choice, index, busy, editor),
+      !editor && m.mealPlanFixture && mealPlanFixture(m.mealPlanFixture, index, ui),
       turnOutcomes(m, index, s, ui, busy),
       !m.proposal && equivalentButtons(s, m.equivalentOffers, busy),
       m.time && t(m.time, "label turn-time " + m.role, "muted")
@@ -1099,7 +1129,7 @@ const Ahaarly = (() => {
       : remaining === 0 ? "Health Connect updated."
       : remaining + (remaining === 1 ? " entry still needs attention." : " entries still need attention.") };
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
