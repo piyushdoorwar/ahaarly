@@ -156,16 +156,19 @@ Checked 2026-12-13 against the primary documents:
   calories: My Foods rows, and food log rows whose entry links to an eligible saved food
   (`my_food_id`). Tapping it opens the LI-12 sheet and nothing else. Food log rows show
   the labels of the food, not of the amount eaten.
-- LI-12 **The sheet.** A modal bottom sheet titled with the food name, then for each label:
+- LI-12 **The sheet.** A modal bottom sheet titled with the food name and a neutral
+  **Experimental** badge (LK-11), then for each label:
   the label, the food's value per 100 g or ml (and per serving for the portion rule), the
   limit, the percent of calories (LI-08), and the source in one short line ("UK
   front-of-pack criteria" or "FSSAI claim conditions"). Then any "Not checked" lines.
   It ends with a fixed note:
-  > Worked out by Ahaarly from the label values using published thresholds. This is
-  > general information, not an FSSAI rating or medical advice. Check the pack for the
-  > final word.
+  > Experimental. Worked out by Ahaarly from the label values we hold, using published
+  > thresholds. It is not an FSSAI label or rating, and it can be wrong. If a value is
+  > missing or misread, a label may not show, so no label does not mean low. General
+  > information, not medical advice. Check the pack for the final word.
   It also has a **How these are worked out** link to a short in-app page with the LI-05
-  and LI-07 tables, and the ruleset version in small text.
+  and LI-07 tables, the LI-22 limits in plain words, a link to the Terms (`/terms/`,
+  SU-02), and the ruleset version in small text.
 - LI-13 **Wording.** Labels say "High in sugar", "High in fat", "High in saturated fat",
   "High in salt", "Contains trans fat", "High in protein", "High in fibre". Never
   "unhealthy", "bad", "avoid", "junk", a score, stars or a grade. No hexagon or other shape
@@ -194,6 +197,31 @@ Checked 2026-12-13 against the primary documents:
 - LI-20 Any threshold, label or wording change is a spec edit and a new ruleset ID
   (`LI-YYYY-n`), committed with its updated vectors. The decision log says what source
   changed. Rulesets are never edited in place.
-- LI-21 Before **Built**: golden vectors pass
+- LI-22 **Terms of service clause.** The Terms (SU-02, PL-28) have a "Label insights"
+  section, written or approved by the operator and covered by the M11 lawyer's review,
+  that says at least:
+  - **Experimental.** Label insights are an experimental feature. They may change or be
+    withdrawn, and labels shown earlier may change when the thresholds change (LI-20).
+  - **Not FSSAI's.** They are worked out by Ahaarly. They are not issued, approved or
+    endorsed by FSSAI or any other authority, and they are not the FSSAI front-of-pack
+    warning label. They apply thresholds published by others (named on the in-app page),
+    which may differ from the thresholds FSSAI sets.
+  - **Can be wrong.** They depend on the nutrient values Ahaarly holds for a product.
+    Those values can be misread from a photo, typed wrongly, out of date after a recipe
+    change, or different from the pack in hand. A wrong value gives a wrong label.
+  - **Missing data means missing labels.** When a value is not on record, that check is
+    not made. A food may be high in fat, sugar, saturated fat or salt and show no label.
+    No label does not mean a food is low in anything, or suitable for any diet.
+  - **Not every food is checked.** Foods estimated by AI, foods without pack data and
+    portions in units other than grams or millilitres get no labels (LI-01, LI-02).
+  - **Not a rating or advice.** Labels describe nutrient content against a threshold.
+    They are not a rating of a food, brand or manufacturer, and not medical, dietary or
+    allergy advice. The pack's own label and a qualified professional come first.
+  - **No reliance.** Users should not rely on labels alone for health decisions. The
+    limits on Ahaarly's liability that apply to nutrition estimates apply here too.
+  - **Turning it off.** The **Show label insights** switch in Settings (LI-14).
+  Label insights do not ship in a release until this section is live on `/terms/`. *(test:
+  the e2e check for `/terms/` (PL-28) finds the "Label insights" heading)*
+- LI-21 Before **Built**: LI-22 is live, golden vectors pass
   on both runners, the sheet and badges are checked in light and dark on a phone, and
   TalkBack reads each badge as its full label.

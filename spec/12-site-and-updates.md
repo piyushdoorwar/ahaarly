@@ -32,7 +32,9 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   - Terms of service (`/terms/`, PL-Q5): who may use Ahaarly (18 or older), that nutrition
     figures are estimates and not medical, dietary or treatment advice, that users bring
     and pay for their own Anthropic key, acceptable use of the shared catalog (SC-07),
-    account deletion (GA-L1..GA-L5), and the law that governs the terms. Linked from the
+    account deletion (GA-L1..GA-L5), the label insights limits (spec 34 LI-22:
+    experimental, not from FSSAI, can be wrong, missing data means missing labels), and
+    the law that governs the terms. Linked from the
     footer of every page, the sign-in screen (GA-05) and Settings. Live before the Play
     closed test (M10, PL-28); a lawyer reviews the text before the Play production release
     (M11).

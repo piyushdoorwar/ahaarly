@@ -1549,3 +1549,9 @@ app remains the place to verify Android permissions, components, and service int
 - **Pill badges, not hexagons, and no score.** Why: Ahaarly is not the regulator. A
   look-alike of the coming FSSAI symbol or a rating would read as an official verdict.
 
+## 2026-12-13 Label insights are labelled experimental, with their limits in the Terms (LI-22)
+
+- The in-app sheet says "Experimental" and that no label does not mean low. The Terms
+  get a "Label insights" section, and the feature does not ship until that section is live.
+  Why: the thresholds are not FSSAI's, and a missing or misread value silently drops a
+  label. Users need to know that a label not showing is not evidence the food is fine.
