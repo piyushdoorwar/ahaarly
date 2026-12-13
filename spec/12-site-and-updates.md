@@ -1,6 +1,6 @@
 # 12 Site and in-app updates
 
-Status: Approved (SU-02 terms page and links implemented; TM-01..TM-05 Terms contents, upkeep and release gate approved 2026-12-13, rewrite and guard being implemented; lawyer review before M11; PL-28)
+Status: Approved (SU-02 terms page and links implemented; TM-01..TM-05 Terms contents and release guard implemented, CI and live publication pending; lawyer review before M11; PL-28)
 
 Ahaarly is distributed from its own site, not an app store (for now). The site serves the
 latest signed APK from its own `/downloads/` path (PB-09), and the app checks the site for
