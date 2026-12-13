@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ahaarly.Api.Learning;
 
-internal readonly record struct LearningRetentionPolicy(int Days = 90, int BatchSize = 100)
+internal readonly record struct LearningRetentionPolicy(int Days, int BatchSize)
 {
     internal static LearningRetentionPolicy Default => new(90, 100);
     internal bool Valid => Days is >= 1 and <= 3650 && BatchSize is >= 1 and <= 100;

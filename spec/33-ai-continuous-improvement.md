@@ -195,7 +195,9 @@ kill and no pending/leased checkpoints are required. A worker-control version
 fence prevents acquisition/resume/publication during deletion. Stale evaluation
 rows and candidates are removed transactionally, retaining historical audit
 IDs, appending a draft_expired audit row, and preserving all job checkpoints
-and reservations. Review foreign keys remain restrictive; concurrent conflicts
+and reservations. Evaluation lease acquisition also rechecks the original draft
+ID under the worker fence, preventing a purged draft from executing after
+resume or recreation with the same fingerprint. Review foreign keys remain restrictive; concurrent conflicts
 or errors roll back the batch. Draft audit references are historical IDs, not
 foreign keys to purged content. SQLite tests cover eligibility, retention
 boundaries, bounded batches, cancellation, quiescence and failure rollback.

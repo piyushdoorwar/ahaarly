@@ -136,6 +136,31 @@ public sealed class LearningRetentionTests
     }
 
     [Fact]
+    public async Task RSI_10_expired_draft_identity_cannot_acquire_after_resume_or_recreation()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        var draft = await h.Draft(1);
+        h.Time.Now = h.Time.Now.AddDays(100);
+        await h.Restrict(LearningWorkerRestriction.Paused);
+        Assert.Equal(1, (await h.Purge()).CandidatesDeleted);
+        await h.Restrict(LearningWorkerRestriction.None);
+        var replacement = await h.Draft(1);
+        Assert.NotEqual(draft.Id, replacement.Id);
+        Assert.Equal(draft.Candidate.Fingerprint, replacement.Candidate.Fingerprint);
+        var key = LearningEvaluationRunner.RunKey(draft.Candidate, 1, 1);
+        await using (var db = h.Db())
+        {
+            Assert.Null(await new LearningJobStore(db).AcquireKeyAsync(key, LearningWorkerMode.Enabled,
+                Budget, new(100, 0.10m, 1000), requiredDraftId: draft.Id));
+            Assert.Empty(await db.Checkpoints.ToListAsync());
+        }
+        await using (var db = h.Db())
+            Assert.NotNull(await new LearningJobStore(db).AcquireKeyAsync(key, LearningWorkerMode.Enabled,
+                Budget, new(100, 0.10m, 1000), requiredDraftId: replacement.Id));
+    }
+
+    [Fact]
     public async Task RSI_10_retention_invalid_policy_and_cancellation_do_not_delete()
     {
         await using var h = new Harness();

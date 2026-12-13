@@ -125,7 +125,7 @@ internal sealed class LearningJobStore(LearningDraftDb db)
 
     internal async Task<LearningJobLease?> AcquireKeyAsync(string fingerprint,
         LearningWorkerMode mode, LearningJobBudget budget, LearningJobReservation reservation,
-        CancellationToken cancellation = default)
+        CancellationToken cancellation = default, Guid? requiredDraftId = null)
     {
         cancellation.ThrowIfCancellationRequested();
         if (fingerprint.Length != 64 || !fingerprint.All(Uri.IsHexDigit)) return null;
@@ -136,6 +136,14 @@ internal sealed class LearningJobStore(LearningDraftDb db)
         }
         if (mode != LearningWorkerMode.Enabled || !budget.Valid || !reservation.Valid) return null;
         if (await new LearningWorkerControlStore(db).FenceAsync(mode, false, cancellation) is null) return null;
+        // RSI-10: a previously loaded draft may have expired while paused. Check
+        // identity under the same version fence that excludes concurrent retention.
+        if (requiredDraftId is { } id &&
+            !await db.Candidates.AsNoTracking().AnyAsync(x => x.Id == id, cancellation))
+        {
+            db.ChangeTracker.Clear();
+            return null;
+        }
         var now = db.Now();
         var row = await db.Checkpoints.SingleOrDefaultAsync(x => x.Fingerprint == fingerprint, cancellation);
         if (row is null)

@@ -157,7 +157,8 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
         Task<bool> ReviewedAsync() => db.ReviewDecisions.AsNoTracking().AnyAsync(
             decision => decision.CandidateId == storedDraft.Id, cancellation);
         if (await ReviewedAsync()) return null;
-        var lease = await jobs.AcquireKeyAsync(key, initial, budget, new(0, 0, timeMs), cancellation);
+        var lease = await jobs.AcquireKeyAsync(key, initial, budget, new(0, 0, timeMs), cancellation,
+            requiredDraftId: storedDraft.Id);
         if (lease is not { } owned) return null;
         // Reload before completion so another context's kill or lease takeover is visible.
         db.ChangeTracker.Clear();
