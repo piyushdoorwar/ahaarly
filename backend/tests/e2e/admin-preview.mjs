@@ -92,6 +92,12 @@ try {
   await page.getByRole("status").filter({ hasText: "Revised draft saved." }).waitFor();
   await page.getByRole("link", { name: "Delete draft", exact: true }).click();
   await page.getByRole("heading", { name: "Delete draft", exact: true }).waitFor();
+  // WS-08 / LK-22: the entire native confirmation label is a touch target,
+  // not just the tiny checkbox. Check narrow layout before the real fixture submit.
+  await page.setViewportSize({ width: 393, height: 852 });
+  const confirmationLabel = page.locator('form[action*="/delete/"] label.check');
+  assert(await confirmationLabel.evaluate(node => node.getBoundingClientRect().height) >= 44);
+  await page.setViewportSize({ width: 1320, height: 920 });
   const deleteForm = page.locator('form[action*="/delete/"]');
   await deleteForm.locator('[name="reason"]').fill("Pending draft fixture complete");
   await deleteForm.getByRole("checkbox", { name: "Confirm deletion" }).check();
@@ -105,13 +111,25 @@ try {
   await page.getByRole("link", { name: "Masala Chana" }).waitFor();
   await page.getByText("Approved", { exact: true }).waitFor();
   await page.screenshot({ path: join(output, "admin-catalog.png"), fullPage: true });
+  const catalogLink = page.getByRole("link", { name: "Masala Chana" });
+  assert(await catalogLink.evaluate(node => node.getBoundingClientRect().height) < 44,
+    "Desktop catalog keeps its compact row link");
   await page.setViewportSize({ width: 393, height: 852 });
+  assert(await catalogLink.evaluate(node => node.getBoundingClientRect().height) >= 44);
   await page.getByRole("link", { name: "Add product" }).click();
   await page.getByRole("heading", { name: "Add product" }).waitFor();
   const documentWidth = await page.locator("html").evaluate(node => node.scrollWidth);
   assert.equal(documentWidth, 393);
   assert(await page.getByRole("button", { name: "Publish product" }).evaluate(node => node.getBoundingClientRect().height) >= 44);
   assert(await page.locator('nav[aria-label="Admin"] a').first().evaluate(node => node.getBoundingClientRect().height) >= 44);
+  const moreNutrients = page.locator("summary").filter({ hasText: "More nutrients" });
+  assert(await moreNutrients.evaluate(node => node.getBoundingClientRect().height) >= 44);
+  const backLink = page.locator("a.back");
+  assert(await backLink.evaluate(node => node.getBoundingClientRect().height) >= 44);
+  await moreNutrients.focus();
+  await page.keyboard.press("Enter");
+  assert(await moreNutrients.evaluate(node => node.parentElement.open),
+    "Native disclosure remains keyboard operable");
   await page.screenshot({ path: join(output, "admin-phone.png"), fullPage: true });
 } finally {
   await browser.close();

@@ -152,4 +152,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   .actions button, .actions .button, .heading .button, .filters button, .sidebar nav a, .sidebar-foot a,
   input:not([type="checkbox"]), select { min-height: 44px; }
   .draft-selection { min-width: 44px; min-height: 44px; }
+  /* Native labels, table/detail links and disclosures also need full touch targets.
+     Preserve desktop density, native checkbox/summary semantics and table scrolling. */
+  .check { min-height: 44px; }
+  main td a:not(.button), .back, .actions a:not(.button) {
+    display: inline-flex; align-items: center; min-height: 44px; min-width: 44px;
+  }
+  main summary { min-height: 44px; padding-block: 10px; }
 }
