@@ -112,6 +112,7 @@ flowchart TB
     API -->|"Authenticated backend / VM / DB metrics"| Worker
     Engine -->|"Read-only SQL API"| Grafana["Grafana Cloud"]
     Edge -.->|"Web / HTTP analytics query definitions"| Grafana
+    Grafana -.->|"Alert rule definitions (OB-L6) · email activation pending"| Operator
 
     subgraph Delivery["Build, release and recovery"]
         Actions["GitHub Actions · CI / tagged release"]
