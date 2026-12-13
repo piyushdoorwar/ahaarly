@@ -330,4 +330,12 @@ CF-11 / LK-24/26/27 final review slice: Android exposes a shared Save blocker wi
 
 ### MP-40/41 meal-plan generation feedback
 
-MP-40/41 / LK-24/26/27 generation feedback slice: the suggestion keeps a scoped generating state until the existing chat operation completes; pre-request errors retain a retryable suggestion, and persisted requests continue to use the existing chat retry/discard path. The synthetic preview supports revising an existing plan, retaining it on generation/storage failure and replacing it only on local commit. No nutrition write or preference mutation is introduced. CI, live Claude and device/browser acceptance pending; typed manual planning continues to use normal chat status, and complete linked review preview remains planned.
+MP-40/41 / LK-24/26/27 generation feedback slice: the suggestion keeps a scoped generating state until the existing chat operation completes; pre-request errors retain a retryable suggestion, and persisted requests continue to use the existing chat retry/discard path. The synthetic preview supports revising an existing plan, retaining it on generation/storage failure and replacing it only on local commit. No nutrition write or preference mutation is introduced. CI, live Claude and device/browser acceptance pending; typed manual planning continues to use normal chat status, and linked review preview implemented in the follow-up below.
+
+### MP-26a/27a linked review preview
+
+The synthetic preview now uses the ordinary review sheet and its shared Save gate for
+planned meals, scopes the pending request and retry/discard controls, retains open reviews
+on plan replacement, and derives Logged only from committed local matching food records.
+No real AI/Health Connect writes; automated projection and validation tests added.
+Browser/device timing, focus return and accessibility acceptance remain pending.

@@ -75,10 +75,10 @@ const PreviewDemo = (() => {
       { id: 35, title: "Dinner at home", date: addDate(today, -3), messages: [{ role: "user", text: "I had roti and dal tadka for dinner." }] },
       { id: 36, title: "Using saved foods when planning meals for the week", created: addDate(today, -3), messages: [{ role: "user", text: "What could I plan around the foods I’ve saved?" }] },
       { id: 41, title: "Meal plan feedback fixture", created: today, messages: [
-        { role: "assistant", mealPlanFixture: { date: today, discarded: false, meals: [
-          { title: "Breakfast · oats", description: "1 bowl · 350 kcal", state: "logged" },
-          { title: "Lunch · dal and roti", description: "1 bowl + 2 roti · 460 kcal", state: "available" },
-          { title: "Dinner · paneer", description: "1 portion · 420 kcal", state: "available" }
+        { role: "assistant", mealPlanFixture: { fixtureId: 1, date: today, discarded: false, meals: [
+          { title: "Breakfast · oats", description: "1 bowl · 350 kcal", slot: "Breakfast" },
+          { title: "Lunch · dal and roti", description: "1 bowl + 2 roti · 460 kcal", slot: "Lunch" },
+          { title: "Dinner · paneer", description: "1 portion · 420 kcal", slot: "Dinner" }
         ] } }
       ] },
       { id: 39, title: "Packaged food receipt", created: today, messages: [
@@ -88,7 +88,7 @@ const PreviewDemo = (() => {
       ] }
     ],
     foodLog: [
-      entry(10, { ...roti, name: "Oats and banana", meal: "Breakfast", time: "08:15", amount: 1, unit: "bowl", kcal: 365, p: 12, c: 58, f: 10, fiber: 9 }),
+      entry(10, { ...roti, fixturePlanLink:{chatId:41,planId:1,date:today,slot:"Breakfast"}, name: "Oats and banana", meal: "Breakfast", time: "08:15", amount: 1, unit: "bowl", kcal: 365, p: 12, c: 58, f: 10, fiber: 9 }),
       entry(40, { ...product, date: today, meal: "Snack", time: "10:30" }),
       entry(11, dal), entry(12, { ...roti, date: addDate(today, -1) }),
       entry(15, { ...dal, date: addDate(today, -1) }),
@@ -264,16 +264,95 @@ const PreviewDemo = (() => {
     }
     return "";
   }
+  // MP-26a/27a: fixture links are local to the originating chat and immutable plan/meal.
+  const fixtureSlot = meal => meal.slot || meal.title.split(" · ")[0];
+  function ensureFixturePlans(chat) {
+    const plans = chat.messages.map(m => m.mealPlanFixture).filter(Boolean);
+    let next = Math.max(0, ...plans.map(p => Number.isInteger(p.fixtureId) ? p.fixtureId : 0));
+    for (const p of plans) if (!Number.isInteger(p.fixtureId)) p.fixtureId = ++next;
+  }
+  function nextFixturePlanId(chat) {
+    ensureFixturePlans(chat);
+    return 1 + Math.max(0, ...chat.messages.map(m => m.mealPlanFixture?.fixtureId || 0));
+  }
+  function fixtureMealLink(chat, plan, meal) {
+    return {chatId:chat.id, planId:plan.fixtureId, date:plan.date, slot:fixtureSlot(meal)};
+  }
+  function sameFixtureLink(a,b) {
+    return !!a && !!b && a.chatId === b.chatId && a.planId === b.planId &&
+      a.date === b.date && a.slot === b.slot;
+  }
+  function fixturePlanFor(chat, link) {
+    if (!chat || !link || chat.id !== link.chatId) return null;
+    return chat.messages.map(m => m.mealPlanFixture).find(p => p && p.fixtureId === link.planId &&
+      p.date === link.date && p.meals.some(meal => fixtureSlot(meal) === link.slot)) || null;
+  }
+  function fixtureMealProjection(chat, link, log) {
+    const plan = fixturePlanFor(chat, link);
+    if (!plan) return {state:"available", reviewIndex:-1, requestIndex:-1};
+    const logged = log.some(f => sameFixtureLink(f.fixturePlanLink, link) && f.date === link.date && f.meal === link.slot);
+    const reviewIndex = chat.messages.findIndex(m => m.proposal && !m.proposal.resolution &&
+      sameFixtureLink(m.proposal.planLink, link) && m.proposal.foods.length > 0);
+    const requestIndex = !plan.discarded && !plan.replaced && plan.date === today ? chat.messages.findIndex(m =>
+      sameFixtureLink(m.fixtureRequest?.link, link) && ["awaiting", "retry"].includes(m.fixtureRequest.status)) : -1;
+    return {state:logged ? "logged" : reviewIndex >= 0 || requestIndex >= 0 ? "pending" : "available", reviewIndex, requestIndex};
+  }
+  function fixtureRequestReason(chat, message, log) {
+    const request = message?.fixtureRequest;
+    const plan = fixturePlanFor(chat, request?.link);
+    if (!request || !["awaiting", "retry"].includes(request.status) || !plan ||
+        plan.discarded || plan.replaced || plan.date !== today)
+      return "This meal-plan request is obsolete. Discard it or log through ordinary chat.";
+    const {state, reviewIndex} = fixtureMealProjection(chat, request.link, log);
+    if (state === "logged" || reviewIndex >= 0 || chat.messages.some(m => m !== message &&
+        sameFixtureLink(m.fixtureRequest?.link, request.link) && ["awaiting","retry"].includes(m.fixtureRequest.status)))
+      return "This meal already has a linked request, review or saved entry.";
+    return "";
+  }
+  function invalidateFixtureRequests(chat, plan) {
+    for (const m of chat.messages) {
+      const r = m.fixtureRequest;
+      if (r?.link.chatId === chat.id && r.link.planId === plan.fixtureId && ["awaiting","retry"].includes(r.status))
+        r.status = "obsolete";
+    }
+  }
+  function fixtureReviewReason(review, log, chat) {
+    const link = review?.planLink;
+    if (!link) return "";
+    // Open reviews survive replacement, but orphan/wrong-slot/edit-existing proposals cannot save.
+    if (!fixturePlanFor(chat, link)) return "This linked meal no longer exists. Discard the review.";
+    if (!review.foods.length || review.foods.some(f => f.before || f.id != null ||
+        f.date !== link.date || f.meal !== link.slot))
+      return "Keep at least one new food in the original planned meal and date.";
+    if (review.drinks.some(d => d.date !== link.date || d.foodEntryId != null))
+      return "Keep drinks on the original food date without an existing food link.";
+    if (log.some(f => sameFixtureLink(f.fixturePlanLink, link) && f.date === link.date && f.meal === link.slot))
+      return "This planned meal is already logged. Discard the duplicate review.";
+    if (chat.messages.some(m => m.proposal !== review && m.proposal && !m.proposal.resolution &&
+        sameFixtureLink(m.proposal.planLink, link) && m.proposal.foods.length))
+      return "Another review is open for this planned meal. Discard the duplicate review.";
+    return "";
+  }
+  function fixtureMealProposal(link) {
+    const foods = link.slot === "Lunch" ? [dal, roti] : link.slot === "Breakfast"
+      ? [{...roti,name:"Oats and banana",amount:1,unit:"bowl",kcal:350,p:12,c:55,f:9}]
+      : [{...dal,name:"Paneer",amount:1,unit:"portion",kcal:420,p:25,c:16,f:28}];
+    return {planLink:{...link}, foods:foods.map(f => ({...f,date:link.date,meal:link.slot,
+      time:link.slot === "Breakfast" ? "08:15" : link.slot === "Lunch" ? "13:05" : "19:30"})),drinks:[]};
+  }
+
   // CF-11 / LK-27: review and dispatch share the same blockers.
   function reviewNutrientInvalid(food, key, max) {
     const n = food[key];
     return n != null && (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > max);
   }
-  function reviewSaveReason(review, log = [], busy = false) {
+  function reviewSaveReason(review, log = [], busy = false, chat = null) {
     if (review?.resolution || review?.foods?.some(f => changedLogTarget(f, log)))
       return "This entry changed. Close and reopen the review.";
     if (busy) return "Another action is in progress. Try again when it finishes.";
     if (!review || (!review.foods.length && !review.drinks.length)) return "Add an item before saving.";
+    const linked = fixtureReviewReason(review, log, chat);
+    if (linked) return linked;
     for (const food of review.foods) {
       const invalid = nutrients.filter(([key,,,max]) => reviewNutrientInvalid(food,key,max));
       if (invalid.length) return "Edit " + food.name + ": check " + invalid.map(([,label]) => label).join(", ") + ".";
@@ -433,7 +512,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

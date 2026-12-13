@@ -354,7 +354,8 @@ const Ahaarly = (() => {
     return {label: error ? "Retry plan generation" : existing ? "Revise sample plan" : "Generate sample plan",
       enabled: !busy, detail: error || (busy ? "Wait for the current action to finish." : "")};
   }
-  function mealPlanFixture(plan, index, ui) {
+  function mealPlanFixture(plan, index, ui, s) {
+    const chat = s.chats.find(c => c.id === s.dayChat) || s.chats[0];
     const busy = !!ui.busy;
     const target = ui.busy?.operation === "planAction" && ui.planAction?.index === index;
     const active = !plan.discarded && !plan.replaced;
@@ -362,11 +363,14 @@ const Ahaarly = (() => {
     return card(t("Meal plan · " + dateLabel(plan.date), "title"),
       t(plan.discarded ? "Discarded" : plan.replaced ? "Replaced" : "Full day", "label", "muted"),
       plan.meals.map((meal, i) => {
-        const feedback = mealPlanFeedback(meal.state, active, plan.date === today, busy,
+        const projection = D.fixtureMealProjection(chat, D.fixtureMealLink(chat, plan, meal), s.foodLog);
+        const feedback = mealPlanFeedback(projection.state, active, plan.date === today, busy,
           target && ui.planAction.meal === i);
         return col(node("structured", { className: "meal-plan-action-row" }, [
           col(t(meal.title, "title"), t(meal.description, "bodyMedium", "muted")),
-          feedback.label && button(feedback.label, feedback.enabled ? ["fixturePlanAction", index, i] : null, "text")
+          projection.state === "pending" && projection.reviewIndex >= 0
+            ? button("Review pending", busy ? null : open("review", {source:"chat",message:projection.reviewIndex}), "text")
+            : feedback.label && button(feedback.label, feedback.enabled ? ["fixturePlanAction", index, i] : null, "text")
         ]));
       }),
       active && t("Nothing is logged until you confirm a meal.", "label", "muted"),
@@ -390,9 +394,14 @@ const Ahaarly = (() => {
         row("", button("Retry", busy ? null : ["retryReply", index, editor], "text"),
           button("Discard", busy ? null : ["discardReply", index, editor], "text"),
           ["auth", "missing_key"].includes(m.failure) && button("Open Settings", busy ? null : go("ai"), "text"))),
+      m.fixtureRequest && ["retry","obsolete"].includes(m.fixtureRequest.status) && col(
+        t(m.fixtureRequest.status === "obsolete" ? "This meal-plan request is obsolete. Log explicitly in chat if needed." :
+          m.fixtureRequest.error || "Review preparation was interrupted. Retry the same request.", "bodyMedium", "warning"),
+        row("", m.fixtureRequest.status === "retry" && button("Retry planned meal", busy ? null : ["fixturePlanRetry",index], "text"),
+          button("Discard request", busy ? null : ["fixturePlanDiscardRequest",index], "text"))),
       m.proposal && estimate(m.proposal, index, busy, s),
       m.choice && choiceCard(m.choice, index, busy, editor),
-      !editor && m.mealPlanFixture && mealPlanFixture(m.mealPlanFixture, index, ui),
+      !editor && m.mealPlanFixture && mealPlanFixture(m.mealPlanFixture, index, ui, s),
       turnOutcomes(m, index, s, ui, busy),
       !m.proposal && equivalentButtons(s, m.equivalentOffers, busy),
       m.time && t(m.time, "label turn-time " + m.role, "muted")
@@ -937,8 +946,9 @@ const Ahaarly = (() => {
         const drinks = review?.drinks || [];
         const editing = foods.some(f => f.before);
         const pending = Boolean(selectedModal.pending);
-        const reason = pending ? "Saving to Ahaarly. Health Connect sync follows if enabled." : D.reviewSaveReason(review, s.foodLog, Boolean(ui.busy));
+        const reason = pending ? "Saving to Ahaarly. Health Connect sync follows if enabled." : D.reviewSaveReason(review, s.foodLog, Boolean(ui.busy), chat);
         return modal(editing ? "Review changes" : foods.length ? (drinks.length ? "Review and save" : "Save to Health Connect") : "Review drinks", [
+          review?.planLink && t("Planned " + review.planLink.slot + " · " + dateLabel(review.planLink.date) + " · Preview only. Nothing is logged until Save.", "bodyMedium", "muted"),
           editing && foods.map(f => f.before ? t(f.name + " · Was: " + previousDetails(f) + " → " + portion(f) + " · " + number(f.kcal) + " kcal", "label") : t("Add " + f.name, "label")),
           foods.length > 0 && t("Tap an item to edit it. Scroll across to see all nutrients.", "bodyMedium", "muted"),
           foods.length > 0 && node("review", { foods, source: data.source, message: data.message, pending }),

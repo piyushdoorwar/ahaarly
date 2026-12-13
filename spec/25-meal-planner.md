@@ -285,4 +285,16 @@ Button microinteractions (LK-26..30): show generation/review/logging pending and
 
 MP-26/24a interaction slice: the initiating card identifies the selected meal while preparing a review and the discard control while discarding; other actions explain the busy state. Logged, Review pending and Discarded remain derived from persisted plan/log state, never from request completion alone. Scoped errors retain the existing chat retry/AI setup path; the preview fixture is synthetic only. Generation, full review flow, timing/geometry and device acceptance remain pending.
 
-MP-40/41 / LK-24/26/27 generation feedback slice: the suggestion keeps a scoped generating state until the existing chat operation completes; pre-request errors retain a retryable suggestion, and persisted requests continue to use the existing chat retry/discard path. The synthetic preview supports revising an existing plan, retaining it on generation/storage failure and replacing it only on local commit. No nutrition write or preference mutation is introduced. CI, live Claude and device/browser acceptance pending; typed manual planning continues to use normal chat status, and complete linked review preview remains planned.
+MP-40/41 / LK-24/26/27 generation feedback slice: the suggestion keeps a scoped generating state until the existing chat operation completes; pre-request errors retain a retryable suggestion, and persisted requests continue to use the existing chat retry/discard path. The synthetic preview supports revising an existing plan, retaining it on generation/storage failure and replacing it only on local commit. No nutrition write or preference mutation is introduced. CI, live Claude and device/browser acceptance pending; typed manual planning continues to use normal chat status, and linked review preview implemented in the follow-up below.
+
+MP-26a/27a / LK-24/25/26/27 linked review preview slice: the sample plan uses stable
+chat/plan/meal links; Log this creates one persisted synthetic request and, on successful
+preparation, an ordinary editable review proposal. Offline/AI failure retains the same
+request for retry/discard; interrupted preparation recovers as retry, and replacement/
+discard makes unanswered requests obsolete without closing existing reviews. The shared
+review gate rejects wrong-date/slot, edit-existing, drink-only, orphan or duplicate linked
+reviews; successful local save attaches the link to food records, independently of sync.
+Pending/Logged are projected from current unresolved requests/reviews and surviving
+matching food rows, not stored meal status flags. Tests cover transitions and restore
+projection. Preview only; no production nutrition mutation or new Android path. Browser
+timing, focus, accessibility and physical-device acceptance remain pending; CI pending.
