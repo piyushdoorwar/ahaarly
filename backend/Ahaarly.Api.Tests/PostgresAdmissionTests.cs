@@ -157,6 +157,102 @@ public sealed class PostgresAdmissionTests(ITestOutputHelper output)
         }
     }
 
+
+    [IsolatedPostgresFact]
+    public async Task RL_30_GA_L2_real_serialization_conflict_rereads_winning_deletion()
+    {
+        var port = int.Parse(Environment.GetEnvironmentVariable("AHAARLY_TEST_POSTGRES_PORT")!);
+        var databaseName = "ahaarly_delete_" + Guid.NewGuid().ToString("N");
+        var connection = new NpgsqlConnectionStringBuilder
+        {
+            Host = "127.0.0.1", Port = port, Username = "postgres", Database = "postgres",
+            Pooling = false, Timeout = 5, CommandTimeout = 15,
+        };
+        await using var admin = new NpgsqlConnection(connection.ConnectionString);
+        await admin.OpenAsync();
+        await using (var create = new NpgsqlCommand($"CREATE DATABASE {databaseName}", admin))
+            await create.ExecuteNonQueryAsync();
+        connection.Database = databaseName;
+        try
+        {
+            using var issuer = new TestGoogleIssuer();
+            await using var harness = await TestOrigin.CreateAsync(googleIssuer: issuer,
+                isolatedPostgres: connection.ConnectionString);
+            using var winner = harness.Factory.CreateClient();
+            using var app = harness.Factory.CreateClient();
+            winner.Timeout = app.Timeout = TimeSpan.FromSeconds(20);
+            const string subject = "deletion-conflict-fixture";
+            var token = await harness.SignInAsync(app, issuer, subject, "deletion-conflict@example.com");
+            app.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var idToken = issuer.MintIdToken(subject, "deletion-conflict@example.com");
+
+            using var scope = harness.Factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var attempts = 0;
+            var observedSerializationFailure = false;
+            Guid winningReference = Guid.Empty;
+            var resolved = await AccountDeletionEndpoints.RunSerializable(db, async () =>
+            {
+                if (++attempts == 1)
+                {
+                    // Establish a serializable snapshot and retain a tracked account.
+                    // The independent HTTP transaction commits deletion after that read.
+                    var stale = await db.Users.SingleAsync(x => x.GoogleSub == subject);
+                    Assert.Null(stale.DisabledAt);
+                    using var response = await winner.PostAsJsonAsync("/api/v1/account/deletion-request", new { idToken });
+                    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                    winningReference = (await response.Content.ReadFromJsonAsync<JsonElement>())
+                        .GetProperty("reference").GetGuid();
+                    Assert.NotEqual(Guid.Empty, winningReference);
+
+                    // A write to the changed row using the old PostgreSQL snapshot must
+                    // fail with a real 40001, not an injected exception or SQLite error.
+                    stale.DisabledAt = db.Now().AddMinutes(-1);
+                    try
+                    {
+                        await db.SaveChangesAsync();
+                    }
+                    catch (Exception error) when (error.GetBaseException() is PostgresException
+                        { SqlState: PostgresErrorCodes.SerializationFailure })
+                    {
+                        observedSerializationFailure = true;
+                        throw;
+                    }
+                    throw new InvalidOperationException("Expected PostgreSQL serialization failure");
+                }
+
+                Assert.Empty(db.ChangeTracker.Entries());
+                var current = await db.Users.SingleAsync(x => x.GoogleSub == subject);
+                var deletion = await db.Deletions.SingleAsync(x => x.UserId == current.Id);
+                Assert.Equal(deletion.RequestedAt, current.DisabledAt);
+                var sessions = await db.Sessions.Where(x => x.UserId == current.Id).ToListAsync();
+                Assert.NotEmpty(sessions);
+                Assert.All(sessions, session => Assert.Equal(deletion.RequestedAt, session.RevokedAt));
+                return deletion.Id;
+            }, CancellationToken.None);
+
+            Assert.True(observedSerializationFailure);
+            Assert.Equal(2, attempts);
+            Assert.Equal(winningReference, resolved);
+
+            // The app's revoked token is accepted only by the narrow idempotent
+            // deletion receipt endpoint, never by ordinary authenticated APIs.
+            using var retry = await app.PostAsync("/api/v1/me/deletion-request", null);
+            Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+            Assert.Equal(winningReference, (await retry.Content.ReadFromJsonAsync<JsonElement>())
+                .GetProperty("reference").GetGuid());
+            using var profile = await app.GetAsync("/api/v1/me");
+            Assert.Equal(HttpStatusCode.Unauthorized, profile.StatusCode);
+            Assert.Equal(1, await db.Deletions.CountAsync());
+            output.WriteLine("RL-30/GA-L2 observed PostgreSQL 40001, retried once, preserved one deletion receipt");
+        }
+        finally
+        {
+            await using var drop = new NpgsqlCommand($"DROP DATABASE {databaseName} WITH (FORCE)", admin);
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+
     private async Task ExerciseAsync(string isolated)
     {
         using var issuer = new TestGoogleIssuer();

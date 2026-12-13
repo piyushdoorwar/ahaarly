@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL-29 secure-store and manual restore tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 worker HTTP, credential and authoritative session lifecycle regression tests implemented (CI acceptance pending), RL-30 partially implemented (GA-11a PostgreSQL sign-in harness and SC-09 concurrent catalog quota/retry regression; CI acceptance pending; remaining PostgreSQL cases planned))
+Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL-29 secure-store and manual restore tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 worker HTTP, credential and authoritative session lifecycle regression tests implemented (CI acceptance pending), RL-30 partially implemented (GA-11a PostgreSQL sign-in harness, SC-09 concurrent catalog quota/retry and GA-L2 real serialization retry regression; CI acceptance pending; migration upgrade coverage remains planned))
 
 ## Identity
 
@@ -242,6 +242,10 @@ official release pages for the current stable version and pin it in
   serialization retry in GA-L2, the daily draft limit under concurrent requests in SC-09,
   the waitlist order under concurrent sign-ins in GA-11, and the migrations in PB-05) also
   run against a PostgreSQL container in CI. Before production (M11). *(test)*
+  GA-L2 PostgreSQL slice: a serializable snapshot reads an account before an independent
+  HTTP deletion commits; the stale write must observe PostgreSQL 40001. The production
+  retry clears tracked state, rereads the winning deletion and verifies one receipt,
+  revoked sessions and the narrow idempotent receipt endpoint. CI acceptance pending.
 
 ## Public repo hygiene
 
