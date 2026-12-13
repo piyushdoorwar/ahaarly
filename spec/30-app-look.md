@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation); CI/preview/device acceptance pending; LK-33..35 borders and field outlines Draft 2026-12-13, not built)
+Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation); CI/preview/device acceptance pending; LK-33..35 borders and field outlines and LK-36..40 spacing Draft 2026-12-13, not built)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -296,6 +296,78 @@ card, which stays Ahaarly's look (a fill alone cannot separate a card in light m
 Preview first (LK-25): update the `ui-preview/` Settings, Profile, Food log and review-sheet
 examples, check light and dark, large text and narrow widths, then change the composables.
 Nothing here is built, and approval of this section does not mark anything built.
+Terms: no change (visual only; no new feature, data flow, AI output or third-party service).
+
+## Spacing scale, groups, margin and padding (LK-36..40, Draft 2026-12-13; not built)
+
+Source: uploaded `uiux4.mp4` (~38 seconds), "Messy to clean, 5 spacing rules", on a booking
+screen: adding more space is the mistake (things float apart and the primary button drops
+off the screen); instead pick one scale (8, 16, 24, no random numbers), group things (8
+inside a group, 24 between groups), keep one margin so everything starts on the same line,
+give a card the same padding on every side, and leave room for thumbs (48dp buttons, 8dp
+between them). All five are sound and apply to a phone app. Where Ahaarly stands:
+
+- **Scale.** DESIGN.md names 4, 8, 12, 16, 20, 24 and 32dp, but nothing enforces it: there
+  is no spacing token in `ui/theme`, and the composables use about 110 off-scale paddings
+  and gaps (6dp 36 times, 10dp 22, 14dp 20, plus 2, 3, 5, 7 and 9dp).
+- **Groups.** LK-33 already puts 24dp between sibling groups. Inside groups, gaps of 4, 6, 8,
+  10 and 12dp mix, sometimes in one card, so the inside and between gaps do not always
+  read as two different distances.
+- **Margin.** Pages start content on different lines: the chat, Settings, Food detail,
+  Drinks and the meal plan at 20dp; Food log, Dashboard and My Foods lists at 12dp with a
+  16dp header; the Dashboard overview at 14dp; the band (LK-04) at 12dp.
+- **Padding.** Cards mostly use 16dp, but starters (LK-08) are 16 by 14dp and some cards
+  use different top and side insets.
+- **Thumbs.** 48dp targets are already the rule (DESIGN.md, LK-22), but LK-22 asks only for
+  "enough spacing" between adjacent targets, without a number.
+
+The video's three-value scale is too coarse for dense phone parts (badge padding, a label
+over its value), so the scale keeps 4 and 12 and drops 20.
+
+- LK-36 **One spacing scale, as tokens.** A new `AhaarlySpacing` in `ui/theme` holds the only
+  spacing values: `xxs` 2dp (inside badges and pills only), `xs` 4dp, `s` 8dp, `m` 12dp,
+  `l` 16dp, `xl` 24dp, `xxl` 32dp. Every padding, gap (`spacedBy`, `Spacer`,
+  `PaddingValues`, content padding) in `ui/` reads it; component sizes (icon, tile, target
+  and row heights, radii) are not spacing and keep their own values. Off-scale values move
+  to a neighbour (6 to 4 or 8, 10 to 8 or 12, 14 to 12 or 16), chosen per place in the
+  preview. DESIGN.md's scale becomes this list, and CLAUDE.md's token rule gains
+  spacing. *(test: no padding or gap in `ui/` outside `ui/theme` uses a literal dp value)*
+- LK-37 **Small gaps inside a group, large gaps between.** Within a group, related items sit
+  `xs` (a label over its value, a title over its one-line description) or `s` apart (rows
+  of chips, a field under its label, buttons in a row). Sibling cards in a list sit `m`
+  apart (as LK-07). Groups sit `xl` apart with their own label (LK-33). The gap between two
+  groups is always at least twice the largest gap inside either, so grouping reads from
+  space alone.
+- LK-38 **One page margin.** Every full-screen page lays its content on one start and end
+  line, `l` (16dp) from the edge inside the existing 640dp centered column: the chat,
+  composer, Food log, Dashboard, Drinks, My Foods, Food detail, meal plan, Settings and its
+  pages, Profile, and the band's outer inset (replacing LK-04's 12dp and DESIGN.md's 20dp
+  side insets). Card edges, section labels, band and full-width buttons start on that line;
+  content inside a card is indented only by the card's padding. Sheets and dialogs use the
+  same `l` inset. This deliberately changes the chat's side inset from 20 to 16dp, an
+  exception to LK-02's "current layout", because one line on every page matters more than
+  4dp; the preview compares the chat at 16 and 20dp, and if 20dp wins it becomes the margin
+  for every page instead, never a second value. *(test: page content paddings in `ui/` use
+  `AhaarlySpacing.l` as their horizontal inset)*
+- LK-39 **A card's padding is the same on every side.** Cards, sheets, dialogs, banners and
+  the band have one inner padding on all four sides: `l` for cards, sheets, dialogs and
+  starters (LK-08's 16 by 14dp becomes `l` all round), `m` for compact cards (the collapsed
+  proposal row, saved-food snapshot cards) and the band. Rows inside a card are not containers: they keep a 48dp
+  minimum height with `l` start and end and `m` top and bottom. Pills, badges and chips keep
+  their wider-than-tall padding.
+- LK-40 **Room for thumbs, without pushing the action away.** Every separate touch target is
+  at least 48dp (unchanged) and adjacent targets in a row, column or wrapping group keep at
+  least `s` (8dp) between their visible edges, with no overlapping hit regions (sharpening
+  LK-22's "enough spacing"). Spacing changes never push the screen's primary action
+  (Send, Save on the review sheet, Add on Food log and Drinks) below the fold on a 360 by
+  640dp screen at default font size; where content does not fit, the action stays pinned
+  (DESIGN.md) rather than gaining more space above it. *(test: buttons in the shared action
+  rows are spaced by `AhaarlySpacing.s` and each is at least 48dp high)*
+
+Preview first (LK-25): apply the scale, margin and padding to the `ui-preview/` chat, Food
+log, Dashboard, My Foods, Settings and review-sheet examples, check light and dark, large
+text, 360dp and 600dp widths, then change the composables screen by screen. Nothing here is
+built, and approval of this section does not mark anything built.
 Terms: no change (visual only; no new feature, data flow, AI output or third-party service).
 
 ## Not taken from the website

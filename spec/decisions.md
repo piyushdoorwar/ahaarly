@@ -1652,3 +1652,19 @@ app remains the place to verify Android permissions, components, and service int
   the root pop, rejected because a quick double tap would still skip a level (NB-07).
   Terms impact: none; navigation only, no new feature, data flow or service (TM-04).
 
+## 2026-12-13 One spacing scale, one page margin, equal card padding (LK-36..40, WS-12, Draft)
+
+- **Adopt the five spacing rules from the fourth UX video as tokens and rules, not as a
+  one-off restyle.** Why: DESIGN.md already lists a scale, but with no spacing token about
+  110 paddings and gaps in the composables are off it, pages start content at 12, 14, 16 or
+  20dp, and LK-22 never put a number on the gap between targets. A token plus a source test
+  keeps the scale from drifting again, the way colour tokens did.
+  Scale 2 (badges only), 4, 8, 12, 16, 24, 32dp: the video's 8/16/24 alone is too coarse
+  for badge padding and label-over-value pairs, and 12 is the existing card-list gap
+  (LK-07); 20 is dropped because it was only the chat's side inset. Page margin 16dp,
+  replacing the chat's 20dp (an explicit exception to LK-02's "keep the current layout"):
+  16 is Android's standard compact margin, on the scale, and gives a 360dp phone 8dp more
+  text width; the preview may still pick 20, but only as the single margin for every page.
+  Alternatives: keep 20 everywhere, rejected as off the 8dp rhythm and narrowing lists by
+  16dp; only fix the worst screens, rejected because without a token the values drift back.
+  Terms impact: none; visual only, no new feature, data flow, AI output or service (TM-04).

@@ -1,6 +1,6 @@
 # 29 Site refresh
 
-Status: Approved 2026-12-11; WS-08 admin, WS-09 public design guardrails and WS-10 button polish approved 2026-12-12, planned (public redesign still Draft); WS-11 field outlines Draft 2026-12-13, not built; admin console redesign implemented on main (WS-03, WS-07 and the admin portion of WS-02), with regression CI, visual acceptance and response-time measurement pending. Public-site release, copy, and navigation changes (WS-01, WS-02 public pages, WS-04, WS-05) remain Draft; WS-06 remains a future conditional migration. WS-Q1 and WS-Q3 are answered (WS-06; WS-Q3 in WS-04 and PL-28). Open point WS-Q2 in
+Status: Approved 2026-12-11; WS-08 admin, WS-09 public design guardrails and WS-10 button polish approved 2026-12-12, planned (public redesign still Draft); WS-11 field outlines and WS-12 spacing Draft 2026-12-13, not built; admin console redesign implemented on main (WS-03, WS-07 and the admin portion of WS-02), with regression CI, visual acceptance and response-time measurement pending. Public-site release, copy, and navigation changes (WS-01, WS-02 public pages, WS-04, WS-05) remain Draft; WS-06 remains a future conditional migration. WS-Q1 and WS-Q3 are answered (WS-06; WS-Q3 in WS-04 and PL-28). Open point WS-Q2 in
 [open-questions.md](open-questions.md) is outside this approved slice. Where it overlaps
 [12 Site and updates](12-site-and-updates.md) (SU-01..SU-03, SU-05), this spec governs once
 approved.
@@ -270,6 +270,20 @@ Apply LK-26..32 (spec 30) to the existing operator console, public site and late
   and no nested borders. *(test: the admin stylesheet gives resting fields `--field-border`,
   and its light and dark values are at least 3:1 against the surface and page background)*
   Preview first in the admin fixture; Terms: no change (visual only).
+
+### Spacing on the web (WS-12, Draft 2026-12-13; not built)
+
+- WS-12 Apply LK-36..40 (spec 30) to the operator console and any public-site form, without
+  widening the public redesign's Draft scope. The stylesheets gain `--space-2xs` 2px,
+  `--space-xs` 4px, `--space-s` 8px, `--space-m` 12px, `--space-l` 16px, `--space-xl` 24px
+  and `--space-2xl` 32px, and every `padding`, `margin` and `gap` reads them (the admin now
+  mixes 6px, 10px and `8px 10px` paddings). Gaps inside a group are smaller than between
+  groups (LK-37); each page has one content gutter (LK-38); panels and cards have equal
+  padding on every side (LK-39); touch targets keep WS-09's 44px on coarse pointers with at
+  least `--space-s` between adjacent ones, and a form's submit button stays reachable
+  without extra space above it (LK-40). *(test: the admin stylesheet uses no literal px in
+  `padding`, `margin` or `gap` outside the `--space-*` definitions)* Preview first in the
+  admin fixture; Terms: no change (visual only).
 
 ## Not in scope
 
