@@ -145,9 +145,13 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
             if (initial == LearningWorkerMode.Killed) await jobs.KillKeyAsync(key, cancellation);
             return null;
         }
-        var candidateId = await db.Candidates.AsNoTracking().Where(x => x.Fingerprint == candidate.Fingerprint)
-            .Select(x => (Guid?)x.Id).SingleOrDefaultAsync(cancellation);
-        if (candidateId is null) return null;
+        var storedDraft = await db.Candidates.AsNoTracking().SingleOrDefaultAsync(
+            x => x.Fingerprint == candidate.Fingerprint, cancellation);
+        if (storedDraft is null || LearningEvidenceProvenance.ReconstructDraft(storedDraft) is not { } canonical)
+            return null;
+        // Evidence counts are intentionally not part of the fingerprint. Run the
+        // authoritative stored candidate, never a replacement supplied by the caller.
+        candidate = canonical;
         var lease = await jobs.AcquireKeyAsync(key, initial, budget, new(0, 0, timeMs), cancellation);
         if (lease is not { } owned) return null;
         // Reload before completion so another context's kill or lease takeover is visible.
@@ -197,7 +201,7 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
         var checkpoint = await db.Checkpoints.SingleOrDefaultAsync(x => x.Id == owned.JobId, cancellation);
         if (mode() != LearningWorkerMode.Enabled || checkpoint is null ||
             !checkpoint.Finish(owned, LearningJobOutcome.Succeeded, budget, db.Now())) return null;
-        var row = new LearningEvaluationRow(candidateId.Value, key, revision, evidence, eligibility, policy);
+        var row = new LearningEvaluationRow(storedDraft.Id, key, revision, evidence, eligibility, policy);
         db.Evaluations.Add(row);
         try
         {

@@ -246,6 +246,9 @@ migration and browser/device acceptance remain planned. CI pending.
   breach. Feed aggregate results into next improvement cycle. Never silently
   activate a version based on feedback alone. *(test)*
 
+
+RSI-15/16 foundation (partial): the offline evaluator reconstructs stored draft instructions and evidence from the code-owned allowlist before acquiring a lease, rejecting tampered or incompatible rows without invoking the adapter. Provenance checks share the same reconstruction. An unregistered aggregate-only monitoring policy checks compatible, non-overlapping skill/model/version cohorts, required sample denominators and unknowns, hard incidents, cost per successful task, p95 latency and quality regression; its typed decision can only restrict an already-enabled worker and recommend operator investigation/rollback review, never approve, release, resume or mutate production. Thresholds are supplied by the future reviewed pilot policy; no production defaults or live measurements are asserted. Tests added. CI pending; durable monitoring ingestion, independent trusted cohorts, global pause persistence, operator guidance UI and actual release/rollback integration remain planned.
+
 ## Phase 5: efficient execution harness (HarnessMM-inspired)
 
 Status: Approved 2026-12-12; RSI-17/18 inactive Android graph/validator and guarded decision eligibility foundations implemented (CI pending); RSI-19..21 planned, not built. Adopt the principles

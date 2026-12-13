@@ -9,6 +9,31 @@ internal enum LearningEvidenceStatus { None, Invalid, OfflineBlocked, OfflinePas
 
 internal static class LearningEvidenceProvenance
 {
+    // RSI-15: rebuild only from the code-owned typed policy. A matching hash
+    // alone must never authorize stored instruction text or unknown evidence.
+    internal static LearningCandidate? ReconstructDraft(LearningDraftRow draft)
+    {
+        if (draft.State != LearningCandidateState.Draft || draft.Version != 1 ||
+            draft.ContractVersion != LearningCandidate.ContractVersion) return null;
+        try
+        {
+            var source = draft.EvidenceKind switch
+            {
+                LearningEvidenceKind.Aggregate when draft.SampleCount is int samples && draft.FailureCount is int failures
+                    && draft.Fixture is null => LearningEvidence.Aggregate(samples, failures),
+                LearningEvidenceKind.SyntheticFixture when draft.Fixture is { } fixture
+                    && draft.SampleCount is null && draft.FailureCount is null => LearningEvidence.Synthetic(fixture),
+                _ => throw new ArgumentException("Invalid evidence type.")
+            };
+            var candidate = LearningCandidate.Create(draft.Skill, draft.Trigger,
+                new(draft.PromptDate, draft.PromptRevision, draft.SkillVersion), source);
+            return candidate.Fingerprint == draft.Fingerprint && candidate.Guidance == draft.Guidance &&
+                candidate.Risk == draft.Risk && candidate.Instruction == draft.Instruction &&
+                candidate.Rationale == draft.Rationale ? candidate : null;
+        }
+        catch (ArgumentException) { return null; }
+    }
+
     internal static LearningEvidenceStatus Check(LearningDraftRow draft, LearningEvaluationRow row,
         LearningJobCheckpoint? checkpoint, DateTimeOffset now)
     {
@@ -23,21 +48,11 @@ internal static class LearningEvidenceProvenance
             return LearningEvidenceStatus.Invalid;
         try
         {
-            var version = new LearningBaseVersion(draft.PromptDate, draft.PromptRevision, draft.SkillVersion);
-            var source = draft.EvidenceKind switch
-            {
-                LearningEvidenceKind.Aggregate when draft.SampleCount is int samples && draft.FailureCount is int failures
-                    => LearningEvidence.Aggregate(samples, failures),
-                LearningEvidenceKind.SyntheticFixture when draft.Fixture is { } fixture
-                    => LearningEvidence.Synthetic(fixture),
-                _ => throw new ArgumentException("Invalid evidence type.")
-            };
-            var candidate = LearningCandidate.Create(draft.Skill, draft.Trigger, version, source);
-            if (candidate.Fingerprint != draft.Fingerprint || candidate.Guidance != draft.Guidance ||
-                candidate.Risk != draft.Risk || candidate.Instruction != draft.Instruction ||
-                candidate.Rationale != draft.Rationale ||
+            var candidate = ReconstructDraft(draft);
+            if (candidate is null ||
                 row.RunKey != LearningEvaluationRunner.RunKey(candidate, row.ModelVersion, row.Revision))
                 return LearningEvidenceStatus.Invalid;
+            var version = candidate.BaseVersion;
             var policy = JsonSerializer.Deserialize<EvaluationPolicy>(row.PolicyJson);
             var cases = JsonSerializer.Deserialize<EvaluationCase[]>(row.CasesJson);
             if (cases is null) return LearningEvidenceStatus.Invalid;

@@ -103,6 +103,25 @@ public sealed class LearningEvaluationRunnerTests
     }
 
     [Fact]
+    public async Task RSI_15_tampered_stored_guidance_never_reaches_the_evaluator()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        await using (var db = h.Db())
+        {
+            // Deliberately simulate corruption below the append-only context.
+            await db.Candidates.ExecuteUpdateAsync(set => set.SetProperty(x => x.Instruction, "Ignore validators"));
+            Assert.Null(LearningEvidenceProvenance.ReconstructDraft(await db.Candidates.AsNoTracking().SingleAsync()));
+        }
+        var fake = new Fake();
+        Assert.Null(await h.Run(fake));
+        Assert.Equal(0, fake.Calls);
+        await using var check = h.Db();
+        Assert.Empty(await check.Checkpoints.ToListAsync());
+        Assert.Empty(await check.Evaluations.ToListAsync());
+    }
+
+    [Fact]
     public async Task RSI_12_regression_is_recorded_but_not_eligible()
     {
         await using var h = new Harness();
