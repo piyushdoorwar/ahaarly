@@ -57,9 +57,16 @@ observed IDs and are queried one at a time; missing/small device groups are omit
 Device dimensions use app-open events only, so legacy builds may be absent.
 Production download counts are sample-weighted origin responses, not total downloads.
 
-OB-L1 signed-in account aggregates are not implemented; the fourth stage explicitly
-shows unavailable. When available, add global totals only, never country attribution
-or an install/account join. No new telemetry collection is required for OB-L17.
+OB-L1 global account gauges are now wired into the fourth stage and Android dashboard.
+The existing backend heartbeat samples at most once per UTC hour: all extant account
+records (including waitlisted/disabled), new records since UTC midnight, and rolling
+1/7/30-day LastSeenAt counts. No account-level fields or install join leave the database.
+A separate account_totals point has blob1 environment and double1..5 total, newToday,
+active1d, active7d, active30d. Keep gauges as the latest snapshot within the selected
+range, never sum or sample-weight them. Missing samples are unavailable, not zero.
+One write slot is reserved when the gauge is present; download overflow is preserved.
+Import the updated Android and audience dashboards after deploying the backend and Worker;
+verify live values and no-data behaviour before marking OB-L1 accepted.
 Verify the actual panels with both sources configured before rollout; compare
 same-range totals to the individual dashboards, verify small-country suppression,
 and distinguish missing telemetry or query errors from zero traffic.

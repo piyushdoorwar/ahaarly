@@ -161,6 +161,10 @@ Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL
     profile notes, Google account identity, session tokens, and the Anthropic API key are
     never included. Turning the switch off stops collection, deletes queued events on the
     device, and resets the install ID.
+  - **Server account counts (OB-L1):** independent of device diagnostics, the server sends
+    only global aggregate counts of accounts, new registrations and 1/7/30-day activity
+    to the existing authenticated telemetry receiver. No account or install IDs, location,
+    health or chat information, or individual account activity leaves the database.
   The same text is the public privacy policy at `https://ahaarly.piyushdoorwar.com/privacy/`
   (SU-02), which adds one section about the website itself: no cookies, Cloudflare Web
   Analytics (cookieless, aggregate page views, SU-04), Google Fonts, served through

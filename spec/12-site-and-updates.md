@@ -52,7 +52,8 @@ release, the in-app update downloads the APK from the GitHub release instead of 
   fingerprinting and no cross-site tracking. No other analytics or third-party scripts.
   Google Fonts CSS and the beacon are the only external requests, except Google Identity
   Services on the account deletion page (GA-L4); that page creates no Ahaarly session or cookie. First-party app
-  diagnostics and usage follow [spec 21](21-observability.md) (`RL-16`).
+  diagnostics and usage follow [spec 21](21-observability.md) (`RL-16`), including the
+  separate global server-side account-count disclosure (OB-L1).
 
 ## Release manifest
 

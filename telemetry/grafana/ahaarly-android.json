@@ -237,7 +237,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 35
+        "y": 39
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -269,7 +269,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 4
+        "y": 8
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -301,7 +301,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 4
+        "y": 8
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -333,7 +333,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 12
+        "y": 16
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -365,7 +365,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 12
+        "y": 16
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -390,7 +390,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 20
+        "y": 24
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -415,7 +415,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 20
+        "y": 24
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -440,7 +440,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 20
+        "y": 24
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -465,7 +465,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 27
+        "y": 31
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -490,7 +490,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 40
+        "y": 44
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -516,7 +516,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 49
+        "y": 53
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -542,7 +542,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 58
+        "y": 62
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -568,7 +568,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 67
+        "y": 71
       },
       "datasource": {
         "type": "vertamedia-clickhouse-datasource",
@@ -585,6 +585,171 @@
         }
       ],
       "description": "Only measured end-to-end latency, including fallback work. Weighted quantiles account for Analytics Engine sampling; compare measured sample counts to the total task counts in the cohort table. Unknown latency is excluded. No synthetic fixtures or unapproved live producer."
+    },
+    {
+      "id": 60,
+      "type": "stat",
+      "title": "Total accounts",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT double1 AS accounts FROM ahaarly_backend WHERE index1 = 'account_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1"
+        }
+      ],
+      "description": "Latest aggregate snapshot within the selected range. All account records, including waitlisted or disabled accounts; activity is based on LastSeenAt, not device installs. No sample is no data, not zero."
+    },
+    {
+      "id": 61,
+      "type": "stat",
+      "title": "New accounts today (UTC)",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT double2 AS new_today FROM ahaarly_backend WHERE index1 = 'account_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1"
+        }
+      ],
+      "description": "Latest aggregate snapshot within the selected range. All account records, including waitlisted or disabled accounts; activity is based on LastSeenAt, not device installs. No sample is no data, not zero."
+    },
+    {
+      "id": 62,
+      "type": "stat",
+      "title": "Active accounts (24h)",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT double3 AS active_accounts FROM ahaarly_backend WHERE index1 = 'account_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1"
+        }
+      ],
+      "description": "Latest aggregate snapshot within the selected range. All account records, including waitlisted or disabled accounts; activity is based on LastSeenAt, not device installs. No sample is no data, not zero."
+    },
+    {
+      "id": 63,
+      "type": "stat",
+      "title": "Active accounts (7d)",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT double4 AS active_accounts FROM ahaarly_backend WHERE index1 = 'account_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1"
+        }
+      ],
+      "description": "Latest aggregate snapshot within the selected range. All account records, including waitlisted or disabled accounts; activity is based on LastSeenAt, not device installs. No sample is no data, not zero."
+    },
+    {
+      "id": 64,
+      "type": "stat",
+      "title": "Active accounts (30d)",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT double5 AS active_accounts FROM ahaarly_backend WHERE index1 = 'account_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1"
+        }
+      ],
+      "description": "Latest aggregate snapshot within the selected range. All account records, including waitlisted or disabled accounts; activity is based on LastSeenAt, not device installs. No sample is no data, not zero."
     }
   ],
   "links": [

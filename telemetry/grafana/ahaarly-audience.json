@@ -98,7 +98,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**Independent aggregates, not a cohort funnel.** Visits are Cloudflare RUM estimates; APK responses count origin GET 200/206 (cache hits and GitHub updates excluded); installations are distinct anonymous IDs observed in the range, not people or new installs. No identity joins or conversion percentages. Country totals can overlap across the range. Blank/error is not zero. Use a range of seven days by default and never exceed the provider's dataset limit."
+        "content": "**Independent aggregates, not a cohort funnel.** Visits are Cloudflare RUM estimates; APK responses count origin GET 200/206 (cache hits and GitHub updates excluded); installations are distinct anonymous IDs observed in the range, not people or new installs. No identity joins or conversion percentages. Country totals can overlap across the range. Blank/error is not zero. Use a range of seven days by default and never exceed the provider's dataset limit. Account counts are global snapshots only; they are not joined to the preceding country stages."
       },
       "fieldConfig": {
         "defaults": {},
@@ -339,23 +339,40 @@
     },
     {
       "id": 106,
-      "title": "Stage 4 · Signed-in accounts (unavailable)",
-      "type": "text",
+      "title": "Stage 4 · Global accounts (not country-linked)",
+      "type": "table",
+      "description": "Latest aggregate snapshot within the selected range. All account records, including waitlisted or disabled accounts; activity is based on LastSeenAt, not device installs. No sample is no data, not zero.",
       "gridPos": {
         "x": 8,
         "y": 14,
         "w": 8,
         "h": 5
       },
-      "options": {
-        "mode": "markdown",
-        "content": "OB-L1 account aggregates are not implemented yet. When available, show global daily/weekly/monthly account counts only; no country attribution and no installation-to-account joins."
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
       },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT timestamp AS sampled_at, double1 AS accounts, double2 AS new_today, double3 AS active_1d, double4 AS active_7d, double5 AS active_30d FROM ahaarly_backend WHERE index1 = 'account_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
       "fieldConfig": {
         "defaults": {},
         "overrides": []
       },
-      "transparent": true
+      "options": {
+        "showHeader": true
+      }
     },
     {
       "id": 107,

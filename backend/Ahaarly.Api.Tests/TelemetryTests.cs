@@ -87,6 +87,50 @@ public sealed class TelemetryTests
         Assert.Empty(buffer.DrainInterval());
     }
 
+    private sealed class AccountClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public async Task OB_L1_counts_only_account_aggregates_with_utc_and_rolling_boundaries()
+    {
+        var now = new DateTimeOffset(2026, 12, 13, 12, 0, 0, TimeSpan.Zero);
+        var clock = new AccountClock(now);
+        await using var sqlite = new SqliteConnection("Data Source=:memory:");
+        await sqlite.OpenAsync();
+        await using var db = new CatalogDb(new DbContextOptionsBuilder<CatalogDb>().UseSqlite(sqlite).Options, clock);
+        await db.Database.EnsureCreatedAsync();
+        Assert.Equal(new AccountTotalsPayload(0, 0, 0, 0, 0),
+            await TelemetryReporter.ReadAccountTotalsAsync(db, now, CancellationToken.None));
+        var samples = new[]
+        {
+            (now.AddHours(-1), now.AddHours(-1)),
+            (now.AddDays(-40), now.AddDays(-1)),
+            (now.AddDays(-40), now.AddDays(-7)),
+            (now.AddDays(-40), now.AddDays(-30)),
+            (now.AddDays(-40), now.AddDays(-30).AddMinutes(-1)),
+            (now.AddDays(-40), now.AddMinutes(1)),
+        };
+        for (var i = 0; i < samples.Length; i++)
+        {
+            clock.Now = samples[i].Item1;
+            db.Users.Add(new UserAccount
+            {
+                GoogleSub = $"synthetic-{i}", Email = $"sample-{i}@example.invalid",
+                DisplayName = "Synthetic", LastSeenAt = samples[i].Item2,
+            });
+            await db.SaveChangesAsync();
+        }
+        var totals = await TelemetryReporter.ReadAccountTotalsAsync(db, now, CancellationToken.None);
+        Assert.Equal(new AccountTotalsPayload(6, 1, 2, 3, 4), totals);
+        using var payload = JsonDocument.Parse(JsonSerializer.Serialize(totals, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        Assert.Equal(new[] { "active1d", "active30d", "active7d", "newToday", "total" },
+            payload.RootElement.EnumerateObject().Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal));
+        Assert.All(payload.RootElement.EnumerateObject(), property => Assert.Equal(JsonValueKind.Number, property.Value.ValueKind));
+    }
+
     [Fact]
     public async Task OB_03_sends_authenticated_heartbeat_with_runtime_db_http_and_catalog_metrics()
     {
@@ -176,6 +220,9 @@ public sealed class TelemetryTests
         Assert.Equal(2, metrics.GetProperty("catalogHits").GetInt64());
         Assert.Equal(1, metrics.GetProperty("catalogMisses").GetInt64());
         Assert.Equal(1, metrics.GetProperty("catalogUnavailable").GetInt64());
+        var accounts = root.GetProperty("accounts");
+        Assert.Equal(5, accounts.EnumerateObject().Count());
+        Assert.All(accounts.EnumerateObject(), property => Assert.Equal(0L, property.Value.GetInt64()));
         var download = Assert.Single(root.GetProperty("downloads").EnumerateArray());
         Assert.Equal(3, download.EnumerateObject().Count());
         Assert.Equal("0.3.3", download.GetProperty("version").GetString());

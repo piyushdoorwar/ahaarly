@@ -16,9 +16,10 @@ test("OB-L17 independent acquisition stages and production download aggregates",
     assert.match(query(id), /index1 = 'apk_download' AND blob1 = 'production' AND \$timeFilter/);
     assert.doesNotMatch(query(id), /JOIN/i);
   }
-  assert.equal(panel(106).type, "text");
-  assert.match(panel(106).options.content, /OB-L1.*not implemented/);
-  assert.ok(!panel(106).targets);
+  assert.equal(panel(106).type, "table");
+  assert.match(panel(106).title, /Global accounts/);
+  assert.match(query(106), /index1 = 'account_totals' AND blob1 = 'production' AND \$timeFilter ORDER BY timestamp DESC LIMIT 1/);
+  assert.doesNotMatch(query(106), /JOIN|SUM\(|blob[2-9]/i);
   assert.equal(new Set(d.panels.map(p => p.id)).size, d.panels.length);
 });
 
@@ -49,5 +50,16 @@ test("OB-L17 reuses website query contracts and links existing dashboards", () =
   }
   for (const v of ["CF_WEB_ANALYTICS","CF_ACCOUNT_ID","CF_ZONE_ID","datasource"]) {
     assert.ok(d.templating.list.some(t => t.name === v));
+  }
+});
+
+test("OB-L1 account gauges are never summed, joined to installs or made into fake zeroes", () => {
+  const android = load("ahaarly-android");
+  for (let i = 0; i < 5; i++) {
+    const p = android.panels.find(p => p.id === 60+i);
+    assert.ok(p);
+    assert.match(p.targets[0].query, new RegExp("^SELECT double" + (i+1) + " AS "));
+    assert.match(p.targets[0].query, /index1 = 'account_totals' AND blob1 = 'production' AND \$timeFilter ORDER BY timestamp DESC LIMIT 1/);
+    assert.doesNotMatch(p.targets[0].query, /SUM\(|JOIN|COALESCE/i);
   }
 });

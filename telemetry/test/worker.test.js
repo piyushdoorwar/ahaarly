@@ -317,6 +317,32 @@ describe("Cloudflare telemetry Worker", () => {
     });
   });
 
+  it("OB-L1 accepts only fixed account gauges on authenticated heartbeats without leaking extra fields", async () => {
+    const ctx = createTestEnv();
+    const accounts = { total: 9, newToday: 2, active1d: 3, active7d: 5, active30d: 8,
+      email: "private@example.invalid", accountId: "private" };
+    const send = body => worker.fetch(jsonRequest("/telemetry/v1/backend", body,
+      { Authorization: `Bearer ${ctx.env.TELEMETRY_BACKEND_SECRET}` }), ctx.env);
+    const denied = await worker.fetch(jsonRequest("/telemetry/v1/backend", { kind: "heartbeat", accounts }), ctx.env);
+    assert.equal(denied.status, 401);
+    assert.equal(ctx.backendPoints.length, 0);
+    assert.equal((await send({ kind: "heartbeat", environment: "production", accounts })).status, 202);
+    assert.deepEqual(ctx.backendPoints[1], { indexes: ["account_totals"], blobs: ["production"], doubles: [9, 2, 3, 5, 8] });
+    for (const bad of [null, {}, { ...accounts, active1d: 6 }, { ...accounts, total: "9" },
+      { ...accounts, newToday: -1 }, { ...accounts, active30d: 10 }]) {
+      assert.equal((await send({ kind: "heartbeat", accounts: bad })).status, 202);
+    }
+    assert.equal(ctx.backendPoints.filter(p => p.indexes[0] === "account_totals").length, 1);
+    await send({ kind: "heartbeat", accounts: { total: 0, newToday: 0, active1d: 0, active7d: 0, active30d: 0 } });
+    assert.deepEqual(ctx.backendPoints.at(-1).doubles, [0, 0, 0, 0, 0]);
+    const before = ctx.backendPoints.length;
+    const downloads = Array.from({ length: 257 }, (_, i) => ({ version: `1.0.${i}`, country: "IN", count: 1 }));
+    await send({ kind: "heartbeat", accounts, downloads });
+    const points = ctx.backendPoints.slice(before);
+    assert.equal(points.length, 250);
+    assert.equal(points.filter(p => p.indexes[0] === "apk_download").reduce((sum, p) => sum + p.doubles[0], 0), 257);
+  });
+
   it("OB-L16 writes only valid authenticated download aggregates and preserves heartbeat", async () => {
     const ctx = createTestEnv();
     const payload = {

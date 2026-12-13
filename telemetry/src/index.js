@@ -389,6 +389,20 @@ async function handleBackendTelemetry(request, env) {
     doubles,
   });
 
+  // OB-L1: a separate, fixed-width gauge keeps the 20 heartbeat doubles unchanged.
+  // Missing, malformed or inconsistent samples never turn into false zero counts.
+  const a = payload.accounts;
+  const accountCounts = kind === "heartbeat" && a && typeof a === "object" && !Array.isArray(a)
+    ? [a.total, a.newToday, a.active1d, a.active7d, a.active30d] : [];
+  const hasAccounts = accountCounts.length === 5 &&
+    accountCounts.every(n => Number.isSafeInteger(n) && n >= 0 && n <= 100_000_000) &&
+    accountCounts[1] <= accountCounts[0] && accountCounts[2] <= accountCounts[3] &&
+    accountCounts[3] <= accountCounts[4] && accountCounts[4] <= accountCounts[0];
+  if (hasAccounts) {
+    metrics.writeDataPoint({ indexes: ["account_totals"], blobs: [environment], doubles: accountCounts });
+  }
+  // OB-L16: reserve a point for the optional account gauge; preserve overflow counts.
+  const downloadLimit = MAX_DOWNLOAD_DIMENSIONS - (hasAccounts ? 1 : 0);
   // OB-L16: authenticated heartbeat carries interval aggregates, not download records.
   if (kind === "heartbeat" && Array.isArray(payload.downloads)) {
     const seen = new Set();
@@ -409,7 +423,7 @@ async function handleBackendTelemetry(request, env) {
       const key = apkVersion + ":" + country;
       if (seen.has(key)) continue;
       seen.add(key);
-      if (apkVersion === "other" || dimensions === MAX_DOWNLOAD_DIMENSIONS) {
+      if (apkVersion === "other" || dimensions === downloadLimit) {
         overflow += count;
         continue;
       }

@@ -42,6 +42,8 @@ internal sealed record HeartbeatMetricsPayload(
     long CatalogUnavailable,
     long LocalFoodHits);
 
+internal sealed record AccountTotalsPayload(long Total, long NewToday, long Active1d, long Active7d, long Active30d);
+
 internal sealed record BackendHeartbeatPayload(
     string Kind,
     string Environment,
@@ -49,7 +51,8 @@ internal sealed record BackendHeartbeatPayload(
     string Route,
     string Status,
     HeartbeatMetricsPayload Metrics,
-    IReadOnlyList<DownloadCountPayload> Downloads);
+    IReadOnlyList<DownloadCountPayload> Downloads,
+    AccountTotalsPayload? Accounts);
 
 internal sealed record BackendServerErrorPayload(
     string Kind,
@@ -141,6 +144,7 @@ internal sealed class TelemetryReporter : BackgroundService
     private DateTimeOffset previousWallTime;
     private int previousGen2Collections;
     private long[] previousLookupCounts;
+    private DateTimeOffset? lastAccountSnapshotHour;
 
     public TelemetryReporter(
         IConfiguration configuration,
@@ -390,6 +394,7 @@ internal sealed class TelemetryReporter : BackgroundService
         var vmMemoryPct = ReadHostMemoryUsedPercent();
         var vmDiskPct = ReadDiskUsedPercent();
         var (pgReady, pgLatencyMs, pgConnections, pgSizeMb) = await ProbeDatabaseAsync(cancellation);
+        var accounts = pgReady ? await CollectAccountsIfDueAsync(now, cancellation) : null;
         var (httpReq, http5xx, http429, httpP95Ms) = httpBuffer.DrainInterval();
 
         var metrics = new HeartbeatMetricsPayload(
@@ -421,7 +426,57 @@ internal sealed class TelemetryReporter : BackgroundService
             Route: "system",
             Status: pgReady ? "ok" : "db_unavailable",
             Metrics: metrics,
-            Downloads: downloads.DrainInterval());
+            Downloads: downloads.DrainInterval(),
+            Accounts: accounts);
+    }
+
+    // OB-L1: read only aggregate counts, at most once per UTC hour on a healthy database.
+    // A failed sample is absent, not a zero count; ordinary operational heartbeats still run.
+    private async Task<AccountTotalsPayload?> CollectAccountsIfDueAsync(DateTimeOffset now, CancellationToken cancellation)
+    {
+        var hour = new DateTimeOffset(now.UtcDateTime.Date.AddHours(now.UtcDateTime.Hour), TimeSpan.Zero);
+        lock (sampleSync)
+        {
+            if (lastAccountSnapshotHour >= hour)
+                return null;
+            lastAccountSnapshotHour = hour;
+        }
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            timeout.CancelAfter(TimeSpan.FromSeconds(3));
+            return await ReadAccountTotalsAsync(db, now, timeout.Token);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // No identifiers, query values, or database exception text in telemetry.
+            return null;
+        }
+    }
+
+    internal static async Task<AccountTotalsPayload> ReadAccountTotalsAsync(
+        CatalogDb db, DateTimeOffset now, CancellationToken cancellation)
+    {
+        now = now.ToUniversalTime();
+        var today = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+        var day = now.AddDays(-1);
+        var week = now.AddDays(-7);
+        var month = now.AddDays(-30);
+        // One SQL aggregate statement; no account rows or identifiers are materialized.
+        return await db.Users.AsNoTracking().GroupBy(_ => 1)
+            .Select(g => new AccountTotalsPayload(
+                g.LongCount(),
+                g.LongCount(u => u.CreatedAt >= today && u.CreatedAt <= now),
+                g.LongCount(u => u.LastSeenAt >= day && u.LastSeenAt <= now),
+                g.LongCount(u => u.LastSeenAt >= week && u.LastSeenAt <= now),
+                g.LongCount(u => u.LastSeenAt >= month && u.LastSeenAt <= now)))
+            .FirstOrDefaultAsync(cancellation) ?? new AccountTotalsPayload(0, 0, 0, 0, 0);
     }
 
     private async Task<(bool Ready, double LatencyMs, int Connections, double SizeMb)> ProbeDatabaseAsync(

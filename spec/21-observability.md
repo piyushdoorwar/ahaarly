@@ -1,6 +1,6 @@
 # 21 First-party observability and telemetry
 
-Status: Approved (OB-L14 edge country and OB-L15 app-open device metadata and OB-L16 origin APK counts implemented; CI and rollout acceptance pending; OB-L13 dashboard and query contracts implemented (live data source configuration/acceptance pending); OB-L17 dashboard implemented (live setup/acceptance and OB-L1/OB-L11 dependencies pending); spec 33 learning integration planned). Previous status: Built
+Status: Approved (OB-L1 account aggregate heartbeat, Worker and dashboards implemented; CI/live acceptance pending; OB-L14 edge country and OB-L15 app-open device metadata and OB-L16 origin APK counts implemented; CI and rollout acceptance pending; OB-L13 dashboard and query contracts implemented (live data source configuration/acceptance pending); OB-L17 dashboard implemented (live setup/acceptance and OB-L11 dependency and OB-L1 live acceptance pending); spec 33 learning integration planned). Previous status: Built
 
 Ahaarly sends first-party operational metrics, basic app feature usage, non-fatal error
 codes, and crash stack traces to a Cloudflare Worker on the shared domain. The Worker
@@ -238,6 +238,13 @@ Android telemetry, and an update to the privacy text (OB-09) before it ships.
   computed in PostgreSQL: total accounts, new sign-ups that day, and accounts seen in the
   last 1, 7, and 30 days (from `LastSeenAt`). Only the totals leave the database. Grafana
   shows daily, weekly, and monthly active accounts alongside active installs.
+  Implementation: one aggregate-only database statement at most once per UTC hour,
+  new accounts since UTC midnight, rolling 1/7/30-day activity as of sampling, all
+  extant accounts including waitlisted/disabled. Missing samples stay absent. A
+  separate authenticated account_totals gauge preserves heartbeat columns and the
+  250-point budget; dashboards read latest snapshots, never sum gauges. No country,
+  account identifiers or joins. Privacy disclosures updated; CI and live comparison
+  with database counts pending. *(test)*
 - OB-L2 **AI cost and quality per user message.** One `ai_turn` event per completed user
   message, with: tier and model (MR-02), routing reason (MR-08), input, output, cache-write
   and cache-read tokens summed over the message's requests, request count, photo count,
@@ -303,7 +310,7 @@ RSI-21/26 ([spec 33](33-ai-continuous-improvement.md)) extends quality metrics w
 
 ## Later: audience (countries, devices, sources)
 
-Status: Approved 2026-12-10. OB-L13 website dashboard and query contracts implemented (live data source setup/acceptance pending); OB-L14..16 implemented (CI and rollout acceptance pending); OB-L17 aggregate dashboard implemented (live setup/acceptance and OB-L1/OB-L11 dependencies pending). Where people come from and what they use, from data
+Status: Approved 2026-12-10. OB-L13 website dashboard and query contracts implemented (live data source setup/acceptance pending); OB-L14..16 implemented (CI and rollout acceptance pending); OB-L17 aggregate dashboard implemented (live setup/acceptance and OB-L11 dependency and OB-L1 live acceptance pending). Where people come from and what they use, from data
 Cloudflare already has or derives at the edge. Same rules as the section above: counts only,
 no IP addresses stored, no account identifiers in Android telemetry, and the privacy text
 (OB-09) updated before any new field ships.
