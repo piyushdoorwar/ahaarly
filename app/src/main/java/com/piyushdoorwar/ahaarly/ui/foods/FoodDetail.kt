@@ -30,6 +30,10 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -63,15 +67,31 @@ internal fun FoodDetailPage(
     barcodeMatch: Boolean = false, onRecheck: (() -> Unit)? = null,
     onAddBarcode: (() -> Unit)? = null, showBarcodeNudge: Boolean = false,
     onDismissBarcodeNudge: () -> Unit = {},
+    modalActive: Boolean = false,
 ) {
     val colors = LocalAhaarlyColors.current
     val food = ref.food
+    val editOpener = remember(ref.id) { FocusRequester() }
+    val deleteOpener = remember(ref.id) { FocusRequester() }
+    val barcodeOpener = remember(ref.id) { FocusRequester() }
+    val updateOpener = remember(ref.id) { FocusRequester() }
+    val modalFocus = rememberModalFocusOwner()
+    modalFocus.RestoreWhenClosed(modalActive)
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("", onBack) {
-            if (onAddBarcode != null) HeaderIcon(AppIcons.packagedFood, "Add barcode", onAddBarcode)
-            HeaderIcon(AppIcons.edit, "Edit ${food.label}", onEdit)
-            HeaderIcon(AppIcons.delete, "Delete ${food.label}", Modifier, tint = colors.danger, onClick = onDelete)
+            if (onAddBarcode != null) HeaderIcon(AppIcons.packagedFood, "Add barcode", Modifier.focusRequester(barcodeOpener)) {
+                modalFocus.capture(barcodeOpener, editOpener)
+                onAddBarcode()
+            }
+            HeaderIcon(AppIcons.edit, "Edit ${food.label}", Modifier.focusRequester(editOpener)) {
+                modalFocus.capture(editOpener)
+                onEdit()
+            }
+            HeaderIcon(AppIcons.delete, "Delete ${food.label}", Modifier.focusRequester(deleteOpener), tint = colors.danger) {
+                modalFocus.capture(deleteOpener, editOpener)
+                onDelete()
+            }
         }
         Column(
             Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -85,7 +105,8 @@ internal fun FoodDetailPage(
             MacroSplit(food)
             NutritionFactsLabel(food)
         }
-        PrimaryButton(onUpdate, Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        PrimaryButton({ modalFocus.capture(updateOpener, editOpener); onUpdate() },
+            Modifier.focusRequester(updateOpener).widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
             Text("Update with AI")
         }
     }

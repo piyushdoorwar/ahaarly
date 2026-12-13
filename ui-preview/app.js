@@ -762,7 +762,8 @@ function restoreFocus(snapshot) {
 }
 function focusOverlay() {
   const dialog = activeDialog();
-  if (!dialog || dialog.contains(document.activeElement)) return;
+  if (!dialog) return;
+  if (dialog.contains(document.activeElement) && !(ui.modal?.id === "menu" && ui.chatActionId != null)) return;
   if (ui.modal?.id === "chatOptions") dialog.querySelector("button")?.focus({ preventScroll: true });
   else if (ui.modal?.id === "menu" && ui.chatActionId != null) {
     const link = dialog?.querySelector('[data-chat-id="' + ui.chatActionId + '"] .history-link');
@@ -786,6 +787,7 @@ function draw() {
   const view = V.page(state, ui);
   const surface = el("main", "app " + (view.className || ""));
   let pinned;
+  let refreshPinned;
   if (view.title || view.back) {
     const h = view.title ? el("h1", "", view.title) : el("span", "header-spacer");
     if (view.subtitle) h.append(el("small", "", view.subtitle));
@@ -822,6 +824,7 @@ function draw() {
       band.inert = visible;
       band.setAttribute("aria-hidden", String(visible));
     };
+    refreshPinned = updatePinned;
     body.addEventListener("scroll", updatePinned, { passive: true });
     requestAnimationFrame(updatePinned);
   }
@@ -852,6 +855,8 @@ function draw() {
   const dayId = ui.page === "day" ? state.dayChat : null;
   body.scrollTop = ui.returnScroll ?? (!unchanged && dayId != null ? ui.dayScroll[dayId] ?? body.scrollHeight : scroll);
   delete ui.returnScroll;
+  // Resolve pinned vs scrolling header before selecting a focus target.
+  refreshPinned?.();
   for (const dialogBody of app.querySelectorAll(".dialog-body")) dialogBody.scrollTop = dialogScroll.get(dialogBody.dataset.modal) || 0;
   if (ui.jumpToMessage != null) {
     if (dayId != null) { ui.dayFollow[dayId] = false; delete ui.followPending[dayId]; }
@@ -870,6 +875,7 @@ function draw() {
     const requested = pendingFocus;
     pendingFocus = null;
     restoreFocus(requested);
+    if (ui.modal?.id === "menu" && ui.chatActionId != null) focusOverlay();
   } else if (ui.modal) {
     if (oldModal === ui.modal.id && previousFocus) restoreFocus(previousFocus);
     else focusOverlay();

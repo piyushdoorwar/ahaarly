@@ -117,8 +117,10 @@ fun ChatComposer(
     LaunchedEffect(requestLabelPhoto) {
         if (requestLabelPhoto) {
             onLabelPhotoRequested?.invoke()
-            if (enabled && slots > 0) attachmentSheet = AttachmentSheet.Camera
-            else vm.showError("Remove a photo before adding another.")
+            if (enabled && slots > 0) {
+                modalFocus.capture(attachmentOpener)
+                attachmentSheet = AttachmentSheet.Camera
+            } else vm.showError("Remove a photo before adding another.")
         }
     }
 

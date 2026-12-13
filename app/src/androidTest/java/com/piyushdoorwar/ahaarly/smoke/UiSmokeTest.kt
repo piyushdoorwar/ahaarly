@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.CaptureSheet
@@ -112,18 +113,31 @@ class UiSmokeTest {
                 }
             }
         }
-        // Enter keyboard mode using an actual key event, then activate the opener.
-        compose.onNodeWithText("Open actions").performKeyInput { pressKey(Key.Tab) }
-        compose.onNodeWithText("Open actions").performClick()
+        // A real key switches to keyboard mode. Semantic activation does not
+        // subsequently inject a touch event that changes that input mode.
+        val open = compose.onNodeWithText("Open actions")
+        open.performKeyInput { pressKey(Key.Tab) }
+        fun activate(node: SemanticsNodeInteraction) =
+            node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
+        fun awaitFocus(node: SemanticsNodeInteraction) {
+            compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+        }
+        activate(open)
         compose.onNodeWithText("Actions").assertIsDisplayed()
-        compose.onNodeWithText("Choose capture").performClick()
+        val close = compose.onNodeWithContentDescription("Close")
+        awaitFocus(close)
+        activate(compose.onNodeWithText("Choose capture"))
         compose.onNodeWithText("Capture").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Close").performClick()
+        awaitFocus(close)
+        activate(close)
         compose.onNodeWithText("Capture").assertDoesNotExist()
+        awaitFocus(open)
         compose.onNodeWithText("Invented draft").assertIsDisplayed()
-        compose.onNodeWithText("Open actions").performClick()
-        compose.onNodeWithContentDescription("Close").performKeyInput { pressKey(Key.Escape) }
+        activate(open)
+        awaitFocus(close)
+        close.performKeyInput { pressKey(Key.Escape) }
         compose.onNodeWithText("Actions").assertDoesNotExist()
+        awaitFocus(open)
         compose.onNodeWithText("Invented draft").assertIsDisplayed()
     }
 

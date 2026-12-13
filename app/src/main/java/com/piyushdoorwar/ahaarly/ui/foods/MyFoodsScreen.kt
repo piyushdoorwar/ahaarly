@@ -158,6 +158,7 @@ fun MyFoodsScreen(
     if (selected != null) FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
         onDelete = { vm.requestDeletion(selected) }, onUpdate = { if (needsApiKey) edit = true else { selectedId = null; openChat(selected, null, false, false) } },
         barcodeMatch = selected.id == matchedSavedId,
+        modalActive = edit || barcodeOpen || attachBarcodeTo != null || deletion != null || storing,
         onAddBarcode = if (selected.food.barcode == null && selected.food.source == MyFoodSource.LABEL_PHOTO) {
             { attachBarcodeTo = selected }
         } else null,
@@ -432,6 +433,10 @@ fun FoodEditorChatScreen(
     val saving = saveAttempt.saving || storing
     var sharing by remember(session.id) { mutableStateOf<Pair<MyFood, CatalogDraftReview>?>(null) }
     var reviewedFood by remember(session.id) { mutableStateOf<MyFood?>(null) }
+    val reviewOpener = remember(session.id) { FocusRequester() }
+    val manualOpener = remember(session.id) { FocusRequester() }
+    val reviewFocus = rememberModalFocusOwner()
+    reviewFocus.RestoreWhenClosed(review || sharing != null || saving)
     var submittingSeed by remember(session.id) { mutableStateOf(false) }
     var savingConsent by remember(session.id) { mutableStateOf(false) }
     var reporting by remember(session.id) { mutableStateOf<ReportTarget?>(null) }
@@ -580,7 +585,8 @@ fun FoodEditorChatScreen(
                         }
                         val issues = session.food.issues()
                         if (issues.isNotEmpty() && !session.captureMode) Text("Check: ${issues.joinToString(", ")}", color = colors.warning)
-                        PrimaryButton({ review = true }, Modifier.fillMaxWidth(), enabled = !session.action.busy && !saving) {
+                        PrimaryButton({ reviewFocus.capture(reviewOpener); review = true },
+                            Modifier.focusRequester(reviewOpener).fillMaxWidth(), enabled = !session.action.busy && !saving) {
                             Text("Review draft")
                         }
                     }
@@ -594,7 +600,8 @@ fun FoodEditorChatScreen(
             }
         }
         if (needsApiKey && !session.seeding && !session.hasProposal) TextButton(enabled = !session.action.busy && !saving,
-            onClick = { review = true }) { Text("Enter food details manually") }
+            modifier = Modifier.focusRequester(manualOpener),
+            onClick = { reviewFocus.capture(manualOpener); review = true }) { Text("Enter food details manually") }
         ChatComposer(if (pendingSend?.fromComposer == true) ChatDraft() else session.draft, !session.action.busy && !saving, vm, session.id,
             Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 16.dp, vertical = 8.dp),
             requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest,
