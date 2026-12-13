@@ -4,13 +4,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.CaptureSheet
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import android.net.Uri
+import android.view.KeyEvent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -113,32 +113,45 @@ class UiSmokeTest {
                 }
             }
         }
-        // A real key switches to keyboard mode. Semantic activation does not
-        // subsequently inject a touch event that changes that input mode.
+        // Explicitly establish the platform input mode. A Compose test key alone
+        // is not proof that the emulator left touch mode. No production mode override.
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
         val open = compose.onNodeWithText("Open actions")
-        open.performKeyInput { pressKey(Key.Tab) }
         fun activate(node: SemanticsNodeInteraction) =
             node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
-        fun awaitFocus(node: SemanticsNodeInteraction) {
-            compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+        fun awaitFocus(node: SemanticsNodeInteraction, stage: String) {
+            try {
+                compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+            } catch (error: ComposeTimeoutException) {
+                throw AssertionError("Expected keyboard focus at $stage. " +
+                    compose.onAllNodes(isFocused()).fetchSemanticsNodes().joinToString { it.config.toString() }, error)
+            }
+            node.assertIsFocused()
         }
-        activate(open)
-        compose.onNodeWithText("Actions").assertIsDisplayed()
-        val close = compose.onNodeWithContentDescription("Close")
-        awaitFocus(close)
-        activate(compose.onNodeWithText("Choose capture"))
-        compose.onNodeWithText("Capture").assertIsDisplayed()
-        awaitFocus(close)
-        activate(close)
-        compose.onNodeWithText("Capture").assertDoesNotExist()
-        awaitFocus(open)
-        compose.onNodeWithText("Invented draft").assertIsDisplayed()
-        activate(open)
-        awaitFocus(close)
-        close.performKeyInput { pressKey(Key.Escape) }
-        compose.onNodeWithText("Actions").assertDoesNotExist()
-        awaitFocus(open)
-        compose.onNodeWithText("Invented draft").assertIsDisplayed()
+        try {
+            instrumentation.setInTouchMode(false)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+            awaitFocus(open, "opener before opening")
+            activate(open)
+            compose.onNodeWithText("Actions").assertIsDisplayed()
+            val close = compose.onNodeWithContentDescription("Close")
+            awaitFocus(close, "action sheet close")
+            activate(compose.onNodeWithText("Choose capture"))
+            compose.onNodeWithText("Capture").assertIsDisplayed()
+            awaitFocus(close, "capture sheet close")
+            activate(close)
+            compose.onNodeWithText("Capture").assertDoesNotExist()
+            awaitFocus(open, "opener after capture close")
+            compose.onNodeWithText("Invented draft").assertIsDisplayed()
+            activate(open)
+            awaitFocus(close, "action sheet reopened")
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ESCAPE)
+            compose.onNodeWithText("Actions").assertDoesNotExist()
+            awaitFocus(open, "opener after Escape")
+            compose.onNodeWithText("Invented draft").assertIsDisplayed()
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
     }
 
     @Test fun LK_22_attachment_open_and_remove_targets_are_separate() {
