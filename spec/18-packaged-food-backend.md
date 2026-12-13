@@ -1,6 +1,6 @@
 # 18 Packaged food backend and hosting
 
-Status: Approved (Built and live: the backend API, PostgreSQL schema, container stack, transition updater `UP-08`, CI/CD `PB-01`..`PB-05`, the Lightsail VM, Cloudflare Tunnel, domain cutover and AWS publishing `PB-06`..`PB-09`, and the per-account rate limits `PB-10`. Not built: the load test `PB-11` and Grafana alerts `PB-12`, both before production, M11)
+Status: Approved (Built and live: the backend API, PostgreSQL schema, container stack, transition updater `UP-08`, CI/CD `PB-01`..`PB-05`, the Lightsail VM, Cloudflare Tunnel, domain cutover and AWS publishing `PB-06`..`PB-09`, and the per-account rate limits `PB-10`. Not complete: load test `PB-11` and live Grafana alerts `PB-12` before M11; VM memory alert definition implemented, hosted proxy rules depend on spec 24 and PB-11)
 
 ## Product lookup
 
@@ -226,14 +226,17 @@ RSI-22..26 evaluates optional provider-neutral retain/recall/reflect in the back
   supports changing it.
 - PB-12 Before production, add Grafana alerts (OB-L6) for VM memory above 85% for 10
   minutes, AI proxy error rate above 5% for 10 minutes, and AI proxy time to first byte
-  above a threshold set from PB-11.
+  above a threshold set from PB-11. VM memory rule definition implemented with a recent
+  production heartbeat and ten-minute pending period; CI/live activation pending. Proxy
+  rules remain unavailable until spec 24 telemetry and PB-11 latency baseline exist.
 
 ## Edge observability, after cutover
 
 Status: PB-L1 lands before the open beta (M10c); PB-L2 waits until after production (M11),
 unless the beta shows it is needed (PL-Q14).
 
-- PB-L1 Enable Cloudflare Tunnel Health Alerts (free Zero Trust notification) so
+- PB-L1 Enable Cloudflare Tunnel Health Alerts (free Zero Trust notification; setup and
+  operator email delivery verification documented in telemetry/README.md, live acceptance pending) so
   tunnel disconnects or degraded status send an operator alert, and use Cloudflare
   Edge Analytics alongside `/admin` (`PB-04`), `/api/health`, and the Cloudflare
   telemetry Worker + Grafana Cloud dashboards ([spec 21](21-observability.md)) for

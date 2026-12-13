@@ -96,7 +96,67 @@ details. Re-import the four detailed dashboards for their overview links. Verify
 account snapshot age, same-range source values, no-data handling, provider errors,
 both source selections and links in Grafana before recording live acceptance.
 The JSON/query contract is implemented; live import, OB-L10 coverage, remaining
-Cloudflare contracts and OB-L6/PB-12 alert setup are not complete.
+Cloudflare contracts and live OB-L6/PB-12 alert activation are not complete.
+
+## Operational alerts (OB-L6 / PB-12 / PB-L1)
+
+The source of truth for rule definitions is grafana/operational-alerts.json.
+The renderer produces a Grafana-managed legacy provisioning API rule group, with
+stable rule UIDs and explicit existing contact point. It never calls Grafana itself.
+Rules evaluate once per minute; use a dedicated operator-only folder/group and the
+existing read-only Altinity ClickHouse datasource with server-side alert support.
+
+| Rule | Condition | Pending |
+| --- | --- | --- |
+| Missing production heartbeat | No heartbeat in preceding 10 minutes | None |
+| PostgreSQL unready | Latest heartbeat within 3 minutes reports false | None |
+| API 5xx share | Weighted 5-minute ratio > 2%, nonzero request denominator | 10 minutes |
+| VM memory | Latest heartbeat within 3 minutes > 85% | 10 minutes |
+| Crash-free installs by version | 24-hour share < 99%, at least 100 observed anonymous installs per version | 5 minutes |
+
+The 100-install minimum and 5-minute pending period are initial conservative
+defaults chosen for the small beta; tune against actual install volume. Historical
+process exits are not uncaught crashes and are excluded from the crash-free
+cohort. Distinct installs are observed IDs, not accounts or exact population
+counts under sampling. Below-minimum cohorts intentionally do not fire; a
+query execution error remains Error. Backend absence is independently monitored;
+no request denominator or recent measurement is NoData, never fabricated zero.
+The heartbeat absence query returns a count even when there are no rows.
+
+Deployment and acceptance (operator action; not performed by CI):
+1. In Grafana, confirm the Altinity datasource is healthy and supports backend
+   alert queries, identify its UID, create a dedicated Ahaarly operations folder
+   and an existing email contact point with the intended operator recipient.
+   Test the contact point and verify receipt. Do not edit shared routing.
+2. Render the paused payload from the repo root:
+   node telemetry/grafana/render-operational-alerts.mjs DATASOURCE_UID FOLDER_UID "CONTACT_POINT_NAME" > /tmp/ahaarly-alerts.json
+3. Inspect all queries in Explore and preview them in Grafana alerting. Ensure
+   numeric table results contain one numeric value per row, with version as a
+   string label for crash-free. Check raw SQL, time windows, backend data-source
+   execution, no-data and error paths. Do not activate if preview fails.
+4. Review any existing rules in the dedicated group; the group PUT replaces
+   its contents, so never point this at a shared group. With a scoped Grafana
+   service account token stored outside the repo, PUT the rendered JSON to
+   /api/v1/provisioning/folder/FOLDER_UID/rule-groups/ahaarly-operations
+   (Content-Type application/json). Review the response and rule group.
+   No account-specific IDs or tokens belong in version control.
+5. Validate rule states and contact-point delivery with an isolated test alert;
+   never deliberately interrupt production. Render again with --activate and
+   PUT only after operator approval and preview. Verify each evaluation and
+   delivery of firing/resolved notifications. To pause, render without the
+   flag and apply to the same dedicated group. Confirm datasource-error/no-data
+   routing in the operator's notification policy, including synthetic alerts.
+6. PB-L1: in Cloudflare Notifications, configure the native Tunnel Health Alert
+   for the Ahaarly tunnel and intended operator email, verify the scope,
+   notification settings and receipt using supported test facilities or
+   an isolated nonproduction tunnel. No request-volume proxy for tunnel status.
+7. Hosted AI error >5% for 10 minutes and TTFB alert remain deferred until spec
+   24 supplies the proxy metrics and PB-11 determines the TTFB threshold.
+
+References: [Grafana alert provisioning](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/api-legacy/alerting_provisioning/),
+[Altinity datasource alerting](https://grafana.com/grafana/plugins/vertamedia-clickhouse-datasource/),
+[Cloudflare tunnel observability](https://developers.cloudflare.com/tunnel/observability/).
+Live rule import, query evaluation and notification acceptance remain pending.
 
 ## Local verification
 

@@ -1138,7 +1138,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Open proxy streams, hosted Anthropic errors and time to first byte depend on spec 24. Device-to-Claude requests do not traverse the backend proxy. Operational alerts OB-L6 / PB-12 remain a separate task."
+        "content": "Open proxy streams, hosted Anthropic errors and time to first byte depend on spec 24. Device-to-Claude requests do not traverse the backend proxy. Five OB-L6/PB-12 alert definitions exist in the repository; live activation and hosted proxy alerts remain pending."
       },
       "fieldConfig": {
         "defaults": {},
@@ -1317,7 +1317,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "The existing edge query measures HTTP requests, not WAF blocks or tunnel health. Until dedicated read-only contracts are validated, inspect those in [Cloudflare](https://dash.cloudflare.com/). Do not infer tunnel availability from request counts."
+        "content": "The existing edge query measures HTTP requests, not WAF blocks or tunnel health. Until dedicated read-only contracts are validated, inspect those in [Cloudflare](https://dash.cloudflare.com/). Do not infer tunnel availability from request counts. PB-L1 uses Cloudflare's native Tunnel Health Alert; operator setup and delivery verification are pending."
       },
       "fieldConfig": {
         "defaults": {},

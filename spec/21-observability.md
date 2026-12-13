@@ -1,6 +1,6 @@
 # 21 First-party observability and telemetry
 
-Status: Approved (OB-L11 overview dashboard/query contracts implemented for available metrics; CI/live acceptance and missing source contracts pending; OB-L7 historical Android exit reporting implemented; CI/device/live acceptance pending; OB-L1 account aggregate heartbeat, Worker and dashboards implemented; CI/live acceptance pending; OB-L14 edge country and OB-L15 app-open device metadata and OB-L16 origin APK counts implemented; CI and rollout acceptance pending; OB-L13 dashboard and query contracts implemented (live data source configuration/acceptance pending); OB-L17 dashboard implemented (live setup/acceptance and OB-L1 live acceptance pending; OB-L11 link implemented); spec 33 learning integration planned). Previous status: Built
+Status: Approved (OB-L6 five operational alert definitions and paused group renderer implemented; CI/live activation and PB-L1 notification pending; OB-L11 overview dashboard/query contracts implemented for available metrics; CI/live acceptance and missing source contracts pending; OB-L7 historical Android exit reporting implemented; CI/device/live acceptance pending; OB-L1 account aggregate heartbeat, Worker and dashboards implemented; CI/live acceptance pending; OB-L14 edge country and OB-L15 app-open device metadata and OB-L16 origin APK counts implemented; CI and rollout acceptance pending; OB-L13 dashboard and query contracts implemented (live data source configuration/acceptance pending); OB-L17 dashboard implemented (live setup/acceptance and OB-L1 live acceptance pending; OB-L11 link implemented); spec 33 learning integration planned). Previous status: Built
 
 Ahaarly sends first-party operational metrics, basic app feature usage, non-fatal error
 codes, and crash stack traces to a Cloudflare Worker on the shared domain. The Worker
@@ -268,6 +268,15 @@ Android telemetry, and an update to the privacy text (OB-09) before it ships.
   share below 99% for a version with enough active installs, API `5xx` above 2% for 10
   minutes, PostgreSQL not ready, no backend heartbeat for 10 minutes, and the Cloudflare
   Tunnel health alert (PB-L1).
+  Implemented: version-controlled production heartbeat absence (10m), PostgreSQL readiness,
+  5xx share (rolling 5m, above 2% for 10m), VM memory (PB-12), and crash-free by version
+  (24h, at least 100 observed installs, 5m pending). The minimum cohort and pending period
+  are initial operator-tunable defaults, not additional tracking. Queries use existing
+  aggregate data; insufficient crash cohorts do not alert; missing backend measurements
+  are distinct from healthy zero and execution errors remain errors. Render a dedicated
+  paused Grafana rule group with explicit existing email contact point; preview datasource
+  evaluations and test delivery before activation. PB-L1 uses native Cloudflare notification,
+  not a fabricated metric. CI and live acceptance pending. *(test)*
 - OB-L7 **ANRs and other exits.** On start, the app reads
   `ActivityManager.getHistoricalProcessExitReasons` (Android 11+) for exits since the last
   read and reports ANRs and low-memory kills as counts with app version and screen area.
