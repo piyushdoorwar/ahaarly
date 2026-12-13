@@ -157,7 +157,10 @@ function fieldControl(d) {
     else if (d.key === "query") ui.query = input.value;
     else ui.fields[d.key] = input.value;
     if (d.input === "search") refreshFilter(d.key);
-    if (ui.modal?.id === "editItem" && d.key === "amount") refreshScaledNutrients();
+    if (ui.modal?.id === "editItem") {
+      if (d.key === "amount" || d.key === "unit") refreshScaledNutrients();
+      refreshEntryEditReason();
+    }
     if (ui.modal?.id === "foodEditor") refreshFoodChanges();
     if (ui.modal?.id === "localLabel") {
       const footer = app.querySelector(".dialog [data-local-label-footer]");
@@ -335,6 +338,18 @@ function block(d) {
         }
       }
       return node;
+    }
+    case "entryEditFooter": {
+      const reason = el("p", "t bodyMedium muted", d.reason);
+      reason.id = "entry-edit-reason";
+      reason.hidden = !d.reason;
+      reason.setAttribute("aria-live", "polite");
+      const apply = act("button primary", d.label, ["applyItem"]);
+      apply.disabled = Boolean(d.reason);
+      if (d.reason) apply.setAttribute("aria-describedby", reason.id);
+      const footer = add(el("div", "col"), [reason, add(el("div", "row end"), [act("button text", "Cancel", ["close"]), apply])]);
+      footer.dataset.entryEditFooter = "";
+      return footer;
     }
     case "drinkProposalFooter": {
       const reason = el("p", "t bodyMedium muted", d.reason);
@@ -795,6 +810,18 @@ function refreshScaledNutrients() {
     const input = app.querySelector('.dialog input[name="' + descriptor.key + '"]');
     if (input) input.value = descriptor.value ?? "";
   }
+}
+function refreshEntryEditReason() {
+  const footer = app.querySelector(".dialog [data-entry-edit-footer]");
+  const updated = V.overlay(state, ui)?.children.find(node => node.type === "entryEditFooter");
+  if (!footer || !updated) return;
+  const reason = footer.querySelector("#entry-edit-reason");
+  const apply = footer.querySelector("button.primary");
+  if (reason.textContent !== updated.reason) reason.textContent = updated.reason;
+  reason.hidden = !updated.reason;
+  apply.disabled = Boolean(updated.reason);
+  if (updated.reason) apply.setAttribute("aria-describedby", reason.id);
+  else apply.removeAttribute("aria-describedby");
 }
 function refreshProfileSave() {
   const footer = app.querySelector("[data-profile-save]");
@@ -1637,14 +1664,14 @@ function dispatch(action) {
       const old = data.manual || rows?.[index];
       if (!old) break;
       const changed = { ...old, ...draft };
-      if (!value(changed.name) || !value(changed.unit) || !isPositive(changed.amount) || !validDate(changed.date) || !loggedTime(changed.time)) { notify("Check the item name, portion, and date or time."); break; }
+      const blocked = V.overlay(state, ui)?.children.find(node => node.type === "entryEditFooter")?.reason;
+      if (blocked) { notify(blocked); break; }
       const scaled = changed.scale === false ? old : scaleFood(old, amount(changed.amount), changed.unit);
       if (!setNutrients(changed, scaled, draft)) break;
       delete changed.more;
       changed.amount = amount(changed.amount);
-      if (data.manual && !V.coreNutrients.slice(0, 4).every(([key]) => changed[key] != null)) {
-        notify("Enter calories, protein, carbohydrate, and fat."); break;
-      }
+      const finalReason = V.entryEditReason(changed);
+      if (finalReason) { notify(finalReason); break; }
       if (data.manual || data.id) {
         review([changed]);
       } else { rows[index] = changed; close(); }

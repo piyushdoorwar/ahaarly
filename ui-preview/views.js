@@ -942,8 +942,8 @@ const Ahaarly = (() => {
       case "editItem": {
         const source = data.manual || (data.proposal ? proposal?.foods[data.index] : data.review ? ui.review?.foods[data.index] : s.foodLog.find(f => f.id === data.id));
         const f = { ...(source || roti), ...draft };
-        if (source && f.scale !== false && Number(f.amount) > 0) {
-          const scaled = D.scaleFood(source, Number(f.amount), f.unit);
+        if (source && f.scale !== false && D.isPositive(f.amount)) {
+          const scaled = D.scaleFood(source, D.amount(f.amount), f.unit);
           for (const [key] of nutrients) if (!(key in draft)) f[key] = scaled[key];
         }
         return modal(data.manual ? "Log food manually" : "Edit item", [field("Name", "name", f.name), field("Food date (YYYY-MM-DD)", "date", f.date, "date"),
@@ -951,7 +951,8 @@ const Ahaarly = (() => {
           row("split", field("Meal", "meal", f.meal, "select", meals), field("Time (HH:mm)", "time", f.time, "time")),
           nutrientFields(f), draft.more && nutrientFields(f, true),
           button(draft.more ? "Hide extra nutrients" : "More nutrients", ["formToggle", "more"], "text"),
-          data.proposal && button("Remove item", ["removeProposalItem", data.index], "danger"), actionFooter(data.manual ? "Review and save" : "Apply", ["applyItem"])
+          data.proposal && button("Remove item", ["removeProposalItem", data.index], "danger"),
+          node("entryEditFooter", { label: data.manual ? "Review and save" : "Apply", reason: source ? D.entryEditReason(f) : "This entry changed. Close and reopen it." })
         ], "sheet");
       }
       case "pickFood": {

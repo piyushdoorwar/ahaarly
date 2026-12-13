@@ -51,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -472,15 +474,19 @@ fun FoodEditor(
     val fields = values.mapValues { (key, raw) ->
         raw.nonNegative()?.takeIf { Numbers.validNutrientInput(raw, NutrientCatalog[key]?.unit?.symbol) }
     }
-    val valid = name.isNotBlank() && unit.isNotBlank() && currentQuantity != null && currentTime != null && currentDate != null &&
-        NutrientCatalog.all.all { n -> fields[n.key] != null || (n !in NutrientCatalog.required && values[n.key].isNullOrBlank()) }
+    val validationReason = foodEntryEditReason(name, unit, currentQuantity != null, currentDate != null, currentTime != null, values, fields)
+    val actionReason = when {
+        busy -> progress ?: "Working…"
+        !canSubmit -> saveError ?: "Another action is in progress. Try again when it finishes."
+        else -> validationReason
+    }
     Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (creating) "Log food manually" else "Edit item", style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 525.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it }, enabled = !busy, label = { Text("Name") }, singleLine = true)
+                    OutlinedTextField(name, { name = it }, enabled = !busy, label = { Text("Name") }, isError = name.isBlank(), singleLine = true)
                     if (packagedReview) {
                         OutlinedTextField(brand, { brand = it }, enabled = !busy, label = { Text("Brand") }, singleLine = true)
                         OutlinedTextField(packSize, { packSize = it }, enabled = !busy, label = { Text("Pack size") }, singleLine = true)
@@ -489,7 +495,7 @@ fun FoodEditor(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(quantity, { quantity = it }, Modifier.weight(1f), label = { Text("Quantity") }, enabled = !busy,
                             isError = currentQuantity == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Unit") }, enabled = !busy, singleLine = true)
+                        OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank(), singleLine = true)
                     }
                     if (!creating) Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Scale nutrients with quantity", Modifier.weight(1f))
@@ -519,12 +525,17 @@ fun FoodEditor(
                         )
                     }
                     TextButton(enabled = !busy, onClick = { showExtras = !showExtras }) { Text(if (showExtras) "Hide extra nutrients" else "More nutrients") }
-                    if (onRemove != null) TextButton(enabled = !busy && canSubmit, onClick = onRemove) { Text("Remove item", color = MaterialTheme.colorScheme.error) }
+                    if (onRemove != null) TextButton(enabled = !busy && canSubmit,
+                        modifier = Modifier.semantics { if (busy || !canSubmit) actionReason?.let { stateDescription = it } },
+                        onClick = onRemove) { Text("Remove item", color = MaterialTheme.colorScheme.error) }
                 }
-                if (busy && progress != null) Text(progress, style = MaterialTheme.typography.bodySmall)
                 if (!busy && saveError != null) Text(saveError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (actionReason != null && actionReason != saveError)
+                    Text(actionReason, color = if (validationReason != null && !busy && canSubmit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(enabled = valid && !busy && canSubmit, onClick = {
+                    PrimaryButton(enabled = actionReason == null,
+                        modifier = Modifier.semantics { actionReason?.let { stateDescription = it } }, onClick = {
                         val newQuantity = requireNotNull(currentQuantity)
                         val result = scaleValues(item.allValues(), fields.mapNotNull { (key, value) ->
                             value?.let { key to it }
@@ -558,6 +569,26 @@ fun FoodEditor(
             }
         }
     }
+}
+
+/** CF-02/10 and LK-27: the same parsed input gate drives the action and its explanation. */
+internal fun foodEntryEditReason(
+    name: String, unit: String, quantityValid: Boolean, dateValid: Boolean, timeValid: Boolean,
+    rawValues: Map<String, String>, parsedValues: Map<String, Double?>,
+): String? {
+    if (name.isBlank()) return "Enter a food name."
+    if (!dateValid) return "Choose a valid food date today or earlier."
+    if (!quantityValid) return "Enter a positive quantity."
+    if (unit.isBlank()) return "Enter a unit."
+    if (!timeValid) return "Enter a valid time (HH:mm)."
+    for (nutrient in NutrientCatalog.all) {
+        if (parsedValues[nutrient.key] != null) continue
+        if (rawValues[nutrient.key].isNullOrBlank()) {
+            if (nutrient in NutrientCatalog.required) return "Enter ${nutrient.label.lowercase()}. Zero is allowed."
+        } else return "Enter a supported ${nutrient.label.lowercase()} value." +
+            if (nutrient.core) "" else " Open More nutrients to correct it."
+    }
+    return null
 }
 
 private fun String.nonNegative() = trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }

@@ -247,6 +247,23 @@ const PreviewDemo = (() => {
       return "Enter an equivalent in the requested measure.";
     return "";
   }
+  // CF-02/10, LK-27: same gate for the visible reason and the edit dispatch.
+  function entryEditReason(food) {
+    if (!value(food.name)) return "Enter a food name.";
+    if (!validDate(food.date)) return "Choose a valid food date today or earlier.";
+    if (!isPositive(food.amount)) return "Enter a positive quantity.";
+    if (!value(food.unit)) return "Enter a unit.";
+    if (!loggedTime(food.time)) return "Enter a valid time (HH:mm).";
+    for (const [key, label, , max] of nutrients) {
+      const raw = value(food[key]);
+      if (!raw) {
+        if (["kcal", "p", "c", "f"].includes(key)) return "Enter " + label.toLowerCase() + ". Zero is allowed.";
+      } else if (!Number.isFinite(amount(raw)) || amount(raw) < 0 || amount(raw) > max) {
+        return "Enter a supported " + label.toLowerCase() + " value.";
+      }
+    }
+    return "";
+  }
   // LK-26: clipboard completion is local and is never inferred from starting a write.
   async function clipboardWriteOutcome(text, write) {
     if (!text || typeof write !== "function") return false;
@@ -398,7 +415,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { value, amount, isPositive, foodEditorBlockReason, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { value, amount, isPositive, foodEditorBlockReason, entryEditReason, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

@@ -319,3 +319,7 @@ Spec 14 CS-01 governs interruptible, reduced-motion-aware scrolling to the newes
 ### LK-26/27 drink proposal editor
 
 CF-04a drink proposal validation exposes the first actionable blocker, highlights the affected input and provides accessibility descriptions for disabled Apply/Remove. Preview distinguishes local proposal edits from confirmed drink logs, locks actions while pending and preserves edits on storage failure. Regression tests added; CI and device/browser acceptance pending.
+
+### LK-27 food entry editor validation
+
+CF-02/10 / LK-27 food entry editor slice: Apply and Review and save now expose the first actionable input blocker and accessible disabled-state explanation using the existing Android validation gate. The preview exposes and checks the same input categories before dispatch, and regression tests cover invalid values and valid zero. CI and device/browser acceptance pending; proposal persistence and final review behavior are unchanged.
