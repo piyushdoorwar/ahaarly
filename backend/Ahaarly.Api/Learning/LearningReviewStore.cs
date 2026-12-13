@@ -93,7 +93,8 @@ internal sealed class LearningReviewStore(LearningDraftDb db)
         catch (DbUpdateException)
         {
             db.ChangeTracker.Clear();
-            if (await db.ReviewDecisions.AsNoTracking().AnyAsync(x => x.CandidateId == id, ct)) return false;
+            if (await db.ReviewDecisions.AsNoTracking().AnyAsync(x => x.CandidateId == id, ct) ||
+                !await db.Candidates.AsNoTracking().AnyAsync(x => x.Id == id, ct)) return false;
             throw;
         }
     }

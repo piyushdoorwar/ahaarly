@@ -38,8 +38,9 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
         audit.HasKey(row => row.Id);
         audit.Property(row => row.Id).ValueGeneratedNever();
         audit.Property(row => row.Action).HasMaxLength(32);
-        audit.HasOne<LearningDraftRow>().WithMany().HasForeignKey(row => row.CandidateId)
-            .OnDelete(DeleteBehavior.Restrict);
+        // RSI-10: historical candidate IDs survive retention of the underlying
+        // draft. Review decisions retain their restrictive foreign keys.
+        audit.HasIndex(row => row.CandidateId);
         var checkpoints = model.Entity<LearningJobCheckpoint>();
         checkpoints.ToTable("job_checkpoints", "learning");
         checkpoints.HasKey(row => row.Id);
@@ -67,6 +68,17 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
         evaluations.Property(row => row.PolicyJson).HasMaxLength(2000);
         evaluations.Property(row => row.TotalCost).HasPrecision(24, 12);
         evaluations.Property(row => row.Block).HasConversion<string>().HasMaxLength(40);
+        // SQLite's test provider cannot compare DateTimeOffset values in SQL.
+        // Store UTC ticks for these dates only there; PostgreSQL keeps UTC timestamps.
+        if (Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
+        {
+            candidates.Property(row => row.CreatedAt).HasConversion(v => v.UtcTicks,
+                v => new DateTimeOffset(v, TimeSpan.Zero));
+            evaluations.Property(row => row.CreatedAt).HasConversion(v => v.UtcTicks,
+                v => new DateTimeOffset(v, TimeSpan.Zero));
+            evaluations.Property(row => row.CompletedAt).HasConversion(v => v.UtcTicks,
+                v => new DateTimeOffset(v, TimeSpan.Zero));
+        }
         evaluations.HasOne<LearningDraftRow>().WithMany().HasForeignKey(row => row.CandidateId)
             .OnDelete(DeleteBehavior.Restrict);
         var decisions = model.Entity<LearningReviewDecision>();
@@ -91,8 +103,8 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
 
     private void StampAndGuard()
     {
-        // No update/delete/approval path is exposed by this draft-only context.
-        // A later independently authorized governance context must own those transitions.
+        // Ordinary tracked writes remain append-only. The dedicated retention
+        // store uses bounded, fenced set-based deletes, never tracked mutation.
         foreach (var entry in ChangeTracker.Entries<LearningDraftMetadata>())
         {
             if (entry.State is EntityState.Modified or EntityState.Deleted)
@@ -171,6 +183,8 @@ internal sealed class LearningDraftAuditRow : LearningDraftMetadata
     public int CandidateVersion { get; private set; } = 1;
     private LearningDraftAuditRow() { } // EF
     internal LearningDraftAuditRow(Guid id) => CandidateId = id;
+    internal static LearningDraftAuditRow Expired(Guid id) =>
+        new(id) { Action = "draft_expired" };
 }
 
 internal readonly record struct LearningDraftReceipt(Guid CandidateId, bool Created);

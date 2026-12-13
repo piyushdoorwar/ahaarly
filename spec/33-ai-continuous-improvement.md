@@ -186,6 +186,23 @@ evaluation. No production registration, migration, operator authorization or
 provider calls are enabled. Actual provider cancellation, live PostgreSQL
 concurrency and operator/monitor integration remain planned; CI pending.
 
+RSI-10 retention slice: explicit isolated maintenance defaults to 90 days,
+configurable from 1 to 3650 days, and processes at most 100 candidates per
+transaction (smaller batches configurable). Only version-one inactive drafts
+older than the cutoff with no operator decision and no fresh or non-offline
+evaluation are eligible; the exact cutoff is retained. A persisted pause or
+kill and no pending/leased checkpoints are required. A worker-control version
+fence prevents acquisition/resume/publication during deletion. Stale evaluation
+rows and candidates are removed transactionally, retaining historical audit
+IDs, appending a draft_expired audit row, and preserving all job checkpoints
+and reservations. Review foreign keys remain restrictive; concurrent conflicts
+or errors roll back the batch. Draft audit references are historical IDs, not
+foreign keys to purged content. SQLite tests cover eligibility, retention
+boundaries, bounded batches, cancellation, quiescence and failure rollback.
+No automatic scheduler, production migration, authorization, raw report purge
+or live PostgreSQL acceptance is introduced; CI pending. Checkpoint retention
+and a future approved-revision schema need separate lifecycle review.
+
 ## Phase 4: evaluation, admin approval, versioning and rollback
 
 - RSI-11 Evaluate candidate versus frozen baseline and independent held-out
