@@ -20,3 +20,22 @@ test("RSI-03 execution and confirmation costs have distinct denominators", () =>
   assert.match(review, /estimated_micros_per_fully_priced_task/);
   assert.ok(!review.includes("DISTINCT index1"));
 });
+
+test("RSI-21 separates compatible harness cohorts and preserves measurement coverage", () => {
+  const summary = dashboard.panels.find(p => p.id === 52).targets[0].query;
+  const latency = dashboard.panels.find(p => p.id === 53).targets[0].query;
+  for (const q of [summary, latency]) {
+    assert.match(q, /blob2 = 'harness_execution'/);
+    assert.match(q, /GROUP BY skill, app_version, graph_version, skill_version, model_version, mode/);
+    assert.ok(!q.includes("DISTINCT index1"));
+  }
+  assert.match(summary, /provider_calls_samples/);
+  assert.match(summary, /incomplete_cost_or_outcome_samples/);
+  assert.match(summary, /double15 < 0 OR double16 < 0/);
+  assert.match(summary, /NULLIF\(SUM\(_sample_interval \* if\(double16 = 1, 1, 0\)\), 0\)/);
+  assert.match(summary, /estimated_micros_per_success_including_failures/);
+  assert.match(latency, /AND double2 >= 0/);
+  assert.match(latency, /quantileExactWeighted\(0\.50\)\(double2, _sample_interval\)/);
+  assert.match(latency, /quantileExactWeighted\(0\.95\)\(double2, _sample_interval\)/);
+  assert.match(latency, /measured_latency_samples/);
+});

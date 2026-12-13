@@ -415,5 +415,7 @@ and never treat them as zero. A successful task is a measured success, not a cer
 Compare only compatible cohorts and include fallback cost and latency in both cohorts. Cost per
 success requires complete cost and outcome coverage; use weighted sample sizes and percentiles
 rather than averaging percentiles. No synthetic measurements or identifier fields are accepted
-as categories. The producer, cohort queries, live dashboard and disable/rollback integration are
-not enabled. CI pending.
+as categories. The dashboard source includes compatible cohort count/coverage and measured-latency panels,
+with cost per success withheld for incomplete cost or outcome coverage; weighted quantiles
+exclude unknown latency. Query contract tests added. The producer, live dashboard verification
+and disable/rollback integration are not enabled. CI pending.

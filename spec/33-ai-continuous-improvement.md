@@ -361,9 +361,12 @@ success, corrections and duplicates are nullable; missing values are stored as -
 zero. No install/account IDs, raw receipts, graph content, arguments or synthetic samples
 are included in the stored datapoint. Existing turn/review layouts remain unchanged.
 The wire contract is not a live producer: native instrumentation, diagnostics-gated
-dispatch, independent cohorts, p50/p95 and cost-per-success dashboard/monitoring, disable
+dispatch, independent live cohorts, monitoring, disable
 integration, privacy disclosure and rollout acceptance remain pending. Kotlin and Worker
-regression tests added; CI pending.
+regression tests added; CI pending. Grafana source panels include weighted counts and
+measurement coverage, conditional cost per success (including failed-task cost), and
+weighted p50/p95 for measured latency only; query contract tests added. Live query
+execution and operator acceptance remain pending.
 
 ## Phase 6: optional advanced shared memory (Hindsight evaluation)
 
