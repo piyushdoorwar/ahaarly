@@ -403,3 +403,17 @@ has the Android version and app version but no country or device model.
   connection (the IP address itself is not stored), the device maker and model, the app's
   language and whether it is a phone or tablet" to the list of what Diagnostics and usage
   collects. Turning Diagnostics and usage off stops these too.
+
+### RSI-21 harness telemetry contract (partial)
+
+Within the existing learning index, harness_execution uses blob6 skill, blob7 graph version,
+blob8 baseline/optimized mode, blob9 skill version and blob16 allowlisted model. Numeric columns
+1–18 are sample, latency ms, eligible, executed, skipped, fallbacks, invalidations, context/access/
+budget/ambiguity/result guard counts, actual calls, total tokens, cost micros, success, corrections
+and duplicates. For measured fields -1 means unknown; exclude these from measured denominators
+and never treat them as zero. A successful task is a measured success, not a certified callback.
+Compare only compatible cohorts and include fallback cost and latency in both cohorts. Cost per
+success requires complete cost and outcome coverage; use weighted sample sizes and percentiles
+rather than averaging percentiles. No synthetic measurements or identifier fields are accepted
+as categories. The producer, cohort queries, live dashboard and disable/rollback integration are
+not enabled. CI pending.

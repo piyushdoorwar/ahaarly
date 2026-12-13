@@ -251,7 +251,7 @@ RSI-15/16 foundation (partial): the offline evaluator reconstructs stored draft 
 
 ## Phase 5: efficient execution harness (HarnessMM-inspired)
 
-Status: Approved 2026-12-12; RSI-17/18 inactive Android graph/validator and guarded decision eligibility foundations implemented (CI pending); RSI-19 inactive callback certification boundary implemented (CI pending); RSI-20 synthetic evaluation foundation partial (CI pending); RSI-21 planned, not built. Adopt the principles
+Status: Approved 2026-12-12; RSI-17/18 inactive Android graph/validator and guarded decision eligibility foundations implemented (CI pending); RSI-19 inactive callback certification boundary implemented (CI pending); RSI-20 synthetic evaluation foundation partial (CI pending); RSI-21 anonymous telemetry contract foundation partial (CI pending). Adopt the principles
 of [HarnessMM](https://www.microsoft.com/en-us/research/publication/harnessmm-recursive-self-improvement-for-harness-token-efficiency/)
 natively in the existing Kotlin/.NET harness; no research framework dependency
 or autonomous harness rewriting is approved. The paper's coding benchmarks
@@ -352,6 +352,18 @@ and approval remain prerequisites; no real shadow calls or production rollout. C
   No graph content, exact arguments, identifiers or receipts in telemetry.
   Monitor regressions and disable optimized path without disabling ordinary
   chat; changes follow RSI-14..16 and normal release review. *(test)*
+
+RSI-21 implementation slice (partial): a separate harness_execution event in the existing
+learning pipeline has a fixed Kotlin and Worker allowlist for graph/skill versions, skill,
+baseline/optimized mode, model and bounded counts (eligible/executed/skipped/fallback/invalidation,
+five guard categories). Measured task latency, actual provider calls, total tokens, cost,
+success, corrections and duplicates are nullable; missing values are stored as -1, never
+zero. No install/account IDs, raw receipts, graph content, arguments or synthetic samples
+are included in the stored datapoint. Existing turn/review layouts remain unchanged.
+The wire contract is not a live producer: native instrumentation, diagnostics-gated
+dispatch, independent cohorts, p50/p95 and cost-per-success dashboard/monitoring, disable
+integration, privacy disclosure and rollout acceptance remain pending. Kotlin and Worker
+regression tests added; CI pending.
 
 ## Phase 6: optional advanced shared memory (Hindsight evaluation)
 

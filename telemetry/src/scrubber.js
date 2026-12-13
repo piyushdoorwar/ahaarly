@@ -20,7 +20,7 @@ export const ANDROID_SCREENS = new Set([
 /** @type {Record<string, ReadonlySet<string>>} */
 export const ANDROID_EVENTS_BY_CATEGORY = {
   lifecycle: new Set(["app_open"]),
-  learning: new Set(["turn_execution", "proposal_review"]),
+  learning: new Set(["turn_execution", "proposal_review", "harness_execution"]),
   feature: new Set([
     "dashboard_opened",
     "chat_message_sent",
@@ -275,4 +275,32 @@ export function sanitizeLearning(raw) {
       typeof taskComplete !== "boolean" || (taskComplete && taskExecutions === 0) ||
       (taskExecutions > 0 && (outcome !== "confirmed" || !costMatched))) return null;
   return {skill, outcome, promptVersion, tier, error, values, retry, modelVersion, knownCostMicros, pricedCalls, unknownCostCalls, syncPending, costMatched, validationFailures, taskExecutions, taskComplete};
+}
+
+// RSI-21: independent wire layout within the existing anonymous learning pipeline.
+// Reconstruct every value explicitly. Missing measured values use -1 in storage.
+export function sanitizeHarness(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const {skill, graphVersion, skillVersion, mode, modelVersion} = raw;
+  if (!["food_log", "saved_food_lookup"].includes(skill) || graphVersion !== 1 || skillVersion !== 1 ||
+      !["baseline", "optimized"].includes(mode) || typeof modelVersion !== "string" || !modelVersion ||
+      !sanitizeLearning({modelVersion})) return null;
+  const counts = ["eligible", "executed", "skipped", "fallbacks", "invalidations",
+    "guardContext", "guardAccess", "guardBudget", "guardAmbiguity", "guardResult"];
+  if (counts.some(k => !Number.isInteger(raw[k]) || raw[k] < 0 || raw[k] > 32)) return null;
+  const guards = counts.slice(5).reduce((sum, k) => sum + raw[k], 0);
+  if (guards > 32 || raw.executed > raw.eligible || raw.skipped > raw.executed ||
+      (mode === "baseline" && (raw.executed !== 0 || raw.skipped !== 0))) return null;
+  const limits = {providerCalls: 32, totalTokens: 400_000_000, costMicros: 1_000_000_000,
+    latencyMs: 3_600_000, corrections: 32, duplicates: 32};
+  for (const [key, max] of Object.entries(limits)) {
+    const n = raw[key];
+    if (n !== null && n !== undefined && (!Number.isInteger(n) || n < 0 || n > max)) return null;
+  }
+  if (raw.successful != null && typeof raw.successful !== "boolean") return null;
+  if (raw.providerCalls === 0 && ((raw.totalTokens ?? 0) !== 0 || (raw.costMicros ?? 0) !== 0)) return null;
+  return {skill, graphVersion, skillVersion, mode, modelVersion,
+    values: [1, raw.latencyMs ?? -1, ...counts.map(k => raw[k]),
+      raw.providerCalls ?? -1, raw.totalTokens ?? -1, raw.costMicros ?? -1,
+      raw.successful == null ? -1 : Number(raw.successful), raw.corrections ?? -1, raw.duplicates ?? -1]};
 }

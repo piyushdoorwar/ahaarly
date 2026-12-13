@@ -10,6 +10,7 @@ import {
   VERSION_RE,
   finiteMetric,
   sanitizeLearning,
+  sanitizeHarness,
   sanitizeExceptionClass,
   sanitizeDeviceLabel,
   sanitizeDeviceLanguage,
@@ -180,6 +181,17 @@ async function handleAndroidTelemetry(request, env) {
       return Response.json({ error: "invalid_event_name" }, { status: 400 });
     }
     if (category === "learning") {
+      if (name === "harness_execution") {
+        const summary = sanitizeHarness(rawEvent.harness);
+        if (!summary) return Response.json({ error: "invalid_harness_summary" }, { status: 400 });
+        prepared.push({ dataPoint: {
+          indexes: ["learning"],
+          blobs: ["learning", name, appVersion, "", "day_chat", summary.skill, String(summary.graphVersion),
+            summary.mode, String(summary.skillVersion), "", "", "", "", "", "", summary.modelVersion],
+          doubles: summary.values,
+        } });
+        continue;
+      }
       const summary = sanitizeLearning(rawEvent.learning);
       if (!summary) return Response.json({ error: "invalid_learning_summary" }, { status: 400 });
       // No install/account identifier, country, device data, stack, or arbitrary content.

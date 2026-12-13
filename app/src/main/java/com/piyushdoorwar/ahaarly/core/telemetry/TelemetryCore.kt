@@ -69,6 +69,7 @@ data class TelemetryEvent(
     val language: String = "",
     val formFactor: String = "",
     val learning: LearningSummary? = null,
+    val harness: HarnessTelemetrySummary? = null,
 )
 
 @Serializable
@@ -99,7 +100,7 @@ object TelemetryScrubber {
 
     val eventsByCategory: Map<String, Set<String>> = mapOf(
         "lifecycle" to setOf("app_open"),
-        "learning" to setOf("turn_execution", "proposal_review"),
+        "learning" to setOf("turn_execution", "proposal_review", "harness_execution"),
         "feature" to setOf(
             "dashboard_opened",
             "chat_message_sent",
@@ -275,6 +276,10 @@ object TelemetryScrubber {
         } else 0.0
 
         if (event.category == "learning") {
+            if (event.name == "harness_execution") {
+                val harness = event.harness?.sanitized() ?: return null
+                return TelemetryEvent("learning", "harness_execution", screen = "day_chat", harness = harness)
+            }
             val summary = event.learning?.sanitized() ?: return null
             return TelemetryEvent("learning", event.name, screen = "day_chat", count = 1,
                 durationMs = durationMs, learning = summary)

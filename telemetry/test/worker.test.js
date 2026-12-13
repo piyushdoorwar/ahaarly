@@ -49,6 +49,36 @@ function jsonRequest(path, body, headers = {}) {
 }
 
 describe("Cloudflare telemetry Worker", () => {
+  it("RSI-21 stores anonymous harness measurements and preserves missing denominators", async () => {
+    const ctx = createTestEnv();
+    const harness = {skill: "food_log", graphVersion: 1, skillVersion: 1, mode: "optimized",
+      modelVersion: "claude-sonnet-5", eligible: 2, executed: 1, skipped: 1, fallbacks: 1, invalidations: 1,
+      guardContext: 0, guardAccess: 0, guardBudget: 0, guardAmbiguity: 1, guardResult: 0,
+      providerCalls: 2, totalTokens: 300, costMicros: 123, latencyMs: 100, successful: true,
+      corrections: 0, duplicates: 0, graphId: "private-id", receipts: ["private-receipt"]};
+    const payload = {installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7", appVersion: "0.3.3", sdkInt: 35,
+      events: [{category: "learning", name: "harness_execution", detail: "private-detail", harness}]};
+    const send = () => worker.fetch(jsonRequest("/telemetry/v1/android", payload), ctx.env);
+    assert.equal((await send()).status, 202);
+    const point = ctx.androidPoints[0];
+    assert.deepEqual(point.indexes, ["learning"]);
+    assert.deepEqual(point.doubles, [1, 100, 2, 1, 1, 1, 1, 0, 0, 0, 1, 0, 2, 300, 123, 1, 0, 0]);
+    assert.ok(!JSON.stringify(point).includes("private"));
+    assert.ok(!JSON.stringify(point).includes(payload.installId));
+    for (const key of ["providerCalls", "totalTokens", "costMicros", "latencyMs", "successful", "corrections", "duplicates"]) harness[key] = null;
+    assert.equal((await send()).status, 202);
+    assert.equal(ctx.androidPoints[1].doubles[1], -1);
+    assert.deepEqual(ctx.androidPoints[1].doubles.slice(12), [-1, -1, -1, -1, -1, -1]);
+    for (const [key, invalid] of [["skill", "private"], ["graphVersion", 2], ["mode", "synthetic"],
+      ["skipped", 2], ["executed", 3], ["guardContext", 32], ["modelVersion", "private"], ["costMicros", -1]]) {
+      const original = harness[key];
+      harness[key] = invalid;
+      assert.equal((await send()).status, 400);
+      harness[key] = original;
+    }
+    assert.equal(ctx.androidPoints.length, 2);
+  });
+
   it("RSI-03 stores matched confirmation cost and rejects invalid attribution", async () => {
     const ctx = createTestEnv();
     const payload = {installId: "7c9e6679-7425-40de-944b-e07fc1f90ae7", appVersion: "0.3.3", sdkInt: 35,
