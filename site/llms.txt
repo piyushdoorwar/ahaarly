@@ -36,3 +36,4 @@ Download the signed APK from https://ahaarly.piyushdoorwar.com/ on an Android ph
 - [Home](https://ahaarly.piyushdoorwar.com/): overview, features and install
 - [Releases](https://ahaarly.piyushdoorwar.com/releases/): versions and release notes
 - [Privacy policy](https://ahaarly.piyushdoorwar.com/privacy/)
+- [Terms of Service](https://ahaarly.piyushdoorwar.com/terms/)

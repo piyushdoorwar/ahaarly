@@ -343,3 +343,27 @@ test("WS-10 deletion request visibly acknowledges pending state and permits retr
   await page.getByRole("button", { name: "Sign in with Google" }).click();
   await expect(page.getByRole("button", { name: "Request deletion" })).toBeEnabled();
 });
+
+test("PL-28 / SU-02 / LI-22: Terms and every public page footer expose legal notice", async ({ page, baseURL }) => {
+  const { unexpected } = guardExternalRequests(page, baseURL);
+  await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({
+    contentType: "text/javascript", body: "window.google={accounts:{id:{initialize(){},renderButton(){}}}};"
+  }));
+  for (const path of ["/", "/releases/", "/privacy/", "/delete-account/", "/terms/", "/missing-terms-test"]) {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(path === "/missing-terms-test" ? 404 : 200);
+    const link = page.locator("footer").getByRole("link", { name: "Terms of Service", exact: true });
+    await expect(link).toBeVisible();
+    expect(await link.evaluate(a => new URL(a.href).pathname)).toBe("/terms/");
+  }
+  await page.locator("footer").getByRole("link", { name: "Terms of Service" }).click();
+  await expect(page).toHaveURL(new URL("/terms/", baseURL).href);
+  await expect(page.getByRole("heading", { name: "Terms of Service", exact: true })).toBeVisible();
+  const insights = page.locator("section").filter({ has: page.getByRole("heading", { name: "Label insights", exact: true }) });
+  for (const phrase of ["Experimental", "Not FSSAI labels", "They can be wrong", "Missing data means missing labels",
+    "Not every food is checked", "Not a rating or advice", "No reliance", "Turning it off"]) {
+    await expect(insights).toContainText(phrase);
+  }
+  await expect(page.getByRole("link", { name: "account deletion page" })).toHaveAttribute("href", "../delete-account/");
+  expect(unexpected).toEqual([]);
+});
