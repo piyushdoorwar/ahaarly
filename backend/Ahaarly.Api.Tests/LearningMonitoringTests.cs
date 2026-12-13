@@ -45,13 +45,14 @@ public sealed class LearningMonitoringTests
     }
 
     [Theory]
-    [InlineData(LearningMonitorBlock.SafetyBreach)]
-    [InlineData(LearningMonitorBlock.OperationalBreach)]
-    [InlineData(LearningMonitorBlock.BudgetBreach)]
-    [InlineData(LearningMonitorBlock.Regression)]
-    [InlineData(LearningMonitorBlock.MissingOrInvalidEvidence)]
-    public async Task RSI_16_block_is_persisted_and_blocks_acquisition(LearningMonitorBlock expected)
+    [InlineData((int)LearningMonitorBlock.SafetyBreach)]
+    [InlineData((int)LearningMonitorBlock.OperationalBreach)]
+    [InlineData((int)LearningMonitorBlock.BudgetBreach)]
+    [InlineData((int)LearningMonitorBlock.Regression)]
+    [InlineData((int)LearningMonitorBlock.MissingOrInvalidEvidence)]
+    public async Task RSI_16_block_is_persisted_and_blocks_acquisition(int block)
     {
+        var expected = (LearningMonitorBlock)block;
         await using var h = new Harness();
         await h.Init();
         var cohort = expected switch
