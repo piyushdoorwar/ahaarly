@@ -220,6 +220,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         container.settings.setMealPlanSuggestion(enabled)
     }
 
+    fun setShowLabelInsights(enabled: Boolean) = writePreference(SettingsPreference.LABEL_INSIGHTS) {
+        container.settings.setShowLabelInsights(enabled)
+    }
+
     fun setSavePackagedFoods(enabled: Boolean) = writePreference(SettingsPreference.PACKAGED_FOODS) {
         container.settings.setSavePackagedFoods(enabled)
     }

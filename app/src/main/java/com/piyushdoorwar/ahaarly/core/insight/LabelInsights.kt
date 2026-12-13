@@ -55,6 +55,16 @@ object LabelInsights {
     private val definition = checkNotNull(LabelInsights::class.java.getResourceAsStream("/LI-2026-1.json"))
         .bufferedReader().use { Json.decodeFromString<Ruleset>(it.readText()) }
 
+    data class Threshold(
+        val label: String, val kind: String, val food: Double, val drink: Double,
+        val foodPortion: Double?, val drinkPortion: Double?, val inclusive: Boolean, val unit: String,
+    )
+
+    val rulesetId: String get() = definition.ruleset
+    fun thresholds(): List<Threshold> = definition.rules.map {
+        Threshold(it.label, it.kind, it.food, it.drink, it.foodPortion, it.drinkPortion, it.inclusive, it.unit)
+    }
+
     /** Null means ineligible, distinct from an eligible food with no labels. */
     fun evaluate(input: InsightInput): InsightResult? {
         if (input.origin == InsightOrigin.AI_ESTIMATE || input.origin == InsightOrigin.UNKNOWN) return null

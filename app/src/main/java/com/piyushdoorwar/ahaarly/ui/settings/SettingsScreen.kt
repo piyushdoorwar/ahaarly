@@ -180,6 +180,17 @@ internal fun SettingsScreen(
                             enabled = preferences.canEdit(SettingsPreference.PACKAGED_FOODS))
                     }
                     PreferenceFeedbackRow(preferences, SettingsPreference.PACKAGED_FOODS, vm::retryPreference)
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Show label insights", style = MaterialTheme.typography.labelLarge)
+                            Text("Show experimental nutrient labels for packaged foods. Changes only what you see.",
+                                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                        }
+                        Switch(checked = value.showLabelInsights, onCheckedChange = vm::setShowLabelInsights,
+                            enabled = preferences.canEdit(SettingsPreference.LABEL_INSIGHTS))
+                    }
+                    PreferenceFeedbackRow(preferences, SettingsPreference.LABEL_INSIGHTS, vm::retryPreference)
                 }
             }
             item {

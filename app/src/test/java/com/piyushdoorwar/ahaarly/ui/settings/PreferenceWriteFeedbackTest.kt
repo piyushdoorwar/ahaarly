@@ -19,6 +19,14 @@ class PreferenceWriteFeedbackTest {
         assertEquals(idle, retry.succeed(SettingsPreference.GLASS_SIZE))
     }
 
+    @Test fun LI_14_ST_21_label_insights_retry_does_not_require_cleanup() {
+        val key = SettingsPreference.LABEL_INSIGHTS
+        val failure = PreferenceWriteFeedback().start(key).fail(key)
+        assertFalse(failure.failures.getValue(key).cleanupPending)
+        assertTrue(failure.canEdit(key))
+        assertEquals(PreferenceWriteFeedback(), failure.start(key, retry = true).succeed(key))
+    }
+
     @Test fun ST_21_persisted_opt_out_blocks_reenable_until_cleanup_succeeds() {
         val key = SettingsPreference.CATALOG_SHARING
         val failure = PreferenceWriteFeedback().start(key).persisted(key).fail(key)

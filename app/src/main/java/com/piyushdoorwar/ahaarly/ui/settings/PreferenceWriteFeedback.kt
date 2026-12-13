@@ -4,7 +4,7 @@ package com.piyushdoorwar.ahaarly.ui.settings
 enum class SettingsPreference(val label: String) {
     PHOTO_RETENTION("photo retention"), GLASS_SIZE("glass size"),
     PACKAGED_FOODS("packaged-food saving"), MEAL_SUGGESTION("meal suggestions"),
-    CATALOG_SHARING("catalog sharing"), DIAGNOSTICS("diagnostics"),
+    CATALOG_SHARING("catalog sharing"), DIAGNOSTICS("diagnostics"), LABEL_INSIGHTS("label insights"),
 }
 
 data class PreferenceWriteFailure(val message: String, val cleanupPending: Boolean = false)

@@ -58,6 +58,7 @@ data class Settings(
     val savePackagedFoods: Boolean = true,
     val mealPlanSuggestion: Boolean = true,
     val mealPlanDismissedDay: String? = null,
+    val showLabelInsights: Boolean = true,
 ) {
 }
 
@@ -84,6 +85,7 @@ class SettingsStore(private val context: Context) {
     private val diagnosticsAndUsage = booleanPreferencesKey("diagnostics_and_usage")
     private val shareCatalogProducts = booleanPreferencesKey("share_catalog_products")
     private val savePackagedFoods = booleanPreferencesKey("save_packaged_foods")
+    private val showLabelInsights = booleanPreferencesKey("show_label_insights")
     private val mealPlanSuggestion = booleanPreferencesKey("meal_plan_suggestion")
     private val mealPlanDismissedDay = stringPreferencesKey("meal_plan_dismissed_day")
     private val catalogSharingNoticeSeen = booleanPreferencesKey("catalog_sharing_notice_seen")
@@ -121,6 +123,7 @@ class SettingsStore(private val context: Context) {
             diagnosticsEnabled = it[diagnosticsAndUsage] ?: true,
             shareCatalogProducts = it[shareCatalogProducts] ?: true,
             savePackagedFoods = it[savePackagedFoods] ?: true,
+            showLabelInsights = it[showLabelInsights] ?: true,
             mealPlanSuggestion = it[mealPlanSuggestion] ?: true,
             mealPlanDismissedDay = it[mealPlanDismissedDay],
             catalogSharingNoticeSeen = it[catalogSharingNoticeSeen] ?: false,
@@ -316,6 +319,10 @@ class SettingsStore(private val context: Context) {
 
     internal suspend fun dismissMealPlanSuggestion(day: LocalDate) = context.settingsStore.edit {
         it[mealPlanDismissedDay] = day.toString()
+    }
+
+    suspend fun setShowLabelInsights(enabled: Boolean) = context.settingsStore.edit {
+        it[showLabelInsights] = enabled
     }
 
     suspend fun setSavePackagedFoods(enabled: Boolean) = context.settingsStore.edit {
