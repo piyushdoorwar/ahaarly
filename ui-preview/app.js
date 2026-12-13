@@ -34,7 +34,8 @@ function initialUi() {
 let ui = initialUi();
 let serviceTimer;
 let toastTimer;
-let lastFocus;
+let focusOrigin;
+let pendingFocus;
 let suppressChatClick = false;
 let healthTimer;
 let tooltipTrigger;
@@ -116,7 +117,15 @@ function act(classes, label, action, children = [label]) {
   button.type = "button";
   if (label) button.setAttribute("aria-label", label);
   add(button, children);
-  if (action) button.addEventListener("click", typeof action === "function" ? action : () => dispatch(action));
+  if (action) {
+    if (Array.isArray(action)) button.dataset.focusAction = JSON.stringify(action);
+    button.addEventListener("click", event => {
+      const prior = focusOrigin;
+      focusOrigin = event.currentTarget;
+      try { if (typeof action === "function") action(event); else dispatch(action); }
+      finally { focusOrigin = prior; }
+    });
+  }
   else button.disabled = true;
   return button;
 }
@@ -712,16 +721,59 @@ function overlayLayer(overlay, id) {
 function activeDialog() {
   return app.querySelector(".overlay:not([inert]) > .dialog");
 }
+// LK-21: retain a scoped identity, not a DOM node replaced by draw().
+const focusSelector = 'button, input, select, textarea, a[href], [tabindex="0"]';
+function availableFocus(root) {
+  return Array.from(root?.querySelectorAll(focusSelector) || []).filter(node =>
+    !node.disabled && node.tabIndex >= 0 && !node.closest('[inert], [hidden], [aria-hidden="true"]') &&
+    node.getClientRects().length && getComputedStyle(node).visibility !== "hidden");
+}
+function focusKey(node) {
+  return JSON.stringify([node.tagName, node.dataset.focusAction || "", node.name || "",
+    node.getAttribute("aria-label") || node.textContent?.trim() || ""]);
+}
+function captureFocus(node) {
+  if (!node || !app.contains(node)) return null;
+  const root = activeDialog() || app;
+  const candidates = availableFocus(root);
+  if (!candidates.includes(node)) return null;
+  const key = focusKey(node);
+  const ordinal = candidates.filter(item => focusKey(item) === key).indexOf(node);
+  return { page: app.querySelector(".body")?.dataset.page, modal: activeDialog()?.querySelector(".dialog-body")?.dataset.modal || null,
+    key, ordinal, start: node.selectionStart, end: node.selectionEnd };
+}
+function restoreFocus(snapshot) {
+  const dialog = activeDialog();
+  const currentModal = dialog?.querySelector(".dialog-body")?.dataset.modal || null;
+  const currentPage = app.querySelector(".body")?.dataset.page;
+  const nodes = availableFocus(dialog || app);
+  const valid = snapshot && snapshot.page === currentPage && snapshot.modal === currentModal;
+  const matching = valid ? nodes.filter(node => focusKey(node) === snapshot.key) : [];
+  const selected = V.modalFocusIndex(matching.length, valid ? snapshot.ordinal : -1);
+  const target = selected >= 0 ? matching[selected] : dialog
+    ? dialog.querySelector('.dialog-header button:not([disabled])') || dialog
+    : nodes.find(node => node.getAttribute("aria-label") === "Back") || nodes[0] || app.querySelector("h1");
+  if (!target) return;
+  if (target.tagName === "H1") target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  if (selected >= 0 && typeof snapshot.start === "number") {
+    try { target.setSelectionRange(snapshot.start, snapshot.end); } catch {}
+  }
+}
 function focusOverlay() {
   const dialog = activeDialog();
-  if (ui.modal?.id === "chatOptions") dialog?.querySelector("button")?.focus();
+  if (!dialog || dialog.contains(document.activeElement)) return;
+  if (ui.modal?.id === "chatOptions") dialog.querySelector("button")?.focus({ preventScroll: true });
   else if (ui.modal?.id === "menu" && ui.chatActionId != null) {
     const link = dialog?.querySelector('[data-chat-id="' + ui.chatActionId + '"] .history-link');
     delete ui.chatActionId;
     (link || dialog)?.focus({ preventScroll: true });
-  } else dialog?.focus();
+  } else restoreFocus(null);
 }
 function draw() {
+  const oldDialog = activeDialog();
+  const oldModal = oldDialog?.querySelector(".dialog-body")?.dataset.modal || null;
+  const previousFocus = oldDialog ? captureFocus(document.activeElement) : null;
   hideIconTooltip();
   const oldBody = app.querySelector(".body");
   const dialogScroll = new Map(Array.from(app.querySelectorAll(".dialog-body"), body => [body.dataset.modal, body.scrollTop]));
@@ -814,6 +866,14 @@ function draw() {
       scrollToLatest();
     }
   }
+  if (pendingFocus) {
+    const requested = pendingFocus;
+    pendingFocus = null;
+    restoreFocus(requested);
+  } else if (ui.modal) {
+    if (oldModal === ui.modal.id && previousFocus) restoreFocus(previousFocus);
+    else focusOverlay();
+  }
 }
 function refreshScaledNutrients() {
   const descriptors = V.overlay(state, ui)?.children || [];
@@ -894,9 +954,10 @@ function persist() {
   }
 }
 function open(id, data = {}, replace = false) {
-  if (!ui.modal) lastFocus = document.activeElement?.getAttribute("aria-label") || document.activeElement?.textContent;
+  const opener = replace && ui.modal ? ui.modal.opener : captureFocus(focusOrigin || document.activeElement);
+  pendingFocus = null;
   if (ui.modal && !replace && ui.modal.id !== "welcome") ui.overlayHistory.push(ui.modal);
-  ui.modal = { id, data: data || {}, draft: {} };
+  ui.modal = { id, data: data || {}, draft: {}, opener };
   if (id === "editDrink" && data?.proposal) {
     const proposal = proposalAt(day(), data.message);
     const original = proposal?.drinks[data.index];
@@ -907,6 +968,7 @@ function open(id, data = {}, replace = false) {
   ui.zoom = 1;
 }
 function close(all = false) {
+  if (ui.modal) pendingFocus = (all ? ui.overlayHistory[0]?.opener || ui.modal.opener : ui.modal.opener) || {};
   if (all) ui.overlayHistory.length = 0;
   ui.modal = all ? null : ui.overlayHistory.pop() || null;
 }
@@ -1779,8 +1841,6 @@ function dispatch(action) {
         saveReview(a, b);
         draw();
         if (ui.modal) focusOverlay();
-        else if (lastFocus) Array.from(document.querySelectorAll("button")).find(button =>
-          (button.getAttribute("aria-label") || button.textContent) === lastFocus)?.focus();
       }, 350);
       return;
     }
@@ -1905,8 +1965,6 @@ function dispatch(action) {
         notify(a === "remove" ? "Drink removed from proposal" : "Proposal updated");
         draw();
         if (ui.modal) focusOverlay();
-        else if (lastFocus) Array.from(document.querySelectorAll("button")).find(button =>
-          (button.getAttribute("aria-label") || button.textContent) === lastFocus)?.focus();
       }, 350);
       return;
     }
@@ -2197,7 +2255,6 @@ function dispatch(action) {
   draw();
   if (ui.modal?.id !== previousModal) {
     if (ui.modal) focusOverlay();
-    else if (lastFocus) Array.from(document.querySelectorAll("button")).find(button => (button.getAttribute("aria-label") || button.textContent) === lastFocus)?.focus();
   }
   if (ui.page === "foodChat" && (id === "send" || id === "sendChoice" || id === "retryReply")) scrollToLatest();
 }
@@ -2215,16 +2272,21 @@ document.addEventListener("keydown", event => {
     event.preventDefault();
     return;
   }
-  if (event.key === "Escape") { if (ui.modal) dispatch(["close"]); else if (ui.history.length) dispatch(["back"]); }
+  if (event.key === "Escape") {
+    if (ui.modal) { event.preventDefault(); dispatch(["close"]); }
+    else if (ui.history.length) { event.preventDefault(); dispatch(["back"]); }
+    return;
+  }
   if (event.key !== "Tab" || !ui.modal) return;
   const dialog = activeDialog();
-  const focus = Array.from(dialog.querySelectorAll("button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])"))
-    .filter(item => item.getClientRects().length);
-  const first = focus[0];
-  const last = focus.at(-1);
-  if (!first) { event.preventDefault(); return; }
-  if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { event.preventDefault(); last?.focus(); }
-  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  if (!dialog) return;
+  const focus = availableFocus(dialog);
+  const index = focus.indexOf(document.activeElement);
+  const next = V.modalTabWrap(index, focus.length, event.shiftKey);
+  if (next !== null) {
+    event.preventDefault();
+    (focus[next] || dialog).focus({ preventScroll: true });
+  }
 });
 document.addEventListener("scroll", hideIconTooltip, { capture: true, passive: true });
 window.addEventListener("resize", hideIconTooltip);

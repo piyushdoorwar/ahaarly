@@ -1220,7 +1220,19 @@ const Ahaarly = (() => {
     if (review.original == null ? current == null : same(current, review.original)) return "ready";
     return "conflict";
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState };
+  // LK-21: only an exact surviving ordinal is restored; otherwise use a safe fallback.
+  function modalFocusIndex(count, ordinal) {
+    return Number.isInteger(ordinal) && ordinal >= 0 && ordinal < count ? ordinal : -1;
+  }
+  // null lets native tab navigation run inside the dialog.
+  function modalTabWrap(index, count, reverse) {
+    if (!count) return -1;
+    if (index < 0) return reverse ? count - 1 : 0;
+    if (reverse && index === 0) return count - 1;
+    if (!reverse && index === count - 1) return 0;
+    return null;
+  }
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
