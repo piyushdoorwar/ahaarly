@@ -205,7 +205,7 @@ class MainActivity : ComponentActivity() {
                         dismissButton = { TextButton(onClick = closeNutritionPrompt) { Text("Not now") } })
                 }
                 androidx.compose.runtime.CompositionLocalProvider(
-                    com.piyushdoorwar.ahaarly.ui.components.LocalShowLabelInsights provides (preferences?.showLabelInsights == true),
+                    com.piyushdoorwar.ahaarly.ui.components.LocalShowLabelInsights provides (BuildConfig.LABEL_INSIGHTS_AVAILABLE && preferences?.showLabelInsights == true),
                 ) {
                 Box(Modifier.fillMaxSize()) {
                 NavHost(

@@ -1,6 +1,6 @@
 # 34 Label insights
 
-Status: Approved 2026-12-13 (LI-Q1..LI-Q5 answered with the proposed defaults; LI-01..09 and LI-15..17 Kotlin/.NET runners, shared vectors and catalog read API/MCP implemented (CI pending; LI-10..14 reusable Android badges, details/methodology sheet and local display preference implemented (screen integration and device acceptance pending); LI-22 Terms page implemented, operator approval and live publication pending); LI-L1..LI-L2 remain Draft). Replaces the "Label insight, later"
+Status: Approved 2026-12-13 (LI-Q1..LI-Q5 answered with the proposed defaults; LI-01..09 and LI-15..17 Kotlin/.NET runners, shared vectors and catalog read API/MCP implemented (CI pending; LI-10..14 Android badges, details/methodology sheet, display preference and cross-screen integration implemented for debug builds; physical-device and TalkBack acceptance pending; LI-22 Terms page implemented, operator approval and live publication pending; release display disabled); LI-L1..LI-L2 remain Draft). Replaces the "Label insight, later"
 idea in [27 Shared food catalog](27-shared-food-catalog.md) (SC-L1..SC-L4) and answers
 SC-Q4 (now LI-Q1).
 
@@ -129,7 +129,7 @@ Checked 2026-12-13 against the primary documents:
 - LI-16 **App side, always local.** The app works the labels out on device from whatever
   nutrients it is showing, so they work offline, for catalog hits, fresh label reads and
   saved foods alike. Nothing is stored: no Room column, no backup field, no migration.
-  A ruleset change applies to every food the next time it is shown. *(test)*
+  A ruleset change applies to every food the next time it is shown. Printed serving metadata is used when available from a current catalog result or fresh capture; never infer it from net pack quantity or the amount eaten. If unavailable in a saved food, use per-100 rules only. *(test)*
 - LI-17 **Server side.** SC-14 `GET /api/v1/catalog/products/{barcode}` adds an
   `insights` object computed from the approved row:
   `{ "ruleset": "LI-2026-1", "labels": [{ "id": "high_sugar", "kind": "warning",
@@ -222,6 +222,7 @@ Checked 2026-12-13 against the primary documents:
   - **Turning it off.** The **Show label insights** switch in Settings (LI-14).
   Label insights do not ship in a release until this section is live on `/terms/`. *(test:
   the e2e check for `/terms/` (PL-28) finds the "Label insights" heading)*
+  Release Android builds keep `LABEL_INSIGHTS_AVAILABLE` false until the operator approves the text and verifies the live page. Debug builds enable the feature for testing. Enabling release display requires a reviewed spec/code change.
 - LI-21 Before **Built**: LI-22 is live, golden vectors pass
   on both runners, the sheet and badges are checked in light and dark on a phone, and
   TalkBack reads each badge as its full label.

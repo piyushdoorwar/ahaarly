@@ -136,7 +136,7 @@ fun MyFoodEditor(
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 530.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     catalogNote?.let { Text(it, color = colors.muted) }
-                    FoodLabelInsights(food, capture = captureDetails || reviewingCapture,
+                    FoodLabelInsights(food, capture = captureDetails || (reviewingCapture && food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.LABEL_PHOTO),
                         printedServing = printedInsightServing.takeIf { food.sameProductValues(initial) })
                     if (initial.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
                         com.piyushdoorwar.ahaarly.ui.barcode.WebSourceLink(initial.sourceUrl)

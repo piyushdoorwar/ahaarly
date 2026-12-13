@@ -34,6 +34,8 @@ android {
         targetSdk = 37
         versionCode = ahaarlyVersionCode
         versionName = ahaarlyVersion
+        // LI-22: enable release builds only in a reviewed spec/code change after the Terms are live.
+        buildConfigField("boolean", "LABEL_INSIGHTS_AVAILABLE", "false")
     }
 
     signingConfigs {
@@ -69,6 +71,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "LABEL_INSIGHTS_AVAILABLE", "true")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -85,6 +90,7 @@ android {
     sourceSets.getByName("main").resources.srcDir(rootProject.file("shared/label-insights"))
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 

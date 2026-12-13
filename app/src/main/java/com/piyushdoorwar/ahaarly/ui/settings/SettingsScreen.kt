@@ -180,6 +180,7 @@ internal fun SettingsScreen(
                             enabled = preferences.canEdit(SettingsPreference.PACKAGED_FOODS))
                     }
                     PreferenceFeedbackRow(preferences, SettingsPreference.PACKAGED_FOODS, vm::retryPreference)
+                    if (com.piyushdoorwar.ahaarly.BuildConfig.LABEL_INSIGHTS_AVAILABLE) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
@@ -191,6 +192,7 @@ internal fun SettingsScreen(
                             enabled = preferences.canEdit(SettingsPreference.LABEL_INSIGHTS))
                     }
                     PreferenceFeedbackRow(preferences, SettingsPreference.LABEL_INSIGHTS, vm::retryPreference)
+                    }
                 }
             }
             item {
