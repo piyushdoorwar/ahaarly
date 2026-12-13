@@ -14,6 +14,16 @@ Ahaarly is built spec-first. `spec/` is the source of truth; start with
    against the code and deployment configuration; no changes are needed for internal-only
    refactors. Follow the [diagram maintenance checklist](docs/architecture/README.md).
 
+5. Assess Terms impact ([TM-04](spec/12-site-and-updates.md#terms-of-service-tm)): state it in
+   the spec change, and update `site/terms/` in the same release when behaviour, AI output,
+   data flows, third-party services or user content handling change.
+
+## Licence of contributions
+
+Ahaarly is licensed under [FSL-1.1-ALv2](LICENSE). By submitting a contribution you agree
+that it is licensed under the same terms, that Piyush Doorwar may also license it under any
+later licence used for Ahaarly, and that you have the right to submit it.
+
 ## Setup
 
 - JDK 21 (builds target Java 17) and the Android SDK (platform 37.2, build-tools 36).
