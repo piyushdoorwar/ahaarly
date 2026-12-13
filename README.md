@@ -30,6 +30,7 @@ This README describes the architecture in `main`. The [release manifest](https:/
 | [`backend/`](backend/README.md) | .NET API, identity and catalog, admin/MCP, isolated AI learning foundations, tests and AWS deployment. |
 | [`site/`](site/) | The public website, release pages, and privacy policy, served by the API. |
 | [`telemetry/`](telemetry/README.md) | Cloudflare Worker, telemetry validation and scrubbers, and Grafana dashboard definitions. |
+| [`docs/architecture/`](docs/architecture/) | Editable draw.io sources, self-contained SVG exports, and diagram maintenance notes. |
 | [`shared/`](shared/) | Shared versioned label-insight rules and golden test vectors consumed by Kotlin and .NET. |
 | [`scripts/`](scripts/) | Repository tools: the public guard, the release keystore helper, and a database upgrade test. |
 | [`.github/`](.github/) | CI and release workflows, with their helper scripts and tests. |
@@ -39,6 +40,13 @@ This README describes the architecture in `main`. The [release manifest](https:/
 ### Application and production infrastructure
 
 The following diagram shows the deployed service topology and the application paths implemented on `main`. See the feature status below for capabilities still awaiting a release or physical-device acceptance.
+
+![Ahaarly product and platform architecture](docs/architecture/ahaarly-platform.svg)
+
+[Open full-size SVG](docs/architecture/ahaarly-platform.svg) · [Editable draw.io source](docs/architecture/ahaarly-platform.drawio)
+
+<details>
+<summary>Detailed Mermaid reference (all service connections)</summary>
 
 ```mermaid
 flowchart TB
@@ -150,6 +158,8 @@ flowchart TB
     class S3 storage
 ```
 
+</details>
+
 **Data and security boundaries.** Room, app-private images, permissioned Health Connect
 records and opt-in Drive backups are personal data stores, not the shared catalog. The
 backend stores accounts, hashed sessions, catalog products/revisions/drafts, audit data,
@@ -171,6 +181,13 @@ The second diagram expands the AI architecture. Solid arrows describe implemente
 foreground execution and isolated control paths; dashed arrows denote future integration
 or deliberately inactive boundaries. The learning subsystem is implemented in code and
 tested independently, **not registered in production startup**.
+
+![Ahaarly AI execution and controlled improvement](docs/architecture/ahaarly-learning.svg)
+
+[Open full-size SVG](docs/architecture/ahaarly-learning.svg) · [Editable draw.io source](docs/architecture/ahaarly-learning.drawio)
+
+<details>
+<summary>Detailed Mermaid reference (all service connections)</summary>
 
 ```mermaid
 flowchart TB
@@ -249,6 +266,8 @@ flowchart TB
     class LearningDB postgres
     class Guarded,Release inactive
 ```
+
+</details>
 
 The isolated subsystem contains the draft, evaluation, checkpoint, review, revision-link,
 monitoring and retention stores. It preserves decisions and audit history, prevents
