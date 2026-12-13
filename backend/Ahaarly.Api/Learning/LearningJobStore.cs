@@ -139,7 +139,8 @@ internal sealed class LearningJobStore(LearningDraftDb db)
         // RSI-10: a previously loaded draft may have expired while paused. Check
         // identity under the same version fence that excludes concurrent retention.
         if (requiredDraftId is { } id &&
-            !await db.Candidates.AsNoTracking().AnyAsync(x => x.Id == id, cancellation))
+            (!await db.Candidates.AsNoTracking().AnyAsync(x => x.Id == id, cancellation) ||
+             await db.ReviewDecisions.AsNoTracking().AnyAsync(x => x.CandidateId == id, cancellation)))
         {
             db.ChangeTracker.Clear();
             return null;

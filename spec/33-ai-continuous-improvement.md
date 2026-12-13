@@ -274,10 +274,15 @@ revisions. The runner rechecks decisions between synthetic calls and before
 publication; an observed decision during execution halts the checkpoint without
 publishing partial evidence. Previously recorded evaluations remain immutable.
 Regression tests cover both decisions before/during evaluation and a request
-for changes following an offline pass. CI pending. This is not an atomic
-cross-context governance transaction; the final review/publication race and
-production lifecycle authorization remain planned. No approval or activation
-path is enabled.
+for changes following an offline pass. CI pending.
+
+RSI-13/14 lifecycle fence: operator decisions, evaluation acquisition and final
+publication share the persisted worker version fence before reading the relevant
+decision/evaluation snapshot; concurrent stale writes cannot both commit. A
+stale review returns conflict and must reopen the current evidence. SQLite tests
+exercise both orders of competing review and publication. Live PostgreSQL
+concurrency acceptance and production lifecycle authorization remain planned;
+no approval, release or activation path is enabled. CI pending.
 
 - RSI-15 No learned rule overrides validators, immutable policies, permissions,
   authoritative nutrition/catalog data, user goals, access controls or confirmation.

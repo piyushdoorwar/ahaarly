@@ -187,6 +187,48 @@ public sealed class LearningEvaluationRunnerTests
     }
 
     [Fact]
+    public async Task RSI_14_review_and_evidence_publication_share_an_atomic_fence()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        await using var stale = h.Db();
+        var draft = await stale.Candidates.AsNoTracking().SingleAsync();
+        Assert.True(await new LearningWorkerControlStore(stale).FenceGovernanceAsync(default));
+        stale.ReviewDecisions.Add(new LearningReviewDecision(draft, null, "synthetic-operator",
+            LearningReviewAction.RequestChanges, LearningReviewReason.InsufficientEvidence));
+        Assert.NotNull(await h.Run(new Fake()));
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => stale.SaveChangesAsync());
+        await using var check = h.Db();
+        Assert.Empty(await check.ReviewDecisions.ToListAsync());
+        Assert.Single(await check.Evaluations.ToListAsync());
+        Assert.False(await new LearningReviewStore(check).RecordAsync(draft.Id, draft.Fingerprint,
+            draft.Version, null, "synthetic-operator", LearningReviewAction.Reject,
+            LearningReviewReason.InsufficientEvidence, default));
+    }
+
+    [Fact]
+    public async Task RSI_14_review_winning_fence_prevents_stale_publication()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        await using var stale = h.Db();
+        var draft = await stale.Candidates.AsNoTracking().SingleAsync();
+        Assert.NotNull(await new LearningWorkerControlStore(stale).FenceAsync(
+            LearningWorkerMode.Enabled, false, default));
+        var key = LearningEvaluationRunner.RunKey(Draft(), 1, 1);
+        stale.Evaluations.Add(new LearningEvaluationRow(draft.Id, key, 1,
+            new EvaluationEvidence(draft.Fingerprint, Base, 1, 1, stale.Now(), [], 0, 1),
+            new EvaluationEligibility(EvaluationBlock.MissingCoverage, 0, 0), Policy));
+        await h.Decide(reject: true);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => stale.SaveChangesAsync());
+        await using var check = h.Db();
+        Assert.Empty(await check.Evaluations.ToListAsync());
+        Assert.Single(await check.ReviewDecisions.ToListAsync());
+        Assert.Null(await new LearningJobStore(check).AcquireKeyAsync(key, LearningWorkerMode.Enabled,
+            Budget, new(0, 0, 5000), requiredDraftId: draft.Id));
+    }
+
+    [Fact]
     public async Task RSI_12_regression_is_recorded_but_not_eligible()
     {
         await using var h = new Harness();

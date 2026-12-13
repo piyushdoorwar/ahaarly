@@ -212,16 +212,15 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
             evaluator.ModelVersion, now, cases.AsReadOnly(), 0, maxLatency);
         var eligibility = LearningEvaluationGate.Check(candidate, evaluator.BaseVersion, policy, evidence, now);
         var checkpoint = await db.Checkpoints.SingleOrDefaultAsync(x => x.Id == owned.JobId, cancellation);
-        // Recheck immediately before publishing. The isolated slice has no
-        // production governance transaction; a concurrent decision after this
-        // read remains a lifecycle/concurrency integration gate.
+        // Fence BEFORE reading the decision: review and publication update the
+        // same concurrency token atomically, so stale snapshots cannot both commit.
+        if (checkpoint is null || await controls.FenceAsync(mode(), false, cancellation) is null) return null;
         if (await ReviewedAsync())
         {
             await jobs.KillKeyAsync(key, cancellation);
             return null;
         }
-        if (checkpoint is null || await controls.FenceAsync(mode(), false, cancellation) is null ||
-            !checkpoint.Finish(owned, LearningJobOutcome.Succeeded, budget, db.Now())) return null;
+        if (!checkpoint.Finish(owned, LearningJobOutcome.Succeeded, budget, db.Now())) return null;
         var row = new LearningEvaluationRow(storedDraft.Id, key, revision, evidence, eligibility, policy);
         db.Evaluations.Add(row);
         try

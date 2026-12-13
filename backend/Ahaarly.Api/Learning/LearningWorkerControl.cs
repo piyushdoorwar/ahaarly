@@ -67,6 +67,15 @@ internal sealed class LearningWorkerControlStore(LearningDraftDb db)
         return row;
     }
 
+    // Governance shares the execution/retention fence even when paused or killed.
+    internal async Task<bool> FenceGovernanceAsync(CancellationToken ct)
+    {
+        var row = await db.WorkerControls.SingleOrDefaultAsync(x => x.Id == 1, ct);
+        if (row is null || !Enum.IsDefined(row.Restriction)) return false;
+        row.Fence(db.Now());
+        return true;
+    }
+
     // Internal isolated control only. Future operator authorization is not implied.
     // Compare-and-set prevents a stale resume from overriding a newer restriction.
     internal async Task<bool> ChangeAsync(LearningWorkerRestriction next, long expectedVersion,

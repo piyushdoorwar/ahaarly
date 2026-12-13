@@ -85,11 +85,17 @@ internal sealed class LearningReviewStore(LearningDraftDb db)
     {
         if (!Enum.IsDefined(action) || !Enum.IsDefined(reason) || string.IsNullOrWhiteSpace(actor) ||
             actor.Length > 254 || actor.Any(char.IsControl)) return false;
+        if (!await new LearningWorkerControlStore(db).FenceGovernanceAsync(ct)) return false;
         var item = await DetailAsync(id, ct);
         if (item is null || item.Decision is not null || item.Candidate.Fingerprint != fingerprint ||
-            item.Candidate.Version != version || item.Evaluation?.Id != evaluationId) return false;
+            item.Candidate.Version != version || item.Evaluation?.Id != evaluationId)
+        {
+            db.ChangeTracker.Clear();
+            return false;
+        }
         db.ReviewDecisions.Add(new(item.Candidate, evaluationId, actor, action, reason));
         try { await db.SaveChangesAsync(ct); return true; }
+        catch (DbUpdateConcurrencyException) { db.ChangeTracker.Clear(); return false; }
         catch (DbUpdateException)
         {
             db.ChangeTracker.Clear();
