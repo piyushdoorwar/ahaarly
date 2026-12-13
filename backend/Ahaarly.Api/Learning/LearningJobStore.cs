@@ -135,6 +135,7 @@ internal sealed class LearningJobStore(LearningDraftDb db)
             return null;
         }
         if (mode != LearningWorkerMode.Enabled || !budget.Valid || !reservation.Valid) return null;
+        if (await new LearningWorkerControlStore(db).FenceAsync(mode, false, cancellation) is null) return null;
         var now = db.Now();
         var row = await db.Checkpoints.SingleOrDefaultAsync(x => x.Fingerprint == fingerprint, cancellation);
         if (row is null)
@@ -180,6 +181,9 @@ internal sealed class LearningJobStore(LearningDraftDb db)
         // Pausing prevents new leases but allows recording an already completed
         // attempt. Disabled/unknown mode never accepts a completion.
         if (mode is not (LearningWorkerMode.Enabled or LearningWorkerMode.Paused)) return false;
+        var control = await new LearningWorkerControlStore(db).FenceAsync(mode,
+            outcome != LearningJobOutcome.Succeeded, cancellation);
+        if (control is null) return false;
         if (!row.Finish(lease, outcome, budget, db.Now())) return false;
         return await SaveAsync(cancellation);
     }

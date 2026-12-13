@@ -173,6 +173,19 @@ operator control wiring, or evaluator execution is enabled. The eventual executo
 must enforce the reservation before provider calls, honor cancellation/kill and
 reconcile uncertain receipts; live PostgreSQL acceptance remains planned. CI pending.
 
+RSI-09/16 persistent control slice: the isolated context seeds one versioned
+worker restriction row. Local enablement is still required; missing or invalid
+control state fails closed. Pause prevents acquisition and successful publication,
+but allows recording failed attempts and preserves reservations. Explicit
+compare-and-set resume cannot override a newer change; kill is terminal in this
+slice and atomically halts open checkpoints without refunding reserved budgets.
+The control version participates in lease and evaluation publication transactions;
+the offline runner checks restrictions between calls. SQLite regression tests
+cover persistence across contexts, stale transitions, missing state and in-flight
+evaluation. No production registration, migration, operator authorization or
+provider calls are enabled. Actual provider cancellation, live PostgreSQL
+concurrency and operator/monitor integration remain planned; CI pending.
+
 ## Phase 4: evaluation, admin approval, versioning and rollback
 
 - RSI-11 Evaluate candidate versus frozen baseline and independent held-out

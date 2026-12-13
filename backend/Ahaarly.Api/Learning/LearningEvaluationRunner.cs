@@ -166,17 +166,18 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
         deadline.CancelAfter(TimeSpan.FromMilliseconds(timeMs));
         var cases = new List<EvaluationCase>();
         long maxLatency = 0;
-        bool Running() => !deadline.IsCancellationRequested && timer.ElapsedMilliseconds < timeMs &&
-            mode() == LearningWorkerMode.Enabled;
+        var controls = new LearningWorkerControlStore(db);
+        async Task<bool> RunningAsync() => !deadline.IsCancellationRequested && timer.ElapsedMilliseconds < timeMs &&
+            await controls.EffectiveAsync(mode(), cancellation) == LearningWorkerMode.Enabled;
         try
         {
             foreach (var fixture in HeldOutLearningFixtures.For(candidate))
             {
-                if (!Running() || await ReviewedAsync()) break;
+                if (!await RunningAsync() || await ReviewedAsync()) break;
                 var t = Stopwatch.StartNew();
                 var baseline = evaluator.Execute(fixture.Input, null, deadline.Token);
                 maxLatency = Math.Max(maxLatency, t.ElapsedMilliseconds);
-                if (!Running() || await ReviewedAsync()) break;
+                if (!await RunningAsync() || await ReviewedAsync()) break;
                 t.Restart();
                 var actual = evaluator.Execute(fixture.Input, candidate, deadline.Token);
                 maxLatency = Math.Max(maxLatency, t.ElapsedMilliseconds);
@@ -199,7 +200,7 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
             await jobs.KillKeyAsync(key, cancellation);
             return null;
         }
-        if (!Running() || cases.Count != HeldOutLearningFixtures.For(candidate).Count)
+        if (!await RunningAsync() || cases.Count != HeldOutLearningFixtures.For(candidate).Count)
         {
             if (mode() == LearningWorkerMode.Killed) await jobs.KillKeyAsync(key, cancellation);
             else await jobs.FinishAsync(owned, LearningJobOutcome.RetryableFailure, mode(), budget, cancellation);
@@ -218,7 +219,7 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
             await jobs.KillKeyAsync(key, cancellation);
             return null;
         }
-        if (mode() != LearningWorkerMode.Enabled || checkpoint is null ||
+        if (checkpoint is null || await controls.FenceAsync(mode(), false, cancellation) is null ||
             !checkpoint.Finish(owned, LearningJobOutcome.Succeeded, budget, db.Now())) return null;
         var row = new LearningEvaluationRow(storedDraft.Id, key, revision, evidence, eligibility, policy);
         db.Evaluations.Add(row);

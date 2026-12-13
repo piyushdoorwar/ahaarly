@@ -147,6 +147,99 @@ public sealed class LearningJobStoreTests
     }
 
     [Fact]
+    public async Task RSI_09_16_persistent_pause_blocks_new_jobs_and_success_until_explicit_resume()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        var lease = (await h.Acquire())!.Value;
+        long version;
+        await using (var db = h.Db())
+        {
+            version = (await db.WorkerControls.AsNoTracking().SingleAsync()).Version;
+            Assert.True(await new LearningWorkerControlStore(db).ChangeAsync(LearningWorkerRestriction.Paused, version));
+        }
+        Assert.Null(await h.Acquire());
+        Assert.False(await h.Finish(lease, LearningJobOutcome.Succeeded));
+        Assert.True(await h.Finish(lease, LearningJobOutcome.RetryableFailure));
+        h.Time.Advance(100);
+        Assert.Null(await h.Acquire());
+        await using (var db = h.Db())
+        {
+            var store = new LearningWorkerControlStore(db);
+            Assert.False(await store.ChangeAsync(LearningWorkerRestriction.None, version));
+            Assert.True(await store.ChangeAsync(LearningWorkerRestriction.None,
+                (await db.WorkerControls.AsNoTracking().SingleAsync()).Version));
+            Assert.Equal(LearningWorkerMode.Disabled, await store.EffectiveAsync(LearningWorkerMode.Disabled));
+        }
+        Assert.NotNull(await h.Acquire());
+    }
+
+    [Fact]
+    public async Task RSI_09_16_persistent_kill_halts_all_jobs_and_cannot_be_resumed()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        var first = (await h.Acquire())!.Value;
+        await using (var db = h.Db())
+        {
+            Assert.NotNull(await new LearningJobStore(db).AcquireKeyAsync(new string('a', 64),
+                LearningWorkerMode.Enabled, Budget, Attempt));
+        }
+        await using (var db = h.Db())
+        {
+            var version = (await db.WorkerControls.AsNoTracking().SingleAsync()).Version;
+            Assert.True(await new LearningWorkerControlStore(db).ChangeAsync(LearningWorkerRestriction.Killed, version));
+        }
+        Assert.False(await h.Finish(first, LearningJobOutcome.Succeeded));
+        Assert.Null(await h.Acquire());
+        await using (var db = h.Db())
+        {
+            var store = new LearningWorkerControlStore(db);
+            Assert.Equal(LearningWorkerMode.Killed, await store.EffectiveAsync(LearningWorkerMode.Enabled));
+            Assert.False(await store.ChangeAsync(LearningWorkerRestriction.None,
+                (await db.WorkerControls.AsNoTracking().SingleAsync()).Version));
+            Assert.All(await db.Checkpoints.AsNoTracking().ToListAsync(), job =>
+            {
+                Assert.Equal(LearningJobState.Halted, job.State);
+                Assert.Null(job.Fence);
+                Assert.Equal(100, job.ReservedTokens);
+            });
+            Assert.Null(await new LearningJobStore(db).AcquireKeyAsync(new string('b', 64),
+                LearningWorkerMode.Enabled, Budget, Attempt));
+        }
+    }
+
+    [Fact]
+    public async Task RSI_09_16_concurrent_pause_fences_a_stale_lease_write()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        await using var stale = h.Db();
+        var guard = await new LearningWorkerControlStore(stale).FenceAsync(LearningWorkerMode.Enabled, false, default);
+        Assert.NotNull(guard);
+        stale.Checkpoints.Add(new LearningJobCheckpoint(Draft(), h.Time.GetUtcNow()));
+        await using (var fresh = h.Db())
+        {
+            var version = (await fresh.WorkerControls.AsNoTracking().SingleAsync()).Version;
+            Assert.True(await new LearningWorkerControlStore(fresh).ChangeAsync(LearningWorkerRestriction.Paused, version));
+        }
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => stale.SaveChangesAsync());
+        await using var check = h.Db();
+        Assert.Empty(await check.Checkpoints.ToListAsync());
+    }
+
+    [Fact]
+    public async Task RSI_09_missing_persistent_control_fails_closed()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        await using (var db = h.Db()) await db.WorkerControls.ExecuteDeleteAsync();
+        Assert.Null(await h.Acquire());
+        await using var check = h.Db();
+        Assert.Empty(await check.Checkpoints.ToListAsync());
+    }
+
+    [Fact]
     public async Task RSI_09_cancelled_acquisition_does_not_reserve_budget()
     {
         await using var h = new Harness();

@@ -10,6 +10,7 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
     internal DbSet<LearningDraftRow> Candidates => Set<LearningDraftRow>();
     internal DbSet<LearningDraftAuditRow> Audit => Set<LearningDraftAuditRow>();
     internal DbSet<LearningJobCheckpoint> Checkpoints => Set<LearningJobCheckpoint>();
+    internal DbSet<LearningWorkerControl> WorkerControls => Set<LearningWorkerControl>();
     internal DbSet<LearningEvaluationRow> Evaluations => Set<LearningEvaluationRow>();
     internal DbSet<LearningReviewDecision> ReviewDecisions => Set<LearningReviewDecision>();
     internal DateTimeOffset Now()
@@ -48,6 +49,13 @@ internal sealed class LearningDraftDb(DbContextOptions<LearningDraftDb> options,
         checkpoints.Property(row => row.State).HasConversion<string>().HasMaxLength(16);
         checkpoints.Property(row => row.Version).IsConcurrencyToken();
         checkpoints.Property(row => row.ReservedCost).HasPrecision(24, 12);
+        var worker = model.Entity<LearningWorkerControl>();
+        worker.ToTable("worker_control", "learning");
+        worker.HasKey(row => row.Id);
+        worker.Property(row => row.Id).ValueGeneratedNever();
+        worker.Property(row => row.Restriction).HasConversion<string>().HasMaxLength(16);
+        worker.Property(row => row.Version).IsConcurrencyToken();
+        worker.HasData(new LearningWorkerControl());
         var evaluations = model.Entity<LearningEvaluationRow>();
         evaluations.ToTable("evaluations", "learning");
         evaluations.HasKey(row => row.Id);

@@ -216,6 +216,32 @@ public sealed class LearningEvaluationRunnerTests
         Assert.Equal(LearningJobState.Halted, (await db.Checkpoints.SingleAsync()).State);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RSI_09_16_persisted_control_stops_offline_evaluation_between_calls(bool kill)
+    {
+        await using var h = new Harness();
+        await h.Init();
+        var fake = new Fake();
+        fake.OnCall = () =>
+        {
+            fake.OnCall = null;
+            using var db = h.Db();
+            var version = db.WorkerControls.AsNoTracking().Single().Version;
+            Assert.True(new LearningWorkerControlStore(db).ChangeAsync(kill ?
+                LearningWorkerRestriction.Killed : LearningWorkerRestriction.Paused, version).GetAwaiter().GetResult());
+        };
+        Assert.Null(await h.Run(fake));
+        Assert.Equal(1, fake.Calls);
+        Assert.Null(await h.Run(fake, revision: 2));
+        Assert.Equal(1, fake.Calls);
+        await using var check = h.Db();
+        Assert.Empty(await check.Evaluations.ToListAsync());
+        Assert.Equal(kill ? LearningJobState.Halted : LearningJobState.Pending,
+            (await check.Checkpoints.SingleAsync()).State);
+    }
+
     [Fact]
     public async Task RSI_11_cancellation_and_executor_failure_do_not_persist_partial_evidence()
     {
