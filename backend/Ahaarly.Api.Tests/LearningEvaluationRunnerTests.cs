@@ -113,6 +113,24 @@ public sealed class LearningEvaluationRunnerTests
     }
 
     [Fact]
+    public async Task RSI_06_engineering_investigation_never_allocates_a_lesson_evaluation_job()
+    {
+        await using var h = new Harness();
+        await h.Init();
+        await using var db = h.Db();
+        var candidate = LearningCandidate.Create(LearningSkill.FoodProposal,
+            LearningTrigger.SuspectedDefect, Base, LearningEvidence.Synthetic(SyntheticFixture.ToolContractMismatch),
+            EngineeringDefectCode.ToolContractMismatch);
+        await new LearningDraftStore(db).SubmitAsync(candidate);
+        var fake = new Fake();
+        Assert.Null(await new LearningEvaluationRunner(db, fake).RunAsync(candidate, 1, Policy,
+            Budget, 5000, () => LearningWorkerMode.Enabled));
+        Assert.Equal(0, fake.Calls);
+        Assert.Empty(await db.Checkpoints.ToListAsync());
+        Assert.Empty(await db.Evaluations.ToListAsync());
+    }
+
+    [Fact]
     public async Task RSI_15_tampered_stored_guidance_never_reaches_the_evaluator()
     {
         await using var h = new Harness();

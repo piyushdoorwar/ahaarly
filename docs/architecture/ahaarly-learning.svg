@@ -95,7 +95,7 @@
 <rect x="1304" y="291" width="292" height="78" rx="10" fill="#FFFFFF" stroke="#512BD4" stroke-width="1.5" /><rect x="1316" y="303" width="38" height="38" rx="7" fill="#F2EDFF"/>
 <g transform="translate(1323 310)"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="#512BD4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2h8M10 2v8L3 21h18l-7-11V2M6 17h12"/></g></svg></g>
 <text x="1362" y="325" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#0F172A" text-anchor="start">Offline evaluation</text>
-<text x="1316" y="350" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">Held-out synthetic fixtures</text>
+<text x="1316" y="350" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="start">Lesson candidates only · synthetic</text>
 <rect x="964" y="291" width="292" height="92" rx="10" fill="#FFFFFF" stroke="#512BD4" stroke-width="1.5" /><rect x="976" y="303" width="38" height="38" rx="7" fill="#F2EDFF"/>
 <g transform="translate(983 310)"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="#512BD4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 21 6v6c0 5-5 8-9 10-4-2-9-5-9-10V6zM7 12l3 3 7-7"/></g></svg></g>
 <text x="1022" y="325" font-family="Arial,Helvetica,sans-serif" font-size="16" font-weight="700" fill="#0F172A" text-anchor="start">Operator governance</text>

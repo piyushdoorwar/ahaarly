@@ -229,7 +229,8 @@ flowchart TB
         Control["⏸️ Persistent pause / kill and concurrency fence"]
         Retention["🕒 Bounded stale-evidence retention"]
         LearningDB[("🐘 Separate LearningDraftDb model · learning schema")]
-        Draft --> Jobs --> Offline --> Governance
+        Draft -->|"Lesson candidates only"| Jobs --> Offline --> Governance
+        Draft -->|"Engineering-only investigations"| Governance
         Governance -->|"New draft only"| Draft
         Monitor -->|"Regression / safety / budget block"| Control
         Control -->|"Fence execution and publication"| Jobs
