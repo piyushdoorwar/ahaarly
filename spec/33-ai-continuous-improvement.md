@@ -1,6 +1,6 @@
 # 33 AI continuous learning and controlled self-improvement
 
-Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic eligibility gate and offline evaluation runner foundation implemented (partial; CI pending); RSI-09/10 checkpoint and lease/budget foundation implemented (partial; CI pending); RSI-13/14 inactive operator review console foundation implemented (partial; CI pending); RSI-07 local confirmation claim/account guard implemented (CI and device acceptance pending); remaining RSI-09..26 planned (RSI-22..26 proof of concept only). Automated
+Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic eligibility gate and offline evaluation runner foundation implemented (partial; CI pending); RSI-09/10 checkpoint and lease/budget foundation implemented (partial; CI pending); RSI-13/14 inactive operator review console foundation implemented (partial; CI pending); RSI-07 local confirmation claim/account guard implemented (CI and device acceptance pending); RSI-17 inactive Android typed graph and validation foundation implemented (CI pending); remaining RSI-09..26 planned (RSI-22..26 proof of concept only). Automated
 prompt search, autonomous workflow rewriting and model training are deferred
 (RSI-L1).
 
@@ -248,7 +248,7 @@ migration and browser/device acceptance remain planned. CI pending.
 
 ## Phase 5: efficient execution harness (HarnessMM-inspired)
 
-Status: Approved 2026-12-12; RSI-17..21 planned, not built. Adopt the principles
+Status: Approved 2026-12-12; RSI-17 inactive Android graph/validator foundation implemented (CI pending); RSI-18..21 planned, not built. Adopt the principles
 of [HarnessMM](https://www.microsoft.com/en-us/research/publication/harnessmm-recursive-self-improvement-for-harness-token-efficiency/)
 natively in the existing Kotlin/.NET harness; no research framework dependency
 or autonomous harness rewriting is approved. The paper's coding benchmarks
@@ -264,6 +264,15 @@ are not Ahaarly performance targets.
   generated executable code, dynamic tool registration, speculative results or
   general-purpose workflow engine. Start with read-only and pure calculations.
   Existing deterministic quick entries remain authoritative. *(test)*
+RSI-17 implementation slice: internal Kotlin sealed actions, typed exact/receipt-bound food
+references, explicit outcome guards and permission/confirmation classes, detached validated
+graph snapshots and topological order. Conservative v1 foundation caps: 16 nodes, two catalog
+lookups and 120 seconds lifetime; caller budgets can only be lower, and existing runtime budgets
+remain authoritative. Shape, binding, canonical GTIN, version, expiry, duplicate ID, cycle and
+budget tests added. No runner, model deserialization, storage, telemetry, .NET runtime graph
+or production integration. RSI-18 runtime receipt/context validation and RSI-20 evaluation and
+approval are prerequisites to any execution; no savings claimed. CI pending.
+
 - RSI-18 Guarded decision reuse (GDR): execute a settled continuation only when
   exactly one eligible node exists, actual predecessor receipts satisfy guards,
   and current turn/account/food-day/target, data revision, permissions, user
