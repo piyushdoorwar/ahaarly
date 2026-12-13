@@ -151,6 +151,10 @@ jobs:
         run: |
           npm --prefix backend/tests/e2e ci
           npx --prefix backend/tests/e2e playwright install --with-deps chromium
+      - name: Authenticated admin browser fixture (SC-22, WS-08/10)
+        env:
+          AHAARLY_ADMIN_PREVIEW_DIR: ${{ runner.temp }}/ahaarly-admin-preview
+        run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~SC_22_browser_preview_publishes_from_the_admin_form --logger "console;verbosity=detailed"
       - name: Build production image
         run: docker build -f backend/Dockerfile -t ahaarly:ci .
       - name: Run container, database, backup restore, and Playwright E2E checks
