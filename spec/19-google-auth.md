@@ -150,7 +150,7 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
     accepted version locally too, so it can show the gate offline.
   - `/me` and the sign-in response carry `acceptedTermsVersion`, `currentTermsVersion` and
     the summary. *(test: no `users` row exists after a `terms_required` answer; acceptance
-    rows are never updated or deleted except by account deletion)*
+    rows are never updated; account deletion moves them to evidence as GA-L7a describes)*
 - GA-05e **Re-acceptance when the Terms change, revised 2026-12-13, Draft, not built.**
   When a signed-in user's accepted version is older than the current one, the app learns
   it at the next sign-in, `/me` refresh (GA-06) or app open while online, and shows the
@@ -317,6 +317,22 @@ Status: Built (GA-L1..GA-L8), in the app, the backend and the `/delete-account` 
   sign-in with `startNew: true`, which creates a fresh account (`isNewUser: true`,
   empty profile) and removes the deletion record. After the record expires, the same
   sign-in simply creates a new account, as for anyone. *(test)*
+- GA-L7a **Terms acceptance evidence is kept for three years after deletion (GA-Q3), Draft
+  2026-12-13, not built.** When GA-L3 deletes an account, its `terms_acceptances` rows
+  (GA-05d) are not deleted with it. In the same transaction the server copies, for each
+  row, only `TermsVersion` and `AcceptedAt` into `identity.terms_acceptance_evidence`,
+  together with the deletion request reference and the SHA-256 hash of the Google `sub`
+  (as in GA-L7), and deletes the original rows. No email, name, app version or platform
+  is kept. Evidence rows expire three years after the deletion date (the Limitation Act
+  period for contract claims) and are purged daily; they are append-only until then,
+  never shown in the app or `/admin` lists, and read only to answer a legal notice or
+  dispute (TM-03a). This is separate from the 90-day deletion record: **Start a new
+  account** removes that record but not the evidence, and a new account's acceptances
+  start fresh. Terms impact: the Privacy Policy says that, after deletion, the Terms
+  version and acceptance time are kept for three years as evidence of the agreement,
+  then deleted; it ships with GA-05d. *(test: deletion leaves only version, time,
+  reference and `sub` hash in evidence; rows older than three years after deletion are
+  purged)*
 - GA-L8 **Local data after a new account.** GA-08 binds this installation's local data to
   an Ahaarly user ID, which changes when an account is deleted and created again. So the
   app also stores a SHA-256 hash of the claiming Google `sub` with that binding. When a

@@ -19,7 +19,6 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 | DS-Q2 | Should photos wait for Wi-Fi while rows go up on any network? | No; one photo is a few hundred KB and is sent once. Revisit if users ask. | 32 DS-07, DS-09 |
 | DS-Q3 | Phase 2: with two Android phones, should both write web or other-device entries to their own Health Connect? | Yes; each phone's Health Connect is separate and client record ids prevent duplicates within it | 32 DS-33 |
 | DS-Q4 | Phase 2: should chatting on the website send each turn to Drive right away so the phone sees it within seconds, or on the same 30-second debounce? | Same debounce as the app (DS-07) | 32 DS-07, DS-32 |
-| GA-Q3 | When an account is deleted (GA-L3), should its Terms acceptance rows (GA-05d) go with it, or be kept as evidence for a dispute? | Keep only version and acceptance time, linked to the deletion tombstone (GA-L7), for three years (the Limitation Act period for contract claims), then delete; say so in the Privacy Policy | 19 GA-05d, GA-L7 |
 
 ## Pending: token cost per chat message (raised 2026-12-09)
 
@@ -58,6 +57,7 @@ start date drives the launch date.
 
 | ID | Answer | Landed in |
 |---|---|---|
+| GA-Q3 | Keep the Terms version and acceptance time after account deletion, linked to the deletion reference and `sub` hash, for three years, then delete. | [19 Google sign-in](19-google-auth.md), GA-L7a |
 | LI-Q1 | Plain labels, no score. UK front-of-pack "high" criteria for sugar, fat, saturated fat and salt until FSSAI notifies its own; FSSAI trans-fat-free condition; FSSAI Schedule I "high" conditions for protein and fibre. (Was SC-Q4.) | [34 Label insights](34-label-insights.md) LI-05..LI-07 |
 | LI-Q2 | 50 g a day protein reference (10 g per 100 g, 5 g per 100 ml) until an FSSAI or ICMR-NIN figure is confirmed from the source. | [34](34-label-insights.md) LI-07 |
 | LI-Q3 | Barcode-linked and catalog foods only in v1; add a provenance field with the next `my_food` migration. | [34](34-label-insights.md) LI-01 |

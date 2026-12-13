@@ -1693,3 +1693,15 @@ app remains the place to verify Android permissions, components, and service int
   rejected for size, battery and licence risk.
   Terms impact: section 2 and the Privacy Policy change in the release that builds this
   (stated in GA-05f).
+
+## 2026-12-13 Keep Terms acceptance evidence for three years after account deletion (GA-L7a, GA-Q3)
+
+- **Keep only the accepted Terms version and acceptance time, linked to the deletion
+  reference and the Google `sub` hash, for three years after deletion, then purge.**
+  Why: the operator carries personal liability, and a claim on the contract can be
+  brought for three years under the Limitation Act; without the record there is no proof
+  of what the user agreed to. Keeping only version and time, with no email or name, is
+  the minimum that proves it, which fits DPDP's purpose and storage limits. Answered by
+  the operator (GA-Q3). Alternatives: delete with the account, rejected as leaving no
+  evidence; keep the full rows, rejected as more data than the purpose needs.
+  Terms impact: the Privacy Policy states this retention (GA-L7a).
