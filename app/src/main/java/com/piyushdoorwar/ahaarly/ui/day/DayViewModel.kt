@@ -111,6 +111,8 @@ data class ChatAction(
     val stoppedPartial: String? = null,
     val pendingSend: PendingSend? = null,
     val labelHint: String? = null,
+    val planActionId: String? = null,
+    val planMealIndex: Int? = null,
 ) {
     val canStopReply: Boolean get() = busy && sending && turnId != null && stoppedPartial == null
     internal val savingLocally: Boolean get() = busy && status == "Saving on this device…"
@@ -515,7 +517,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     internal fun discardMealPlan(planId: String) {
         val chat = _selected.value.id
-        runAction {
+        runAction(status = "Discarding plan…", planActionId = planId) {
             if (!container.chat.discardMealPlan(planId, chat))
                 showError("This plan is no longer active.")
         }
@@ -540,7 +542,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val draft = plannedText?.let { ChatDraft(text = it) } ?: choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
         if (turnId == null && draft.text.isBlank() && draft.photos.isEmpty()) return
         val pending = if (turnId == null) PendingSend(RecordIds.new(), chat.id, draft, choice == null && plannedMeal == null && !nudge) else null
-        runAction(sending = true, pendingSend = pending) {
+        runAction(sending = true, pendingSend = pending, planActionId = plannedMeal?.planId,
+            planMealIndex = plannedMeal?.mealIndex) {
             if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply } != true) {
                 return@runAction
             }
@@ -1174,10 +1177,12 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     }
 
     private fun runAction(sending: Boolean = false, status: String? = null, pendingSend: PendingSend? = null,
-        keepLogRetry: Boolean = false, block: suspend () -> Unit) {
+        keepLogRetry: Boolean = false, planActionId: String? = null, planMealIndex: Int? = null,
+        block: suspend () -> Unit) {
         if (_action.value.busy) return
         if (!keepLogRetry) _logRetry.value = null
-        _action.value = ChatAction(busy = true, sending = sending, status = status ?: if (sending) null else "Working…", pendingSend = pendingSend)
+        _action.value = ChatAction(busy = true, sending = sending, status = status ?: if (sending) null else "Working…",
+            pendingSend = pendingSend, planActionId = planActionId, planMealIndex = planMealIndex)
         actionJob = viewModelScope.launch {
             try {
                 block()
@@ -1197,6 +1202,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 _action.value = ChatAction(error = "Couldn't complete that action. Try again.")
             } finally {
                 if (_action.value.busy) _action.value = ChatAction()
+                else if (planActionId != null && _action.value.error != null) {
+                    _action.value = _action.value.copy(planActionId = planActionId, planMealIndex = planMealIndex)
+                }
             }
         }
     }

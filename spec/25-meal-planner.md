@@ -1,6 +1,6 @@
 # 25 Meal planner
 
-Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. MP-23..27, MP-35..36, MP-45 and MP-50 approved for chat activation on 2026-12-11; MP-12, MP-38, MP-40..42 approved 2026-12-11 and implemented for dashboard and daily suggestions; CI, live Claude and device acceptance pending. MP-51 telemetry is optional and deferred. Open planning questions are in
+Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. MP-23..27, MP-35..36, MP-45 and MP-50 approved for chat activation on 2026-12-11; MP-12, MP-38, MP-40..42 approved 2026-12-11 and implemented for dashboard and daily suggestions; CI, live Claude and device acceptance pending. MP-26/24a card action-feedback slice implemented (LK-24/26/27; CI/device acceptance pending). MP-51 telemetry is optional and deferred. Open planning questions are in
 [open-questions.md](open-questions.md) (MP-Q1 to MP-Q4).
 
 Ahaarly already knows what I ate, my targets and my goal. The meal planner uses that to
@@ -282,3 +282,5 @@ RSI-17..20 ([spec 33](33-ai-continuous-improvement.md)): evaluate reuse of uncha
 LK-20..25 (spec 30): Today's plan and plan cards retain stable identity while generating/editing, show timely pending/terminal state, expose the next meaningful action and progressively disclose swaps/advanced choices. Keep allergies, diet, provenance, explicit review and discard accessible. No saved/logged pulse until the corresponding commit, no duplicate log on retry. Preview generation, edits, discard, failure and retry.
 
 Button microinteractions (LK-26..30): show generation/review/logging pending and honest completion in place, explain blocked plan/log actions (including invalid preference context), and keep swaps/correction discoverable. No gesture confirmation for regular planned-meal logging.
+
+MP-26/24a interaction slice: the initiating card identifies the selected meal while preparing a review and the discard control while discarding; other actions explain the busy state. Logged, Review pending and Discarded remain derived from persisted plan/log state, never from request completion alone. Scoped errors retain the existing chat retry/AI setup path; the preview fixture is synthetic only. Generation, full review flow, timing/geometry and device acceptance remain pending.

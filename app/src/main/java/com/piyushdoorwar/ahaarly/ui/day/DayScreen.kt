@@ -700,7 +700,7 @@ fun DayScreen(
                         }
                         messageActions.firstOrNull { it.storedMealPlan() != null }?.let { row ->
                             val plan = requireNotNull(row.storedMealPlan())
-                            MealPlanCard(plan, mealPlans ?: MealPlanProjection(), today, !action.busy,
+                            MealPlanCard(plan, mealPlans ?: MealPlanProjection(), today, action,
                                 discarded = row.state == "discarded", onDiscard = { vm.discardMealPlan(plan.id) },
                                 onLog = { index -> vm.logPlannedMeal(plan.id, index) })
                         }

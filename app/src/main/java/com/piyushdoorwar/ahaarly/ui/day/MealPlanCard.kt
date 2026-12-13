@@ -2,9 +2,11 @@ package com.piyushdoorwar.ahaarly.ui.day
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -15,11 +17,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
 import com.piyushdoorwar.ahaarly.data.db.PlanMealLink
-import com.piyushdoorwar.ahaarly.data.db.PlanMealState
 import com.piyushdoorwar.ahaarly.data.db.StoredMealPlan
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.LocalDate
@@ -27,9 +31,10 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection, today: LocalDate,
-    enabled: Boolean, discarded: Boolean, onDiscard: () -> Unit, onLog: (Int) -> Unit) {
+    action: ChatAction, discarded: Boolean, onDiscard: () -> Unit, onLog: (Int) -> Unit) {
     val colors = LocalAhaarlyColors.current
     val plan = stored.plan
+    val targeted = action.planActionId == stored.id
     val active = !discarded && projection.active(plan.foodDate.orEmpty())?.id == stored.id
     val date = runCatching { LocalDate.parse(plan.foodDate) }.getOrNull()
     val replaced = stored.replacedBy != null || projection.active(plan.foodDate.orEmpty())?.id?.let { it != stored.id } == true
@@ -49,10 +54,18 @@ internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("${displayAmount(meal.items.sumOf { it.calories }, "kcal")} kcal · ${displayAmount(meal.items.sumOf { it.protein }, "g")} g protein",
                         modifier = Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                    when {
-                        state == PlanMealState.LOGGED -> Text("Logged", color = colors.accent)
-                        state == PlanMealState.PENDING -> Text("Review pending", color = colors.muted)
-                        active && date == today -> TextButton(enabled = enabled, onClick = { onLog(index) }) { Text("Log this") }
+                    val feedback = mealPlanActionFeedback(state, active, date == today, action.busy,
+                        targeted && action.planMealIndex == index)
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
+                        when (feedback) {
+                            MealPlanActionFeedback.AVAILABLE, MealPlanActionFeedback.BLOCKED ->
+                                TextButton(enabled = feedback == MealPlanActionFeedback.AVAILABLE,
+                                    onClick = { onLog(index) }) { Text("Log this") }
+                            MealPlanActionFeedback.PREPARING, MealPlanActionFeedback.PENDING, MealPlanActionFeedback.LOGGED ->
+                                Text(feedback.label, color = if (feedback == MealPlanActionFeedback.LOGGED) colors.accent else colors.muted,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                            MealPlanActionFeedback.HIDDEN -> Unit
+                        }
                     }
                 }
             }
@@ -71,7 +84,18 @@ internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection
                 HorizontalDivider(color = colors.border)
                 Text("Nothing is logged until you confirm a meal. Ask in chat to revise this plan.",
                     color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard plan", color = colors.muted) }
+                if (action.busy) Text(
+                    if (targeted) "Wait for this meal-plan action to finish." else "Wait for the current chat action to finish.",
+                    color = colors.muted, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                TextButton(enabled = !action.busy, onClick = onDiscard, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(if (action.busy && targeted && action.planMealIndex == null) "Discarding plan…" else "Discard plan",
+                        color = colors.muted)
+                }
+                if (targeted && !action.busy) action.error?.let {
+                    Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
             } else if (discarded) {
                 Text("Kept in chat for reference. Previously logged meals and separate reviews are unchanged.",
                     color = colors.muted, style = MaterialTheme.typography.bodySmall)
