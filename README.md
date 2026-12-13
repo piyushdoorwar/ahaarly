@@ -42,16 +42,16 @@ The following diagram shows the deployed service topology and the application pa
 
 ```mermaid
 flowchart TB
-    User["Android user"]
-    Operator["Operator browser / MCP client"]
-    Visitor["Website visitor / updater"]
+    User["📱 Android user"]
+    Operator["🛡️ Operator browser / MCP client"]
+    Visitor["🌐 Website visitor / updater"]
 
-    subgraph Device["Android · local-first trust boundary"]
-        UI["Compose UI · chat, My Foods, dashboard, meal planner"]
-        Core["Kotlin skills · tool validation, OCR / barcode, proposals and review"]
-        Data["Room · private log, chats, foods, plans / preferences, usage"]
-        Keys["DataStore · Tink / Android Keystore"]
-        Sync["WorkManager · incremental Drive backup"]
+    subgraph Device["📱 Android · local-first trust boundary"]
+        UI["📱 Compose UI · chat, My Foods, dashboard, meal planner"]
+        Core["🔶 Kotlin skills · tool validation, OCR / barcode, proposals and review"]
+        Data["🗄️ Room · private log, chats, foods, plans / preferences, usage"]
+        Keys["🔐 DataStore · Tink / Android Keystore"]
+        Sync["🔄 WorkManager · incremental Drive backup"]
         UI <--> Core
         Core <--> Data
         UI --> Keys
@@ -59,17 +59,17 @@ flowchart TB
     end
 
     User --> UI
-    Core <-->|"Direct SDK · user API key"| Claude["Anthropic Claude API"]
-    Core <-->|"Permissioned reads and confirmed writes"| HC["Android Health Connect"]
-    UI <-->|"Google identity"| Google["Google sign-in"]
-    Sync <-->|"Opt-in segments, snapshots and photos"| Drive["User's Google Drive appDataFolder"]
+    Core <-->|"Direct SDK · user API key"| Claude["✦ Anthropic Claude API"]
+    Core <-->|"Permissioned reads and confirmed writes"| HC["✚ Android Health Connect"]
+    UI <-->|"Google identity"| Google["🔑 Google sign-in"]
+    Sync <-->|"Opt-in segments, snapshots and photos"| Drive["📁 User's Google Drive appDataFolder"]
 
-    subgraph CF["Cloudflare edge"]
-        Edge["DNS / HTTPS / routing"]
-        Access["Zero Trust Access · admin and MCP"]
-        Worker["Telemetry Worker · /telemetry/*"]
-        Engine["Workers Analytics Engine"]
-        Logs["Workers Logs"]
+    subgraph CF["☁️ Cloudflare edge"]
+        Edge["🌐 DNS / HTTPS / routing"]
+        Access["🛡️ Zero Trust Access · admin and MCP"]
+        Worker["⚡ Telemetry Worker · /telemetry/*"]
+        Engine["📊 Workers Analytics Engine"]
+        Logs["📋 Workers Logs"]
         Edge --> Access
         Edge --> Worker
         Worker --> Engine
@@ -82,13 +82,13 @@ flowchart TB
     Visitor --> Edge
     Operator --> Access
 
-    subgraph AWS["AWS Lightsail · Sydney · Docker Compose"]
-        Tunnel["cloudflared tunnel connector"]
-        API[".NET 10 API · public site and release files"]
-        Identity["Account, session, admission, report and deletion services"]
-        Catalog["Barcode lookup · reviewed catalog and draft intake"]
-        Admin["Protected admin · catalog review / accounts / reports / MCP"]
-        PG[("PostgreSQL 17 · identity and catalog schemas")]
+    subgraph AWS["☁️ AWS Lightsail · Sydney · Docker Compose"]
+        Tunnel["🔒 cloudflared tunnel connector"]
+        API["◆ .NET 10 API · public site and release files"]
+        Identity["🔑 Account, session, admission, report and deletion services"]
+        Catalog["🏷️ Barcode lookup · reviewed catalog and draft intake"]
+        Admin["🛡️ Protected admin · catalog review / accounts / reports / MCP"]
+        PG[("🐘 PostgreSQL 17 · identity and catalog schemas")]
         Tunnel --> API
         API --> Identity
         API --> Catalog
@@ -102,15 +102,15 @@ flowchart TB
     Access -->|"Authenticated operator routes"| Tunnel
     Identity -->|"Verify Google ID tokens"| Google
     API -->|"Authenticated backend / VM / DB metrics"| Worker
-    Engine -->|"Read-only SQL API"| Grafana["Grafana Cloud"]
+    Engine -->|"Read-only SQL API"| Grafana["📈 Grafana Cloud"]
     Edge -.->|"Web / HTTP analytics query definitions"| Grafana
 
-    subgraph Delivery["Build, release and recovery"]
-        Actions["GitHub Actions · CI / tagged release"]
-        Releases["GitHub Releases · signed APK / AAB"]
-        GHCR["GHCR · tested backend image"]
-        S3["Private S3 · deploy bundles / DB backups"]
-        SSM["AWS Systems Manager · deploy / migrate"]
+    subgraph Delivery["📦 Build, release and recovery"]
+        Actions["⚙️ GitHub Actions · CI / tagged release"]
+        Releases["📦 GitHub Releases · signed APK / AAB"]
+        GHCR["📦 GHCR · tested backend image"]
+        S3["🪣 Private S3 · deploy bundles / DB backups"]
+        SSM["⚙️ AWS Systems Manager · deploy / migrate"]
         Actions --> Releases
         Actions --> GHCR
         Actions --> S3
@@ -122,6 +122,32 @@ flowchart TB
     SSM -->|"Staged rollout and readiness"| API
     Releases -->|"Verified website APK publication"| API
     PG -->|"Backup / restore via host tooling"| S3
+
+    %% Vendor-inspired colors; explicit foreground colors retain contrast in both themes.
+    classDef android fill:#E5F6EA,stroke:#16803D,color:#123B23,stroke-width:1.5px
+    classDef kotlin fill:#F1E8FF,stroke:#7952B3,color:#38205D,stroke-width:1.5px
+    classDef claude fill:#FAE9DF,stroke:#B95D38,color:#5D2918,stroke-width:1.5px
+    classDef google fill:#E8F0FE,stroke:#4285F4,color:#174174,stroke-width:1.5px
+    classDef cloudflare fill:#FFF0DE,stroke:#F48120,color:#713A0B,stroke-width:1.5px
+    classDef aws fill:#FFF2D5,stroke:#C77D00,color:#583600,stroke-width:1.5px
+    classDef dotnet fill:#EDE5FF,stroke:#512BD4,color:#34206A,stroke-width:1.5px
+    classDef postgres fill:#E3EFF8,stroke:#336791,color:#173C5A,stroke-width:2px
+    classDef github fill:#E8EBEF,stroke:#57606A,color:#24292F,stroke-width:1.5px
+    classDef actions fill:#E3EDFF,stroke:#2088FF,color:#173D75,stroke-width:1.5px
+    classDef grafana fill:#FCE8DD,stroke:#D95C15,color:#6F2908,stroke-width:1.5px
+    classDef storage fill:#E6F3DD,stroke:#568B32,color:#294C16,stroke-width:1.5px
+    class UI,Data,Keys,Sync,HC android
+    class Core kotlin
+    class Claude claude
+    class Google,Drive google
+    class Edge,Access,Worker,Engine,Logs,Tunnel cloudflare
+    class SSM aws
+    class API,Identity,Catalog,Admin dotnet
+    class PG postgres
+    class Releases,GHCR github
+    class Actions actions
+    class Grafana grafana
+    class S3 storage
 ```
 
 **Data and security boundaries.** Room, app-private images, permissioned Health Connect
@@ -148,14 +174,14 @@ tested independently, **not registered in production startup**.
 
 ```mermaid
 flowchart TB
-    subgraph Foreground["Android · foreground execution"]
-        Input["Text / meal photo / barcode / label"]
-        Route["Local lookup and OCR routing"]
-        Model["Claude SDK · text, image or tools as needed"]
-        Validate["Typed skills · validation and bounded correction"]
-        Review["Editable review and explicit confirmation"]
-        Save["Local log / My Foods / meal-plan action"]
-        Health["Health Connect sync and safe retry"]
+    subgraph Foreground["📱 Android · foreground execution"]
+        Input["📱 Text / meal photo / barcode / label"]
+        Route["🔎 Local lookup and OCR routing"]
+        Model["✦ Claude SDK · text, image or tools as needed"]
+        Validate["✓ Typed skills · validation and bounded correction"]
+        Review["👤 Editable review and explicit confirmation"]
+        Save["🗄️ Local log / My Foods / meal-plan action"]
+        Health["✚ Health Connect sync and safe retry"]
         Input --> Route
         Route -->|"Local or catalog result"| Validate
         Route -->|"Only when needed"| Model
@@ -164,28 +190,28 @@ flowchart TB
         Validate --> Review
         Review -->|"Confirmed"| Save
         Save --> Health
-        Guarded["Typed execution graph / receipt guards / synthetic harness"]
+        Guarded["🛡️ Typed execution graph / receipt guards / synthetic harness"]
         Guarded -.->|"Inactive foundations; normal flow remains authoritative"| Validate
     end
 
-    subgraph Observation["Observability"]
-        Summary["Anonymous execution and proposal-review summaries"]
-        Telemetry["Cloudflare Worker / Analytics Engine"]
-        Dash["Grafana dashboard queries"]
+    subgraph Observation["📊 Observability"]
+        Summary["📊 Anonymous execution and proposal-review summaries"]
+        Telemetry["☁️ Cloudflare Worker / Analytics Engine"]
+        Dash["📈 Grafana dashboard queries"]
         Summary --> Telemetry --> Dash
     end
     Validate --> Summary
     Review --> Summary
 
-    subgraph Learning["Isolated .NET learning foundations · not deployed"]
-        Draft["Typed inactive candidate and immutable evidence"]
-        Jobs["Checkpointed jobs · leases / budgets / retries"]
-        Offline["Offline held-out fixture evaluation"]
-        Governance["Review · reject / request changes · immutable successor"]
-        Monitor["Aggregate regression policy and monitoring history"]
-        Control["Persistent pause / kill and concurrency fence"]
-        Retention["Bounded stale-evidence retention"]
-        LearningDB[("Separate LearningDraftDb model · learning schema")]
+    subgraph Learning["◆ Isolated .NET learning foundations · not deployed"]
+        Draft["📝 Typed inactive candidate and immutable evidence"]
+        Jobs["⚙️ Checkpointed jobs · leases / budgets / retries"]
+        Offline["🧪 Offline held-out fixture evaluation"]
+        Governance["🛡️ Review · reject / request changes · immutable successor"]
+        Monitor["📊 Aggregate regression policy and monitoring history"]
+        Control["⏸️ Persistent pause / kill and concurrency fence"]
+        Retention["🕒 Bounded stale-evidence retention"]
+        LearningDB[("🐘 Separate LearningDraftDb model · learning schema")]
         Draft --> Jobs --> Offline --> Governance
         Governance -->|"New draft only"| Draft
         Monitor -->|"Regression / safety / budget block"| Control
@@ -201,7 +227,27 @@ flowchart TB
 
     Dash -.->|"Future independently trusted cohort adapter"| Monitor
     Dash -.->|"Future reviewed aggregate candidate source"| Draft
-    Governance -.->|"Blocked until trusted evidence and release governance"| Release["Future explicit approval / normal spec-repo-release path"]
+    Governance -.->|"Blocked until trusted evidence and release governance"| Release["🔒 Future explicit approval / normal spec-repo-release path"]
+
+    %% Match the infrastructure palette; dashed borders mark inactive capabilities.
+    classDef android fill:#E5F6EA,stroke:#16803D,color:#123B23,stroke-width:1.5px
+    classDef kotlin fill:#F1E8FF,stroke:#7952B3,color:#38205D,stroke-width:1.5px
+    classDef claude fill:#FAE9DF,stroke:#B95D38,color:#5D2918,stroke-width:1.5px
+    classDef cloudflare fill:#FFF0DE,stroke:#F48120,color:#713A0B,stroke-width:1.5px
+    classDef grafana fill:#FCE8DD,stroke:#D95C15,color:#6F2908,stroke-width:1.5px
+    classDef isolated fill:#EDE5FF,stroke:#512BD4,color:#34206A,stroke-width:1.5px
+    classDef postgres fill:#E3EFF8,stroke:#336791,color:#173C5A,stroke-width:2px
+    classDef safety fill:#FFF0D6,stroke:#B7791F,color:#63410D,stroke-width:1.5px
+    classDef inactive fill:#F0F1F3,stroke:#777E88,color:#363C45,stroke-dasharray:5 3
+    class Input,Review,Save,Health android
+    class Route,Validate,Summary kotlin
+    class Model claude
+    class Telemetry cloudflare
+    class Dash grafana
+    class Draft,Jobs,Offline,Governance,Retention isolated
+    class Monitor,Control safety
+    class LearningDB postgres
+    class Guarded,Release inactive
 ```
 
 The isolated subsystem contains the draft, evaluation, checkpoint, review, revision-link,
