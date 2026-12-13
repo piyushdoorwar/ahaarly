@@ -1,6 +1,10 @@
 # Ahaarly
 
-A private project for an Android food and drink log. Describe a meal in chat or attach a photo, review Claude’s estimate, then save it to Health Connect. Ahaarly uses Google sign-in, keeps the food log on the device, and can back it up to Google Drive.
+Ahaarly is a local-first Android nutrition, hydration and meal-planning assistant. Log food or drinks in chat, attach a meal photo, scan a barcode or capture a nutrition label, review the proposed entries, and optionally sync them to Health Connect. The app also provides My Foods, daily and seven-day dashboards, meal plans, and food preferences.
+
+The phone owns the personal food log and chat history. Google sign-in authenticates access to the shared catalog and account services; opt-in Google Drive backup preserves personal data in the user's own Drive. Claude runs directly from the device using the user's API key. The backend serves the public site, account and catalog APIs, protected operator tools and diagnostics — it is not a hosted AI proxy or a personal nutrition database.
+
+This README describes the architecture in `main`. The [release manifest](https://ahaarly.piyushdoorwar.com/latest.json) identifies the publicly offered Android version; new code in `main` is not necessarily deployed or device-accepted. See the [specification index](spec/README.md) for feature-level acceptance status.
 
 ## Quick links
 
@@ -8,9 +12,9 @@ A private project for an Android food and drink log. Describe a meal in chat or 
 | --- | --- |
 | [Ahaarly website](https://ahaarly.piyushdoorwar.com/) · [APK downloads](https://ahaarly.piyushdoorwar.com/releases/) · [Privacy policy](https://ahaarly.piyushdoorwar.com/privacy/) | The live site and the Android build offered for download. |
 | [In-app update manifest](https://ahaarly.piyushdoorwar.com/latest.json) | The version, APK URL, and checksum the Android updater sees. |
-| [API health](https://ahaarly.piyushdoorwar.com/api/health) · [API admin](https://ahaarly.piyushdoorwar.com/admin) | PostgreSQL readiness and the Access-protected catalog editor and review queue. |
+| [API health](https://ahaarly.piyushdoorwar.com/api/health) · [API admin](https://ahaarly.piyushdoorwar.com/admin) | PostgreSQL readiness and the Access-protected operator console: catalog, review, accounts, reports, deletion requests and the gated learning view. |
 | [Telemetry health](https://ahaarly.piyushdoorwar.com/telemetry/health) · [Cloudflare telemetry Worker](https://dash.cloudflare.com/eac1a135b1dfe709e3d8ad2371b84f15/workers/services/view/ahaarly-telemetry/production) | Check the telemetry route. Open **Observability** on the Worker for logs, errors, and invocation details. |
-| [Grafana Android](https://epiclatte2878.grafana.net/d/ahaarly-android-obs) · [Grafana backend](https://epiclatte2878.grafana.net/d/ahaarly-backend-obs) | Android usage, crash-free installs, and Health Connect activity. Backend covers the VM, .NET, PostgreSQL, API traffic, and barcode catalog. |
+| [Grafana Android](https://epiclatte2878.grafana.net/d/ahaarly-android-obs) · [Grafana backend](https://epiclatte2878.grafana.net/d/ahaarly-backend-obs) | Android usage, crash-free installs, Health Connect activity and anonymous AI execution/review metrics. Backend covers the VM, .NET, PostgreSQL, API traffic and barcode catalog. Additional audience dashboard definitions are in the repo; see telemetry setup for live-configuration status. |
 | [Cloudflare zone](https://dash.cloudflare.com/eac1a135b1dfe709e3d8ad2371b84f15/piyushdoorwar.com) · [Cloudflare dashboard](https://dash.cloudflare.com/eac1a135b1dfe709e3d8ad2371b84f15) | DNS and edge analytics for `piyushdoorwar.com`. Use **Networking → Tunnels** for the Lightsail connection and **Zero Trust → Access** for the admin policy. |
 | [AWS Lightsail](https://lightsail.aws.amazon.com/ls/webapp/home/instances) · [Systems Manager](https://ap-southeast-2.console.aws.amazon.com/systems-manager/home?region=ap-southeast-2) · [S3](https://s3.console.aws.amazon.com/s3/buckets?region=ap-southeast-2) · [CloudFormation](https://ap-southeast-2.console.aws.amazon.com/cloudformation/home?region=ap-southeast-2#/stacks) | Production is in Sydney (`ap-southeast-2`). Use [AWS Settings](https://settings.aws.com/) for project access and billing. Lightsail hosts the site, API, and database. Systems Manager runs deployments, S3 stores deploy bundles and PostgreSQL backups, and CloudFormation defines the supporting resources. |
 | [GitHub Actions](https://github.com/piyushdoorwar/ahaarly/actions) · [GitHub Releases](https://github.com/piyushdoorwar/ahaarly/releases) | CI and production rollout status, signed APKs and AABs, and release checksums. |
@@ -23,30 +27,217 @@ A private project for an Android food and drink log. Describe a meal in chat or 
 | [`spec/`](spec/README.md) | The source of truth: requirements, decisions, and open questions. Every change starts here. |
 | [`app/`](app/) | The Android app (Kotlin, Jetpack Compose). Pure logic in `core/` is tested on the JVM. |
 | [`ui-preview/`](ui-preview/README.md) | A local HTML prototype of the Android screens, used to try design changes before building them. |
-| [`backend/`](backend/README.md) | The .NET API with PostgreSQL, its tests, and the AWS deployment files. |
+| [`backend/`](backend/README.md) | .NET API, identity and catalog, admin/MCP, isolated AI learning foundations, tests and AWS deployment. |
 | [`site/`](site/) | The public website, release pages, and privacy policy, served by the API. |
-| [`telemetry/`](telemetry/README.md) | The Cloudflare Worker that receives diagnostics, and the Grafana dashboards. |
+| [`telemetry/`](telemetry/README.md) | Cloudflare Worker, telemetry validation and scrubbers, and Grafana dashboard definitions. |
+| [`shared/`](shared/) | Shared versioned label-insight rules and golden test vectors consumed by Kotlin and .NET. |
 | [`scripts/`](scripts/) | Repository tools: the public guard, the release keystore helper, and a database upgrade test. |
 | [`.github/`](.github/) | CI and release workflows, with their helper scripts and tests. |
 
-## How production fits together
+## Architecture
+
+### Application and production infrastructure
+
+The following diagram shows the deployed service topology and the application paths implemented on `main`. See the feature status below for capabilities still awaiting a release or physical-device acceptance.
 
 ```mermaid
-flowchart LR
-    App["Android app"] --> Edge["Cloudflare"]
-    Web["Website and updater"] --> Edge
-    Edge -->|"Tunnel"| Origin["AWS Lightsail · site + .NET API"]
-    Origin --> DB["PostgreSQL"]
-    App -->|"Chat"| Claude["Claude API"]
-    App -->|"Sign-in and optional backup"| Google["Google and Drive"]
-    App -->|"App telemetry"| Worker["Cloudflare telemetry Worker"]
-    Origin -->|"Backend metrics"| Worker
-    Worker --> Engine["Workers Analytics Engine"]
-    Worker --> Logs["Workers Logs"]
-    Engine --> Grafana["Grafana Cloud"]
+flowchart TB
+    User["Android user"]
+    Operator["Operator browser / MCP client"]
+    Visitor["Website visitor / updater"]
+
+    subgraph Device["Android · local-first trust boundary"]
+        UI["Compose UI · chat, My Foods, dashboard, meal planner"]
+        Core["Kotlin skills · tool validation, OCR / barcode, proposals and review"]
+        Data["Room · private log, chats, foods, plans / preferences, usage"]
+        Keys["DataStore · Tink / Android Keystore"]
+        Sync["WorkManager · incremental Drive backup"]
+        UI <--> Core
+        Core <--> Data
+        UI --> Keys
+        Data <--> Sync
+    end
+
+    User --> UI
+    Core <-->|"Direct SDK · user API key"| Claude["Anthropic Claude API"]
+    Core <-->|"Permissioned reads and confirmed writes"| HC["Android Health Connect"]
+    UI <-->|"Google identity"| Google["Google sign-in"]
+    Sync <-->|"Opt-in segments, snapshots and photos"| Drive["User's Google Drive appDataFolder"]
+
+    subgraph CF["Cloudflare edge"]
+        Edge["DNS / HTTPS / routing"]
+        Access["Zero Trust Access · admin and MCP"]
+        Worker["Telemetry Worker · /telemetry/*"]
+        Engine["Workers Analytics Engine"]
+        Logs["Workers Logs"]
+        Edge --> Access
+        Edge --> Worker
+        Worker --> Engine
+        Worker --> Logs
+    end
+
+    Core <-->|"Session-authenticated account / catalog APIs"| Edge
+    UI -->|"Explicit reply reports"| Edge
+    UI -->|"Scrubbed app diagnostics and anonymous AI summaries"| Worker
+    Visitor --> Edge
+    Operator --> Access
+
+    subgraph AWS["AWS Lightsail · Sydney · Docker Compose"]
+        Tunnel["cloudflared tunnel connector"]
+        API[".NET 10 API · public site and release files"]
+        Identity["Account, session, admission, report and deletion services"]
+        Catalog["Barcode lookup · reviewed catalog and draft intake"]
+        Admin["Protected admin · catalog review / accounts / reports / MCP"]
+        PG[("PostgreSQL 17 · identity and catalog schemas")]
+        Tunnel --> API
+        API --> Identity
+        API --> Catalog
+        API --> Admin
+        Identity --> PG
+        Catalog --> PG
+        Admin --> PG
+    end
+
+    Edge -->|"Public and app API routes"| Tunnel
+    Access -->|"Authenticated operator routes"| Tunnel
+    Identity -->|"Verify Google ID tokens"| Google
+    API -->|"Authenticated backend / VM / DB metrics"| Worker
+    Engine -->|"Read-only SQL API"| Grafana["Grafana Cloud"]
+    Edge -.->|"Web / HTTP analytics query definitions"| Grafana
+
+    subgraph Delivery["Build, release and recovery"]
+        Actions["GitHub Actions · CI / tagged release"]
+        Releases["GitHub Releases · signed APK / AAB"]
+        GHCR["GHCR · tested backend image"]
+        S3["Private S3 · deploy bundles / DB backups"]
+        SSM["AWS Systems Manager · deploy / migrate"]
+        Actions --> Releases
+        Actions --> GHCR
+        Actions --> S3
+        Actions --> SSM
+        GHCR --> SSM
+        S3 --> SSM
+    end
+
+    SSM -->|"Staged rollout and readiness"| API
+    Releases -->|"Verified website APK publication"| API
+    PG -->|"Backup / restore via host tooling"| S3
 ```
 
-[Backend setup and recovery](backend/README.md) · [Telemetry setup and dashboard definitions](telemetry/README.md)
+**Data and security boundaries.** Room, app-private images, permissioned Health Connect
+records and opt-in Drive backups are personal data stores, not the shared catalog. The
+backend stores accounts, hashed sessions, catalog products/revisions/drafts, audit data,
+and explicitly submitted reports and deletion requests. It does not receive the normal
+chat history, meal log, personal backup or Anthropic key. The telemetry path is separate
+from user-submitted reports; its allow-listed metrics exclude raw chat, nutrition and
+health values, photos and credentials. Access-protected operator mutations remain
+subject to origin authorization and protected POST checks.
+
+**Catalog workflow.** Scan or look up a product in My Foods and the reviewed catalog.
+For unknown packs, use label capture and user review; eligible contributions enter a
+server draft queue. Operators can also seed or edit via the admin UI and MCP.
+Only approved catalog revisions are returned as authoritative catalog products.
+Local OCR-rule-read contributions remain blocked pending real-pack calibration.
+
+### AI execution and controlled improvement
+
+The second diagram expands the AI architecture. Solid arrows describe implemented
+foreground execution and isolated control paths; dashed arrows denote future integration
+or deliberately inactive boundaries. The learning subsystem is implemented in code and
+tested independently, **not registered in production startup**.
+
+```mermaid
+flowchart TB
+    subgraph Foreground["Android · foreground execution"]
+        Input["Text / meal photo / barcode / label"]
+        Route["Local lookup and OCR routing"]
+        Model["Claude SDK · text, image or tools as needed"]
+        Validate["Typed skills · validation and bounded correction"]
+        Review["Editable review and explicit confirmation"]
+        Save["Local log / My Foods / meal-plan action"]
+        Health["Health Connect sync and safe retry"]
+        Input --> Route
+        Route -->|"Local or catalog result"| Validate
+        Route -->|"Only when needed"| Model
+        Model --> Validate
+        Validate -->|"Request missing information"| Model
+        Validate --> Review
+        Review -->|"Confirmed"| Save
+        Save --> Health
+        Guarded["Typed execution graph / receipt guards / synthetic harness"]
+        Guarded -.->|"Inactive foundations; normal flow remains authoritative"| Validate
+    end
+
+    subgraph Observation["Observability"]
+        Summary["Anonymous execution and proposal-review summaries"]
+        Telemetry["Cloudflare Worker / Analytics Engine"]
+        Dash["Grafana dashboard queries"]
+        Summary --> Telemetry --> Dash
+    end
+    Validate --> Summary
+    Review --> Summary
+
+    subgraph Learning["Isolated .NET learning foundations · not deployed"]
+        Draft["Typed inactive candidate and immutable evidence"]
+        Jobs["Checkpointed jobs · leases / budgets / retries"]
+        Offline["Offline held-out fixture evaluation"]
+        Governance["Review · reject / request changes · immutable successor"]
+        Monitor["Aggregate regression policy and monitoring history"]
+        Control["Persistent pause / kill and concurrency fence"]
+        Retention["Bounded stale-evidence retention"]
+        LearningDB[("Separate LearningDraftDb model · learning schema")]
+        Draft --> Jobs --> Offline --> Governance
+        Governance -->|"New draft only"| Draft
+        Monitor -->|"Regression / safety / budget block"| Control
+        Control -->|"Fence execution and publication"| Jobs
+        Control --> Retention
+        Draft --> LearningDB
+        Offline --> LearningDB
+        Governance --> LearningDB
+        Monitor --> LearningDB
+        Control --> LearningDB
+        Retention --> LearningDB
+    end
+
+    Dash -.->|"Future independently trusted cohort adapter"| Monitor
+    Dash -.->|"Future reviewed aggregate candidate source"| Draft
+    Governance -.->|"Blocked until trusted evidence and release governance"| Release["Future explicit approval / normal spec-repo-release path"]
+```
+
+The isolated subsystem contains the draft, evaluation, checkpoint, review, revision-link,
+monitoring and retention stores. It preserves decisions and audit history, prevents
+stale evaluation publication, and cannot enable itself or change runtime instructions.
+A passing synthetic evaluation does not approve a candidate. No production learning
+migration, hosted evaluator, automatic scheduler, trusted cohort ingestion, approval or
+rollback path has been enabled. The protected learning page reports that storage is
+unavailable without the isolated context. There is no foreground dependency on learning.
+
+### Feature and rollout status
+
+| Area | Implemented in the repository | Boundaries / remaining acceptance |
+| --- | --- | --- |
+| Android logging and dashboard | Local food/drink entries, chat review, My Foods, hydration, activity and Health Connect retry | New UX and device checks follow the individual specs. |
+| Meal planning | Structured preferences, planning engine, today/tomorrow chat, linked meal review and dashboard suggestions | Live Claude and physical-device acceptance remain feature-specific. |
+| Label capture and insights | CameraX / ML Kit barcode and OCR, rules-first label reading, Claude text/photo fallback; shared Kotlin/.NET nutrient insight rules | Real-pack OCR calibration pending; Android insight display is debug-only pending release acceptance. |
+| Drive backup | Phase 1 incremental outbox, segments, restore points and deduplicated photos, enabled on main | Physical-device acceptance pending; multi-device sync and web app remain draft. |
+| Accounts and catalog | Google sessions, admission/waitlist, reviewed products, protected admin, MCP, reply reports and account deletion | Account/capacity and rollout checks follow the specs. |
+| Observability | Edge diagnostics, backend metrics, anonymous AI summaries, dashboard definitions | New audience/learning dashboards and live data sources require their documented acceptance; no trusted learning cohort adapter. |
+| Controlled AI improvement | Isolated draft lifecycle, offline evaluation, review, worker restrictions, retention, monitoring and guarded execution foundations | Default-off; no production learning, autonomous prompt promotion or remote registry. |
+| Hosted AI and credits | Separate design in spec 24 | Draft; direct device-to-Claude path remains authoritative. |
+
+### Architecture references
+
+[Stack and package structure](spec/01-architecture.md) ·
+[Assistant skills](spec/22-assistant-skills.md) ·
+[Meal planner](spec/25-meal-planner.md) ·
+[Shared catalog](spec/27-shared-food-catalog.md) ·
+[OCR and label routing](spec/28-label-reading.md) ·
+[Drive sync](spec/32-drive-sync.md) ·
+[AI improvement and safety](spec/33-ai-continuous-improvement.md) ·
+[Label insights](spec/34-label-insights.md)
+
+[Backend setup and recovery](backend/README.md) ·
+[Telemetry setup and dashboard definitions](telemetry/README.md)
 
 ## Design and local development
 
@@ -56,11 +247,13 @@ Use the [local HTML preview](http://127.0.0.1:8765/) for design review. The sour
 python3 ui-preview/serve.py
 ```
 
-The Android build needs JDK 21 and the Android SDK (platform 37.2). See [CONTRIBUTING.md](CONTRIBUTING.md) for setup.
+The Android build needs JDK 21 and the Android SDK (platform 37.2). See [CONTRIBUTING.md](CONTRIBUTING.md) for setup. The preview is local-only, uses fixtures, and is not packaged into the APK or public site.
 
 ```bash
 ./gradlew assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest lintSiteDebug lintPlayDebug
 ```
+
+For backend, telemetry and preview verification, see the corresponding component READMEs. CI also exercises Android emulator smoke, PostgreSQL contention and migration/restore, authenticated admin browser fixtures and site/API E2E tests. Learning persistence tests use an isolated SQLite context; live PostgreSQL learning acceptance is separate.
 
 ## Releases
 
