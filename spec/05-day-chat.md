@@ -20,7 +20,7 @@ Status: Approved (Built except the DC-04 look in TS-01)
 
 ## Thread
 
-Food-logging chat follows the newest active reply under CS-01 (spec 14), including late proposal actions; manual history scrolling and search jumps take precedence.
+Food-logging chat follows the newest active reply under CS-01 (spec 14), including late proposal actions; manual history scrolling and search jumps take precedence. CS-01 implementation committed; CI/device acceptance pending.
 
 - ~~DC-05~~ Replaced by [14 Chat interaction](14-chat-interaction.md): a food day has a
   default chat and conversations can span days.

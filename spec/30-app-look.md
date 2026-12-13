@@ -314,7 +314,7 @@ BC-05 packaged portion review now shares the displayed blocker and dispatch gate
 
 ### CS-01 chat follow interaction
 
-Spec 14 CS-01 governs interruptible, reduced-motion-aware scrolling to the newest reply/action end, with manual history pause and explicit resume. Preserve LK-17 background motion and LK-24/25 focus and confirmation safeguards. Approved; implementation planned.
+Spec 14 CS-01 governs interruptible, reduced-motion-aware scrolling to the newest reply/action end, with manual history pause and explicit resume. Preserve LK-17 background motion and LK-24/25 focus and confirmation safeguards. Android end anchor and layout observation plus preview follow intent implemented; CI/device/browser acceptance pending.
 
 ### LK-26/27 drink proposal editor
 

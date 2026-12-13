@@ -27,7 +27,7 @@ function initialUi() {
     page: state.signed ? "day" : "signIn",
     data: {}, history: [], modal: null, overlayHistory: [], period: "Today",
     usagePeriod: "7 days", fields: {}, query: "", composer: "", photos: [], error: "",
-    chatDrafts: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
+    chatDrafts: {}, dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
     updateBanner: state.update === "available" && !state.installed
   };
 }
@@ -702,6 +702,8 @@ function draw() {
     : ui.page === "dashboard" ? "dashboard:" + ui.period : ui.page === "foodLog" ? "foodLog:" + state.date : ui.page;
   const unchanged = oldBody?.dataset.page === screenKey;
   const scroll = unchanged ? oldBody.scrollTop : 0;
+  const oldHeight = unchanged ? oldBody.scrollHeight : 0;
+  if (oldBody?.dataset.page?.startsWith("day:")) ui.dayScroll[oldBody.dataset.page.slice(4)] = oldBody.scrollTop;
   const view = V.page(state, ui);
   const surface = el("main", "app " + (view.className || ""));
   let pinned;
@@ -745,6 +747,13 @@ function draw() {
     requestAnimationFrame(updatePinned);
   }
   surface.append(body);
+  const latest = ui.page === "day" ? act("button text", "Latest reply", () => {
+    resumeDayFollow();
+    latest.hidden = true;
+    delete ui.followPending[state.dayChat];
+    scrollToLatest();
+  }) : null;
+  if (latest) { latest.hidden = true; surface.append(latest); }
   if (view.footer) surface.append(add(el("footer", "app-footer"), view.footer.map(block)));
   const previous = ui.overlayHistory.at(-1);
   if (previous?.id === "menu" && ["chatOptions", "rename"].includes(ui.modal?.id)) {
@@ -761,12 +770,22 @@ function draw() {
     surface.append(shade);
   }
   app.replaceChildren(surface);
-  body.scrollTop = ui.returnScroll ?? (!unchanged && ui.page === "day" ? body.scrollHeight : scroll);
+  const dayId = ui.page === "day" ? state.dayChat : null;
+  body.scrollTop = ui.returnScroll ?? (!unchanged && dayId != null ? ui.dayScroll[dayId] ?? body.scrollHeight : scroll);
   delete ui.returnScroll;
   for (const dialogBody of app.querySelectorAll(".dialog-body")) dialogBody.scrollTop = dialogScroll.get(dialogBody.dataset.modal) || 0;
   if (ui.jumpToMessage != null) {
+    if (dayId != null) { ui.dayFollow[dayId] = false; delete ui.followPending[dayId]; }
     body.querySelector('[data-message="' + ui.jumpToMessage + '"]')?.scrollIntoView({ block: "start" });
     delete ui.jumpToMessage;
+  }
+  if (dayId != null && latest) {
+    bindDayFollow(body, latest, dayId);
+    if (!ui.modal && ui.dayFollow[dayId] !== false &&
+        (ui.followPending[dayId] || unchanged && body.scrollHeight > oldHeight)) {
+      delete ui.followPending[dayId];
+      scrollToLatest();
+    }
   }
 }
 function refreshScaledNutrients() {
@@ -915,14 +934,51 @@ function simulate(operation, complete, scope = null) {
     delete ui.busy;
     complete(mode !== "offline", mode);
     persist();
+    if (operation === "chat" && scope?.id) ui.followPending[scope.id] = true;
     draw();
-    if (operation === "chat" && (ui.page === "foodChat" || day() === scope)) scrollToLatest();
+    if (operation === "chat" && ui.page === "foodChat") scrollToLatest();
     if (ui.modal) focusOverlay();
   }, 550);
 }
 function scrollToLatest() {
   const body = app.querySelector(".body");
-  if (body) body.scrollTop = body.scrollHeight;
+  if (!body || ui.modal) return;
+  const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+  body.scrollTo({top:body.scrollHeight, behavior});
+}
+function resumeDayFollow() {
+  if (ui.page !== "day") return;
+  ui.dayFollow[state.dayChat] = true;
+  ui.followPending[state.dayChat] = true;
+}
+function bindDayFollow(body, button, id) {
+  let last = body.scrollTop;
+  let touchY = null;
+  const atEnd = () => body.scrollHeight - body.clientHeight - body.scrollTop <= 2;
+  const update = () => { button.hidden = ui.dayFollow[id] !== false || atEnd(); };
+  const pause = () => {
+    ui.dayFollow[id] = false;
+    body.scrollTo({top:body.scrollTop, behavior:"instant"});
+    update();
+  };
+  body.addEventListener("wheel", event => { if (event.deltaY < 0) pause(); }, {passive:true});
+  body.addEventListener("touchstart", event => { touchY = event.touches[0]?.clientY ?? null; }, {passive:true});
+  body.addEventListener("touchmove", event => {
+    const y = event.touches[0]?.clientY;
+    if (touchY != null && y != null && y > touchY + 3) pause();
+    touchY = y ?? null;
+  }, {passive:true});
+  body.addEventListener("keydown", event => {
+    if (["ArrowUp", "PageUp", "Home"].includes(event.key)) pause();
+  });
+  body.addEventListener("scroll", () => {
+    const next = body.scrollTop;
+    ui.dayScroll[id] = next;
+    if (next !== last) ui.dayFollow[id] = V.chatFollowAfterScroll(ui.dayFollow[id] !== false, next < last, atEnd());
+    last = next;
+    update();
+  }, {passive:true});
+  update();
 }
 function recoverPreviewTurns(chats) {
   for (const chat of chats) {
@@ -1048,6 +1104,7 @@ function send(answer) {
     if (earlier.choice && !earlier.choice.answer) Object.assign(earlier.choice, { answer: [], typed: true });
   }
   messages.push(message);
+  resumeDayFollow();
   if (ui.page === "foodChat") {
     replyFood(message);
     return;
@@ -1442,7 +1499,7 @@ function dispatch(action) {
       const message = messages[a];
       if (message?.unanswered && !ui.busy) {
         if (b) replyFood(message);
-        else reply(day(), message);
+        else { resumeDayFollow(); reply(day(), message); }
       }
       break;
     }
@@ -1949,7 +2006,7 @@ function dispatch(action) {
     if (ui.modal) focusOverlay();
     else if (lastFocus) Array.from(document.querySelectorAll("button")).find(button => (button.getAttribute("aria-label") || button.textContent) === lastFocus)?.focus();
   }
-  if (id === "send" || id === "sendChoice" || id === "retryReply") scrollToLatest();
+  if (ui.page === "foodChat" && (id === "send" || id === "sendChoice" || id === "retryReply")) scrollToLatest();
 }
 
 document.addEventListener("pointerdown", () => { suppressChatClick = false; }, true);

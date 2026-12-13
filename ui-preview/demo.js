@@ -274,6 +274,11 @@ const PreviewDemo = (() => {
       JSON.stringify(proposal.drinks[index]) === snapshot);
   }
 
+  // CS-01: content growth alone never changes follow intent.
+  function chatFollowAfterScroll(following, towardHistory, atEnd) {
+    return towardHistory ? false : atEnd || following;
+  }
+
   function responseTo(text, photos, chat, state, targetId) {
     const input = text.toLowerCase();
     const defaultDate = chat.date || today;
@@ -393,7 +398,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { value, amount, isPositive, foodEditorBlockReason, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkProposalCurrent, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { value, amount, isPositive, foodEditorBlockReason, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

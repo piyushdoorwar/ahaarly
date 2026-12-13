@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,7 +42,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -82,6 +88,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
+import com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -146,6 +154,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -410,43 +419,78 @@ fun DayScreen(
             val list = key(chat.id) { rememberLazyListState() }
             val showStatus = action.sending || action.status != null || action.error != null || action.labelHint != null
             val latestMessage = messages.lastOrNull()
-            var seenMessageId by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
-            var firstScrollEffect by remember(chat.id) { mutableStateOf(true) }
-            val wasAtBottom = !list.canScrollForward
-            val surfaceFocused = motionSurfaceFocused()
+            // CS-01: follow intent survives growth of a streaming reply or a late proposal card.
+            var followLatest by rememberSaveable(chat.id) { mutableStateOf(true) }
+            var seenSendId by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
+            val sendId = pendingSend?.id ?: messages.lastOrNull { it.role == "user" }?.id
+            val hasTail = messages.isNotEmpty() || pendingSend != null || showStatus
+            val surfaceFocused = motionSurfaceFocused() && reviewing == null && editing == null &&
+                editingDrink == null && !barcodeOpen && reporting == null
+            val animateFollow = appMotionEnabled()
+            val historyScroll = remember(chat.id, list) {
+                object : NestedScrollConnection {
+                    private var towardEnd = false
+                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                        if (source == NestedScrollSource.UserInput && available.y != 0f) {
+                            towardEnd = available.y < 0f
+                            followLatest = chatFollowAfterScroll(followLatest, available.y > 0f, false)
+                        }
+                        return Offset.Zero
+                    }
+                    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                        if (source == NestedScrollSource.UserInput && towardEnd && !list.canScrollForward)
+                            followLatest = true
+                        return Offset.Zero
+                    }
+                    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                        if (towardEnd && !list.canScrollForward) followLatest = true
+                        towardEnd = false
+                        return Velocity.Zero
+                    }
+                }
+            }
+            LaunchedEffect(chat.id, sendId, chat.jump) {
+                if (chat.jump != null) {
+                    followLatest = false
+                    seenSendId = sendId
+                } else if (sendId != null && sendId != seenSendId) {
+                    seenSendId = sendId
+                    followLatest = true
+                }
+            }
             LaunchedEffect(chat.id, chat.jump, messages.size, surfaceFocused) {
                 if (!surfaceFocused) return@LaunchedEffect
                 val target = chat.jump ?: return@LaunchedEffect
                 val index = messages.indexOfFirst { it.id == target }
                 if (index >= 0) {
+                    followLatest = false
                     withFrameNanos { }
                     list.scrollToItem(index)
                     vm.clearJump()
                 }
             }
-            LaunchedEffect(chat.id, latestMessage?.id, pendingSend?.id, showStatus, action.replyText, surfaceFocused) {
-                if (!surfaceFocused || latestMessage == null && !showStatus) return@LaunchedEffect
-                val restoring = firstScrollEffect && seenMessageId != null && latestMessage?.id == seenMessageId
-                firstScrollEffect = false
-                if (chat.jump != null) return@LaunchedEffect
-                if (restoring) return@LaunchedEffect
-                val sent = pendingSend != null || latestMessage?.role == "user" && latestMessage.id != seenMessageId
-                seenMessageId = latestMessage?.id
-                if (!wasAtBottom && !sent) return@LaunchedEffect
-                withFrameNanos { }
-                if (list.isScrollInProgress) return@LaunchedEffect
-                val layout = list.layoutInfo
-                val index = if (showStatus) layout.totalItemsCount - 1 else messages.lastIndex
-                if (index < 0 || index >= layout.totalItemsCount) return@LaunchedEffect
-                val target = layout.visibleItemsInfo.firstOrNull { it.index == index }
-                if (target == null) list.scrollToItem(index)
-                else {
-                    val overflow = target.offset + target.size + layout.afterContentPadding - layout.viewportEndOffset
-                    if (overflow > 0) list.scrollBy(overflow.toFloat())
+            LaunchedEffect(chat.id, followLatest, surfaceFocused, animateFollow, chat.jump, hasTail,
+                latestMessage?.id, pendingSend?.id, showStatus) {
+                if (!followLatest || !surfaceFocused || chat.jump != null || !hasTail) return@LaunchedEffect
+                // Observe actual layout growth, including same-message cards and animated height changes.
+                // Ignore offsets so programmatic motion does not continually restart itself.
+                snapshotFlow {
+                    val layout = list.layoutInfo
+                    Triple(layout.totalItemsCount, layout.viewportSize.height,
+                        layout.visibleItemsInfo.lastOrNull { it.key != "chat-latest-anchor" }?.let { it.index to it.size })
+                }.collectLatest {
+                    withFrameNanos { }
+                    if (list.canScrollForward) {
+                        val tail = list.layoutInfo.totalItemsCount - 1
+                        if (tail >= 0) {
+                            // A separate end anchor works even when the last reply is taller than the viewport.
+                            if (animateFollow) list.animateScrollToItem(tail) else list.scrollToItem(tail)
+                        }
+                    }
                 }
             }
             LazyColumn(
-                modifier = Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(),
+                modifier = Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth().nestedScroll(historyScroll),
                 state = list,
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -550,7 +594,7 @@ fun DayScreen(
                         }
                         if (message.awaiting_reply && action.turnId != message.id) {
                             FailedReply(message.reply_failure, !action.busy, openAiSetup,
-                                onRetry = { vm.retryReply(message.id) }, onDiscard = { vm.discardReply(message.id) },
+                                onRetry = { followLatest = true; vm.retryReply(message.id) }, onDiscard = { vm.discardReply(message.id) },
                                 detail = failureDetails[message.id],
                                 stoppedText = messageActions.firstNotNullOfOrNull { it.stoppedText() })
                         }
@@ -713,6 +757,10 @@ fun DayScreen(
                 if (showStatus) item {
                     ChatStatus(action, openAiSetup)
                 }
+                if (hasTail) item(key = "chat-latest-anchor") { Spacer(Modifier.height(1.dp)) }
+            }
+            if (!followLatest && hasTail && list.canScrollForward) {
+                TextButton(onClick = { followLatest = true }) { Text("Latest reply") }
             }
             val hasLoggedForPlan = logged.isNotEmpty() || otherMealNutrition.any { DayBoundary.dayOf(it.time.toInstant(), it.time.zone) == today }
             val suggestion = suggestionSettings?.let { (enabled, dismissed) ->
