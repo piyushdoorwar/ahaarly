@@ -294,6 +294,7 @@ request for retry/discard; interrupted preparation recovers as retry, and replac
 discard makes unanswered requests obsolete without closing existing reviews. The shared
 review gate rejects wrong-date/slot, edit-existing, drink-only, orphan or duplicate linked
 reviews; successful local save attaches the link to food records, independently of sync.
+Typed preview corrections inherit the original link; wrong-date/slot replacements are rejected before superseding the open review.
 Pending/Logged are projected from current unresolved requests/reviews and surviving
 matching food rows, not stored meal status flags. Tests cover transitions and restore
 projection. Preview only; no production nutrition mutation or new Android path. Browser

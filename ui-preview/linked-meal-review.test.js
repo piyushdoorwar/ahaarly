@@ -80,3 +80,20 @@ test("MP-27a discarded requests and reviews, orphans and restored resolved propo
   assert.equal(D.fixtureMealProjection(restored,{...link,planId:999},s.foodLog).state,"available");
   assert.equal(D.nextFixturePlanId(chat),plan.fixtureId+1);
 });
+
+test("MP-26a typed corrections inherit the link and reject wrong-slot or day replacements before superseding", () => {
+  const {s,chat,link,response} = fixture();
+  chat.messages.push(response);
+  const original = response.proposal;
+  const revised = D.responseTo("Actually make dal tadka 2 bowls",[],chat,s);
+  assert.equal(revised.supersedes,response);
+  assert.deepEqual(revised.proposal.planLink,link);
+  assert.equal(revised.proposal.foods[0].amount,2);
+  for (const input of ["Move dal tadka to dinner", "Actually dal tadka was yesterday"]) {
+    const denied = D.responseTo(input,[],chat,s);
+    assert.equal(denied.proposal,undefined);
+    assert.match(denied.text,/existing review is unchanged/);
+  }
+  assert.equal(response.proposal,original);
+  assert.equal(original.resolution,undefined);
+});

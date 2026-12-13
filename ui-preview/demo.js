@@ -316,7 +316,7 @@ const PreviewDemo = (() => {
         r.status = "obsolete";
     }
   }
-  function fixtureReviewReason(review, log, chat) {
+  function fixtureReviewReason(review, log, chat, replacedReview = null) {
     const link = review?.planLink;
     if (!link) return "";
     // Open reviews survive replacement, but orphan/wrong-slot/edit-existing proposals cannot save.
@@ -328,7 +328,7 @@ const PreviewDemo = (() => {
       return "Keep drinks on the original food date without an existing food link.";
     if (log.some(f => sameFixtureLink(f.fixturePlanLink, link) && f.date === link.date && f.meal === link.slot))
       return "This planned meal is already logged. Discard the duplicate review.";
-    if (chat.messages.some(m => m.proposal !== review && m.proposal && !m.proposal.resolution &&
+    if (chat.messages.some(m => m.proposal !== review && m.proposal !== replacedReview && m.proposal && !m.proposal.resolution &&
         sameFixtureLink(m.proposal.planLink, link) && m.proposal.foods.length))
       return "Another review is open for this planned meal. Discard the duplicate review.";
     return "";
@@ -442,7 +442,12 @@ const PreviewDemo = (() => {
       const namedMeal = meals.find(name => input.includes(name.toLowerCase()));
       if (namedMeal) patch.meal = namedMeal;
       if (!logChanges(target, patch).length) return { text: "What would you like to change about " + target.name + "?" };
-      if (open) return { proposal: { ...open.proposal, foods: open.proposal.foods.map(f => f === target ? patch : f) }, supersedes: open };
+      if (open) {
+        const proposal = { ...open.proposal, foods: open.proposal.foods.map(f => f === target ? patch : f) };
+        const linkedReason = fixtureReviewReason(proposal, state.foodLog, chat, open.proposal);
+        if (linkedReason) return { text: linkedReason + " Your existing review is unchanged." };
+        return { proposal, supersedes: open };
+      }
       return { proposal: { foods: [{ ...patch, before: { ...target } }], drinks: [] } };
     }
     if (/^(what|show|how|tell|suggest|recommend|compare|can you|plan)/.test(input) && !/\b(log|had|ate|drank)\b/.test(input)) {
