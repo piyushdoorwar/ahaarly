@@ -73,6 +73,15 @@ internal fun validatePackagedReview(
     return PackagedReviewValidation(amount = quantity, time = parsedTime)
 }
 
+/** RSI-06: details edits keep the eaten amount only if its unit still denotes the same quantity. */
+internal fun retainPackagedAmount(before: MyFood, after: MyFood, amount: String): String {
+    val sameMeasure = before.unit == after.unit &&
+        (before.unit in setOf("g", "ml") || before.portion == after.portion &&
+            before.equivalent_amount == after.equivalent_amount && before.equivalent_unit == after.equivalent_unit &&
+            before.size == after.size)
+    return if (sameMeasure) amount else ""
+}
+
 @Composable
 internal fun PackagedPortion(
     initial: BarcodeMatch,
@@ -84,8 +93,8 @@ internal fun PackagedPortion(
 ) {
     var product by remember(initial) { mutableStateOf(initial) }
     val food = product.food
-    var editing by remember { mutableStateOf(food.unit == null || !product.fromCatalog && product.savedId == null) }
-    var amount by remember(food) { mutableStateOf(com.piyushdoorwar.ahaarly.core.format.Numbers.editable(food.defaultBarcodeAmount(), food.unit)) }
+    var editing by remember(initial) { mutableStateOf(food.unit == null || product.editManually || !product.fromCatalog && product.savedId == null) }
+    var amount by remember(initial) { mutableStateOf(com.piyushdoorwar.ahaarly.core.format.Numbers.editable(food.defaultBarcodeAmount(), food.unit)) }
     var day by remember { mutableStateOf(initialDay) }
     var time by remember { mutableStateOf("") }
     var meal by remember { mutableStateOf(MealType.UNKNOWN) }
@@ -97,7 +106,11 @@ internal fun PackagedPortion(
 
     if (editing) {
         MyFoodEditor(food, onDismiss = if (food.unit == null) onDismiss else ({ editing = false }),
-            onSave = { product = product.copy(food = it, printedServing = product.printedServing.takeIf { _ -> it.sameProductValues(food) }); editing = false }, title = "Packaged food details",
+            onSave = {
+                amount = if (food.unit == null && amount.isBlank()) "" else retainPackagedAmount(food, it, amount)
+                product = product.copy(food = it, printedServing = product.printedServing.takeIf { _ -> it.sameProductValues(food) })
+                editing = false
+            }, title = "Packaged food details",
             catalogNote = product.catalogNote(), onEstimate = onCamera, printedInsightServing = product.printedServing)
         return
     }

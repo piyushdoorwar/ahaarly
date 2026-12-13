@@ -832,9 +832,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val newPhotos = retry?.photos ?: original.photos
             val evidence = newPhotos.map { photo -> container.photos.readLabel(photo) }
             val expected = before.fixedBarcode().barcode?.value
-            if (expected != null && evidence.any { read -> read.barcodes.any { it != expected } }) {
-                showError("The photo shows a different barcode. Photograph the same pack or scan again.")
-                return@work
+            if (expected != null || before.captureMode || evidence.any { it.reading.isLabel }) {
+                val identityIssue = CatalogCapturePolicy.photoIdentityIssue(expected, evidence.flatMap { it.barcodes })
+                if (identityIssue != null) {
+                    showError(identityIssue.reason)
+                    return@work
+                }
             }
             // LR-05: only use a single unambiguous label, never silently ignore a typed instruction.
             val local = evidence.singleOrNull()
@@ -1019,7 +1022,16 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                             "no unused withheld photo remains; ask the user for the missing detail")
                     ))
                     ChatPayload.editorReply(calls, allowIncompleteCapture = before.captureMode || withhold)?.let { candidate ->
-                        val kept = if (before.recheckCapture) CatalogCapturePolicy.preserveSaved(before.food, candidate) else candidate
+                        // RSI-06: protect prior label facts on every packaged follow-up, not only
+                        // the OCR-withheld path. Apply before validation so omitted fields are restored.
+                        val protectCapture = before.captureMode && before.hasProposal &&
+                            (before.food.source == MyFoodSource.LABEL_PHOTO || before.labelReader != null ||
+                                CaptureQuestions.hasManualNutrition(before.userFacts))
+                        val kept = when {
+                            before.recheckCapture || protectCapture ->
+                                CatalogCapturePolicy.preserveCaptureFollowUp(before.food, candidate)
+                            else -> candidate
+                        }
                         val replacingEstimate = before.foodId == null && before.hasProposal &&
                             before.food.source == MyFoodSource.AI_ESTIMATE &&
                             before.loggedSeed?.permitsIndependentLabel(kept, text, hasPhotoEvidence) == true

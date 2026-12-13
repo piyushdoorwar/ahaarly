@@ -5,6 +5,8 @@ import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.core.model.folded
 import kotlin.math.abs
+import com.piyushdoorwar.ahaarly.core.chat.SkillIssue
+import com.piyushdoorwar.ahaarly.core.chat.SkillRejected
 
 /** PK-16: rechecks keep the original linked food; seeding never has a local save target. */
 internal object CatalogCapturePolicy {
@@ -56,6 +58,33 @@ internal object CatalogCapturePolicy {
             aliases = (old.aliases + candidate.aliases).distinct(), nutrients = values,
             source = if (old.nutrients.isEmpty()) candidate.source else old.source,
             sourceUrl = if (old.nutrients.isEmpty()) candidate.sourceUrl else old.sourceUrl)
+    }
+
+    /** RSI-06: reject ambiguous photo identity before either local rules or Claude can merge packs. */
+    fun photoIdentityIssue(expected: String?, decoded: List<String>): SkillIssue? {
+        val codes = decoded.mapNotNull(::canonicalBarcode).distinct()
+        if (expected != null && codes.any { it != canonicalBarcode(expected) })
+            return SkillIssue("ambiguous_target", "packaged.barcode",
+                "The photo shows a different barcode. Photograph the same pack or scan again.")
+        if (codes.size > 1)
+            return SkillIssue("ambiguous_target", "packaged.barcode",
+                "The photos show more than one product barcode. Photograph one pack at a time or scan the intended pack.")
+        return null
+    }
+
+    /**
+     * RSI-04/06: a missing-field follow-up is not permission to change captured facts.
+     * Use the existing recheck merger before ordinary editor validation so omissions
+     * are filled, while a conflict becomes a typed correction rather than a mutation.
+     * The user can explicitly correct product facts in the existing manual editor.
+     */
+    fun preserveCaptureFollowUp(old: MyFood, candidate: MyFood): MyFood {
+        return try {
+            preserveSaved(old, candidate)
+        } catch (_: IllegalArgumentException) {
+            throw SkillRejected(listOf(SkillIssue("invalid_label", "draft_my_food",
+                "Keep the captured product identity, nutrition values and compatible reference. Fill only missing fields; ask for review if evidence conflicts.")))
+        }
     }
 
     /** Recheck is a local review. Only a new capture with independently read label nutrition may seed. */

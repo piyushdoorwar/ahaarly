@@ -70,6 +70,41 @@ class CatalogCapturePolicyTest {
         assertTrue(CatalogCapturePolicy.localRulesOnlyAllowed(false))
     }
 
+    @Test fun RSI_06_photo_identity_rejects_multiple_distinct_codes_before_capture() {
+        val other = "00000096385074"
+        assertNull(CatalogCapturePolicy.photoIdentityIssue(null, listOf(code, "4006381333931")))
+        assertNull(CatalogCapturePolicy.photoIdentityIssue(code, emptyList()))
+        assertEquals("ambiguous_target", CatalogCapturePolicy.photoIdentityIssue(null, listOf(code, other))?.code)
+        assertEquals("ambiguous_target", CatalogCapturePolicy.photoIdentityIssue(code, listOf(other))?.code)
+        assertEquals("ambiguous_target", CatalogCapturePolicy.photoIdentityIssue(code, listOf(code, other))?.code)
+    }
+
+    @Test fun RSI_06_missing_identity_follow_up_retains_label_values_and_asks_only_remaining_gap() {
+        val partial = food.copy(name = null, brand = null)
+        val candidate = food.copy(brand = null, portion = 200.0, nutrients = emptyMap(), barcode = null)
+        val kept = CatalogCapturePolicy.preserveCaptureFollowUp(partial, candidate)
+        assertEquals(food.name, kept.name)
+        assertEquals(food.nutrients, kept.scale(100.0, "ml"))
+        assertEquals(code, kept.barcode)
+        assertEquals(MyFoodSource.LABEL_PHOTO, kept.source)
+        assertEquals(listOf("brand"), CaptureQuestions.gaps(kept, includeBarcode = false).map { it.key })
+        val complete = requireNotNull(CaptureQuestions.apply(kept, "brand", "Example"))
+        assertTrue(CaptureQuestions.complete(complete))
+        assertEquals(food.nutrients, complete.scale(100.0, "ml"))
+    }
+
+    @Test fun RSI_04_conflicting_follow_up_is_typed_and_never_replaces_existing_label() {
+        for (candidate in listOf(food.copy(size = "250 ml"), food.copy(unit = "g"),
+            food.copy(nutrients = food.nutrients + ("kcal" to 80.0)),
+            food.copy(barcode = "00000096385074"))) {
+            val error = assertThrows(com.piyushdoorwar.ahaarly.core.chat.SkillRejected::class.java) {
+                CatalogCapturePolicy.preserveCaptureFollowUp(food, candidate)
+            }
+            assertEquals("invalid_label", error.issues.single().code)
+        }
+        assertFalse(CatalogCapturePolicy.seedReady(food, code, "ocr_rules", emptySet()))
+    }
+
     @Test fun `PK-16 only an authoritative catalog miss permits a seed submission`() {
         assertTrue(CatalogCapturePolicy.confirmedMiss(404, "product_not_found"))
         assertFalse(CatalogCapturePolicy.confirmedMiss(404, "other"))

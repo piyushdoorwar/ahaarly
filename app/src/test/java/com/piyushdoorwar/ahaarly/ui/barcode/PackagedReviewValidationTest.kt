@@ -13,6 +13,19 @@ class PackagedReviewValidationTest {
     private fun validate(amount: String = "25", time: String = "", day: LocalDate = today, product: MyFood = food) =
         validatePackagedReview(product, amount, time, day, today)
 
+    @Test fun RSI_06_details_correction_keeps_compatible_amount_and_requires_reentry_for_new_measure() {
+        assertEquals("25,5", retainPackagedAmount(food, food.copy(brand = "Example"), "25,5"))
+        assertEquals("25", retainPackagedAmount(food, food.copy(portion = 50.0), "25"))
+        val pack = food.copy(portion = 1.0, unit = "pack", size = "100 g",
+            equivalent_amount = 100.0, equivalent_unit = "g")
+        assertEquals("0.5", retainPackagedAmount(pack, pack.copy(brand = "Example"), "0.5"))
+        assertEquals("", retainPackagedAmount(pack, pack.copy(equivalent_amount = 200.0), "0.5"))
+        assertEquals("", retainPackagedAmount(food, food.copy(unit = "ml"), "25"))
+        assertEquals(PackagedReviewIssue.AMOUNT, validate(retainPackagedAmount(food, food.copy(unit = "ml"), "25"),
+            product = food.copy(unit = "ml")).issue)
+        assertNull(validate("25", product = food.copy(unit = "ml")).issue)
+    }
+
     @Test fun `BC-05 LK-27 review explains invalid inputs and accepts corrections`() {
         assertEquals(PackagedReviewIssue.DETAILS, validate(product = food.copy(nutrients = emptyMap())).issue)
         for (amount in listOf("", "0", "-1", "Infinity", "NaN"))

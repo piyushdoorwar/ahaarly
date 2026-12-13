@@ -80,7 +80,7 @@ withheld label photo has a typed error. Recovery instructions retain verified
 facts and ask only for missing evidence. No additional successful-path call,
 persistence, or telemetry of arguments is introduced. Actual uncertain-write
 receipt reconciliation across domains, remaining typed error producers,
-end-to-end packaged-food recovery remains planned; unit and CI acceptance pending. The isolated engineering candidate intake is implemented below.
+end-to-end packaged-food recovery is partially implemented (see follow-up below); device and CI acceptance pending. The isolated engineering candidate intake is implemented below.
 
 RSI-04/06 classification coverage: existing My Foods editor missing name, unit,
 nutrient, brand and size errors now map to missing input; invalid portion, unknown,
@@ -593,3 +593,23 @@ Explicit retries of the same local unanswered message now aggregate known estima
 ### RSI-11..15 evaluation provenance follow-up
 
 The gate requires the exact code-owned held-out fixture ID/area manifest, rather than category coverage alone. The isolated offline evaluation row persists its policy snapshot and cost; review re-derives the immutable candidate from typed fields, checks the run key and completed checkpoint, and re-evaluates stored cases against the recorded policy, versions, freshness and result counts. Missing, inconsistent or stale provenance cannot be displayed as a verified offline pass. Historical rows are labelled recorded outcomes, not independently verified approvals. Request-changes/reject remain available, with approval explicitly blocked on both UI and POST; no trusted provider adapter, production migration, approval/release/rollback transition or runtime activation is enabled. These checks establish offline consistency, not cryptographic attestation or current production model compatibility. Unit, isolated database and HTTP regression coverage added; CI acceptance pending.
+
+### RSI-04/06 packaged-food recovery follow-up
+
+The My Foods capture path now checks all newly staged photo barcodes before local
+OCR or remote requests for an identified/label capture. Distinct conflicting codes
+block the request without changing the draft; repeated reads of the same canonical
+barcode are allowed. Existing known label facts and typed nutrition are preserved
+on follow-up draft replies before ordinary editor validation, with compatible
+reference scaling, missing fields restored and conflicts returned as typed
+invalid_label corrections within the existing correction budget. The app's existing
+missing-field cards and manual editor remain the route for completing or explicitly
+correcting product facts. The barcode portion dialog retains a typed eaten amount
+only when its measure is still compatible; a changed unit or named serving/pack
+reference clears the amount and requires review again. No catalog sharing authority,
+confirmation/persistence gates, nutrition limits or retry budgets are relaxed.
+Pure regression tests cover identity ambiguity, missing-only completion, conflicting
+label/basis, and portion re-entry. Remaining: Day Chat multi-product choice and
+identity disambiguation across all capture routes, full device scenario tests,
+label evidence calibration and live CI acceptance. This is a partial slice, not
+completion of RSI-04/06 across all domains.
