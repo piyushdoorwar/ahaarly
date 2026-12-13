@@ -201,11 +201,13 @@ class SettingsStore(private val context: Context) {
     }
 
     /** MP-35: only an explicit confirmation can call this; preserve every other profile value. */
-    internal suspend fun addAvoidedFood(raw: String): Boolean {
+    internal suspend fun addAvoidedFood(raw: String, expectedAccountId: String): Boolean {
         val name = raw.trim()
         if (name.isBlank() || name.length > 40) return false
         var accepted = false
         context.settingsStore.edit { prefs ->
+            val account = prefs[signedInAccount]?.let { Json.decodeFromString<SignedInAccount>(it) }
+            if (account?.id != expectedAccountId) return@edit
             val current = prefs[aboutMe]?.let { Json.decodeFromString<AboutMe>(it) } ?: AboutMe()
             val updated = current.foodPreferences.withAvoidedFood(name)
             accepted = updated.avoidedFoods.any { it.equals(name, ignoreCase = true) }

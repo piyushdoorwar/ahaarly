@@ -91,6 +91,7 @@ internal fun AvoidedFoodCard(details: ActionDetails, state: String, enabled: Boo
             Text(when (state) {
                 "confirmed" -> "Added $name to foods you avoid"
                 "dismissed" -> "Not added"
+                "confirming_preference" -> "Check Foods I avoid in Profile if saving was interrupted"
                 else -> "Add \"$name\" to foods you avoid?"
             }, style = MaterialTheme.typography.titleMedium)
             if (state in setOf("ready", "offered")) {

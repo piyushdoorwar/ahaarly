@@ -1,6 +1,6 @@
 # 33 AI continuous learning and controlled self-improvement
 
-Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic eligibility gate and offline evaluation runner foundation implemented (partial; CI pending); RSI-09/10 checkpoint and lease/budget foundation implemented (partial; CI pending); RSI-13/14 inactive operator review console foundation implemented (partial; CI pending); RSI-07 and remaining RSI-09..26 planned (RSI-22..26 proof of concept only). Automated
+Status: Approved 2026-12-12; RSI-01..03 initial execution telemetry implemented, CI and privacy acceptance pending; RSI-04..06 initial typed correction guard implemented (partial; CI pending); RSI-08/10 inactive typed draft and isolated storage foundation implemented (CI pending); RSI-11/12 deterministic eligibility gate and offline evaluation runner foundation implemented (partial; CI pending); RSI-09/10 checkpoint and lease/budget foundation implemented (partial; CI pending); RSI-13/14 inactive operator review console foundation implemented (partial; CI pending); RSI-07 local confirmation claim/account guard implemented (CI and device acceptance pending); remaining RSI-09..26 planned (RSI-22..26 proof of concept only). Automated
 prompt search, autonomous workflow rewriting and model training are deferred
 (RSI-L1).
 
@@ -109,6 +109,8 @@ remain partial/planned.
   facts. Existing edit/remove and approved backup/sync rules apply. No shared
   user-memory table, central chat store or background Health Connect reads.
   *(test)*
+
+  Implementation slice: the existing MP-35 Add action claims the persisted offer before a local preference write, rejects dismissed/replayed/invalid offers and checks the signed-in account in the same preference edit. An interrupted claim is not replayed; inspect Profile. Other profile and saved-food changes retain existing explicit editor and backup contracts. Regression CI and device acceptance pending.
 - RSI-08 Shared learning is non-personal guidance scoped to a skill/situation,
   not authoritative nutrition facts. Typed drafts contain scope, trigger/error
   category, proposed instruction/workflow, rationale, aggregate evidence or

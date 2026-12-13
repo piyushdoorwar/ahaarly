@@ -37,6 +37,8 @@ import com.piyushdoorwar.ahaarly.core.barcode.catalogShareDecision
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.piyushdoorwar.ahaarly.data.db.ChatActions
+import com.piyushdoorwar.ahaarly.data.db.PersonalLearningResult
+import com.piyushdoorwar.ahaarly.data.db.confirmPersonalLearning
 import com.piyushdoorwar.ahaarly.data.db.ChatMessage
 import com.piyushdoorwar.ahaarly.data.db.MyFoodRepository
 import com.piyushdoorwar.ahaarly.data.db.copyText
@@ -1082,12 +1084,25 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun dismissAction(id: String) = viewModelScope.launch { resolveAction(id, "dismissed") }
 
-    internal fun confirmAvoidedFood(id: String) = runAction(status = "Saving on this device…") {
-        val row = dao.action(id)?.takeIf { it.type == "add_avoided_food" && it.state in setOf("ready", "offered") }
-            ?: return@runAction
-        val name = Json.decodeFromString<ActionDetails>(row.payload).text.orEmpty()
-        if (container.settings.addAvoidedFood(name)) resolveAction(id, "confirmed")
-        else showError("Couldn't add this food. You may have reached the limit; review Foods I avoid in Profile.")
+    internal fun confirmAvoidedFood(id: String) {
+        val chatId = _selected.value.id
+        runAction(status = "Saving on this device…") {
+            val row = dao.action(id) ?: return@runAction
+            val message = dao.message(row.message_id) ?: return@runAction
+            if (message.role != "assistant" || message.chat_id != chatId || _selected.value.id != chatId)
+                return@runAction
+            val accountId = container.settings.values.first().account?.id ?: return@runAction
+            val result = withContext(NonCancellable) {
+                confirmPersonalLearning(row,
+                    transition = { previous, next -> dao.transitionAction(id, previous, next) == 1 },
+                    persist = { name -> container.settings.addAvoidedFood(name, accountId) })
+            }
+            when (result) {
+                PersonalLearningResult.REJECTED -> showError("Couldn't add this food. Review Foods I avoid in Profile.")
+                PersonalLearningResult.UNCERTAIN -> showError("Check Foods I avoid in Profile before trying again.")
+                else -> Unit
+            }
+        }
     }
 
     internal suspend fun executeCopy(row: ChatActionRow, entryId: String? = null, write: (String) -> Boolean): CopyAttemptResult {
