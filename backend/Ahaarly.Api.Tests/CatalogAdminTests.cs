@@ -99,6 +99,29 @@ public sealed class CatalogAdminTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await outsider.GetAsync(url)).StatusCode);
         Assert.Contains(receipt.CandidateId.ToString(), await admin.GetStringAsync("/admin/learning"));
+        var emptyMonitoring = await admin.GetStringAsync("/admin/learning");
+        Assert.Contains("Regression monitoring", emptyMonitoring);
+        Assert.Contains("No monitoring records yet", emptyMonitoring);
+        var now = db.Now();
+        var baseline = new Ahaarly.Api.Learning.LearningMetricCohort(
+            candidate.Skill, candidate.BaseVersion, 1, now.AddDays(-2), now.AddDays(-1),
+            100, 90, 85, 50, 45, 5, 5, 20, 15, 3, 0, 0, 0, 1m, 1000);
+        var current = baseline with
+        {
+            Version = candidate.BaseVersion with { PromptRevision = 2 },
+            From = now.AddDays(-1), Until = now, DuplicateWrites = 1
+        };
+        var monitoring = await new Ahaarly.Api.Learning.LearningMonitoringStore(db).RecordAsync(
+            new(baseline, current, new(100, 10, TimeSpan.FromDays(2), 0.05m, 0.1m, 2000)));
+        Assert.Equal(Ahaarly.Api.Learning.LearningMonitoringStatus.Recorded, monitoring.Status);
+        var monitored = await admin.GetStringAsync("/admin/learning");
+        Assert.Contains("SafetyBreach", monitored);
+        Assert.Contains("Persistent worker restriction: <strong>Paused</strong>", monitored);
+        Assert.Contains("review rollback with the operator", monitored);
+        Assert.Contains("100 / 100", monitored);
+        Assert.DoesNotContain("No monitoring records yet", monitored);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/admin/learning")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await outsider.GetAsync("/admin/learning")).StatusCode);
         var detail = await admin.GetStringAsync(url);
         Assert.Contains("Proposed guidance", detail);
         Assert.Contains("Approval is unavailable", detail);
