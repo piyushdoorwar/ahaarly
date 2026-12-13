@@ -82,4 +82,35 @@ class NavigationSmokeTest {
         assertNull(runBlocking { app.container.sessions.useSaved() })
         assertEquals(1, runBlocking { app.container.database.drinkDao().loggedIds().size })
     }
+
+    /** v0.15.0 field report: Food log, back arrow, then a quick tap on the chat menu button
+     *  (where the Food log arrow was) landed on the leaving Food log page, popped the chat and
+     *  left an empty screen. A pop is accepted only from the page on top of the back stack. */
+    @Test fun NB_07_tap_on_leaving_food_log_arrow_cannot_pop_the_chat() {
+        clickText("Continue with Google")
+        waitText("Message Ahaarly")
+        clickIcon("Food log")
+        waitText("Nothing logged for this day.")
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onAllNodesWithContentDescription("Back").onFirst().performClick()
+            // Inside the exit transition: the Food log is still drawn over the chat header.
+            compose.mainClock.advanceTimeBy(150)
+            compose.onAllNodesWithContentDescription("Chat menu", useUnmergedTree = true).onFirst().performClick()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.waitForIdle()
+        waitText("Message Ahaarly")
+        compose.onNodeWithContentDescription("Chat menu").assertIsDisplayed()
+        compose.onAllNodesWithText("Nothing logged for this day.").assertCountEquals(0)
+
+        // Tests share one process: leave it signed out, as the other flow expects.
+        openSettings()
+        clickText("Sign out")
+        waitText("Sign out of Ahaarly?")
+        compose.onAllNodesWithText("Sign out", substring = false).onLast().performClick()
+        waitText("Continue with Google")
+    }
 }

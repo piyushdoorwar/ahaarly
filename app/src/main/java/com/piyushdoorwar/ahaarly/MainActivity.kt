@@ -35,6 +35,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.DefaultNavTransitions
 import androidx.navigation.compose.composable
@@ -233,7 +235,7 @@ class MainActivity : ComponentActivity() {
                             {
                                 if (!day.action.value.busy) {
                                     day.openChat(original)
-                                    nav.popBackStack()
+                                    nav.popFrom(entry)
                                 }
                             }
                         }
@@ -291,15 +293,15 @@ class MainActivity : ComponentActivity() {
                             onOpenChat = { origin ->
                                 day.openChat(origin.chat_id, origin.id)
                                 nav.popBackStack("day", inclusive = false)
-                            }) { nav.popBackStack() }
+                            }) { nav.popFrom(entry) }
                     }
-                    composable("dashboard") {
+                    composable("dashboard") { entry ->
                         LaunchedEffect(Unit) {
                             val telemetry = (application as AhaarlyApp).container.telemetry
                             telemetry.setActiveScreen("dashboard")
                             telemetry.recordFeature("dashboard_opened", "dashboard")
                         }
-                        DashboardScreen(dashboard, { nav.popBackStack() }, { nav.navigate("profile") },
+                        DashboardScreen(dashboard, { nav.popFrom(entry) }, { nav.navigate("profile") },
                             openPlan = { chatId, messageId ->
                                 if (!day.action.value.busy) {
                                     day.openChat(chatId, messageId)
@@ -309,11 +311,11 @@ class MainActivity : ComponentActivity() {
                             nav.navigate("food_log/$date")
                         }
                     }
-                    composable("my_foods") {
+                    composable("my_foods") { entry ->
                         LaunchedEffect(Unit) {
                             (application as AhaarlyApp).container.telemetry.setActiveScreen("my_foods")
                         }
-                        MyFoodsScreen(foods, updates, { nav.popBackStack() }, auth::rejectSession,
+                        MyFoodsScreen(foods, updates, { nav.popFrom(entry) }, auth::rejectSession,
                             openChat = { ref, seed, labelPhoto, confirmedMiss ->
                                 foods.start(ref, seed, labelPhoto, catalogMiss = confirmedMiss)
                                 nav.navigate("food_editor_chat")
@@ -322,26 +324,26 @@ class MainActivity : ComponentActivity() {
                             openSeeding = { nav.navigate("catalog_seed") },
                             needsApiKey = !aiKey.busy && aiKey.ending == null)
                     }
-                    composable("catalog_seed") {
-                        CatalogSeedScreen(updates, auth::rejectSession, onDone = { nav.popBackStack() }, onLabel = { code ->
+                    composable("catalog_seed") { entry ->
+                        CatalogSeedScreen(updates, auth::rejectSession, onDone = { nav.popFrom(entry) }, onLabel = { code ->
                             foods.start(seed = MyFood(barcode = code), labelPhoto = true, seeding = true, catalogMiss = true)
                             nav.navigate("food_editor_chat")
                         })
                     }
-                    composable("food_editor_chat") {
-                        FoodEditorChatScreen(foods, { nav.popBackStack() }, { nav.navigate("ai_setup") },
+                    composable("food_editor_chat") { entry ->
+                        FoodEditorChatScreen(foods, { nav.popFrom(entry) }, { nav.navigate("ai_setup") },
                             needsApiKey = !aiKey.busy && aiKey.ending == null,
                             onAiForDraft = { nav.navigate("ai_setup_food_draft") },
                             onSeedSubmitted = { alreadyListed ->
                                 val message = if (alreadyListed) "Already in the catalog" else "Draft submitted for review"
                                 android.widget.Toast.makeText(this@MainActivity, message, android.widget.Toast.LENGTH_SHORT).show()
-                                if (nav.previousBackStackEntry?.destination?.route == "catalog_seed") nav.popBackStack()
+                                if (nav.previousBackStackEntry?.destination?.route == "catalog_seed") nav.popFrom(entry)
                                 else nav.navigate("catalog_seed") {
                                     popUpTo("food_editor_chat") { inclusive = true }
                                 }
                             })
                     }
-                    composable("settings") {
+                    composable("settings") { entry ->
                         // Collect inside the destination so request progress is not a captured navigation snapshot.
                         val currentAuth by auth.state.collectAsStateWithLifecycle()
                         val currentAccount = currentAuth as? AuthGateState.SignedIn
@@ -354,7 +356,7 @@ class MainActivity : ComponentActivity() {
                             onOpenDeletion = auth::openDeletionConfirmation,
                             onRequestDeletion = auth::requestDeletion,
                             onDismissDeletion = auth::dismissDeletionConfirmation,
-                            onBack = { nav.popBackStack() },
+                            onBack = { nav.popFrom(entry) },
                             onAiSetup = { nav.navigate("ai_setup") },
                             onHealthConnect = { nav.navigate("health_connect") },
                             onBackup = { nav.navigate("backup") },
@@ -364,39 +366,39 @@ class MainActivity : ComponentActivity() {
                             openIntent = ::startActivity,
                         )
                     }
-                    composable("ai_setup") {
-                        AiSetupScreen(settings) { nav.popBackStack() }
+                    composable("ai_setup") { entry ->
+                        AiSetupScreen(settings) { nav.popFrom(entry) }
                     }
-                    composable("ai_setup_day_draft") {
+                    composable("ai_setup_day_draft") { entry ->
                         AiSetupScreen(settings, onVerifiedSaved = {
-                            if (nav.popBackStack()) day.send()
-                        }) { nav.popBackStack() }
+                            if (nav.popFrom(entry)) day.send()
+                        }) { nav.popFrom(entry) }
                     }
-                    composable("ai_setup_food_draft") {
+                    composable("ai_setup_food_draft") { entry ->
                         AiSetupScreen(settings, onVerifiedSaved = {
-                            if (nav.popBackStack()) foods.send()
-                        }) { nav.popBackStack() }
+                            if (nav.popFrom(entry)) foods.send()
+                        }) { nav.popFrom(entry) }
                     }
-                    composable("health_connect") {
-                        HealthConnectScreen(settings, dashboard, { nav.popBackStack() }, ::startActivity)
+                    composable("health_connect") { entry ->
+                        HealthConnectScreen(settings, dashboard, { nav.popFrom(entry) }, ::startActivity)
                     }
-                    composable("usage") { UsageScreen(settings) { nav.popBackStack() } }
-                    composable("profile") {
-                        ProfileScreen(settings, signedIn.account.email, onBack = { nav.popBackStack() },
+                    composable("usage") { entry -> UsageScreen(settings) { nav.popFrom(entry) } }
+                    composable("profile") { entry ->
+                        ProfileScreen(settings, signedIn.account.email, onBack = { nav.popFrom(entry) },
                             updateNotice = updateRequired?.let { requirement ->
                                 { UpdateRequiredNotice(updates, requirement, "Profile changes stay on this phone until you update and sync resumes.") }
                             },
                             onSaved = {
                                 auth.syncLocalProfile()
-                                nav.popBackStack()
+                                nav.popFrom(entry)
                             },
                         )
                     }
-                    composable("backup") {
+                    composable("backup") { entry ->
                         val chatAction by day.action.collectAsStateWithLifecycle()
                         val foodSession by foods.session.collectAsStateWithLifecycle()
                         val profileAction by settings.profileAction.collectAsStateWithLifecycle()
-                        BackupScreen(backup, signedIn.account, { nav.popBackStack() },
+                        BackupScreen(backup, signedIn.account, { nav.popFrom(entry) },
                             canRestore = !chatAction.busy && !foodSession.action.busy && !profileAction.busy,
                             exportContract = (application as AhaarlyApp).container.exportContract) {
                             day.resetAfterRestore()
@@ -454,3 +456,10 @@ class MainActivity : ComponentActivity() {
 }
 
 private val settingsBackRoutes = setOf("settings", "ai_setup", "ai_setup_day_draft", "ai_setup_food_draft", "health_connect")
+
+/** NB-07: pop only when the page asking is still the top of the back stack. A page that is
+ *  already leaving stays drawn and takes taps during its exit transition; a second tap on its
+ *  arrow must not pop the page underneath, and never the root chat (an empty NavHost). */
+internal fun NavController.popFrom(entry: NavBackStackEntry): Boolean =
+    currentBackStackEntry?.id == entry.id && popBackStack()
+
