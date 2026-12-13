@@ -396,3 +396,7 @@ unrelated work.
 [25 Meal planner](25-meal-planner.md), [26 Food log](26-food-log.md),
 [27 Shared catalog](27-shared-food-catalog.md), [28 Label reading](28-label-reading.md),
 [29 Site/admin](29-site-refresh.md), [31 Packaged capture](31-packaged-food-capture.md).
+
+### RSI-01..03 retry cost attribution follow-up
+
+Explicit retries of the same local unanswered message now aggregate known estimated cost and priced/unpriced call counts in bounded process-local memory, with separate one-shot proposal receipts. Only a matched confirmation reports the aggregate plus observed execution count and complete-prefix flag. Missing prefix, process restart, eviction, overflow or opt-out cannot be treated as complete; mixed model versions are labelled mixed and incompatible prompt/tier dimensions are blank. Individual execution events are unchanged, and legacy/incomplete chains are excluded from the fully priced task cost denominator. Worker uses its existing anonymous learning dataset (doubles 19–20), and Grafana separates complete/partial chains and confirmed-after-retry counts. Kotlin, Worker and query contract tests added; CI/live verification pending. Durable cross-process attribution, all-intent first-attempt denominators and actual duplicate-write coverage remain open.

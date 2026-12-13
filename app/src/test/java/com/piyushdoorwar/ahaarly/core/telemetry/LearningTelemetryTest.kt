@@ -68,6 +68,46 @@ class LearningTelemetryTest {
         assertNotNull(receipts.take("fresh"))
     }
 
+    @Test fun `RSI-03 explicit retry chain includes failed execution costs once without uploading local keys`() {
+        val receipts = LearningReceiptStore(2)
+        val generation = receipts.generation()
+        val failed = LearningSummary(skill = "food_proposal", outcome = "provider_failure",
+            knownCostMicros = 200, pricedCalls = 1, unknownCostCalls = 1, modelVersion = "claude-haiku-5-5")
+        val ready = failed.copy(outcome = "proposal_ready", retry = true, knownCostMicros = 300,
+            unknownCostCalls = 0, modelVersion = "claude-sonnet-5")
+        receipts.recordTurn("local-turn", null, failed, generation)
+        receipts.recordTurn("local-turn", "local-proposal", ready, generation)
+        val review = learningReviewSummary("confirmed", null, null, false, receipts.take("local-proposal"))
+        assertEquals(500L, review.knownCostMicros)
+        assertEquals(2, review.pricedCalls)
+        assertEquals(1, review.unknownCostCalls)
+        assertEquals(2, review.taskExecutions)
+        assertTrue(review.taskComplete)
+        assertEquals("mixed", review.modelVersion)
+        assertNotNull(review.sanitized())
+        assertNull(receipts.take("local-proposal"))
+        assertFalse(TelemetryScrubber.encodeEvent(TelemetryEvent("learning", "proposal_review", learning = review)).contains("local-"))
+    }
+
+    @Test fun `RSI-03 missing retry prefix and opt out stay incomplete`() {
+        val receipts = LearningReceiptStore(1)
+        val failed = LearningSummary(outcome = "invalid", pricedCalls = 1)
+        val ready = failed.copy(outcome = "proposal_ready", retry = true)
+        val generation = receipts.generation()
+        receipts.recordTurn("one", null, failed, generation)
+        receipts.recordTurn("two", null, failed, generation)
+        receipts.recordTurn("one", "p", ready, generation)
+        val partial = learningReviewSummary("confirmed", null, null, false, receipts.take("p"))
+        assertEquals(1, partial.taskExecutions)
+        assertFalse(partial.taskComplete)
+        receipts.clear()
+        receipts.recordTurn("two", "p", ready, generation)
+        assertNull(receipts.take("p"))
+        receipts.recordTurn("fresh", "p", ready.copy(retry = false), receipts.generation())
+        assertTrue(learningReviewSummary("confirmed", null, null, false, receipts.take("p")).taskComplete)
+        assertNull(partial.copy(taskExecutions = 0, taskComplete = true).sanitized())
+    }
+
     @Test fun `RSI-02 rejects arbitrary categories and strips unrelated fields`() {
         val raw = TelemetryEvent("learning", "turn_execution", detail = "private example",
             model = "private example", count = 50, learning = LearningSummary(skill = "food_proposal"))

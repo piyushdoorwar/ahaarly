@@ -26,6 +26,9 @@ data class LearningSummary(
     val syncPending: Boolean = false,
     val costMatched: Boolean = false,
     val validationFailures: Int = 0,
+    // Review-only observed execution chain; zero means no chain information.
+    val taskExecutions: Int = 0,
+    val taskComplete: Boolean = false,
 ) {
     fun sanitized(): LearningSummary? {
         if (skill !in skills || outcome !in outcomes || error !in errors) return null
@@ -36,6 +39,9 @@ data class LearningSummary(
         if (modelVersion !in models || knownCostMicros !in 0L..1_000_000_000L || pricedCalls !in 0..32 || unknownCostCalls !in 0..32) return null
         if (validationFailures !in 0..32) return null
         if (costMatched && outcome != "confirmed") return null
+        if (taskExecutions !in 0..32 || (taskComplete && taskExecutions == 0)) return null
+        if (taskExecutions > 0 && outcome !in setOf("proposal_ready", "confirmed")) return null
+        if (outcome == "confirmed" && taskExecutions > 0 && !costMatched) return null
         return this
     }
 
@@ -91,6 +97,7 @@ internal class LearningExecution(private val startNanos: Long = System.nanoTime(
  * Lost/evicted/restarted receipts are unknown, not zero-cost confirmations. */
 internal class LearningReceiptStore(private val capacity: Int = 128) {
     private val pending = linkedMapOf<String, LearningSummary>()
+    private val retryChains = linkedMapOf<String, LearningSummary>()
     private var epoch = 0L
 
     @Synchronized fun generation(): Long = epoch
@@ -104,10 +111,43 @@ internal class LearningReceiptStore(private val capacity: Int = 128) {
         while (pending.size > capacity.coerceAtLeast(0)) pending.remove(pending.keys.first())
     }
 
+    /** Same local unanswered message ID across explicit retries; never serialized.
+     * A missing prefix (restart/eviction/opt-out) remains partial even if the final call is priced. */
+    @Synchronized fun recordTurn(turnKey: String, proposalKey: String?, summary: LearningSummary, generation: Long) {
+        if (generation != epoch) return
+        val previous = retryChains.remove(turnKey).takeIf { summary.retry }
+        if (summary.sanitized() == null) return
+        val count = (previous?.taskExecutions ?: 0) + 1
+        val priced = (previous?.pricedCalls ?: 0) + summary.pricedCalls
+        val unknown = (previous?.unknownCostCalls ?: 0) + summary.unknownCostCalls
+        val micros = (previous?.knownCostMicros ?: 0L) + summary.knownCostMicros
+        val withinBounds = count <= 32 && priced <= 32 && unknown <= 32 && micros <= 1_000_000_000L
+        // Overflow or loss never becomes a fully attributed chain.
+        val combined = summary.copy(
+            taskExecutions = if (withinBounds) count else 1,
+            taskComplete = withinBounds && (!summary.retry || previous?.taskComplete == true),
+            pricedCalls = if (withinBounds) priced else summary.pricedCalls,
+            unknownCostCalls = if (withinBounds) unknown else summary.unknownCostCalls,
+            knownCostMicros = if (withinBounds) micros else summary.knownCostMicros,
+            modelVersion = if (previous != null && previous.modelVersion != summary.modelVersion) "mixed" else summary.modelVersion,
+            promptVersion = if (previous != null && previous.promptVersion != summary.promptVersion) "" else summary.promptVersion,
+            tier = if (previous != null && previous.tier != summary.tier) "" else summary.tier,
+        )
+        when (summary.outcome) {
+            "proposal_ready" -> if (proposalKey != null) remember(proposalKey, combined, generation)
+            "reply_ready" -> Unit
+            else -> {
+                retryChains[turnKey] = combined
+                while (retryChains.size > capacity.coerceAtLeast(0)) retryChains.remove(retryChains.keys.first())
+            }
+        }
+    }
+
     @Synchronized fun take(key: String): LearningSummary? = pending.remove(key)
 
     @Synchronized fun clear() {
         pending.clear()
+        retryChains.clear()
         epoch++
     }
 }
@@ -122,5 +162,6 @@ internal fun learningReviewSummary(outcome: String, promptVersion: String?, mode
         knownCostMicros = receipt?.knownCostMicros ?: 0,
         pricedCalls = receipt?.pricedCalls ?: 0,
         unknownCostCalls = receipt?.unknownCostCalls ?: 0,
-        syncPending = syncPending, costMatched = receipt != null)
+        syncPending = syncPending, costMatched = receipt != null,
+        taskExecutions = receipt?.taskExecutions ?: 0, taskComplete = receipt?.taskComplete ?: false)
 }

@@ -175,9 +175,9 @@ class AppTelemetry(
     /** RSI-01: reuse the opt-out, bounded queue and foreground upload path. */
     internal fun learningGeneration(): Long = learningReceipts.generation()
 
-    internal fun recordExecution(event: TelemetryEvent, proposalId: String?, generation: Long) {
+    internal fun recordExecution(event: TelemetryEvent, turnId: String, proposalId: String?, generation: Long) {
         if (!enabled || !learningReceipts.isCurrent(generation)) return
-        if (proposalId != null) event.learning?.let { learningReceipts.remember(proposalId, it, generation) }
+        event.learning?.let { learningReceipts.recordTurn(turnId, proposalId, it, generation) }
         recordLearning(event, generation)
     }
 

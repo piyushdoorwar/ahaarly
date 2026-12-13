@@ -264,12 +264,15 @@ export function sanitizeLearning(raw) {
     if (!Number.isInteger(n) || n < 0 || n > (key.endsWith("Tokens") ? 100_000_000 : 32)) return null;
     values.push(n);
   }
-  const {retry = false, modelVersion = "", knownCostMicros = 0, pricedCalls = 0, unknownCostCalls = 0, syncPending = false, costMatched = false, validationFailures = 0} = raw;
+  const {retry = false, modelVersion = "", knownCostMicros = 0, pricedCalls = 0, unknownCostCalls = 0, syncPending = false, costMatched = false, validationFailures = 0, taskExecutions = 0, taskComplete = false} = raw;
   const models = ["", "unknown", "mixed", "claude-haiku-5-5", "claude-haiku-4-5", "claude-haiku-4-5-20251001", "claude-sonnet-4-5", "claude-sonnet-4-5-20250929", "claude-sonnet-4-6", "claude-sonnet-5", "claude-sonnet-5-5"];
   if (!models.includes(modelVersion) || typeof retry !== "boolean" || typeof syncPending !== "boolean" ||
       !Number.isInteger(knownCostMicros) || knownCostMicros < 0 || knownCostMicros > 1_000_000_000 ||
       [pricedCalls, unknownCostCalls].some(n => !Number.isInteger(n) || n < 0 || n > 32)) return null;
   if (typeof costMatched !== "boolean" || (costMatched && outcome !== "confirmed") ||
       !Number.isInteger(validationFailures) || validationFailures < 0 || validationFailures > 32) return null;
-  return {skill, outcome, promptVersion, tier, error, values, retry, modelVersion, knownCostMicros, pricedCalls, unknownCostCalls, syncPending, costMatched, validationFailures};
+  if (!Number.isInteger(taskExecutions) || taskExecutions < 0 || taskExecutions > 32 ||
+      typeof taskComplete !== "boolean" || (taskComplete && taskExecutions === 0) ||
+      (taskExecutions > 0 && (outcome !== "confirmed" || !costMatched))) return null;
+  return {skill, outcome, promptVersion, tier, error, values, retry, modelVersion, knownCostMicros, pricedCalls, unknownCostCalls, syncPending, costMatched, validationFailures, taskExecutions, taskComplete};
 }

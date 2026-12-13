@@ -401,7 +401,7 @@ class DayChatRepository(
             error = com.piyushdoorwar.ahaarly.claude.claudeFailure(e).reason
             throw e
         } finally {
-            telemetry.recordExecution(learning.event(result, error), learning.committedProposalId, generation)
+            telemetry.recordExecution(learning.event(result, error), turnId, learning.committedProposalId, generation)
         }
     }
 

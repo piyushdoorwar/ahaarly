@@ -14,5 +14,9 @@ test("RSI-03 execution and confirmation costs have distinct denominators", () =>
   assert.match(review, /cost_unknown_or_partial/);
   assert.match(review, /double17 = 1 AND double14 > 0 AND double15 = 0/);
   assert.match(review, /NULLIF\(SUM/);
+  assert.match(review, /double20 = 1/);
+  assert.match(review, /incomplete_or_legacy_task_chains/);
+  assert.match(review, /confirmed_after_retry/);
+  assert.match(review, /estimated_micros_per_fully_priced_task/);
   assert.ok(!review.includes("DISTINCT index1"));
 });
