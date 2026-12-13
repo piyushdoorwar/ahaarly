@@ -23,6 +23,9 @@ class FoodSaveAttemptTest {
         assertTrue(retry.saving)
         assertNull(retry.error)
         assertEquals(corrected, retry.submitted)
+        assertEquals(started.operationId, failed.operationId)
+        assertEquals(started.operationId, retry.operationId)
+        assertFalse(started.operationId == FoodSaveAttempt().operationId)
     }
 
     @Test fun LK_19_back_from_catalog_consent_does_not_discard_review() {

@@ -25,3 +25,14 @@ test("LK-27 editor fixture exposes the gate in the footer", () => {
   ui.modal.draft.name = "Food";
   assert.equal(V.overlay(state,ui).children.find(n=>n.type==="foodEditorSave").reason,"");
 });
+
+test("RSI-05 interrupted My Foods review distinguishes existing, missing and conflicting receipt", () => {
+  const reviewed = {...valid,id:"reviewed"};
+  const review = {food:reviewed};
+  assert.equal(V.reviewedFoodSaveState(review, undefined),"ready");
+  assert.equal(V.reviewedFoodSaveState(review, {...reviewed}),"saved");
+  assert.equal(V.reviewedFoodSaveState(review, {...reviewed,p:2}),"conflict");
+  const original = {...reviewed,p:2};
+  assert.equal(V.reviewedFoodSaveState({...review,original}, original),"ready");
+  assert.equal(V.reviewedFoodSaveState({...review,original}, undefined),"conflict");
+});

@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import com.piyushdoorwar.ahaarly.ui.barcode.BarcodeMatch
 
 /** LK-19: a failed local write leaves the submitted review intact and retryable. */
@@ -8,8 +9,9 @@ internal data class FoodSaveAttempt(
     val submitted: MyFood? = null,
     val saving: Boolean = false,
     val error: String? = null,
+    val operationId: String = RecordIds.new(),
 ) {
-    fun begin(food: MyFood): FoodSaveAttempt = FoodSaveAttempt(food, saving = true)
+    fun begin(food: MyFood): FoodSaveAttempt = copy(submitted = food, saving = true, error = null)
 
     fun failed(): FoodSaveAttempt = copy(saving = false, error = "Couldn't save the food. Your changes are still here; try again.")
 

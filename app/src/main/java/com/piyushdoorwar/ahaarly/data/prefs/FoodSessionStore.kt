@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.data.prefs
 
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.LoggedFoodSeed
+import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSave
 import java.io.File
 import java.io.IOException
 import kotlinx.serialization.Serializable
@@ -55,6 +56,7 @@ data class SavedFoodSession(
 
 class FoodSessionStore(directory: File) {
     private val file = File(directory, "my-food-session.json")
+    private val reviewedSaveFile = File(directory, "my-food-reviewed-save.json")
     private val json = Json { ignoreUnknownKeys = true }
 
     fun load(): SavedFoodSession? = try {
@@ -70,6 +72,31 @@ class FoodSessionStore(directory: File) {
         val turn = turns.getOrNull(last) ?: return this
         if (!turn.user || turn.id != null) return this
         return copy(turns = turns.take(last) + turn.copy(unanswered = true))
+    }
+
+    // Separate slot: a manual editor can have an interrupted save while an AI draft
+    // remains unfinished. Both stay in the same app-private, non-backed-up storage.
+    @Synchronized
+    internal fun loadReviewedSave(): ReviewedFoodSave? =
+        if (reviewedSaveFile.isFile) json.decodeFromString<ReviewedFoodSave>(reviewedSaveFile.readText()) else null
+
+    @Synchronized
+    internal fun saveReviewedSave(review: ReviewedFoodSave?) {
+        if (review == null) {
+            if (reviewedSaveFile.exists() && !reviewedSaveFile.delete())
+                throw IOException("Couldn't clear the reviewed save")
+            return
+        }
+        val temp = File(reviewedSaveFile.parentFile, reviewedSaveFile.name + ".tmp")
+        // Flush the exact reviewed payload before the Room transaction may begin.
+        temp.outputStream().use { stream ->
+            stream.write(json.encodeToString(review).toByteArray(Charsets.UTF_8))
+            stream.fd.sync()
+        }
+        if (!temp.renameTo(reviewedSaveFile)) {
+            temp.delete()
+            throw IOException("Couldn't persist the reviewed save")
+        }
     }
 
     @Synchronized

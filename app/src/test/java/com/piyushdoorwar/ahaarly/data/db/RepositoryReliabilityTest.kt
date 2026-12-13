@@ -16,6 +16,9 @@ import com.piyushdoorwar.ahaarly.core.model.FoodItem
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
+import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSave
+import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSaveState
+import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSaveResult
 import com.piyushdoorwar.ahaarly.data.catalog.catalogDraftExpired
 import com.piyushdoorwar.ahaarly.data.images.PhotoStore
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
@@ -364,6 +367,56 @@ class RepositoryReliabilityTest {
     private fun libraryFood() = MyFood(name = "Invented snack", brand = "Example", size = "100 g",
         portion = 100.0, unit = "g", nutrients = mapOf("kcal" to 100.0, "protein_g" to 5.0,
             "carbs_g" to 11.0, "fat_g" to 4.0), barcode = "01234567890128", source = MyFoodSource.LABEL_PHOTO)
+
+    @Test fun `RSI-05 MF-17 interrupted create reconciles the exact food without writing twice`() = runBlocking {
+        val repo = MyFoodRepository(db)
+        val food = libraryFood().copy(barcode = null)
+        val review = ReviewedFoodSave("operation", "reviewed-id", food)
+        assertEquals(ReviewedFoodSaveState.READY, repo.inspectReviewed(review))
+        assertEquals(ReviewedFoodSaveResult.COMMITTED, repo.saveReviewed(review))
+        val originalRow = dao.foods().single()
+        val reopened = MyFoodRepository(db)
+        assertEquals(ReviewedFoodSaveResult.RECONCILED, reopened.saveReviewed(review))
+        assertEquals(originalRow, dao.foods().single())
+        assertEquals(ReviewedFoodSaveResult.CONFLICT, reopened.saveReviewed(review.copy(food = food.copy(name = "Different"))))
+        assertEquals(originalRow, dao.foods().single())
+    }
+
+    @Test fun `RSI-05 MF-17 edit recovery cannot overwrite a changed or removed target`() = runBlocking {
+        val repo = MyFoodRepository(db)
+        val original = libraryFood()
+        repo.save(original, "existing")
+        val review = ReviewedFoodSave("operation", "existing", original.copy(name = "Reviewed name"), original)
+        assertEquals(ReviewedFoodSaveResult.COMMITTED, repo.saveReviewed(review))
+        assertEquals(ReviewedFoodSaveResult.RECONCILED, repo.saveReviewed(review))
+        repo.save(original.copy(name = "Newer name"), "existing")
+        assertEquals(ReviewedFoodSaveResult.CONFLICT, repo.saveReviewed(review))
+        assertEquals("Newer name", repo.snapshot().single().food.name)
+        repo.delete("existing")
+        assertEquals(ReviewedFoodSaveResult.CONFLICT, repo.saveReviewed(review))
+        assertTrue(repo.snapshot().isEmpty())
+    }
+
+    @Test fun `RSI-05 MF-17 source action and local save are one transaction with barcode guard`() = runBlocking {
+        val repo = MyFoodRepository(db)
+        val food = libraryFood()
+        repo.save(food, "existing")
+        val message = requireNotNull(proposal().proposal_message_id)
+        dao.insertAction(ChatActionRow("source-action", message, "save_food", "{}", "ready"))
+        val review = ReviewedFoodSave("operation", "reviewed-id", food, sourceAction = "source-action")
+        try { repo.saveReviewed(review); fail("Expected duplicate barcode rejection") }
+        catch (_: IllegalArgumentException) { }
+        assertEquals("ready", dao.action("source-action")?.state)
+        assertEquals(1, repo.snapshot().size)
+        val corrected = review.copy(food = food.copy(barcode = null))
+        assertEquals(ReviewedFoodSaveResult.COMMITTED, repo.saveReviewed(corrected))
+        assertEquals("confirmed", dao.action("source-action")?.state)
+        assertEquals(ReviewedFoodSaveResult.RECONCILED, repo.saveReviewed(corrected))
+        assertEquals(2, repo.snapshot().size)
+        repo.delete("reviewed-id")
+        assertEquals(ReviewedFoodSaveResult.CONFLICT, repo.saveReviewed(corrected))
+        assertEquals(1, repo.snapshot().size)
+    }
 
     @Test fun `RL-28 MyFoodRepository rejects duplicate barcodes and stale card edits`() = runBlocking {
         val repo = MyFoodRepository(db)

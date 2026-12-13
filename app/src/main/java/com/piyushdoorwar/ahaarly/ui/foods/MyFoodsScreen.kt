@@ -95,7 +95,11 @@ fun MyFoodsScreen(
 ) {
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
     val pending by vm.pending.collectAsStateWithLifecycle()
+    val recovery by vm.saveRecovery.collectAsStateWithLifecycle()
+    val recoveryError by vm.saveRecoveryError.collectAsStateWithLifecycle()
     val storing by vm.storing.collectAsStateWithLifecycle()
+    var checkRecovery by remember { mutableStateOf(false) }
+    var discardRecovery by remember { mutableStateOf(false) }
     val canSeed by vm.canSeed.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.refreshSeederAccess() }
     val colors = LocalAhaarlyColors.current
@@ -125,7 +129,7 @@ fun MyFoodsScreen(
         editorAttempt = editorAttempt.begin(food)
         vm.store(food, id, { editorAttempt = FoodSaveAttempt(); onSaved() }, {
             editorAttempt = editorAttempt.failed()
-        })
+        }, operationId = editorAttempt.operationId, original = foods.firstOrNull { it.id == id }?.food)
     }
     val editorBusy = storing || editorAttempt.saving
     val q = folded(query)
@@ -162,6 +166,21 @@ fun MyFoodsScreen(
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 4.dp),
                         label = { Text("Search saved foods") }, singleLine = true)
                 }
+                // MF-17: a confirmed review may have committed before the app stopped.
+                if (recovery != null || recoveryError != null) item {
+                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
+                        border = BorderStroke(1.dp, colors.border)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Interrupted save", style = MaterialTheme.typography.titleSmall)
+                            recovery?.let { Text(it.food.label + " · " + it.food.serving, color = colors.muted) }
+                            Text(recoveryError ?: "Check the reviewed save before trying again. Catalog sharing will not be repeated.")
+                            Row {
+                                TextButton(enabled = !storing && recovery != null, onClick = { checkRecovery = true }) { Text("Check save") }
+                                TextButton(enabled = !storing, onClick = { discardRecovery = true }) { Text("Discard review", color = colors.danger) }
+                            }
+                        }
+                    }
+                }
                 // MF-Q11: an unfinished food session from an earlier visit.
                 pending?.let { saved ->
                     item {
@@ -187,6 +206,27 @@ fun MyFoodsScreen(
             PinnedPageBar("My Foods", list, onBack, modifier = Modifier.align(Alignment.TopCenter), actions = actions)
         }
     }
+    if (checkRecovery && recovery != null) AlertDialog(
+        onDismissRequest = { if (!storing) checkRecovery = false },
+        title = { Text("Check reviewed save?") },
+        text = { Text(recovery?.let { it.food.label + " · " + it.food.serving +
+            ". Retry uses the original record. No catalog submission is repeated." }.orEmpty()) },
+        confirmButton = { TextButton(enabled = !storing, onClick = {
+            checkRecovery = false
+            vm.retryReviewedSave()
+        }) { Text("Check and retry") } },
+        dismissButton = { TextButton(enabled = !storing, onClick = { checkRecovery = false }) { Text("Cancel") } },
+    )
+    if (discardRecovery) AlertDialog(
+        onDismissRequest = { if (!storing) discardRecovery = false },
+        title = { Text("Discard interrupted review?") },
+        text = { Text("This clears the pending review, not any saved food.") },
+        confirmButton = { TextButton(enabled = !storing, onClick = {
+            discardRecovery = false
+            vm.discardReviewedSave()
+        }) { Text("Discard review", color = colors.danger) } },
+        dismissButton = { TextButton(enabled = !storing, onClick = { discardRecovery = false }) { Text("Cancel") } },
+    )
     if (addManually) MyFoodEditor(MyFood(), title = "Add food manually", busy = editorBusy, onDismiss = { addManually = false },
         saveError = editorAttempt.error, onSave = { saveEditor(it, null) { addManually = false } })
     selected?.let { selected ->
@@ -296,7 +336,8 @@ fun MyFoodsScreen(
                 if (!webAttempt.saving && !storing) {
                     webAttempt = webAttempt.begin(food)
                     vm.store(food, result.savedId, { webReview = null; match = null },
-                        { webAttempt = webAttempt.failed() }, catalogDraft = draft)
+                        { webAttempt = webAttempt.failed() }, catalogDraft = draft,
+                        operationId = webAttempt.operationId, original = foods.firstOrNull { it.id == result.savedId }?.food)
                 }
             })
     }
@@ -379,7 +420,8 @@ fun FoodEditorChatScreen(
             // The consent dialog (if present) and the reviewed input remain retryable.
             savingConsent = false
             saveAttempt = saveAttempt.failed()
-        }, sourceAction = session.loggedSeed?.actionId, catalogDraft = draft, turnOffSharing = turnOffSharing)
+        }, sourceAction = session.loggedSeed?.actionId, catalogDraft = draft, turnOffSharing = turnOffSharing,
+            operationId = session.id, sessionId = session.id, original = saved)
     }
 
     var viewing by remember(session.id) { mutableStateOf<Pair<List<java.io.File>, Int>?>(null) }

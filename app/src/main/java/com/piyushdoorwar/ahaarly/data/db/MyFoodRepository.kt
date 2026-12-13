@@ -5,7 +5,9 @@ import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.ServingMeasure
-import java.util.UUID
+import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSave
+import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSaveState
+import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSaveResult
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 
@@ -25,6 +27,38 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
         val existing = food.barcode?.let { findByBarcode(it) }
         require(existing == null || existing.id == id) { "This barcode is already in My Foods." }
         dao.saveFood(StoredFood(id ?: RecordIds.new(), Json.encodeToString(food), System.currentTimeMillis()))
+    }
+
+    /** RSI-05: inspection is read-only. An existing record with a different payload
+     * or a changed/removed edit target must never be overwritten by a stale review. */
+    private suspend fun reviewedState(review: ReviewedFoodSave): ReviewedFoodSaveState {
+        val current = snapshot().firstOrNull { it.id == review.recordId }?.food
+        val action = review.sourceAction?.let { dao.action(it)?.state }
+        if (current == review.food && (review.sourceAction == null || action == "confirmed"))
+            return ReviewedFoodSaveState.SAVED
+        if (review.sourceAction != null && action !in setOf("ready", "offered"))
+            return ReviewedFoodSaveState.CONFLICT
+        return if (current == review.original) ReviewedFoodSaveState.READY else ReviewedFoodSaveState.CONFLICT
+    }
+
+    internal suspend fun inspectReviewed(review: ReviewedFoodSave): ReviewedFoodSaveState =
+        database.withTransaction { reviewedState(review) }
+
+    internal suspend fun saveReviewed(review: ReviewedFoodSave): ReviewedFoodSaveResult = database.withTransaction {
+        require(review.food.issues().isEmpty())
+        when (reviewedState(review)) {
+            ReviewedFoodSaveState.SAVED -> ReviewedFoodSaveResult.RECONCILED
+            ReviewedFoodSaveState.CONFLICT -> ReviewedFoodSaveResult.CONFLICT
+            ReviewedFoodSaveState.READY -> {
+                review.sourceAction?.let { id ->
+                    val state = dao.action(id)?.state
+                    check(state in setOf("ready", "offered"))
+                    check(dao.transitionAction(id, requireNotNull(state), "confirmed") == 1)
+                }
+                save(review.food, review.recordId)
+                ReviewedFoodSaveResult.COMMITTED
+            }
+        }
     }
 
     suspend fun delete(id: String) = dao.deleteFood(id)

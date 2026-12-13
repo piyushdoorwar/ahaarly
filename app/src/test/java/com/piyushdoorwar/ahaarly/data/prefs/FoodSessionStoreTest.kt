@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.data.prefs
 
 import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSave
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,6 +10,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FoodSessionStoreTest {
+    @Test fun `RSI-05 MF-17 exact reviewed save survives restart independently of an AI draft`() {
+        val dir = Files.createTempDirectory("reviewed-food-save").toFile()
+        try {
+            val draft = SavedFoodSession("session", draftText = "Invented unfinished draft")
+            val food = MyFood(name = "Invented snack", portion = 100.0, unit = "g", nutrients = mapOf("kcal" to 10.0))
+            val review = ReviewedFoodSave("operation", "record", food, original = food.copy(name = "Original"),
+                sourceAction = "action", sessionId = "session", ownerId = "fixture-owner", turnOffSharing = true)
+            val store = FoodSessionStore(dir)
+            store.save(draft)
+            store.saveReviewedSave(review)
+            val reopened = FoodSessionStore(dir)
+            assertEquals(review, reopened.loadReviewedSave())
+            assertEquals(draft, reopened.load())
+            reopened.saveReviewedSave(null)
+            assertNull(FoodSessionStore(dir).loadReviewedSave())
+            assertEquals(draft, reopened.load())
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test
     fun `FR-05 a failed message and its reason survive resuming My Foods`() {
         val dir = Files.createTempDirectory("failed-food-session").toFile()

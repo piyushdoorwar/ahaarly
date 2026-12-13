@@ -1989,6 +1989,23 @@ function dispatch(action) {
       break;
     }
     case "discardFoodSession": state.foodSession = null; break;
+    case "discardFoodSaveRecovery": state.foodSaveRecovery = null; close(); break;
+    case "retryFoodSaveRecovery": {
+      const review = state.foodSaveRecovery;
+      if (!review) { close(); break; }
+      const current = state.foods.find(food => food.id === review.food.id);
+      const result = V.reviewedFoodSaveState(review, current);
+      if (result === "conflict") {
+        review.error = "The saved food changed. Review the current record before trying again.";
+        close(); break;
+      }
+      if (result === "ready") upsert(state.foods, review.food);
+      state.foodSaveRecovery = null;
+      if (review.sessionId && state.foodSession?.id === review.sessionId) state.foodSession = null;
+      close();
+      notify(result === "saved" ? "Food was already saved." : "Saved to My Foods");
+      break;
+    }
     case "saveFood": {
       const source = data.food || (data.draft ? ui.draft : data.id ? state.foods.find(f => f.id === data.id) : state.foodLog.find(f => f.id === data.fromLog));
       const f = { amount: 1, unit: "serving", ...source, ...draft };

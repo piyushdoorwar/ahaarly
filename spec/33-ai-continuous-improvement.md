@@ -98,7 +98,7 @@ failed, never silently adopted. Missing/older or unreadable receipts use HC-06's
 same-ID/version upsert; interrupted locally confirmed entries are eligible for
 per-entry retry. No additional successful-path read, new permission, new row or
 version bump. Regression tests cover lost responses, interruption, conflicting
-receipts and mixed batch outcomes; CI/device acceptance pending. My Foods and cross-domain recovery remain partial/planned.
+receipts and mixed batch outcomes; CI/device acceptance pending. Cross-domain recovery remains partial/planned.
 
 RSI-05 / DH-16 hydration write retry slice: explicit per-row retry and reviewed existing
 writes with a prior attempt reconcile owned Health Connect hydration receipts on the
@@ -111,6 +111,8 @@ new local record. Deletes retain the existing same-ID retry; absence in a limite
 read is not treated as proof of deletion. Regression tests cover lost response,
 conflicting/newer receipt, disabled read and older version. CI and device acceptance
 pending.
+
+RSI-05 / MF-17 My Foods save recovery: one account-bound local review slot records the exact approved values and stable operation/record ID before the Room mutation. Read-only receipt inspection and transactional recheck distinguish matching completion, safe retry and changed/removed edit targets; the linked source action transitions atomically. Explicit recovery from My Foods never repeats catalog submission; no automatic replay, extra AI call, new permission or Health Connect write. Manual, barcode and temporary chat save paths share the guard. CI/device and browser acceptance pending; other cross-domain recovery remains planned.
 
 ## Phase 3: persistent learning and service
 

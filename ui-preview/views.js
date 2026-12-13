@@ -666,6 +666,11 @@ const Ahaarly = (() => {
           .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
         return screen("My Foods", [
           node("field", { label: "Search saved foods", key: "query", value: ui.query || "", input: "search", outlined: true }),
+          s.foodSaveRecovery && card(t("Interrupted save", "title"),
+            t(s.foodSaveRecovery.food.name, "bodyMedium", "muted"),
+            t("Check the reviewed save before trying again. Catalog sharing will not be repeated.", "bodyMedium"),
+            s.foodSaveRecovery.error && t(s.foodSaveRecovery.error, "bodyMedium", "warning"),
+            row("", button("Check save", open("foodSaveRecovery"), "text"), button("Discard review", open("discardFoodSaveRecovery"), "danger"))),
           s.foodSession && card(t("Unfinished food", "title"), t(s.foodSession.draft?.name || "A food you were adding with AI", "bodyMedium", "muted"),
             row("", button("Resume", ["resumeFoodChat"], "text"), button("Discard", ["discardFoodSession"], "danger"))),
           node("filter", { key: "query" }, [
@@ -1097,6 +1102,15 @@ const Ahaarly = (() => {
           node("packagedReviewFooter", { reason })
         ]);
       }
+      case "foodSaveRecovery": {
+        const recovery = s.foodSaveRecovery;
+        if (!recovery) return null;
+        return confirm("Check reviewed save?", recovery.food.name + " · " + portion(recovery.food) +
+          ". Retry uses the original record. No catalog submission is repeated.",
+          "Check and retry", ["retryFoodSaveRecovery"]);
+      }
+      case "discardFoodSaveRecovery": return confirm("Discard interrupted review?",
+        "This clears the pending review, not any saved food.", "Discard review", ["discardFoodSaveRecovery"], "danger");
       case "foodEditor": {
         const source = data.food || (data.draft ? ui.draft : data.id ? s.foods.find(f => f.id === data.id) : s.foodLog.find(f => f.id === data.fromLog));
         const f = { name: "", amount: 1, unit: "serving", ...source, ...draft };
@@ -1199,7 +1213,14 @@ const Ahaarly = (() => {
       : remaining === 0 ? "Health Connect updated."
       : remaining + (remaining === 1 ? " entry still needs attention." : " entries still need attention.") };
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback };
+  // RSI-05 synthetic preview: compare the reviewed snapshot by its stable ID, never by name.
+  function reviewedFoodSaveState(review, current) {
+    const same = (a,b) => a != null && b != null && JSON.stringify(a) === JSON.stringify(b);
+    if (same(current, review.food)) return "saved";
+    if (review.original == null ? current == null : same(current, review.original)) return "ready";
+    return "conflict";
+  }
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

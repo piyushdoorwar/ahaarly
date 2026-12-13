@@ -1,6 +1,9 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
+import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSave
+import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSaveState
+import com.piyushdoorwar.ahaarly.core.model.ReviewedFoodSaveResult
 import com.piyushdoorwar.ahaarly.data.prefs.SavedFoodTurn
 import com.piyushdoorwar.ahaarly.data.prefs.SavedFoodSession
 import com.piyushdoorwar.ahaarly.data.prefs.FoodSessionStore
@@ -224,6 +227,10 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val sessionStore = FoodSessionStore(app.filesDir)
     private val sessionWrites = Dispatchers.IO.limitedParallelism(1)
     private val _pending = MutableStateFlow<SavedFoodSession?>(null)
+    private val _saveRecovery = MutableStateFlow<ReviewedFoodSave?>(null)
+    internal val saveRecovery = _saveRecovery.asStateFlow()
+    private val _saveRecoveryError = MutableStateFlow<String?>(null)
+    internal val saveRecoveryError = _saveRecoveryError.asStateFlow()
     /** MF-Q11: an unfinished session from an earlier visit, offered as Resume or Discard. */
     val pending = _pending.asStateFlow()
     private val _canSeed = MutableStateFlow(false)
@@ -245,6 +252,12 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     init {
         viewModelScope.launch(sessionWrites) {
             if (_session.value.turns.isEmpty()) _pending.value = sessionStore.load()
+            try {
+                val review = sessionStore.loadReviewedSave()
+                if (review != null && review.ownerId == container.settings.values.first().account?.id)
+                    _saveRecovery.value = review
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _saveRecoveryError.value = "An interrupted save could not be read. Discard its review before starting another save." }
         }
     }
 
@@ -534,55 +547,130 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         food: MyFood, id: String?, onSaved: () -> Unit, onError: () -> Unit, sourceAction: String? = null,
         catalogDraft: CatalogDraftSubmission? = null,
         turnOffSharing: Boolean = false,
+        operationId: String,
+        sessionId: String? = null,
+        original: MyFood? = null,
     ) {
-        if (_session.value.seeding) {
+        if (_session.value.seeding || id != null && original == null ||
+            !_storing.compareAndSet(false, true)) {
             onError()
             return
         }
-        if (!_storing.compareAndSet(false, true)) {
-            onError()
-            return
-        }
-        val hadAiTurns = _session.value.turns.any { !it.localOnly }
+        val hadAiTurns = sessionId != null && _session.value.turns.any { !it.localOnly }
         viewModelScope.launch {
-            var committed = false
             try {
-                if (turnOffSharing) {
-                    container.settings.setShareCatalogProducts(false)
-                    CatalogDraftWorker.cancelPendingAndWait(getApplication())
-                    dao.cancelPackagedShares()
-                }
-                container.database.withTransaction {
-                    if (sourceAction != null) {
-                        val state = dao.action(sourceAction)?.state
-                        check(state in setOf("ready", "offered"))
-                        check(dao.transitionAction(sourceAction, requireNotNull(state), "confirmed") == 1)
+                val owner = container.settings.values.first().account?.id
+                val previous = withContext(sessionWrites) { sessionStore.loadReviewedSave() }
+                val requested = ReviewedFoodSave(operationId, id ?: operationId, food, original,
+                    sourceAction, sessionId, owner, turnOffSharing)
+                val review = if (previous == null) requested else {
+                    // The original target and operation identity remain fixed across corrections.
+                    if (previous.ownerId != owner || previous.operationId != requested.operationId ||
+                        previous.recordId != requested.recordId || previous.sourceAction != sourceAction ||
+                        previous.sessionId != sessionId) {
+                        _saveRecoveryError.value = "Check or discard the interrupted save in My Foods first."
+                        onError()
+                        return@launch
                     }
-                    repository.save(food, id)
+                    if (previous.food != food) {
+                        if (repository.inspectReviewed(previous) != ReviewedFoodSaveState.READY) {
+                            _saveRecoveryError.value = "The earlier review may already be saved. Check it before changing the food."
+                            onError()
+                            return@launch
+                        }
+                        previous.copy(food = food, turnOffSharing = turnOffSharing)
+                    } else previous
                 }
-                val mode = when {
-                    hadAiTurns -> "ai_chat"
-                    !food.barcode.isNullOrBlank() -> "barcode"
-                    else -> "manual_edit"
+                withContext(sessionWrites) { sessionStore.saveReviewedSave(review) }
+                _saveRecovery.value = review
+                _saveRecoveryError.value = null
+                val result = completeReviewedSave(review)
+                if (result == ReviewedFoodSaveResult.CONFLICT) {
+                    _saveRecoveryError.value = "The saved food or source action changed. Review the current record before trying again."
+                    onError()
+                    return@launch
                 }
-                committed = true
-                container.savedFoodFeedback.committed(edit = id != null)
+                if (result == ReviewedFoodSaveResult.COMMITTED) {
+                    container.savedFoodFeedback.committed(edit = id != null)
+                }
                 onSaved()
-                // Optional diagnostics and catalog delivery must never turn a committed save into a failure.
-                viewModelScope.launch {
-                    try { container.telemetry.recordFeature("my_food_saved", "my_foods", detail = mode) }
-                    catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { }
+                // No recovered operation repeats catalog submission or success telemetry.
+                if (result == ReviewedFoodSaveResult.COMMITTED) {
+                    val mode = when {
+                        hadAiTurns -> "ai_chat"
+                        !food.barcode.isNullOrBlank() -> "barcode"
+                        else -> "manual_edit"
+                    }
+                    viewModelScope.launch {
+                        try { container.telemetry.recordFeature("my_food_saved", "my_foods", detail = mode) }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { }
+                    }
+                    if (catalogDraft != null) viewModelScope.launch { queueCatalogDraft(catalogDraft) }
                 }
-                if (catalogDraft != null) viewModelScope.launch { queueCatalogDraft(catalogDraft) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                if (!committed) onError()
-                else showError("Food saved. Reopen My Foods to see it.")
-            } finally {
-                _storing.value = false
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                _saveRecoveryError.value = "Couldn't finish checking the save. Your reviewed food is retained."
+                onError()
+            } finally { _storing.value = false }
+        }
+    }
+
+    private suspend fun completeReviewedSave(review: ReviewedFoodSave): ReviewedFoodSaveResult {
+        check(container.settings.values.first().account?.id == review.ownerId)
+        if (repository.inspectReviewed(review) == ReviewedFoodSaveState.READY && review.turnOffSharing) {
+            container.settings.setShareCatalogProducts(false)
+            CatalogDraftWorker.cancelPendingAndWait(getApplication())
+            dao.cancelPackagedShares()
+        }
+        check(container.settings.values.first().account?.id == review.ownerId)
+        val result = repository.saveReviewed(review)
+        if (result != ReviewedFoodSaveResult.CONFLICT) {
+            // Clear the matching chat before its receipt; a process death between
+            // the two cleanup steps still leaves a safe receipt to check.
+            val saved = withContext(sessionWrites) {
+                val session = sessionStore.load()?.takeIf { it.id == review.sessionId }
+                if (session != null) sessionStore.save(null)
+                sessionStore.saveReviewedSave(null)
+                session
             }
+            if (review.sessionId != null && _pending.value?.id == review.sessionId) _pending.value = null
+            saved?.photoNames?.map(container.photos::draftPhoto)?.forEach(File::delete)
+            _saveRecovery.value = null
+            _saveRecoveryError.value = null
+        }
+        return result
+    }
+
+    /** Explicit recovery, never an automatic write at startup, never a catalog submission. */
+    internal fun retryReviewedSave() {
+        val review = _saveRecovery.value ?: return
+        if (!_storing.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                when (completeReviewedSave(review)) {
+                    ReviewedFoodSaveResult.COMMITTED -> container.savedFoodFeedback.committed(edit = review.original != null)
+                    ReviewedFoodSaveResult.RECONCILED ->
+                        android.widget.Toast.makeText(getApplication(), "Food was already saved.", android.widget.Toast.LENGTH_SHORT).show()
+                    ReviewedFoodSaveResult.CONFLICT ->
+                        _saveRecoveryError.value = "The saved food or source action changed. Review the current record before trying again."
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _saveRecoveryError.value = "Couldn't finish checking the save. Try again." }
+            finally { _storing.value = false }
+        }
+    }
+
+    internal fun discardReviewedSave() {
+        if (!_storing.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                withContext(sessionWrites) { sessionStore.saveReviewedSave(null) }
+                _saveRecovery.value = null
+                _saveRecoveryError.value = null
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _saveRecoveryError.value = "Couldn't discard the review. Try again." }
+            finally { _storing.value = false }
         }
     }
 

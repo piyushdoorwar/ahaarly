@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Approved (previous requirements built; MF-16 implemented, CI and device acceptance pending; spec 33 learning integration planned). Previous status: Built
+Status: Approved (previous requirements built; MF-16 and MF-17/RSI-05 implemented, CI and device acceptance pending; remaining spec 33 learning integration planned). Previous status: Built
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -99,6 +99,7 @@ These requirements govern My Foods when they overlap the folded [08 Memory](08-m
   kept until **Save** or **Discard**. If Android ends the app mid-session, the next visit to
   My Foods offers **Resume** or **Discard** for it. Its photos follow the same retention
   rules as chat photos and are not part of backups.
+- MF-17 **Interrupted reviewed save (RSI-05).** Persist one exact explicitly reviewed save locally before the Room write, with a stable new-food ID or the existing edit target, original values, optional source action and account binding. Use the same identity across retries; a matching current receipt resolves without another write, a conflicting or removed edit target stays blocked. Transition a linked source action in the same transaction as the food. Offer an explicit Check save or Discard review on My Foods after interruption; never replay on startup. Clearing a review does not delete any saved food. Do not replay catalog submission on recovery. The local recovery slot is independent of the temporary draft and is excluded from backup. *(test)* CI/device and browser acceptance pending.
 
 ## Use a food in chat
 
