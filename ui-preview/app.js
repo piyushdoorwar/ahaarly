@@ -1285,7 +1285,28 @@ function dispatch(action) {
         if (!state.askedNutrition) { state.askedNutrition = true; open("welcome"); }
       });
       break;
-    case "demoAccountDeletion": close(); notify("Preview only — no deletion request sent"); break;
+    case "demoAccountDeletion":
+      if (ui.busy) break;
+      close(true);
+      state.signed = false;
+      ui = initialUi();
+      ui.mode = connections.value;
+      ui.recoveryFixture = true;
+      break;
+    case "confirmRecoveryFixture":
+      if (ui.busy || !ui.recoveryFixture) break;
+      close(true);
+      ui.error = "";
+      simulate("recoveryFixture", online => {
+        if (!online) { ui.error = "Couldn't verify account status. Check your connection and try again."; return; }
+        delete ui.recoveryFixture;
+        state.signed = true;
+        selectChat(state.chats.find(c => c.date === V.today) || newChat(V.today));
+      });
+      break;
+    case "exitRecoveryFixture":
+      if (!ui.busy) { delete ui.recoveryFixture; ui.error = ""; }
+      break;
     case "signOut":
       state.signed = false;
       clearTimeout(serviceTimer);

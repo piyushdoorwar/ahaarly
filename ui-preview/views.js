@@ -194,6 +194,17 @@ const Ahaarly = (() => {
     detail: missingCore(f).length ? "Needs review: " + missingCore(f).join(", ") : savedFoodDetail(f),
     value: f.kcal == null ? "" : foodAmount.format(f.kcal) + " kcal", portion: serving(f), action });
   const folded = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  function recoveryFeedback(kind, busy) {
+    const labels = {
+      cancel: ["Cancel request", "Verifying cancellation…"],
+      restart: ["Start a new account", "Verifying account…"],
+      rebind: ["Keep this phone's data", "Reconnecting data…"],
+      waitlist: ["Check again", "Checking…"],
+      leave: ["Sign out", "Signing out…"]
+    };
+    const pair = labels[kind] || labels.cancel;
+    return { label: pair[busy ? 1 : 0], enabled: !busy };
+  }
   const requiresUpdate = (s, ui) => ui.mode === "update-required" && !s.installed;
   const requiredUpdate = detail => card(t("Update required", "title"), t(detail), button("Update", open("installer"), "primary"));
   const failureCopy = {
@@ -538,10 +549,17 @@ const Ahaarly = (() => {
     switch (p) {
       case "signIn": return screen("", [center(mark(true), requiresUpdate(s, ui)
         ? requiredUpdate("Install a newer version to sign in to Ahaarly.")
-        : [t("Sign in to Ahaarly", "large"),
+        : ui.recoveryFixture ? [
+          t("Your account deletion is under review", "large"),
+          t("Your data on this phone and in Google Drive remains yours. Preview only.", "bodyLarge", "muted"),
+          button(recoveryFeedback("cancel", !!ui.busy).label, ui.busy ? null : open("fixtureRecovery"), "primary", true),
+          button("Sign out", ui.busy ? null : ["exitRecoveryFixture"], "text"),
+          ui.busy && statusLine("Wait for verification to finish.", "running"),
+          ui.error && statusLine(ui.error, "failed")
+        ] : [t("Sign in to Ahaarly", "large"),
           t("Continue with a verified Google account to use Ahaarly. Your food log, daily chats, and photos stay on this phone.", "bodyLarge", "muted"),
           card(node("google", { action: open("google"), busy: ui.busy?.operation === "signIn" }), ui.error && t(ui.error, "bodyMedium", "warning"))],
-        button("Privacy Policy", go("privacy"), "text"))], { className: "sign-in" });
+        button("Privacy Policy", ui.busy ? null : go("privacy"), "text"))], { className: "sign-in" });
       case "privacy": return screen("Privacy", [privacy.map(([title, description]) => col(t(title, "title"), t(description))), button("Request account deletion", open("accountDeletion"), "danger"), button("Full privacy policy", open("privacyPolicy"), "text")], opts);
       case "day": {
         const busy = ui.busy?.scope === current;
@@ -1074,6 +1092,7 @@ const Ahaarly = (() => {
         row("end", button("Don't allow", ["denyPermission"], "text"), button("Allow", ["allowPermission", data.key]))]);
       case "key": return modal("Anthropic API key", [field("New API key", "apiKey", "", "password"), button("Use demo key", ["demoKey"], "text"), actionFooter("Save key", ["saveKey"])]);
       case "removeKey": return confirm("Remove API key?", "Add a key when you’re ready to use Claude again.", "Remove", ["removeKey"], "danger");
+      case "fixtureRecovery": return confirm("Cancel request?", "Withdraw the simulated deletion request and verify account access? No real account is changed.", "Cancel request", ["confirmRecoveryFixture"]);
       case "accountDeletion": return confirm("Request account deletion?", "Ahaarly will suspend access while an operator reviews your request. Your phone and Drive data remain under your control. This preview never submits a real request.", "Request deletion", ["demoAccountDeletion"], "danger");
       case "signOut": return confirm("Sign out of Ahaarly?", "Your food log, chats, and saved foods stay on this phone. Sign in with Google again anytime to continue.", "Sign out", ["signOut"], "danger");
       case "driveAuth": return confirm("Connect Google Drive", "Allow Ahaarly to store its backups in Google Drive for " + demo.email + "?", ui.busy?.operation === "drive" ? "Connecting…" : "Allow", ui.busy ? null : ["connectDrive"]);
@@ -1129,7 +1148,7 @@ const Ahaarly = (() => {
       : remaining === 0 ? "Health Connect updated."
       : remaining + (remaining === 1 ? " entry still needs attention." : " entries still need attention.") };
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, recoveryFeedback };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
