@@ -1,6 +1,6 @@
 # 21 First-party observability and telemetry
 
-Status: Approved (OB-L7 historical Android exit reporting implemented; CI/device/live acceptance pending; OB-L1 account aggregate heartbeat, Worker and dashboards implemented; CI/live acceptance pending; OB-L14 edge country and OB-L15 app-open device metadata and OB-L16 origin APK counts implemented; CI and rollout acceptance pending; OB-L13 dashboard and query contracts implemented (live data source configuration/acceptance pending); OB-L17 dashboard implemented (live setup/acceptance and OB-L11 dependency and OB-L1 live acceptance pending); spec 33 learning integration planned). Previous status: Built
+Status: Approved (OB-L11 overview dashboard/query contracts implemented for available metrics; CI/live acceptance and missing source contracts pending; OB-L7 historical Android exit reporting implemented; CI/device/live acceptance pending; OB-L1 account aggregate heartbeat, Worker and dashboards implemented; CI/live acceptance pending; OB-L14 edge country and OB-L15 app-open device metadata and OB-L16 origin APK counts implemented; CI and rollout acceptance pending; OB-L13 dashboard and query contracts implemented (live data source configuration/acceptance pending); OB-L17 dashboard implemented (live setup/acceptance and OB-L1 live acceptance pending; OB-L11 link implemented); spec 33 learning integration planned). Previous status: Built
 
 Ahaarly sends first-party operational metrics, basic app feature usage, non-fatal error
 codes, and crash stack traces to a Cloudflare Worker on the shared domain. The Worker
@@ -307,6 +307,14 @@ Android telemetry, and an update to the privacy text (OB-09) before it ships.
   `ahaarly-android.json`). Alerts (OB-L6, PB-12) are defined on the same data. `/admin`
   stays the place to act (approve drafts, review reports, raise the cap); Grafana is the
   place to watch.
+  Implemented dashboard and source links: latest OB-L1 account gauges, observed installs,
+  crash-free share, ANR/low-memory counts, existing anonymous execution/review costs and
+  tier/escalation counts, backend/VM readiness and HTTP metrics, Cloudflare requests and
+  RUM visits. Costs are estimates of fully priced samples; no join or fake zero. OB-L10
+  business/queue totals, spec 24 credits/revenue/proxy metrics and validated WAF/tunnel
+  contracts remain explicitly unavailable with operator links. No live import or alert
+  configuration performed. CI, provider data comparison, navigation and live acceptance
+  pending. *(test: source query contracts, links, absent-source states and layout)*
 - OB-L12 A Claude artifact that summarises the overview dashboard through the Grafana
   connector may follow later as a lighter daily view. It reads Grafana only; it never
   becomes a second source of truth or holds alerts.
@@ -319,7 +327,7 @@ RSI-21/26 ([spec 33](33-ai-continuous-improvement.md)) extends quality metrics w
 
 ## Later: audience (countries, devices, sources)
 
-Status: Approved 2026-12-10. OB-L13 website dashboard and query contracts implemented (live data source setup/acceptance pending); OB-L14..16 implemented (CI and rollout acceptance pending); OB-L17 aggregate dashboard implemented (live setup/acceptance and OB-L11 dependency and OB-L1 live acceptance pending). Where people come from and what they use, from data
+Status: Approved 2026-12-10. OB-L13 website dashboard and query contracts implemented (live data source setup/acceptance pending); OB-L14..16 implemented (CI and rollout acceptance pending); OB-L17 aggregate dashboard implemented (live setup/acceptance and OB-L1 live acceptance pending; OB-L11 link implemented). Where people come from and what they use, from data
 Cloudflare already has or derives at the edge. Same rules as the section above: counts only,
 no IP addresses stored, no account identifiers in Android telemetry, and the privacy text
 (OB-09) updated before any new field ships.
@@ -412,8 +420,8 @@ has the Android version and app version but no country or device model.
   identities or conversion percentages. Country-level signed-in accounts are unavailable
   from OB-L1 (global totals only); show a clearly labeled unavailable state until OB-L1
   exists, then only global account totals. Do not invent country attribution. Add a
-  link from the existing operational dashboards; the OB-L11 overview link remains a
-  required acceptance step when that separate dashboard is built. Keep the OB-L13
+  link from the existing operational dashboards; the OB-L11 overview link is implemented
+  in the repository dashboard definitions, with live import/navigation acceptance pending. Keep the OB-L13
   authentication/configuration dependency explicit. *(test: query contract and privacy)*
 - Privacy text for OB-L14 and OB-L15 (OB-09): add "the country Cloudflare derives from the
   connection (the IP address itself is not stored), the device maker and model, the app's

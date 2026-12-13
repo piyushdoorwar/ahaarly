@@ -1,0 +1,1336 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_CLOUDFLARE_ANALYTICS_ENGINE",
+      "label": "Cloudflare Analytics Engine",
+      "description": "Altinity ClickHouse data source connected to Cloudflare Workers Analytics Engine SQL API",
+      "type": "datasource",
+      "pluginId": "vertamedia-clickhouse-datasource",
+      "pluginName": "Altinity plugin for ClickHouse"
+    }
+  ],
+  "uid": "ahaarly-overview",
+  "title": "Ahaarly — Operational overview",
+  "description": "OB-L11: read-only aggregate operations overview; source gaps explicitly unavailable. See telemetry/README.md for data sources and live acceptance.",
+  "tags": [
+    "ahaarly",
+    "operations"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "utc",
+  "refresh": "",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "CF_WEB_ANALYTICS",
+        "label": "Cloudflare read-only Infinity data source",
+        "type": "datasource",
+        "query": "yesoreyeram-infinity-datasource",
+        "regex": "/^Ahaarly Cloudflare Web Analytics$/",
+        "current": {},
+        "hide": 0,
+        "refresh": 1
+      },
+      {
+        "name": "CF_ACCOUNT_ID",
+        "type": "constant",
+        "label": "Cloudflare account ID",
+        "query": "REPLACE_ACCOUNT_ID",
+        "current": {
+          "text": "REPLACE_ACCOUNT_ID",
+          "value": "REPLACE_ACCOUNT_ID"
+        },
+        "hide": 2
+      },
+      {
+        "name": "CF_ZONE_ID",
+        "type": "constant",
+        "label": "Cloudflare zone ID",
+        "query": "REPLACE_ZONE_ID",
+        "current": {
+          "text": "REPLACE_ZONE_ID",
+          "value": "REPLACE_ZONE_ID"
+        },
+        "hide": 2
+      },
+      {
+        "name": "datasource",
+        "label": "Cloudflare Analytics Engine",
+        "type": "datasource",
+        "query": "vertamedia-clickhouse-datasource",
+        "regex": "/^Cloudflare Analytics Engine$/",
+        "current": {},
+        "hide": 0
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "Android observability",
+      "type": "link",
+      "url": "/d/ahaarly-android-obs",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "title": "Backend observability",
+      "type": "link",
+      "url": "/d/ahaarly-backend-obs",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "title": "Unified audience",
+      "type": "link",
+      "url": "/d/ahaarly-audience",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "title": "Website audience",
+      "type": "link",
+      "url": "/d/ahaarly-website-audience",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Operator overview · Read this first",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Read-only operational aggregates. **No data is not zero.** Accounts are latest snapshots in the selected interval; observed installs, account activity, and website traffic are separate populations. AI costs are client-side estimates, not revenue or a bill. Default seven days; stay within Cloudflare dataset limits. Open a detailed dashboard for investigation; use [the protected operator console](https://ahaarly.piyushdoorwar.com/admin) for mutations."
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "transparent": true,
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-audience?viewPanel=100&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "01 · Business and adoption",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Total accounts",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT double1 AS accounts FROM ahaarly_backend WHERE index1 = 'account_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1"
+        }
+      ],
+      "description": "Latest aggregate snapshot within the selected range. All account records, including waitlisted or disabled accounts; activity is based on LastSeenAt, not device installs. No sample is no data, not zero.",
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-android-obs?viewPanel=60&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "New accounts today (UTC)",
+      "gridPos": {
+        "x": 4,
+        "y": 5,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT double2 AS new_today FROM ahaarly_backend WHERE index1 = 'account_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1"
+        }
+      ],
+      "description": "Latest aggregate snapshot within the selected range. All account records, including waitlisted or disabled accounts; activity is based on LastSeenAt, not device installs. No sample is no data, not zero.",
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-android-obs?viewPanel=61&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Active accounts (24h)",
+      "gridPos": {
+        "x": 8,
+        "y": 5,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT double3 AS active_accounts FROM ahaarly_backend WHERE index1 = 'account_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1"
+        }
+      ],
+      "description": "Latest aggregate snapshot within the selected range. All account records, including waitlisted or disabled accounts; activity is based on LastSeenAt, not device installs. No sample is no data, not zero.",
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-android-obs?viewPanel=62&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Active accounts (7d)",
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT double4 AS active_accounts FROM ahaarly_backend WHERE index1 = 'account_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1"
+        }
+      ],
+      "description": "Latest aggregate snapshot within the selected range. All account records, including waitlisted or disabled accounts; activity is based on LastSeenAt, not device installs. No sample is no data, not zero.",
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-android-obs?viewPanel=63&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Active accounts (30d)",
+      "gridPos": {
+        "x": 16,
+        "y": 5,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT double5 AS active_accounts FROM ahaarly_backend WHERE index1 = 'account_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1"
+        }
+      ],
+      "description": "Latest aggregate snapshot within the selected range. All account records, including waitlisted or disabled accounts; activity is based on LastSeenAt, not device installs. No sample is no data, not zero.",
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-android-obs?viewPanel=64&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Observed active installs",
+      "type": "stat",
+      "description": "Distinct anonymous install IDs observed during the selected range; not accounts or new installations.",
+      "gridPos": {
+        "x": 20,
+        "y": 5,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT COUNT(DISTINCT index1) AS installs FROM ahaarly_android WHERE $timeFilter AND index1 != 'learning' HAVING COUNT(DISTINCT index1) > 0",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto"
+      },
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-audience?viewPanel=105&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Latest global account snapshot · sample time",
+      "type": "table",
+      "description": "Latest aggregate snapshot within the selected range. All account records, including waitlisted or disabled accounts; activity is based on LastSeenAt, not device installs. No sample is no data, not zero.",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 14,
+        "h": 5
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT timestamp AS sampled_at, double1 AS accounts, double2 AS new_today, double3 AS active_1d, double4 AS active_7d, double5 AS active_30d FROM ahaarly_backend WHERE index1 = 'account_totals' AND blob1 = 'production' AND $timeFilter ORDER BY timestamp DESC LIMIT 1",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-audience?viewPanel=106&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Waitlist, account cap, credits and revenue · unavailable",
+      "type": "text",
+      "gridPos": {
+        "x": 14,
+        "y": 9,
+        "w": 10,
+        "h": 5
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Waitlist and account-cap totals require the OB-L10 business heartbeat. Credits, revenue, hosted Anthropic cost and outstanding credit balances require spec 24. These are not zero. Account activity is global only; the account snapshot includes extant waitlisted and disabled accounts."
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "transparent": true,
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-android-obs?viewPanel=60&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "02 · Operator work waiting",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 12,
+      "title": "Catalog drafts, reports and deletion requests · unavailable in telemetry",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "OB-L10 queue-count ingestion is not implemented. Use [the protected operator console](https://ahaarly.piyushdoorwar.com/admin) for authoritative draft, report and deletion queues. No credentials or account-level rows are copied to Grafana."
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "transparent": true,
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-backend-obs?viewPanel=10&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "03 · App health",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Crash-free Installs",
+      "description": "Share of active installs without an uncaught crash in the selected time range. An empty event set has no rate.",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT 100.0 * (COUNT(DISTINCT index1) - COUNT(DISTINCT if(blob1 = 'crash', index1, '')) + MAX(if(blob1 = 'crash', 0, 1))) / COUNT(DISTINCT index1) AS crash_free_pct FROM ahaarly_android WHERE index1 != 'learning' AND $timeFilter HAVING COUNT(DISTINCT index1) > 0"
+        }
+      ],
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-android-obs?viewPanel=14&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Uncaught crashes",
+      "gridPos": {
+        "x": 8,
+        "y": 20,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT SUM(_sample_interval * if(blob1 = 'crash', double1, 0)) AS crashes FROM ahaarly_android WHERE index1 != 'learning' AND $timeFilter HAVING count() > 0"
+        }
+      ],
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-android-obs?viewPanel=2&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
+      "description": "Sample-weighted count in range; zero only when an observed event population exists."
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "Non-fatal errors",
+      "gridPos": {
+        "x": 16,
+        "y": 20,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT SUM(_sample_interval * if(blob1 = 'error', double1, 0)) AS errors FROM ahaarly_android WHERE index1 != 'learning' AND $timeFilter HAVING count() > 0"
+        }
+      ],
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-android-obs?viewPanel=3&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
+      "description": "Sample-weighted error events; not a per-user or request failure rate."
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Crashes & Non-Fatal Errors Over Time",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT $timeSeries AS t, blob2 AS event_type, SUM(_sample_interval * double1) AS events FROM ahaarly_android WHERE blob1 IN ('crash', 'error') AND $timeFilter GROUP BY event_type, t ORDER BY t"
+        }
+      ],
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-android-obs?viewPanel=6&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "table",
+      "title": "Historical ANR and low-memory exits",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob2 AS exit_reason, blob3 AS app_version, blob5 AS screen, SUM(_sample_interval * double1) AS exits FROM ahaarly_android WHERE blob1 = 'process_exit' AND $timeFilter GROUP BY exit_reason, app_version, screen ORDER BY exits DESC"
+        }
+      ],
+      "description": "OB-L7: OS-recorded exit counts by prior process version and last known screen, observed at the next enabled startup. Not live ANR rate or uncaught crashes. Unknown version/screen are not attributed to the uploading build. No data is not zero.",
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-android-obs?viewPanel=65&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "title": "04 · AI execution and estimated cost",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "Observed AI execution tier, escalations and priced coverage",
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob9 AS tier, SUM(_sample_interval * double1) AS executions, SUM(_sample_interval * double12) AS explicit_retries, SUM(_sample_interval * double7) AS escalations, SUM(_sample_interval * double15) AS unpriced_calls, SUM(_sample_interval * double13) AS known_cost_micros_usd, SUM(_sample_interval * if(blob8 IN ('proposal_ready', 'reply_ready') AND double15 = 0 AND double14 > 0, double13, 0)) / NULLIF(SUM(_sample_interval * if(blob8 IN ('proposal_ready', 'reply_ready') AND double15 = 0 AND double14 > 0, 1, 0)), 0) AS estimated_micros_per_priced_ready_execution FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'turn_execution' AND $timeFilter GROUP BY tier ORDER BY executions DESC"
+        }
+      ],
+      "description": "Existing RSI-03 execution summaries; tier is the observed execution tier, not provider request share. Explicit retries are separate executions; the cost denominator is fully priced ready executions only, not all user messages or billable credits.",
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-android-obs?viewPanel=50&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "type": "table",
+      "title": "Review signals and fully priced confirmed task costs",
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob3 AS app_version, blob7 AS prompt_version, blob16 AS model_version, blob8 AS review_outcome, SUM(_sample_interval * double1) AS signals, SUM(_sample_interval * double16) AS confirmed_with_pending_sync, SUM(_sample_interval * if(blob8 = 'confirmed' AND double17 = 1, 1, 0)) AS cost_matched, SUM(_sample_interval * if(blob8 = 'confirmed' AND (double17 = 0 OR double14 = 0 OR double15 > 0), 1, 0)) AS cost_unknown_or_partial, SUM(_sample_interval * if(blob8 = 'confirmed' AND double20 = 1, 1, 0)) AS complete_task_chains, SUM(_sample_interval * if(blob8 = 'confirmed' AND double20 = 0, 1, 0)) AS incomplete_or_legacy_task_chains, SUM(_sample_interval * if(blob8 = 'confirmed' AND double20 = 1 AND double19 > 1, 1, 0)) AS confirmed_after_retry, SUM(_sample_interval * if(blob8 = 'confirmed' AND double17 = 1 AND double14 > 0 AND double15 = 0 AND double20 = 1, double13, 0)) / NULLIF(SUM(_sample_interval * if(blob8 = 'confirmed' AND double17 = 1 AND double14 > 0 AND double15 = 0 AND double20 = 1, 1, 0)), 0) AS estimated_micros_per_fully_priced_task FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'proposal_review' AND $timeFilter GROUP BY app_version, prompt_version, model_version, review_outcome ORDER BY signals DESC LIMIT 50"
+        }
+      ],
+      "description": "Review events, not distinct turns or proof of model error. Pending includes unavailable or failed external sync; local saves are valid. No confirmation-rate inference from separate execution samples. Complete observed task chains include explicit retries in the same process; legacy, restarted, evicted and partial chains are excluded from fully priced task cost. Unpriced calls remain unknown. Blocked review is a prevented stale/duplicate attempt, not evidence of an actual duplicate write.",
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-android-obs?viewPanel=51&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "title": "05 · Backend and VM",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "PostgreSQL Readiness (%)",
+      "gridPos": {
+        "x": 0,
+        "y": 49,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 99
+              },
+              {
+                "color": "green",
+                "value": 99.9
+              }
+            ]
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT SUM(_sample_interval * double9) * 100.0 / SUM(_sample_interval) AS readiness_pct FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter HAVING count() > 0"
+        }
+      ],
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-backend-obs?viewPanel=1&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "stat",
+      "title": "API Requests",
+      "gridPos": {
+        "x": 6,
+        "y": 49,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT SUM(_sample_interval * double13) AS total_requests FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter HAVING count() > 0"
+        }
+      ],
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-backend-obs?viewPanel=2&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "type": "stat",
+      "title": "HTTP 5xx Errors",
+      "gridPos": {
+        "x": 12,
+        "y": 49,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT SUM(_sample_interval * double14) AS http_5xx FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter HAVING count() > 0"
+        }
+      ],
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-backend-obs?viewPanel=3&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "stat",
+      "title": "HTTP 5xx share (%)",
+      "gridPos": {
+        "x": 18,
+        "y": 49,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "No data",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT 100.0 * SUM(_sample_interval * double14) / NULLIF(SUM(_sample_interval * double13), 0) AS error_pct FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter HAVING count() > 0"
+        }
+      ],
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-backend-obs?viewPanel=3&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
+      "description": "Weighted interval 5xx / requests; absent heartbeat or zero request denominator is no data."
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "VM & Process Utilisation (.NET CPU %, VM RAM %, VM Disk %)",
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double1) / SUM(_sample_interval) AS dotnet_cpu_pct, SUM(_sample_interval * double2) / SUM(_sample_interval) AS vm_ram_pct, SUM(_sample_interval * double8) / SUM(_sample_interval) AS vm_disk_pct FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter GROUP BY t ORDER BY t"
+        }
+      ],
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-backend-obs?viewPanel=5&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "API Requests, Rate Limits (429), 5xx & p95 Latency (ms)",
+      "gridPos": {
+        "x": 12,
+        "y": 53,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double13) AS requests, SUM(_sample_interval * double15) AS rate_limited_429, SUM(_sample_interval * double14) AS errors_5xx, MAX(double16) AS p95_latency_ms FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter GROUP BY t ORDER BY t"
+        }
+      ],
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-backend-obs?viewPanel=9&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
+      "description": "Existing backend interval request counts, errors and maximum reported interval p95 latency per bucket; not a pooled p95."
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "PostgreSQL Ping Latency (ms) & Active Connections",
+      "gridPos": {
+        "x": 0,
+        "y": 61,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT $timeSeries AS t, SUM(_sample_interval * double10) / SUM(_sample_interval) AS pg_ping_avg_ms, MAX(double10) AS pg_ping_max_ms, SUM(_sample_interval * double11) / SUM(_sample_interval) AS pg_active_connections FROM ahaarly_backend WHERE index1 = 'heartbeat' AND $timeFilter GROUP BY t ORDER BY t"
+        }
+      ],
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-backend-obs?viewPanel=8&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "title": "Hosted AI streams · unavailable",
+      "type": "text",
+      "gridPos": {
+        "x": 12,
+        "y": 61,
+        "w": 12,
+        "h": 7
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Open proxy streams, hosted Anthropic errors and time to first byte depend on spec 24. Device-to-Claude requests do not traverse the backend proxy. Operational alerts OB-L6 / PB-12 remain a separate task."
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "transparent": true,
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-backend-obs?viewPanel=9&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "title": "06 · Cloudflare edge",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 32,
+      "title": "Edge HTTP requests (not visits)",
+      "type": "timeseries",
+      "description": "All client requests to this hostname, including assets, API and cached responses; separate from website visits.",
+      "gridPos": {
+        "x": 0,
+        "y": 69,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "timeseries",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { zones(filter: { zoneTag: \\\"${CF_ZONE_ID}\\\" }) { rows: httpRequestsAdaptiveGroups(limit: 31, filter: { clientRequestHTTPHost: \\\"ahaarly.piyushdoorwar.com\\\", requestSource: \\\"eyeball\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [date_ASC]) { count  dimensions { date } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.zones[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.zones[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "count",
+              "text": "Edge requests",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-website-audience?viewPanel=9&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "title": "Website page views and visits",
+      "type": "timeseries",
+      "description": "Cloudflare Web Analytics estimates; visits are not unique people. Range up to 30 days, subject to dataset limits.",
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${CF_WEB_ANALYTICS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${CF_WEB_ANALYTICS}"
+          },
+          "type": "json",
+          "source": "url",
+          "parser": "backend",
+          "format": "timeseries",
+          "url": "https://api.cloudflare.com/client/v4/graphql",
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\":\"{ viewer { accounts(filter: { accountTag: \\\"${CF_ACCOUNT_ID}\\\" }) { rows: rumPageloadEventsAdaptiveGroups(limit: 31, filter: { requestHost: \\\"ahaarly.piyushdoorwar.com\\\", datetime_geq: \\\"${__from:date:iso}\\\", datetime_lt: \\\"${__to:date:iso}\\\" }, orderBy: [date_ASC]) { count sum { visits } dimensions { date } } } } }\"}",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "root_selector": "($assert($count(errors) = 0, \"Cloudflare GraphQL returned errors\"); $assert($exists(data.viewer.accounts[0].rows), \"Cloudflare dataset unavailable\"); data.viewer.accounts[0].rows)",
+          "columns": [
+            {
+              "selector": "dimensions.date",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "count",
+              "text": "Page views",
+              "type": "number"
+            },
+            {
+              "selector": "sum.visits",
+              "text": "Visits",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-website-audience?viewPanel=1&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "title": "WAF blocks and tunnel health · external verification",
+      "type": "text",
+      "gridPos": {
+        "x": 12,
+        "y": 77,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "The existing edge query measures HTTP requests, not WAF blocks or tunnel health. Until dedicated read-only contracts are validated, inspect those in [Cloudflare](https://dash.cloudflare.com/). Do not infer tunnel availability from request counts."
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "transparent": true,
+      "links": [
+        {
+          "title": "Open detailed dashboard",
+          "url": "/d/ahaarly-website-audience?viewPanel=9&from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    }
+  ]
+}

@@ -44,7 +44,7 @@ Import `grafana/ahaarly-audience.json` after configuring the two read-only data 
 above: the dedicated Web Analytics Infinity source and the existing Cloudflare
 Analytics Engine Altinity source (named `Cloudflare Analytics Engine`). Set the
 same account/zone variables as the website dashboard. The existing three dashboards
-link to it; link it from the separate OB-L11 overview when that is built.
+link to it; the OB-L11 overview now links both to it and the detailed dashboards.
 
 The acquisition stages are adjacent country tables, not joined cohorts. Website
 visits, origin APK responses and observed active installation IDs have different
@@ -70,6 +70,33 @@ verify live values and no-data behaviour before marking OB-L1 accepted.
 Verify the actual panels with both sources configured before rollout; compare
 same-range totals to the individual dashboards, verify small-country suppression,
 and distinguish missing telemetry or query errors from zero traffic.
+
+## Operational overview (OB-L11)
+
+Import the repository's grafana/ahaarly-overview.json after configuring both existing
+read-only sources above. Select the Analytics Engine Altinity source and the dedicated
+Cloudflare Web Analytics Infinity source, and set the account/zone constants. Use the
+same provider range as detailed dashboards; seven days is the default and refresh is
+manual. No additional service, tracking, permissions or credentials are introduced.
+
+Sections are business/adoption, operator work, app health, AI execution, backend/VM
+and Cloudflare. Account gauges show the latest snapshot in range (including sampling
+time); they are not summed. Installs are not accounts. Crash-free installs and exit
+counts remain separate. AI estimates are based on the existing execution and review
+contracts with explicit priced coverage, not a bill or revenue. API p95 is the maximum
+reported interval p95, not pooled latency; HTTP 5xx share has no value for zero requests.
+Edge requests and RUM visits are independent. The work queues, waitlist/cap,
+credits/revenue, hosted AI streams, WAF counts and tunnel status are explicitly
+unavailable in this dashboard until the OB-L10, spec 24 or separate validated
+Cloudflare contracts exist; use the protected operator console and Cloudflare for
+the relevant authoritative views. No fake zero or inference from unrelated metrics.
+
+Dashboard and panel links preserve the selected time interval and point to existing
+details. Re-import the four detailed dashboards for their overview links. Verify
+account snapshot age, same-range source values, no-data handling, provider errors,
+both source selections and links in Grafana before recording live acceptance.
+The JSON/query contract is implemented; live import, OB-L10 coverage, remaining
+Cloudflare contracts and OB-L6/PB-12 alert setup are not complete.
 
 ## Local verification
 
@@ -98,7 +125,7 @@ npm --prefix telemetry test
    - URL: `https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/analytics_engine/sql`
    - Enable **Use POST method**.
    - Custom HTTP header `Authorization`: `Bearer <CLOUDFLARE_ANALYTICS_READ_TOKEN>`
-   - Import `grafana/ahaarly-backend.json` and `grafana/ahaarly-android.json`.
+   - Import `grafana/ahaarly-backend.json` and `grafana/ahaarly-android.json`; after configuring both sources, import `grafana/ahaarly-overview.json`.
 
 ## RSI-01..03 initial learning telemetry
 

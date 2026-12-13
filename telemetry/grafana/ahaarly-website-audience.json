@@ -672,6 +672,14 @@
       "includeVars": false,
       "keepTime": true,
       "targetBlank": false
+    },
+    {
+      "title": "Operational overview",
+      "type": "link",
+      "url": "/d/ahaarly-overview",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false
     }
   ]
 }
