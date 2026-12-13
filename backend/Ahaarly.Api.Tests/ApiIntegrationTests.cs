@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -420,7 +421,7 @@ internal sealed class TestOrigin : IAsyncDisposable
         IDocumentRetriever? documentRetriever = null,
         IGoogleJwksRetriever? googleIssuer = null,
         TimeProvider? timeProvider = null, bool browser = false, string? isolatedPostgres = null,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null, IInterceptor? commandInterceptor = null)
     {
         SqliteConnection? sqlite = null;
         if (isolatedPostgres is null)
@@ -449,6 +450,7 @@ internal sealed class TestOrigin : IAsyncDisposable
                 {
                     if (isolatedPostgres is null) options.UseSqlite(sqlite!.ConnectionString);
                     else options.UseNpgsql(isolatedPostgres);
+                    if (commandInterceptor is not null) options.AddInterceptors(commandInterceptor);
                 });
                 if (documentRetriever is not null)
                     services.AddSingleton(documentRetriever);

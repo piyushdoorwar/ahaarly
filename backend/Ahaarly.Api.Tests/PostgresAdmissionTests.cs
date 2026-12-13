@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.Collections.Concurrent;
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -256,11 +259,15 @@ public sealed class PostgresAdmissionTests(ITestOutputHelper output)
     private async Task ExerciseAsync(string isolated)
     {
         using var issuer = new TestGoogleIssuer();
-        var tokens = Enumerable.Range(0, 6)
+        const int waves = 3;
+        const int returnsPerWave = 12;
+        const int newcomersPerWave = 3;
+        var tokens = Enumerable.Range(0, 3 + waves * newcomersPerWave)
             .Select(i => issuer.MintIdToken($"fixture-{i}", $"fixture-{i}@example.com")).ToArray();
         var config = new Dictionary<string, string?> { ["Accounts:Cap"] = "1", ["RateLimits:SignInPerMinute"] = "200" };
-        await using var first = await TestOrigin.CreateAsync(googleIssuer: issuer, extraConfig: config, isolatedPostgres: isolated);
-        await using var second = await TestOrigin.CreateAsync(googleIssuer: issuer, extraConfig: config, isolatedPostgres: isolated);
+        var lockTimings = new AdmissionLockTimings();
+        await using var first = await TestOrigin.CreateAsync(googleIssuer: issuer, extraConfig: config, isolatedPostgres: isolated, commandInterceptor: lockTimings);
+        await using var second = await TestOrigin.CreateAsync(googleIssuer: issuer, extraConfig: config, isolatedPostgres: isolated, commandInterceptor: lockTimings);
         using var a = first.Factory.CreateClient();
         using var b = second.Factory.CreateClient();
         a.Timeout = b.Timeout = TimeSpan.FromSeconds(20);
@@ -285,10 +292,23 @@ public sealed class PostgresAdmissionTests(ITestOutputHelper output)
         Assert.Equal(2, later.Body.GetProperty("position").GetInt32());
         var laterId = later.Body.GetProperty("accountId").GetGuid();
 
-        // Warmed HTTP baseline, same concurrency and returning account across two origins.
-        var baseline = await Task.WhenAll(Enumerable.Range(0, 12).Select(i => SignIn(i % 2 == 0 ? a : b, 0)));
-        Assert.All(baseline, x => Assert.Equal(HttpStatusCode.OK, x.Status));
-        output.WriteLine($"GA-11a returning-only n={baseline.Length} p95_ms={P95(baseline.Select(x => x.Ms)):F2}");
+        // Warmed baseline, with matched returning load and three independent waves.
+        lockTimings.Clear();
+        var baseline = await ObserveAdmissionWaitsAsync(isolated, async () =>
+        {
+            var durations = new List<double>();
+            for (var wave = 0; wave < waves; wave++)
+            {
+                var batch = await Task.WhenAll(Enumerable.Range(0, returnsPerWave)
+                    .Select(i => SignIn(i % 2 == 0 ? a : b, 0)));
+                Assert.All(batch, x => Assert.Equal(HttpStatusCode.OK, x.Status));
+                durations.AddRange(batch.Select(x => x.Ms));
+            }
+            return durations;
+        });
+        var baselineCommands = lockTimings.Snapshot();
+        Assert.Equal(waves * returnsPerWave, baselineCommands.Length);
+        ReportPhase("returning-only", baseline.Result, baselineCommands, baseline.Waits);
 
         // Prove the real DB lock blocks a returning request, not only the local semaphore.
         await using (var blocker = new NpgsqlConnection(isolated))
@@ -330,24 +350,50 @@ public sealed class PostgresAdmissionTests(ITestOutputHelper output)
             var admission = scope.ServiceProvider.GetRequiredService<AccountAdmission>();
             await admission.RunAsync(db, () => admission.AdmitAvailableAsync(db, 1, CancellationToken.None), CancellationToken.None);
         }
-        var mixed = Enumerable.Range(0, 12).Select(i => SignIn(i % 2 == 0 ? a : b, 0)).ToArray();
-        var newcomers = Enumerable.Range(3, 3).Select(i => SignIn(i % 2 == 0 ? a : b, i)).ToArray();
-        var laterCheck = SignIn(b, 2, laterId);
-        var admissionTask = Admit();
-        await Task.WhenAll(mixed.Cast<Task>().Concat(newcomers.Cast<Task>()).Append(laterCheck).Append(admissionTask));
-        Assert.All(mixed, x => Assert.Equal(HttpStatusCode.OK, x.Result.Status));
-        Assert.All(newcomers, x => { Assert.Equal(HttpStatusCode.Forbidden, x.Result.Status); Assert.False(x.Result.Body.TryGetProperty("sessionToken", out _)); });
-        Assert.Equal(HttpStatusCode.Forbidden, laterCheck.Result.Status);
+        lockTimings.Clear();
+        var mixed = await ObserveAdmissionWaitsAsync(isolated, async () =>
+        {
+            var durations = new List<double>();
+            for (var wave = 0; wave < waves; wave++)
+            {
+                // Release a common start gate so all four traffic classes compete.
+                var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                async Task<T> Together<T>(Func<Task<T>> action) { await start.Task; return await action(); }
+                var returning = Enumerable.Range(0, returnsPerWave)
+                    .Select(i => Together(() => SignIn(i % 2 == 0 ? a : b, 0))).ToArray();
+                var newcomers = Enumerable.Range(3 + wave * newcomersPerWave, newcomersPerWave)
+                    .Select(i => Together(() => SignIn(i % 2 == 0 ? a : b, i))).ToArray();
+                var laterCheck = Together(() => SignIn(b, 2, laterId));
+                var admissionTask = Together(async () => { await Admit(); return true; });
+                start.SetResult();
+                await Task.WhenAll(returning.Cast<Task>().Concat(newcomers).Append(laterCheck).Append(admissionTask));
+                Assert.All(returning, x => Assert.Equal(HttpStatusCode.OK, x.Result.Status));
+                Assert.All(newcomers, x =>
+                {
+                    Assert.Equal(HttpStatusCode.Forbidden, x.Result.Status);
+                    Assert.Equal("waitlisted", x.Result.Body.GetProperty("error").GetString());
+                    Assert.False(x.Result.Body.TryGetProperty("sessionToken", out _));
+                });
+                Assert.Equal(HttpStatusCode.Forbidden, laterCheck.Result.Status);
+                Assert.Equal(laterId, laterCheck.Result.Body.GetProperty("accountId").GetGuid());
+                durations.AddRange(returning.Select(x => x.Result.Ms));
+            }
+            return durations;
+        });
+        var mixedCommands = lockTimings.Snapshot();
+        Assert.Equal(waves * (returnsPerWave + newcomersPerWave + 2), mixedCommands.Length);
+        Assert.Equal(baseline.Result.Count, mixed.Result.Count);
+        ReportPhase("mixed", mixed.Result, mixedCommands, mixed.Waits);
+        output.WriteLine($"GA-11a synthetic mixed/baseline returning p95 ratio={P95(mixed.Result) / P95(baseline.Result):F3}; not a production threshold");
         var admitted = await SignIn(a, 1, oldest);
         Assert.Equal(HttpStatusCode.OK, admitted.Status);
         Assert.Equal(oldest, admitted.Body.GetProperty("user").GetProperty("id").GetGuid());
-        output.WriteLine($"GA-11a mixed n={mixed.Length} p95_ms={P95(mixed.Select(x => x.Result.Ms)):F2}");
         using (var scope = first.Factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
             Assert.Equal(2, await db.Users.CountAsync(x => x.DisabledAt == null && x.WaitlistedAt == null));
-            Assert.Equal(4, await db.Users.CountAsync(x => x.WaitlistedAt != null));
-            Assert.Equal(26, await db.Users.Where(x => x.GoogleSub == "fixture-0").Select(x => x.SignInCount).SingleAsync());
+            Assert.Equal(1 + waves * newcomersPerWave, await db.Users.CountAsync(x => x.WaitlistedAt != null));
+            Assert.Equal(2 + 2 * waves * returnsPerWave, await db.Users.Where(x => x.GoogleSub == "fixture-0").Select(x => x.SignInCount).SingleAsync());
             Assert.Equal(0, await db.Sessions.CountAsync(x => x.User.WaitlistedAt != null));
             Assert.Equal(await db.Sessions.CountAsync(), await db.Sessions.Select(x => x.TokenHash).Distinct().CountAsync());
         }
@@ -375,9 +421,119 @@ public sealed class PostgresAdmissionTests(ITestOutputHelper output)
         Assert.Equal(2, await finalDb.Users.CountAsync(x => x.DisabledAt == null && x.WaitlistedAt == null));
     }
 
-    private static double P95(IEnumerable<double> samples)
+    // EF command duration includes server execution and transport, not the process gate
+    // or transaction opening. It is an acquisition-latency proxy, NOT exact lock wait.
+    private sealed class AdmissionLockTimings : DbCommandInterceptor
+    {
+        private readonly ConcurrentQueue<double> durations = new();
+        public void Clear() => durations.Clear();
+        public double[] Snapshot() => durations.ToArray();
+
+        public override ValueTask<int> NonQueryExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
+            int result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Trim().Equals("LOCK TABLE identity.users IN SHARE ROW EXCLUSIVE MODE",
+                StringComparison.OrdinalIgnoreCase))
+                durations.Enqueue(eventData.Duration.TotalMilliseconds);
+            return base.NonQueryExecutedAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    // Poll only the isolated database's admission relation/mode. PostgreSQL waitstart
+    // is the start of a real wait. The last observed age is a lower bound, not the
+    // full duration; waits shorter than the polling interval may never be observed.
+    private sealed class AdmissionWaitSamples
+    {
+        private readonly Dictionary<(int Pid, DateTime WaitStart), double> ages = new();
+        public int Polls { get; private set; }
+        public double[] LowerBounds => ages.Values.ToArray();
+
+        public void Observe(int pid, DateTime waitStart, double ageMs)
+        {
+            if (!double.IsFinite(ageMs) || ageMs < 0) return;
+            var key = (pid, waitStart);
+            ages[key] = Math.Max(ages.GetValueOrDefault(key), ageMs);
+        }
+
+        public async Task PollAsync(NpgsqlConnection observer)
+        {
+            await using var cmd = new NpgsqlCommand("""
+                SELECT pid, waitstart, EXTRACT(EPOCH FROM (clock_timestamp() - waitstart))::double precision * 1000
+                FROM pg_locks
+                WHERE locktype = 'relation' AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+                  AND relation = 'identity.users'::regclass
+                  AND mode = 'ShareRowExclusiveLock' AND NOT granted AND waitstart IS NOT NULL
+                """, observer);
+            await using var rows = await cmd.ExecuteReaderAsync();
+            while (await rows.ReadAsync())
+                Observe(rows.GetInt32(0), rows.GetDateTime(1), rows.GetDouble(2));
+            Polls++;
+        }
+    }
+
+    private static async Task<(T Result, AdmissionWaitSamples Waits)> ObserveAdmissionWaitsAsync<T>(
+        string isolated, Func<Task<T>> workload)
+    {
+        await using var observer = new NpgsqlConnection(isolated);
+        await observer.OpenAsync();
+        var waits = new AdmissionWaitSamples();
+        await waits.PollAsync(observer);
+        var work = workload();
+        try
+        {
+            while (!work.IsCompleted)
+            {
+                await waits.PollAsync(observer);
+                await Task.WhenAny(work, Task.Delay(5));
+            }
+        }
+        finally
+        {
+            // Even if a polling assertion/DB operation fails, finish outstanding work
+            // before the fixture disposes its origins and drops the isolated database.
+            await work;
+        }
+        return (await work, waits);
+    }
+
+    private void ReportPhase(string phase, IReadOnlyCollection<double> returning,
+        double[] commands, AdmissionWaitSamples waits)
+    {
+        Assert.NotEmpty(returning);
+        Assert.NotEmpty(commands);
+        Assert.True(waits.Polls >= 1);
+        Assert.All(returning.Concat(commands).Concat(waits.LowerBounds), ms => Assert.True(double.IsFinite(ms) && ms >= 0));
+        var observed = waits.LowerBounds;
+        output.WriteLine($"GA-11a {phase} returning_n={returning.Count} p50_ms={Percentile(returning, .50):F2} p95_ms={P95(returning):F2}");
+        output.WriteLine($"GA-11a {phase} acquisition_n={commands.Length} acquisition_p50_ms={Percentile(commands, .50):F2} acquisition_p95_ms={P95(commands):F2} acquisition_max_ms={commands.Max():F2}");
+        var distribution = observed.Length == 0 ? "unobserved (not zero wait)" :
+            $"observed_wait_lower_bound_p50_ms={Percentile(observed, .50):F2} observed_wait_lower_bound_p95_ms={P95(observed):F2} observed_wait_lower_bound_max_ms={observed.Max():F2}";
+        output.WriteLine($"GA-11a {phase} polls={waits.Polls} observed_distinct_waits={observed.Length} {distribution}");
+    }
+
+    [Fact]
+    public void GA_11a_poll_samples_deduplicate_waits_and_keep_observed_lower_bounds()
+    {
+        var samples = new AdmissionWaitSamples();
+        var t = DateTime.UtcNow;
+        samples.Observe(10, t, 2);
+        samples.Observe(10, t, 8);
+        samples.Observe(10, t, 4);
+        samples.Observe(10, t.AddSeconds(1), 3);
+        samples.Observe(11, t, 5);
+        samples.Observe(12, t, double.NaN);
+        samples.Observe(13, t, -1);
+        Assert.Equal(new[] {3d, 5d, 8d}, samples.LowerBounds.Order().ToArray());
+        Assert.Equal(5d, Percentile(samples.LowerBounds, .50));
+        Assert.Equal(8d, P95(samples.LowerBounds));
+        Assert.Empty(new AdmissionWaitSamples().LowerBounds);
+    }
+
+    private static double P95(IEnumerable<double> samples) => Percentile(samples, .95);
+
+    private static double Percentile(IEnumerable<double> samples, double percentile)
     {
         var sorted = samples.Order().ToArray();
-        return sorted[(int)Math.Ceiling(sorted.Length * .95) - 1];
+        return sorted[(int)Math.Ceiling(sorted.Length * percentile) - 1];
     }
 }

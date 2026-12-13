@@ -130,9 +130,18 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
   Initial measurement harness implemented (CI pending): isolated PostgreSQL 17,
   two independent test origins, returning-only and mixed request p95, controlled
   lock-wait observation, cap/FIFO/session and deletion-cancellation assertions.
-  The controlled wait is not a representative production baseline; no lock change
-  is enabled. Mixed-workload lock wait distribution and representative before/after
-  comparison remain pending.
+  Follow-up harness: three matched returning-only and mixed waves, with common-start
+  returning, signup, waitlist check and operator admission tasks. Test-only EF command
+  interception measures all successful admission lock acquisition statement durations
+  (including execution/transport, excluding process-gate and transaction-open time).
+  Independent PostgreSQL polling records distinct relation/mode waits using backend PID
+  and waitstart, reporting observed lower-bound p50/p95/max and sample/poll counts;
+  unobserved waits are unknown, not zero. Short waits can escape polling. HTTP returning
+  p50/p95 and mixed/baseline p95 ratio are reported with matched denominators. Preserves
+  cap, FIFO, session uniqueness/revocation and deletion cancellation assertions. This is
+  an isolated synthetic baseline, not representative production traffic. No lock change
+  is enabled and no before/after improvement is claimed; representative measurement,
+  any justified optimization and its regression comparison remain pending. CI pending.
 
 ## Account deletion request, before Google Play
 
