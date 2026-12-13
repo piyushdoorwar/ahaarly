@@ -6,11 +6,11 @@
     "quantity": "180 g",
     "basis": "g",
     "nutrients": {
-      "kcal": 350,
-      "protein_g": 18,
-      "carbs_g": 56,
-      "fat_g": 6,
-      "sodium": 120
+      "kcal": 350.0,
+      "protein_g": 18.0,
+      "carbs_g": 56.0,
+      "fat_g": 6.0,
+      "sodium": 120.0
     },
     "source": "label_photo",
     "barcodeMatch": "matched",
@@ -30,11 +30,11 @@
       "quantity": "180 g",
       "basis": "g",
       "nutrients": {
-        "kcal": 350,
-        "protein_g": 18,
-        "carbs_g": 56,
-        "fat_g": 6,
-        "sodium": 120
+        "kcal": 350.0,
+        "protein_g": 18.0,
+        "carbs_g": 56.0,
+        "fat_g": 6.0,
+        "sodium": 120.0
       },
       "source": "label_photo",
       "barcodeMatch": "matched",

@@ -34,6 +34,7 @@ internal data class BarcodeProduct(
         val quantity: String? = null,
         val basis: String? = null,
         val nutrients: Map<String, Double>? = null,
+        val servingSize: String? = null,
     )
 
     fun asFood(): MyFood {

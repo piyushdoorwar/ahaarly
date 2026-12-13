@@ -204,6 +204,9 @@ class MainActivity : ComponentActivity() {
                         }) { Text("Continue") } },
                         dismissButton = { TextButton(onClick = closeNutritionPrompt) { Text("Not now") } })
                 }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.piyushdoorwar.ahaarly.ui.components.LocalShowLabelInsights provides (preferences?.showLabelInsights == true),
+                ) {
                 Box(Modifier.fillMaxSize()) {
                 NavHost(
                     nav,
@@ -418,6 +421,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         SaveConfirmationRow(event.text, event, Modifier.padding(16.dp))
                     }
+                }
                 }
                 }
             }

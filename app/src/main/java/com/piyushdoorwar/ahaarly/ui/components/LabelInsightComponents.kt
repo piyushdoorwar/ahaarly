@@ -18,6 +18,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalUriHandler
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.insight.foodInsightInput
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +38,22 @@ import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.math.BigDecimal
+
+// The root observes the persisted setting; all surfaces use the same value.
+internal val LocalShowLabelInsights = staticCompositionLocalOf { false }
+
+@Composable
+internal fun FoodLabelInsights(food: MyFood, compact: Boolean = false,
+    capture: Boolean = false, catalog: Boolean = false, printedServing: Double? = null) {
+    val enabled = LocalShowLabelInsights.current
+    val uri = LocalUriHandler.current
+    val input = remember(food, capture, catalog, printedServing) {
+        foodInsightInput(food, capture, catalog, printedServing)
+    } ?: return
+    val result = remember(input, enabled) { if (enabled) LabelInsights.evaluate(input) else null }
+    LabelInsightAccess(food.name.orEmpty().ifBlank { "Packaged food" }, input.basis, result, enabled,
+        onOpenTerms = { uri.openUri(LABEL_INSIGHT_TERMS_URL) }, compact = compact)
+}
 
 internal const val LABEL_INSIGHT_TERMS_URL = "https://ahaarly.piyushdoorwar.com/terms/"
 internal const val LABEL_INSIGHT_NOTE = "Experimental. Worked out by Ahaarly from the label values we hold, using published thresholds. It is not an FSSAI label or rating, and it can be wrong. If a value is missing or misread, a label may not show, so no label does not mean low. General information, not medical advice. Check the pack for the final word."

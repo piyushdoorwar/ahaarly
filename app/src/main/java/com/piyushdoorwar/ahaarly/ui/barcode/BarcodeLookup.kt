@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.core.auth.AuthPolicy
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
+import com.piyushdoorwar.ahaarly.core.barcode.parsePackMeasure
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
@@ -46,6 +47,7 @@ internal data class BarcodeMatch(
     val catalogVersion: Int? = null,
     val editManually: Boolean = false,
     val webResult: Boolean = false,
+    val printedServing: Double? = null,
 )
 
 internal fun BarcodeMatch.catalogNote(): String? = catalogVersion?.let { "Ahaarly catalog · Version $it" }
@@ -124,7 +126,9 @@ internal fun BarcodeLookup(
                 app.container.telemetry.recordFeature(
                     "barcode_lookup", "barcode", detail = if (viaScan) "scan_hit" else "manual_hit",
                 )
-                latestMatch(BarcodeMatch(result.asFood(), recheck?.id, fromCatalog = true, catalogVersion = result.version))
+                latestMatch(BarcodeMatch(result.asFood(), recheck?.id, fromCatalog = true, catalogVersion = result.version,
+                    printedServing = result.product.servingSize?.let(::parsePackMeasure)
+                        ?.takeIf { it.basis.unit == result.product.basis }?.amount))
             } catch (e: BackendAuthClient.AuthHttpException) {
                 when {
                     e.statusCode == BackendAuthClient.UPDATE_REQUIRED -> {
