@@ -52,6 +52,111 @@ public sealed class PostgresAdmissionTests(ITestOutputHelper output)
         }
     }
 
+
+    [IsolatedPostgresFact]
+    public async Task RL_30_SC_09_concurrent_catalog_drafts_respect_daily_quota_and_retry_identity()
+    {
+        var port = int.Parse(Environment.GetEnvironmentVariable("AHAARLY_TEST_POSTGRES_PORT")!);
+        var databaseName = "ahaarly_sc_" + Guid.NewGuid().ToString("N");
+        var connection = new NpgsqlConnectionStringBuilder
+        {
+            Host = "127.0.0.1", Port = port, Username = "postgres", Database = "postgres",
+            Pooling = false, Timeout = 5, CommandTimeout = 15,
+        };
+        await using var admin = new NpgsqlConnection(connection.ConnectionString);
+        await admin.OpenAsync();
+        await using (var create = new NpgsqlCommand($"CREATE DATABASE {databaseName}", admin))
+            await create.ExecuteNonQueryAsync();
+        connection.Database = databaseName;
+        try
+        {
+            const int limit = 3;
+            using var issuer = new TestGoogleIssuer();
+            var config = new Dictionary<string, string?>
+            {
+                ["Catalog:DailyDraftLimit"] = limit.ToString(),
+                ["RateLimits:AccountPerMinute"] = "200",
+            };
+            await using var first = await TestOrigin.CreateAsync(googleIssuer: issuer, extraConfig: config,
+                isolatedPostgres: connection.ConnectionString);
+            await using var second = await TestOrigin.CreateAsync(googleIssuer: issuer, extraConfig: config,
+                isolatedPostgres: connection.ConnectionString);
+            using var a = first.Factory.CreateClient();
+            using var b = second.Factory.CreateClient();
+            a.Timeout = b.Timeout = TimeSpan.FromSeconds(30);
+            var token = await first.SignInAsync(a, issuer, "quota-fixture", "quota-fixture@example.com");
+            a.DefaultRequestHeaders.Authorization = b.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", token);
+
+            // Use distinct valid GTINs so the per-barcode advisory lock cannot serialize
+            // all writes. Both origins must contend on the same account/day quota row.
+            static ProductData Product(int index)
+            {
+                var body = $"8901234500{index:D2}";
+                var weighted = body.Select((digit, i) => (digit - '0') * (i % 2 == 0 ? 1 : 3)).Sum();
+                return CatalogFixtures.Product with
+                {
+                    Barcode = body + ((10 - weighted % 10) % 10),
+                    AppVersion = "0.3.0", LabelReader = "claude_image", Capture = "chat",
+                };
+            }
+            async Task<(int Index, HttpStatusCode Status, JsonElement Body)> Submit(HttpClient client, int index)
+            {
+                using var response = await client.PostAsJsonAsync("/api/v1/catalog/drafts", Product(index));
+                if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                    Assert.True(response.Headers.Contains("Retry-After"));
+                return (index, response.StatusCode, await response.Content.ReadFromJsonAsync<JsonElement>());
+            }
+
+            var batch = await Task.WhenAll(Enumerable.Range(0, 12)
+                .Select(i => Submit(i % 2 == 0 ? a : b, i)));
+            var accepted = batch.Where(r => r.Status == HttpStatusCode.Accepted).ToArray();
+            Assert.Equal(limit, accepted.Length);
+            var rejected = batch.Where(r => r.Status != HttpStatusCode.Accepted).ToArray();
+            Assert.Equal(12 - limit, rejected.Length);
+            Assert.All(rejected, r =>
+            {
+                Assert.Equal(HttpStatusCode.TooManyRequests, r.Status);
+                Assert.Equal("daily_draft_limit", r.Body.GetProperty("error").GetString());
+            });
+            Assert.Equal(limit, accepted.Select(r => r.Body.GetProperty("id").GetGuid()).Distinct().Count());
+
+            // Retrying an accepted draft after the quota is exhausted must still return
+            // the original ID, including across the other API origin.
+            var winner = accepted[0];
+            var retries = await Task.WhenAll(Submit(a, winner.Index), Submit(b, winner.Index));
+            Assert.All(retries, r =>
+            {
+                Assert.Equal(HttpStatusCode.Accepted, r.Status);
+                Assert.Equal(winner.Body.GetProperty("id").GetGuid(), r.Body.GetProperty("id").GetGuid());
+            });
+
+            // An unrelated account has its own quota, even when it submits the same barcode.
+            using var other = second.Factory.CreateClient();
+            var otherToken = await second.SignInAsync(other, issuer, "quota-other", "quota-other@example.com");
+            other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", otherToken);
+            var independent = await Submit(other, winner.Index);
+            Assert.Equal(HttpStatusCode.Accepted, independent.Status);
+            Assert.NotEqual(winner.Body.GetProperty("id").GetGuid(), independent.Body.GetProperty("id").GetGuid());
+
+            using var scope = first.Factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+            var userId = await db.Users.Where(x => x.GoogleSub == "quota-fixture").Select(x => x.Id).SingleAsync();
+            var otherId = await db.Users.Where(x => x.GoogleSub == "quota-other").Select(x => x.Id).SingleAsync();
+            Assert.Equal(limit, await db.Drafts.CountAsync(x => x.SubmitterId == userId && x.ReviewedAt == null));
+            Assert.Equal(1, await db.Drafts.CountAsync(x => x.SubmitterId == otherId && x.ReviewedAt == null));
+            Assert.Equal(limit, await db.Set<CatalogDraftQuota>().Where(x => x.UserId == userId).Select(x => x.Count).SingleAsync());
+            Assert.Equal(1, await db.Set<CatalogDraftQuota>().Where(x => x.UserId == otherId).Select(x => x.Count).SingleAsync());
+            Assert.Empty(await db.Products.ToListAsync());
+            output.WriteLine($"RL-30/SC-09 concurrent distinct drafts accepted={accepted.Length} rejected={rejected.Length}; retries reused ID");
+        }
+        finally
+        {
+            await using var drop = new NpgsqlCommand($"DROP DATABASE {databaseName} WITH (FORCE)", admin);
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+
     private async Task ExerciseAsync(string isolated)
     {
         using var issuer = new TestGoogleIssuer();

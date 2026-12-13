@@ -1,6 +1,6 @@
 # 11 Release and public repo
 
-Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL-29 secure-store and manual restore tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 worker HTTP and credential regression tests implemented (CI pending; session lifecycle acceptance remaining), RL-30 partially implemented (GA-11a PostgreSQL sign-in harness; CI pending))
+Status: Approved (RL-27 shared contract tests CI verified. RL-28 CI verified; RL-29 secure-store and manual restore tests implemented; CI acceptance pending. Remaining: RL-14 Play app signing, PL-Q9, RL-26 worker HTTP and credential regression tests implemented (CI pending; session lifecycle acceptance remaining), RL-30 partially implemented (GA-11a PostgreSQL sign-in harness and SC-09 concurrent catalog quota/retry regression; CI acceptance pending; remaining PostgreSQL cases planned))
 
 ## Identity
 
