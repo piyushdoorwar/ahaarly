@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -183,7 +184,8 @@ fun FoodLogScreen(
                         LogEntryRow(entry, linked, clock, action.busy, writing, logIssues[entry.id], onEdit = { editing = entry },
                             onRemove = { vm.requestLogRemoval(entry, linked) }, onSaveFood = { onSaveEntry(entry.id) },
                             onOpenChat = origin?.let { { onOpenChat(it) } }, onRetry = { vm.retryLogEntry(day, entry) },
-                            onAllow = requestNutritionPermission, onReview = { review = entry to entry })
+                            onAllow = requestNutritionPermission, onReview = { review = entry to entry },
+                            insightFood = foods.firstOrNull { it.id == entry.my_food_id }?.food)
                     }
                 }
                 if (pending.isNotEmpty()) item(key = "removal-heading") { LogGroupHeading("Removal pending") }
@@ -359,6 +361,7 @@ private fun LogEntryRow(
     entry: FoodEntry, drink: DrinkEntry?, clock: DateTimeFormatter, busy: Boolean, writing: Boolean, issue: String?,
     onEdit: () -> Unit, onRemove: () -> Unit, onSaveFood: () -> Unit, onOpenChat: (() -> Unit)?,
     onRetry: () -> Unit, onAllow: () -> Unit, onReview: () -> Unit,
+    insightFood: com.piyushdoorwar.ahaarly.core.model.MyFood? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     var menuOpen by remember(entry.id) { mutableStateOf(false) }
@@ -382,6 +385,7 @@ private fun LogEntryRow(
                         overflow = TextOverflow.Ellipsis, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
                     Text("${displayAmount(entry.kcal, "kcal")} kcal", Modifier.alignByBaseline(), color = colors.ink,
                         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                    insightFood?.let { FoodLabelInsights(it, compact = true) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -78,6 +79,7 @@ internal fun FoodDetailPage(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             FoodIdentity(food, onRecheck)
+            FoodLabelInsights(food)
             if (showBarcodeNudge && onAddBarcode != null) BarcodeNudgeLine("Add barcode", true, onAddBarcode, onDismissBarcodeNudge)
             if (barcodeMatch) Text("This barcode is already in My Foods.", color = colors.muted)
             MacroSplit(food)

@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -278,7 +279,8 @@ fun MyFoodsScreen(
             if (result.webResult && food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
                 webReview = result to food
             else saveEditor(food, result.savedId) { match = null }
-        }, catalogNote = result.catalogNote(), onBarcode = { match = null; barcodeOpen = true },
+        }, catalogNote = result.catalogNote(), printedInsightServing = result.printedServing,
+            onBarcode = { match = null; barcodeOpen = true },
             onEstimate = { match = null; openChat(selected?.takeIf { it.id == result.savedId }, result.food, true, false) },
             saved = foods.firstOrNull { it.id == result.savedId }?.food)
     }
@@ -326,6 +328,7 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
                 if (food.serving.isNotBlank()) Text(food.serving, style = type.labelMedium,
                     color = colors.muted, textAlign = TextAlign.End)
             }
+            FoodLabelInsights(food, compact = true)
         }
     }
 }
@@ -488,6 +491,7 @@ fun FoodEditorChatScreen(
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(session.food.label.ifBlank { "New food" }, style = MaterialTheme.typography.titleLarge)
                         if (session.labelReader == "ocr_rules") Text("Read from label", color = colors.muted)
+                        FoodLabelInsights(session.food, capture = session.captureMode)
                         NutritionFactsLabel(session.food)
                         FoodChangeSummary(saved, session.food)
                         if (!session.seeding && barcodeDismissals?.let { BarcodeNudges.eligible(session.food, false, it,

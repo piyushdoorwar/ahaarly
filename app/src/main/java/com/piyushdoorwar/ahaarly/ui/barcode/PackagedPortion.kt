@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.barcode
 
+import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -96,8 +97,8 @@ internal fun PackagedPortion(
 
     if (editing) {
         MyFoodEditor(food, onDismiss = if (food.unit == null) onDismiss else ({ editing = false }),
-            onSave = { product = product.copy(food = it); editing = false }, title = "Packaged food details",
-            catalogNote = product.catalogNote(), onEstimate = onCamera)
+            onSave = { product = product.copy(food = it, printedServing = product.printedServing.takeIf { _ -> it.sameProductValues(food) }); editing = false }, title = "Packaged food details",
+            catalogNote = product.catalogNote(), onEstimate = onCamera, printedInsightServing = product.printedServing)
         return
     }
 
@@ -111,6 +112,7 @@ internal fun PackagedPortion(
                     FoodInitialTile(food.name.orEmpty())
                     Text(food.label.ifBlank { "Barcode ${food.barcode}" })
                 }
+                FoodLabelInsights(food, catalog = product.fromCatalog, printedServing = product.printedServing)
                 product.catalogNote()?.let { Text(it) }
                 if (food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
                     WebSourceLink(food.sourceUrl)

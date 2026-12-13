@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
@@ -62,6 +63,7 @@ internal fun PackagedOutcomeRow(product: PackagedReceiptRow, enabled: Boolean, h
     OutcomeRow(AppIcons.savedFood, product.title, completed = state == "matched",
         savedLocally = completed, saveFeedback = saveFeedback.takeIf { completed }) {
         OutcomeItem(product.capture.food.label.ifBlank { product.entry.name })
+        FoodLabelInsights(product.capture.food, capture = true, compact = true)
         if (state == "ready" && product.entry.my_food_id == null) {
             val gaps = product.capture.missing.joinToString(", ") { it.replace("per_100.", "").replace('_', ' ') }
             Text(if (gaps.isBlank()) "Product details ready to save" else "To save it, add: $gaps",
