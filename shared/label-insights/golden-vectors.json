@@ -1,0 +1,274 @@
+[
+  {
+    "name": "hazelnut spread",
+    "basis": "g",
+    "nutrients": {
+      "kcal": 540,
+      "fat_g": 31,
+      "saturated_fat": 10.6,
+      "sugar": 56,
+      "protein_g": 6.3,
+      "sodium": 40
+    },
+    "labels": [
+      {
+        "id": "high_sugar",
+        "rule": "per_100",
+        "energyPercent": 41
+      },
+      {
+        "id": "high_fat",
+        "rule": "per_100",
+        "energyPercent": 52
+      },
+      {
+        "id": "high_saturated_fat",
+        "rule": "per_100",
+        "energyPercent": 18
+      }
+    ]
+  },
+  {
+    "name": "salted peanuts",
+    "basis": "g",
+    "nutrients": {
+      "kcal": 600,
+      "protein_g": 26,
+      "fat_g": 49,
+      "saturated_fat": 7.4,
+      "fiber_g": 8,
+      "sugar": 4,
+      "sodium": 400
+    },
+    "labels": [
+      {
+        "id": "high_fat",
+        "rule": "per_100",
+        "energyPercent": 74
+      },
+      {
+        "id": "high_saturated_fat",
+        "rule": "per_100",
+        "energyPercent": 11
+      },
+      {
+        "id": "high_protein",
+        "rule": "per_100",
+        "energyPercent": 17
+      },
+      {
+        "id": "high_fibre",
+        "rule": "per_100"
+      }
+    ]
+  },
+  {
+    "name": "soft drink portion only",
+    "basis": "ml",
+    "printedServing": 300,
+    "nutrients": {
+      "kcal": 44,
+      "sugar": 11,
+      "sodium": 10
+    },
+    "labels": [
+      {
+        "id": "high_sugar",
+        "rule": "portion",
+        "energyPercent": 100
+      }
+    ]
+  },
+  {
+    "name": "toned milk",
+    "basis": "ml",
+    "nutrients": {
+      "kcal": 58,
+      "fat_g": 3,
+      "saturated_fat": 2,
+      "sugar": 4.7,
+      "protein_g": 3.1
+    },
+    "labels": []
+  },
+  {
+    "name": "biscuit missing sugar",
+    "basis": "g",
+    "nutrients": {
+      "kcal": 480,
+      "fat_g": 20,
+      "saturated_fat": 9,
+      "sodium": 350
+    },
+    "labels": [
+      {
+        "id": "high_fat",
+        "rule": "per_100",
+        "energyPercent": 38
+      },
+      {
+        "id": "high_saturated_fat",
+        "rule": "per_100",
+        "energyPercent": 17
+      }
+    ],
+    "missingIncludes": [
+      "sugar"
+    ]
+  },
+  {
+    "name": "exact food boundaries",
+    "basis": "g",
+    "nutrients": {
+      "sugar": 22.5,
+      "fat_g": 17.5,
+      "saturated_fat": 5,
+      "sodium": 600,
+      "trans_fat": 0.2,
+      "protein_g": 10,
+      "fiber_g": 6,
+      "carbs_g": 30
+    },
+    "labels": [
+      {
+        "id": "contains_trans_fat",
+        "rule": "per_100"
+      },
+      {
+        "id": "high_protein",
+        "rule": "per_100"
+      },
+      {
+        "id": "high_fibre",
+        "rule": "per_100"
+      }
+    ],
+    "missingIncludes": []
+  },
+  {
+    "name": "exact drink boundaries",
+    "basis": "ml",
+    "nutrients": {
+      "sugar": 11.25,
+      "fat_g": 8.75,
+      "saturated_fat": 2.5,
+      "sodium": 300,
+      "trans_fat": 0.2,
+      "protein_g": 5,
+      "fiber_g": 3,
+      "carbs_g": 20
+    },
+    "labels": [
+      {
+        "id": "contains_trans_fat",
+        "rule": "per_100"
+      },
+      {
+        "id": "high_protein",
+        "rule": "per_100"
+      },
+      {
+        "id": "high_fibre",
+        "rule": "per_100"
+      }
+    ]
+  },
+  {
+    "name": "zero and missing",
+    "basis": "g",
+    "nutrients": {
+      "sugar": 0,
+      "fat_g": 0,
+      "saturated_fat": 0,
+      "sodium": 0,
+      "trans_fat": 0,
+      "protein_g": 0,
+      "fiber_g": 0
+    },
+    "labels": []
+  },
+  {
+    "name": "inconsistent parent pairs",
+    "basis": "g",
+    "nutrients": {
+      "fat_g": 18,
+      "saturated_fat": 20,
+      "carbs_g": 20,
+      "sugar": 30,
+      "protein_g": 12
+    },
+    "labels": [
+      {
+        "id": "high_protein",
+        "rule": "per_100"
+      }
+    ],
+    "inconsistent": [
+      "fat_g",
+      "saturated_fat",
+      "carbs_g",
+      "sugar"
+    ]
+  },
+  {
+    "name": "portion exactly at cutoff",
+    "basis": "ml",
+    "printedServing": 150,
+    "nutrients": {
+      "sugar": 11
+    },
+    "labels": []
+  },
+  {
+    "name": "portion exactly at warning limit",
+    "basis": "g",
+    "printedServing": 150,
+    "nutrients": {
+      "sugar": 18
+    },
+    "labels": []
+  },
+  {
+    "name": "saved serving scaled",
+    "basis": "g",
+    "storedServing": 50,
+    "nutrients": {
+      "protein_g": 5,
+      "sugar": 0
+    },
+    "labels": [
+      {
+        "id": "high_protein",
+        "rule": "per_100"
+      }
+    ]
+  },
+  {
+    "name": "energy too low",
+    "basis": "ml",
+    "nutrients": {
+      "kcal": 19,
+      "sugar": 12
+    },
+    "labels": [
+      {
+        "id": "high_sugar",
+        "rule": "per_100"
+      }
+    ]
+  },
+  {
+    "name": "energy ratio over 100",
+    "basis": "g",
+    "nutrients": {
+      "kcal": 20,
+      "sugar": 25
+    },
+    "labels": [
+      {
+        "id": "high_sugar",
+        "rule": "per_100"
+      }
+    ]
+  }
+]

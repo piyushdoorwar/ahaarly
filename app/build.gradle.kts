@@ -81,6 +81,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // LI-15: both flavor runners consume the single shared ruleset and golden vectors.
+    sourceSets.getByName("main").resources.srcDir(rootProject.file("shared/label-insights"))
+
     buildFeatures {
         compose = true
     }

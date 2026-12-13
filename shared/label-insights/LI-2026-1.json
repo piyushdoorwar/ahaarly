@@ -1,0 +1,91 @@
+{
+  "ruleset": "LI-2026-1",
+  "rules": [
+    {
+      "id": "high_sugar",
+      "label": "High in sugar",
+      "kind": "warning",
+      "key": "sugar",
+      "unit": "g",
+      "food": 22.5,
+      "drink": 11.25,
+      "foodPortion": 27,
+      "drinkPortion": 13.5,
+      "factor": 4,
+      "source": "UK front-of-pack criteria"
+    },
+    {
+      "id": "high_fat",
+      "label": "High in fat",
+      "kind": "warning",
+      "key": "fat_g",
+      "unit": "g",
+      "food": 17.5,
+      "drink": 8.75,
+      "foodPortion": 21,
+      "drinkPortion": 10.5,
+      "factor": 9,
+      "source": "UK front-of-pack criteria"
+    },
+    {
+      "id": "high_saturated_fat",
+      "label": "High in saturated fat",
+      "kind": "warning",
+      "key": "saturated_fat",
+      "unit": "g",
+      "food": 5,
+      "drink": 2.5,
+      "foodPortion": 6,
+      "drinkPortion": 3,
+      "factor": 9,
+      "source": "UK front-of-pack criteria"
+    },
+    {
+      "id": "high_salt",
+      "label": "High in salt",
+      "kind": "warning",
+      "key": "sodium",
+      "unit": "g",
+      "food": 1.5,
+      "drink": 0.75,
+      "foodPortion": 1.8,
+      "drinkPortion": 0.9,
+      "scale": 0.0025,
+      "source": "UK front-of-pack criteria"
+    },
+    {
+      "id": "contains_trans_fat",
+      "label": "Contains trans fat",
+      "kind": "warning",
+      "key": "trans_fat",
+      "unit": "g",
+      "food": 0.2,
+      "drink": 0.2,
+      "inclusive": true,
+      "source": "FSSAI claim conditions"
+    },
+    {
+      "id": "high_protein",
+      "label": "High in protein",
+      "kind": "positive",
+      "key": "protein_g",
+      "unit": "g",
+      "food": 10,
+      "drink": 5,
+      "inclusive": true,
+      "factor": 4,
+      "source": "FSSAI claim conditions"
+    },
+    {
+      "id": "high_fibre",
+      "label": "High in fibre",
+      "kind": "positive",
+      "key": "fiber_g",
+      "unit": "g",
+      "food": 6,
+      "drink": 3,
+      "inclusive": true,
+      "source": "FSSAI claim conditions"
+    }
+  ]
+}
