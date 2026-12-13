@@ -223,7 +223,7 @@ internal fun ChatMenu(
             if (search.isNotEmpty()) {
                 items(hits, key = { it.message_id }) { hit ->
                     val from = (hit.excerpt.indexOf(search, ignoreCase = true) - 28).coerceAtLeast(0)
-                    Column(Modifier.fillMaxWidth().clickable(enabled = !action.busy) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !action.busy, role = Role.Button, onClickLabel = "Open matching chat message") {
                         vm.openChat(hit.chat_id, hit.message_id)
                         close()
                     }.padding(14.dp)) {

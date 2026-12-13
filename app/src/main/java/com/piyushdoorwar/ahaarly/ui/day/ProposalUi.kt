@@ -180,7 +180,7 @@ fun ProposalCard(
             rows.forEach { row ->
                 val item = row.foodItem()
                 Column(
-                    Modifier.fillMaxWidth().clickable(enabled = enabled, onClickLabel = "Edit ${row.name}", role = Role.Button) {
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, onClickLabel = "Edit ${row.name}", role = Role.Button) {
                         onEdit(row)
                     }.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -228,7 +228,7 @@ fun ProposalCard(
                 HorizontalDivider(color = colors.border)
             }
             drinks.forEach { row ->
-                Row(Modifier.fillMaxWidth().clickable(enabled = enabled, onClickLabel = "Edit ${row.label}") {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Button, onClickLabel = "Edit ${row.label}") {
                     onEditDrink(row)
                 }.padding(horizontal = 14.dp, vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -326,7 +326,7 @@ fun ReviewSheet(
                         }
                         records.forEachIndexed { i, record ->
                             HorizontalDivider(color = colors.border)
-                            Row(Modifier.clickable(enabled = !saving, onClickLabel = "Edit ${record.name}") { onEdit(rows[i]) }
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !saving, role = Role.Button, onClickLabel = "Edit ${record.name}") { onEdit(rows[i]) }
                                 .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.width(152.dp).padding(end = 8.dp)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

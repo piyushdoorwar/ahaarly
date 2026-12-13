@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.room.Room
@@ -51,6 +52,48 @@ class UiSmokeTest {
         db = Room.inMemoryDatabaseBuilder(context, AhaarlyDatabase::class.java).build()
     }
     @After fun close() { db.close() }
+
+
+    @Test fun LK_22_attachment_open_and_remove_targets_are_separate() {
+        var opens = 0
+        var removals = 0
+        val file = File(context.cacheDir, "invented-preview-photo.jpg")
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                ComposerPhotoActions(file, 1, true, onOpen = { opens++ }, onRemove = { removals++ })
+            }
+        }
+        val open = compose.onNodeWithContentDescription("Open photo 1")
+        val remove = compose.onNodeWithContentDescription("Remove photo 1")
+        open.assertHasClickAction().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        remove.assertHasClickAction().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        assertTrue(open.getUnclippedBoundsInRoot().bottom <= remove.getUnclippedBoundsInRoot().top)
+        open.performClick()
+        assertEquals(1, opens)
+        assertEquals(0, removals)
+        remove.performClick()
+        assertEquals(1, opens)
+        assertEquals(1, removals)
+    }
+
+    @Test fun LK_22_date_navigation_targets_and_disabled_future_day() {
+        val today = java.time.LocalDate.parse("2026-12-12")
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                var selected by remember { mutableStateOf(today) }
+                FoodDatePicker(selected, today, true) { selected = it }
+            }
+        }
+        val previous = compose.onNodeWithContentDescription("Previous day")
+        val next = compose.onNodeWithContentDescription("Next day")
+        previous.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        next.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).assertIsNotEnabled()
+        previous.performClick()
+        compose.onNodeWithText("Yesterday").assertIsDisplayed()
+        next.assertIsEnabled().performClick()
+        compose.onNodeWithText("Today").assertIsDisplayed()
+        next.assertIsNotEnabled()
+    }
 
     @Test fun signInAndQuickWaterReview() {
         val now = ZonedDateTime.now(ZoneOffset.UTC).minusMinutes(1)

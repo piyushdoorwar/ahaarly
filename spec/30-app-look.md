@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-24/26/27 partial; preview/device acceptance pending)
+Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial; preview/device acceptance pending)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -289,3 +289,9 @@ busy controls. Interrupted confirmed records show locally saved/sync pending ins
 of claiming a write is running. Existing confirmation, permissions and HC-06
 idempotency remain authoritative. Tests added; CI, timing, device/browser visual,
 focus and accessibility acceptance and other interaction surfaces remain pending.
+
+### LK-22 incremental touch-target slice
+
+- Composer photo open/remove actions now occupy separate 68dp and 48dp targets in a wrapping row; the remove action no longer overlays the thumbnail. Photo controls have explicit accessible names.
+- Food-date navigation and editable nutrition/drink review rows reserve at least 48dp; chat search hits reserve a minimum row height and use a labelled button action. Existing 48dp primary composer, dashboard refresh and Settings icon controls remain unchanged.
+- Preview updated first; Android UI smoke tests cover distinct photo actions, minimum bounds and date navigation. CI, narrow/large-text device review and remaining LK-22 acceptance are pending.

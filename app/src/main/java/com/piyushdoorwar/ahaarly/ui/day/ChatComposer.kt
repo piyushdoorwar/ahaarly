@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -125,31 +126,14 @@ fun ChatComposer(
     ) {
         Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
             if (draft.photos.isNotEmpty()) {
-                Row(
+                FlowRow(
                     Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     draft.photos.forEachIndexed { index, file ->
-                        Box(
-                            Modifier.weight(1f, fill = false).widthIn(max = 76.dp),
-                            contentAlignment = Alignment.TopEnd,
-                        ) {
-                            PhotoThumbnail(file, Modifier.size(68.dp)) { viewing = index }
-                            IconButton(
-                                enabled = enabled, onClick = { vm.removePhoto(file) }, modifier = Modifier.size(48.dp),
-                            ) {
-                                Surface(
-                                    shape = CircleShape, color = colors.surface, contentColor = colors.ink,
-                                    border = BorderStroke(1.dp, colors.border), modifier = Modifier.size(24.dp),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            painterResource(AppIcons.close), "Remove photo ${index + 1}",
-                                            modifier = Modifier.size(15.dp),
-                                        )
-                                    }
-                                }
-                            }
+                        key(file) {
+                            ComposerPhotoActions(file, index + 1, enabled,
+                                onOpen = { viewing = index }, onRemove = { vm.removePhoto(file) })
                         }
                     }
                 }
@@ -334,6 +318,22 @@ private fun DraftCameraSheet(vm: DraftActions, draftId: String, onClose: () -> U
             modifier = Modifier.fillMaxWidth(),
             enabled = ready && !busy,
         ) { Text(if (busy) "Taking photo…" else "Capture photo") }
+    }
+}
+
+/** LK-22: separate the two actions physically, not just their glyphs. */
+@Composable
+internal fun ComposerPhotoActions(file: File, number: Int, enabled: Boolean,
+    onOpen: () -> Unit, onRemove: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        PhotoThumbnail(file, Modifier.size(68.dp).semantics {
+            contentDescription = "Open photo $number"
+        }, onClick = onOpen)
+        IconButton(enabled = enabled, onClick = onRemove, modifier = Modifier.size(48.dp)
+            .semantics { contentDescription = "Remove photo $number" }) {
+            Icon(painterResource(AppIcons.close), null, modifier = Modifier.size(20.dp), tint = colors.muted)
+        }
     }
 }
 
