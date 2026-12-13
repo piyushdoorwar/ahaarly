@@ -1615,3 +1615,22 @@ app remains the place to verify Android permissions, components, and service int
   until the user approves; preview first (LK-25); not built. Terms impact: none; visual
   only, no new feature, data flow or AI output.
 
+
+## 2026-12-13 One back behaviour and one page transition (NB-01..12, Draft)
+
+- **Use Android's predictive back pattern for every page change, set once on the NavHost.**
+  Why: the arrow pop used Navigation Compose's default cross-fade on every route while the
+  gesture slid five Settings routes left and cross-faded the rest, and two in-screen detail
+  pages swapped with no animation, so the same back looked different depending on how it was
+  given. The pattern in Android's predictive back design guide (exit 100% to 90%, enter 110% to
+  100%, fade through at 35%, standard decelerate) is what the system and Material components
+  already play, it can be driven by finger progress, and the arrow can play the same thing
+  over 200 ms, so arrow and gesture look identical. Alternatives: Material shared axis X
+  (a horizontal slide, as in the 2026-12-07 Settings gesture), rejected because a slide that
+  follows the finger reads as a swipe between peers and does not match the system
+  back-to-home and cross-activity animations around it; the plain default cross-fade,
+  rejected because it gives no sense of depth on a gesture. This replaces the
+  2026-12-07 "Settings back gesture" decision. Arrow and system back share one handler per
+  page; always-on `BackHandler`s, which remove the preview, are replaced by predictive
+  handling with guards applied on commit; pops are accepted only from the resumed page so a
+  double tap cannot pop two levels. Terms impact: none; navigation and motion only.

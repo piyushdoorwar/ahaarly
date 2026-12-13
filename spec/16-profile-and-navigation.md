@@ -1,6 +1,6 @@
 # 16 Profile and navigation
 
-Status: Approved (PR-09 implementation updated; device visual acceptance pending)
+Status: Approved (PR-09 implementation updated; device visual acceptance pending); NB-01..12 back navigation and transitions Draft 2026-12-13, not built
 
 A small profile (name and photo) sits at the bottom of the chat menu, next to the way into
 Settings. The chat header keeps only what I use while logging. These requirements govern
@@ -71,3 +71,149 @@ and [14 Chat interaction](14-chat-interaction.md).
 - Open the Profile dropdowns. Check that their chevrons line up and that selecting
   **Optional** clears a choice.
 - Send a chat message and confirm the request carries About me but not the name or photo.
+
+## Back navigation and screen transitions (NB-01..12, Draft 2026-12-13; not built)
+
+The top-bar back arrow works through deep flows such as Settings, then Health Connect, but
+the system back gesture does not behave the same way: some pages slide, some fade, some
+vanish, and a gesture can feel like it lands somewhere other than the arrow would. Ahaarly
+should behave like any well-made Android app: one plain transition, and back means the same
+thing whichever way it is given. These requirements govern back and page transitions on
+every screen; they extend LK-21 (focus return), LK-29 (shared-element continuity stays an
+optional prototype) and DESIGN.md Motion, and they replace the Settings-only predictive
+slide from the 2026-12-07 decision.
+
+### Current behaviour (code survey, 2026-12-13, v0.15.x `main`)
+
+`MainActivity` has one `NavHost` with no `enterTransition`, `exitTransition`,
+`popEnterTransition` or `popExitTransition`, so every push and every arrow pop uses
+Navigation Compose's default cross-fade. It sets `predictivePopEnterTransition` and
+`predictivePopExitTransition` only: for `settings`, `ai_setup`, `ai_setup_day_draft`,
+`ai_setup_food_draft` and `health_connect` the gesture slides the page left (linear 200 ms)
+over a previous page that does not animate; every other route uses `DefaultNavTransitions`.
+The manifest does not set `android:enableOnBackInvokedCallback`; with `targetSdk` 37 the
+system's predictive back is on by default. Pinned: navigation-compose 2.10.2 (latest stable),
+activity-compose 1.13.0, Compose BOM 2026.12.00.
+
+| Screen (route) | Arrow | Gesture | Animation, arrow / gesture |
+|---|---|---|---|
+| Chat (`day`, root) | none | system back-to-home; closes the chat menu first (M3 drawer) | none / system back-to-home |
+| Chat opened from Food log (`day` over `food_log`) | "Back to Food log" reopens the original chat and pops | `BackHandler` does the same; ignored while a reply is busy | fade / no preview (handler intercepts) |
+| Food log (`food_log/{date}`) | pop | pop | fade / default predictive |
+| Dashboard (`dashboard`) | pop | pop | fade / default predictive |
+| Dashboard, Hydration detail (in-screen state) | closes detail | `BackHandler` closes detail | instant swap / instant swap, no preview |
+| My Foods (`my_foods`) | pop | pop | fade / default predictive |
+| My Foods, food detail (in-screen state) | closes detail | `BackHandler` closes detail | instant swap / instant swap, no preview |
+| Food editor chat (`food_editor_chat`) | `close()`: discard dialog when a draft exists, ignored while saving | always-on `BackHandler` calls `close()` | fade / no preview |
+| Catalog seed (`catalog_seed`) | pop | pop | fade / default predictive |
+| Settings (`settings`) | pop | pop | fade / slide left, previous page still |
+| AI setup (`ai_setup`, both draft variants) | pop, ignored while the key is busy | pop; first run uses a `BackHandler` with the same guard | fade / slide left (first run: no preview) |
+| Health Connect (`health_connect`) | pop | pop | fade / slide left |
+| Usage (`usage`) | pop | pop | fade / default predictive |
+| Profile (`profile`) | pop, unsaved edits are lost without asking | same | fade / default predictive |
+| Backup (`backup`) | ignored while busy | `BackHandler` swallows it while busy, with no feedback | fade / default predictive (none while busy) |
+| Privacy (`PrivacyActivity`) | finishes the activity | finishes the activity | system cross-activity |
+| Sheets (ActionSheet, CaptureSheet, review, report) | Close | M3 `ModalBottomSheet` closes first | M3 sheet predictive back |
+| Dialogs (AlertDialog, PhotoViewer, Barcode nudge) | Cancel | dismiss, except while busy | none |
+
+Why it looks inconsistent: the arrow always fades while the gesture slides on five routes and
+cross-fades on the others; in-screen detail pages (My Foods food detail, Hydration detail)
+swap with no animation either way; always-on `BackHandler`s (Food editor chat, Chat over Food
+log, AI setup first run) turn off the preview so the page just disappears on release; and the
+arrow calls `popBackStack()` directly, so a quick double tap (or an arrow tap while a gesture's
+transition is still settling) can pop two levels, which the gesture never does. The survey
+found no route where one back method targets a different page from the other when used once;
+the "different place" report is most likely the double pop. Device check pending (NB-12).
+
+### Requirements
+
+- NB-01 **One transition for every page change.** Every push and pop between full-screen
+  pages, whether `NavHost` routes or in-screen detail pages, uses the same transition, set
+  once on the `NavHost` (`enterTransition`, `exitTransition`, `popEnterTransition`,
+  `popExitTransition`, `predictivePopEnterTransition`, `predictivePopExitTransition`) and not
+  per route. The transition is Android's predictive back pattern (developer.android.com,
+  "Predictive back" design guide): the page being left scales from 100% to 90% while the page
+  underneath comes from 110% to 100%, with a fade through at 35% progress, using the
+  standard decelerate curve. Forward navigation uses the same parts the other way: the
+  new page scales from 90% to 100% and fades through over the page being left. The arrow pop runs it over 200 ms;
+  the gesture drives it by finger progress. No horizontal slide, no route-specific
+  animation, no `EnterTransition.None` for the page underneath. *(test: every route
+  registered in the `NavHost` resolves to the shared transition spec)*
+- NB-02 **Arrow and gesture do the same thing.** On every page the top-bar back arrow and
+  the system back (gesture, three-button back, keyboard Escape where it already applies)
+  call one handler per page, so they reach the same destination, run the same guards and
+  show the same transition. A page that needs custom back handling gives that handler to
+  both the arrow and the system back; there is no arrow-only or gesture-only logic.
+  *(test: for each destination, a Compose UI test performs the arrow and, from the same
+  starting state, `Espresso.pressBack()`/the activity's back dispatcher, and asserts the same
+  resulting route, saved-state and visible page)*
+- NB-03 **Predictive preview everywhere.** The gesture previews the page underneath on every
+  page, including in-screen detail pages and pages with guards. Back handling uses Navigation
+  Compose's built-in predictive pop or `PredictiveBackHandler`; a plain always-on
+  `BackHandler` that intercepts without progress is not used on a page, since it removes the
+  preview. Guards (NB-05, NB-06) apply on commit, not by blocking the preview. The app keeps
+  predictive back on: it never sets `android:enableOnBackInvokedCallback="false"` and does
+  not intercept back on the root page (NB-08). *(test: no `BackHandler` is enabled on a
+  resting page with no open sheet, dialog, draft or busy state)*
+- NB-04 **Close the top layer first, one per back.** Back closes, in order and one per
+  press or gesture: the soft keyboard (system behaviour), an open menu or dropdown, the
+  top sheet or dialog (M3 sheets and the chat menu drawer keep their own predictive
+  animation), a selection or search field state that the page shows as a mode, and only
+  then the page. Closing a layer keeps the page's draft, scroll and input (LK-21). A busy,
+  non-cancellable sheet or dialog stays open and shows why (LK-27) rather than swallowing
+  back silently. *(test: with the keyboard and an ActionSheet open on Food log, back closes
+  the sheet and Food log remains; the next back leaves Food log)*
+- NB-05 **Unsaved edits ask once, the same way.** A page with unsaved user input asks
+  before leaving, with one shared dialog: title "Discard changes?", actions **Keep editing**
+  (default) and **Discard** (`danger`). The same dialog appears for the arrow and the
+  gesture; the gesture preview plays, and on release the page settles back and the dialog
+  opens. Pages: Profile (changed name, photo, About me or targets), Food editor chat (draft
+  text, photos or turns, replacing its own dialog copy only where it differs), AI setup
+  (a typed but unsaved key), and any review or editor page that holds unsaved values.
+  Back with nothing changed leaves at once. Discard never deletes saved data. *(test:
+  Profile with an edited name shows the dialog for the arrow and for system back; Keep
+  editing keeps the value; unchanged Profile leaves without a dialog)*
+- NB-06 **Busy pages say why they wait.** While a page cannot be left safely (Backup
+  restore or upload in progress, a key check, a save in flight), the arrow and system back
+  both stay on the page and show the page's existing busy status or a short message such
+  as "Wait for the backup to finish" (LK-27); neither swallows back silently. Operations
+  that can be cancelled offer Cancel instead. *(test: Backup busy: arrow and system back
+  both keep Backup and show the reason)*
+- NB-07 **Deep flows unwind one level at a time.** Back pops exactly one page: Health
+  Connect returns to Settings, Settings returns to the chat. A pop is accepted only from the
+  page that is currently resumed, so a double tap, a tap during a running transition or a
+  gesture right after a tap cannot pop two levels. Flows that deliberately return further
+  (Backup restore finishing, Food log "open chat", AI setup returning to its draft) keep
+  their existing explicit destinations and are not triggered by back. *(test: from
+  Settings, then Health Connect, two rapid arrow taps leave the user on Settings)*
+- NB-08 **The root behaves like Android.** On the chat page with nothing open, back leaves
+  the app with the system back-to-home animation; the app does not intercept it, show
+  "press again to exit" or pop to another page. The chat opened from Food log is not the
+  root: its back returns to Food log (existing behaviour, now with the NB-01 preview).
+- NB-09 **Reduced motion.** When the system "Remove animations" setting is on (animator
+  duration scale 0), page changes are instant for the arrow and on gesture release; the
+  gesture may still show the system's own preview. No page waits for an animation to
+  finish before it accepts input (LK-21). *(test: with animations off, an arrow pop
+  completes in the next frame)*
+- NB-10 **Focus returns to the opener.** After a pop, accessibility and keyboard focus go to
+  the control that opened the page left behind (the Settings row for Health Connect, the
+  food row for a food detail), using the LK-21 return-target mechanism; if that control is
+  gone, to the page's first heading. TalkBack announces the page title on arrival. The same
+  applies to in-screen detail pages. *(test: open Health Connect from Settings, go back,
+  and the Health Connect row is focused)*
+- NB-11 **In-screen detail pages follow the same rules.** My Foods food detail and Dashboard
+  Hydration detail either become `NavHost` routes or use the same transition and predictive
+  handling as routes, so they are indistinguishable from route pages for back (NB-01..10).
+  Moving them to routes is the preferred implementation.
+- NB-12 **Acceptance.** The `ui-preview/` pages model no page-to-page motion, so LK-25's
+  preview step covers only the NB-05 dialog and NB-06 messages. Before this is marked Built: on a physical Android 15+ phone, for every row of the table above,
+  check arrow and gesture land on the same page with the same transition, cancel a gesture
+  half-way and see the page return untouched, check rapid double taps, an open keyboard,
+  an open sheet, unsaved Profile edits, a busy Backup, Remove animations on, and TalkBack
+  focus after return. Record the results in the release notes for the version that ships it.
+
+DESIGN.md Motion ("From Settings, AI setup, and Health Connect, the predictive back gesture
+slides the current page left...") is updated with the code to describe NB-01.
+Nothing here is built, and this Draft does not mark anything built.
+Terms: no change (navigation and motion only; no new feature, data flow, AI output or
+third-party service; TM-04).
