@@ -221,7 +221,7 @@ flowchart TB
     Review --> Summary
 
     subgraph Learning["◆ Isolated .NET learning foundations · not deployed"]
-        Draft["📝 Typed inactive candidate and immutable evidence"]
+        Draft["📝 Typed inactive candidate / engineering triage"]
         Jobs["⚙️ Checkpointed jobs · leases / budgets / retries"]
         Offline["🧪 Offline held-out fixture evaluation"]
         Governance["🛡️ Review · reject / request changes · immutable successor"]
@@ -272,7 +272,7 @@ flowchart TB
 The isolated subsystem contains the draft, evaluation, checkpoint, review, revision-link,
 monitoring and retention stores. It preserves decisions and audit history, prevents
 stale evaluation publication, and cannot enable itself or change runtime instructions.
-A passing synthetic evaluation does not approve a candidate. No production learning
+Engineering investigations reuse the isolated candidate store and operator queue but cannot enter the runtime-lesson evaluation path. No live defect intake is wired. A passing synthetic evaluation does not approve a candidate. No production learning
 migration, hosted evaluator, automatic scheduler, trusted cohort ingestion, approval or
 rollback path has been enabled. The protected learning page reports that storage is
 unavailable without the isolated context. There is no foreground dependency on learning.

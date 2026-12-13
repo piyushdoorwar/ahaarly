@@ -174,6 +174,7 @@ internal sealed class LearningDraftRow : LearningDraftMetadata
     public LearningTrigger Trigger { get; private set; }
     public LearningGuidance Guidance { get; private set; }
     public LearningRisk Risk { get; private set; }
+    public EngineeringDefectCode? DefectCode { get; private set; }
     public DateOnly PromptDate { get; private set; }
     public int PromptRevision { get; private set; }
     public int SkillVersion { get; private set; }
@@ -192,6 +193,7 @@ internal sealed class LearningDraftRow : LearningDraftMetadata
         Trigger = candidate.Trigger;
         Guidance = candidate.Guidance;
         Risk = candidate.Risk;
+        DefectCode = candidate.DefectCode;
         PromptDate = candidate.BaseVersion.PromptDate;
         PromptRevision = candidate.BaseVersion.PromptRevision;
         SkillVersion = candidate.BaseVersion.SkillVersion;

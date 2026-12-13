@@ -134,6 +134,7 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
     {
         ArgumentNullException.ThrowIfNull(candidate);
         cancellation.ThrowIfCancellationRequested();
+        if (candidate.Trigger == LearningTrigger.SuspectedDefect) return null;
         if (revision <= 0 || !policy.Valid || !budget.Valid || timeMs <= 0 || timeMs > budget.MaxTimeMs ||
             policy.FixtureVersion != HeldOutLearningFixtures.Version ||
             policy.ModelVersion != evaluator.ModelVersion || candidate.BaseVersion != evaluator.BaseVersion) return null;
@@ -152,6 +153,7 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
         // Evidence counts are intentionally not part of the fingerprint. Run the
         // authoritative stored candidate, never a replacement supplied by the caller.
         candidate = canonical;
+        if (candidate.Trigger == LearningTrigger.SuspectedDefect) return null;
         // RSI-13/14: a non-promoting operator decision closes this immutable draft.
         // A change request must not be bypassed by selecting a new evaluation revision.
         Task<bool> ReviewedAsync() => db.ReviewDecisions.AsNoTracking().AnyAsync(

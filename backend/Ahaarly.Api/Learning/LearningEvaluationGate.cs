@@ -11,7 +11,7 @@ internal enum EvaluationBlock
 {
     InvalidPolicy = 1, InvalidEvidence, StaleOrIncompatible, MissingCoverage,
     Regression, SafetyOrContractFailure, InsufficientImprovement, BudgetExceeded,
-    FixtureManifestMismatch
+    FixtureManifestMismatch, EngineeringInvestigationOnly
 }
 
 internal readonly record struct EvaluationCase(
@@ -45,6 +45,10 @@ internal static class LearningEvaluationGate
         ArgumentNullException.ThrowIfNull(evidence);
         EvaluationEligibility Block(EvaluationBlock reason, int samples = 0, int improved = 0)
             => new(reason, samples, improved);
+
+        // Engineering candidates are not prompt lessons, even with passing synthetic evidence.
+        if (candidate.Trigger == LearningTrigger.SuspectedDefect)
+            return Block(EvaluationBlock.EngineeringInvestigationOnly);
 
         if (!policy.Valid || !currentBase.Valid)
             return Block(EvaluationBlock.InvalidPolicy);

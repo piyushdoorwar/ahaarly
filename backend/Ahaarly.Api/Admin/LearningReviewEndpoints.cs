@@ -132,6 +132,7 @@ internal static partial class AdminViews
             LearningLifecycle.AwaitingTrustedEvaluation => "Offline evaluation passed · awaiting trusted evidence · inactive",
             LearningLifecycle.EvaluationBlocked => "Evaluation blocked",
             LearningLifecycle.StaleEvidence => "Evaluation provenance invalid or stale · inactive",
+            LearningLifecycle.EngineeringInvestigation => "Engineering investigation only · inactive",
             _ => "Awaiting evaluation"
         };
 
@@ -139,6 +140,7 @@ internal static partial class AdminViews
     {
         var draft = item.Candidate;
         var evaluation = item.Evaluation;
+        var engineering = draft.Trigger == LearningTrigger.SuspectedDefect;
         var evidence = draft.EvidenceKind == LearningEvidenceKind.Aggregate
             ? $"{draft.FailureCount} failures / {draft.SampleCount} samples" : $"Synthetic scenario: {draft.Fixture}";
         var historyRows = string.Join("", history.Take(50).Select(run => $"""
@@ -175,19 +177,20 @@ internal static partial class AdminViews
             <div class="actions"><button name="action" value="request-changes">Request changes</button>
             <button name="action" value="reject">Reject</button>
             <button type="button" disabled aria-describedby="learning-approval-block">Approve</button></div>
-            <p id="learning-approval-block">Approval is unavailable: trusted evaluation and release governance are not enabled.</p>
+            <p id="learning-approval-block">{(engineering ? "Engineering investigation only. Fix the contract through the normal engineering process; this is never a runtime lesson." : "Approval is unavailable: trusted evaluation and release governance are not enabled.")}</p>
             </form>
             """;
         return Page("AI learning", $"""
             <a class="back" href="/admin/learning">Back to candidate queue</a>
             {Notice(LearningStatus(item), "info", "info")}
-            <section class="panel"><h2>Proposed guidance</h2>
+            <section class="panel"><h2>{(engineering ? "Engineering investigation" : "Proposed guidance")}</h2>
             <p>{H(draft.Skill.ToString())} · {H(draft.Trigger.ToString())} · {H(draft.Risk.ToString())}</p>
             <p>Base prompt {draft.PromptDate:yyyy-MM-dd} revision {draft.PromptRevision} · Skill version {draft.SkillVersion}</p>
             <p>Candidate version {draft.Version} · Fingerprint <code>{H(draft.Fingerprint)}</code></p>
             {(item.PredecessorId is { } predecessor ? $"""<p><a href="/admin/learning/{predecessor}">Previous draft</a></p>""" : "")}
             {(item.SuccessorId is { } successor ? $"""<p><a href="/admin/learning/{successor}">Replacement draft</a></p>""" : "")}
-            <h3>Additive instruction (not deployed)</h3><p>{H(draft.Instruction)}</p>
+            {(draft.DefectCode is { } code && Enum.IsDefined(code) ? $"""<p>Error code: {H(code.ToString())} · Reproduction scenario: {H(EngineeringDefectIntake.FixtureFor(code).ToString())}</p>""" : "")}
+            <h3>{(engineering ? "Engineering action (not runtime guidance)" : "Additive instruction (not deployed)")}</h3><p>{H(draft.Instruction)}</p>
             <h3>Rationale</h3><p>{H(draft.Rationale)}</p><h3>Evidence</h3><p>{H(evidence)}</p>
             </section>
             <section class="panel"><h2>Latest evaluation</h2>

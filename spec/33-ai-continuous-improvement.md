@@ -80,8 +80,7 @@ withheld label photo has a typed error. Recovery instructions retain verified
 facts and ask only for missing evidence. No additional successful-path call,
 persistence, or telemetry of arguments is introduced. Actual uncertain-write
 receipt reconciliation across domains, remaining typed error producers,
-end-to-end packaged-food recovery and deduplicated defect candidates remain
-planned; unit and CI acceptance pending.
+end-to-end packaged-food recovery remains planned; unit and CI acceptance pending. The isolated engineering candidate intake is implemented below.
 
 RSI-04/06 classification coverage: existing My Foods editor missing name, unit,
 nutrient, brand and size errors now map to missing input; invalid portion, unknown,
@@ -113,6 +112,21 @@ conflicting/newer receipt, disabled read and older version. CI and device accept
 pending.
 
 RSI-05 / MF-17 My Foods save recovery: one account-bound local review slot records the exact approved values and stable operation/record ID before the Room mutation. Read-only receipt inspection and transactional recheck distinguish matching completion, safe retry and changed/removed edit targets; the linked source action transitions atomically. Explicit recovery from My Foods never repeats catalog submission; no automatic replay, extra AI call, new permission or Health Connect write. Manual, barcode and temporary chat save paths share the guard. CI/device and browser acceptance pending; other cross-domain recovery remains planned.
+
+RSI-06 engineering investigation slice (partial): the isolated .NET learning intake
+accepts only typed tool-contract, backend-response-contract and persistence-invariant
+defect codes, compatible skill/prompt versions and code-owned reproduction scenario keys.
+Already aggregated evidence must have at least 20 samples and three failures; a trusted
+operator-reviewed synthetic scenario is an alternative input. These are triage thresholds,
+not proof of a defect or evaluation acceptance. The fingerprint binds code, reproduction,
+scope and base version, not counts, and reuses the immutable candidate/audit transaction.
+Repeated submissions do not create another draft or inflate counts. No raw exceptions,
+arguments, identifiers, reports, food facts or free text enter this boundary. The operator
+queue identifies engineering-only candidates and their code/scenario; even passing synthetic
+evidence cannot enter the runtime-lesson evaluation path. No ticket creation, repo mutation,
+foreground retries, live telemetry intake, independent reproduction execution or production
+registration is introduced. The trusted aggregate adapter and actual reproduction verification
+remain planned; CI pending. Evidence consolidation is a separate RSI-08/10 slice.
 
 ## Phase 3: persistent learning and service
 

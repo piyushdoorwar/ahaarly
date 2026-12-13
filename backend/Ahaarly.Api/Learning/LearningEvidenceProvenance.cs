@@ -26,7 +26,7 @@ internal static class LearningEvidenceProvenance
                 _ => throw new ArgumentException("Invalid evidence type.")
             };
             var candidate = LearningCandidate.Create(draft.Skill, draft.Trigger,
-                new(draft.PromptDate, draft.PromptRevision, draft.SkillVersion), source);
+                new(draft.PromptDate, draft.PromptRevision, draft.SkillVersion), source, draft.DefectCode);
             return candidate.Fingerprint == draft.Fingerprint && candidate.Guidance == draft.Guidance &&
                 candidate.Risk == draft.Risk && candidate.Instruction == draft.Instruction &&
                 candidate.Rationale == draft.Rationale ? candidate : null;

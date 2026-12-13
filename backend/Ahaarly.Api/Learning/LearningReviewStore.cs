@@ -32,7 +32,8 @@ internal sealed class LearningReviewDecision : LearningDraftMetadata
 
 internal enum LearningLifecycle
 {
-    Draft, Evaluating, AwaitingTrustedEvaluation, EvaluationBlocked, StaleEvidence, ChangesRequested, Rejected
+    Draft, Evaluating, AwaitingTrustedEvaluation, EvaluationBlocked, StaleEvidence, ChangesRequested, Rejected,
+    EngineeringInvestigation
 }
 
 internal sealed record LearningReviewItem(LearningDraftRow Candidate,
@@ -44,6 +45,7 @@ internal sealed record LearningReviewItem(LearningDraftRow Candidate,
     {
         LearningReviewAction.Reject => LearningLifecycle.Rejected,
         LearningReviewAction.RequestChanges => LearningLifecycle.ChangesRequested,
+        _ when Candidate.Trigger == LearningTrigger.SuspectedDefect => LearningLifecycle.EngineeringInvestigation,
         _ when Evaluating => LearningLifecycle.Evaluating,
         _ => EvidenceStatus switch
         {

@@ -59,7 +59,7 @@ substitute for code tests or deployment acceptance.
 
 ## AI continuous improvement (planned)
 
-[Spec 33](33-ai-continuous-improvement.md) RSI-09..10 adds an independently enabled logical .NET background worker using the existing backend/PostgreSQL and provider abstractions. Separate deployment only if justified. Bounded jobs, no Android background wakeups, user credentials, private chat/health access, production mutation or deployment tools; no foreground chat dependency. Existing tool validation and consent remain authoritative.
+[Spec 33](33-ai-continuous-improvement.md) RSI-09..10 adds an independently enabled logical .NET background worker using the existing backend/PostgreSQL and provider abstractions. Separate deployment only if justified. Bounded jobs, no Android background wakeups, user credentials, private chat/health access, production mutation or deployment tools; no foreground chat dependency. Existing tool validation and consent remain authoritative. RSI-06 engineering-only investigations reuse the isolated candidate store and operator view; they are excluded from the lesson evaluation/promotion path. No live aggregate adapter or production registration is enabled.
 
 RSI-17..21 adds native typed, turn-scoped guarded continuations to existing Kotlin/.NET execution paths, not a new agent framework. RSI-22..26 evaluates a provider-neutral background memory adapter with PostgreSQL baseline and optional isolated Hindsight sandbox; neither introduces a foreground dependency or approved new deployment. See [spec 33](33-ai-continuous-improvement.md).
 
