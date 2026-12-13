@@ -144,6 +144,8 @@ function fieldControl(d) {
     }
   }
   if (d.input !== "file") input.value = d.value ?? "";
+  if (d.disabled) input.disabled = true;
+  if (d.invalid) input.setAttribute("aria-invalid", "true");
   if (d.readOnly) input.readOnly = true;
   else if (d.input === "file") input.addEventListener("change", () => { if (input.files.length) readFiles(d.key, Array.from(input.files)); });
   else if (d.setting) input.addEventListener("change", () => {
@@ -173,6 +175,25 @@ function fieldControl(d) {
         review.disabled = Boolean(updated.reason);
         if (updated.reason) review.setAttribute("aria-describedby", reason.id);
         else review.removeAttribute("aria-describedby");
+      }
+    }
+    if (ui.modal?.id === "editDrink" && ui.modal.data.proposal) {
+      const footer = app.querySelector(".dialog [data-drink-proposal-footer]");
+      const updated = V.overlay(state, ui)?.children.find(node => node.type === "drinkProposalFooter");
+      if (footer && updated) {
+        const reason = footer.querySelector("#drink-proposal-reason");
+        const apply = footer.querySelector('button[aria-label="Apply"]');
+        reason.textContent = updated.reason;
+        reason.hidden = !updated.reason;
+        if (apply) {
+          apply.disabled = Boolean(updated.reason);
+          if (updated.reason) apply.setAttribute("aria-describedby", reason.id);
+          else apply.removeAttribute("aria-describedby");
+        }
+        for (const field of app.querySelectorAll(".dialog input")) {
+          if (field.name === updated.field) field.setAttribute("aria-invalid", "true");
+          else field.removeAttribute("aria-invalid");
+        }
       }
     }
     if (!ui.modal && ui.page === "profile") refreshProfileSave();
@@ -314,6 +335,19 @@ function block(d) {
         }
       }
       return node;
+    }
+    case "drinkProposalFooter": {
+      const reason = el("p", "t bodyMedium muted", d.reason);
+      reason.id = "drink-proposal-reason";
+      reason.hidden = !d.reason;
+      reason.setAttribute("role", "status");
+      const apply = act("button primary", d.label, ["applyDrinkProposal", "apply"]);
+      apply.disabled = Boolean(d.reason);
+      if (d.reason) apply.setAttribute("aria-describedby", reason.id);
+      const cancel = act("button text", "Cancel", d.busy ? null : ["close"]);
+      const footer = add(el("div", "col"), [reason, add(el("div", "row end"), [cancel, apply])]);
+      footer.dataset.drinkProposalFooter = "";
+      return footer;
     }
     case "packagedReviewFooter": {
       const reason = el("p", "t bodyMedium muted", d.reason);
@@ -805,6 +839,13 @@ function open(id, data = {}, replace = false) {
   if (!ui.modal) lastFocus = document.activeElement?.getAttribute("aria-label") || document.activeElement?.textContent;
   if (ui.modal && !replace && ui.modal.id !== "welcome") ui.overlayHistory.push(ui.modal);
   ui.modal = { id, data: data || {}, draft: {} };
+  if (id === "editDrink" && data?.proposal) {
+    const proposal = proposalAt(day(), data.message);
+    const original = proposal?.drinks[data.index];
+    ui.modal.snapshot = original ? JSON.stringify(original) : null;
+    ui.modal.original = original ? JSON.parse(ui.modal.snapshot) : null;
+    ui.modal.proposalRef = proposal;
+  }
   ui.zoom = 1;
 }
 function close(all = false) {
@@ -1297,6 +1338,7 @@ function dispatch(action) {
   const data = m.data;
   const draft = m.draft;
   const previousModal = ui.modal?.id;
+  if (m.id === "editDrink" && m.data.proposal && m.pending) return;
   switch (id) {
     case "go": go(a, b); break;
     case "back": back(); break;
@@ -1591,9 +1633,54 @@ function dispatch(action) {
       syncLog([].concat(a));
       break;
     }
+    case "applyDrinkProposal": {
+      if (m.id !== "editDrink" || !data.proposal || !["apply", "remove"].includes(a)) return;
+      const chat = day();
+      const holder = data.message == null ? chat : chat.messages[data.message];
+      const current = () => day() === chat && holder?.proposal === m.proposalRef &&
+        V.drinkProposalCurrent(holder.proposal, m.snapshot, data.index);
+      if (!current()) { m.error = "This proposal changed. Close and reopen it."; draw(); return; }
+      const validated = V.drinkProposalValidation(m.original, draft);
+      if (a === "apply" && validated.reason) { m.error = validated.reason; draw(); return; }
+      m.pending = a;
+      m.error = "";
+      draw();
+      setTimeout(() => {
+        delete m.pending;
+        if (ui.modal !== m) return;
+        if (!current()) { m.error = "This proposal changed. Close and reopen it."; draw(); return; }
+        const proposal = holder.proposal;
+        const previousRows = proposal.drinks;
+        const nextRows = [...previousRows];
+        if (a === "remove") nextRows.splice(data.index, 1);
+        else nextRows[data.index] = validated.drink;
+        proposal.drinks = nextRows;
+        const empty = !nextRows.length && !proposal.foods.length;
+        if (empty) delete holder.proposal;
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(state));
+          ui.storageWarning = false;
+        } catch {
+          holder.proposal = proposal;
+          proposal.drinks = previousRows;
+          m.error = "Couldn’t save the proposal changes. Try again.";
+          draw();
+          return;
+        }
+        close();
+        if (empty && ui.modal?.id === "review") close();
+        notify(a === "remove" ? "Drink removed from proposal" : "Proposal updated");
+        draw();
+        if (ui.modal) focusOverlay();
+        else if (lastFocus) Array.from(document.querySelectorAll("button")).find(button =>
+          (button.getAttribute("aria-label") || button.textContent) === lastFocus)?.focus();
+      }, 350);
+      return;
+    }
     case "saveDrink": {
-      const rows = data.proposal ? proposalAt(day(), data.message)?.drinks : state.drinks;
-      const previous = data.proposal ? rows?.[data.index] : rows.find(f => f.id === data.id);
+      if (data.proposal) return;
+      const rows = state.drinks;
+      const previous = rows.find(f => f.id === data.id);
       const drink = { name: "Water", amount: 250, time: "14:30", date: data.date || state.date, ...previous, ...draft };
       if (draft.type && draft.type !== "Other nonalcoholic drink") drink.name = draft.type;
       if (draft.amountMode === "My bottle") drink.amount = amount(draft.bottle ?? state.bottleCapacity ?? "") / (draft.bottleSize === "Half bottle" ? 2 : 1);
@@ -1608,9 +1695,8 @@ function dispatch(action) {
       if (state.settings.syncDrinks && !drink.synced) drink.syncError = "Couldn't sync to Health Connect";
       else delete drink.syncError;
       for (const key of ["type", "amountMode", "bottle", "bottleSize"]) delete drink[key];
-      if (data.proposal && rows) rows[data.index] = drink;
-      else upsert(state.drinks, drink);
-      close(); notify(data.proposal ? "Drink updated" : "Drink saved"); break;
+      upsert(state.drinks, drink);
+      close(); notify("Drink saved"); break;
     }
     case "deleteDrink": state.drinks = state.drinks.filter(drink => drink.id !== a); close(); notify("Drink removed"); break;
     case "retryDrink":

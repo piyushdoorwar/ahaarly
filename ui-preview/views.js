@@ -985,6 +985,29 @@ const Ahaarly = (() => {
       }
       case "editDrink": {
         const source = data.proposal ? proposal?.drinks[data.index] : s.drinks.find(d => d.id === data.id);
+        if (data.proposal) {
+          const busy = Boolean(selectedModal.pending);
+          const current = D.drinkProposalCurrent(proposal, selectedModal.snapshot, data.index);
+          const original = selectedModal.original || source;
+          const validation = D.drinkProposalValidation(original, draft);
+          const reason = busy ? (selectedModal.pending === "remove" ? "Removing drink…" : "Applying changes…")
+            : !current ? "This proposal changed. Close and reopen it." : validation.reason;
+          const input = (label, key, inputType) => ({
+            ...field(label, key, draft[key] ?? original?.[key] ?? "", inputType),
+            disabled: busy, invalid: validation.field === key
+          });
+          return modal("Edit " + (original?.name || "drink"), [
+            input("Amount drunk in mL", "amount", "decimal"),
+            original?.foodEntryId ? t("The drink uses the linked food entry’s date and time.", "bodyMedium", "muted") : [
+              input("Food day (YYYY-MM-DD)", "date", "date"), input("Time (HH:mm)", "time", "time")
+            ],
+            button(busy && selectedModal.pending === "remove" ? "Removing drink…" : "Remove drink",
+              !busy && current ? ["applyDrinkProposal", "remove"] : null, "text"),
+            selectedModal.error && t(selectedModal.error, "bodyMedium", "warning"),
+            t("Changes update the proposal only. Review and save to log it.", "bodyMedium", "muted"),
+            node("drinkProposalFooter", {reason, field:validation.field, busy, label:busy && selectedModal.pending === "apply" ? "Applying changes…" : "Apply"})
+          ]);
+        }
         const f = { name: "Water", amount: 250, date: data.date || s.date, time: "14:30", ...source, ...draft };
         const type = draft.type || (["Water", "Coffee or tea"].includes(f.name) ? f.name : "Other nonalcoholic drink");
         const amount = draft.amountMode || (Number(f.amount) === 250 ? "250 mL" : "Custom amount");

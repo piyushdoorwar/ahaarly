@@ -1,6 +1,6 @@
 # 07 Confirmation card
 
-Status: Approved (existing behavior built; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (regression CI and device acceptance pending)
+Status: Approved (existing behavior built; LK-20..25 integration planned); CF-04a proposal editor persistence feedback implemented 2026-12-12 (CI passed); LK-26/27 drink proposal validation and preview persistence feedback implemented (CI/device acceptance pending)
 
 - CF-01 A proposal renders as a table card in the thread, one row per item. Columns: item
   (name, quantity + unit), meal, kcal, P, C, F, Fi. A low-confidence row shows a small
@@ -54,3 +54,5 @@ Status: Approved (existing behavior built; LK-20..25 integration planned); CF-04
 LK-20..25 (spec 30): the reviewed proposal stays the same identifiable element through edit, pending, local save and sync; use stable geometry, a single meaningful confirmed-save pulse, honest sync status, and focused review/return focus. Do not pulse for an estimate or pending remote write. Preserve draft on failure, prevent duplicate commits, retain explicit review and cancellation. Preview save, failure, uncertain remote state and retry at large text/reduced motion.
 
 Button microinteractions (LK-26..28): keep review/save geometry and honest pending/commit/error states, explain missing/invalid required values near disabled Save, focus first correctable invalid field on attempted submission, preserve drafts. No hold/slide for regular meal logging or editing; existing explicit review remains mandatory. Use the existing save tick/haptic once, not a new effect.
+
+CF-04a / LK-26/27 drink proposal follow-up: Apply explains the first blocker (volume, food day, clock time, future instant or unavailable action) and uses the same validated candidate. Linked drink date/time stays fixed. Remove is independent of invalid typed fields. The browser fixture uses a proposal-only edit path with scoped pending state, stale snapshot detection, rollback on storage failure and no simulated sync until confirmation. CI and device/browser acceptance pending.

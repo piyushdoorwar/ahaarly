@@ -255,6 +255,25 @@ const PreviewDemo = (() => {
   const validDrink = input => isPositive(input) && amount(input) <= 100000;
   const loggedTime = input => /^([01]\d|2[0-3]):[0-5]\d$/.test(input || "");
 
+  // CF-04a / LK-27: proposal editing is local, not a drink log or sync.
+  function drinkProposalValidation(source, draft, now = new Date()) {
+    if (!source) return {reason:"This proposal changed. Close and reopen it.", field:null};
+    const quantity = draft.amount ?? source.amount;
+    if (!validDrink(quantity)) return {reason:"Enter an amount greater than 0 and at most 100,000 mL.", field:"amount"};
+    const date = source.foodEntryId ? source.date : draft.date ?? source.date;
+    const time = source.foodEntryId ? source.time : draft.time ?? source.time;
+    if (!validDate(date)) return {reason:"Enter a valid food day (YYYY-MM-DD).", field:"date"};
+    if (!loggedTime(time)) return {reason:"Enter a valid time (HH:mm).", field:"time"};
+    const calendarDate = time < "04:00" ? addDate(date, 1) : date;
+    const at = new Date(calendarDate + "T" + time + ":00");
+    if (!Number.isFinite(+at) || at > now) return {reason:"Choose a time that is not in the future.", field:"time"};
+    return {reason:"", field:null, drink:{...source, amount:amount(quantity), date, time}};
+  }
+  function drinkProposalCurrent(proposal, snapshot, index) {
+    return Boolean(proposal && !proposal.resolution && snapshot &&
+      JSON.stringify(proposal.drinks[index]) === snapshot);
+  }
+
   function responseTo(text, photos, chat, state, targetId) {
     const input = text.toLowerCase();
     const defaultDate = chat.date || today;
@@ -374,7 +393,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { value, amount, isPositive, foodEditorBlockReason, clipboardWriteOutcome, validDrink, loggedTime, validDate, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { value, amount, isPositive, foodEditorBlockReason, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkProposalCurrent, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();
