@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (ND-01 and DH-17..19 implemented; MP-38 Today's plan panel implemented; DH-20 Activity refresh implemented 2026-12-11; regression CI and device visual acceptance pending)
+Status: Approved (ND-01 and DH-17..19 implemented; MP-38 Today's plan panel implemented; DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; regression CI and device acceptance pending)
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -213,7 +213,13 @@ against my own targets today and how those same measures changed over the past s
   reviewed **Sync existing drinks** action. Turning it off pauses writes and removals. Local
   edits or deletes of previously synced drinks show that the Health Connect copy still needs
   updating, and retain enough state to retry after sync is reenabled. Health Connect hydration
-  reads use their own control under DH-07. Update the privacy screen to cover these controls. [Android HydrationRecord](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/HydrationRecord) · [Writing data to Health Connect](https://developer.android.com/health-and-fitness/health-connect/write-data)
+  reads use their own control under DH-07. RSI-05 explicit retry reconciles previously
+  attempted hydration writes only with that read control enabled, existing permission
+  and the seven-day read bound. Owned matching ID/version, time, offsets and volume
+  settle the pending receipt; conflicting equal/newer receipts remain pending with a
+  reason. Missing, older or unreadable receipts use the stable-ID/version upsert.
+  No inference of deletion from absence; deletion retains the same-ID retry.
+  Update the privacy screen to cover these controls. [Android HydrationRecord](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/HydrationRecord) · [Writing data to Health Connect](https://developer.android.com/health-and-fitness/health-connect/write-data)
 
 ## Acceptance
 

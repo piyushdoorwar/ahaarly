@@ -2,6 +2,11 @@ package com.piyushdoorwar.ahaarly.data.db
 
 import androidx.room.withTransaction
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
+import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
+import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import com.piyushdoorwar.ahaarly.health.DrinkReceiptDecision
+import com.piyushdoorwar.ahaarly.health.classifyDrinkReceipt
+import java.time.ZoneOffset
 import com.piyushdoorwar.ahaarly.data.prefs.SettingsStore
 import com.piyushdoorwar.ahaarly.health.HealthSyncGateway
 import com.piyushdoorwar.ahaarly.data.prefs.Settings
@@ -191,7 +196,8 @@ class DrinkRepository internal constructor(
 
     suspend fun retry(id: String): Unit = mutex.withLock {
         val row = dao.entry(id) ?: return@withLock
-        if (row.status in setOf(DRINK_PENDING, DRINK_DELETING) && preferences.first().hydrationSync) sync(row)
+        if (row.status in setOf(DRINK_PENDING, DRINK_DELETING) && preferences.first().hydrationSync)
+            sync(row, reconcileFirst = true)
     }
 
     suspend fun delete(entry: DrinkEntry) = mutex.withLock {
@@ -221,19 +227,57 @@ class DrinkRepository internal constructor(
                 syncError = null,
             )
             dao.update(pending)
-            sync(pending)
+            sync(pending, reconcileFirst = true)
         }
     }
 
-    private suspend fun sync(entry: DrinkEntry) {
+    // Read only on explicit retry/review, with the existing hydration-read opt-in and
+    // permission. Keep the dashboard's seven-day read bound; older or unavailable
+    // receipts fall back to the existing stable-ID/version upsert.
+    private suspend fun reconcileDrink(entry: DrinkEntry, grants: Set<String>): DrinkReceiptDecision {
+        if (!entry.mayBeSynced || health.hydrationReadPermission !in grants ||
+            DashboardSource.HYDRATION !in preferences.first().dashboardSources
+        ) return DrinkReceiptDecision.REPLAY
+        val zone = ZoneOffset.ofTotalSeconds(entry.offsetSeconds)
+        val day = DayBoundary.dayOf(Instant.ofEpochMilli(entry.consumedAt), zone)
+        val today = DayBoundary.dayOf(Instant.now(), zone)
+        if (day < today.minusDays(6) || day > today) return DrinkReceiptDecision.REPLAY
+        return try {
+            val records = health.readHydration(
+                DayBoundary.startOf(day, zone).toInstant(),
+                DayBoundary.endExclusive(day, zone).toInstant(),
+            )
+            classifyDrinkReceipt(entry, records, health.ownPackageName)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            DrinkReceiptDecision.REPLAY
+        }
+    }
+
+    private suspend fun sync(entry: DrinkEntry, reconcileFirst: Boolean = false) {
         try {
-            check(health.hydrationWritePermission in health.grantedPermissions()) {
+            val grants = health.grantedPermissions()
+            check(health.hydrationWritePermission in grants) {
                 "Health Connect hydration write permission is unavailable."
             }
             if (entry.status == DRINK_DELETING) {
                 health.deleteDrink(entry.id)
                 dao.delete(entry.id)
             } else {
+                if (reconcileFirst) {
+                    when (reconcileDrink(entry, grants)) {
+                        DrinkReceiptDecision.MATCHED -> {
+                            dao.update(entry.copy(status = DRINK_SYNCED, syncError = null))
+                            return
+                        }
+                        DrinkReceiptDecision.CONFLICT -> {
+                            dao.update(entry.copy(syncError = "Conflicting Health Connect record; review before retrying"))
+                            return
+                        }
+                        DrinkReceiptDecision.REPLAY -> Unit
+                    }
+                }
                 val attempted = entry.copy(mayBeSynced = true)
                 dao.update(attempted)
                 health.writeDrink(attempted)

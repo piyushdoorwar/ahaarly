@@ -2,6 +2,10 @@ package com.piyushdoorwar.ahaarly.data.db
 
 import android.app.Application
 import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.records.HydrationRecord
+import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
+import com.piyushdoorwar.ahaarly.core.time.DayBoundary
+import com.piyushdoorwar.ahaarly.health.hydrationRecord
 import androidx.room.Room
 import com.piyushdoorwar.ahaarly.claude.ClaudeService
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
@@ -396,25 +400,106 @@ class RepositoryReliabilityTest {
         assertEquals(1, health.writes)
     }
 
+    private fun recentDrink(): DrinkEntry {
+        val instant = Instant.now().minusSeconds(60)
+        return DrinkEntry("00000000-0000-4000-8000-000000000009",
+            DayBoundary.dayOf(instant, zone).toString(), instant.toEpochMilli(), 0, "Invented water",
+            true, 250.0)
+    }
+
+    @Test fun `RSI-05 DH-16 lost drink response reconciles without a second write`() = runBlocking {
+        val drink = recentDrink()
+        settings.value = settings.value.copy(dashboardSources = setOf(DashboardSource.HYDRATION))
+        health.enableHydrationRead(drink)
+        health.failAfterDrinkWrite = true
+        drinks.save(drink)
+        assertEquals(DRINK_PENDING, db.drinkDao().entry(drink.id)?.status)
+        assertEquals(0, health.drinkReads)
+        health.failAfterDrinkWrite = false
+        drinks.retry(drink.id)
+        assertEquals(DRINK_SYNCED, db.drinkDao().entry(drink.id)?.status)
+        assertNull(db.drinkDao().entry(drink.id)?.syncError)
+        assertEquals(1, health.drinkWrites)
+        assertEquals(1, health.drinkReads)
+    }
+
+    @Test fun `RSI-05 DH-16 conflicting hydration receipt never claims success or rewrites`() = runBlocking {
+        val drink = recentDrink()
+        settings.value = settings.value.copy(dashboardSources = setOf(DashboardSource.HYDRATION))
+        health.enableHydrationRead(drink)
+        health.failAfterDrinkWrite = true
+        drinks.save(drink)
+        health.failAfterDrinkWrite = false
+        health.hydration[drink.id] = drink.copy(volumeMl = 350.0)
+        drinks.retry(drink.id)
+        assertEquals(DRINK_PENDING, db.drinkDao().entry(drink.id)?.status)
+        assertEquals("Conflicting Health Connect record; review before retrying", db.drinkDao().entry(drink.id)?.syncError)
+        assertEquals(1, health.drinkWrites)
+        health.hydration[drink.id] = drink.copy(syncVersion = drink.syncVersion + 1)
+        drinks.retry(drink.id)
+        assertEquals(DRINK_PENDING, db.drinkDao().entry(drink.id)?.status)
+        assertEquals(1, health.drinkWrites)
+    }
+
+    @Test fun `RSI-05 DH-16 disabled hydration reads retain same identity retry`() = runBlocking {
+        val drink = recentDrink()
+        health.enableHydrationRead(drink)
+        health.failAfterDrinkWrite = true
+        drinks.save(drink)
+        health.failAfterDrinkWrite = false
+        drinks.retry(drink.id)
+        assertEquals(0, health.drinkReads)
+        assertEquals(2, health.drinkWrites)
+        assertEquals(DRINK_SYNCED, db.drinkDao().entry(drink.id)?.status)
+        assertEquals(setOf(drink.id), health.hydration.keys)
+    }
+
+    @Test fun `RSI-05 DH-16 unavailable or older receipt replays the reviewed version`() = runBlocking {
+        val drink = recentDrink().copy(syncVersion = 2)
+        settings.value = settings.value.copy(dashboardSources = setOf(DashboardSource.HYDRATION))
+        health.enableHydrationRead(drink)
+        health.failDrink = true
+        drinks.save(drink)
+        health.failDrink = false
+        health.hydration[drink.id] = drink.copy(syncVersion = 1)
+        drinks.retry(drink.id)
+        assertEquals(DRINK_SYNCED, db.drinkDao().entry(drink.id)?.status)
+        assertEquals(2L, health.hydration[drink.id]?.syncVersion)
+        assertEquals(2, health.drinkWrites)
+        assertEquals(1, health.drinkReads)
+    }
+
     private class FakeHealth : HealthSyncGateway {
         override val writePermission = "nutrition-write"
         override val readPermission = "nutrition-read"
         override val hydrationWritePermission = "hydration-write"
+        override val hydrationReadPermission = "hydration-read"
         override var ownPackageName = "com.example.fixture"
         var nutritionRead = false
+        var hydrationRead = false
+        fun enableHydrationRead(drink: DrinkEntry) {
+            hydrationRead = true
+            ownPackageName = hydrationRecord(drink).metadata.dataOrigin.packageName
+        }
         fun enableNutritionRead() {
             nutritionRead = true
             ownPackageName = NutritionRecordMapper.toRecord(food.values.first()).metadata.dataOrigin.packageName
         }
         override fun availability() = HealthConnectGateway.Availability.AVAILABLE
-        override suspend fun grantedPermissions() = if (nutritionRead) setOf(writePermission, hydrationWritePermission, readPermission)
-            else setOf(writePermission, hydrationWritePermission)
+        override suspend fun grantedPermissions() = buildSet {
+            add(writePermission)
+            add(hydrationWritePermission)
+            if (nutritionRead) add(readPermission)
+            if (hydrationRead) add(hydrationReadPermission)
+        }
         override suspend fun hasWritePermission() = true
         val food = linkedMapOf<String, FoodItem>()
         val hydration = linkedMapOf<String, DrinkEntry>()
         val deletes = mutableListOf<String>()
         var writes = 0
         var drinkWrites = 0
+        var drinkReads = 0
+        var failAfterDrinkWrite = false
         var failWrite = false
         var failAfterWrite = false
         var cancelAfterWrite = false
@@ -438,10 +523,18 @@ class RepositoryReliabilityTest {
         }
         override suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord> =
             food.values.filter { it.eatenAt >= start && it.eatenAt < end }.map(NutritionRecordMapper::toRecord)
+        override suspend fun readHydration(start: Instant, end: Instant): List<HydrationRecord> {
+            drinkReads++
+            return hydration.values.filter {
+                val instant = Instant.ofEpochMilli(it.consumedAt)
+                instant >= start && instant < end
+            }.map(::hydrationRecord)
+        }
         override suspend fun writeDrink(drink: DrinkEntry) {
             drinkWrites++
             if (failDrink) error("Invented hydration failure")
             if (drink.syncVersion >= (hydration[drink.id]?.syncVersion ?: 0L)) hydration[drink.id] = drink
+            if (failAfterDrinkWrite) error("Invented lost hydration response after write")
         }
         override suspend fun deleteDrink(id: String) {
             if (failDrinkDelete) error("Invented hydration deletion failure")

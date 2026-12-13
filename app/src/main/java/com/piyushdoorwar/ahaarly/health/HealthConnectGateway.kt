@@ -29,11 +29,12 @@ import com.piyushdoorwar.ahaarly.data.telemetry.AppTelemetry
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 
-/** RL-28: write-side boundary, including optional nutrition read-back verification. */
+/** RL-28: write-side boundary, including optional nutrition and hydration receipt verification. */
 interface HealthSyncGateway {
     val writePermission: String
     val readPermission: String
     val hydrationWritePermission: String
+    val hydrationReadPermission: String get() = HealthPermission.getReadPermission(HydrationRecord::class)
     val ownPackageName: String
     fun availability(): HealthConnectGateway.Availability
     suspend fun grantedPermissions(): Set<String>
@@ -41,6 +42,8 @@ interface HealthSyncGateway {
     suspend fun write(items: List<FoodItem>): List<String>
     suspend fun delete(clientId: String)
     suspend fun readRange(start: Instant, end: Instant): List<NutritionRecord>
+    suspend fun readHydration(start: Instant, end: Instant): List<HydrationRecord> =
+        throw UnsupportedOperationException("Hydration receipt reading is unavailable")
     suspend fun writeDrink(drink: DrinkEntry)
     suspend fun deleteDrink(id: String)
 }
@@ -66,7 +69,7 @@ class HealthConnectGateway(
         HealthKind.ACTIVE_CALORIES -> ActiveCaloriesBurnedRecord::class
     })
 
-    val hydrationReadPermission = HealthPermission.getReadPermission(HydrationRecord::class)
+    override val hydrationReadPermission = HealthPermission.getReadPermission(HydrationRecord::class)
     override val hydrationWritePermission = HealthPermission.getWritePermission(HydrationRecord::class)
 
     fun dashboardPermission(source: DashboardSource): String = when (source) {
@@ -75,7 +78,7 @@ class HealthConnectGateway(
         DashboardSource.STEPS -> permission(HealthKind.STEPS)
     }
 
-    suspend fun readHydration(start: Instant, end: Instant): List<HydrationRecord> =
+    override suspend fun readHydration(start: Instant, end: Instant): List<HydrationRecord> =
         if (start < end) observeHc(write = false, kind = "hydration") { records(HydrationRecord::class, start, end) }
         else emptyList()
 
@@ -87,14 +90,7 @@ class HealthConnectGateway(
         } else null
 
     override suspend fun writeDrink(drink: DrinkEntry) = observeHc(write = true, kind = "hydration") {
-        val time = Instant.ofEpochMilli(drink.consumedAt)
-        val offset = ZoneOffset.ofTotalSeconds(drink.offsetSeconds)
-        client.insertRecords(listOf(HydrationRecord(
-            startTime = time, startZoneOffset = offset,
-            endTime = time.plusMillis(1), endZoneOffset = offset,
-            volume = Volume.liters(drink.volumeMl / 1000),
-            metadata = Metadata.manualEntry(clientRecordId = drink.id, clientRecordVersion = drink.syncVersion),
-        )))
+        client.insertRecords(listOf(hydrationRecord(drink)))
         Unit
     }
 
@@ -205,4 +201,36 @@ class HealthConnectGateway(
         telemetry?.recordError("hc_error", "dashboard", e)
         throw e
     }
+}
+
+// RSI-05 / DH-16: the retry comparator uses exactly the record sent by the write path.
+internal fun hydrationRecord(drink: DrinkEntry): HydrationRecord {
+    val time = Instant.ofEpochMilli(drink.consumedAt)
+    val offset = ZoneOffset.ofTotalSeconds(drink.offsetSeconds)
+    return HydrationRecord(
+        startTime = time, startZoneOffset = offset,
+        endTime = time.plusMillis(1), endZoneOffset = offset,
+        volume = Volume.liters(drink.volumeMl / 1000),
+        metadata = Metadata.manualEntry(clientRecordId = drink.id, clientRecordVersion = drink.syncVersion),
+    )
+}
+
+internal enum class DrinkReceiptDecision { REPLAY, MATCHED, CONFLICT }
+
+internal fun classifyDrinkReceipt(
+    drink: DrinkEntry, records: List<HydrationRecord>, ownPackageName: String,
+): DrinkReceiptDecision {
+    val relevant = records.filter {
+        it.metadata.dataOrigin.packageName == ownPackageName &&
+            it.metadata.clientRecordId == drink.id &&
+            it.metadata.clientRecordVersion >= drink.syncVersion
+    }
+    if (relevant.isEmpty()) return DrinkReceiptDecision.REPLAY
+    val expected = hydrationRecord(drink)
+    val found = relevant.singleOrNull() ?: return DrinkReceiptDecision.CONFLICT
+    return if (found.metadata.clientRecordVersion == drink.syncVersion &&
+        found.startTime == expected.startTime && found.endTime == expected.endTime &&
+        found.startZoneOffset == expected.startZoneOffset && found.endZoneOffset == expected.endZoneOffset &&
+        kotlin.math.abs(found.volume.inLiters - expected.volume.inLiters) <= 0.000000001
+    ) DrinkReceiptDecision.MATCHED else DrinkReceiptDecision.CONFLICT
 }
