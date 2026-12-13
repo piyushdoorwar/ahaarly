@@ -89,7 +89,9 @@ class CertifiedCallbackSubstitutionTest {
             val s = substitution(resolve)
             val adapter = Adapter(context) { result }
             assertEquals(CallbackSubstitution.Reconcile(reason), s.attempt(first, adapter))
-            assertEquals(CallbackSubstitution.NormalPath(reason), s.attempt(first, adapter))
+            assertEquals(CallbackSubstitution.Reconcile(reason), s.attempt(first, adapter))
+            s.invalidate()
+            assertEquals(CallbackSubstitution.Reconcile(reason), s.attempt(first, adapter))
             assertEquals(1, adapter.requests.size)
         }
     }
@@ -105,7 +107,7 @@ class CertifiedCallbackSubstitutionTest {
         val failing = Adapter(context) { error("transport failed") }
         val other = substitution(resolve)
         assertEquals(CallbackSubstitution.Reconcile(ReuseFailure.UNCERTAIN), other.attempt(first, failing))
-        assertEquals(CallbackSubstitution.NormalPath(ReuseFailure.UNCERTAIN), other.attempt(first, failing))
+        assertEquals(CallbackSubstitution.Reconcile(ReuseFailure.UNCERTAIN), other.attempt(first, failing))
         assertEquals(1, failing.requests.size)
     }
 
@@ -116,7 +118,7 @@ class CertifiedCallbackSubstitutionTest {
             s.attempt(first, adapter)
             fail("Expected cancellation")
         } catch (_: CancellationException) {
-            assertEquals(CallbackSubstitution.NormalPath(ReuseFailure.CANCELLED), s.attempt(first, adapter))
+            assertEquals(CallbackSubstitution.Reconcile(ReuseFailure.CANCELLED), s.attempt(first, adapter))
             assertEquals(1, adapter.requests.size)
         }
     }

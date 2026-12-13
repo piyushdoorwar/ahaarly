@@ -62,6 +62,7 @@ internal class CertifiedCallbackSubstitution(
     private val graph = validated.graph
     private val session = GuardedDecisionReuse(validated, initialPermissions)
     private val certificates = mutableMapOf<String, CertifiedCallbackReceipt>()
+    private var reconciliationRequired: ReuseFailure? = null
 
     @Synchronized
     fun invalidate(reason: ReuseFailure = ReuseFailure.CANCELLED) {
@@ -71,11 +72,13 @@ internal class CertifiedCallbackSubstitution(
 
     @Synchronized
     fun attempt(request: ReadCallbackRequest, adapter: CertifiedReadAdapter): CallbackSubstitution {
+        reconciliationRequired?.let { return CallbackSubstitution.Reconcile(it) }
         fun normal(reason: ReuseFailure): CallbackSubstitution {
             invalidate(reason)
             return CallbackSubstitution.NormalPath(reason)
         }
         fun reconcile(reason: ReuseFailure): CallbackSubstitution {
+            reconciliationRequired = reason
             invalidate(reason)
             return CallbackSubstitution.Reconcile(reason)
         }
@@ -107,6 +110,7 @@ internal class CertifiedCallbackSubstitution(
             result = adapter.executeRegistered(request)
             after = adapter.currentContext()
         } catch (cancelled: CancellationException) {
+            reconciliationRequired = ReuseFailure.CANCELLED
             invalidate()
             throw cancelled
         } catch (_: Exception) {

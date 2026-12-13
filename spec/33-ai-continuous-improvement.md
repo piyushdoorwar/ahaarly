@@ -311,7 +311,9 @@ attempt against authoritative state changes and call the ordinary tool/validator
 Only a validated observed outcome produces an in-memory certificate binding graph/node/version,
 direct predecessor certificates, resolved action and callback identity. Pre-dispatch rejection
 uses the normal path; after dispatch an invalid, unavailable or uncertain result requires
-reconciliation, not automatic replay. Cancellation propagates and invalidates. No production
+reconciliation, not automatic replay, including repeated attempts or explicit invalidation of the
+same session. Cancellation propagates and invalidates; cancellation after dispatch retains the
+reconciliation requirement. No production
 adapter, actual model callback omission, diagnostics serialization, write path or optimization
 activation is introduced. Synthetic adapter unit tests added; CI pending. Real native registration,
 atomic state/dispatch integration and RSI-20 evaluation/approval remain prerequisites.
