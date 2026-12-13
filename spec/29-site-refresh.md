@@ -1,6 +1,6 @@
 # 29 Site refresh
 
-Status: Approved 2026-12-11; WS-08 admin, WS-09 public design guardrails and WS-10 button polish approved 2026-12-12, planned (public redesign still Draft); admin console redesign implemented on main (WS-03, WS-07 and the admin portion of WS-02), with regression CI, visual acceptance and response-time measurement pending. Public-site release, copy, and navigation changes (WS-01, WS-02 public pages, WS-04, WS-05) remain Draft; WS-06 remains a future conditional migration. WS-Q1 and WS-Q3 are answered (WS-06; WS-Q3 in WS-04 and PL-28). Open point WS-Q2 in
+Status: Approved 2026-12-11; WS-08 admin, WS-09 public design guardrails and WS-10 button polish approved 2026-12-12, planned (public redesign still Draft); WS-11 field outlines Draft 2026-12-13, not built; admin console redesign implemented on main (WS-03, WS-07 and the admin portion of WS-02), with regression CI, visual acceptance and response-time measurement pending. Public-site release, copy, and navigation changes (WS-01, WS-02 public pages, WS-04, WS-05) remain Draft; WS-06 remains a future conditional migration. WS-Q1 and WS-Q3 are answered (WS-06; WS-Q3 in WS-04 and PL-28). Open point WS-Q2 in
 [open-questions.md](open-questions.md) is outside this approved slice. Where it overlaps
 [12 Site and updates](12-site-and-updates.md) (SU-01..SU-03, SU-05), this spec governs once
 approved.
@@ -257,6 +257,19 @@ RSI-21/26 ([spec 33](33-ai-continuous-improvement.md)): AI learning operator vie
 ### Button microinteractions on the web (WS-10, approved 2026-12-12; planned)
 
 Apply LK-26..32 (spec 30) to the existing operator console, public site and later web experiences, without expanding WS-09's public redesign approval or WS-06 migration. Admin approve/reject/retire/delete, draft save, recheck, search and account operations retain server-confirmed pending/terminal outcomes, idempotency/authorization/audit/CSRF, existing reason/typed-reference/confirmation pages and native no-JS behavior. Keep repeat queue work quiet, preserve filter/page/form values, give disabled controls a visible reason and field-specific accessible errors (existing `aria-invalid` / `aria-describedby` patterns), and permit copy feedback for explicitly copied permitted barcode, draft/reference ID or public link without logging copied contents. A copy label resets in place; fallback to manual selection when clipboard API is unavailable, and never add sensitive clipboard affordances merely for polish. Public download/install/demo/account-deletion controls follow the same truthful feedback/disabled-reason contract; a clicked download link is not a completed download. Native form/link fallback is mandatory; no gesture-only confirmation, no new glass admin theme, no shake by default, no custom bouncy switches or animated navigation on routine actions. Optional translucent public demo imagery controls and meaningful origin-to-detail transition are prototype-only subject to LK-29/32, not a mandate. Preview/browser acceptance: keyboard, touch/coarse pointer, no-JS core flows, reduced motion, clipboard unavailable, delayed/failed posts, validation, stale revision, and truthful committed success.
+
+### Borders and field outlines on the web (WS-11, Draft 2026-12-13; not built)
+
+- WS-11 Apply LK-33..35 (spec 30) to the operator console and any public-site form, without
+  widening the public redesign's Draft scope. Admin inputs, selects and textareas take a new
+  `--field-border` variable at rest with the `fieldBorder` values (at least 3:1 against
+  `--surface` and `--bg` in each theme); hover may use `--border-strong` only if it stays at
+  least 3:1, and focus and invalid states keep `--accent` and `--danger`. Panels, cards,
+  tables and the sidebar keep `--border`. Admin tables keep row lines only (`td`/`th`
+  bottom borders, no vertical rules); fact lists and grouped panels use one line per edge
+  and no nested borders. *(test: the admin stylesheet gives resting fields `--field-border`,
+  and its light and dark values are at least 3:1 against the surface and page background)*
+  Preview first in the admin fixture; Terms: no change (visual only).
 
 ## Not in scope
 

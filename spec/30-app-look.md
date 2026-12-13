@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation); CI/preview/device acceptance pending)
+Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation); CI/preview/device acceptance pending; LK-33..35 borders and field outlines Draft 2026-12-13, not built)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -240,6 +240,63 @@ local profile-save semantics when offline, prevents repeat submission and exerci
 validation gate. Existing secure-key handling, confirmations and persistence contracts
 remain unchanged. CI, actual timing/accessibility/geometry checks, broader failure and
 retry fixtures, and remaining app/admin/public surfaces are still pending.
+
+## Borders, dividers and field outlines (LK-33..35, Draft 2026-12-13; not built)
+
+Source: uploaded `uiux3.mp4` (~85 seconds), "Stop adding borders", seven rules on a dark
+settings panel: space instead of lines between groups, a background shift instead of a
+border, one divider per level, lines at 6 to 8% opacity, inset row dividers, tables with
+horizontal lines only, borders reserved for state, and the edge case that inputs keep a
+3:1 outline. The closing plugin advert is not a recommendation. Ahaarly already follows
+most of this: `border` is about 1.3:1 against `surface` in both themes (the video's 6 to 8%),
+LK-09 tables have no vertical rules and no line under the last row, and state already uses
+`accent` (LK-07 pressed line, focused field, selected chip). The real gap is field outlines:
+Material's `outline` role is `borderStrong`, about 1.6:1 on `surface` in light mode and 1.7:1
+in dark, and the admin's resting inputs use `border`, so an empty field can read as plain
+text. These requirements extend LK-06..09 and LK-22..25; they do not replace the bordered
+card, which stays Ahaarly's look (a fill alone cannot separate a card in light mode, where
+`surface` on `background` is about 1.02:1).
+
+- LK-33 **Space and fill group; lines do not.** Sibling groups on a page (Settings sections,
+  Food log meal groups, Dashboard sections, Health Connect permission groups) are separated
+  by a 24dp gap and their own label, not by a divider. Inside a bordered card, a sub-group is
+  separated by spacing or a `surfaceSubtle` fill, never by a second, nested border (extending
+  the saved-food snapshot rule in DESIGN.md to every card). Cards keep their 1dp `border`;
+  this does not swap card borders for fills.
+- LK-34 **One line per edge, inset in lists, horizontal in tables.** A list inside a bordered
+  card draws a divider only between rows: none above the first row or under the last, where
+  the card's border already is. In icon-led rows (tile or glyph, then text, such as
+  turn outcomes, Settings rows, chat menu groups, Health Connect permissions) the divider
+  starts at the text's start edge, so the icons line up as one column, and ends at the
+  content's end edge; full-width dividers are only for tables. Tables (LK-09, the review
+  sheet, Usage, admin tables) keep horizontal row lines and no vertical rules; columns are
+  separated by alignment, with numbers end-aligned in tabular figures. Dividers stay 1dp
+  `border`, never a stronger neutral. *(test: a list in a card draws no divider before the
+  first row or after the last; an icon-led row's divider starts at the row's text start)*
+- LK-35 **Field outlines are visible at rest; borders otherwise mean state.** A new token,
+  `fieldBorder`, outlines every editable field at rest: text fields, form dropdowns
+  (SelectField), the secure key field, and admin `input`, `select` and `textarea`. It meets
+  at least 3:1 against both `surface` and `background` in each theme (WCAG 1.4.11). Proposed
+  values, to be confirmed in the preview: light `#7F8B84` (about 3.5:1 on `surface`), dark
+  `#757A77` (about 3.8:1 on `surface`). Focused fields keep `accent`, invalid fields
+  `danger`, and a disabled field may fall back to `border` (disabled controls are exempt) as
+  long as its label stays readable. `border` and `borderStrong` keep their values, so cards
+  and dividers stay quiet. Map `fieldBorder` through the field colours, not by raising
+  Material's `outline` role for every component, unless an audit shows nothing else reads
+  `outline`. The composer keeps its quiet panel (LK-02): the preview compares its panel in
+  `border` and `fieldBorder`, and it changes only if the comparison shows the plain panel is
+  hard to find. Outside fields, a neutral border never signals state: focus, selection,
+  pressed and error use `accent` or `danger` (LK-07, LK-21), so no card gets a darker or
+  thicker neutral border on press or hover. DESIGN.md's token table (where `borderStrong`
+  is still described as the focused field border) and component rules are updated with the
+  code. *(test: `fieldBorder` is at least 3:1 against `surface` and `background` in light and
+  dark; the shared text-field colours use `fieldBorder` when unfocused and `accent` when
+  focused)*
+
+Preview first (LK-25): update the `ui-preview/` Settings, Profile, Food log and review-sheet
+examples, check light and dark, large text and narrow widths, then change the composables.
+Nothing here is built, and approval of this section does not mark anything built.
+Terms: no change (visual only; no new feature, data flow, AI output or third-party service).
 
 ## Not taken from the website
 

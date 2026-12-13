@@ -1596,3 +1596,22 @@ app remains the place to verify Android permissions, components, and service int
   totals follow the amount. A question here adds a tap for an obvious answer, and the
   review card already confirms the edit before anything is written (CF-11). Terms
   impact: none; no new feature, data flow or AI output type.
+
+## 2026-12-13 Borders and field outlines from third UX video (LK-33..35, WS-11, Draft)
+
+- **Fold in the video's border rules only where Ahaarly falls short; keep bordered cards.**
+  The video ("Stop adding borders", `uiux3.mp4`) gives seven rules. Already met: dividers
+  at 6 to 8% (`border` is about 1.3:1 in both themes), tables with horizontal lines only and
+  no line under the last row (LK-09), and state shown in `accent` (LK-07, focused fields,
+  selected chips). Adopted: a 24dp gap between sibling groups instead of a divider, no nested
+  borders inside a card (LK-33), dividers between rows only and inset to the text in
+  icon-led lists (LK-34). Adopted as the one real gap: editable fields get a `fieldBorder`
+  token with at least 3:1 contrast at rest (LK-35, WS-11), because Material's `outline` is
+  `borderStrong` (about 1.6:1) and admin inputs rest on `border` (about 1.3:1), below WCAG
+  1.4.11. Rejected: replacing card borders with background fills, since `surface` on
+  `background` is about 1.02:1 in light mode and the quiet bordered card is the product's
+  look (DESIGN.md); and the closing plugin advert, which is not a design rule. The composer
+  stays quiet (LK-02) unless a preview comparison shows its panel is hard to find. Draft
+  until the user approves; preview first (LK-25); not built. Terms impact: none; visual
+  only, no new feature, data flow or AI output.
+
