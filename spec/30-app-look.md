@@ -312,6 +312,10 @@ The LR-05 editor now exposes the first actionable blocker using the existing rev
 
 BC-05 packaged portion review now shares the displayed blocker and dispatch gate, validates scaled nutrition and optional time, and marks affected inputs. Preview updates the existing review footer in place. Unit/preview tests added; CI/device/browser acceptance pending.
 
+### CS-01 chat follow interaction
+
+Spec 14 CS-01 governs interruptible, reduced-motion-aware scrolling to the newest reply/action end, with manual history pause and explicit resume. Preserve LK-17 background motion and LK-24/25 focus and confirmation safeguards. Approved; implementation planned.
+
 ### LK-26/27 drink proposal editor
 
 CF-04a drink proposal validation exposes the first actionable blocker, highlights the affected input and provides accessibility descriptions for disabled Apply/Remove. Preview distinguishes local proposal edits from confirmed drink logs, locks actions while pending and preserves edits on storage failure. Regression tests added; CI and device/browser acceptance pending.

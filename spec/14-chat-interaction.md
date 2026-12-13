@@ -1,7 +1,7 @@
 # 14 Chat interaction
 
 Status: Approved (MN-01..03, OC-01..07 and TS-01..02 implemented;
-latest totals regression CI and device visual/accessibility acceptance pending)
+latest totals regression CI and device visual/accessibility acceptance pending; CS-01 approved, planned)
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -164,6 +164,24 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
 - If a stream is interrupted, show an inline error with Retry on the same turn. Retry
   uses the original message and attachments. Only completed replies enter history
   for subsequent requests. A retry can produce one completed reply for the turn.
+
+- CS-01 **Follow the newest reply in food-logging chat.** After sending a new message
+  or explicitly retrying, follow the active turn through its pending status, streamed
+  text and validated result. Reveal the bottom of the completed reply, including the
+  Review and save action, choices or inline retry, even when a card arrives after the
+  message or is taller than the viewport. Use a smooth, interruptible scroll when
+  motion is allowed, otherwise settle without animation. Track follow intent rather
+  than testing whether the list is still at the bottom after content expands.
+  Scrolling toward history pauses following immediately; scrolling back to the end
+  or explicitly choosing Latest reply resumes it. A search jump takes precedence and
+  preserves the historical anchor. Do not scroll behind a drawer or modal, steal
+  keyboard/accessibility focus, switch chats, replay old turns on reopening, or change
+  the review/confirmation contract. For a tall reply, reveal its action end rather
+  than forcing its whole card into the viewport. Keep the composer visible. Preview
+  uses the same follow/pause policy. My Foods chat remains under its existing follow
+  behavior in this slice. *(tests: follow intent, new send, history pause/resume,
+  late/tall result; device/browser acceptance: slow/quick reply, long card, choice,
+  error, scroll up during response, search jump, reduced motion, keyboard.)*
 
 ## Stopping a reply
 
