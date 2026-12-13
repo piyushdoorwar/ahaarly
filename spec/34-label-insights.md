@@ -1,6 +1,6 @@
 # 34 Label insights
 
-Status: Approved 2026-12-13 (LI-Q1..LI-Q5 answered with the proposed defaults; LI-01..09 and LI-15..17 Kotlin/.NET runners, shared vectors and catalog read API/MCP implemented (CI pending; Android UI not built; LI-22 Terms page implemented, operator approval and live publication pending); LI-L1..LI-L2 remain Draft). Replaces the "Label insight, later"
+Status: Approved 2026-12-13 (LI-Q1..LI-Q5 answered with the proposed defaults; LI-01..09 and LI-15..17 Kotlin/.NET runners, shared vectors and catalog read API/MCP implemented (CI pending; LI-10..14 reusable Android badges, details/methodology sheet and local display preference implemented (screen integration and device acceptance pending); LI-22 Terms page implemented, operator approval and live publication pending); LI-L1..LI-L2 remain Draft). Replaces the "Label insight, later"
 idea in [27 Shared food catalog](27-shared-food-catalog.md) (SC-L1..SC-L4) and answers
 SC-Q4 (now LI-Q1).
 

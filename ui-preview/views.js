@@ -704,6 +704,8 @@ const Ahaarly = (() => {
           link("Terms of Service", "Eligibility and conditions of use", open("terms"), "", "info")
         ]),
         section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), setting: true }),
+        section("Packaged foods", toggle("Show label insights", sx.showLabelInsights ?? true, ["toggle", "showLabelInsights"],
+          "Show experimental nutrient labels for packaged foods. Changes only what you see.")),
         section("Privacy", toggle("Share new products with Ahaarly", sx.shareCatalogProducts ?? true, ["toggle", "shareCatalogProducts"],
           "Send product details you confirm from a label for catalog review."),
           toggle("Diagnostics and usage", sx.diagnosticsEnabled ?? true, ["toggle", "diagnosticsEnabled"],

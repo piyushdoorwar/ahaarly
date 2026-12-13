@@ -1904,7 +1904,7 @@ function dispatch(action) {
       break;
     case "removeKey": state.settings.key = false; close(); notify("Key removed"); break;
     case "toggle":
-      if (a === "diagnosticsEnabled" || a === "shareCatalogProducts") state.settings[a] = !(state.settings[a] ?? true);
+      if (a === "diagnosticsEnabled" || a === "shareCatalogProducts" || a === "showLabelInsights") state.settings[a] = !(state.settings[a] ?? true);
       else if (a !== "updates" && !state.settings[a]) open("permission", { key: a });
       else state.settings[a] = !state.settings[a];
       break;
