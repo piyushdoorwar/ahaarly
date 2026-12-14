@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
 import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
@@ -61,14 +62,16 @@ internal fun WeeklyCard(
 
     DashboardCard(metric.label, summary = true, headerActions = headerActions) {
         val average = insight.average
-        Text(
-            average?.let { Numbers.withUnit(it, metric.unit) } ?: "—", color = if (average == null) colors.muted else colors.ink,
-            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-        )
-        DashboardNote(if (average == null) "No data on completed days"
-            else "Daily average · ${insight.dataDays} of ${points.count { it.date < today }} completed days")
-        if (metric != DashboardMetric.CALORIES && insight.targetDays > 0) {
-            DashboardNote("Target reached on ${insight.reachedDays} of ${insight.targetDays} days with data and a target")
+        CompactInfoGroup {
+            Text(
+                average?.let { Numbers.withUnit(it, metric.unit) } ?: "—", color = if (average == null) colors.muted else colors.ink,
+                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+            )
+            DashboardNote(if (average == null) "No data on completed days"
+                else "Daily average · ${insight.dataDays} of ${points.count { it.date < today }} completed days")
+            if (metric != DashboardMetric.CALORIES && insight.targetDays > 0) {
+                DashboardNote("Target reached on ${insight.reachedDays} of ${insight.targetDays} days with data and a target")
+            }
         }
 
         WeekChart(metric, points, date, today, select)
@@ -105,7 +108,7 @@ internal fun WeeklyCard(
                             color = if (point.date == date) colors.accent else colors.ink,
                             style = MaterialTheme.typography.titleSmall,
                         )
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                        CompactInfoGroup(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                             Text(point.actualLabel(metric), style = MaterialTheme.typography.titleSmall,
                                 textAlign = TextAlign.End)
                             Text(point.targetLabel(metric), color = colors.muted,
@@ -124,10 +127,7 @@ private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalD
     val colors = LocalAhaarlyColors.current
     val actual = point.actual
     val target = point.target
-    Column(
-        Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
-    ) {
+    CompactInfoGroup(Modifier.fillMaxWidth()) {
         Text(point.dayLabel(today), color = colors.accent, style = MaterialTheme.typography.titleSmall)
         Text(
             if (com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder(metric.source, state, actual)) "—" else point.actualLabel(metric),

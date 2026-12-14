@@ -231,6 +231,12 @@ async function run(){
     assert.equal(await saveProfile.isDisabled(),true);
     await select("size","412");
     assert.equal(await app.locator(".profile-pair").first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length),2);
+    const compactBounds=async(group)=>{
+      const boxes=await group.locator(":scope > *").evaluateAll(items=>items.map(el=>{const b=el.getBoundingClientRect();return {top:b.top,bottom:b.bottom};}));
+      assert.ok(boxes.length>=2);
+      for(let i=1;i<boxes.length;i++)assert.ok(boxes[i].top-boxes[i-1].bottom>=-1&&boxes[i].top-boxes[i-1].bottom<=4,"LK-51 related text must stay together");
+    };
+    await compactBounds(app.locator(".profile-photo .compact-info-group"));
     await screenshot("profile-412-light");
     await app.getByRole("button",{name:"Peanuts",exact:true}).click();
     await app.getByRole("button",{name:"Country",exact:true}).click();
@@ -244,6 +250,7 @@ async function run(){
     await select("size","600");
     await select("theme","dark");
     await select("text","large");
+    await compactBounds(app.locator(".profile-photo .compact-info-group"));
     await screenshot("profile-preferences-600-dark-large");
     await select("connections","working");
     await saveProfile.click();
@@ -290,6 +297,7 @@ async function run(){
       }
       if(name==="Usage"){
         await select("size","360");await select("text","normal");
+        await compactBounds(app.locator(".usage-screen .compact-info-group").first());
         const period=app.locator(".usage-period"), tabs=period.locator("button");
         assert.equal(await tabs.count(),3);
         const widths=await tabs.evaluateAll(items=>items.map(e=>e.getBoundingClientRect().width));
@@ -303,6 +311,7 @@ async function run(){
         assert.equal(await app.getByRole("button",{name:"30 days",exact:true}).getAttribute("aria-pressed"),"true");
         await screenshot("usage-hybrid-360-dark");
         await select("size","600");await select("text","large");
+        await compactBounds(app.locator(".usage-screen .compact-info-group").first());
         const history=app.getByRole("button",{name:"API call history",exact:true});
         if(await history.count()){await history.click();assert.equal(await history.getAttribute("aria-expanded"),"true");}
         await screenshot("usage-history-600-dark-large");

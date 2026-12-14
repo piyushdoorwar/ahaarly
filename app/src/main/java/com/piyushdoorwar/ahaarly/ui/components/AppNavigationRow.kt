@@ -7,7 +7,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -56,7 +55,7 @@ internal fun AppNavigationRow(
                 Icon(painterResource(glyph), null, Modifier.size(20.dp), tint = if (enabled) colors.accent else colors.muted)
             }
         }
-        Column(Modifier.weight(1f)) {
+        CompactInfoGroup(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = if (enabled) colors.ink else colors.muted)
             detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.muted) }
         }

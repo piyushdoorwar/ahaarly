@@ -117,3 +117,13 @@ test("LK-34 Usage history has separators only between calls in each day",()=>{
    assert.notEqual(row.children.at(-1).type,"rule");
  });
 });
+
+test("LK-51 profile identity and Usage chart title/support share a compact group",()=>{
+ const s=V.seed();
+ const profile=nodes(V.page(s,{page:"profile",fields:{}})).find(n=>n.className==="profile-photo");
+ assert.ok(profile);const identity=profile.children.find(n=>n.className==="compact-info-group");
+ assert.equal(identity.children.length,2);assert.equal(identity.children[1].selectable,true);
+ const usage=nodes(V.page(s,{page:"usage",fields:{}}));
+ const chart=usage.find(n=>n.className==="compact-info-group"&&n.children[0].text==="Tokens per day");
+ assert.ok(chart);assert.equal(chart.children.length,2);
+});

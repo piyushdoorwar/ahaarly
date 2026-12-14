@@ -11,6 +11,7 @@ const Ahaarly = (() => {
   const node = (type, props = {}, children = []) => ({ type, ...props, children: children.flat(Infinity).filter(Boolean) });
   const t = (text, style = "bodyMedium", tone = "") => node("text", { text: String(text), style, tone });
   const col = (...children) => node("col", {}, children);
+  const compactGroup = (...children) => node("structured", {className:"compact-info-group"}, children);
   const row = (mode, ...children) => node("row", { mode }, children);
   const card = (...children) => node("card", {}, children);
   const statusCard = (...children) => node("structured",{className:"settings-status-card"},children);
@@ -821,9 +822,9 @@ const Ahaarly = (() => {
       const value = actual(m, today);
       const target = targetOf(m);
       return node("structured", { className: "col dashboard-metric" }, [
-        t(m.label, "label"),
-        value == null ? node("structured", { className: "dashboard-amount placeholder" }, [t(checking || m.key === "steps" && (!sx.steps || healthUnavailable) ? "—" : empty || "No data", "title")])
-          : node("dashboardAmount", { value: number(value), unit: m.unit }),
+        compactGroup(t(m.label, "label"),
+          value == null ? node("structured", { className: "dashboard-amount placeholder" }, [t(checking || m.key === "steps" && (!sx.steps || healthUnavailable) ? "—" : empty || "No data", "title")])
+            : node("dashboardAmount", { value: number(value), unit: m.unit })),
         target ? [meter([value == null ? 0 : Math.min(100, value / target * 100), m.color]),
           note("of " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)))
         ] : button("Set " + m.label.toLowerCase() + " target", go("profile"), "text")
@@ -873,14 +874,14 @@ const Ahaarly = (() => {
       const target = targetOf(m);
       return dashcard(m.label, "", row("nowrap dashboard-card-tools", sourceIcon(m.source),
         label && icon("next", label, go(detail), true)),
-        node("dashboardAmount", { value: completed.length ? number(completed.reduce((sum, point) => sum + point, 0) / completed.length) : "—",
+        compactGroup(node("dashboardAmount", { value: completed.length ? number(completed.reduce((sum, point) => sum + point, 0) / completed.length) : "—",
           unit: completed.length ? m.unit : "" }),
-        note(completed.length ? "Daily average · " + completed.length + " of 6 completed days" : "No data on completed days"),
-        m.key !== "kcal" && completed.length > 0 && target > 0 &&
-          note("Target reached on " + completed.filter(point => point >= target).length + " of " + completed.length + " days with data and a target"),
+          note(completed.length ? "Daily average · " + completed.length + " of 6 completed days" : "No data on completed days"),
+          m.key !== "kcal" && completed.length > 0 && target > 0 &&
+            note("Target reached on " + completed.filter(point => point >= target).length + " of " + completed.length + " days with data and a target")),
         bars(points.map((point, index) => [recentDays[index], recentDays[index].slice(-2), point, point == null ? "No data" : number(point) + " " + m.unit]), date, "weekDate"),
-        t(dateLabel(date), "title"), t(value == null ? "No data" : number(value) + " " + m.unit),
-        note(target ? "Target " + number(target) + " " + m.unit : "No target recorded"),
+        compactGroup(t(dateLabel(date), "title"), t(value == null ? "No data" : number(value) + " " + m.unit),
+          note(target ? "Target " + number(target) + " " + m.unit : "No target recorded")),
         m.source === "otherNutrition" && button("Open food log", ["openLog", date], "secondary"),
         node("rule"), button(showValues ? "Hide daily values" : "Daily values", ["dailyValues", m.key], "text"),
         showValues && recentDays.map((day, index) => link(dateLabel(day), points[index] == null ? "No data" : number(points[index]) + " " + m.unit, ["weekDate", day]))
@@ -1194,7 +1195,7 @@ const Ahaarly = (() => {
         return screen("Profile", [requiresUpdate(s, ui) && requiredUpdate("Profile changes stay on this phone until you update and sync resumes."),
           node("structured", { className: "profile-photo" }, [
             node("structured", {className:"profile-avatar-edit"}, [avatar(s.profile.name, p.photo, true), {...icon("edit","Change photo",ui.busy?null:open("profilePhotoActions")), profileEdit:true}]),
-            t(s.profile.name || "Add your name","large"),node("text",{text:demo.email,style:"bodyMedium",tone:"muted",selectable:true})]),
+            compactGroup(t(s.profile.name || "Add your name","large"),node("text",{text:demo.email,style:"bodyMedium",tone:"muted",selectable:true}))]),
           section("Personal information", fields[0], t("Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.", "bodyMedium", "muted"), node("structured",{className:"profile-pair"},[fields[1],fields[2]]),fields[3]),
           section("Daily nutrition goals", fields[4]),
           section("Food preferences",t("Optional. Allergies and restrictions guide planning; they are not logging warnings.","bodyMedium","muted"),
@@ -1262,8 +1263,8 @@ const Ahaarly = (() => {
           row("between",t("Average per logged meal","bodyMedium","muted"),t(costs.length&&!unknown&&mealCount?usd(known/mealCount):"—","title")),
           unknown&&t("Cost not known for "+unknown+" call(s). Total and average unavailable.","bodyMedium","muted"),
           t("Illustrative estimate, not an Anthropic invoice.","label","muted")),
-          col(t(hourly ? "Tokens per hour" : "Tokens per day", "title"),
-            t(shown ? shown[1] + " · " + number(shown[2]) + " tokens" + (selected ? "" : " (peak)") : "No usage yet", "bodyMedium", "muted"),
+          col(compactGroup(t(hourly ? "Tokens per hour" : "Tokens per day", "title"),
+            t(shown ? shown[1] + " · " + number(shown[2]) + " tokens" + (selected ? "" : " (peak)") : "No usage yet", "bodyMedium", "muted")),
             node("bars", { items: buckets, selected: selected?.[0], action: "usageBar", compact: true }),
             row("between", t(buckets[0][1], "label", "muted"), t(buckets.at(-1)[1], "label", "muted"))),
           node("structured",{className:"usage-token-mix"},[t("Token mix","title"),

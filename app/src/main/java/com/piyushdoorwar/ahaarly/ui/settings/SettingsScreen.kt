@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 import com.piyushdoorwar.ahaarly.core.chat.PhotoPolicy
@@ -116,7 +117,7 @@ internal fun SettingsScreen(
                     Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                         Icon(painterResource(AppIcons.person), null, Modifier.size(20.dp), tint = colors.accent)
                     }
-                    Column(Modifier.weight(1f)) {
+                    CompactInfoGroup(Modifier.weight(1f)) {
                         Text(account.displayName, style = MaterialTheme.typography.labelLarge)
                         Text(account.email, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                     }

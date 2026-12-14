@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
 import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
@@ -142,7 +143,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
-                    Column(Modifier.weight(1f)) {
+                    CompactInfoGroup(Modifier.weight(1f)) {
                         Text("Estimated AI cost (USD)", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                         if (cost.knownCalls > 0 && cost.unknownCalls > 0) Text("Known subtotal", color = colors.muted, style = MaterialTheme.typography.labelMedium)
                         Text(amount, style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
@@ -255,7 +256,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 @Composable
 private fun Headline(label: String, value: String) {
     val colors = LocalAhaarlyColors.current
-    Column {
+    CompactInfoGroup {
         Text(label, color = colors.muted, style = MaterialTheme.typography.labelMedium)
         Text(value, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
             color = colors.ink)
@@ -272,10 +273,12 @@ private fun TokenBars(buckets: List<UsageBucket>, period: UsagePeriod, zone: Zon
     val format = DateTimeFormatter.ofPattern(if (period == UsagePeriod.TODAY) "HH:mm" else "EEE d MMM", Locale.ENGLISH)
     fun label(index: Int) = Instant.ofEpochMilli(buckets[index].start).atZone(zone).format(format)
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-        Text(if (period == UsagePeriod.TODAY) "Tokens per hour" else "Tokens per day", style = MaterialTheme.typography.titleMedium)
-        val shown = selected ?: peakIndex.takeIf { it >= 0 }
-        Text(shown?.let { "${label(it)} · ${tokens(buckets[it].tokens)} tokens${if (selected == null) " (peak)" else ""}" }
-            ?: "No usage yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+        CompactInfoGroup {
+            Text(if (period == UsagePeriod.TODAY) "Tokens per hour" else "Tokens per day", style = MaterialTheme.typography.titleMedium)
+            val shown = selected ?: peakIndex.takeIf { it >= 0 }
+            Text(shown?.let { "${label(it)} · ${tokens(buckets[it].tokens)} tokens${if (selected == null) " (peak)" else ""}" }
+                ?: "No usage yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+        }
         Canvas(
             Modifier.fillMaxWidth().height(140.dp)
                 .semantics { contentDescription = buckets.indices.joinToString { "${label(it)} ${buckets[it].tokens} tokens" } }

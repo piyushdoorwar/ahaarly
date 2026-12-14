@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -61,7 +62,7 @@ internal fun SettingsInfoNote(text: String) {
 @Composable
 internal fun SettingsHeadingText(title: String, subtitle: String?, modifier: Modifier = Modifier) {
     val colors = LocalAhaarlyColors.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+    CompactInfoGroup(modifier) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
         if (subtitle != null) Text(subtitle, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
     }

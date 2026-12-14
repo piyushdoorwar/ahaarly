@@ -46,6 +46,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
 import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
@@ -161,10 +162,7 @@ internal fun NutritionCard(
                 maxItemsInEachRow = columns,
             ) {
                 macros.forEach { (nutrient, value) ->
-                    Column(
-                        Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
-                    ) {
+                    CompactInfoGroup(Modifier.weight(1f)) {
                         DashboardNote(if (nutrient.key == "carbs_g") "Carbs" else nutrient.label)
                         Text(value?.let { Numbers.withUnit(it.amount, nutrient.unit.symbol) } ?: " ",
                             style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
@@ -261,29 +259,31 @@ private fun TodayMetric(
     val colors = LocalAhaarlyColors.current
     val actual = point.actual
     val target = point.target
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-        DashboardNote(metric.label)
-        Box {
-            Text(" ", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.clearAndSetSemantics {})
-            if (actual != null) {
-                Text(
-                    buildAnnotatedString {
-                        append(Numbers.text(actual, metric.unit))
-                        if (metric != DashboardMetric.STEPS) {
-                            append(" ")
-                            withStyle(MaterialTheme.typography.bodyMedium.toSpanStyle().merge(SpanStyle(color = colors.muted))) {
-                                append(metric.unit)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+        CompactInfoGroup {
+            DashboardNote(metric.label)
+            Box {
+                Text(" ", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.clearAndSetSemantics {})
+                if (actual != null) {
+                    Text(
+                        buildAnnotatedString {
+                            append(Numbers.text(actual, metric.unit))
+                            if (metric != DashboardMetric.STEPS) {
+                                append(" ")
+                                withStyle(MaterialTheme.typography.bodyMedium.toSpanStyle().merge(SpanStyle(color = colors.muted))) {
+                                    append(metric.unit)
+                                }
                             }
-                        }
-                    },
-                    style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink,
-                )
-            } else {
-                val waiting = usesMetricPlaceholder(metric.source, state, actual)
-                val placeholder = if (waiting) "—" else emptyLabel
-                Text(placeholder, Modifier.align(Alignment.CenterStart),
-                    style = if (waiting) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleMedium,
-                    color = if (waiting) colors.muted else colors.ink)
+                        },
+                        style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink,
+                    )
+                } else {
+                    val waiting = usesMetricPlaceholder(metric.source, state, actual)
+                    val placeholder = if (waiting) "—" else emptyLabel
+                    Text(placeholder, Modifier.align(Alignment.CenterStart),
+                        style = if (waiting) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleMedium,
+                        color = if (waiting) colors.muted else colors.ink)
+                }
             }
         }
         if (target != null) {

@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
+import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
 import com.piyushdoorwar.ahaarly.core.model.FoodPreferences
 import kotlinx.serialization.json.Json
 import androidx.compose.runtime.setValue
@@ -155,11 +156,13 @@ fun ProfileScreen(
                         }
                     }
                 }
-                Text(settings.profileName.ifBlank { "Add your name" }, style = MaterialTheme.typography.titleLarge,
-                    textAlign = TextAlign.Center)
-                SelectionContainer {
-                    Text(email, color = colors.muted, style = MaterialTheme.typography.bodyMedium,
+                CompactInfoGroup(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(settings.profileName.ifBlank { "Add your name" }, style = MaterialTheme.typography.titleLarge,
                         textAlign = TextAlign.Center)
+                    SelectionContainer {
+                        Text(email, color = colors.muted, style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center)
+                    }
                 }
             }
         }
