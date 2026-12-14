@@ -471,6 +471,55 @@ async function run(){
       await dialog.waitFor({state:"hidden"});
       assert.equal(await opener.count(),0);
     } finally {await deletionPage.close();}
+    // ST-05b / LK-21: options-to-confirmation ownership, safe entry and
+    // distinct surviving controls after failed deletion, partial cleanup and success.
+    const keyPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
+    try {
+      await keyPage.goto(url);
+      await keyPage.evaluate(()=>{
+        const s=Ahaarly.seed();s.signed=true;s.settings.key=true;
+        localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));
+      });
+      await keyPage.reload();
+      const ka=keyPage.locator("#app");
+      await ka.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await ka.getByRole("button",{name:"Settings",exact:true}).click();
+      await ka.getByRole("button",{name:"AI setup",exact:true}).click();
+      const options=ka.getByRole("button",{name:"API key options",exact:true});
+      const sheet=ka.getByRole("dialog",{name:"API key",exact:true});
+      const confirm=ka.getByRole("dialog",{name:"Remove API key?",exact:true});
+      const cleanup=ka.getByRole("dialog",{name:"Finish key removal",exact:true});
+      const retry=ka.getByRole("button",{name:"Retry cleanup",exact:true});
+      const setup=ka.getByRole("link",{name:"Get an API key",exact:true});
+      const mode=keyPage.locator("#preview-connections");
+      const focused=async locator=>assert.equal(await locator.evaluate(el=>el===document.activeElement),true);
+      const openRemove=async()=>{
+        await options.focus();await options.press("Enter");await sheet.waitFor();
+        await sheet.getByRole("button",{name:"Remove key",exact:true}).click();
+        await confirm.waitFor();
+        await focused(confirm.getByRole("button",{name:"Cancel",exact:true}));
+      };
+      await options.focus();await options.press("Enter");await sheet.waitFor();
+      await keyPage.keyboard.press("Escape");await sheet.waitFor({state:"hidden"});await focused(options);
+      await mode.selectOption("key-removal-failure");await openRemove();
+      await confirm.getByRole("button",{name:"Remove",exact:true}).click();
+      await confirm.getByText("Couldn't remove the key. Your existing key is still saved. Try again.",{exact:true}).waitFor();
+      await focused(confirm.getByRole("button",{name:"Cancel",exact:true}));
+      await keyPage.keyboard.press("Escape");await confirm.waitFor({state:"hidden"});await focused(options);
+      await mode.selectOption("key-cleanup-failure");await openRemove();
+      await confirm.getByRole("button",{name:"Remove",exact:true}).click();
+      await cleanup.getByText("Key already removed. Couldn't clear the model cache. Retry cleanup.",{exact:true}).waitFor();
+      await focused(cleanup.getByRole("button",{name:"Cancel",exact:true}));
+      await keyPage.keyboard.press("Escape");await cleanup.waitFor({state:"hidden"});
+      await focused(retry);
+      await mode.selectOption("working");
+      await retry.focus();await retry.press("Enter");await cleanup.waitFor();
+      await focused(cleanup.getByRole("button",{name:"Cancel",exact:true}));
+      await cleanup.getByRole("button",{name:"Retry",exact:true}).click();
+      await cleanup.waitFor({state:"hidden"});
+      assert.equal(await retry.count(),0);assert.equal(await options.count(),0);
+      await focused(setup);
+    } finally {await keyPage.close();}
     assert.deepEqual(failures,[]);
     await page.evaluate(()=>{localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(Ahaarly.seed()));});
     await page.reload();

@@ -276,6 +276,74 @@ class UiSmokeTest {
     }
 
     @OptIn(ExperimentalTestApi::class)
+    @Test fun ST_05b_LK_21_key_removal_focus_tracks_surviving_action() {
+        var feedback by mutableStateOf(com.piyushdoorwar.ahaarly.ui.settings.KeyRemovalFeedback())
+        var optionsOpen by mutableStateOf(false)
+        val options = FocusRequester()
+        val recovery = FocusRequester()
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                val owner = rememberModalFocusOwner()
+                owner.RestoreWhenClosed(optionsOpen || feedback.dialogOpen || feedback.busy,
+                    preferFallback = feedback.completed)
+                if (!feedback.keyDeleted) {
+                    TextButton(onClick = { owner.capture(options, recovery); optionsOpen = true },
+                        modifier = Modifier.focusRequester(options)) { Text("API key options") }
+                } else if (!feedback.completed && !feedback.dialogOpen) {
+                    TextButton(onClick = { owner.capture(recovery); feedback = feedback.open() },
+                        modifier = Modifier.focusRequester(recovery)) { Text("Retry model cleanup") }
+                } else {
+                    TextButton(onClick = {}, modifier = Modifier.focusRequester(recovery)) { Text("Get a key") }
+                }
+                if (optionsOpen) ActionSheet(onDismiss = { optionsOpen = false }, title = "API key") {
+                    ActionSheetRow("Remove key") { optionsOpen = false; feedback = feedback.open() }
+                }
+                if (feedback.dialogOpen) com.piyushdoorwar.ahaarly.ui.settings.KeyRemovalDialog(
+                    feedback, feedback.busy, { feedback = feedback.start() }, { feedback = feedback.dismiss() })
+            }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opener = compose.onNodeWithText("API key options", substring = false)
+        val cancel = compose.onNodeWithText("Cancel", substring = false)
+        val retry = compose.onNodeWithText("Retry model cleanup", substring = false)
+        fun activate(node: SemanticsNodeInteraction) =
+            node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
+        fun awaitFocus(node: SemanticsNodeInteraction) {
+            compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+        }
+        fun openRemoval() {
+            activate(opener)
+            activate(compose.onNodeWithText("Remove key", substring = false))
+            awaitFocus(cancel)
+        }
+        try {
+            instrumentation.setInTouchMode(false)
+            compose.runOnIdle { options.requestFocus() }
+            awaitFocus(opener)
+            openRemoval()
+            activate(compose.onNodeWithText("Remove", substring = false))
+            cancel.assertIsNotEnabled()
+            compose.runOnIdle { feedback = feedback.fail() }
+            awaitFocus(cancel)
+            activate(cancel)
+            awaitFocus(opener)
+            openRemoval()
+            activate(compose.onNodeWithText("Remove", substring = false))
+            compose.runOnIdle { feedback = feedback.deleted().fail() }
+            awaitFocus(cancel)
+            activate(cancel)
+            awaitFocus(retry)
+            activate(retry)
+            awaitFocus(cancel)
+            activate(compose.onNodeWithText("Retry", substring = false))
+            compose.runOnIdle { feedback = feedback.succeed() }
+            awaitFocus(compose.onNodeWithText("Get a key", substring = false))
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
     @Test fun GA_L2a_LK_21_account_deletion_focus_recovers_after_failure() {
         var feedback by mutableStateOf(com.piyushdoorwar.ahaarly.ui.auth.DeletionRequestFeedback())
         val openerRequester = FocusRequester()

@@ -357,6 +357,16 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
     var replacing by remember { mutableStateOf(false) }
     var keyOptions by rememberSaveable { mutableStateOf(false) }
     val removal by vm.keyRemoval.collectAsStateWithLifecycle()
+    val keyOptionsOpener = remember { FocusRequester() }
+    val unreadableKeyOpener = remember { FocusRequester() }
+    // This target follows the surviving recovery action, not the deleted key.
+    val recoveryOpener = remember { FocusRequester() }
+    val keyModalFocus = rememberModalFocusOwner()
+    val cleanupAvailable = removal.keyDeleted && !removal.completed && !removal.dialogOpen
+    keyModalFocus.RestoreWhenClosed(
+        keyOptions || removal.dialogOpen || removal.busy || key.busy,
+        preferFallback = removal.completed,
+    )
     LaunchedEffect(removal.completed) {
         if (removal.completed) {
             replacing = false
@@ -380,7 +390,9 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                 Text("Ahaarly's nutrition figures are estimates, not medical advice.")
                 Text("Use your own Anthropic API key for descriptions, photos and questions. You can still log simple entries, saved foods and water without AI.")
                 AiSetupCostNote()
-                TextButton(enabled = !key.busy, onClick = {
+                TextButton(enabled = !key.busy,
+                    modifier = if (!cleanupAvailable) Modifier.focusRequester(recoveryOpener) else Modifier,
+                    onClick = {
                     linkError = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, AiSetupPolicy.API_KEYS_URL.toUri())) }.isFailure
                 }) { Text("Get a key") }
                 if (linkError) Text("Open the Claude Console in your browser to create a key.", color = colors.warning)
@@ -418,12 +430,15 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                     key.message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     if (suffix == null && cannotRead) {
-                        TooltipIconButton(AppIcons.delete, "Remove key", tint = colors.danger, enabled = !key.busy) {
+                        TooltipIconButton(AppIcons.delete, "Remove key", tint = colors.danger, enabled = !key.busy,
+                            modifier = Modifier.focusRequester(unreadableKeyOpener)) {
+                            keyModalFocus.capture(unreadableKeyOpener, recoveryOpener)
                             vm.requestKeyRemoval()
                         }
                     }
-                    if (removal.keyDeleted && !removal.completed && !removal.dialogOpen) {
-                        TextButton(onClick = vm::requestKeyRemoval, enabled = !key.busy) {
+                    if (cleanupAvailable) {
+                        TextButton(onClick = { keyModalFocus.capture(recoveryOpener); vm.requestKeyRemoval() },
+                            enabled = !key.busy, modifier = Modifier.focusRequester(recoveryOpener)) {
                             Text("Retry model cleanup")
                         }
                     }
@@ -433,7 +448,9 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                             Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(painterResource(AppIcons.key), null, Modifier.size(20.dp), tint = colors.accent)
                                 SettingsHeadingText("Key saved", "Ends in ...$suffix", Modifier.weight(1f))
-                                TooltipIconButton(AppIcons.more, "API key options", tint = colors.muted, enabled = !key.busy) {
+                                TooltipIconButton(AppIcons.more, "API key options", tint = colors.muted, enabled = !key.busy,
+                                    modifier = Modifier.focusRequester(keyOptionsOpener)) {
+                                    keyModalFocus.capture(keyOptionsOpener, recoveryOpener)
                                     keyOptions = true
                                 }
                             }
@@ -497,8 +514,17 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
             vm.requestKeyRemoval()
         }
     }
-    if (removal.dialogOpen) AlertDialog(
-        onDismissRequest = vm::cancelKeyRemoval,
+    if (removal.dialogOpen) KeyRemovalDialog(removal, key.busy, vm::removeKey, vm::cancelKeyRemoval)
+}
+
+/** ST-05b / LK-21: focus the safe action again when a failed operation becomes cancellable. */
+@Composable
+internal fun KeyRemovalDialog(
+    removal: KeyRemovalFeedback, keyBusy: Boolean, onRemove: () -> Unit, onCancel: () -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    AlertDialog(
+        onDismissRequest = onCancel,
         title = { Text(if (removal.keyDeleted) "Finish key removal" else "Remove API key?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
@@ -513,7 +539,7 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
             }
         },
         confirmButton = {
-            TextButton(onClick = vm::removeKey, enabled = !key.busy && !removal.busy) {
+            TextButton(onClick = onRemove, enabled = !keyBusy && !removal.busy) {
                 Text(when {
                     removal.busy -> "Removing…"
                     removal.error != null -> "Retry"
@@ -522,7 +548,9 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
             }
         },
         dismissButton = {
-            TextButton(onClick = vm::cancelKeyRemoval, enabled = !removal.busy) { Text("Cancel") }
+            val enabled = !removal.busy
+            val modifier = if (enabled) Modifier.focusRequester(rememberModalEntryFocus()) else Modifier
+            TextButton(onClick = onCancel, enabled = enabled, modifier = modifier) { Text("Cancel") }
         },
     )
 }

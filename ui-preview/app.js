@@ -851,12 +851,18 @@ function restoreFocus(snapshot) {
   const valid = snapshot && snapshot.page === currentPage && snapshot.modal === currentModal;
   const matching = valid ? nodes.filter(node => focusKey(node) === snapshot.key) : [];
   const selected = V.modalFocusIndex(matching.length, valid ? snapshot.ordinal : -1);
-  const safeCancel = ["rename","clearUsage","accountDeletion"].includes(currentModal) ? nodes.find(node => node.getAttribute("aria-label") === "Cancel" || node.textContent.trim() === "Cancel") : null;
+  const safeCancel = ["rename","clearUsage","accountDeletion","removeKey"].includes(currentModal) ? nodes.find(node => node.getAttribute("aria-label") === "Cancel" || node.textContent.trim() === "Cancel") : null;
   const usageFallback = !dialog && valid && currentPage === "usage" && ui.usageCleared
     ? nodes.find(node => node.closest(".usage-period") && node.getAttribute("aria-pressed") === "true") : null;
+  // ST-05b / LK-21: the saved-key overflow vanishes after deletion; prefer the
+  // remaining cleanup action, then the key setup link after confirmed cleanup.
+  const keyRemovalFallback = !dialog && valid && currentPage === "ai" &&
+    /API key options|Retry cleanup/.test(snapshot.key)
+    ? nodes.find(node => node.textContent.trim() === "Retry cleanup") ||
+      nodes.find(node => node.textContent.trim() === "Get an API key" || node.getAttribute("aria-label") === "Get an API key") : null;
   const target = selected >= 0 ? matching[selected] : dialog
     ? safeCancel || dialog.querySelector('.dialog-header button:not([disabled])') || dialog
-    : usageFallback || nodes.find(node => node.getAttribute("aria-label") === "Back") || nodes[0] || app.querySelector("h1");
+    : usageFallback || keyRemovalFallback || nodes.find(node => node.getAttribute("aria-label") === "Back") || nodes[0] || app.querySelector("h1");
   if (!target) return;
   if (target.tagName === "H1") target.tabIndex = -1;
   target.focus({ preventScroll: true });
