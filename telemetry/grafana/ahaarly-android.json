@@ -776,6 +776,58 @@
         }
       ],
       "description": "OB-L7: OS-recorded exit counts by prior process version and last known screen, observed at the next enabled startup. Not live ANR rate or uncaught crashes. Unknown version/screen are not attributed to the uploading build. No data is not zero."
+    },
+    {
+      "type": "table",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "id": 66,
+      "title": "Initial provider execution readiness by surface",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 88
+      },
+      "description": "All observed initial provider executions on each surface, including failures before intent classification. No retries in the denominator. Ready is a validator/response observation, not verified task correctness; missing uploads, legacy/zero-attempt and offline tasks are not claimed as successful.",
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob5 AS surface, blob3 AS app_version, SUM(_sample_interval * double1) AS initial_executions, SUM(_sample_interval * if(blob17 IN ('first_pass_ready','multi_call_ready','recovered_ready','review_or_choice','not_ready','cancelled'), 1, 0)) AS observed_initial_executions, SUM(_sample_interval * if(blob17 = '' OR blob17 = 'unobserved', 1, 0)) AS unobserved_initial_executions, SUM(_sample_interval * if(blob17 = 'first_pass_ready', 1, 0)) AS first_pass_ready, SUM(_sample_interval * if(blob17 = 'multi_call_ready', 1, 0)) AS multi_call_ready, SUM(_sample_interval * if(blob17 = 'recovered_ready', 1, 0)) AS recovered_ready, SUM(_sample_interval * if(blob17 = 'review_or_choice', 1, 0)) AS review_or_choice, SUM(_sample_interval * if(blob17 = 'not_ready', 1, 0)) AS not_ready, SUM(_sample_interval * if(blob17 = 'cancelled', 1, 0)) AS cancelled, SUM(_sample_interval * if(blob17 = 'first_pass_ready', 1, 0)) / NULLIF(SUM(_sample_interval * if(blob17 IN ('first_pass_ready','multi_call_ready','recovered_ready','review_or_choice','not_ready','cancelled'), 1, 0)), 0) AS observed_first_pass_ready_fraction FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'turn_execution' AND double12 = 0 AND $timeFilter GROUP BY surface, app_version ORDER BY initial_executions DESC LIMIT 50"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "id": 67,
+      "title": "Observed nutrition sync duplicate identities and coverage",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 96
+      },
+      "description": "Completed nutrition sync batches, not distinct users or all AI writes. Checked targets have at least one nonblank owned persisted record ID observed through existing permitted Health Connect reads. A duplicate means two distinct persisted IDs coexist for the same client ID. Unobserved includes unavailable/failed/denied reads or absent/blank IDs. Repeated syncs may observe the same target; blocked proposal attempts are separate.",
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob3 AS app_version, SUM(_sample_interval * double1) AS sync_observations, SUM(_sample_interval * double2) AS checked_targets, SUM(_sample_interval * double3) AS observed_duplicate_targets, SUM(_sample_interval * double4) AS unobserved_targets, SUM(_sample_interval * double3) / NULLIF(SUM(_sample_interval * double2), 0) AS observed_duplicate_fraction, SUM(_sample_interval * double2) / NULLIF(SUM(_sample_interval * (double2 + double4)), 0) AS observation_coverage FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'write_audit' AND blob6 = 'nutrition_sync' AND $timeFilter GROUP BY app_version ORDER BY sync_observations DESC LIMIT 50"
+        }
+      ]
     }
   ],
   "links": [
