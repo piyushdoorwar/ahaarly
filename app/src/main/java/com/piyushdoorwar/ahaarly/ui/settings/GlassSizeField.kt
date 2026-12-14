@@ -23,6 +23,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 @Composable
@@ -49,6 +50,7 @@ internal fun GlassSizeField(value: Double, onSave: (Double) -> Unit, enabled: Bo
             text = { OutlinedTextField(text, { text = it }, label = { Text("Volume in mL") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
                 isError = issue != null,
+                colors = ahaarlyOutlinedFieldColors(),
                 // LK-27: the reason Save is off, read with the field and on Save.
                 supportingText = if (issue != null) {
                     { Text(issue, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }

@@ -77,6 +77,7 @@ import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.ScreenContentWidth
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import com.piyushdoorwar.ahaarly.ui.update.UpdateUiState
 import com.piyushdoorwar.ahaarly.ui.update.UpdateViewModel
@@ -377,6 +378,7 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                         label = { Text(if (suffix == null) "API key" else "New API key") },
                         enabled = !key.busy,
                         shape = MaterialTheme.shapes.medium,
+                        colors = ahaarlyOutlinedFieldColors(),
                     )
                     if (!key.busy && input.text.isBlank()) Text("Enter your Anthropic API key to save.",
                         color = colors.muted, style = MaterialTheme.typography.bodyMedium)

@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +61,7 @@ import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.SelectField
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
@@ -124,10 +124,7 @@ fun ProfileScreen(
         }
     }
     BackHandler(enabled = (dirty || action.busy) && !choosePhoto && !photoActions && !discard) { requestBack() }
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        unfocusedBorderColor = colors.fieldBorder, focusedBorderColor = colors.accent,
-        disabledBorderColor = colors.border,
-    )
+    val fieldColors = ahaarlyOutlinedFieldColors()
     SettingsPage("Profile", requestBack, groupSpacing = AhaarlySpacing.xl, footer = {
         action.error?.let { Text(it, color = colors.warning,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }

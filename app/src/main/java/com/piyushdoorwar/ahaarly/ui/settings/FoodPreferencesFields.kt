@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.model.FoodPreferences
 import com.piyushdoorwar.ahaarly.core.model.PreferenceCatalog
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.util.Locale
 
@@ -42,7 +43,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onC
         }
         if ("other" in value.allergies) OutlinedTextField(value.otherAllergy,
             { onChange(value.copy(otherAllergy = it.take(80))) }, Modifier.fillMaxWidth(),
-            enabled = enabled, label = { Text("Other allergy") }, singleLine = true)
+            enabled = enabled, label = { Text("Other allergy") }, singleLine = true, colors = ahaarlyOutlinedFieldColors())
         Text("Diet", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val options = PreferenceCatalog.diets + listOfNotNull(value.diet?.takeUnless { it in PreferenceCatalog.diets }?.let { it to it })
@@ -69,7 +70,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onC
         }
         if ("other" in value.cuisines) OutlinedTextField(value.otherCuisine,
             { onChange(value.copy(otherCuisine = it.take(80))) }, Modifier.fillMaxWidth(),
-            enabled = enabled, label = { Text("Other cuisine") }, singleLine = true)
+            enabled = enabled, label = { Text("Other cuisine") }, singleLine = true, colors = ahaarlyOutlinedFieldColors())
         Text("Foods I avoid", style = MaterialTheme.typography.labelLarge)
         Text("Dislikes, not allergies. Tap a chip to remove it.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -80,7 +81,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onC
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(avoided, { avoided = it.take(40) }, Modifier.weight(1f),
-                label = { Text("Add a food") }, enabled = enabled, singleLine = true)
+                label = { Text("Add a food") }, enabled = enabled, singleLine = true, colors = ahaarlyOutlinedFieldColors())
             TextButton(enabled = enabled && value.withAvoidedFood(avoided) != value, onClick = {
                 onChange(value.withAvoidedFood(avoided)); avoided = ""
             }) { Text("Add") }
@@ -115,7 +116,7 @@ private fun CountryPicker(current: String?, onDismiss: () -> Unit, onSelect: (St
     }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Choose country") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search countries") }, singleLine = true)
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search countries") }, singleLine = true, colors = ahaarlyOutlinedFieldColors())
             LazyColumn(Modifier.heightIn(max = 320.dp)) {
                 items(filtered, key = { it.first }) { (code, label) ->
                     TextButton(onClick = { onSelect(code) }, modifier = Modifier.fillMaxWidth()) {
