@@ -193,6 +193,16 @@ class AppTelemetry(
     /** RSI-01: reuse the opt-out, bounded queue and foreground upload path. */
     internal fun learningGeneration(): Long = learningReceipts.generation()
 
+    /** Capture diagnostics consent generation before a write; never send local record identities. */
+    internal fun startNutritionWriteAudit(): (com.piyushdoorwar.ahaarly.core.telemetry.WriteAuditSummary) -> Unit {
+        val generation = learningGeneration()
+        val observing = enabled
+        return { audit ->
+            if (observing) recordLearning(TelemetryEvent("learning", "write_audit", screen = "day_chat",
+                writeAudit = audit), generation)
+        }
+    }
+
     internal suspend fun recordExecution(event: TelemetryEvent, turnId: String, proposalId: String?, generation: Long) =
         withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
             preferenceMutex.withLock {
