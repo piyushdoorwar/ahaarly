@@ -2092,9 +2092,10 @@ function dispatch(action) {
     case "sampleLabel": dispatch(["setPhotos", "composer", [V.labelSample]]); return;
     case "sampleSecondLabel": dispatch(["setPhotos", "composer", [V.secondLabelSample]]); return;
     case "reviewLocalLabel": {
-      const food = V.labelReview(draft.name, draft.amount);
+      const chat=day(),time=new Date().toTimeString().slice(0,5);
+      const date=chat.date||V.today;
+      const food=V.labelProposal(draft.name,draft.amount,date,date===V.today?time:"12:00");
       if (!food || state.dayChat !== data.chatId || !V.labelEditor(ui.composer, ui.photos)) break;
-      const chat = day(), time = new Date().toTimeString().slice(0, 5);
       chat.messages.push({role:"user", text:"Log " + food.amount + " g of " + food.name, photos:[...ui.photos], date:V.today, time});
       chat.messages.push({role:"assistant", text:"Read from label. Review before saving.", date:V.today, time,
         proposal:{foods:[food],drinks:[]}});

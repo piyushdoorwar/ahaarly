@@ -382,7 +382,9 @@ test("WS-11/12 draft public page spacing comparison on real HTML",async({browser
         await expect(page.locator("h1").first()).toBeVisible();
         expect(await page.locator("html").evaluate(e=>e.scrollWidth)).toBeLessThanOrEqual(width);
         expect(await page.locator("html").evaluate(e=>getComputedStyle(e).getPropertyValue("--space-l").trim())).toBe("16px");
-        await testInfo.attach(name+"-"+theme+"-"+width,{body:await page.screenshot({fullPage:true,animations:"disabled"}),contentType:"image/png"});
+        const file=testInfo.outputPath("draft-"+name+"-"+theme+"-"+width+".png");
+        await page.screenshot({path:file,fullPage:true,animations:"disabled"});
+        await testInfo.attach(name+"-"+theme+"-"+width,{path:file,contentType:"image/png"});
       }
     }
   }finally{await context.close();}

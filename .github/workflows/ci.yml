@@ -162,3 +162,12 @@ jobs:
         run: docker build -f backend/Dockerfile -t ahaarly:ci .
       - name: Run container, database, backup restore, and Playwright E2E checks
         run: bash backend/tests/smoke.sh ahaarly:ci --playwright
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ahaarly-web-design-review
+          path: |
+            ${{ runner.temp }}/ahaarly-admin-preview/*.png
+            backend/tests/e2e/test-results/**/draft-*.png
+          if-no-files-found: warn
+          retention-days: 14

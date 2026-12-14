@@ -1416,7 +1416,7 @@ const Ahaarly = (() => {
         const editing = foods.some(f => f.before);
         const pending = Boolean(selectedModal.pending);
         const reason = pending ? "Saving to Ahaarly. Health Connect sync follows if enabled." : D.reviewSaveReason(review, s.foodLog, Boolean(ui.busy), chat);
-        return modal(editing ? "Review changes" : foods.length ? (drinks.length ? "Review and save" : "Save to Health Connect") : "Review drinks", [
+        return modal(editing ? "Review changes" : foods.length ? (drinks.length || !s.settings.nutrition ? "Review and save" : "Save to Health Connect") : "Review drinks", [
           review?.planLink && t("Planned " + review.planLink.slot + " · " + dateLabel(review.planLink.date) + " · Preview only. Nothing is logged until Save.", "bodyMedium", "muted"),
           editing && foods.map(f => f.before ? t(f.name + " · Was: " + previousDetails(f) + " → " + portion(f) + " · " + number(f.kcal) + " kcal", "label") : t("Add " + f.name, "label")),
           foods.length > 0 && t("Tap an item to edit it. Scroll across to see all nutrients.", "bodyMedium", "muted"),

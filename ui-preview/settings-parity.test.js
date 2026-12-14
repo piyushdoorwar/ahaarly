@@ -28,3 +28,11 @@ test("PK-19 packaged save preference sets initial choice, explicit choice overri
  m.draft.add=true;assert.equal(checked().checked,true);
  m.data.saved=true;assert.equal(checked(),undefined);
 });
+
+test("LR-05/CF-11 local label proposal has a valid food day, time and meal before review",()=>{
+ const proposal=V.labelProposal("Synthetic snack",50,V.today,"12:00");
+ assert.equal(proposal.date,V.today);assert.equal(proposal.time,"12:00");assert.equal(proposal.meal,"Other");
+ assert.equal(proposal.kcal,50);assert.equal(V.labelProposal("Synthetic snack",50,V.today,"25:00"),null);
+ const s=V.seed(),ui={modal:{id:"review",data:{source:"manual"}},review:{foods:[proposal],drinks:[]}};
+ assert.equal(V.overlay(s,ui).title,"Review and save");s.settings.nutrition=true;assert.equal(V.overlay(s,ui).title,"Save to Health Connect");
+});

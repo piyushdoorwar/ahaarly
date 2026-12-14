@@ -187,6 +187,8 @@
 /* Management surfaces: avoid double insets and preserve dashboard card geometry. */
 :root[data-preview-design^="draft"] #app .body.with-band > .dashboard-period {padding-inline:0;}
 :root[data-preview-design^="draft"] #app .card-title {flex-wrap:wrap;align-items:center;}
+/* Keep readable titles intact; put tools on the next line when space runs out. */
+:root[data-preview-design^="draft"] #app .dashboard-card .card-title h2 {flex:1 0 max-content;min-width:0;max-width:100%;overflow-wrap:normal;word-break:normal;}
 :root[data-preview-design^="draft"] #app .dashboard-card-tools {margin-inline-start:auto;flex:none;}
 :root[data-preview-design^="draft"] #app .dashboard-macros .metric {min-width:0;}
 :root[data-preview-design^="draft"] #app .settings-tiles .link-row .copy {min-width:0;overflow-wrap:anywhere;}
@@ -213,5 +215,7 @@
 .auth-links .button {font-size:12px;min-height:48px;}
 .terms-check {display:flex;gap:12px;align-items:center;min-height:48px;line-height:1.45;}
 .terms-check input {flex:none;width:24px;height:24px;accent-color:var(--accent);}
-:root[data-preview-text="large"] .auth-draft .auth-art {max-height:130px;}
+/* Shrink the art itself, not the flexible region that anchors the actions. */
+:root[data-preview-text="large"] .auth-draft .thali-art {max-height:130px;}
+.auth-draft .auth-bottom {margin-block-start:auto;}
 :root[data-preview-text="large"] .terms-check {font-size:18px;}

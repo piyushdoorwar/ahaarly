@@ -137,6 +137,8 @@ async function run(){
     const review=app.locator(".overlay:not([inert]) .dialog");
     const save=review.getByRole("button",{name:"Save",exact:true});
     await save.waitFor();
+    assert.ok(!(await review.innerText()).includes("undefined"),"Review must show valid time/meal");
+    assert.match(await review.innerText(),/Other/);
     assert.equal(await save.evaluate(e=>!!e.closest(".review-action-footer")),true);
     const before=await save.boundingBox();
     await review.locator(".dialog-body").evaluate(e=>e.scrollTop=e.scrollHeight);
@@ -222,6 +224,8 @@ async function run(){
     assert.ok(googleBox.y+googleBox.height<=signFrame.y+signFrame.height);
     await screenshot("sign-in-draft-360-light");
     await select("size","600");await select("theme","dark");await select("text","large");
+    const largeFrame=await device.boundingBox(),largeButton=await google.boundingBox();
+    assert.ok(largeButton.y>largeFrame.y+largeFrame.height*0.65,"Large-text sign-in action stays in thumb zone");
     await screenshot("sign-in-draft-600-dark-large");
     await select("size","360");await select("text","normal");
     async function chooseGoogle(){
