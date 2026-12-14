@@ -7,14 +7,14 @@ public sealed class LabelInsightsV2Tests
 {
     private sealed record Vector(string Name, string Basis, string Classification, bool Verified,
         Dictionary<string, double> Nutrients, string[] Labels, double? PrintedServing = null,
-        bool Ineligible = false, Dictionary<string, string>? Check = null);
+        bool Ineligible = false, Dictionary<string, string>? Check = null, double? StoredServing = null);
 
     [Fact]
     public void LI_24_25_shared_v2_vectors()
     {
         using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "label-insights", "golden-vectors-v2.json"));
         var vectors = JsonSerializer.Deserialize<Vector[]>(stream, ProductRules.Json)!;
-        Assert.True(vectors.Length >= 76);
+        Assert.True(vectors.Length >= 130);
         foreach (var vector in vectors)
         {
             Assert.All(vector.Nutrients.Keys, key => Assert.Contains(ProductRules.Nutrients, n => n.Key == key));
@@ -26,7 +26,7 @@ public sealed class LabelInsightsV2Tests
                 _ => throw new InvalidOperationException("Unknown test classification"),
             };
             var result = LabelInsightsV2.Evaluate(vector.Basis, vector.Nutrients, classification,
-                vector.Verified, printedServing: vector.PrintedServing);
+                vector.Verified, storedServing: vector.StoredServing, printedServing: vector.PrintedServing);
             if (vector.Ineligible) { Assert.Null(result); continue; }
             Assert.NotNull(result);
             Assert.Equal("LI-2026-2", result.Ruleset);
@@ -50,6 +50,24 @@ public sealed class LabelInsightsV2Tests
             InsightClassification.Food, true)!;
         Assert.Equal(2, Assert.Single(salt.Labels).Value, 6);
         Assert.Equal("g", salt.Labels[0].Unit);
+    }
+
+    [Fact]
+    public void LI_25a_changed_class_requires_fresh_evidence_and_preview_is_uncached()
+    {
+        var original = CatalogFixtures.Product with { Basis = "g", NutritionClassification = "food",
+            NutritionClassificationEvidence = "Original classification evidence", Nutrients = new() { ["protein_g"] = 12m } };
+        var row = new ProductVersion(original, 1, DateTimeOffset.Parse("2026-12-14T00:00:00Z"), false);
+        var proposed = original with { NutritionClassification = "edible_oil_fat", Nutrients = new() { ["protein_g"] = 2m } };
+        var invalidated = LabelInsightsV2.PublicationEvidence(proposed, original);
+        Assert.Null(invalidated.NutritionClassification);
+        Assert.Null(invalidated.NutritionClassificationEvidence);
+        Assert.Empty(LabelInsightsV2.Preview(invalidated)!.Labels);
+        Assert.Equal("high_protein", Assert.Single(LabelInsightsV2.ForProduct(row)!.Labels).Id);
+        var reconfirmed = proposed with { NutritionClassificationEvidence = "New explicit oil evidence" };
+        Assert.Equal("edible_oil_fat", LabelInsightsV2.PublicationEvidence(reconfirmed, original).NutritionClassification);
+        Assert.Empty(LabelInsightsV2.Preview(reconfirmed)!.Labels);
+        Assert.Equal("high_protein", Assert.Single(LabelInsightsV2.ForProduct(row)!.Labels).Id);
     }
 
     [Fact]
