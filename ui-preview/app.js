@@ -482,7 +482,8 @@ function block(d) {
     }
     case "google": return act("button primary block", d.busy ? "Signing in…" : "Continue with Google", d.busy ? null : d.action);
     case "chip": {
-      const chip = act("chip" + (d.selected ? " selected" : ""), d.label, d.action);
+      const chip = act("chip" + (d.selected ? " selected" : ""), d.label, d.action,
+        d.check && d.selected ? [labelIcon("check"), el("span", "", d.label)] : [d.label]);
       chip.setAttribute("aria-pressed", Boolean(d.selected));
       return chip;
     }

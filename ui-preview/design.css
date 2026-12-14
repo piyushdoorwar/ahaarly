@@ -304,7 +304,7 @@
 :root #app .usage-period .chip {display:flex;align-items:center;justify-content:center;gap:4px;border:0;border-radius:0;min-height:48px;padding:6px 4px;color:var(--ink);background:transparent;white-space:nowrap;font-size:14px;}
 :root #app .usage-period .chip + .chip {border-inline-start:1px solid var(--borderStrong);}
 :root #app .usage-period .chip.selected {background:var(--primaryTint);color:var(--accent);}
-:root #app .usage-period .chip.selected::before {content:"✓";font-weight:600;}
+:root #app .usage-period .chip > .icon {width:18px;height:18px;flex:none;}
 :root #app .usage-period .chip:focus-visible {outline-offset:-3px;}
 :root #app .usage-totals .metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
 :root #app .usage-totals .metric {gap:0;}

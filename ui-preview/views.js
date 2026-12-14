@@ -1252,7 +1252,7 @@ const Ahaarly = (() => {
         const unknown=calls.length-costs.length,known=costs.reduce((a,b)=>a+b,0);
         const usd=n=>n===0?"$0.00":n<.0001?"< $0.0001":"$"+n.toFixed(n<1?4:2);
         const mealCount=new Set(s.foodLog.filter(x=>x.date>=addDate(today,-days)&&x.date<=today).map(x=>x.date+"|"+x.meal)).size;
-        return screen("Usage", [node("structured",{className:"usage-period"},["Today","7 days","30 days"].map(label=>chip(label,["usagePeriod",label],usagePeriod===label))),
+        return screen("Usage", [node("structured",{className:"usage-period"},["Today","7 days","30 days"].map(label=>({...chip(label,["usagePeriod",label],usagePeriod===label),check:true}))),
           statusCard(node("structured",{className:"settings-status-heading"},[
             node("structured",{className:"settings-heading-copy"},[t("Estimated AI cost (USD)","bodyMedium","muted"),
               unknown>0&&costs.length>0&&t("Known subtotal","label","muted"),
