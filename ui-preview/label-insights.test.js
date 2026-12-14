@@ -64,3 +64,17 @@ test("LI-26 v2 groups warnings and strengths; unknown classification never falls
   assert.deepEqual(drink.labels.map(l=>l.id),["high_sugar"]);
   assert.deepEqual(drink.suppressed.map(l=>l.id),["low_sugar"]);
 });
+
+test("LI-24 shared v2 vectors also match the canonical browser preview",()=>{
+  const vectors=require("../shared/label-insights/golden-vectors-v2.json");
+  const keys={protein_g:"p",fat_g:"f",carbs_g:"c",fiber_g:"fiber"};
+  assert.ok(vectors.length>=130);
+  for(const v of vectors){
+    const food={amount:v.storedServing??100,unit:v.basis,nutritionClassification:v.classification,nutritionClassificationEvidence:"Synthetic verified evidence"};
+    for(const [k,value] of Object.entries(v.nutrients)) food[keys[k]||k]=value;
+    const result=I.evaluateV2(food,v.verified?"catalog":"capture",v.printedServing);
+    if(v.ineligible){assert.equal(result,null,v.name);continue;}
+    assert.deepEqual(result.labels.map(l=>l.id),v.labels,v.name);
+    for(const [id,outcome] of Object.entries(v.check||{}))assert.equal(result.checks.find(c=>c.id===id)?.outcome,outcome,v.name+" "+id);
+  }
+});
