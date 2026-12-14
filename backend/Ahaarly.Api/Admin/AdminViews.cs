@@ -184,6 +184,7 @@ internal static partial class AdminViews
             {(barcode is null ? "" : CopyBarcode(barcode))}
             <form method="post" action="{action}" data-nutrition-preview-form>
                 {version}
+                {(draft is null ? "" : $"<input type=\"hidden\" name=\"nutritionPreviewDraftId\" value=\"{draft.Id}\">")}
                 <section class="panel"><h2>Product details</h2>
                     <div class="fields">
                     {Field("barcode", "Barcode (GTIN)", 14, locked: barcode is not null)}
@@ -213,7 +214,7 @@ internal static partial class AdminViews
                 <section class="panel nutrition-preview" aria-label="Nutrition insights preview">
                     <h2>Nutrition insights preview</h2>
                     <p data-nutrition-status role="status"></p>
-                    <div data-nutrition-preview-result>{AdminNutritionPreview.FromFields(fields, active ?? comparison)}</div>
+                    <div data-nutrition-preview-result>{AdminNutritionPreview.FromFields(fields, active ?? comparison, draft is null ? null : ProductRules.Read(draft.Document))}</div>
                     <button type="button" data-nutrition-recalculate hidden>Recalculate preview</button>
                     <noscript><p>Preview reflects the loaded values. Save the draft and reopen it to recalculate; no automatic approval.</p></noscript>
                 </section>
