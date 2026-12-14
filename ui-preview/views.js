@@ -63,7 +63,8 @@ const Ahaarly = (() => {
     return {reason, canAddPhoto: enabled && !reason, canOpen: enabled && (!reason || hasBarcode)};
   }
   const compose = (ui, editor = false, disabled = false) => node("composer", { text: ui.composer, photos: ui.photos, editor, disabled,
-    identityHint: ui.labelHint && D.photoIdentityIssue(ui.photos,editor?ui.data?.catalogBarcode:null) ? ui.labelHint : "" });
+    identityHint: ui.labelHint && D.photoIdentityIssue(ui.photos,editor?ui.data?.catalogBarcode:null) ? ui.labelHint : "",
+    productChoices: !editor && ui.labelHint && ui.page === "day" ? D.productPhotoChoices(ui.photos) : [] });
   const screen = (title, children, opts = {}) => ({ title, children: children.flat(Infinity).filter(Boolean), ...opts });
   const modal = (title, children, kind = "alert", opts = {}) => screen(title, children, { kind, ...opts });
   const go = (page, data) => ["go", page, data];
