@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/release.yml"
 # Provided by GitHub Actions itself; never created by hand.
 BUILT_IN = {"GITHUB_TOKEN"}
+PLAY_SECRET = "AHAARLY_PLAY_SERVICE_ACCOUNT_JSON"
+PLAY_EVIDENCE = ROOT / "spec/drive-sync-acceptance.json"
 _REFERENCE = re.compile(r"\bsecrets\.([A-Za-z_][A-Za-z0-9_]*)")
 
 
@@ -46,12 +48,27 @@ def missing(needed: set[str], present: set[str]) -> list[str]:
     return sorted(needed - present)
 
 
+def play_enabled(evidence) -> bool:
+    # Only explicit false defers Play; malformed evidence fails closed at DS-24.
+    return not (isinstance(evidence, dict) and evidence.get("enforced") is False)
+
+
 def main() -> int:
     text = WORKFLOW.read_text()
     needed = required(text)
+    try:
+        evidence = json.loads(PLAY_EVIDENCE.read_text())
+    except (OSError, ValueError):
+        evidence = None
+    enabled = play_enabled(evidence)
+    if not enabled:
+        needed.discard(PLAY_SECRET)
     present = existing()
     for environment in environments(text):
         present |= existing(environment)
+    # PL-10 requires the credential specifically in the production environment.
+    if enabled and PLAY_SECRET in needed and PLAY_SECRET not in existing("production"):
+        present.discard(PLAY_SECRET)
     gaps = missing(needed, present)
     if gaps:
         print("Missing secrets that release.yml reads:", ", ".join(gaps))
