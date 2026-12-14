@@ -37,6 +37,9 @@ internal object DayLabelRouting {
         val labels = reads.indices.filter { index ->
             reads[index]?.reading?.isLabel == true || index in previouslyRecognized
         }
+        if (labels.any { codes.getOrNull(it).orEmpty().isEmpty() } &&
+            codes.indices.any { it !in labels && codes[it].isNotEmpty() })
+            return issue("A label has no decoded identity and another photo has a barcode. Choose which product to review separately.")
         if (labels.size > 1) {
             val shared = codes.flatten().distinct().singleOrNull()
             if (shared == null || labels.any { codes.getOrNull(it)?.singleOrNull() != shared })
@@ -49,6 +52,26 @@ internal object DayLabelRouting {
                 return issue("The labels disagree about nutrition. Keep a clear label for the intended pack and review it separately.")
         }
         return null
+    }
+
+    /** Explicit, conservative alternatives, never infer association from photo order.
+     * Unidentified labels stand alone; conflicting panels split; a photo with
+     * several decoded products is not an eligible single-product selection.
+     * Ordinary/unidentified non-label images remain unassigned.
+     */
+    fun productChoices(reads: List<PhotoLabelRead?>, decoded: List<Set<String>?>): List<List<Int>> {
+        if (identityIssue(reads, decoded = decoded) == null) return emptyList()
+        val codes = reads.indices.map { index ->
+            decoded.getOrNull(index).orEmpty().mapNotNull(::canonicalBarcode).toSet()
+        }
+        val groups = codes.indices.filter { codes[it].size == 1 }.groupBy { codes[it].single() }
+        val choices = groups.values.flatMap { group ->
+            if (identityIssue(group.map { reads[it] }, decoded = group.map { codes[it] }) == null)
+                listOf(group)
+            else group.map { listOf(it) }
+        } + reads.indices.filter { codes[it].isEmpty() && reads[it]?.reading?.isLabel == true }
+            .map { listOf(it) }
+        return choices.filter { it.size < reads.size }.sortedBy { it.first() }
     }
 
     fun blocks(reads: List<PhotoLabelRead?>): List<JsonObject> {
