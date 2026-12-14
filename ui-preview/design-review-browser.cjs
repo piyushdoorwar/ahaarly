@@ -100,7 +100,7 @@ async function run(){
         await opener.press("Shift+F10");
         await polishPage.getByRole("button",{name:"Rename",exact:true}).click();
         const dialog=polishPage.getByRole("dialog",{name:"Rename chat"});
-        assert.ok(await dialog.getByRole("button",{name:"Close",exact:true}).evaluate(e=>document.activeElement===e));
+        assert.ok(await dialog.getByRole("button",{name:"Cancel",exact:true}).evaluate(e=>document.activeElement===e));
         return dialog;
       };
       const initialTitle=await opener.locator("strong").innerText();

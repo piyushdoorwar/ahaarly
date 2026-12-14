@@ -848,7 +848,8 @@ function restoreFocus(snapshot) {
   const matching = valid ? nodes.filter(node => focusKey(node) === snapshot.key) : [];
   const selected = V.modalFocusIndex(matching.length, valid ? snapshot.ordinal : -1);
   const target = selected >= 0 ? matching[selected] : dialog
-    ? dialog.querySelector('.dialog-header button:not([disabled])') || dialog
+    ? dialog.querySelector('.dialog-header button:not([disabled])') ||
+      (currentModal === "rename" ? dialog.querySelector('button[aria-label="Cancel"]:not([disabled])') : null) || dialog
     : nodes.find(node => node.getAttribute("aria-label") === "Back") || nodes[0] || app.querySelector("h1");
   if (!target) return;
   if (target.tagName === "H1") target.tabIndex = -1;
