@@ -164,6 +164,40 @@ describe("Cloudflare telemetry Worker", () => {
     assert.equal(ctx.androidPoints.length, 1);
   });
 
+  it("RSI-03 separates readiness, recovery, choices, failures and unknown coverage", async () => {
+    const ctx = createTestEnv();
+    const base = {skill:"food_proposal",outcome:"proposal_ready",attempts:1,qualityObserved:true};
+    const cases = [
+      [base,"first_pass_ready"],
+      [{...base,attempts:2},"multi_call_ready"],
+      [{...base,attempts:2,validationFailures:1},"recovered_ready"],
+      [{...base,skill:"my_food_choice",outcome:"reply_ready"},"review_or_choice"],
+      [{...base,skill:"unknown",outcome:"provider_failure"},"not_ready"],
+      [{...base,outcome:"cancelled"},"cancelled"],
+      [{...base,attempts:0},"unobserved"],
+      [{...base,qualityObserved:false},"unobserved"],
+    ];
+    const payload = {installId:"7c9e6679-7425-40de-944b-e07fc1f90ae7",appVersion:"0.3.3",sdkInt:35,
+      events:cases.map(([learning])=>({category:"learning",name:"turn_execution",learning}))};
+    const res = await worker.fetch(jsonRequest("/telemetry/v1/android",payload),ctx.env);
+    assert.equal(res.status,202);
+    assert.deepEqual(ctx.androidPoints.map(p=>p.blobs[16]),cases.map(([,quality])=>quality));
+    assert.equal(ctx.androidPoints[3].blobs[4],"my_foods");
+  });
+
+  it("RSI-03 stores only bounded duplicate observations and rejects impossible counts", async () => {
+    const ctx=createTestEnv();
+    const payload={installId:"7c9e6679-7425-40de-944b-e07fc1f90ae7",appVersion:"0.3.3",sdkInt:35,
+      events:[{category:"learning",name:"write_audit",writeAudit:{checked:3,duplicates:1,unobserved:2,recordId:"private-record"}}]};
+    const send=()=>worker.fetch(jsonRequest("/telemetry/v1/android",payload),ctx.env);
+    assert.equal((await send()).status,202);
+    assert.deepEqual(ctx.androidPoints[0].doubles,[1,3,1,2]);
+    assert.ok(!JSON.stringify(ctx.androidPoints[0]).includes("private-record"));
+    assert.ok(!JSON.stringify(ctx.androidPoints[0]).includes(payload.installId));
+    payload.events[0].writeAudit.duplicates=4;
+    assert.equal((await send()).status,400);
+  });
+
   it("OB-01 accepts valid Android usage and Health Connect batches without embedded credentials", async () => {
     const ctx = createTestEnv();
     // RL-27: Kotlin serializes the same invented fixture, Worker accepts it.
