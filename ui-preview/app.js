@@ -28,6 +28,7 @@ function initialUi() {
     data: {}, history: [], modal: null, overlayHistory: [], period: "Today",
     usagePeriod: "7 days", fields: {}, query: "", composer: "", photos: [], error: "",
     chatDrafts: {}, dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
+    recoveryFixture: Boolean(state.deletionReceipt),
     updateBanner: state.update === "available" && !state.installed
   };
 }
@@ -1776,12 +1777,39 @@ function startKeyRemovalFixture(modal) {
     if (ui.modal) focusOverlay();
   },350);
 }
+// GA-L2a: acceptance must be acknowledged before entering the pending account gate.
+function startAccountDeletionFixture(modal) {
+  if (ui.modal !== modal || !V.accountDeletionFeedback(state,modal,Boolean(ui.busy)).enabled) return;
+  const page = ui.page, mode = ui.mode;
+  modal.pending = true;
+  modal.error = "";
+  draw();
+  setTimeout(() => {
+    if (ui.modal !== modal || ui.page !== page) return;
+    const result = V.commitAccountDeletionFixture(state,modal,mode,next=>localStorage.setItem(storageKey,JSON.stringify(next)));
+    delete modal.pending;
+    if (result.error) {
+      modal.error = result.error;
+      draw();
+      focusOverlay();
+      return;
+    }
+    state = result.next;
+    close(true);
+    ui = initialUi();
+    ui.mode = connections.value;
+    if (result.checkSignIn) ui.error = "Your session is no longer valid. Sign in to check your account status.";
+    else ui.page = "deletionReceipt";
+    draw();
+  },350);
+}
 function dispatch(action) {
   const [id, a, b, replace] = action;
   const m = ui.modal || { data: {}, draft: {} };
   const data = m.data;
   const draft = m.draft;
   const previousModal = ui.modal?.id;
+  if (V.accountDeletionLocked(m)) return;
   if ((["review","webProductReview","shareCatalogProduct","foodEditor","deleteSaved","clearUsage","driveAccount","deleteDrive","removeKey"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
     case "go": go(a, b); break;
@@ -1801,17 +1829,20 @@ function dispatch(action) {
       ui.error = "";
       simulate("signIn", online => {
         if (!online) { ui.error = "Couldn't sign in. Try again."; return; }
+        if (state.deletionReceipt) {
+          state.signed = false;
+          ui.recoveryFixture = true;
+          return;
+        }
         state.signed = true;
         selectChat(state.chats.find(c => c.date === V.today) || newChat(V.today));
         if (!state.askedNutrition) { state.askedNutrition = true; open("welcome"); }
       });
       break;
-    case "demoAccountDeletion":
-      if (ui.busy) break;
-      close(true);
-      state.signed = false;
-      ui = initialUi();
-      ui.mode = connections.value;
+    case "demoAccountDeletion": startAccountDeletionFixture(m); return;
+    case "continueDeletionReceipt":
+      if (ui.page !== "deletionReceipt" || !state.deletionReceipt) break;
+      ui.page = "signIn";
       ui.recoveryFixture = true;
       break;
     case "confirmRecoveryFixture":
@@ -1821,6 +1852,7 @@ function dispatch(action) {
       simulate("recoveryFixture", online => {
         if (!online) { ui.error = "Couldn't verify account status. Check your connection and try again."; return; }
         delete ui.recoveryFixture;
+        delete state.deletionReceipt;
         state.signed = true;
         selectChat(state.chats.find(c => c.date === V.today) || newChat(V.today));
       });

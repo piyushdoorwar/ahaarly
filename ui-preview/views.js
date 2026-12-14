@@ -371,6 +371,33 @@ const Ahaarly = (() => {
     return next.keyCleanupPending ? {next,error:"Key already removed. Couldn't clear the model cache. Retry cleanup."} :
       {next,message:"Key removed"};
   }
+  // GA-L2a: synthetic request/receipt only, never a real account or service call.
+  function accountDeletionFeedback(state, modal, busy = false) {
+    const pending = Boolean(modal?.pending);
+    const valid = modal?.id === "accountDeletion" && state.signed && !state.deletionReceipt;
+    return {enabled:Boolean(valid && !pending && !busy),dismissible:!pending,
+      label:pending ? "Submitting request…" : modal?.error ? "Retry" : "Request deletion",
+      detail:pending ? "Submitting request…" : !valid ? "Sign in to your account before requesting deletion." :
+        modal?.error || (busy ? "Wait for the current action to finish." : "")};
+  }
+  function accountDeletionLocked(modal) {
+    return modal?.id === "accountDeletion" && Boolean(modal.pending);
+  }
+  function commitAccountDeletionFixture(state, modal, mode, write) {
+    if (!accountDeletionLocked(modal) || !accountDeletionFeedback(state,{...modal,pending:false}).enabled)
+      return {error:"Review the account deletion request again."};
+    if (mode === "offline" || mode === "account-deletion-failure")
+      return {error:"Couldn't submit the deletion request. Your account is still signed in. Try again."};
+    const next = structuredClone(state);
+    next.signed = false;
+    if (mode === "account-deletion-session-rejected") {
+      try { write(next); } catch (_) { return {error:"Couldn't save the simulated account status. Try again."}; }
+      return {next,checkSignIn:true};
+    }
+    next.deletionReceipt = {reference:"PREVIEW-DELETION-001",date:today};
+    try { write(next); } catch (_) { return {error:"Couldn't save the simulated request. Your account is still signed in. Try again."}; }
+    return {next,receipt:next.deletionReceipt};
+  }
   function catalogSaveRoute(settings, eligible, seed) {
     if (settings.shareCatalogProducts === false || !eligible) return seed ? "blocked" : "local";
     return seed || !settings.catalogSharingNoticeSeen ? "confirm" : "automatic";
@@ -814,10 +841,19 @@ const Ahaarly = (() => {
     const selectedFood = s.foods.find(f => f.id === ui.data?.id) || product;
 
     switch (p) {
+      case "deletionReceipt": return screen("", [center(mark(true),
+        t("Deletion request submitted", "large"),
+        node("status",{text:"Your access is suspended while the simulated request is reviewed.",state:"done",live:true}),
+        t("Reference: " + (s.deletionReceipt?.reference || "Unavailable")),
+        s.deletionReceipt?.date && t("Requested: " + dateLabel(s.deletionReceipt.date)),
+        t("Your food log and Drive backups remain unchanged. Preview only.", "bodyLarge", "muted"),
+        button("Continue to sign in", ["continueDeletionReceipt"], "primary", true))], {className:"sign-in"});
       case "signIn": return screen("", [center(mark(true), requiresUpdate(s, ui)
         ? requiredUpdate("Install a newer version to sign in to Ahaarly.")
         : ui.recoveryFixture ? [
           t("Your account deletion is under review", "large"),
+          s.deletionReceipt && t("Reference: " + s.deletionReceipt.reference),
+          s.deletionReceipt && t("Requested: " + dateLabel(s.deletionReceipt.date)),
           t("Your data on this phone and in Google Drive remains yours. Preview only.", "bodyLarge", "muted"),
           button(recoveryFeedback("cancel", !!ui.busy).label, ui.busy ? null : open("fixtureRecovery"), "primary", true),
           button("Sign out", ui.busy ? null : ["exitRecoveryFixture"], "text"),
@@ -1476,7 +1512,15 @@ const Ahaarly = (() => {
         ]);
       }
       case "fixtureRecovery": return confirm("Cancel request?", "Withdraw the simulated deletion request and verify account access? No real account is changed.", "Cancel request", ["confirmRecoveryFixture"]);
-      case "accountDeletion": return confirm("Request account deletion?", "Ahaarly will suspend access while an operator reviews your request. Your phone and Drive data remain under your control. This preview never submits a real request.", "Request deletion", ["demoAccountDeletion"], "danger");
+      case "accountDeletion": {
+        const feedback = accountDeletionFeedback(s,selectedModal,Boolean(ui.busy));
+        return modal("Request account deletion?", [
+          t("Ahaarly will suspend access while an operator reviews your request. Your phone and Drive data remain under your control. This preview never submits a real request."),
+          feedback.detail && node("status",{text:feedback.detail,state:selectedModal.pending ? "running" : selectedModal.error ? "failed" : "waiting",live:true}),
+          row("end",button("Cancel",feedback.dismissible ? ["close"] : null,"text"),
+            button(feedback.label,feedback.enabled ? ["demoAccountDeletion"] : null,"danger"))
+        ]);
+      }
       case "signOut": return confirm("Sign out of Ahaarly?", "Your food log, chats, and saved foods stay on this phone. Sign in with Google again anytime to continue.", "Sign out", ["signOut"], "danger");
       case "driveAuth": return confirm("Connect Google Drive", "Allow Ahaarly to store its backups in Google Drive for " + demo.email + "?", ui.busy?.operation === "drive" ? "Connecting…" : "Allow", ui.busy ? null : ["connectDrive"]);
       case "driveAccount":
@@ -1649,7 +1693,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

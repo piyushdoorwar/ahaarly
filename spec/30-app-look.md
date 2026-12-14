@@ -525,3 +525,7 @@ LK-25/26: simulated account-bound confirmation, pending lock, partial deletion a
 ### ST-05b key removal preview parity
 
 LK-25/26: synthetic pending, pre-deletion failure, partial cleanup failure, retry and completion states. No real credential operations; CI/browser acceptance pending.
+
+### GA-L2a account deletion submission preview parity
+
+LK-24/25/26: synthetic pending lock, retryable failure, accepted receipt, pending gate and session-rejection check path; no real account operations or local data removal. Regression tests added; CI/browser acceptance pending.
