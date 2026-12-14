@@ -118,8 +118,8 @@ before it is built in Compose.
 - LK-08 **Starters are cards.** The empty conversation (EC-01) keeps the bowl mark and
   prompt, adds one line under the prompt in `bodyMedium` `muted` ("Tell me what you ate, or
   send a photo."), and shows its starters as full-width outlined cards instead of chips:
-  `surface`, 1dp `border`, 16dp radius, 16dp by 14dp padding, `bodyLarge` `ink` text, 8dp
-  apart, with the LK-07 pressed line. Under the composer, only while the chat has no
+  `surface`, 1dp `border`, 16dp radius, `bodyLarge` `ink` text, 8dp
+  apart, with the LK-07 pressed line. The equal-width starter stack is centered on the same axis as the mark and prompt, fills the available width up to 372dp (372px in preview), and centers each label. Under the composer, only while the chat has no
   messages, one line in `labelSmall` `muted` with an info icon: "Estimates can be wrong.
   Check them before you save." Follow-up buttons (FU-01) stay chips.
 
@@ -541,3 +541,12 @@ LK-22/40 preview action reachability: review/save, packaged portion and entry/sa
 Management preview alignment: LK-22/24/26/27/31 Profile pinned Save, failed local-save retry, structured preference chips, Today's plan panel, daily suggestion toggle and scoped step refresh states. Draft management layouts avoid double dashboard insets and wrap headers/controls. Browser/device acceptance pending; no production theme change.
 
 LK-25 cross-surface review: see [screen and state coverage](../ui-preview/coverage.md) for the explicit screen inventory, requirement groups, automated journey evidence and outstanding release gates. Coverage is not a claim that every state or device has been accepted. WS-11/12 draft fixture comparisons and remaining Settings preview parity are included; production Draft changes remain unapproved.
+
+### 2026-12-14 canonical polish (approved)
+
+- LK-02/08/27: no redundant idle composer helper such as “Type a message or attach a photo.” The placeholder, attachment and dictation controls are sufficient. Empty text/whitespace still cannot send; preserve actionable blocking feedback when the Send action is visible, and keep the existing estimate warning on empty chats. Apply to day and My Foods chat.
+- LK-08: center the equal-width starter stack (maximum 372dp) and every label below the centered prompt. Existing starter selection, focus and eligibility behavior is unchanged.
+- LK-41: app surfaces (drawer history, chat, lists, sheets and tables) use natural native scrolling with no persistent scrollbar/thumb. Preview hides scrollbar chrome within the simulated app while keeping touch, mouse wheel, keyboard and programmatic scrolling. Do not hide the host browser's scrollbar or change overflow to hidden to achieve this. Native LazyColumn scrolling remains unchanged.
+- LK-42 / LI-10/11: compact contextual info glyphs use 16dp (16px at default preview text size), muted tint, vertically centered next to the row text, with a separate 48dp minimum actionable target and accessible label. Do not shrink the hit area or replace regular navigation/menu icons. Larger preview text may scale the glyph to 20px. Existing small inline estimate/warning glyphs remain unchanged.
+
+Preview and native starter/label changes implemented; browser visual, CI and device acceptance pending.

@@ -1047,10 +1047,15 @@ private fun ConversationPrompt(
             Text("What did you eat?", textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
             Text(if (needsApiKey) "Log simple entries without AI, or set up AI for descriptions and photos." else "Tell me what you ate, or send a photo.", textAlign = TextAlign.Center, color = colors.muted,
                 style = MaterialTheme.typography.bodyMedium)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.widthIn(max = 372.dp).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 starters.forEach { starter ->
                     InteractiveCard(onClick = { onStarter(starter) }) {
-                        Text(starter, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
+                        Text(starter, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                            color = colors.ink, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }

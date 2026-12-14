@@ -148,11 +148,11 @@ Checked 2026-12-13 against the primary documents:
   sheet, the catalog-prefilled editor, the product capture review (PK) and the My Foods
   detail page. Badges are LK-11 pills: warnings in the `check` tone with a small
   Material Symbols icon, positives in the `good` tone. A trailing `info` icon button
-  ("About these labels", 48dp target) opens the LI-12 sheet. Badges wrap onto a second
+  ("About these labels", 16dp visible glyph, 48dp target) opens the LI-12 sheet. Badges wrap onto a second
   line rather than truncate. A food with no labels and nothing "not checked" shows no
   row. *(test: badge list for each golden example)*
 - LI-11 **Afterwards: an info icon.** In compact lists, a food with at least one label shows
-  a small outlined `info` icon (Material Symbols, `muted`, 48dp touch target) after its
+  a small outlined `info` icon (Material Symbols, `muted`, 16dp glyph, 48dp touch target) after its
   calories: My Foods rows, and food log rows whose entry links to an eligible saved food
   (`my_food_id`). Tapping it opens the LI-12 sheet and nothing else. Food log rows show
   the labels of the food, not of the amount eaten.

@@ -95,7 +95,7 @@ private fun InsightInfoButton(modifier: Modifier = Modifier, onClick: () -> Unit
     val colors = LocalAhaarlyColors.current
     IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
         Icon(painterResource(AppIcons.info), contentDescription = "About these labels",
-            modifier = Modifier.size(20.dp), tint = colors.muted)
+            modifier = Modifier.size(16.dp), tint = colors.muted)
     }
 }
 

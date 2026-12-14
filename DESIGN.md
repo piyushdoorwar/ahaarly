@@ -163,8 +163,8 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   initials in semibold. Use 84dp with 27sp initials in Profile and 40dp with 16sp
   initials in the drawer. Center the person icon when there are no initials or photo.
 - **Empty conversation**: a centered bowl mark, meal prompt, and an API key shortcut when
-  setup is needed, then up to three outlined starter cards. An estimate note sits beneath
-  the composer until the first message.
+  setup is needed, then up to three outlined starter cards, centered as a stack (maximum 372dp), with centered labels. An estimate note sits beneath
+  the composer until the first message. No redundant idle composer hint; real action blockers still have feedback.
 - **Follow-up buttons**: Chip style, at most three, under the card they belong to (FU-01).
 - **Settings**: AI setup and Health Connect each have a row that opens a dedicated page.
   Health Connect groups nutrition permissions, Dashboard reads, drink sync, and Claude access.
@@ -281,3 +281,6 @@ Use one dominant action per section, progressive disclosure and context-specific
 ## Button microinteractions (LK-26..32, WS-10)
 
 Use shared stateful controls: idle → pending → verified success/check, unchanged or scoped error/retry; preserve geometry, prevent duplicate submit, don't conflate local save with sync. Explicit copy shows “Copied” for about 1–2 seconds then resets (or existing scoped status when the menu closes), only on success; keep clipboard private. Explain disabled actions beside the control, not only by dimming it; use accessible inline validation and retain entered values. Native switches transition without custom bounce and reflect persisted truth. Prefer existing labelled action sheets over a new floating plus, and selective shared-element transitions over ubiquitous animation. Hold/slide confirmation, optional error emphasis and translucent image controls are prototype candidates only, never mandatory; retain equivalent accessible confirmation, token-based opaque fallback, reduced motion and domain safety. No heart-pop reward system or liquid-glass theme; existing rare save pulse/haptic is sufficient.
+
+- **Natural scroll**: keep native scrolling without persistent scrollbar chrome; hide only the scrollbar in the simulated app, not the scroll interaction or outer browser scrollbar.
+- **Contextual info**: use a quiet 16dp visible glyph beside row text and a separate accessible 48dp touch target. Keep ordinary navigation and action icons at their own specified sizes.

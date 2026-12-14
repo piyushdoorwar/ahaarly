@@ -91,7 +91,8 @@ internal fun composerControl(hasContent: Boolean, canStopReply: Boolean): Compos
     else -> ComposerControl.MIC
 }
 
-/** LK-27: the Send gate also supplies its actionable explanation. */
+/** LK-27: the Send gate supplies an actionable explanation only for a visible Send control.
+ * An empty draft is normal; its internal eligibility reason must not appear as helper text. */
 internal fun composerSendReason(enabled: Boolean, listening: Boolean, hasContent: Boolean): String? = when {
     !enabled -> "Wait for the current action to finish."
     listening -> "Finish or cancel dictation to send."
