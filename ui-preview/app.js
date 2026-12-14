@@ -851,7 +851,7 @@ function restoreFocus(snapshot) {
   const valid = snapshot && snapshot.page === currentPage && snapshot.modal === currentModal;
   const matching = valid ? nodes.filter(node => focusKey(node) === snapshot.key) : [];
   const selected = V.modalFocusIndex(matching.length, valid ? snapshot.ordinal : -1);
-  const safeCancel = ["rename","clearUsage"].includes(currentModal) ? nodes.find(node => node.getAttribute("aria-label") === "Cancel" || node.textContent.trim() === "Cancel") : null;
+  const safeCancel = ["rename","clearUsage","accountDeletion"].includes(currentModal) ? nodes.find(node => node.getAttribute("aria-label") === "Cancel" || node.textContent.trim() === "Cancel") : null;
   const usageFallback = !dialog && valid && currentPage === "usage" && ui.usageCleared
     ? nodes.find(node => node.closest(".usage-period") && node.getAttribute("aria-pressed") === "true") : null;
   const target = selected >= 0 ? matching[selected] : dialog

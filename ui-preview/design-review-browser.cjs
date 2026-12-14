@@ -439,6 +439,38 @@ async function run(){
       assert.equal(await options.count(),0);
       assert.equal(await period.evaluate(el=>el===document.activeElement),true);
     } finally {await usagePage.close();}
+    // GA-L2a / LK-21: safe entry and focus recovery after a failed deletion request.
+    const deletionPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
+    try {
+      await deletionPage.goto(url);
+      await deletionPage.evaluate(()=>{
+        const s=Ahaarly.seed();s.signed=true;s.settings.key=true;
+        localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));
+      });
+      await deletionPage.reload();
+      const da=deletionPage.locator("#app");
+      await da.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await da.getByRole("button",{name:"Settings",exact:true}).click();
+      const opener=da.getByRole("button",{name:"Request account deletion",exact:true});
+      const dialog=da.getByRole("dialog",{name:"Request account deletion?",exact:true});
+      const cancel=dialog.getByRole("button",{name:"Cancel",exact:true});
+      await deletionPage.locator("#preview-connections").selectOption("account-deletion-failure");
+      await opener.focus();await opener.press("Enter");await dialog.waitFor();
+      assert.equal(await cancel.evaluate(el=>el===document.activeElement),true);
+      await deletionPage.keyboard.press("Escape");await dialog.waitFor({state:"hidden"});
+      assert.equal(await opener.evaluate(el=>el===document.activeElement),true);
+      await opener.press("Enter");
+      await dialog.getByRole("button",{name:"Request deletion",exact:true}).click();
+      await dialog.getByText("Couldn't submit the deletion request. Your account is still signed in. Try again.",{exact:true}).waitFor();
+      assert.equal(await cancel.evaluate(el=>el===document.activeElement),true);
+      await cancel.click();await dialog.waitFor({state:"hidden"});
+      assert.equal(await opener.evaluate(el=>el===document.activeElement),true);
+      await deletionPage.locator("#preview-connections").selectOption("working");
+      await opener.focus();await opener.press("Enter");
+      await dialog.getByRole("button",{name:"Request deletion",exact:true}).click();
+      await dialog.waitFor({state:"hidden"});
+      assert.equal(await opener.count(),0);
+    } finally {await deletionPage.close();}
     assert.deepEqual(failures,[]);
     await page.evaluate(()=>{localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(Ahaarly.seed()));});
     await page.reload();

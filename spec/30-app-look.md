@@ -594,3 +594,5 @@ LK-51 compact information slice (2026-12-14): shared native CompactInfoGroup now
 LK-21 backup modal slice (2026-12-14): Backup stages keyboard focus on non-destructive Cancel and returns to the initiating restore/import/options control or surviving export row after the modal chain. Canonical browser and Android smoke regression coverage added; CI and physical-device/TalkBack acceptance pending. See spec 09. No restore policy or data-flow change.
 
 LK-21 / UL-05a: Usage options-to-clear confirmation retains focus ownership. Cancel is safe entry and is restored after failure; cancellation restores the initiating overflow control, and committed clear selects the surviving active period rather than a disappearing overflow action. Android and preview regression coverage added; CI/device acceptance pending.
+
+LK-21 / GA-L2a: account deletion confirmation uses safe initial Cancel focus and returns to its Settings opener on cancellation, including after retryable failure. Android and canonical browser regression cases added; CI and physical-device/TalkBack acceptance pending. Successful deletion request still enters the account gate.

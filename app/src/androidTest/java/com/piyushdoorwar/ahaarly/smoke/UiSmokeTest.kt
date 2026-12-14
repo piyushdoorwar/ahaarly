@@ -276,6 +276,49 @@ class UiSmokeTest {
     }
 
     @OptIn(ExperimentalTestApi::class)
+    @Test fun GA_L2a_LK_21_account_deletion_focus_recovers_after_failure() {
+        var feedback by mutableStateOf(com.piyushdoorwar.ahaarly.ui.auth.DeletionRequestFeedback())
+        val openerRequester = FocusRequester()
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                val owner = rememberModalFocusOwner()
+                owner.RestoreWhenClosed(feedback.dialogOpen || feedback.busy)
+                TextButton(onClick = { owner.capture(openerRequester); feedback = feedback.open() },
+                    modifier = Modifier.focusRequester(openerRequester)) { Text("Request account deletion") }
+                if (feedback.dialogOpen) com.piyushdoorwar.ahaarly.ui.settings.AccountDeletionDialog(
+                    feedback, feedback.busy, { feedback = feedback.start(false) }, { feedback = feedback.dismiss() })
+            }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opener = compose.onNodeWithText("Request account deletion", substring = false)
+        val cancel = compose.onNodeWithText("Cancel", substring = false)
+        fun activate(node: SemanticsNodeInteraction) =
+            node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
+        fun awaitFocus(node: SemanticsNodeInteraction) {
+            compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+        }
+        try {
+            instrumentation.setInTouchMode(false)
+            compose.runOnIdle { openerRequester.requestFocus() }
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            activate(cancel)
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            activate(compose.onNodeWithText("Request deletion", substring = false))
+            cancel.assertIsNotEnabled()
+            compose.runOnIdle { feedback = feedback.fail() }
+            awaitFocus(cancel)
+            activate(cancel)
+            awaitFocus(opener)
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
     @Test fun LK_21_usage_clear_focus_recovers_after_failure_and_success() {
         val openerRequester = FocusRequester()
         var feedback by mutableStateOf(com.piyushdoorwar.ahaarly.ui.settings.UsageClearFeedback())

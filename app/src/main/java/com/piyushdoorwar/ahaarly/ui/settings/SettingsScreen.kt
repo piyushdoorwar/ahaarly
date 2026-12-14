@@ -57,6 +57,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -103,6 +107,9 @@ internal fun SettingsScreen(
     val colors = LocalAhaarlyColors.current
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     val accountActionBusy = signingOut || deletionRequest.busy
+    val deletionOpener = remember(account.id) { FocusRequester() }
+    val deletionFocus = rememberModalFocusOwner()
+    deletionFocus.RestoreWhenClosed(deletionRequest.dialogOpen || deletionRequest.busy)
     SettingsPage("Settings", onBack, band = "Manage your app and connections") {
         item {
             Surface(
@@ -257,14 +264,44 @@ internal fun SettingsScreen(
             SettingsControlCard("Account management") {
                 Text("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.",
                     color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = onOpenDeletion, enabled = !accountActionBusy,
+                TextButton(onClick = { deletionFocus.capture(deletionOpener); onOpenDeletion() }, enabled = !accountActionBusy,
+                    modifier = Modifier.focusRequester(deletionOpener),
                     colors = ButtonDefaults.textButtonColors(contentColor = colors.danger, disabledContentColor = colors.muted)) {
                     Text(if (deletionRequest.busy) "Submitting request…" else "Request account deletion")
                 }
             }
         }
     }
-    if (deletionRequest.dialogOpen) AlertDialog(
+    if (deletionRequest.dialogOpen) AccountDeletionDialog(deletionRequest, accountActionBusy, onRequestDeletion, onDismissDeletion)
+    if (confirmSignOut && !deletionRequest.dialogOpen) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text("Sign out of Ahaarly?") },
+            text = {
+                Text("Your food log, chats, and saved foods stay on this phone. Sign in with Google again anytime to continue using Ahaarly.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSignOut = false
+                    onSignOut()
+                }) { Text("Sign out", color = colors.danger) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+
+/** GA-L2a / LK-21: stage safe keyboard focus without changing the account request contract. */
+@Composable
+internal fun AccountDeletionDialog(
+    deletionRequest: DeletionRequestFeedback, accountActionBusy: Boolean,
+    onRequestDeletion: () -> Unit, onDismissDeletion: () -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    AlertDialog(
         onDismissRequest = onDismissDeletion,
         title = { Text("Request account deletion?") },
         text = {
@@ -288,29 +325,12 @@ internal fun SettingsScreen(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissDeletion, enabled = !deletionRequest.busy) { Text("Cancel") }
+            val enabled = !deletionRequest.busy
+            val modifier = if (enabled) Modifier.focusRequester(rememberModalEntryFocus()) else Modifier
+            TextButton(onClick = onDismissDeletion, enabled = enabled, modifier = modifier) { Text("Cancel") }
         },
     )
-    if (confirmSignOut && !deletionRequest.dialogOpen) {
-        AlertDialog(
-            onDismissRequest = { confirmSignOut = false },
-            title = { Text("Sign out of Ahaarly?") },
-            text = {
-                Text("Your food log, chats, and saved foods stay on this phone. Sign in with Google again anytime to continue using Ahaarly.")
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmSignOut = false
-                    onSignOut()
-                }) { Text("Sign out", color = colors.danger) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") }
-            },
-        )
-    }
 }
-
 
 @Composable
 internal fun PreferenceFeedbackRow(state: PreferenceWriteFeedback, key: PreferenceKey, retry: (PreferenceKey) -> Unit) {
