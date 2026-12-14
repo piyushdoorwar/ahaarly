@@ -29,6 +29,8 @@ data class LearningSummary(
     // Review-only observed execution chain; zero means no chain information.
     val taskExecutions: Int = 0,
     val taskComplete: Boolean = false,
+    // Only new, instrumented execution samples have a known quality observation.
+    val qualityObserved: Boolean = false,
 ) {
     fun sanitized(): LearningSummary? {
         if (skill !in skills || outcome !in outcomes || error !in errors) return null
@@ -39,6 +41,7 @@ data class LearningSummary(
         if (modelVersion !in models || knownCostMicros !in 0L..1_000_000_000L || pricedCalls !in 0..32 || unknownCostCalls !in 0..32) return null
         if (validationFailures !in 0..32) return null
         if (costMatched && outcome != "confirmed") return null
+        if (qualityObserved && outcome in setOf("confirmed", "user_edited", "discarded", "review_blocked")) return null
         if (taskExecutions !in 0..32 || (taskComplete && taskExecutions == 0)) return null
         if (taskExecutions > 0 && outcome !in setOf("proposal_ready", "confirmed")) return null
         if (outcome == "confirmed" && taskExecutions > 0 && !costMatched) return null
@@ -46,7 +49,7 @@ data class LearningSummary(
     }
 
     companion object {
-        val skills = setOf("unknown", "reply", "food_proposal", "meal_plan", "app_action", "choice")
+        val skills = setOf("unknown", "reply", "food_proposal", "meal_plan", "app_action", "choice", "my_food_draft", "my_food_reply", "my_food_choice")
         val outcomes = setOf("proposal_ready", "reply_ready", "unresolved", "invalid", "denied", "cancelled", "provider_failure", "local_failure", "confirmed", "user_edited", "discarded", "review_blocked")
         val models = setOf("", "unknown", "mixed", "claude-haiku-5-5", "claude-haiku-4-5", "claude-haiku-4-5-20251001", "claude-sonnet-4-5", "claude-sonnet-4-5-20250929", "claude-sonnet-4-6", "claude-sonnet-5", "claude-sonnet-5-5")
         fun model(value: String?): String = value?.takeIf { it in models && it !in setOf("", "mixed", "unknown") } ?: "unknown"
@@ -90,7 +93,7 @@ internal class LearningExecution(private val startNanos: Long = System.nanoTime(
                 input, output, cacheWrite, cacheRead, error, retry, modelVersion,
                 knownCost.movePointRight(6).setScale(0, java.math.RoundingMode.HALF_UP).toLong(),
                 priced, unknown + (attempts - priced - unknown).coerceAtLeast(0),
-                validationFailures = validationFailures))
+                validationFailures = validationFailures, qualityObserved = true))
 }
 
 /** Only bounded, sanitized cost attribution is checkpointed. No raw IDs, chat data or tool arguments. */
