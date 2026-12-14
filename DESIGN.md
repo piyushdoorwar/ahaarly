@@ -301,3 +301,6 @@ Use compact plain secondary headers, status-first filled surfaces, a clear prima
 
 ### Contextual information (LK-50)
 Avoid repeating headings or already clear status labels. Put action-specific explanatory text after its action in a compact open row (16dp muted info glyph, 8dp gap, bodySmall, top-aligned). Static information is not a button. Keep safety and actionable feedback visible and do not duplicate disclosures unnecessarily.
+
+### Semantic spacing (LK-51)
+Use zero added gap (maximum 4dp) between a title and its supporting subtitle/account or label/value. Treat them as one column beside any trailing action (48dp minimum target). Put the 12dp card gap AFTER the group, not between its lines; 24dp between major sections. Verify rendered geometry, not just token usage.
