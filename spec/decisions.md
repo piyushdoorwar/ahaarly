@@ -1705,3 +1705,7 @@ app remains the place to verify Android permissions, components, and service int
   the operator (GA-Q3). Alternatives: delete with the account, rejected as leaving no
   evidence; keep the full rows, rejected as more data than the purpose needs.
   Terms impact: the Privacy Policy states this retention (GA-L7a).
+
+## 2026-12-14 Public website visual/content refresh (WS-13)
+
+Approved by Piyush: one iteration, update current app representations and product copy, apply the universal spacing, outline, feedback and accessibility principles to public/admin web surfaces. Preserve download/release compatibility and legal/account security; no change to unapproved native designs, backend consent, or React migration. The marketing site may have larger responsive section spacing than the Android app. The site should not become an exact phone layout on desktop.
