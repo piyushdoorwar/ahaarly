@@ -13,7 +13,7 @@ import kotlinx.serialization.json.contentOrNull
  * question does not depend on the older photographs. No heuristic guesses intent.
  */
 internal object ReplayHistoryCandidate {
-    internal data class Selection(val messages: List<JsonObjectMessage>, val omittedPhotos: Int, val condensedTurns: Int = 0)
+    internal data class Selection(val messages: List<JsonObjectMessage>, val omittedPhotos: Int, val condensedMessages: Int = 0)
 
     /** Fixture-only attestation: a completed independent exchange and its exact retained facts.
      * Bind to both original JSON messages so stale or reordered evidence cannot be condensed.
@@ -50,11 +50,19 @@ internal object ReplayHistoryCandidate {
         val settled = settledForEvaluation.associateBy { it.userIndex }
         if (settled.size != settledForEvaluation.size) return unchanged
         for ((i, entry) in settled) {
-            if (i !in 0 until protectedFrom - 1 || objects[i].string("role") != "user" ||
+            if (i !in 0 until (protectedFrom - 1) || objects[i].string("role") != "user" ||
                 objects[i + 1].string("role") != "assistant" ||
                 full[i].json != entry.originalUser || full[i + 1].json != entry.originalAssistant ||
                 blocks[i].any { it.string("type") != "text" } || blocks[i + 1].any { it.string("type") != "text" } ||
-                entry.retainedUserText.isBlank() || entry.retainedAssistantText.isBlank()) return unchanged
+                entry.retainedUserText.isBlank() || entry.retainedAssistantText.isBlank() ||
+                (blocks[i] + blocks[i + 1]).any { block ->
+                    val text = block.string("text").orEmpty()
+                    // App-supplied provenance and outcome records are never optional prose.
+                    listOf("App label OCR", "App label photo fallback", "App label OCR withheld",
+                        "tool_result", "entry_id", "proposal_resolution").any { marker ->
+                        text.contains(marker, ignoreCase = true)
+                    }
+                }) return unchanged
             // Extractive only: retained text must be a verbatim substring of an original text block.
             if (blocks[i].none { it.string("text")?.contains(entry.retainedUserText) == true } ||
                 blocks[i + 1].none { it.string("text")?.contains(entry.retainedAssistantText) == true }) return unchanged
