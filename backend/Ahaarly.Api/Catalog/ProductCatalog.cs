@@ -6,6 +6,10 @@ namespace Ahaarly.Api.Catalog;
 internal enum LookupOutcome { Catalog, Missing, Unavailable, MyFoods }
 
 internal sealed record CatalogPage(IReadOnlyList<ProductVersion> Products, int? NextPage);
+internal sealed record CatalogDiscoveryHit(string Barcode, string Name, string? Brand, string? Quantity,
+    string? Basis, int Version, string[] LabelIds, bool Incomplete);
+internal sealed record CatalogDiscoveryPage(string Ruleset, IReadOnlyList<CatalogDiscoveryHit> Products,
+    int Examined, int Incomplete, int? NextOffset);
 internal sealed record CatalogDraftGroup(string Barcode, int Count, DateTimeOffset Latest, DraftChoice[] OperatorDrafts,
     string? Name = null, string? Brand = null, string? Channel = null);
 internal sealed record ReviewFilter(string Query = "", string Source = "", string Action = "")
@@ -79,6 +83,54 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
             .Skip((page - 1) * PageSize).Take(PageSize + 1).ToArrayAsync(cancellation);
         return new(result.Take(PageSize).Select(ProductVersion.Read).ToArray(),
             result.Length > PageSize ? page + 1 : null);
+    }
+
+    internal const int DiscoveryScanLimit = 100;
+    internal const int DiscoveryResultLimit = 20;
+
+    // LI-27a: bound the work before evaluating the shared rules. Offset is over
+    // candidates (not matches); a sparse/empty page can still have a continuation.
+    internal async Task<CatalogDiscoveryPage> DiscoverAsync(string query, IReadOnlySet<string> labelIds,
+        int offset, CancellationToken cancellation)
+    {
+        var rows = database.Products.AsNoTracking().Where(row => !row.Retired);
+        foreach (var word in ProductRules.SearchText(query)
+                     .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var barcode = new ProductLookupRequest(word).CanonicalBarcode() ?? word;
+            rows = rows.Where(row => row.Barcode.Contains(barcode) || row.Barcode.Contains(word) ||
+                row.SearchName.Contains(word) || row.SearchBrand.Contains(word));
+        }
+        var candidates = await rows.OrderBy(row => row.Barcode).Skip(offset).Take(DiscoveryScanLimit + 1)
+            .ToArrayAsync(cancellation);
+        var hits = new List<CatalogDiscoveryHit>();
+        var examined = 0;
+        var incomplete = 0;
+        foreach (var row in candidates.Take(DiscoveryScanLimit))
+        {
+            cancellation.ThrowIfCancellationRequested();
+            examined++;
+            var product = ProductVersion.Read(row);
+            var result = LabelInsightsV2.ForProduct(product);
+            var missing = result is null
+                ? product.Product.NutritionClassification != "special_purpose"
+                : result.Checks.Any(check => check.Outcome == "not_checked" &&
+                    (labelIds.Count == 0 || labelIds.Contains(check.Id)));
+            if (missing) incomplete++;
+            var visible = result?.Labels.Select(label => label.Id).ToArray() ?? [];
+            if (!labelIds.All(visible.Contains)) continue;
+
+            // Search is a consumer read: protect returned products from permanent deletion.
+            // Never serve a version retired/replaced between scan and marking it served.
+            var current = await LookupAsync(row.Barcode, cancellation);
+            if (current is null || current.Version != product.Version || current.UpdatedAt != product.UpdatedAt)
+                continue;
+            hits.Add(new(row.Barcode, product.Product.Name ?? "", product.Product.Brand, product.Product.Quantity,
+                product.Product.Basis, product.Version, visible, missing));
+            if (hits.Count == DiscoveryResultLimit) break;
+        }
+        return new(LabelInsightsV2.RulesetId, hits, examined, incomplete,
+            candidates.Length > examined ? offset + examined : null);
     }
 
     internal async Task<CatalogDraftGroup[]> QueueAsync(string actor, int page, CancellationToken cancellation,
