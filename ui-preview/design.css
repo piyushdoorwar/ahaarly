@@ -225,3 +225,13 @@
 :root[data-preview-text="large"] .auth-draft .thali-art {max-height:130px;}
 .auth-draft .auth-bottom {margin-block-start:auto;}
 :root[data-preview-text="large"] .terms-check {font-size:18px;}
+
+/* Canonical app polish: centered starter stack, native-style scroll, compact info glyphs. */
+:root #app .centered .starters {width:100%;max-width:372px;align-self:center;}
+:root #app .starters .starter {width:100%;max-width:none;text-align:center;}
+/* Hide only the scroll chrome inside the simulated device, never the scroll behavior. */
+#app, #app * {scrollbar-width:none;}
+#app::-webkit-scrollbar, #app *::-webkit-scrollbar {display:none;}
+:root #app .icon-button[aria-label="About these labels"] {color:var(--muted);width:48px;height:48px;min-width:48px;min-height:48px;}
+:root #app .icon-button[aria-label="About these labels"] .icon {width:16px;height:16px;}
+:root[data-preview-text="large"] #app .icon-button[aria-label="About these labels"] .icon {width:20px;height:20px;}

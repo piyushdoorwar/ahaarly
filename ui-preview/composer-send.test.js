@@ -19,3 +19,9 @@ test("LK-27 text or photo alone permits Send; whitespace alone does not", () => 
   assert.equal(reason("Rice", []), "");
   assert.equal(reason("", ["sample-photo"]), "");
 });
+
+test("LK-27 blank composer does not render a redundant Send hint",()=>{
+  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"app.js"),"utf8");
+  assert.match(source,/const visibleReason = hasContent \? blocker : ""/);
+  assert.match(source,/reason.hidden = !visibleReason/);
+});

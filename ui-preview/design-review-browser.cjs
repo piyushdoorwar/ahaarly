@@ -53,7 +53,28 @@ async function run(){
     assert.equal(await page.locator("#preview-design, #preview-composer").count(),0);
     assert.equal((await body()).paddingLeft,"16px");
     assert.equal((await body()).gap,"24px");
+    assert.equal(await app.getByText("Type a message or attach a photo.",{exact:true}).count(),0);
+    assert.equal(await app.getByText("Estimates can be wrong. Check them before you save.",{exact:true}).isVisible(),true);
     await screenshot("chat-approved-360-light");
+    const polishPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
+    try {
+      await polishPage.goto(url);
+      await polishPage.evaluate(()=>{const s=Ahaarly.seed();s.signed=true;s.settings.key=true;localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));});
+      await polishPage.reload();
+      await polishPage.locator("#preview-size").selectOption("412");
+      const starter=polishPage.locator("#app .starters .starter").first();
+      await starter.waitFor();
+      assert.equal(await starter.evaluate(e=>getComputedStyle(e).textAlign),"center");
+      const stack=await polishPage.locator("#app .starters").boundingBox();
+      const prompt=await polishPage.locator("#app .centered").boundingBox();
+      assert.ok(Math.abs(stack.x+stack.width/2-prompt.x-prompt.width/2)<1);
+      await polishPage.getByRole("button",{name:"Chat menu",exact:true}).click();
+      const history=polishPage.locator(".drawer .dialog-body > [data-filter]");
+      assert.equal(await history.evaluate(e=>getComputedStyle(e).scrollbarWidth),"none");
+      assert.equal(await history.evaluate(e=>getComputedStyle(e).overflowY),"auto");
+      await polishPage.locator("#preview-size").selectOption("360");
+      assert.ok(await history.evaluate(e=>{e.scrollTop=100;return e.scrollTop>0;}));
+    } finally {await polishPage.close();}
     await openSettings();
     const band=await styles("#app .page-band");
     assert.equal(band.paddingLeft,"12px");
@@ -101,7 +122,11 @@ async function run(){
     await sheet.getByRole("button",{name:"Close"}).click();
     await app.getByRole("button",{name:"Back",exact:true}).click();
     // Compact info is separate from the food-row action.
-    await app.locator(".saved-food-insight-row").filter({hasText:"Rolled oats"}).getByRole("button",{name:"About these labels"}).click();
+    const compactInfo=app.locator(".saved-food-insight-row").filter({hasText:"Rolled oats"}).getByRole("button",{name:"About these labels"});
+    const target=await compactInfo.boundingBox(),glyph=await compactInfo.locator(".icon").boundingBox();
+    assert.ok(target.width>=48&&target.height>=48);
+    assert.equal(glyph.width,16);assert.equal(glyph.height,16);
+    await compactInfo.click();
     await sheet.waitFor();
     await sheet.getByRole("button",{name:"Close"}).click();
     await app.getByRole("button",{name:"Back",exact:true}).click();

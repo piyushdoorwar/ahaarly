@@ -746,11 +746,14 @@ function composer(d) {
   reason.id = d.editor ? "food-composer-send-reason" : "day-composer-send-reason";
   const update = () => {
     // The preview uses a modal sample dictation flow, not a live recognizer.
-    const blocker = V.composerSendReason(!d.disabled, false, Boolean(field.value.trim() || d.photos.length));
+    const hasContent = Boolean(field.value.trim() || d.photos.length);
+    const blocker = V.composerSendReason(!d.disabled, false, hasContent);
     send.disabled = Boolean(blocker);
-    reason.textContent = blocker;
-    reason.hidden = !blocker;
-    if (blocker) send.setAttribute("aria-describedby", reason.id);
+    // The empty composer uses Dictate, not Send. An empty draft is not an error.
+    const visibleReason = hasContent ? blocker : "";
+    reason.textContent = visibleReason;
+    reason.hidden = !visibleReason;
+    if (visibleReason) send.setAttribute("aria-describedby", reason.id);
     else send.removeAttribute("aria-describedby");
   };
   update();
