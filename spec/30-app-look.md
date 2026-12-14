@@ -533,3 +533,7 @@ LK-24/25/26: synthetic pending lock, retryable failure, accepted receipt, pendin
 ### FL-18 Health Connect-only recovery preview parity
 
 LK-24/25/26: synthetic scoped row/dialog progress, mutually exclusive actions, retryable errors, stale target review and acknowledged fixture commits. No real external writes; CI/browser acceptance pending.
+
+### LK-33..40 draft design review foundation (preview only)
+
+The browser preview now exposes opt-in 16px and 20px draft gutters, a seven-value shared spacing scale, section separation, card padding, inset receipt/list lines, field-only resting contrast, focus/error states, composer outline comparison and touch-target/row spacing rules. Current approved design remains the default. Review controls cover 360/412/600px frame sizes, light/dark and approximate large text without changing data or redrawing the screen. Static regression checks cover tokens, 3:1 field contrast and comparison controls. Per-screen review and actual geometry, keyboard, TalkBack and physical device acceptance remain pending; this is a scoped prototype, not approval or Android implementation. WS-11/12 actual admin/public fixture alignment remains separate. Terms: no change.

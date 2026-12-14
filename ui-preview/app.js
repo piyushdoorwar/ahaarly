@@ -11,6 +11,7 @@ const { samplePhoto, scaleFood, canonicalBarcode, value, amount, isPositive, val
 const theme = document.querySelector("#preview-theme");
 const connections = document.querySelector("#preview-connections");
 const resetButton = document.querySelector("#preview-reset");
+const reviewControls = ["design", "size", "text", "composer"];
 
 function readStorage(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -2699,6 +2700,20 @@ theme.addEventListener("change", () => {
   document.documentElement.dataset.theme = theme.value;
   try { localStorage.setItem(storageKey + "-theme", JSON.stringify(theme.value)); } catch { /* Theme works for this visit. */ }
 });
+// Review controls are presentation-only: no demo state mutation, redraw, or lost input.
+for (const name of reviewControls) {
+  const control = document.querySelector("#preview-" + name);
+  const key = storageKey + "-review-" + name;
+  const saved = readStorage(key);
+  if (Array.from(control.options).some(option => option.value === saved)) control.value = saved;
+  const apply = () => { document.documentElement.setAttribute("data-preview-" + name, control.value); };
+  apply();
+  control.addEventListener("change", () => {
+    apply();
+    hideIconTooltip();
+    try { localStorage.setItem(key, JSON.stringify(control.value)); } catch { /* Review works for this visit. */ }
+  });
+}
 connections.addEventListener("change", () => {
   ui.mode = connections.value;
   ui.backupChecked = false;

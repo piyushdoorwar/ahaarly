@@ -1,0 +1,181 @@
+/* LK-33..40 DRAFT ONLY. The current preview and Android production theme are unchanged.
+   Switch between proposed 16/20 gutters and compare composer outlines without re-rendering. */
+:root[data-preview-design^="draft"] {
+  --space-2xs: 2px;
+  --space-xs: 4px;
+  --space-s: 8px;
+  --space-m: 12px;
+  --space-l: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+  --page-gutter: var(--space-l);
+  --field-border: #7f8b84;
+  --touch-target: 48px;
+}
+:root[data-preview-design="draft20"] { --page-gutter: 20px; /* Comparison only; not a second production token. */ }
+:root[data-preview-design^="draft"][data-theme="dark"] { --field-border: #757a77; }
+@media (prefers-color-scheme: dark) {
+  :root[data-preview-design^="draft"]:not([data-theme="light"]) { --field-border: #757a77; }
+}
+
+/* Preview hardware controls work in either design; keep the frame within the actual viewport. */
+:root[data-preview-size="360"] { --review-width: 360px; --review-height: 640px; }
+:root[data-preview-size="412"] { --review-width: 412px; --review-height: 820px; }
+:root[data-preview-size="600"] { --review-width: 600px; --review-height: 900px; }
+:root:is([data-preview-size="360"],[data-preview-size="412"],[data-preview-size="600"]) .preview {
+  height: auto;
+  min-height: 100dvh;
+}
+:root:is([data-preview-size="360"],[data-preview-size="412"],[data-preview-size="600"]) .preview-device {
+  box-sizing: content-box;
+  width: min(calc(100% - 2px), var(--review-width));
+  height: var(--review-height);
+  flex: none;
+}
+.preview-toolbar { min-width: 0; }
+.preview-controls label { min-width: 0; }
+.preview-controls select { max-width: 100%; }
+@media (max-width: 700px) {
+  .preview-toolbar { flex-wrap: wrap; }
+  .preview-controls { width: 100%; justify-content: flex-start; }
+}
+
+/* LK-38: one horizontal edge inside the device, including headers and fixed action areas. */
+:root[data-preview-design^="draft"] #app :is(.body,.settings-screen .body,.my-foods .body,.food-detail .body,.sign-in .body) {
+  padding-inline: var(--page-gutter);
+  padding-block: var(--space-l);
+  gap: var(--space-m);
+}
+:root[data-preview-design^="draft"] #app :is(.app-header,.settings-screen .app-header,.my-foods .app-header,.food-detail .app-header) {
+  padding-inline: var(--page-gutter);
+  gap: var(--space-s);
+}
+:root[data-preview-design^="draft"] #app :is(.app-footer,.food-detail .app-footer,.day-totals,.fixed-date,.dashboard-period) {
+  padding-inline: var(--page-gutter);
+}
+:root[data-preview-design^="draft"] #app .with-band { padding-block-start: 0; }
+:root[data-preview-design^="draft"] #app .page-band {
+  margin: var(--space-s) 0 0;
+  padding: var(--space-m);
+  gap: var(--space-s);
+}
+:root[data-preview-design^="draft"] #app .chat-body { gap: var(--space-xl); }
+:root[data-preview-design^="draft"] #app .app-footer { padding-block: var(--space-s) var(--space-l); }
+
+/* LK-33/37/39: separate sibling groups by space rather than repeated edges. */
+:root[data-preview-design^="draft"] #app :is(.section,.settings-screen .section,.meal-group + .meal-group) {
+  border-block-start: 0;
+  margin: 0;
+  padding-block-start: 0;
+  gap: var(--space-s);
+}
+:root[data-preview-design^="draft"] #app .body > .section:not(:first-child),
+:root[data-preview-design^="draft"] #app .meal-group + .meal-group {
+  margin-block-start: var(--space-m);
+}
+:root[data-preview-design^="draft"] #app .body > .section + .section { margin-block-start: var(--space-m); }
+:root[data-preview-design^="draft"] #app :is(.card,.dashboard-card,.sign-in .card,.starter,.account-card,.settings-tiles .link-row) {
+  padding: var(--space-l);
+  gap: var(--space-s);
+}
+:root[data-preview-design^="draft"] #app :is(.receipt,.saved-food-row,.food-change-list,.day-totals) {
+  padding: var(--space-m);
+}
+:root[data-preview-design^="draft"] #app .day-totals { padding-inline: var(--page-gutter); }
+:root[data-preview-design^="draft"] #app :is(.col,.row,.chat-message,.card-title,.field,.choice-option,.link-row,.switch-row) {
+  gap: var(--space-s);
+}
+:root[data-preview-design^="draft"] #app :is(.field,.link-row .copy,.switch-row .copy,.receipt-row > .col,.food-detail-intro,.saved-food-copy) {
+  gap: var(--space-xs);
+}
+:root[data-preview-design^="draft"] #app :is(.settings-tiles,.meal-group,.dashboard-metrics) { gap: var(--space-m); }
+:root[data-preview-design^="draft"] #app :is(.card,.account-card) .card {
+  border: 0;
+  background: var(--surfaceSubtle);
+}
+:root[data-preview-design^="draft"] #app .receipt-divider { margin-inline-start: var(--space-2xl); }
+:root[data-preview-design^="draft"] #app .card > .divider:first-child,
+:root[data-preview-design^="draft"] #app .card > .divider:last-child { display: none; }
+:root[data-preview-design^="draft"] #app .card > :is(.link-row,.switch-row) + .divider {
+  margin-inline-start: var(--space-2xl);
+}
+:root[data-preview-design^="draft"] #app .table :is(td,th) {
+  border-inline: 0;
+  padding: var(--space-s) var(--space-m);
+}
+:root[data-preview-design^="draft"] #app .table tbody tr:last-child td { border-block-end: 0; }
+:root[data-preview-design^="draft"] #app .table :is(td,th):not(:first-child) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* LK-35: only editable fields receive the stronger resting outline. */
+:root[data-preview-design^="draft"] #app :is(.field input,.field textarea,.field select,.outlined-field > input):not([readonly],[disabled],[type="file"]),
+:root[data-preview-design^="draft"] #app .chat-search {
+  border: 1px solid var(--field-border);
+}
+:root[data-preview-design^="draft"] #app :is(.field input,.field textarea,.field select,.outlined-field > input):not([type="file"]) {
+  padding-block: var(--space-m);
+  padding-inline-start: var(--space-m);
+}
+:root[data-preview-design^="draft"] #app :is(.field input,.field textarea,.field select,.outlined-field > input):focus {
+  border-color: var(--accent);
+}
+:root[data-preview-design^="draft"] #app :is(.field input,.field textarea,.field select,.outlined-field > input)[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+:root[data-preview-design^="draft"] #app :is(.field input,.field textarea,.field select,.outlined-field > input):disabled {
+  border-color: var(--border);
+}
+:root[data-preview-design^="draft"] #app .composer { border-color: var(--border); gap: var(--space-s); padding: var(--space-xs); }
+:root[data-preview-design^="draft"][data-preview-composer="outlined"] #app .composer { border-color: var(--field-border); }
+:root[data-preview-design^="draft"] #app .composer:focus-within { border-color: var(--accent); }
+
+/* LK-40: fixed footer stays separate from the scrolling content. Do not change action semantics. */
+:root[data-preview-design^="draft"] #app :is(.button,.chip,.link-row,.switch-row,.choice-option,.icon-button) {
+  min-height: var(--touch-target);
+}
+:root[data-preview-design^="draft"] #app .icon-button { min-width: var(--touch-target); }
+:root[data-preview-design^="draft"] #app :is(.header-actions,.capture-actions,.row.end,.dashboard-card-tools,.drawer-footer) {
+  gap: var(--space-s);
+}
+:root[data-preview-design^="draft"] #app :is(.button,.chip) {
+  padding-inline: var(--space-m);
+  overflow-wrap: anywhere;
+}
+:root[data-preview-design^="draft"] #app .app-header h1 { min-width: 0; overflow-wrap: anywhere; }
+:root[data-preview-design^="draft"] #app :is(.overlay.alert,.overlay:not(.sheet,.drawer,.capture-sheet,.context,.photo-view)) {
+  padding: var(--page-gutter);
+}
+:root[data-preview-design^="draft"] #app :is(.dialog-header,.alert .dialog-header,.capture-sheet .dialog-header) {
+  padding: var(--space-l) var(--page-gutter) var(--space-s);
+  gap: var(--space-s);
+}
+:root[data-preview-design^="draft"] #app :is(.dialog-body,.alert .dialog-body,.capture-sheet .dialog-body) {
+  padding: var(--space-s) var(--page-gutter) var(--space-l);
+  gap: var(--space-m);
+}
+:root[data-preview-design^="draft"] #app :is(.drawer .dialog-body,.context .dialog-body,.photo-view .dialog-body) {
+  padding-inline: var(--page-gutter);
+}
+:root[data-preview-design^="draft"] #app .alert .dialog-body > .row.end:last-child { gap: var(--space-s); }
+
+/* Large-text review approximation: scale text and line heights, not the whole screen/targets. */
+:root[data-preview-text="large"] #app :is(.bodyMedium,.label,.button,.chip,.link-row,.switch-row,.choice-option,.field,.t.bodySmall,.table table,.status,.account-identity,.version-row .copy) {
+  font-size: 18px;
+  line-height: 1.45;
+}
+:root[data-preview-text="large"] #app :is(.bodyLarge,.assistant-message,.user-message,.field input,.field textarea,.field select,.composer textarea,.starter,.title,.titleSmall,.drawer-action,.chat-search input) {
+  font-size: 21px;
+  line-height: 1.4;
+}
+:root[data-preview-text="large"] #app :is(.app-header h1,.page-band h1,.dialog-header h2,.large,.headline,.dashboard-amount) {
+  font-size: 28px;
+  line-height: 1.25;
+}
+:root[data-preview-text="large"] #app :is(.link-row small,.switch-row small,.app-header small,.page-band p,.turn-time,.estimate-note p,.metric strong,.dashboard-amount small) {
+  font-size: 16px;
+  line-height: 1.4;
+}
+:root[data-preview-text="large"] #app :is(.app-header,.dialog-header,.page-band,.choice-option) { min-height: 48px; height: auto; }
+:root[data-preview-text="large"] #app .totals-figures { grid-template-columns: repeat(2,minmax(0,1fr)); }
