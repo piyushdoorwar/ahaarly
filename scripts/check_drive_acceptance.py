@@ -58,6 +58,24 @@ def enforced(evidence):
     """DS-24a: only an explicit false defers the gate; missing or invalid evidence blocks."""
     return not (isinstance(evidence, dict) and evidence.get("enforced") is False)
 
+def previously_enforced(root=ROOT):
+    """DS-24a: an explicit true in the committed ancestry cannot be reversed."""
+    path = "spec/drive-sync-acceptance.json"
+    revisions = subprocess.check_output(
+        ["git", "log", "--format=%H", "--diff-filter=AM", "HEAD", "--", path],
+        cwd=root, text=True,
+    ).splitlines()
+    for revision in revisions:
+        raw = subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=root, text=True)
+        try:
+            prior = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(prior, dict) and prior.get("enforced") is True:
+            return True
+    return False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fingerprint", action="store_true", help="print current code fingerprint for the device checklist")
@@ -72,6 +90,9 @@ def main():
         errors = problems(evidence, expected)
     except (OSError, ValueError, AttributeError, TypeError):
         errors = ["acceptance evidence missing or invalid"]
+    if not enforced(evidence) and previously_enforced():
+        print("DS-24 release blocked: enforcement cannot be disabled after activation (DS-24a).")
+        return 1
     if errors:
         if not enforced(evidence if isinstance(evidence, dict) else None):
             # DS-24a: site releases warn until the gate is enforced before the first Play upload.
