@@ -9,7 +9,7 @@ import {
   UUID_V4_RE,
   VERSION_RE,
   finiteMetric,
-  sanitizeLearning, executionQuality,
+  sanitizeLearning, executionQuality, sanitizeWriteAudit,
   sanitizeHarness,
   sanitizeExceptionClass,
   sanitizeDeviceLabel,
@@ -181,6 +181,16 @@ async function handleAndroidTelemetry(request, env) {
       return Response.json({ error: "invalid_event_name" }, { status: 400 });
     }
     if (category === "learning") {
+      if (name === "write_audit") {
+        const audit = sanitizeWriteAudit(rawEvent.writeAudit);
+        if (!audit) return Response.json({ error: "invalid_write_audit" }, { status: 400 });
+        prepared.push({dataPoint: {
+          indexes: ["learning"],
+          blobs: ["learning", name, appVersion, "", "day_chat", "nutrition_sync"],
+          doubles: [1, audit.checked, audit.duplicates, audit.unobserved],
+        }});
+        continue;
+      }
       if (name === "harness_execution") {
         const summary = sanitizeHarness(rawEvent.harness);
         if (!summary) return Response.json({ error: "invalid_harness_summary" }, { status: 400 });
