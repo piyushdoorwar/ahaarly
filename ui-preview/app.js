@@ -617,7 +617,7 @@ function block(d) {
       return d.action ? act("look", "Open photo", d.action, [image]) : image;
     }
     case "foodHeading": return add(el("h1", "t food-title row nowrap"), [foodTile(d.label), el("span", "", d.label)]);
-    case "insightPill": return add(el("span","insight-pill "+d.kind),[d.kind==="warning"&&labelIcon("info"),el("span","",d.label)]);
+    case "insightPill": return add(el("span","insight-pill "+d.kind),[d.kind==="warning"?labelIcon("info"):d.kind==="positive"?labelIcon("check"):labelIcon("info"),el("span","",d.label)]);
     case "labelInsightAccess": { const n=add(el("div","insight-access"),children());n.dataset.insightAccess="";n.hidden=!!d.hidden;return n; }
     case "food": {
       const primary=act("saved-food", d.label, d.action, [
