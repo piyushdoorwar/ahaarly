@@ -326,7 +326,14 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         }
         if (change.Action is "add" or "update")
         {
-            row.Document = ProductRules.Encode(change.Product);
+            // LI-25a: inherited classification is not evidence for a changed identity/source.
+            var candidate = change.Product;
+            if (before is not null && candidate.NutritionClassificationEvidence == before.Product.NutritionClassificationEvidence &&
+                (candidate.Name != before.Product.Name || candidate.Brand != before.Product.Brand ||
+                 candidate.Quantity != before.Product.Quantity || candidate.Basis != before.Product.Basis ||
+                 candidate.Source != before.Product.Source || candidate.SourceUrl != before.Product.SourceUrl))
+                candidate = candidate with { NutritionClassification = null, NutritionClassificationEvidence = null };
+            row.Document = ProductRules.Encode(candidate);
             row.SearchName = ProductRules.SearchText(change.Product.Name!);
             row.SearchBrand = ProductRules.SearchText(change.Product.Brand ?? "");
         }
