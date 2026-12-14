@@ -843,7 +843,7 @@ const Ahaarly = (() => {
             .map(([key, label, unit]) => col(node("rule"), row("between", t(label), t(number(sum(rows, key)) + " " + unit))))),
         dashcard("Sources", "", null, localCount > 0 && t("Ahaarly · " + localCount + (localCount === 1 ? " entry" : " entries")),
           !checking && !healthUnavailable && sx.otherNutrition && date === today && col(t("Banana", "title"), note("Health Connect · 11:05")), source("otherNutrition", true))
-      ], opts);
+      ], { ...opts, className: "dashboard-screen dashboard-detail" });
     }
     if (ui.page === "drinks") {
       const local = byDate(s.drinks, date);
@@ -861,7 +861,7 @@ const Ahaarly = (() => {
           d.syncError && sx.syncDrinks && button("Retry sync", ["retryDrink", d.id], "secondary"))),
         external && dashcard("Health Connect", "", null, t("250 mL · 10:00"), note("Health Connect")),
         source("otherDrinks", true)
-      ], opts);
+      ], { ...opts, className: "dashboard-screen dashboard-detail" });
     }
     const weeklyCard = (m) => {
       const points = recentDays.map(d => actual(m, d));
