@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
 import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
@@ -37,6 +38,10 @@ import com.piyushdoorwar.ahaarly.core.model.FoodPreferences
 import kotlinx.serialization.json.Json
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
@@ -119,14 +124,22 @@ fun ProfileScreen(
         steps.trim() != dashboardTargets.steps?.toString().orEmpty() ||
         notes.trim() != saved.notes.trim() || foodPreferences != saved.foodPreferences
     var discard by rememberSaveable { mutableStateOf(false) }
+    val backOpener = remember { FocusRequester() }
+    val discardFocus = rememberModalFocusOwner()
+    discardFocus.RestoreWhenClosed(discard)
     val requestBack: () -> Unit = {
         if (!action.busy) {
-            if (dirty) discard = true else onBack()
+            if (dirty) {
+                // The stable header is also the keyboard return target for system Back.
+                discardFocus.capture(backOpener)
+                discard = true
+            } else onBack()
         }
     }
     BackHandler(enabled = (dirty || action.busy) && !choosePhoto && !photoActions && !discard) { requestBack() }
     val fieldColors = ahaarlyOutlinedFieldColors()
-    SettingsPage("Profile", requestBack, groupSpacing = AhaarlySpacing.xl, footer = {
+    SettingsPage("Profile", requestBack, groupSpacing = AhaarlySpacing.xl,
+        backModifier = Modifier.focusRequester(backOpener), footer = {
         action.error?.let { Text(it, color = colors.warning,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         val feedback = if (action.busy) action.pending ?: "Please wait…" else blockReason
@@ -227,11 +240,9 @@ fun ProfileScreen(
             }
         }
     }
-    if (discard) AlertDialog(onDismissRequest = { discard = false },
-        title = { Text("Discard changes?") },
-        text = { Text("Your unsaved profile edits will be lost.") },
-        confirmButton = { TextButton(onClick = { discard = false; onBack() }) { Text("Discard", color = colors.danger) } },
-        dismissButton = { TextButton(onClick = { discard = false }) { Text("Keep editing") } },
+    if (discard) ProfileDiscardDialog(
+        onKeepEditing = { discard = false },
+        onDiscard = { discard = false; onBack() },
     )
     if (photoActions) ActionSheet(onDismiss = { photoActions = false }, title = "Profile photo") {
         ActionSheetRow(if (photo == null) "Change photo" else "Replace photo", icon = AppIcons.edit, enabled = !action.busy) {
@@ -250,6 +261,22 @@ fun ProfileScreen(
             picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
         },
         single = true,
+    )
+}
+
+/** PR-14 / LK-21: keyboard focus starts on the non-destructive choice. */
+@Composable
+internal fun ProfileDiscardDialog(onKeepEditing: () -> Unit, onDiscard: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    AlertDialog(
+        onDismissRequest = onKeepEditing,
+        title = { Text("Discard changes?") },
+        text = { Text("Your unsaved profile edits will be lost.") },
+        confirmButton = { TextButton(onClick = onDiscard) { Text("Discard", color = colors.danger) } },
+        dismissButton = {
+            TextButton(onClick = onKeepEditing,
+                modifier = Modifier.focusRequester(rememberModalEntryFocus())) { Text("Keep editing") }
+        },
     )
 }
 

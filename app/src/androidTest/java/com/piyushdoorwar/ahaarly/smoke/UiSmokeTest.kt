@@ -276,6 +276,60 @@ class UiSmokeTest {
     }
 
     @OptIn(ExperimentalTestApi::class)
+    @Test fun PR_14_LK_21_profile_discard_focus_retains_edits() {
+        val back = FocusRequester()
+        var discard by mutableStateOf(false)
+        var left by mutableStateOf(false)
+        var draft by mutableStateOf("Unsaved profile")
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                val owner = rememberModalFocusOwner()
+                owner.RestoreWhenClosed(discard || left)
+                if (!left) Column {
+                    Text(draft)
+                    TextButton(onClick = { owner.capture(back); discard = true },
+                        modifier = Modifier.focusRequester(back)) { Text("Profile Back") }
+                }
+                if (discard) com.piyushdoorwar.ahaarly.ui.settings.ProfileDiscardDialog(
+                    onKeepEditing = { discard = false },
+                    onDiscard = { discard = false; draft = "Saved profile"; left = true },
+                )
+                if (left) Text("Profile closed")
+            }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opener = compose.onNodeWithText("Profile Back", substring = false)
+        val keep = compose.onNodeWithText("Keep editing", substring = false)
+        fun activate(node: SemanticsNodeInteraction) =
+            node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
+        fun awaitFocus(node: SemanticsNodeInteraction) {
+            compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+        }
+        try {
+            instrumentation.setInTouchMode(false)
+            compose.runOnIdle { back.requestFocus() }
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(keep)
+            activate(keep)
+            awaitFocus(opener)
+            compose.onNodeWithText("Unsaved profile").assertIsDisplayed()
+            activate(opener)
+            awaitFocus(keep)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            awaitFocus(opener)
+            compose.onNodeWithText("Unsaved profile").assertIsDisplayed()
+            activate(opener)
+            awaitFocus(keep)
+            activate(compose.onNodeWithText("Discard", substring = false))
+            compose.onNodeWithText("Profile closed").assertIsDisplayed()
+            compose.onNodeWithText("Unsaved profile").assertDoesNotExist()
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
     @Test fun ST_05b_LK_21_key_removal_focus_tracks_surviving_action() {
         var feedback by mutableStateOf(com.piyushdoorwar.ahaarly.ui.settings.KeyRemovalFeedback())
         var optionsOpen by mutableStateOf(false)

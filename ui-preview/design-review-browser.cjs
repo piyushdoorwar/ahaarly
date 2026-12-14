@@ -269,6 +269,28 @@ async function run(){
     assert.equal(await saveProfile.isDisabled(),true);
     const nameField=app.getByRole("textbox",{name:"Name",exact:true});
     const originalName=await nameField.inputValue();
+    // PR-14 / LK-21: safe entry, keyboard cancellation and exact draft retention.
+    const profileBack=app.getByRole("button",{name:"Back",exact:true});
+    const profileDiscard=app.getByRole("dialog",{name:"Discard changes?",exact:true});
+    const keepEditing=profileDiscard.getByRole("button",{name:"Keep editing",exact:true});
+    const focusedProfile=async locator=>assert.equal(await locator.evaluate(el=>el===document.activeElement),true);
+    await nameField.fill("Unsaved focus fixture");
+    await profileBack.focus();await profileBack.press("Enter");await profileDiscard.waitFor();
+    await focusedProfile(keepEditing);
+    await keepEditing.click();await profileDiscard.waitFor({state:"hidden"});
+    await focusedProfile(profileBack);
+    assert.equal(await nameField.inputValue(),"Unsaved focus fixture");
+    await nameField.focus();await nameField.press("Escape");await profileDiscard.waitFor();
+    await focusedProfile(keepEditing);
+    await page.keyboard.press("Escape");await profileDiscard.waitFor({state:"hidden"});
+    await focusedProfile(nameField);
+    assert.equal(await nameField.inputValue(),"Unsaved focus fixture");
+    await profileBack.focus();await profileBack.press("Enter");
+    await profileDiscard.getByRole("button",{name:"Discard",exact:true}).click();
+    await app.getByRole("button",{name:"Chat menu",exact:true}).click();
+    await app.getByRole("button",{name:"Open Profile",exact:true}).click();
+    assert.equal(await nameField.inputValue(),originalName);
+    assert.equal(await saveProfile.isDisabled(),true);
     await nameField.fill("Edited name");
     assert.equal(await saveProfile.isEnabled(),true);
     await nameField.fill(originalName);

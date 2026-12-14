@@ -559,7 +559,7 @@ internal fun KeyRemovalDialog(
 internal fun SettingsPage(
     title: String, onBack: () -> Unit, band: String? = null,
     footer: (@Composable () -> Unit)? = null, groupSpacing: Dp = AhaarlySpacing.m,
-    items: LazyListScope.() -> Unit,
+    backModifier: Modifier = Modifier, items: LazyListScope.() -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
     Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()
@@ -571,7 +571,7 @@ internal fun SettingsPage(
                 Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically,
             ) {
-                HeaderIcon(AppIcons.back, "Back", onBack)
+                HeaderIcon(AppIcons.back, "Back", backModifier, onClick = onBack)
                 Text(title, style = MaterialTheme.typography.titleLarge)
             }
             HorizontalDivider(color = colors.border)

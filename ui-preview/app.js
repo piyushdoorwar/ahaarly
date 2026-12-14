@@ -860,8 +860,10 @@ function restoreFocus(snapshot) {
     /API key options|Retry cleanup/.test(snapshot.key)
     ? nodes.find(node => node.textContent.trim() === "Retry cleanup") ||
       nodes.find(node => node.textContent.trim() === "Get an API key" || node.getAttribute("aria-label") === "Get an API key") : null;
+  const keepEditing = currentModal === "discardChanges" && currentPage === "profile"
+    ? nodes.find(node => node.getAttribute("aria-label") === "Keep editing" || node.textContent.trim() === "Keep editing") : null;
   const target = selected >= 0 ? matching[selected] : dialog
-    ? safeCancel || dialog.querySelector('.dialog-header button:not([disabled])') || dialog
+    ? keepEditing || safeCancel || dialog.querySelector('.dialog-header button:not([disabled])') || dialog
     : usageFallback || keyRemovalFallback || nodes.find(node => node.getAttribute("aria-label") === "Back") || nodes[0] || app.querySelector("h1");
   if (!target) return;
   if (target.tagName === "H1") target.tabIndex = -1;
