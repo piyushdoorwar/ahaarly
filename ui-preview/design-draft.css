@@ -53,13 +53,13 @@
 :root[data-preview-design^="draft"] #app :is(.app-footer,.food-detail .app-footer,.day-totals,.fixed-date,.dashboard-period) {
   padding-inline: var(--page-gutter);
 }
-:root[data-preview-design^="draft"] #app .with-band { padding-block-start: 0; }
+:root[data-preview-design^="draft"] #app .body.with-band { padding-block-start: 0; }
 :root[data-preview-design^="draft"] #app .page-band {
   margin: var(--space-s) 0 0;
   padding: var(--space-m);
   gap: var(--space-s);
 }
-:root[data-preview-design^="draft"] #app .chat-body { gap: var(--space-xl); }
+:root[data-preview-design^="draft"] #app .body.chat-body { gap: var(--space-xl); }
 :root[data-preview-design^="draft"] #app .app-footer { padding-block: var(--space-s) var(--space-l); }
 
 /* LK-33/37/39: separate sibling groups by space rather than repeated edges. */

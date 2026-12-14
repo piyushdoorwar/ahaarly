@@ -1,0 +1,41 @@
+name: UI preview visual review
+on:
+  push:
+    paths:
+      - 'ui-preview/**'
+      - 'app/src/main/res/drawable/**'
+      - '.github/workflows/ui-preview-review.yml'
+  pull_request:
+    paths:
+      - 'ui-preview/**'
+      - 'app/src/main/res/drawable/**'
+      - '.github/workflows/ui-preview-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.0'
+          cache: npm
+          cache-dependency-path: backend/tests/e2e/package-lock.json
+      - name: Install existing Playwright dependency
+        run: |
+          npm --prefix backend/tests/e2e ci
+          npx --prefix backend/tests/e2e playwright install --with-deps chromium
+      - name: Browser design review and screenshot checks (LK-25)
+        env:
+          AHAARLY_UI_REVIEW_DIR: ${{ runner.temp }}/ahaarly-ui-review
+        run: node ui-preview/design-review-browser.cjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ahaarly-ui-design-review
+          path: ${{ runner.temp }}/ahaarly-ui-review
+          if-no-files-found: warn
+          retention-days: 14
