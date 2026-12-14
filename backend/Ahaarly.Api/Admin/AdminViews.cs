@@ -15,6 +15,7 @@ internal static partial class AdminViews
     [
         ("barcode", "Barcode"), ("name", "Product name"), ("brand", "Brand"),
         ("quantity", "Pack quantity"), ("basis", "Per-100 basis"), ("servingSize", "Serving size"),
+        ("nutritionClassification", "Nutrition classification"), ("nutritionClassificationEvidence", "Classification evidence"),
         ("ingredients", "Ingredients"), ("fssaiLicense", "FSSAI licence number"),
         ("source", "Source"), ("sourceUrl", "Source page URL"), ("barcodeMatch", "Barcode in photo"),
         ("labelReader", "Label reading method"), ("appVersion", "App version"),
@@ -170,6 +171,7 @@ internal static partial class AdminViews
         var reason = barcode is not null ? Field("reason", "Reason for change", 300) : "";
         var version = active is null ? "" : $"""<input type="hidden" name="version" value="{postedVersion ?? active.Version}">""";
         var basis = Choice("basis", "Values per", ("g", "100 g"), ("ml", "100 mL"));
+        var classification = Choice("nutritionClassification", "Nutrition classification", ("", "Unknown"), ("food", "Food"), ("drink", "Drink"), ("edible_oil_fat", "Edible oil or fat"), ("special_purpose", "Special-purpose food"));
         var source = Choice("source", "Source", ("", "Select a source"), ("label_photo", "Label photo"), ("web_search", "Cited web page"));
         var match = Choice("barcodeMatch", "Barcode in photo", ("", "Unspecified"), ("matched", "Matched"), ("not_seen", "Not seen"));
         var reader = Choice("labelReader", "Label reading method", ("", "Unspecified"), ("ocr_rules", "On-device OCR"),
@@ -194,6 +196,7 @@ internal static partial class AdminViews
                 </section>
                 <section class="panel"><h2>Nutrition</h2><p>Enter energy, protein, carbohydrate and fat. Leave unlisted nutrients blank.</p>
                     <div class="basis">{basis}</div>{Error("nutrients")}
+                    <div class="fields">{classification}{Field("nutritionClassificationEvidence", "Classification evidence", 300, "Pack or cited page; reconfirm after identity/source changes")}</div>
                     <div class="fields nutrients">{string.Join("", requiredFields.Select(NutrientField))}</div>
                     <details {(nutError || otherFields.Any(n => errors?.ContainsKey(n.Key) == true || fields.ContainsKey(n.Key)) ? "open" : "")}>
                         <summary>More nutrients</summary>
