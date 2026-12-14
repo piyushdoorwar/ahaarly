@@ -41,14 +41,15 @@ import kotlinx.serialization.json.Json
 
 @Composable
 internal fun ChatActionCard(
-    row: ChatActionRow, vm: DayViewModel, latest: Boolean, busy: Boolean,
+    row: ChatActionRow, vm: DayViewModel, latest: Boolean, action: ChatAction,
     onOpenFoodEditor: (String, String?) -> Unit,
     cardFood: com.piyushdoorwar.ahaarly.core.model.FoodReference? = null,
     onOpenScreen: (ActionDetails) -> Unit = {},
 ) {
+    val busy = action.busy
     val details = remember(row.payload) { Json.decodeFromString<ActionDetails>(row.payload) }
     if (row.type == "add_avoided_food") {
-        AvoidedFoodCard(details, row.state, !busy, { vm.confirmAvoidedFood(row.id) }, { vm.dismissAction(row.id) })
+        AvoidedFoodCard(details, row.state, action, row.id, { vm.confirmAvoidedFood(row.id) }, { vm.dismissAvoidedFood(row.id) })
         return
     }
     if (row.type == "show_food") {

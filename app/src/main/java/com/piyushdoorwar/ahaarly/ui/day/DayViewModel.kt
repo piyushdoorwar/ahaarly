@@ -114,6 +114,8 @@ data class ChatAction(
     val planActionId: String? = null,
     val planMealIndex: Int? = null,
     val planGenerationChatId: String? = null,
+    val preferenceActionId: String? = null,
+    val preferenceDismissing: Boolean = false,
 ) {
     val canStopReply: Boolean get() = busy && sending && turnId != null && stoppedPartial == null
     internal val savingLocally: Boolean get() = busy && status == "Saving on this device…"
@@ -1088,14 +1090,34 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun dismissAction(id: String) = viewModelScope.launch { resolveAction(id, "dismissed") }
 
+    // MP-35: scope feedback to the exact offer and keep the persisted transition authoritative.
+    private suspend fun currentAvoidedFoodOffer(id: String, chatId: String): ChatActionRow? {
+        val row = dao.action(id) ?: return null
+        val message = dao.message(row.message_id) ?: return null
+        return row.takeIf {
+            it.type == "add_avoided_food" && it.state in setOf("ready", "offered") &&
+                message.role == "assistant" && message.chat_id == chatId && _selected.value.id == chatId
+        }
+    }
+
+    internal fun dismissAvoidedFood(id: String) {
+        val chatId = _selected.value.id
+        runAction(status = "Dismissing…", preferenceActionId = id, preferenceDismissing = true) {
+            val row = currentAvoidedFoodOffer(id, chatId)
+            if (row == null || dao.transitionAction(id, row.state, "dismissed") != 1)
+                showError("Couldn't confirm dismissal. Check this suggestion before trying again.")
+        }
+    }
+
     internal fun confirmAvoidedFood(id: String) {
         val chatId = _selected.value.id
-        runAction(status = "Saving on this device…") {
-            val row = dao.action(id) ?: return@runAction
-            val message = dao.message(row.message_id) ?: return@runAction
-            if (message.role != "assistant" || message.chat_id != chatId || _selected.value.id != chatId)
+        runAction(status = "Saving on this device…", preferenceActionId = id) {
+            val row = currentAvoidedFoodOffer(id, chatId)
+            val accountId = container.settings.values.first().account?.id
+            if (row == null || accountId == null) {
+                showError("This preference suggestion is no longer available. Review Foods I avoid in Profile.")
                 return@runAction
-            val accountId = container.settings.values.first().account?.id ?: return@runAction
+            }
             val result = withContext(NonCancellable) {
                 confirmPersonalLearning(row,
                     transition = { previous, next -> dao.transitionAction(id, previous, next) == 1 },
@@ -1104,7 +1126,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             when (result) {
                 PersonalLearningResult.REJECTED -> showError("Couldn't add this food. Review Foods I avoid in Profile.")
                 PersonalLearningResult.UNCERTAIN -> showError("Check Foods I avoid in Profile before trying again.")
-                else -> Unit
+                PersonalLearningResult.UNAVAILABLE -> showError("This preference suggestion is no longer available. Review Foods I avoid in Profile.")
+                PersonalLearningResult.CONFIRMED -> Unit
             }
         }
     }
@@ -1179,12 +1202,14 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     private fun runAction(sending: Boolean = false, status: String? = null, pendingSend: PendingSend? = null,
         keepLogRetry: Boolean = false, planActionId: String? = null, planMealIndex: Int? = null,
-        planGenerationChatId: String? = null, block: suspend () -> Unit) {
+        planGenerationChatId: String? = null, preferenceActionId: String? = null,
+        preferenceDismissing: Boolean = false, block: suspend () -> Unit) {
         if (_action.value.busy) return
         if (!keepLogRetry) _logRetry.value = null
         _action.value = ChatAction(busy = true, sending = sending, status = status ?: if (sending) null else "Working…",
             pendingSend = pendingSend, planActionId = planActionId, planMealIndex = planMealIndex,
-            planGenerationChatId = planGenerationChatId)
+            planGenerationChatId = planGenerationChatId, preferenceActionId = preferenceActionId,
+            preferenceDismissing = preferenceDismissing)
         actionJob = viewModelScope.launch {
             try {
                 block()
@@ -1201,12 +1226,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
                 throw e
             } catch (_: Exception) {
-                _action.value = ChatAction(error = "Couldn't complete that action. Try again.")
+                _action.value = ChatAction(error = if (preferenceActionId == null) "Couldn't complete that action. Try again."
+                    else if (preferenceDismissing) "Couldn't confirm dismissal. Check this suggestion before trying again."
+                    else "Check Foods I avoid in Profile before trying again.")
             } finally {
                 if (_action.value.busy) _action.value = ChatAction()
                 else if (_action.value.error != null) {
                     _action.value = _action.value.copy(planActionId = planActionId, planMealIndex = planMealIndex,
-                        planGenerationChatId = planGenerationChatId)
+                        planGenerationChatId = planGenerationChatId, preferenceActionId = preferenceActionId,
+                        preferenceDismissing = preferenceDismissing)
                 }
             }
         }

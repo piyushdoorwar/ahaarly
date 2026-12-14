@@ -120,7 +120,7 @@ const PreviewDemo = (() => {
       { id: 23, name: "Water", amount: 900, date: addDate(today, -3), time: "14:45", synced: true },
       { id: 24, name: "Water", amount: 500, date: addDate(today, -5), time: "12:15", synced: true }
     ],
-    profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "" },
+    profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "", avoidedFoods: [] },
     settings: { key: false, retention: "30 days", updates: true, nutrition: false, otherNutrition: false, otherDrinks: false, steps: false, syncDrinks: false, weight: false, height: false, bodyFat: false, shareSteps: false, activeCalories: false, exercise: false, history: false },
     drive: false, driveFiles: [], calls: [
       { id: 13, feature: "Chat", input: 832, output: 247, write: 120, read: 0, date: today, time: "08:15", model: "Claude Sonnet 4.6" },
@@ -438,6 +438,9 @@ const PreviewDemo = (() => {
     const logSummary = logged.length
       ? logged.map(row => row.name + " · " + portion(row) + " · " + number(row.kcal) + " kcal").join("\n")
       : "No foods logged for this day.";
+    // MP-35 preview: explicit durable preference request creates an offer, not a profile write.
+    if (/^i don[’\x27]t eat okra[.!]?$/.test(input.trim()))
+      return {text:"Would you like me to remember that?", avoidedFoodOffer:{name:"okra",state:"ready"}};
     // SK-21: open a screen the user asks for.
     const screens = [["dashboard", "Dashboard", "dashboard"], ["my foods", "My Foods", "foods"], ["food log", "Food log", "foodLog"],
       ["drinks", "Drinks", "drinks"], ["settings", "Settings", "settings"], ["profile", "Profile", "profile"], ["barcode", "barcode scanner", "scanner"]];

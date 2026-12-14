@@ -621,7 +621,7 @@ fun DayScreen(
                                     }
                                 } else {
                                     val row = receipts[receiptIndex]
-                                    key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry,
+                                    key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action, openFoodFromEntry,
                                          cardFood = receiptDetails[row]?.takeIf { row.type == "show_food" }
                                              ?.targets?.singleOrNull()?.let { target ->
                                                  savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }

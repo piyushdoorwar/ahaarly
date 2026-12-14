@@ -1,6 +1,6 @@
 # 25 Meal planner
 
-Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. MP-23..27, MP-35..36, MP-45 and MP-50 approved for chat activation on 2026-12-11; MP-12, MP-38, MP-40..42 approved 2026-12-11 and implemented for dashboard and daily suggestions; CI, live Claude and device acceptance pending. MP-26/24a card action-feedback slice implemented (LK-24/26/27; CI/device acceptance pending). MP-51 telemetry is optional and deferred. Open planning questions are in
+Status: Approved 2026-12-11; MP-01..04 food preferences foundation implemented (CI and device acceptance pending). MP-10..13, MP-20..22 and MP-30..32 approved for the planning engine on 2026-12-11; MP-12 nudge wiring follows MP-40..42. MP-23..27, MP-35..36, MP-45 and MP-50 approved for chat activation on 2026-12-11; MP-12, MP-38, MP-40..42 approved 2026-12-11 and implemented for dashboard and daily suggestions; CI, live Claude and device acceptance pending. MP-26/24a and MP-35 card action-feedback slices implemented (LK-20/24/26/27; CI/device acceptance pending). MP-51 telemetry is optional and deferred. Open planning questions are in
 [open-questions.md](open-questions.md) (MP-Q1 to MP-Q4).
 
 Ahaarly already knows what I ate, my targets and my goal. The meal planner uses that to
@@ -204,6 +204,10 @@ Approved chat implementation: only today's active plan exposes Log this. Sending
   most 40 characters). The action card shows **Add "okra" to foods you avoid?** with
   **Add** and **Not now**; it is saved only on **Add**. Passing reasons ("mango is out of
   season", "not today") are not saved.
+  LK-20/24/26: scope pending Add or Not now to the exact offer, block duplicate actions,
+  and report Added or Not added only from persisted terminal state. Known rejection
+  keeps the offer; an interrupted claim requires Profile inspection, never automatic
+  replay. Other profile fields and allergies are unchanged. *(test)*
 - MP-36 Claude cannot change allergies, diet, focus or country from chat (MP-04). If I ask,
   Claude offers to open Profile (SK-F `open_screen`).
 

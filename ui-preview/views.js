@@ -369,6 +369,45 @@ const Ahaarly = (() => {
             action: reason ? null : ["sendChoice", index, editor] })));
   }
   // MP-26 / LK-24/26/27: only durable fixture state may say Logged or Review pending.
+  // MP-35 / RSI-07: only persisted terminal states can report an outcome.
+  function avoidedFoodFeedback(name, state, busy, targeted, dismissing, error = "") {
+    const title = state === "confirmed" ? "Added " + name + " to foods you avoid" : state === "dismissed" ? "Not added"
+      : state === "confirming_preference" && !(busy && targeted) ? "Preference save not confirmed" : 'Add "' + name + '" to foods you avoid?';
+    const open = ["ready", "offered"].includes(state);
+    const pending = busy && targeted && (open || state === "confirming_preference");
+    const detail = pending ? (dismissing ? "Dismissing…" : "Saving preference…")
+      : state === "confirming_preference" ? "Check Foods I avoid in Profile before trying again."
+      : open && busy ? "Wait for the current action to finish." : open ? error : "";
+    return {title, open: open || pending, enabled: open && !busy, pending, detail, failed: !pending && !busy && Boolean(open && error)};
+  }
+  function avoidedFoodFixture(offer, index, ui, s) {
+    const pending = ui.busy?.operation === "avoidedFood" && ui.busy.scope?.chatId === s.dayChat && ui.busy.scope?.index === index;
+    const f = avoidedFoodFeedback(offer.name, offer.state, !!ui.busy, pending, pending && ui.busy.scope.dismiss, offer.error);
+    return card(t(f.title, "title"),
+      f.open && t("This changes only your dislikes in Profile, not allergies.", "bodyMedium", "muted"),
+      f.detail && node("status", {text:f.detail, state:f.pending ? "running" : f.failed ? "failed" : "waiting", live:true}),
+      f.open && row("end", button("Add", f.enabled ? ["fixtureAvoidedFood", index, false] : null, "text"),
+        button("Not now", f.enabled ? ["fixtureAvoidedFood", index, true] : null, "text")));
+  }
+  // Preview transaction: rollback both the preference and offer if browser storage rejects the write.
+  function finishAvoidedFoodFixture(profile, offer, dismiss, write) {
+    if (!["ready", "offered"].includes(offer.state)) return false;
+    const previous = offer.state, oldFoods = profile.avoidedFoods;
+    if (!dismiss) {
+      const foods = oldFoods || [];
+      profile.avoidedFoods = foods.some(n => n.toLowerCase() === offer.name.toLowerCase()) ? [...foods] : [...foods, offer.name];
+    }
+    offer.state = dismiss ? "dismissed" : "confirmed";
+    delete offer.error;
+    try { write(); return true; }
+    catch {
+      if (oldFoods === undefined) delete profile.avoidedFoods;
+      else profile.avoidedFoods = oldFoods;
+      offer.state = previous;
+      offer.error = dismiss ? "Couldn’t dismiss this suggestion. Try again." : "Couldn’t add this food. Review Foods I avoid in Profile.";
+      return false;
+    }
+  }
   function mealPlanFeedback(state, active, isToday, busy, targeted) {
     if (state === "logged") return { label: "Logged", enabled: false };
     if (targeted && busy) return { label: "Preparing review…", enabled: false };
@@ -429,6 +468,7 @@ const Ahaarly = (() => {
       m.proposal && estimate(m.proposal, index, busy, s),
       m.choice && choiceCard(m.choice, index, busy, editor),
       !editor && m.mealPlanFixture && mealPlanFixture(m.mealPlanFixture, index, ui, s),
+      !editor && m.avoidedFoodOffer && avoidedFoodFixture(m.avoidedFoodOffer, index, ui, s),
       turnOutcomes(m, index, s, ui, busy),
       !m.proposal && equivalentButtons(s, m.equivalentOffers, busy),
       m.time && t(m.time, "label turn-time " + m.role, "muted")
@@ -799,6 +839,7 @@ const Ahaarly = (() => {
           row("", button("Change photo", open("pickPhoto", { target: "profile" }), "text"), p.photo && button("Remove photo", ["removeProfilePhoto"], "text"))]),
           fields[0], node("field", { label: "Email address", key: "email", value: demo.email, input: "email", readOnly: true }),
           section("About me", t("Claude sees this in every food chat to tailor estimates and suggestions. Everything is optional.", "bodyMedium", "muted"), fields.slice(1, -1)),
+          section("Foods I avoid", t((p.avoidedFoods || []).join(", ") || "None added", "bodyMedium", "muted")),
           fields.at(-1), profileSave(s,ui)], opts);
       }
       // Backup: Drive is the everyday path; restore, delete and file export sit one tap away.
@@ -1339,7 +1380,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

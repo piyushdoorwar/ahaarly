@@ -493,3 +493,7 @@ DC-09/10: photo-only actions use one capacity gate with a visible remove-photo r
 ### LK-24/26/27 camera capture readiness slice
 
 DC-10/BC-02: shared CameraX initialization feedback uses the existing reduced-motion-aware activity status; photo capture shares its eligibility and button copy, exposes accessible failure and retry, and retains the existing cancellation and fallback routes. Synthetic chat preview models local camera startup and capture, failure independent of connectivity, and ignores completion after dismissal. Unit and preview regressions added; CI/device/browser timing and accessibility acceptance pending. No architecture or Terms change.
+
+### LK-20/24/26 food preference suggestion feedback slice
+
+MP-35 / RSI-07: targeted Add/Not now pending copy and persisted outcome, duplicate guards, rejection and interrupted claim guidance; the existing account-bound preference write and manual recovery remain authoritative. Preview models local browser persistence and rollback, independently of connectivity. Regression tests added; CI/device/browser timing and accessibility acceptance pending. No architecture or Terms change.

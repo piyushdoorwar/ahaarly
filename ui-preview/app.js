@@ -1859,6 +1859,18 @@ function dispatch(action) {
       }, chat);
       break;
     }
+    case "fixtureAvoidedFood": {
+      const chat = day(), offer = chat.messages[a]?.avoidedFoodOffer;
+      if (ui.busy || !offer || !["ready", "offered"].includes(offer.state)) break;
+      delete offer.error;
+      simulate("avoidedFood", (_, mode) => {
+        V.finishAvoidedFoodFixture(state.profile, offer, Boolean(b), () => {
+          if (mode === "preference-save-failure") throw new Error("Preview storage rejection");
+          localStorage.setItem(storageKey, JSON.stringify(state));
+        });
+      }, {chatId:chat.id,index:a,dismiss:Boolean(b)});
+      break;
+    }
     case "fixturePlanAction": {
       const chat = day();
       const plan = chat.messages[a]?.mealPlanFixture;
