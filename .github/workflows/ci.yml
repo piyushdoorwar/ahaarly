@@ -61,8 +61,24 @@ jobs:
       # Both variants write Room schemas to the same directory. Serialize tasks to avoid a concurrent schema read/write.
       - name: Build and run Android unit tests
         run: ./gradlew --no-daemon --console=plain --max-workers=1 assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest
+      - name: Ensure Room schema output exists after cached builds
+        run: |
+          schema=app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/10.json
+          if [ ! -s "$schema" ]; then
+            # KSP cache hits can restore generated sources without the external schema output.
+            # Regenerate from actual Room entities, never synthesize a schema from migration SQL.
+            ./gradlew --no-daemon --console=plain --max-workers=1 --no-build-cache --rerun-tasks :app:kspPlayDebugKotlin
+          fi
+          test -s "$schema"
       - name: Check Room-generated sync schema against the migration
         run: python3 scripts/test_sync_schema.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: room-schema-review
+          path: app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/10.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Check distribution manifests and identity
         run: python3 scripts/test_distribution_manifests.py
       - name: Run Android lint
