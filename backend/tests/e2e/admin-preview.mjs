@@ -62,6 +62,12 @@ try {
   await page.screenshot({path:join(output,"admin-nutrition-preview-dark.png"),fullPage:true});
   await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
   // LI-26/27b: use rendered colors, actual mobile layout and native keyboard activation.
+  const sugarField = page.locator('[name="sugar"]');
+  await sugarField.evaluate(el => { const details = el.closest("details"); if (details) details.open = true; });
+  await sugarField.fill("30");
+  await nutritionStatus.filter({hasText:"Preview recalculated. Nothing saved."}).waitFor();
+  await nutritionPreview.locator(".nutrition-pill.concern").first().waitFor();
+  await nutritionPreview.locator(".nutrition-pill.strength").first().waitFor();
   await page.setViewportSize({ width: 320, height: 720 });
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
@@ -87,6 +93,8 @@ try {
   }
   await page.setViewportSize({ width: 1320, height: 920 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await sugarField.fill("");
+  await nutritionStatus.filter({hasText:"Preview recalculated. Nothing saved."}).waitFor();
   await fieldContrast(page,'[name="name"]');
   assert.equal(await page.locator(".panel").first().evaluate(e=>getComputedStyle(e).paddingLeft),"16px");
   await page.screenshot({ path: join(output, "admin-add-product.png"), fullPage: true });
