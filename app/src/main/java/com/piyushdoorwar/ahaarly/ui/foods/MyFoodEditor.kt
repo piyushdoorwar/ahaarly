@@ -53,6 +53,8 @@ fun MyFoodEditor(
     saveError: String? = null,
     showSaveErrorOnOpen: Boolean = false,
     printedInsightServing: Double? = null,
+    catalogInsightContext: Boolean = false,
+    catalogInsights: com.piyushdoorwar.ahaarly.core.insight.InsightV2Result? = null,
 ) {
     var attemptedSave by remember(initial) { mutableStateOf(false) }
     var barcode by remember(initial) { mutableStateOf(initial.barcode) }
@@ -140,7 +142,9 @@ fun MyFoodEditor(
                     verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     catalogNote?.let { Text(it, color = colors.muted) }
                     FoodLabelInsights(food, capture = captureDetails || (reviewingCapture && food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.LABEL_PHOTO),
-                        printedServing = printedInsightServing.takeIf { food.sameProductValues(initial) })
+                        printedServing = printedInsightServing.takeIf { food.sameProductValues(initial) },
+                        catalog = catalogInsightContext,
+                        catalogInsights = catalogInsights.takeIf { com.piyushdoorwar.ahaarly.ui.components.sameInsightValues(initial, food) })
                     if (initial.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
                         com.piyushdoorwar.ahaarly.ui.barcode.WebSourceLink(initial.sourceUrl)
                     barcode?.let { Text("Barcode $it", color = colors.muted) }
