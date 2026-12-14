@@ -9,7 +9,7 @@ import {
   UUID_V4_RE,
   VERSION_RE,
   finiteMetric,
-  sanitizeLearning,
+  sanitizeLearning, executionQuality,
   sanitizeHarness,
   sanitizeExceptionClass,
   sanitizeDeviceLabel,
@@ -198,7 +198,8 @@ async function handleAndroidTelemetry(request, env) {
       prepared.push({ dataPoint: {
         indexes: ["learning"],
         blobs: ["learning", name, appVersion, "", "day_chat", summary.skill, summary.promptVersion,
-          summary.outcome, summary.tier, "", "", "", "", "", summary.error, summary.modelVersion],
+          summary.outcome, summary.tier, "", "", "", "", "", summary.error, summary.modelVersion,
+          name === "turn_execution" ? executionQuality(summary) : ""],
         doubles: [1, finiteMetric(rawEvent.durationMs ?? 0, 3_600_000), 0, ...summary.values,
           summary.retry ? 1 : 0, summary.knownCostMicros, summary.pricedCalls, summary.unknownCostCalls, summary.syncPending ? 1 : 0, summary.costMatched ? 1 : 0, summary.validationFailures, summary.taskExecutions, summary.taskComplete ? 1 : 0],
       } });
