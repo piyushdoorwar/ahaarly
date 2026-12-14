@@ -529,6 +529,38 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task SC_12a_review_queue_search_filters_and_overview_links_use_pending_product_data()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+        var input = CatalogFixtures.Product with { AppVersion = "0.15.0", LabelReader = "claude_image" };
+        Assert.Equal(HttpStatusCode.Accepted, (await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input)).StatusCode);
+        var overview = await admin.GetStringAsync("/admin");
+        Assert.Contains("/admin/review?source=android", overview);
+        Assert.Contains("Search approved catalog", overview);
+        var matching = await admin.GetStringAsync("/admin/review?q=masala%20kitchen&source=android&action=add");
+        Assert.Contains("Masala Chana", matching);
+        Assert.Contains("Kitchen", matching);
+        Assert.Contains(ReviewUrl, matching);
+        Assert.DoesNotContain("name=\"draft\"", matching);
+        Assert.Contains(ReviewUrl, await admin.GetStringAsync("/admin/review?q=1234567890128"));
+        Assert.Contains("No drafts match these filters.", await admin.GetStringAsync("/admin/review?q=unknown"));
+        Assert.Contains("No drafts match these filters.", await admin.GetStringAsync("/admin/review?source=via_mcp"));
+        Assert.Contains("No drafts match these filters.", await admin.GetStringAsync("/admin/review?action=update"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/admin/review?source=unknown")).StatusCode);
+        Assert.Contains("No drafts match these filters.", await admin.GetStringAsync("/admin/review?q=%25"));
+        Assert.DoesNotContain("user@example.com", matching);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, ReviewUrl, new()
+        {
+            ["reject"] = "yes", ["reason"] = "Fixture review complete",
+        })).StatusCode);
+        Assert.Contains("No drafts match these filters.", await admin.GetStringAsync("/admin/review?source=android"));
+    }
+
+    [Fact]
     public async Task SC_07_SC_10_android_retry_reuses_pending_draft_and_only_admin_approval_publishes()
     {
         using var keys = new AccessIssuer();
