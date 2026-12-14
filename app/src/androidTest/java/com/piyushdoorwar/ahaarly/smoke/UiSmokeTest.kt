@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.smoke
 
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.SemanticsActions
@@ -135,7 +136,7 @@ class UiSmokeTest {
                     androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 1.5f),
                     com.piyushdoorwar.ahaarly.ui.components.LocalShowLabelInsights provides enabled.value
                 ) {
-                    androidx.compose.foundation.layout.Box(Modifier.width(280.dp)) {
+                    androidx.compose.foundation.layout.Box(Modifier.width(280.dp).testTag("compact-insights-container")) {
                         Column {
                             com.piyushdoorwar.ahaarly.ui.components.CatalogCompactInsights(hit)
                         }
@@ -145,10 +146,12 @@ class UiSmokeTest {
         }
         for (theme in listOf(false, true)) {
             compose.runOnIdle { dark.value = theme }
+            val container = compose.onNodeWithTag("compact-insights-container").getUnclippedBoundsInRoot()
             for (label in listOf("High in sugar", "High in fat", "+1 more concerns", "+2 more strengths", "Some nutrition checks unavailable")) {
                 val node = compose.onNodeWithText(label, substring = false).assertIsDisplayed()
                 val bounds = node.getUnclippedBoundsInRoot()
-                assertTrue("Badge must fit: $label", bounds.right - bounds.left <= 280.dp)
+                assertTrue("Badge must fit: $label ($bounds within $container)",
+                    bounds.left >= container.left && bounds.right <= container.right)
             }
         }
         compose.runOnIdle { enabled.value = false }
