@@ -542,6 +542,33 @@ async function run(){
       assert.equal(await retry.count(),0);assert.equal(await options.count(),0);
       await focused(setup);
     } finally {await keyPage.close();}
+    // GA-06 / LK-21: non-destructive entry and return to the signed-in
+    // account action on Cancel and Escape; confirmed sign-out leaves Settings.
+    const signOutPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
+    try {
+      await signOutPage.goto(url);
+      await signOutPage.evaluate(()=>{
+        const s=Ahaarly.seed();s.signed=true;s.settings.key=true;
+        localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));
+      });
+      await signOutPage.reload();
+      const sa=signOutPage.locator("#app");
+      await sa.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await sa.getByRole("button",{name:"Settings",exact:true}).click();
+      const opener=sa.getByRole("button",{name:"Sign out",exact:true});
+      const dialog=sa.getByRole("dialog",{name:"Sign out of Ahaarly?",exact:true});
+      const cancel=dialog.getByRole("button",{name:"Cancel",exact:true});
+      const focused=async locator=>assert.equal(await locator.evaluate(el=>el===document.activeElement),true);
+      await opener.focus();await opener.press("Enter");await dialog.waitFor();await focused(cancel);
+      await cancel.press("Enter");await dialog.waitFor({state:"hidden"});await focused(opener);
+      await opener.press("Enter");await dialog.waitFor();await focused(cancel);
+      await signOutPage.keyboard.press("Escape");await dialog.waitFor({state:"hidden"});await focused(opener);
+      await opener.press("Enter");await dialog.waitFor();
+      await dialog.getByRole("button",{name:"Sign out",exact:true}).click();
+      await sa.getByRole("button",{name:"Continue with Google",exact:true}).waitFor();
+      assert.equal(await dialog.count(),0);
+      assert.equal(await opener.count(),0);
+    } finally {await signOutPage.close();}
     assert.deepEqual(failures,[]);
     await page.evaluate(()=>{localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(Ahaarly.seed()));});
     await page.reload();

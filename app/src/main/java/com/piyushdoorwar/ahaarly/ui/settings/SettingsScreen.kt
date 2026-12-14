@@ -107,6 +107,10 @@ internal fun SettingsScreen(
     val colors = LocalAhaarlyColors.current
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     val accountActionBusy = signingOut || deletionRequest.busy
+    val signOutOpener = remember(account.id) { FocusRequester() }
+    val signOutFocus = rememberModalFocusOwner()
+    // Do not try to restore a disabled opener during an actual sign-out.
+    signOutFocus.RestoreWhenClosed(confirmSignOut || signingOut)
     val deletionOpener = remember(account.id) { FocusRequester() }
     val deletionFocus = rememberModalFocusOwner()
     deletionFocus.RestoreWhenClosed(deletionRequest.dialogOpen || deletionRequest.busy)
@@ -130,7 +134,8 @@ internal fun SettingsScreen(
                     }
                     TextButton(
                         enabled = !accountActionBusy && !deletionRequest.dialogOpen,
-                        onClick = { confirmSignOut = true },
+                        onClick = { signOutFocus.capture(signOutOpener); confirmSignOut = true },
+                        modifier = Modifier.focusRequester(signOutOpener),
                         colors = ButtonDefaults.textButtonColors(
                             contentColor = colors.danger,
                             disabledContentColor = colors.muted,
@@ -274,23 +279,30 @@ internal fun SettingsScreen(
     }
     if (deletionRequest.dialogOpen) AccountDeletionDialog(deletionRequest, accountActionBusy, onRequestDeletion, onDismissDeletion)
     if (confirmSignOut && !deletionRequest.dialogOpen) {
-        AlertDialog(
-            onDismissRequest = { confirmSignOut = false },
-            title = { Text("Sign out of Ahaarly?") },
-            text = {
-                Text("Your food log, chats, and saved foods stay on this phone. Sign in with Google again anytime to continue using Ahaarly.")
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmSignOut = false
-                    onSignOut()
-                }) { Text("Sign out", color = colors.danger) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") }
-            },
-        )
+        SignOutDialog(onConfirm = {
+            confirmSignOut = false
+            onSignOut()
+        }, onCancel = { confirmSignOut = false })
     }
+}
+
+/** GA-06 / LK-21: keyboard entry is the safe action; dismissal never signs out. */
+@Composable
+internal fun SignOutDialog(onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val colors = LocalAhaarlyColors.current
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Sign out of Ahaarly?") },
+        text = {
+            Text("Your food log, chats, and saved foods stay on this phone. Sign in with Google again anytime to continue using Ahaarly.")
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Sign out", color = colors.danger) } },
+        dismissButton = {
+            TextButton(onClick = onCancel, modifier = Modifier.focusRequester(rememberModalEntryFocus())) {
+                Text("Cancel")
+            }
+        },
+    )
 }
 
 

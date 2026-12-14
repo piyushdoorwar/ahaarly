@@ -600,3 +600,5 @@ LK-21 / GA-L2a: account deletion confirmation uses safe initial Cancel focus and
 LK-21 / ST-05b: API-key options-to-removal confirmation retains focus ownership, with safe Cancel entry and recovery after failure. Restore the original options action if the key remains, otherwise the surviving cleanup retry or key-setup action. Native and preview regression checks added; CI/device acceptance pending.
 
 LK-21 / PR-14: Profile discard confirmation starts keyboard focus on Keep editing and restores the stable Back control (native) or actual initiating control/field (preview) when cancelled. Draft values and explicit discard semantics unchanged. Regression tests added; CI/device acceptance pending. No NB production migration.
+
+LK-21 / GA-06: sign-out confirmation stages keyboard focus on Cancel and restores the signed-in opener on dismissal, with no return-focus request during confirmed sign-out. Native and preview regression coverage added; CI and physical-device/TalkBack acceptance pending.

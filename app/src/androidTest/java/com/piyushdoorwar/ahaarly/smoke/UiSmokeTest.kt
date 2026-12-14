@@ -398,6 +398,60 @@ class UiSmokeTest {
     }
 
     @OptIn(ExperimentalTestApi::class)
+    @Test fun GA_06_LK_21_sign_out_cancel_restores_focus_without_signing_out() {
+        var dialogOpen by mutableStateOf(false)
+        var confirmed by mutableIntStateOf(0)
+        val openerRequester = FocusRequester()
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                val owner = rememberModalFocusOwner()
+                owner.RestoreWhenClosed(dialogOpen || confirmed > 0)
+                if (confirmed == 0) {
+                    TextButton(onClick = { owner.capture(openerRequester); dialogOpen = true },
+                        modifier = Modifier.focusRequester(openerRequester)) { Text("Sign out") }
+                } else {
+                    Text("Signed out")
+                }
+                if (dialogOpen) com.piyushdoorwar.ahaarly.ui.settings.SignOutDialog(
+                    onConfirm = { dialogOpen = false; confirmed++ },
+                    onCancel = { dialogOpen = false },
+                )
+            }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opener = compose.onNodeWithText("Sign out", substring = false)
+        val cancel = compose.onNodeWithText("Cancel", substring = false)
+        fun activate(node: SemanticsNodeInteraction) =
+            node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
+        fun awaitFocus(node: SemanticsNodeInteraction) {
+            compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+        }
+        try {
+            instrumentation.setInTouchMode(false)
+            compose.runOnIdle { openerRequester.requestFocus() }
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            activate(cancel)
+            awaitFocus(opener)
+            compose.runOnIdle { assertEquals(0, confirmed) }
+            activate(opener)
+            awaitFocus(cancel)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            awaitFocus(opener)
+            compose.runOnIdle { assertEquals(0, confirmed) }
+            activate(opener)
+            awaitFocus(cancel)
+            activate(compose.onAllNodesWithText("Sign out", substring = false)
+                .filterToOne(hasAnyAncestor(isDialog())))
+            compose.onNodeWithText("Signed out").assertIsDisplayed()
+            compose.runOnIdle { assertEquals(1, confirmed) }
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
     @Test fun GA_L2a_LK_21_account_deletion_focus_recovers_after_failure() {
         var feedback by mutableStateOf(com.piyushdoorwar.ahaarly.ui.auth.DeletionRequestFeedback())
         val openerRequester = FocusRequester()
