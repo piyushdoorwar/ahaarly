@@ -254,7 +254,7 @@
 .food-detail-intro { display: grid; flex: 1 1 8.5rem; min-width: 0; gap: 4px; }
 .food-barcode { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
 .food-barcode .col { gap: 2px; }
-.barcode-label { gap: 5px; color: var(--muted); }
+.barcode-label { gap: 4px; color: var(--muted); }
 .barcode-label .icon { width: 16px; height: 16px; }
 .barcode-value { font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .food-barcode .icon-button { color: var(--accent); }
@@ -271,28 +271,28 @@
 }
 .food-title, .facts-heading { font-size: 24px; line-height: 32px; letter-spacing: -.4px; font-weight: 600; }
 .food-detail-intro .bodyLarge { color: var(--body); }
-.macro-split { display: grid; gap: 6px; }
+.macro-split { display: grid; gap: 8px; }
 .macro-heading { font-size: 14px; line-height: 20px; font-weight: 600; }
 .segmented-meter { height: 10px; border-radius: 4px; column-gap: 2px; background: transparent; }
 .segmented-meter:empty { background: var(--border); }
 .segmented-meter span { flex-basis: 0; border-radius: 4px; }
-.macro-legend { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 32px; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.macro-legend { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; min-height: 32px; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
 .macro-legend strong { font-weight: 500; }
 .macro-swatch { width: 10px; height: 10px; border-radius: 3px; background: var(--series); }
-.facts { padding: 10px 12px; border: 2px solid var(--ink); border-radius: 12px; background: var(--surface); }
+.facts { padding: 12px; border: 2px solid var(--ink); border-radius: 12px; background: var(--surface); }
 .facts-heading, .facts-energy > p { font-weight: 800; }
 .facts-rule { background: var(--ink); }
 .facts-rule-thin { height: 1px; }
 .facts-rule-medium { height: 4px; }
 .facts-rule-heavy { height: 8px; }
-.facts-serving, .facts-energy { gap: 6px; }
+.facts-serving, .facts-energy { gap: 8px; }
 .facts-serving { padding-block: 4px; font-weight: 700; }
 .facts-serving > p { font-size: 16px; line-height: 24px; }
 .facts-caption { margin-top: 4px; font-size: 11px; line-height: 15px; font-weight: 700; }
 .facts-energy { align-items: baseline; }
 .facts-energy > p:first-child { font-size: 24px; line-height: 32px; }
 .facts-energy > p:last-child { font-size: 32px; line-height: 40px; font-variant-numeric: tabular-nums; }
-.facts-nutrient { display: flex; align-items: baseline; gap: 6px; padding-block: 5px; font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.facts-nutrient { display: flex; align-items: baseline; gap: 8px; padding-block: 4px; font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
 .facts-nutrient .nutrient-name { font-weight: 700; }
 .facts-nutrient.indented { padding-inline-start: 16px; }
 .facts-nutrient:is(.indented, .separate-value) .nutrient-name { font-weight: 400; }
