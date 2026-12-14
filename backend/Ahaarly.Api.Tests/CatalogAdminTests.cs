@@ -466,10 +466,11 @@ public sealed class CatalogAdminTests
         var mcpProduct = await Tool(operatorClient, "get_product", new { barcode = CatalogFixtures.Barcode });
         var apiProduct = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
         Assert.Equal(apiProduct.GetProperty("insights").ToString(), mcpProduct.GetProperty("insights").ToString());
+        Assert.Equal(apiProduct.GetProperty("nutritionInsights").ToString(), mcpProduct.GetProperty("nutritionInsights").ToString());
 
         var update = await Tool(operatorClient, "update_product", new
         {
-            barcode = CatalogFixtures.Barcode, changes = new { nutrients = new { sodium = 150 } },
+            barcode = CatalogFixtures.Barcode, changes = new { nutrients = new { sodium = 150 }, nutritionClassification = "food", nutritionClassificationEvidence = "Pack identifies roasted chana snack." },
             reason = "Updated label",
         });
         Assert.Contains("Previously 120", await operatorClient.GetStringAsync(ReviewUrl));
@@ -478,6 +479,10 @@ public sealed class CatalogAdminTests
         var current = await Tool(operatorClient, "get_product", new { barcode = CatalogFixtures.Barcode });
         Assert.Equal(2, current.GetProperty("version").GetInt32());
         Assert.Equal(150, current.GetProperty("product").GetProperty("nutrients").GetProperty("sodium").GetDecimal());
+        Assert.Equal("food", current.GetProperty("product").GetProperty("nutritionClassification").GetString());
+        Assert.Contains(current.GetProperty("nutritionInsights").GetProperty("labels").EnumerateArray(), label => label.GetProperty("id").GetString() == "high_protein");
+        var currentApi = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        Assert.Equal(currentApi.GetProperty("nutritionInsights").ToString(), current.GetProperty("nutritionInsights").ToString());
         Assert.Equal(350, current.GetProperty("product").GetProperty("nutrients").GetProperty("kcal").GetDecimal());
 
         await Tool(operatorClient, "update_product", new
