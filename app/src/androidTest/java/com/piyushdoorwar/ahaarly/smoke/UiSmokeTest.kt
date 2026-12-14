@@ -89,6 +89,37 @@ class UiSmokeTest {
         compose.onNodeWithContentDescription("About these labels").assertDoesNotExist()
     }
 
+    @Test fun LI_26_v2_catalog_badges_sheet_and_opt_out() {
+        val enabled = mutableStateOf(true)
+        val dark = mutableStateOf(false)
+        val food = MyFood(name = "Invented catalog snack", barcode = "01234567890128",
+            source = com.piyushdoorwar.ahaarly.core.model.MyFoodSource.LABEL_PHOTO,
+            portion = 100.0, unit = "g", nutrients = mapOf("kcal" to 200.0, "sugar" to 30.0, "protein_g" to 12.0))
+        val result = com.piyushdoorwar.ahaarly.core.insight.LabelInsightsV2.evaluate(
+            com.piyushdoorwar.ahaarly.core.insight.InsightInput(
+                com.piyushdoorwar.ahaarly.core.insight.InsightOrigin.CATALOG, "g", food.nutrients),
+            com.piyushdoorwar.ahaarly.core.insight.InsightClassification.FOOD, true)!!
+        compose.setContent {
+            AhaarlyTheme(darkTheme = dark.value) {
+                CompositionLocalProvider(com.piyushdoorwar.ahaarly.ui.components.LocalShowLabelInsights provides enabled.value) {
+                    com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights(food, catalog = true, catalogInsights = result)
+                }
+            }
+        }
+        compose.onNodeWithText("High in sugar", substring = false).assertIsDisplayed()
+        compose.onNodeWithText("High in protein", substring = false).assertIsDisplayed()
+        compose.runOnIdle { dark.value = true }
+        compose.onNodeWithText("High in protein", substring = false).assertIsDisplayed()
+        compose.onNodeWithContentDescription("About these labels").assertHasClickAction()
+            .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithText("Experimental", substring = false).assertIsDisplayed()
+        compose.onNodeWithText("Nutrients of concern", substring = false).assertExists()
+        compose.onNodeWithText("Nutritional strengths", substring = false).assertExists()
+        compose.runOnIdle { enabled.value = false }
+        compose.onNodeWithText("High in sugar", substring = false).assertDoesNotExist()
+        compose.onNodeWithContentDescription("About these labels").assertDoesNotExist()
+    }
+
     @OptIn(ExperimentalTestApi::class)
     @Test fun LK_21_sheet_chain_escape_and_close_preserve_opener_and_draft() {
         compose.setContent {
