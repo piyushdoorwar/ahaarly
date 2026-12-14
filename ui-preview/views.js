@@ -239,13 +239,14 @@ const Ahaarly = (() => {
     const info = visible ? icon("info","About these labels",open("labelInsights",{name:food.name||"Packaged food",result}),true) : null;
     if (compact) return info;
     return visible || placeholder ? node("labelInsightAccess",{hidden:!visible},visible ? [
-      result.labels.map(l=>insightPill(l.label,l.kind)),info
+      result.ruleset==="LI-2026-2"&&t("Nutrition insights","titleSmall"),result.labels.map(l=>insightPill(l.id==="contains_trans_fat"&&result.ruleset==="LI-2026-2"?l.label+" "+result.basis:l.label,l.kind)),info,
+      result.ruleset==="LI-2026-2"&&!result.labels.length&&t(result.checks.some(c=>c.reason==="classification_or_basis")?"Not checked: product classification or basis is unverified.":"No badges from the available values. This does not mean low or safe.","bodyMedium","muted")
     ] : []) : null;
   }
   function captureOrigin(food,context={}) {
+    if (context.catalog||food?.catalog) return "catalog";
     if (context.saved) return "saved";
     if (food?.source==="label_photo"||food?.source==="web_search"||food?.webResult) return "capture";
-    if (context.catalog||food?.catalog) return "catalog";
     return "";
   }
   const foodRow = (f, action, settings) => node("food", { label: f.name, insight:insightAccess(settings,f,"saved",true),
@@ -1672,6 +1673,8 @@ const Ahaarly = (() => {
       case "foodEditor": {
         const source = data.food || (data.draft ? ui.draft : data.id ? s.foods.find(f => f.id === data.id) : s.foodLog.find(f => f.id === data.fromLog));
         const f = { name: "", amount: 1, unit: "serving", ...source, ...draft };
+        const identityKeys=["name","brand","size","code","amount","unit","equivalent","equivalentUnit","source","sourceUrl","kcal","p","c","f","fiber","sugar","saturated_fat","sodium","trans_fat"];
+        if(source&&identityKeys.some(key=>String(source[key]??"")!==String(f[key]??""))){delete f.nutritionClassificationEvidence;delete f.printedServing;}
         const save = node("foodEditorSave", { reason: D.foodEditorBlockReason(f, data.equivalentFor) });
         if (selectedModal.pending) return modal("Save to My Foods", [
           t(f.name,"title"), node("status",{text:catalogConfirmationFeedback(s.settings,false,selectedModal.pending,"").detail,state:"running",live:true})
