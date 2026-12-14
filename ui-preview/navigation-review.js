@@ -5,7 +5,7 @@ const PreviewNavigation = (() => {
   const updatedVersion="2026-12-14";
   function termsGate(state,kind="first") {
     const version=kind==="updated"?updatedVersion:termsVersion;
-    if(kind==="first"&&state.previewTermsVersion===version)return null;
+    if(kind==="first"&&typeof state.previewTermsVersion==="string"&&state.previewTermsVersion>=version)return null;
     return {kind,version,checked:false,pending:false,error:"",refreshed:false};
   }
   function termsFeedback(gate) {

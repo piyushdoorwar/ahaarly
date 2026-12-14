@@ -21,6 +21,7 @@ test("GA-05b agreement checkbox, retry, and outside dismissal contract",()=>{
  assert.equal(calls,1);assert.equal(s.signed,false);assert.equal(r.next.signed,true);
  assert.equal(r.next.previewTermsVersion,gate.version);assert.equal(V.termsGate(r.next),null);
  assert.equal(V.termsGate(r.next,"updated").kind,"updated");
+ assert.equal(V.termsGate({...r.next,previewTermsVersion:V.updatedVersion}),null);
 });
 test("NB-05 dirty page compares committed values and retains food draft",()=>{
  const s=V.seed();
