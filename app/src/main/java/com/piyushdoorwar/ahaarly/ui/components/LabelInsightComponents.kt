@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.piyushdoorwar.ahaarly.core.insight.InsightLabel
 import com.piyushdoorwar.ahaarly.core.insight.InsightResult
 import com.piyushdoorwar.ahaarly.core.insight.LabelInsights
@@ -215,7 +217,7 @@ private fun NutritionInsightAccess(name: String, basis: String, result: InsightV
         InsightInfoButton(Modifier.focusRequester(opener)) { modalFocus.capture(opener); opened = true }
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
-            Text("Nutrition insights", style = MaterialTheme.typography.titleSmall, color = colors.ink)
+            Text("Nutrition insights", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = colors.ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                 result.labels.forEach { label -> InsightPill(nutritionInsightLabel(label, basis), label.kind) }
@@ -261,7 +263,7 @@ private fun NutritionInsightSheet(name: String, basis: String, result: InsightV2
                 for ((kind, title) in listOf("warning" to "Nutrients of concern", "positive" to "Nutritional strengths")) {
                     val group = result.labels.filter { it.kind == kind }
                     if (group.isNotEmpty()) {
-                        Text(title, style = MaterialTheme.typography.titleSmall, color = colors.ink)
+                        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = colors.ink)
                         group.forEach { label ->
                             InsightExplanation(label.copy(label = nutritionInsightLabel(label, basis)), basis)
                             if (label.id == "low_saturated_fat")
@@ -273,7 +275,7 @@ private fun NutritionInsightSheet(name: String, basis: String, result: InsightV2
                     Text("Not checked: product classification or nutrition basis is not verified.", color = colors.muted)
                 result.checks.filter { it.outcome == "not_checked" && it.reason != "classification_or_basis" }.forEach { check ->
                     val nutrient = NutrientCatalog[check.reason.orEmpty()]?.label?.lowercase() ?: check.reason.orEmpty()
-                    Text("Not checked: ${rules[check.id]?.label ?: check.id} — missing or inconsistent $nutrient.", color = colors.muted)
+                    Text("Not checked: ${rules[check.id]?.label ?: check.id} — missing or inconsistent $nutrient.", color = colors.warning)
                 }
                 result.checks.filter { it.outcome == "not_applicable" }.forEach { check ->
                     Text("Not applicable: ${rules[check.id]?.label ?: check.id} (edible oils and fats).", color = colors.muted)
