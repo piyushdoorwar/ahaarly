@@ -23,3 +23,14 @@ test("RSI-06 persisted ambiguous reply has discard but no unchanged retry",()=>{
   assert.ok(result.some(n=>n.label==="Discard"));
   assert.ok(!result.some(n=>n.label==="Retry"));
 });
+
+test("RSI-06 explicit alternatives group only known fixture identities",()=>{
+  const photos=[V.labelSample,V.samplePhoto,V.secondLabelSample,V.labelSample];
+  assert.deepEqual(V.productPhotoChoices(photos),[[0,3],[2]]);
+  assert.deepEqual(V.productPhotoChoices([V.labelSample,V.samplePhoto]),[]);
+  const s=V.seed(),ui={page:"day",data:{},composer:"log these",photos,labelHint:"Choose one product."};
+  const composer=V.page(s,ui).footer.find(n=>n.type==="composer");
+  assert.deepEqual(composer.productChoices,[[0,3],[2]]);
+  assert.equal(composer.text,"log these");
+  assert.deepEqual(composer.photos,photos);
+});
