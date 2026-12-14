@@ -20,7 +20,7 @@ export const ANDROID_SCREENS = new Set([
 /** @type {Record<string, ReadonlySet<string>>} */
 export const ANDROID_EVENTS_BY_CATEGORY = {
   lifecycle: new Set(["app_open"]),
-  learning: new Set(["turn_execution", "proposal_review", "harness_execution"]),
+  learning: new Set(["turn_execution", "proposal_review", "harness_execution", "write_audit"]),
   feature: new Set([
     "dashboard_opened",
     "chat_message_sent",
@@ -289,6 +289,15 @@ export function executionQuality(summary) {
   if (["unknown","my_food_editor"].includes(summary.skill) || attempts === 0) return "unobserved";
   if (corrections > 0 || summary.validationFailures > 0) return "recovered_ready";
   return attempts === 1 ? "first_pass_ready" : "multi_call_ready";
+}
+
+// RSI-03: actual persisted identity observations, not blocked attempts.
+export function sanitizeWriteAudit(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const {checked, duplicates, unobserved} = raw;
+  if ([checked, duplicates, unobserved].some(n=>!Number.isInteger(n)||n<0||n>10000) ||
+      duplicates>checked || checked+unobserved<1 || checked+unobserved>10000) return null;
+  return {checked, duplicates, unobserved};
 }
 
 // RSI-21: independent wire layout within the existing anonymous learning pipeline.
