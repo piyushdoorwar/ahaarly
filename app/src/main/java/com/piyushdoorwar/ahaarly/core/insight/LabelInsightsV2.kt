@@ -35,7 +35,7 @@ object LabelInsightsV2 {
         if (serving != null && (!serving.isFinite() || serving <= 0)) return null
         val drink = classification == InsightClassification.DRINK
         val compatible = classification != InsightClassification.UNKNOWN &&
-            input.basis == if (drink) "ml" else "g"
+            input.basis == (if (drink) "ml" else "g")
         val scale = if (serving == null) 1.0 else 100.0 / serving
         val values = input.nutrients.mapValues { (_, v) -> v * scale }.filterValues { it.isFinite() && it >= 0 }
         val inconsistent = mutableSetOf<String>()
