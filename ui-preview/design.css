@@ -276,6 +276,7 @@
 
 /* LK-49 status first, purposeful subpage groups. */
 :root #app .settings-subpage .body {gap:24px;}
+:root #app .settings-subpage .body > .section:not(:first-child) {margin-block-start:0;}
 :root #app .settings-subpage .section {gap:12px;}
 :root #app .settings-status-card {background:var(--surfaceRaised);border:0;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0;}
 :root #app .settings-status-card .metric {background:transparent;padding:0;min-width:0;}
