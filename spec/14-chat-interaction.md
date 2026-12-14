@@ -1,7 +1,7 @@
 # 14 Chat interaction
 
 Status: Approved (MN-01..03, OC-01..07 and TS-01..02 implemented;
-latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-27 rename blank-title reason implemented (CI/device acceptance pending))
+latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-27 rename blank-title and Send report reasons implemented (CI/device acceptance pending))
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -425,6 +425,10 @@ from inside the app, and the developer to act on reports.
 - RP-02 **Report** opens a sheet with one reason (Offensive or harmful, Unsafe health
   advice, Wrong or misleading, Other), an optional comment of up to 500 characters, and a
   preview of exactly what will be sent. Nothing is sent until **Send report**. *(test)*
+  LK-27 slice: while Send report is off, the line above it says why ("Choose a reason to
+  send this report." or that the report is too long or contains credentials), from the
+  same gate that enables it, and Send report reads that line as its state. The preview has
+  no report sheet, so this slice is Android-only.
 - RP-03 The report holds: the reported reply's text (and a proposal card's readable
   summary), the reason, the comment, the model that wrote it (MR-08), the prompt version (CL-18),
   and the app version.

@@ -28,10 +28,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportReasons
+import com.piyushdoorwar.ahaarly.core.chat.sendBlocker
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.util.UUID
 import kotlinx.coroutines.launch
@@ -83,9 +88,12 @@ internal fun ReplyReportSheet(target: ReportTarget, appVersion: String, onDismis
             Text("Model: ${payload.model ?: "Unknown"}\nPrompt version: ${payload.promptVersion ?: "Unknown"}\nApp version: ${payload.appVersion}\nReport reference: ${payload.id}")
             Text("Your signed-in account is linked until review. No other messages, photos or API key are sent.",
                 style = MaterialTheme.typography.bodySmall, color = colors.muted)
-            if (reason.isNotEmpty() && !payload.valid()) Text("This report is too long or contains credentials and cannot be sent.")
+            val blocker = payload.sendBlocker()
+            // LK-27: the reason sits beside Send report and is read as its state.
+            if (!busy) blocker?.let { Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
             error?.let { Text(it, color = colors.warning) }
-            Button(enabled = !busy && payload.valid(), onClick = {
+            Button(enabled = !busy && blocker == null,
+                modifier = Modifier.semantics { if (!busy) blocker?.let { stateDescription = it } }, onClick = {
                 busy = true; attempted = true; error = null
                 scope.launch {
                     val result = submit(payload)
