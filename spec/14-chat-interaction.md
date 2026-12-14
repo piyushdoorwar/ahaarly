@@ -35,7 +35,7 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
 - EC-02 Tapping a starter puts its text in the composer and focuses it; it never sends,
   so I can change the amount first. Starters hide once the chat has a message or the
   composer has text. Without a key, only starters the rules can read (QE-01) are shown.
-  *(test)*
+  Center the equal-width starter stack below the prompt (maximum 372dp), and center its labels (LK-08). *(test)*
 - A conversation can continue across dates, with
   a date divider above the first message of each new food day. A day change while I
   am in a conversation keeps that conversation and its draft open.
@@ -99,7 +99,7 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
 - MN-04 **Pinned drawer controls and aligned history.** The Ahaarly heading, Dashboard,
   Search chats, New chat and Chats label stay fixed above the independently scrollable
   chat history (including matching message results); the profile/settings footer stays
-  fixed below it. The history viewport takes the remaining height, including when search
+  fixed below it. History uses natural scrolling without a visible scrollbar (LK-41); the preview hides scrollbar chrome without disabling scroll. The history viewport takes the remaining height, including when search
   opens the keyboard. Centre all leading glyphs in a 40dp slot with a 12dp label gap;
   use the same search geometry before and after activation. Search has a filled resting
   surface, no resting border and a 2dp accent focus outline. New chat is borderless like

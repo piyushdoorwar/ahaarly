@@ -105,6 +105,7 @@ async function run(){
     assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(127, 139, 132)");
     // LI-10..14: inspect actual independent compact control, sheet, nested method and preference.
     await app.getByRole("button",{name:"Back",exact:true}).click();
+    await app.getByRole("dialog",{name:"Discard changes?"}).getByRole("button",{name:"Discard",exact:true}).click();
     await app.getByRole("button",{name:"Back",exact:true}).click();
     await app.getByRole("button",{name:"My Foods",exact:true}).click();
     await app.getByRole("button",{name:"Rolled oats",exact:true}).click();
