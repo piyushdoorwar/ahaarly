@@ -43,6 +43,7 @@ internal fun HealthConnectScreen(
     val mayRead = gateway.readPermission in permissions
     val mayWrite = gateway.writePermission in permissions
     var manageError by rememberSaveable { mutableStateOf(false) }
+    var sharingExpanded by rememberSaveable { mutableStateOf(false) }
 
     val nutritionLauncher = rememberLauncherForActivityResult(gateway.permissionContract()) { vm.refreshPermissions() }
     var pendingSource by rememberSaveable { mutableStateOf<DashboardSource?>(null) }
@@ -90,14 +91,15 @@ internal fun HealthConnectScreen(
             dismissButton = { TextButton(onClick = { consentKind = null }) { Text("Cancel") } },
         )
     }
-    SettingsPage("Health Connect", onBack) {
+    SettingsPage("Health Connect", onBack, groupSpacing = 24.dp) {
         if (!available) {
             item { Text("Health Connect is unavailable on this device.", color = colors.muted) }
             return@SettingsPage
         }
 
         item {
-            SettingsSection("Nutrition permissions", separated = false) {
+            SettingsStatusCard {
+                Text("Health Connect", style = MaterialTheme.typography.titleMedium)
                 Text(
                     when {
                         mayRead && mayWrite -> "Ahaarly can save and read nutrition records."
@@ -124,7 +126,8 @@ internal fun HealthConnectScreen(
             }
         }
         item {
-            SettingsSection("Dashboard data") {
+            SettingsSection("Dashboard data", separated = false) {
+                Text("Read data locally for your dashboard.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                 DashboardSource.entries.forEach { source ->
                     val (label, reconnectLabel) = when (source) {
                         DashboardSource.NUTRITION -> "Nutrition from other apps" to "Reconnect nutrition"
@@ -146,7 +149,7 @@ internal fun HealthConnectScreen(
             }
         }
         item {
-            SettingsSection("Drink sync") {
+            SettingsSection("Write to Health Connect", separated = false) {
                 val hasWriteAccess = gateway.hydrationWritePermission in permissions
                 val on = settings?.hydrationSync == true
                 val key = HealthSwitchPreference.DRINK_SYNC
@@ -164,13 +167,14 @@ internal fun HealthConnectScreen(
             }
         }
         item {
-            SettingsSection("Body and activity") {
+            SettingsSection("Share with Claude", separated = false) {
                 // HX-01: each kind is off until I turn it on; Claude reads it only when it asks.
                 Text(
                     "When you turn on a kind, Ahaarly may send daily summaries of it to Anthropic (Claude) when your chat question needs that data. Each kind is optional.",
                     color = colors.muted, style = MaterialTheme.typography.bodyMedium,
                 )
-                HealthKind.entries.forEach { kind ->
+                SettingsDisclosure("Manage AI health access", sharingExpanded) { sharingExpanded = !sharingExpanded }
+                if (sharingExpanded) HealthKind.entries.forEach { kind ->
                     val permission = gateway.permission(kind)
                     val on = settings?.sharedKinds?.contains(kind) == true && permission in permissions
                     val key = HealthSwitchPreference.shared(kind)
@@ -179,7 +183,7 @@ internal fun HealthConnectScreen(
                     }
                     PreferenceFeedbackRow(preferences, key, vm::retryPreference)
                 }
-                if (settings?.sharedKinds.orEmpty().isNotEmpty()) Text(
+                if (sharingExpanded && settings?.sharedKinds.orEmpty().isNotEmpty()) Text(
                     "Turning a kind off stops new lookups for Claude. Use Health Connect to remove the read permission.",
                     color = colors.muted, style = MaterialTheme.typography.bodySmall,
                 )

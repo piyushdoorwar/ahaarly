@@ -27,6 +27,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.PinnedPageBar
 import com.piyushdoorwar.ahaarly.ui.components.pageBand
 import androidx.compose.foundation.lazy.items
@@ -331,6 +333,7 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
     val input = remember { TextFieldState() }
     val suffix = key.ending
     var replacing by remember { mutableStateOf(false) }
+    var keyOptions by rememberSaveable { mutableStateOf(false) }
     val removal by vm.keyRemoval.collectAsStateWithLifecycle()
     LaunchedEffect(removal.completed) {
         if (removal.completed) {
@@ -349,8 +352,8 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
     }
     BackHandler(enabled = firstRun) { if (!key.busy) onBack() }
 
-    SettingsPage(if (firstRun) "Set up AI" else "AI setup", { if (!key.busy) onBack() }) {
-        item {
+    SettingsPage(if (firstRun) "Set up AI" else "AI setup", { if (!key.busy) onBack() }, groupSpacing = 24.dp) {
+        if (suffix == null || replacing || firstRun) item {
             SettingsSection("AI is optional", separated = false) {
                 Text("Ahaarly's nutrition figures are estimates, not medical advice.")
                 Text("Use your own Anthropic API key for descriptions, photos and questions. Anthropic bills you directly. You can still log simple entries, saved foods and water without AI.")
@@ -402,31 +405,20 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                         }
                     }
                 } else {
-                    Surface(shape = MaterialTheme.shapes.large, color = colors.surface, border = BorderStroke(1.dp, colors.border)) {
-                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceRaised) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Surface(shape = CircleShape, color = colors.primaryTint, contentColor = colors.accent,
-                                    modifier = Modifier.size(40.dp)) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(painterResource(AppIcons.key), null, Modifier.size(22.dp))
-                                    }
-                                }
+                                Icon(painterResource(AppIcons.key), null, Modifier.size(20.dp), tint = colors.accent)
                                 Column(Modifier.weight(1f)) {
                                     Text("Key saved", style = MaterialTheme.typography.labelLarge)
                                     Text("Ends in ...$suffix", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TooltipIconButton(AppIcons.edit, "Replace key", tint = colors.ink, enabled = !key.busy) {
-                                        replacing = true
-                                    }
-                                    TooltipIconButton(AppIcons.delete, "Remove key", tint = colors.danger, enabled = !key.busy) {
-                                        vm.requestKeyRemoval()
-                                    }
+                                TooltipIconButton(AppIcons.more, "API key options", tint = colors.muted, enabled = !key.busy) {
+                                    keyOptions = true
                                 }
                             }
-                            OutlinedButton(onClick = vm::testKey, enabled = !key.busy,
-                                modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
-                                Text(if (key.busy) "Checking key…" else "Test key")
+                            PrimaryButton(onClick = vm::testKey, enabled = !key.busy, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (key.busy) "Checking key…" else "Test connection")
                             }
                             (key.message ?: if (key.busy) "Checking Claude connection…" else null)?.let {
                                 Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium,
@@ -457,10 +449,32 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                         value.models.find { it.id == id }?.name ?: id
                     }
                     Text("Ahaarly picks the model for each message.", style = MaterialTheme.typography.bodyMedium)
-                    Text("Typed messages: ${name(ModelTier.FAST)}", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                    Text("Messages with photos: ${name(ModelTier.DEEP)}", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Text messages", Modifier.weight(1f))
+                        Text(name(ModelTier.FAST), Modifier.weight(1f), color = colors.muted)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Photo messages", Modifier.weight(1f))
+                        Text(name(ModelTier.DEEP), Modifier.weight(1f), color = colors.muted)
+                    }
                 }
             }
+        }
+        if (suffix != null && !replacing && !firstRun) item {
+            SettingsSection("About AI", separated = false) {
+                Text("Anthropic bills you directly. Basic food and water logging works without AI. Nutrition estimates are not medical advice.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                AiSetupCostNote()
+            }
+        }
+    }
+    if (keyOptions) ActionSheet(onDismiss = { keyOptions = false }, title = "API key") {
+        ActionSheetRow("Replace key", icon = AppIcons.edit, enabled = !key.busy) {
+            keyOptions = false
+            replacing = true
+        }
+        ActionSheetRow("Remove key", icon = AppIcons.delete, danger = true, enabled = !key.busy) {
+            keyOptions = false
+            vm.requestKeyRemoval()
         }
     }
     if (removal.dialogOpen) AlertDialog(

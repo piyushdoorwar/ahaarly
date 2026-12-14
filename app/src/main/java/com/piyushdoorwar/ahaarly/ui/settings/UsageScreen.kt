@@ -46,6 +46,10 @@ import com.piyushdoorwar.ahaarly.core.usage.UsagePricing
 import com.piyushdoorwar.ahaarly.core.usage.MealGroup
 import java.time.LocalDate
 import com.piyushdoorwar.ahaarly.ui.components.SegmentedBar
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
+import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.components.SwatchRow
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.text.NumberFormat
@@ -77,6 +81,10 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     val clearFeedback by vm.usageClear.collectAsStateWithLifecycle()
     var period by rememberSaveable { mutableStateOf(UsagePeriod.WEEK) }
+    var showFeatures by rememberSaveable { mutableStateOf(false) }
+    var showCalls by rememberSaveable { mutableStateOf(false) }
+    var showPricing by rememberSaveable { mutableStateOf(false) }
+    var usageOptions by rememberSaveable { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
     val today = DayBoundary.dayOf(Instant.now(), zone)
     val all = remember(rows) {
@@ -93,7 +101,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val time = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH) }
     val dayLabel = remember { DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH) }
 
-    SettingsPage("Usage", onBack) {
+    SettingsPage("Usage", onBack, groupSpacing = 24.dp) {
         item {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 UsagePeriod.entries.forEachIndexed { index, option ->
@@ -103,14 +111,11 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             }
         }
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Headline("Tokens", tokens(summary.mix.total))
-                Headline("Calls", summary.calls.size.toString())
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Estimated cost (USD)", style = MaterialTheme.typography.titleMedium)
+            SettingsStatusCard {
+                Row(Modifier.fillMaxWidth()) {
+                    Text("Estimated cost (USD)", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    if (rows.isNotEmpty()) TooltipIconButton(AppIcons.more, "Usage options", tint = colors.muted, enabled = !clearFeedback.busy) { usageOptions = true }
+                }
                 val amount = when {
                     cost.knownCalls == 0 && cost.unknownCalls == 0 -> "No recorded calls"
                     cost.knownCalls == 0 -> "Cost not known"
@@ -119,10 +124,12 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 }
                 Text(amount, style = MaterialTheme.typography.headlineMedium)
                 if (cost.unknownCalls > 0) Text("Cost not known for ${cost.unknownCalls} call(s). Total and average unavailable.", color = colors.muted)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.weight(1f)) { Headline("Tokens", tokens(summary.mix.total)) }
+                    Column(Modifier.weight(1f)) { Headline("Calls", summary.calls.size.toString()) }
+                }
                 Text("Average per logged meal: ${cost.averagePerMeal?.let(UsagePricing::usd) ?: "—"}")
-                Text("${cost.mealCount} meal groups in this period (food day and meal type; repeated snacks grouped). Includes all API calls and non-AI meals.",
-                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                CostPricingNote()
+                Text(UsagePricing.ESTIMATE_NOTE, color = colors.muted, style = MaterialTheme.typography.bodySmall)
             }
         }
         item { TokenBars(summary.buckets, period, zone) }
@@ -144,8 +151,8 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         }
         if (summary.byPurpose.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("By feature", style = MaterialTheme.typography.titleMedium)
-                summary.byPurpose.forEach { part ->
+                SettingsDisclosure("Usage by feature", showFeatures) { showFeatures = !showFeatures }
+                if (showFeatures) summary.byPurpose.forEach { part ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                         Text(purposeLabel(part.purpose), Modifier.weight(1f).alignByBaseline())
                         Text("${part.calls} ${if (part.calls == 1) "call" else "calls"} · ${tokens(part.tokens)}",
@@ -154,9 +161,9 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 }
             }
         }
-        item { Text("Calls", style = MaterialTheme.typography.titleMedium) }
-        if (summary.calls.isEmpty()) item { Text("No Claude calls in this period.", color = colors.muted) }
-        summary.calls.groupBy(summary::dayOf).forEach { (day, calls) ->
+        item { SettingsDisclosure("API call history", showCalls) { showCalls = !showCalls } }
+        if (showCalls && summary.calls.isEmpty()) item { Text("No Claude calls in this period.", color = colors.muted) }
+        if (showCalls) summary.calls.groupBy(summary::dayOf).forEach { (day, calls) ->
             item(key = "day-$day") {
                 Text(if (day == today) "Today" else day.format(dayLabel), style = MaterialTheme.typography.labelLarge,
                     color = colors.muted, modifier = Modifier.padding(top = 4.dp))
@@ -176,14 +183,22 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 }
             }
         }
-        if (rows.isNotEmpty()) item {
-            TextButton(onClick = vm::requestUsageClear, enabled = !clearFeedback.busy) {
-                Text("Clear usage log", color = colors.danger)
+        item {
+            SettingsDisclosure("How costs are calculated", showPricing) { showPricing = !showPricing }
+            if (showPricing) {
+                Text("${cost.mealCount} meal groups in this period (food day and meal type; repeated snacks grouped). Includes all API calls and non-AI meals.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                CostPricingNote()
             }
         }
         if (clearFeedback.cleared) item {
             Text("Usage log cleared.", color = colors.accent,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
+    }
+    if (usageOptions) ActionSheet(onDismiss = { usageOptions = false }, title = "Usage options") {
+        ActionSheetRow("Clear usage log", icon = AppIcons.delete, danger = true, enabled = !clearFeedback.busy) {
+            usageOptions = false
+            vm.requestUsageClear()
         }
     }
     if (clearFeedback.dialogOpen) AlertDialog(

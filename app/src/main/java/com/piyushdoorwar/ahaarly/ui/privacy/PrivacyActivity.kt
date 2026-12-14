@@ -8,6 +8,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -30,7 +37,7 @@ class PrivacyActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AhaarlyTheme {
-                PrivacyScreen(onOpenSite = {
+                PrivacyScreen(onBack = { finish() }, onOpenSite = {
                     startActivity(Intent(Intent.ACTION_VIEW, PRIVACY_URL.toUri()))
                 }, onOpenDeletion = {
                     startActivity(Intent(Intent.ACTION_VIEW, "https://ahaarly.piyushdoorwar.com/delete-account".toUri()))
@@ -45,18 +52,23 @@ class PrivacyActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PrivacyScreen(onOpenSite: () -> Unit, onOpenDeletion: () -> Unit) {
+private fun PrivacyScreen(onBack: () -> Unit, onOpenSite: () -> Unit, onOpenDeletion: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     Column(
         Modifier
             .fillMaxSize()
             .background(colors.background)
             .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Privacy", style = MaterialTheme.typography.titleLarge, color = colors.ink)
+        Row(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            HeaderIcon(AppIcons.back, "Back", onBack)
+            Text("Privacy", style = MaterialTheme.typography.titleLarge, color = colors.ink)
+        }
+        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        TextButton(onClick = onOpenSite) { Text("Full privacy policy", color = colors.accent) }
         listOf(
             "Dashboard and drinks" to "You can connect the dashboard to read steps, nutrition and hydration from Health Connect. Dashboard totals stay on your device and are not sent to Claude. Ahaarly can also write the drinks you approve if you turn on hydration sync.",
             "Why Health Connect" to "Ahaarly saves approved nutrition to Health Connect. With read permission, it can read the selected day and verify its writes. Body and activity data (weight, height, steps, active calories burned) is off until you turn each kind on. Anthropic (Claude) gets per-day summaries only when a chat needs them. Older data may be unavailable.",
@@ -73,10 +85,12 @@ private fun PrivacyScreen(onOpenSite: () -> Unit, onOpenDeletion: () -> Unit) {
             "Server account counts" to "Separately from optional app diagnostics, the server reports only global aggregate counts of accounts, new registrations and accounts active in the last 1, 7 and 30 days to the existing telemetry service. No account identifier, individual activity record, installation link or location is included in those counts.",
             "Update check" to "The website APK reads a small version file from Ahaarly about once a day. You can turn off automatic checks. Google Play installs receive updates through Google Play. The app has no ads and no third-party advertising or tracking SDKs.",
         ).forEach { (title, body) ->
-            Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.body)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.body)
+            }
         }
         TextButton(onClick = onOpenDeletion) { Text("Request account deletion", color = colors.danger) }
-        TextButton(onClick = onOpenSite) { Text("Full privacy policy", color = colors.accent) }
+        }
     }
 }

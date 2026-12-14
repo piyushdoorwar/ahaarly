@@ -67,6 +67,7 @@ import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.LocalDate
@@ -133,18 +134,19 @@ fun BackupScreen(
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::inspect) }
     val close = { if (!state.busy) { vm.cancelImport(); onBack() } }
     BackHandler(enabled = state.busy) { }
-    SettingsPage("Backup", close) {
+    SettingsPage("Backup", close, groupSpacing = 24.dp) {
         // BK-24: Google Drive first, with Back up now as the one primary action.
         item {
-            SettingsSection("Google Drive", separated = false) {
+            SettingsStatusCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Google Drive", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    if (connected) TooltipIconButton(AppIcons.more, "Google Drive options", tint = colors.muted, enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(driveOpener)) { modalFocus.capture(driveOpener); driveOptions = true }
+                }
                 when {
                     !vm.driveAvailable -> Text("Google Drive backup needs Google Play services.", color = colors.muted)
                     connected -> {
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .clickable(enabled = !state.busy && !backingUp, role = Role.Button, onClickLabel = "Disconnect Google Drive") {
-                                    vm.openDriveAction(account, DriveDestructiveAction.DISCONNECT)
-                                }.padding(vertical = 4.dp),
+                            Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(painterResource(AppIcons.check), null, Modifier.size(20.dp), tint = colors.accent)
@@ -152,7 +154,6 @@ fun BackupScreen(
                                 Text(account.email, style = MaterialTheme.typography.labelLarge, color = colors.ink)
                                 Text("Connected", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                             }
-                            Icon(painterResource(AppIcons.next), null, Modifier.size(20.dp), tint = colors.muted)
                         }
                         val current = drive
                         if (current != null && INCREMENTAL_BACKUP_ENABLED) {
@@ -189,10 +190,7 @@ fun BackupScreen(
                             modifier = Modifier.fillMaxWidth(), enabled = !state.busy) {
                             Text(if (accessRemoved) "Connect again" else "Back up now")
                         }
-                        TextButton(onClick = { modalFocus.capture(driveOpener, fileOpener); driveOptions = true },
-                            enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(driveOpener).fillMaxWidth()) {
-                            Text("More options")
-                        }
+
                     }
                     disconnectPending -> {
                         Text(REVOKE_FAILED, color = colors.warning)
@@ -211,11 +209,15 @@ fun BackupScreen(
         }
         // BK-24: the file export and import sit one tap away.
         item {
-            SettingsSection("Backup file") {
-                Text("Save or restore a copy of your data as a file on this phone.", color = colors.muted,
-                    style = MaterialTheme.typography.bodyMedium)
-                SettingsRow("Export or import", onClick = { modalFocus.capture(fileOpener); fileOptions = true },
-                    enabled = !state.busy, modifier = Modifier.focusRequester(fileOpener))
+            SettingsSection("Backup files", separated = false) {
+                if (connected) SettingsRow("Restore from Drive", onClick = { vm.listDriveBackups(account) },
+                    detail = "Replace this phone's data with a Drive backup", enabled = canRestore && !state.busy && !backingUp)
+                SettingsRow("Export backup file", onClick = { export.launch("ahaarly-backup-${LocalDate.now()}.json") },
+                    enabled = !state.busy && !backingUp)
+                SettingsRow("Import backup file", onClick = { import.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                    enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(fileOpener))
+                if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                Text("Your API key stays on this device. Ahaarly adds no encryption to backups.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
             }
         }
         if (state.busy && !state.driveBackup && state.counts == null && driveAction == null) item {
@@ -230,12 +232,10 @@ fun BackupScreen(
         }
     }
     if (driveOptions) ActionSheet(onDismiss = { driveOptions = false }) {
-        ActionSheetRow("Restore from Drive", "Replace this phone's data with a Drive backup", enabled = canRestore) {
+        ActionSheetRow("Disconnect Google Drive", "Keep existing backup copies", danger = true) {
             driveOptions = false
-            vm.listDriveBackups(account)
+            vm.openDriveAction(account, DriveDestructiveAction.DISCONNECT)
         }
-        if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted,
-            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp))
         ActionSheetRow("Delete backups from Drive", "Remove Ahaarly's copies from your Drive", danger = true) {
             driveOptions = false
             vm.openDriveAction(account, DriveDestructiveAction.DELETE_BACKUPS)
