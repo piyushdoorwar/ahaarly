@@ -259,6 +259,28 @@ async function run(){
     for(const [name,file] of [["Health Connect","health-connect"],["Backup","backup"],["Usage","usage"]]){
       await app.getByRole("button",{name,exact:true}).click();
       await screenshot(file+"-600-dark-large");
+      if(name==="Health Connect"||name==="Backup"){
+        const heading=app.locator(".settings-status-heading").first();
+        const checkHeading=async()=>{
+          const copy=heading.locator(".settings-heading-copy");
+          const lines=copy.locator(":scope > .t");
+          assert.equal(await lines.count(),2);
+          const first=await lines.nth(0).boundingBox(),second=await lines.nth(1).boundingBox();
+          assert.ok(second.y-(first.y+first.height)>=-1&&second.y-(first.y+first.height)<=4);
+          const menu=heading.locator(".icon-button");
+          if(await menu.count()){
+            const hit=await menu.boundingBox();assert.ok(hit.width>=48&&hit.height>=48);
+            const after=heading.locator("xpath=following-sibling::*[1]");
+            const next=await after.boundingBox(),group=await heading.boundingBox();
+            assert.ok(Math.abs(next.y-group.y-group.height-12)<=1);
+          }
+        };
+        if(await heading.locator(".settings-heading-copy > .t").count()===2){
+          await checkHeading();
+          await select("size","412");await select("text","normal");await checkHeading();
+          await select("size","600");await select("text","large");
+        }
+      }
       if(name==="Health Connect"){
         const access=app.getByRole("button",{name:"Manage AI health access",exact:true});
         assert.equal(await access.getAttribute("aria-expanded"),"false");

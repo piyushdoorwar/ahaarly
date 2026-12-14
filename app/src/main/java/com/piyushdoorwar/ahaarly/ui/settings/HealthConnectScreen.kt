@@ -99,15 +99,13 @@ internal fun HealthConnectScreen(
 
         item {
             SettingsStatusCard {
-                Text("Nutrition access", style = MaterialTheme.typography.titleMedium)
-                Text(
+                SettingsHeadingText("Nutrition access",
                     when {
                         mayRead && mayWrite -> "Ahaarly can save and read nutrition records."
                         mayWrite -> "Ahaarly can save nutrition records. Read access is off."
                         mayRead -> "Ahaarly can read nutrition records. Write access is off."
                         else -> "Nutrition read and write access is off."
                     },
-                    color = colors.muted, style = MaterialTheme.typography.bodyMedium,
                 )
                 if (!mayRead || !mayWrite) {
                     OutlinedButton(

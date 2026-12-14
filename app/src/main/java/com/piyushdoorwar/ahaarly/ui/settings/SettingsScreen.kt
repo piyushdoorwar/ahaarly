@@ -409,10 +409,7 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(painterResource(AppIcons.key), null, Modifier.size(20.dp), tint = colors.accent)
-                                Column(Modifier.weight(1f)) {
-                                    Text("Key saved", style = MaterialTheme.typography.labelLarge)
-                                    Text("Ends in ...$suffix", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-                                }
+                                SettingsHeadingText("Key saved", "Ends in ...$suffix", Modifier.weight(1f))
                                 TooltipIconButton(AppIcons.more, "API key options", tint = colors.muted, enabled = !key.busy) {
                                     keyOptions = true
                                 }

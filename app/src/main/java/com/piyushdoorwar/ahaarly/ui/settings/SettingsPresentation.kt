@@ -55,3 +55,13 @@ internal fun SettingsInfoNote(text: String) {
         Text(text, Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.bodySmall)
     }
 }
+
+/** LK-51: associated title and supporting text share natural line spacing. */
+@Composable
+internal fun SettingsHeadingText(title: String, subtitle: String?, modifier: Modifier = Modifier) {
+    val colors = LocalAhaarlyColors.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
+        if (subtitle != null) Text(subtitle, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+    }
+}

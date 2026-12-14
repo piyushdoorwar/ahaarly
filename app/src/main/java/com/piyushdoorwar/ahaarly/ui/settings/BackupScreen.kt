@@ -139,13 +139,12 @@ fun BackupScreen(
         item {
             SettingsStatusCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Google Drive", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    SettingsHeadingText("Google Drive", if (connected) account.email else null, Modifier.weight(1f))
                     if (connected) TooltipIconButton(AppIcons.more, "Google Drive options", tint = colors.muted, enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(driveOpener)) { modalFocus.capture(driveOpener); driveOptions = true }
                 }
                 when {
                     !vm.driveAvailable -> Text("Google Drive backup needs Google Play services.", color = colors.muted)
                     connected -> {
-                        Text(account.email, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                         val current = drive
                         if (current != null && INCREMENTAL_BACKUP_ENABLED) {
                             val manualError = state.message?.takeIf { state.driveBackup && state.failed }

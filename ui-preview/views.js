@@ -14,6 +14,7 @@ const Ahaarly = (() => {
   const row = (mode, ...children) => node("row", { mode }, children);
   const card = (...children) => node("card", {}, children);
   const statusCard = (...children) => node("structured",{className:"settings-status-card"},children);
+  const statusHeading = (title,subtitle,action) => node("structured",{className:"settings-status-heading"},[node("structured",{className:"settings-heading-copy"},[t(title,"title"),subtitle&&t(subtitle,"bodyMedium","muted")]),action]);
   const infoNote = text => node("infoNote",{text});
   const disclosure = (label,ui,key,...children) => node("structured",{className:"settings-disclosure"},[
     {...button(label,["toggleSettingsDetail",key],"text",true),expanded:!!ui.settingsDetails?.[key]},
@@ -1165,8 +1166,7 @@ const Ahaarly = (() => {
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
       case "ai": return screen("AI setup", [
         section("Anthropic API key", sx.key ? statusCard(
-          row("between nowrap", col(t("Key saved", "title"), t("Ends in …demo", "label", "muted")),
-            icon("more", "API key options", ui.busy ? null : open("keyOptions"), true)),
+          statusHeading("Key saved","Ends in …demo",icon("more", "API key options", ui.busy ? null : open("keyOptions"), true)),
           row("", button(ui.busy?.operation === "keyTest" ? "Testing key…" : "Test connection", ui.busy ? null : ["testKey"], "primary", true)),
           ui.busy?.operation === "keyTest" ? statusLine("Checking Claude connection…", "running")
             : ui.keyTestFeedback && statusLine(ui.keyTestFeedback.text, ui.keyTestFeedback.ok ? "done" : "failed"))
@@ -1179,7 +1179,7 @@ const Ahaarly = (() => {
         section("About AI", infoNote("Anthropic bills you directly. Basic food and water logging works without AI. Nutrition estimates are not medical advice."))
       ], {...opts,className:"settings-subpage"});
       case "health": return screen("Health Connect", [
-        statusCard(t("Nutrition access","title"),t(sx.nutrition ? "Read and write access granted." : "Read and write access is off.", "bodyMedium", "muted"),
+        statusCard(statusHeading("Nutrition access",sx.nutrition ? "Read and write access granted." : "Read and write access is off."),
           !sx.nutrition && button("Allow nutrition access", open("permission", { key: "nutrition" })), link("Manage in Health Connect", "", go("healthPermissions"))),
         section("Dashboard data",t("Read data locally for your dashboard.","bodyMedium","muted"), healthSwitch("otherNutrition", sx, ui), healthSwitch("otherDrinks", sx, ui), healthSwitch("steps", sx, ui)),
         section("Write to Health Connect", healthSwitch("syncDrinks", sx, ui)),
@@ -1209,8 +1209,7 @@ const Ahaarly = (() => {
       }
       // Backup: Drive is the everyday path; restore, delete and file export sit one tap away.
       case "backup": return screen("Backup", [
-        statusCard(row("between",t("Google Drive","title"),s.drive && icon("more","Google Drive options",ui.busy?null:open("driveMore"),true)), s.drive ? [
-          t(demo.email,"bodyMedium","muted"),
+        statusCard(statusHeading("Google Drive",s.drive?demo.email:null,s.drive && icon("more","Google Drive options",ui.busy?null:open("driveMore"),true)), s.drive ? [
           ui.busy?.operation === "driveBackup" ? null : s.drivePaused ? t("Backups are paused. Open Google Drive options to retry disconnect or reconnect.","bodyMedium","warning") : s.driveError ? t(s.driveError, "bodyMedium", "warning")
             : ui.mode === "backup-overdue" && !ui.backupChecked ? t("12 changes waiting to back up", "bodyMedium", "muted")
             : ui.backupChecked ? t("Backup is up to date · Backed up just now", "bodyMedium", "muted")

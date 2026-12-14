@@ -80,3 +80,16 @@ test("BK-26 contextual backup explanation follows the action and never repeats c
  const disconnected=nodes(V.page(s,ui));
  assert.equal(disconnected.filter(n=>n.text?.includes("Ahaarly adds no encryption")).length,1);
 });
+
+test("LK-51 provider and account share one compact heading with its overflow",()=>{
+ const s=V.seed();s.drive=true;s.settings.key=true;
+ for(const [page,title,subtitle,action] of [["backup","Google Drive","ananya@example.com","Google Drive options"],["ai","Key saved","Ends in …demo","API key options"],["health","Nutrition access",null,null]]){
+  const view=V.page(s,{page,fields:{}});
+  const heading=nodes(view).find(n=>n.className==="settings-status-heading");assert.ok(heading);
+  assert.equal(heading.children[0].className,"settings-heading-copy");assert.equal(heading.children[0].children[0].text,title);
+  if(subtitle) assert.equal(heading.children[0].children[1].text,subtitle);
+  if(action) assert.equal(heading.children[1].label,action);
+ }
+ const card=V.page(s,{page:"backup",fields:{},backupChecked:true}).children[0];
+ assert.equal(card.children[1].text,"Backup is up to date · Backed up just now");
+});
