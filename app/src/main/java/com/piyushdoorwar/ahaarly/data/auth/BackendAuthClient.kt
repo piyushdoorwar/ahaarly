@@ -107,6 +107,14 @@ class BackendAuthClient internal constructor(
             BarcodeProduct.decode(request("GET", "/api/v1/catalog/products/$code", sessionToken, null), code)
         }
 
+    internal suspend fun discoverCatalog(
+        search: com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryRequest, sessionToken: String,
+    ): com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryPage = withContext(Dispatchers.IO) {
+        require(search.query.length <= 200 && search.offset in 0..1_000_000)
+        com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryPage.decode(
+            request("POST", "/api/v1/catalog/search", sessionToken, Json.encodeToString(search)), search)
+    }
+
     internal suspend fun recordLocalCatalogMatch(sessionToken: String) = withContext(Dispatchers.IO) {
         request("POST", "/api/v1/catalog/local-match", sessionToken, null)
     }
