@@ -1,0 +1,40 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),V=require("./views.js");
+const nodes=n=>n?[n,...(n.children||[]).flatMap(nodes)]:[];
+test("GA-05c draft sign-in is single-action, decorative artwork and no pre-sign-in agreement",()=>{
+ const s=V.seed(),view=nodes(V.page(s,{page:"signIn",draftDesign:true,data:{}}));
+ assert.ok(view.some(n=>n.type==="authArtwork"));assert.ok(view.some(n=>n.type==="google"));
+ assert.ok(!view.some(n=>n.type==="termsCheckbox"));assert.ok(!view.some(n=>n.text?.includes("By continuing")));
+ assert.ok(nodes(V.page(s,{page:"signIn",data:{}})).some(n=>n.text?.includes("By continuing")));
+});
+test("GA-05b agreement checkbox, retry, and outside dismissal contract",()=>{
+ const s=V.seed(),gate=V.termsGate(s),ui={modal:{id:"termsAcceptance"},termsGate:gate};
+ const first=V.overlay(s,ui);assert.equal(first.noOutside,true);assert.equal(first.noClose,true);
+ assert.equal(nodes(first).find(n=>n.label==="Agree and continue").action,null);
+ assert.equal(V.acceptTerms(s,gate,"working",()=>assert.fail("no write")).error,"Review and tick the agreement first.");
+ gate.checked=true;gate.pending=true;
+ assert.equal(V.termsFeedback(gate).dismissible,false);
+ assert.ok(V.acceptTerms(s,gate,"offline",()=>assert.fail("no write")).error);
+ assert.ok(V.acceptTerms(s,gate,"terms-token-expired",()=>assert.fail("no write")).refresh);
+ gate.refreshed=true;let calls=0;
+ const r=V.acceptTerms(s,gate,"terms-token-expired",()=>calls++);
+ assert.equal(calls,1);assert.equal(s.signed,false);assert.equal(r.next.signed,true);
+ assert.equal(r.next.previewTermsVersion,gate.version);assert.equal(V.termsGate(r.next),null);
+ assert.equal(V.termsGate(r.next,"updated").kind,"updated");
+});
+test("NB-05 dirty page compares committed values and retains food draft",()=>{
+ const s=V.seed();
+ assert.equal(V.dirtyPage(s,{page:"profile",fields:{calories:String(s.profile.calories)}}),false);
+ assert.equal(V.dirtyPage(s,{page:"profile",fields:{name:"changed"}}),true);
+ assert.equal(V.dirtyPage(s,{page:"ai",fields:{apiKey:" "}}),false);
+ assert.equal(V.dirtyPage(s,{page:"ai",fields:{apiKey:"typed"}}),true);
+ assert.equal(V.dirtyPage(s,{page:"foodChat",photos:["sample"]}),true);
+ const dialog=nodes(V.overlay(s,{modal:{id:"discardChanges"}}));
+ assert.ok(dialog.some(n=>n.label==="Keep editing"));assert.ok(dialog.some(n=>n.label==="Discard"));
+});
+test("NB-06 busy guard reports meaningful reasons for writes and key tests",()=>{
+ assert.match(V.busyReason({busy:{operation:"driveBackup"}}),/backup/);
+ assert.match(V.busyReason({busy:{operation:"keyTest"}}),/key check/);
+ assert.match(V.busyReason({busy:{operation:"profileSave"}}),/profile/);
+ assert.equal(V.busyReason({page:"settings"}),"");
+});

@@ -226,3 +226,5 @@ slides the current page left...") is updated with the code to describe NB-01.
 Nothing here is built, and this Draft does not mark anything built.
 Terms: no change (navigation and motion only; no new feature, data flow, AI output or
 third-party service; TM-04).
+
+NB-05/06/10 draft browser prototype: shared discard dialog for changed Profile, typed AI key and food editor draft, same Back/Escape handler, busy reason and page-opener focus on pop. Unchanged pages exit directly. NB-12 explicitly limits the browser prototype: native predictive preview, gesture parity, transition animation and physical Android 15+ acceptance remain outstanding. Draft, not production implementation.

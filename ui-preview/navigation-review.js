@@ -1,0 +1,47 @@
+"use strict";
+// GA-05b..f and NB-05/06: preview-only contracts; no credentials or real agreement.
+const PreviewNavigation = (() => {
+  const termsVersion="2026-12-13";
+  const updatedVersion="2026-12-14";
+  function termsGate(state,kind="first") {
+    const version=kind==="updated"?updatedVersion:termsVersion;
+    if(kind==="first"&&state.previewTermsVersion===version)return null;
+    return {kind,version,checked:false,pending:false,error:"",refreshed:false};
+  }
+  function termsFeedback(gate) {
+    return {enabled:!!gate?.checked&&!gate.pending,dismissible:!gate?.pending,
+      label:gate?.pending?"Agreeing…":gate?.error?"Retry":"Agree and continue",
+      reason:gate?.pending?"Recording simulated acceptance…":!gate?.checked?"Tick the agreement to continue.":gate.error||""};
+  }
+  function acceptTerms(state,gate,mode,write) {
+    if(!gate?.checked||!gate.pending)return {error:"Review and tick the agreement first."};
+    if(mode==="offline"||mode==="terms-acceptance-failure")return {error:"Couldn't record agreement. Check your connection and retry."};
+    if(mode==="terms-token-expired"&&!gate.refreshed)return {refresh:true};
+    const next={...state,previewTermsVersion:gate.version,signed:true};
+    try{write(next);}catch{return {error:"Couldn't record simulated agreement. Try again."};}
+    return {next};
+  }
+  function dirtyPage(state,ui) {
+    if(ui.page==="ai")return !!String(ui.fields?.apiKey||"").trim();
+    if(ui.page==="foodChat")return !!(ui.foodMessages?.length||ui.draft||ui.composer||ui.photos?.length);
+    if(ui.page!=="profile")return false;
+    return Object.entries(ui.fields||{}).some(([key,value])=>{
+      if(!Object.hasOwn(state.profile,key))return false;
+      const old=state.profile[key];
+      if(Array.isArray(value)||Array.isArray(old))return JSON.stringify(value??[])!==JSON.stringify(old??[]);
+      return String(value??"")!==String(old??"");
+    });
+  }
+  function busyReason(ui) {
+    const operation=ui.busy?.operation;
+    if(ui.modal?.pending||ui.modal?.attempt?.pending)return "Wait for this action to finish.";
+    if(["driveBackup","driveRestore","backupRestore","restore"].includes(operation))return "Wait for the backup to finish.";
+    if(operation==="keyTest")return "Wait for the key check to finish.";
+    if(operation==="profileSave")return "Wait for your profile to finish saving.";
+    if(ui.page==="foodChat"&&ui.busy?.scope===ui.foodMessages)return "Wait for the current food request to finish.";
+    if(ui.page==="day"&&ui.data?.foodLogBack&&ui.busy)return "Wait for the current chat action to finish.";
+    return "";
+  }
+  return {termsVersion,updatedVersion,termsGate,termsFeedback,acceptTerms,dirtyPage,busyReason};
+})();
+if(typeof module==="object")module.exports=PreviewNavigation;

@@ -154,7 +154,7 @@ async function run(){
     await select("theme","light");
     await app.getByRole("button",{name:"Chat menu",exact:true}).click();
     await app.getByRole("button",{name:"Dashboard",exact:true}).click();
-    const activity=app.locator(".dashboard-card").filter({has:app.getByRole("heading",{name:"Activity",exact:true})});
+    const activity=app.locator(".dashboard-card").filter({has:page.getByRole("heading",{name:"Activity",exact:true})});
     await app.getByText("Today's plan",{exact:true}).scrollIntoViewIfNeeded();
     await screenshot("dashboard-plan-360-light");
     await select("connections","steps-refresh-updated");

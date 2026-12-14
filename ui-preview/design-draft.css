@@ -191,3 +191,27 @@
 :root[data-preview-design^="draft"] #app .dashboard-macros .metric {min-width:0;}
 :root[data-preview-design^="draft"] #app .settings-tiles .link-row .copy {min-width:0;overflow-wrap:anywhere;}
 :root[data-preview-text="large"] #app .dashboard-macros .metrics {flex-wrap:wrap;}
+
+/* GA-05c preview only: artwork yields space first, and the bottom action stays reachable. */
+#app .auth-draft .body { padding:0; gap:0; overflow:auto; }
+.auth-draft .auth-art {flex:1 1 0;min-height:0;display:flex;justify-content:center;align-items:center;overflow:hidden;background:var(--primaryTint);}
+.thali-art {display:block;width:100%;height:100%;max-width:600px;max-height:440px;color:var(--accent);}
+.thali-plate {fill:var(--surface);stroke:currentColor;stroke-width:3;}
+.thali-rim {fill:none;stroke:currentColor;stroke-width:1;opacity:.45;}
+.thali-bowl {fill:var(--surfaceRaised);stroke:currentColor;stroke-width:2;}
+.thali-food {fill:currentColor;opacity:.28;}
+.thali-garnish {fill:currentColor;opacity:.7;}
+.thali-roti {fill:var(--primaryTint);stroke:currentColor;stroke-width:2;}
+.thali-steam {fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;opacity:.6;animation:thali-steam 8s ease-in-out infinite;}
+.thali-art.still .thali-steam {animation:none;}
+@keyframes thali-steam {0%,100%{transform:translateY(3px);opacity:.45}50%{transform:translateY(-4px);opacity:.75}}
+@media(prefers-reduced-motion:reduce){.thali-steam{animation:none}}
+.auth-draft .auth-bottom {flex:none;display:flex;flex-direction:column;gap:12px;width:100%;max-width:420px;align-self:center;padding:16px var(--page-gutter,16px) 16px;}
+.auth-brand {gap:8px;}
+.auth-brand .mark {width:40px;height:40px;}
+.auth-links {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;}
+.auth-links .button {font-size:12px;min-height:48px;}
+.terms-check {display:flex;gap:12px;align-items:center;min-height:48px;line-height:1.45;}
+.terms-check input {flex:none;width:24px;height:24px;accent-color:var(--accent);}
+:root[data-preview-text="large"] .auth-draft .auth-art {max-height:130px;}
+:root[data-preview-text="large"] .terms-check {font-size:18px;}

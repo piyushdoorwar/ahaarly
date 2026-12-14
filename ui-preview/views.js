@@ -3,6 +3,7 @@
 const Ahaarly = (() => {
   const D = typeof module === "object" ? require("./demo.js") : PreviewDemo;
   const I = typeof module === "object" ? require("./label-insights.js") : PreviewInsights;
+  const N = typeof module === "object" ? require("./navigation-review.js") : PreviewNavigation;
   const { today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, product, dateLabel, addDate,
     number, portion, macros, sum, packagedAmount } = D;
 
@@ -917,6 +918,32 @@ const Ahaarly = (() => {
     ["Diagnostics and usage", "The Android app sends anonymous feature usage counts and crash reports by default. You can turn this off in Settings."]
   ];
 
+  function draftSignIn(s,ui,receipt=false) {
+    const busy=!!ui.busy;
+    const state=receipt?"receipt":requiresUpdate(s,ui)?"update":ui.recoveryFixture?"recovery":ui.authFixture||"signIn";
+    const blocks={
+      receipt:[t("Deletion request submitted","large"),t("Reference: "+(s.deletionReceipt?.reference||"Unavailable")),
+        s.deletionReceipt?.date&&t("Requested: "+dateLabel(s.deletionReceipt.date)),t("Your local and Drive data remain unchanged. Preview only.","bodyMedium","muted"),
+        button("Continue to sign in",["continueDeletionReceipt"],"primary",true)],
+      update:[t("Update required","large"),t("Install a newer version to sign in."),button("Update",open("installer"),"primary",true)],
+      recovery:[t("Your account deletion is under review","large"),s.deletionReceipt&&t("Reference: "+s.deletionReceipt.reference),
+        t("Your local and Drive data remain yours.","bodyMedium","muted"),button(recoveryFeedback("cancel",busy).label,busy?null:open("fixtureRecovery"),"primary",true),
+        button("Sign out",busy?null:["exitRecoveryFixture"],"text")],
+      waitlist:[t("You're on the waitlist","large"),t("Ahaarly is at capacity. Your access has not been granted.","bodyMedium","muted"),
+        button(recoveryFeedback("waitlist",busy).label,busy?null:["checkAuthFixture"],"primary",true),button("Sign out",busy?null:["signOut"],"text")],
+      deleted:[t("Your account was deleted","large"),t("Your food log and photos on this phone remain yours. You can start a new account.","bodyMedium","muted"),
+        button("Start a new account",busy?null:["restartAuthFixture"],"primary",true),button("Sign out",busy?null:["signOut"],"text")],
+      rebind:[t("Keep this phone's data?","large"),t("This is a different simulated account. Your existing local data is not removed.","bodyMedium","muted"),
+        button("Keep this phone's data",busy?null:["confirmRebindFixture"],"primary",true),button("Sign out",busy?null:["signOut"],"text")],
+      signIn:[row("auth-brand",mark(true),t("Ahaarly","large")),t("Log what you eat by chatting","bodyLarge","muted"),
+        node("google",{action:busy?null:open("google"),busy:ui.busy?.operation==="signIn"})]
+    };
+    return screen("",[node("authArtwork",{still:state!=="signIn"}),node("structured",{className:"auth-bottom"},[
+      blocks[state]||blocks.signIn,ui.error&&statusLine(ui.error,"failed"),
+      busy&&state!=="signIn"&&statusLine("Checking account status…","running"),
+      row("auth-links",button("Terms of Service",busy?null:open("terms"),"text"),button("Privacy Policy",busy?null:open("privacyPolicy"),"text"))
+    ])],{className:"sign-in auth-draft"});
+  }
   function page(s, ui) {
     const p = ui.page;
     const current = s.chats.find(c => c.id === s.dayChat) || s.chats[0];
@@ -927,14 +954,14 @@ const Ahaarly = (() => {
     const selectedFood = s.foods.find(f => f.id === ui.data?.id) || product;
 
     switch (p) {
-      case "deletionReceipt": return screen("", [center(mark(true),
+      case "deletionReceipt": if(ui.draftDesign)return draftSignIn(s,ui,true); return screen("", [center(mark(true),
         t("Deletion request submitted", "large"),
         node("status",{text:"Your access is suspended while the simulated request is reviewed.",state:"done",live:true}),
         t("Reference: " + (s.deletionReceipt?.reference || "Unavailable")),
         s.deletionReceipt?.date && t("Requested: " + dateLabel(s.deletionReceipt.date)),
         t("Your food log and Drive backups remain unchanged. Preview only.", "bodyLarge", "muted"),
         button("Continue to sign in", ["continueDeletionReceipt"], "primary", true))], {className:"sign-in"});
-      case "signIn": return screen("", [center(mark(true), requiresUpdate(s, ui)
+      case "signIn": if(ui.draftDesign||ui.termsGate||ui.authFixture)return draftSignIn(s,ui); return screen("", [center(mark(true), requiresUpdate(s, ui)
         ? requiredUpdate("Install a newer version to sign in to Ahaarly.")
         : ui.recoveryFixture ? [
           t("Your account deletion is under review", "large"),
@@ -1242,6 +1269,28 @@ const Ahaarly = (() => {
       case "profileCountry": return modal("Country",[field("Search countries","query",draft.query||"","search"),node("filter",{key:"query"},[link("Not set","",["chooseProfileCountry",""]),D.countryChoices(draft.query).map(([code,label])=>link(label,code,["chooseProfileCountry",code]))])],"sheet");
       case "profileAvoided": return modal("Add a food to avoid",[field("Food name","name",draft.name||""),t("A short dislike, not an allergy.","bodyMedium","muted"),row("end",cancel(),button("Add",["addProfileAvoided"]))]);
       case "resetDemo": return confirm("Reset preview?", "This replaces your preview data in this browser with the sample records.", "Reset", ["resetDemo"], "danger");
+      case "termsAcceptance": {
+        const gate=ui.termsGate;if(!gate)return null;const feedback=N.termsFeedback(gate);
+        return modal(gate.kind==="updated"?"We have updated our Terms":"Before you start",[
+          gate.kind==="updated"&&t("Example version: "+gate.version+" · What changed: clearer explanations of estimates and consent.","bodyMedium","muted"),
+          t("Nutrition estimates can be wrong and are not medical advice."),
+          t("AI features use your own Anthropic key and its charges are yours."),
+          t("Your food log, chats and photos stay on this phone, and your own Google Drive if you turn on sync."),
+          row("auth-links",button("Terms of Service",gate.pending?null:open("terms"),"text"),button("Privacy Policy",gate.pending?null:open("privacyPolicy"),"text")),
+          node("termsCheckbox",{checked:gate.checked,disabled:gate.pending}),
+          feedback.reason&&node("status",{text:feedback.reason,state:gate.pending?"running":gate.error?"failed":"waiting",live:true}),
+          t("Draft preview only. No real agreement is recorded.","label","muted"),
+          button(feedback.label,feedback.enabled?["acceptPreviewTerms"]:null,"primary",true),
+          button("Not now",feedback.dismissible?["declinePreviewTerms"]:null,"text",true)
+        ],"sheet",{noOutside:true,noClose:true});
+      }
+      case "termsDeclined": return modal("Not now",[
+        t("Access stays closed until you agree. Your data is not deleted."),
+        button("Sign out",["signOut"],"secondary",true),
+        button("Request account deletion",open("accountDeletion"),"danger",true),
+        button("Back to agreement",["close"],"text",true)
+      ]);
+      case "discardChanges": return modal("Discard changes?",[t("Unsaved edits will be discarded. Saved data will not change."),row("end",button("Keep editing",["close"],"text"),button("Discard",["discardPageChanges"],"danger"))]);
       case "google": return modal("Choose an account", [t("Continue to Ahaarly", "bodyMedium", "muted"),
         link(demo.name, demo.email, ["signIn"], "", "person"), cancel()]);
       case "welcome": return modal("Connect nutrition", [t("Ahaarly uses Health Connect to save the food entries you approve and verify that they synced."),
@@ -1830,7 +1879,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, ...N, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

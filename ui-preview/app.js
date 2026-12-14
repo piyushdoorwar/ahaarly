@@ -29,7 +29,7 @@ function initialUi() {
     data: {}, history: [], modal: null, overlayHistory: [], period: "Today",
     usagePeriod: "7 days", fields: {}, query: "", composer: "", photos: [], error: "",
     chatDrafts: {}, dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
-    recoveryFixture: Boolean(state.deletionReceipt),
+    recoveryFixture: Boolean(state.deletionReceipt), draftDesign:document.documentElement.getAttribute("data-preview-design")?.startsWith("draft")||false,
     updateBanner: state.update === "available" && !state.installed
   };
 }
@@ -449,6 +449,26 @@ function block(d) {
       if (d.disabledReason && !d.action) button.setAttribute("aria-description", d.disabledReason);
       return button;
     }
+    case "authArtwork": {
+      const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
+      svg.setAttribute("viewBox","0 0 420 320");svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
+      svg.classList.add("thali-art");if(d.still)svg.classList.add("still");
+      const shape=(tag,attrs,parent=svg)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));parent.append(n);return n;};
+      shape("circle",{cx:210,cy:170,r:135,class:"thali-plate"});shape("circle",{cx:210,cy:170,r:121,class:"thali-rim"});
+      for(const [x,y,r] of [[145,111,44],[264,109,44],[265,223,42]]){
+        shape("circle",{cx:x,cy:y,r,class:"thali-bowl"});shape("circle",{cx:x,cy:y,r:r-7,class:"thali-food"});
+        for(const [dx,dy] of [[-13,-7],[12,9],[0,16],[-8,5]])shape("circle",{cx:x+dx,cy:y+dy,r:4,class:"thali-garnish"});
+      }
+      shape("ellipse",{cx:147,cy:220,rx:53,ry:37,transform:"rotate(-18 147 220)",class:"thali-roti"});shape("ellipse",{cx:144,cy:210,rx:48,ry:31,transform:"rotate(12 144 210)",class:"thali-roti"});
+      for(const [x,y] of [[129,206],[151,220],[159,197],[120,218]])shape("circle",{cx:x,cy:y,r:3,class:"thali-garnish"});
+      shape("path",{d:"M131 54 Q118 43 131 31 Q143 19 131 8 M157 53 Q144 40 157 28 Q168 16 157 5 M251 53 Q239 41 251 29 Q263 17 251 5",class:"thali-steam"});
+      return add(el("div","auth-art"),[svg]);
+    }
+    case "termsCheckbox": {
+      const label=el("label","terms-check");const input=el("input");input.type="checkbox";input.checked=d.checked;input.disabled=d.disabled;
+      input.addEventListener("change",()=>dispatch(["togglePreviewTerms",input.checked]));
+      return add(label,[input,el("span","","I am 18 or older and I agree to the Terms of Service and Privacy Policy")]);
+    }
     case "google": return act("button primary block", d.busy ? "Signing in…" : "Continue with Google", d.busy ? null : d.action);
     case "chip": {
       const chip = act("chip" + (d.selected ? " selected" : ""), d.label, d.action);
@@ -761,7 +781,7 @@ function overlayLayer(overlay, id) {
   } else if (overlay.kind !== "drawer") {
     add(dialog, [add(el("header", "dialog-header"), [
       overlay.title && el("h2", "", overlay.title),
-      overlay.kind !== "alert" && act("icon-button", "Close", id === "review" && ui.modal?.pending ? null : ["close"], [labelIcon("close")])
+      overlay.kind !== "alert" && !overlay.noClose && act("icon-button", "Close", id === "review" && ui.modal?.pending ? null : ["close"], [labelIcon("close")])
     ])]);
   }
   // Keep review actions outside the scroll region so the main action remains reachable.
@@ -775,7 +795,7 @@ function overlayLayer(overlay, id) {
   add(dialog, [body, pinned&&add(el("footer","review-action-footer"),[block(last)]),
     overlay.footer && add(el("footer", "drawer-footer"), overlay.footer.map(block))]);
   shade.append(dialog);
-  shade.addEventListener("click", event => { if (event.target === shade) dispatch(["close"]); });
+  shade.addEventListener("click", event => { if (event.target === shade && !overlay.noOutside) dispatch(["close"]); });
   return shade;
 }
 function activeDialog() {
@@ -1060,7 +1080,7 @@ function close(all = false) {
 function go(page, data = {}) {
   rememberChatDraft();
   ui.history.push({ page: ui.page, data: ui.data, fields: ui.fields, date: state.date, chatId: state.dayChat,
-    returnScroll: app.querySelector(".body")?.scrollTop });
+    returnScroll: app.querySelector(".body")?.scrollTop, pageOpener:ui.modal?ui.overlayHistory[0]?.opener||ui.modal.opener:captureFocus(focusOrigin||document.activeElement) });
   close(true);
   ui.page = page;
   ui.data = data || {};
@@ -1070,13 +1090,20 @@ function go(page, data = {}) {
   if (page === "dashboard") { ui.period = "Today"; ui.weekDate = V.today; checkDashboardHealth(); }
 }
 function back(force = false) {
+  if(!force&&ui.draftDesign){
+    if(ui.modal){dispatch(["close"]);return;}
+    const reason=V.busyReason(ui);if(reason){notify(reason);return;}
+    if(V.dirtyPage(state,ui)){open("discardChanges");return;}
+    if(!ui.history.length)return;
+  }
   if (ui.page === "foodChat" && ui.busy?.scope === ui.foodMessages) return;
   if (ui.page === "foodChat" && (ui.foodMessages.length || ui.draft || ui.composer || ui.photos.length) && !force) { open("discardDraft"); return; }
   if (ui.page === "day" && ui.data.foodLogBack && ui.busy) return;
   rememberChatDraft();
   close(true);
-  const { date, chatId, ...previous } = ui.history.pop() || { page: state.signed ? "day" : "signIn", data: {}, fields: {} };
+  const { date, chatId, pageOpener, ...previous } = ui.history.pop() || { page: state.signed ? "day" : "signIn", data: {}, fields: {} };
   Object.assign(ui, previous);
+  if(ui.draftDesign)pendingFocus=pageOpener||{};
   if (chatId != null) state.dayChat = chatId;
   if (ui.page === "foodLog") state.date = date;
   if (ui.page === "day") {
@@ -1858,18 +1885,54 @@ function startOrphanRecovery(id,kind,modal=null) {
     if (ui.modal) focusOverlay();
   },350);
 }
+function finishPreviewSignIn() {
+  state.signed=true;
+  selectChat(state.chats.find(c=>c.date===V.today)||newChat(V.today));
+  if(!state.askedNutrition){state.askedNutrition=true;open("welcome");}
+}
+function declineTermsFixture() {
+  if(!ui.termsGate||ui.termsGate.pending)return;
+  if(ui.termsGate.kind==="updated"){open("termsDeclined");return;}
+  delete ui.termsGate;close(true);ui.error="";
+}
+function startTermsFixture() {
+  const gate=ui.termsGate;if(!V.termsFeedback(gate).enabled)return;
+  gate.pending=true;gate.error="";const owner=ui,mode=ui.mode;
+  draw();
+  const submit=()=> {
+    if(ui!==owner||ui.termsGate!==gate)return;
+    const result=V.acceptTerms(state,gate,mode,next=>localStorage.setItem(storageKey,JSON.stringify({...next,signed:mode!=="auth-waitlist"})));
+    if(result.refresh){gate.refreshed=true;setTimeout(submit,350);return;}
+    gate.pending=false;
+    if(result.error){gate.error=result.error;draw();focusOverlay();return;}
+    state=result.next;delete ui.termsGate;close(true);
+    if(mode==="auth-waitlist"){state.signed=false;ui.authFixture="waitlist";}else finishPreviewSignIn();
+    persist();draw();if(ui.modal)focusOverlay();
+  };
+  setTimeout(submit,350);
+}
 function dispatch(action) {
   const [id, a, b, replace] = action;
   const m = ui.modal || { data: {}, draft: {} };
   const data = m.data;
   const draft = m.draft;
   const previousModal = ui.modal?.id;
-  if(ui.busy?.operation==="profileSave")return;
+  if(ui.busy?.operation==="profileSave"){if(id==="back"||id==="close")notify(V.busyReason(ui));return;}
+  if(ui.termsGate?.pending){if(id==="back"||id==="close")notify("Wait for agreement to finish.");return;}
+  if(ui.termsGate&&!["togglePreviewTerms","acceptPreviewTerms","declinePreviewTerms","open","close","back","signOut","demoAccountDeletion"].includes(id))return;
+  if(ui.termsGate&&id==="open"&&!["terms","privacyPolicy","accountDeletion"].includes(a))return;
   if (V.accountDeletionLocked(m) || ui.orphanRecovery?.pending || m.id === "removeHealthRecord" && m.attempt?.pending) return;
   if ((["review","webProductReview","shareCatalogProduct","foodEditor","deleteSaved","clearUsage","driveAccount","deleteDrive","removeKey"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
     case "go": go(a, b); break;
     case "back": back(); break;
+    case "discardPageChanges": if(m.id==="discardChanges"&&!ui.busy){if(ui.page==="foodChat")leaveFoodDraft();else back(true);}break;
+    case "togglePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)ui.termsGate.checked=!!a;break;
+    case "declinePreviewTerms": if(m.id==="termsAcceptance"&&ui.termsGate)declineTermsFixture();break;
+    case "acceptPreviewTerms": if(m.id==="termsAcceptance")startTermsFixture();break;
+    case "checkAuthFixture": if(ui.authFixture==="waitlist")simulate("authFixture",()=>{ui.error="Still on the simulated waitlist. Try again later.";});break;
+    case "restartAuthFixture": if(ui.authFixture==="deleted"){delete ui.authFixture;ui.error="";ui.termsGate=V.termsGate({...state,previewTermsVersion:null});open("termsAcceptance");}break;
+    case "confirmRebindFixture": if(ui.authFixture==="rebind"){delete ui.authFixture;finishPreviewSignIn();}break;
     case "open": open(a, b, replace); break;
     case "openChatOptions":
       ui.chatActionId = a.id;
@@ -1878,21 +1941,26 @@ function dispatch(action) {
     case "renameFromMenu":
       open("rename", { id: a }, true);
       break;
-    case "close": if (!(m.id === "chooseEntry" && ui.busy?.operation === "foodReview")) close(); break;
+    case "close": if(m.id==="termsAcceptance"&&ui.termsGate)declineTermsFixture();else if(m.id==="termsDeclined")close();else if (!(m.id === "chooseEntry" && ui.busy?.operation === "foodReview")) close(); break;
     case "signIn":
       if (ui.mode === "update-required" && !state.installed) { close(true); break; }
       close(true);
       ui.error = "";
-      simulate("signIn", online => {
+      simulate("signIn", (online,mode) => {
         if (!online) { ui.error = "Couldn't sign in. Try again."; return; }
         if (state.deletionReceipt) {
           state.signed = false;
           ui.recoveryFixture = true;
           return;
         }
-        state.signed = true;
-        selectChat(state.chats.find(c => c.date === V.today) || newChat(V.today));
-        if (!state.askedNutrition) { state.askedNutrition = true; open("welcome"); }
+        if(ui.draftDesign){
+          if(mode==="auth-deleted"){ui.authFixture="deleted";return;}
+          if(mode==="auth-rebind"){ui.authFixture="rebind";return;}
+          const gate=V.termsGate(state,mode==="terms-updated"?"updated":"first");
+          if(gate){ui.termsGate=gate;open("termsAcceptance");return;}
+          if(mode==="auth-waitlist"){ui.authFixture="waitlist";return;}
+        }
+        finishPreviewSignIn();
       });
       break;
     case "demoAccountDeletion": startAccountDeletionFixture(m); return;
@@ -2756,16 +2824,20 @@ for (const name of reviewControls) {
   const key = storageKey + "-review-" + name;
   const saved = readStorage(key);
   if (Array.from(control.options).some(option => option.value === saved)) control.value = saved;
-  const apply = () => { document.documentElement.setAttribute("data-preview-" + name, control.value); };
+  const apply = () => { document.documentElement.setAttribute("data-preview-" + name, control.value); if(name==="design")ui.draftDesign=control.value.startsWith("draft"); };
   apply();
   control.addEventListener("change", () => {
     apply();
     hideIconTooltip();
+    if(name==="design"&&(ui.page==="signIn"||ui.page==="deletionReceipt"))draw();
     try { localStorage.setItem(key, JSON.stringify(control.value)); } catch { /* Review works for this visit. */ }
   });
 }
 connections.addEventListener("change", () => {
   ui.mode = connections.value;
+  if(ui.draftDesign&&ui.mode==="terms-updated"&&state.signed&&!ui.termsGate&&state.previewTermsVersion!==V.updatedVersion&&!ui.busy){
+    ui.page="signIn";ui.termsGate=V.termsGate(state,"updated");close(true);open("termsAcceptance");
+  }
   if(ui.mode==="health-unavailable"||!state.settings.steps){delete ui.stepRead;delete ui.stepRefreshToken;ui.stepsRefreshing=false;}
   ui.backupChecked = false;
   if (ui.page === "dashboard") checkDashboardHealth();
