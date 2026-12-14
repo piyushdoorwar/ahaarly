@@ -360,7 +360,7 @@ test("PL-28 / SU-02 / LI-22: Terms and every public page footer expose legal not
   await page.locator("footer").getByRole("link", { name: "Terms of Service" }).click();
   await expect(page).toHaveURL(new URL("/terms/", baseURL).href);
   await expect(page.getByRole("heading", { name: "Terms of Service", exact: true })).toBeVisible();
-  const insights = page.locator("section").filter({ has: page.getByRole("heading", { name: "Label insights", exact: true }) });
+  const insights = page.locator("section").filter({ has: page.getByRole("heading", { name: /^8\. Label insights$/ }) });
   for (const phrase of ["Experimental", "Not FSSAI labels", "They can be wrong", "Missing data means missing labels",
     "Not every food is checked", "Not a rating or advice", "No reliance", "Turning it off"]) {
     await expect(insights).toContainText(phrase);
@@ -389,4 +389,38 @@ test("WS-11/12 draft public page spacing comparison on real HTML",async({browser
       }
     }
   }finally{await context.close();}
+});
+
+// WS-13: current Day Chat demo and truthful sample-only outcomes.
+test("WS-13 refreshed demo supports keyboard, attachment disclosure, cancel, local receipt and reset",async({page,baseURL})=>{
+ const {errors,unexpected}=guardExternalRequests(page,baseURL);await page.goto("/");
+ const phone=page.locator("#phone");
+ await expect(phone.locator(".app-date b")).toHaveText("Ahaarly");
+ await expect(phone.getByRole("img",{name:"Food log"})).toBeVisible();
+ await expect(phone.locator('.composer use[href$="#i-camera"]')).toHaveCount(0);
+ const attach=phone.getByRole("button",{name:"Attachment options"});await attach.focus();await page.keyboard.press("Enter");
+ await expect(phone.locator("#mockAttachmentOptions")).toContainText("Scan barcode");
+ await page.keyboard.press("Escape");await expect(attach).toBeFocused();
+ const review=phone.getByRole("button",{name:"Review and save"});await review.focus();await page.keyboard.press("Enter");
+ const dialog=phone.getByRole("dialog",{name:"Review and save"});await expect(dialog).toBeVisible();
+ await expect(dialog.getByRole("button",{name:"Back"})).toBeFocused();
+ await page.keyboard.press("Escape");await expect(review).toBeFocused();
+ await review.click();await dialog.getByRole("button",{name:"Save"}).click();
+ await expect(phone.locator("#mockSync")).toHaveText("Saved locally · demo");
+ await expect(page.locator("#mockStatus")).toContainText("Nothing was written");
+ await page.locator("#mockReset").click();await expect(review).toBeFocused();
+ await expect(phone.locator("#dayTotals")).toContainText("310 kcal");
+ await expect(page.getByRole("heading",{name:"Scan packaged food"})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Sign in with Google"})).toBeVisible();
+ expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+test("WS-13 no-JS mobile still exposes features, install and legal routes",async({browser,baseURL})=>{
+ const ctx=await browser.newContext({baseURL,javaScriptEnabled:false,viewport:{width:360,height:800},colorScheme:"dark"});
+ try{const page=await ctx.newPage();await page.goto("/");
+ await expect(page.getByRole("navigation",{name:"Primary"}).getByRole("link",{name:"Install"})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Dashboard and activity"})).toBeVisible();
+ await expect(page.getByRole("navigation",{name:"Footer"}).getByRole("link",{name:"Account deletion"})).toBeVisible();
+ expect(await page.locator("html").evaluate(e=>e.scrollWidth)).toBeLessThanOrEqual(360);
+ await expect(page.locator("#mockReview")).toBeHidden();
+ }finally{await ctx.close();}
 });

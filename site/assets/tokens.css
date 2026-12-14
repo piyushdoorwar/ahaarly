@@ -52,6 +52,14 @@
   --glow: rgba(14, 122, 67, 0.07);
   --frame: #e4ebe7;
 
+  --space-2xs: 2px;
+  --space-xs: 4px;
+  --space-s: 8px;
+  --space-m: 12px;
+  --space-l: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+  --field-border: #69766e;
   --radius: 8px;
   --radius-sm: 6px;
   --radius-lg: 12px;
@@ -59,7 +67,7 @@
   --font: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --wrap: 1200px;
-  --gutter: clamp(16px, 4vw, 40px);
+  --gutter: var(--space-l);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -77,6 +85,7 @@
     --muted: #a1a7a3;
     --border: #303131;
     --border-strong: #424443;
+    --field-border: #919994;
     --bg: #141414;
     --surface: #1e1e1e;
     --surface-2: #232323;
