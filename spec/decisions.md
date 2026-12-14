@@ -1709,3 +1709,7 @@ app remains the place to verify Android permissions, components, and service int
 ## 2026-12-14 Public website visual/content refresh (WS-13)
 
 Approved by Piyush: one iteration, update current app representations and product copy, apply the universal spacing, outline, feedback and accessibility principles to public/admin web surfaces. Preserve download/release compatibility and legal/account security; no change to unapproved native designs, backend consent, or React migration. The marketing site may have larger responsive section spacing than the Android app. The site should not become an exact phone layout on desktop.
+
+## 2026-12-14 One canonical app design (LK-33..40, Approved)
+
+- The operator approved the 16px/16dp gutter and one design for Ahaarly. Retain quiet composer borders, shared spacing, field-only contrast and grouped content. Remove preview variants and composer comparison; keep theme, device, text and connection simulation controls. The preview always opens the same design. Future changes amend that design rather than introducing parallel variants. Native and web implementation status and acceptance remain tracked independently; this is not approval of unrelated sign-in/Terms behavior.

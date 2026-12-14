@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..35 borders and field outlines and LK-36..40 spacing Draft 2026-12-13, not built)
+Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; native parity tracked separately)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -241,7 +241,7 @@ validation gate. Existing secure-key handling, confirmations and persistence con
 remain unchanged. CI, actual timing/accessibility/geometry checks, broader failure and
 retry fixtures, and remaining app/admin/public surfaces are still pending.
 
-## Borders, dividers and field outlines (LK-33..35, Draft 2026-12-13; not built)
+## Borders, dividers and field outlines (LK-33..35, Approved 2026-12-14; native parity pending)
 
 Source: uploaded `uiux3.mp4` (~85 seconds), "Stop adding borders", seven rules on a dark
 settings panel: space instead of lines between groups, a background shift instead of a
@@ -276,16 +276,14 @@ card, which stays Ahaarly's look (a fill alone cannot separate a card in light m
 - LK-35 **Field outlines are visible at rest; borders otherwise mean state.** A new token,
   `fieldBorder`, outlines every editable field at rest: text fields, form dropdowns
   (SelectField), the secure key field, and admin `input`, `select` and `textarea`. It meets
-  at least 3:1 against both `surface` and `background` in each theme (WCAG 1.4.11). Proposed
-  values, to be confirmed in the preview: light `#7F8B84` (about 3.5:1 on `surface`), dark
+  at least 3:1 against both `surface` and `background` in each theme (WCAG 1.4.11). Approved
+  values: light `#7F8B84` (about 3.5:1 on `surface`), dark
   `#757A77` (about 3.8:1 on `surface`). Focused fields keep `accent`, invalid fields
   `danger`, and a disabled field may fall back to `border` (disabled controls are exempt) as
   long as its label stays readable. `border` and `borderStrong` keep their values, so cards
   and dividers stay quiet. Map `fieldBorder` through the field colours, not by raising
   Material's `outline` role for every component, unless an audit shows nothing else reads
-  `outline`. The composer keeps its quiet panel (LK-02): the preview compares its panel in
-  `border` and `fieldBorder`, and it changes only if the comparison shows the plain panel is
-  hard to find. Outside fields, a neutral border never signals state: focus, selection,
+  `outline`. The composer keeps its quiet panel (LK-02): its resting panel uses `border`, not `fieldBorder`; focus uses `accent`. There is no alternate composer design. Outside fields, a neutral border never signals state: focus, selection,
   pressed and error use `accent` or `danger` (LK-07, LK-21), so no card gets a darker or
   thicker neutral border on press or hover. DESIGN.md's token table (where `borderStrong`
   is still described as the focused field border) and component rules are updated with the
@@ -295,10 +293,10 @@ card, which stays Ahaarly's look (a fill alone cannot separate a card in light m
 
 Preview first (LK-25): update the `ui-preview/` Settings, Profile, Food log and review-sheet
 examples, check light and dark, large text and narrow widths, then change the composables.
-Nothing here is built, and approval of this section does not mark anything built.
+The preview is implemented; native parity must be verified separately.
 Terms: no change (visual only; no new feature, data flow, AI output or third-party service).
 
-## Spacing scale, groups, margin and padding (LK-36..40, Draft 2026-12-13; not built)
+## Spacing scale, groups, margin and padding (LK-36..40, Approved 2026-12-14; native parity pending)
 
 Source: uploaded `uiux4.mp4` (~38 seconds), "Messy to clean, 5 spacing rules", on a booking
 screen: adding more space is the mistake (things float apart and the primary button drops
@@ -346,8 +344,7 @@ over its value), so the scale keeps 4 and 12 and drops 20.
   content inside a card is indented only by the card's padding. Sheets and dialogs use the
   same `l` inset. This deliberately changes the chat's side inset from 20 to 16dp, an
   exception to LK-02's "current layout", because one line on every page matters more than
-  4dp; the preview compares the chat at 16 and 20dp, and if 20dp wins it becomes the margin
-  for every page instead, never a second value. *(test: page content paddings in `ui/` use
+  4dp; 16dp is the approved margin for every page, with no alternate design or gutter selector. *(test: page content paddings in `ui/` use
   `AhaarlySpacing.l` as their horizontal inset)*
 - LK-39 **A card's padding is the same on every side.** Cards, sheets, dialogs, banners and
   the band have one inner padding on all four sides: `l` for cards, sheets, dialogs and
@@ -366,8 +363,7 @@ over its value), so the scale keeps 4 and 12 and drops 20.
 
 Preview first (LK-25): apply the scale, margin and padding to the `ui-preview/` chat, Food
 log, Dashboard, My Foods, Settings and review-sheet examples, check light and dark, large
-text, 360dp and 600dp widths, then change the composables screen by screen. Nothing here is
-built, and approval of this section does not mark anything built.
+text, 360dp and 600dp widths, then change the composables screen by screen. The preview is implemented; native spacing migration and device acceptance remain separate.
 Terms: no change (visual only; no new feature, data flow, AI output or third-party service).
 
 ## Not taken from the website
@@ -534,11 +530,11 @@ LK-24/25/26: synthetic pending lock, retryable failure, accepted receipt, pendin
 
 LK-24/25/26: synthetic scoped row/dialog progress, mutually exclusive actions, retryable errors, stale target review and acknowledged fixture commits. No real external writes; CI/browser acceptance pending.
 
-### LK-33..40 draft design review foundation (preview only)
+### LK-33..40 approved design and implementation status
 
-The browser preview now exposes opt-in 16px and 20px draft gutters, a seven-value shared spacing scale, section separation, card padding, inset receipt/list lines, field-only resting contrast, focus/error states, composer outline comparison and touch-target/row spacing rules. Current approved design remains the default. Review controls cover 360/412/600px frame sizes, light/dark and approximate large text without changing data or redrawing the screen. Static regression checks cover tokens, 3:1 field contrast and comparison controls. Per-screen review and actual geometry, keyboard, TalkBack and physical device acceptance remain pending; this is a scoped prototype, not approval or Android implementation. WS-11/12 actual admin/public fixture alignment remains separate. Terms: no change.
+The browser preview exposes one approved 16px gutter, seven-value spacing scale, section separation, card padding, inset receipt/list lines, field-only resting contrast, focus/error states, quiet composer and touch-target/row spacing rules. Theme, device and text controls remain; competing design/composer controls are removed. Native screen-by-screen Compose normalization and visual/device acceptance remain separately tracked. WS-11/12 actual admin/public alignment remains separate. Authentication and Terms fixtures do not approve unrelated GA/NB requirements. Future UI changes update this single design and the specification together.
 
-LK-25 browser review foundation: path-filtered Playwright workflow measures selected frame/gutter dimensions, field styles in light/dark and input retention while changing comparisons, and captures synthetic chat/Settings/AI setup screenshots. Actual rendered visual review and device acceptance remain pending.
+LK-25 browser review foundation: path-filtered Playwright workflow measures selected frame/gutter dimensions, field styles in light/dark and input retention while changing theme/device/text controls, and captures synthetic chat/Settings/AI setup screenshots. Actual rendered visual review and device acceptance remain pending.
 
 LK-22/40 preview action reachability: review/save, packaged portion and entry/saved-food editor validation footers remain outside the scrolling region. Existing validation and confirmation contracts are unchanged. Browser geometry checks pending; no Android draft-theme migration.
 

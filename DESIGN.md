@@ -25,7 +25,8 @@ before implementing changes in Compose.
 | `body` | `#253029` | `#D7D9D8` | Body text |
 | `muted` | `#65736B` | `#A1A7A3` | Secondary text, notes, timestamps |
 | `border` | `#DDE5E0` | `#303131` | Card and field borders (1dp) |
-| `borderStrong` | `#C5D0C9` | `#424443` | Focused field border |
+| `borderStrong` | `#C5D0C9` | `#424443` | Strong neutral border |
+| `fieldBorder` | `#7F8B84` | `#757A77` | Resting editable field border (minimum 3:1) |
 | `danger` | `#BA0724` | `#ED7181` | Errors, destructive buttons |
 | `warning` | `#805000` | `#E3A443` | "Check this" (low confidence), sync failed |
 | `scrim` | `#000000` | `#000000` | Full-screen photo viewer backdrop |
@@ -71,8 +72,8 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - Corner radius: 12dp for buttons and fields, 16dp for cards, and 24dp for composer and
   sheets' top corners. Compact tags and thumbnails use 6–8dp. The composer actions are round.
 - Borders 1dp `border`; no elevation shadows anywhere (tonal elevation 0).
-- Spacing scale 4, 8, 12, 16, 20, 24, 32dp. The conversation and composer share a centered
-  column with 20dp side insets and a 640dp maximum width. Settings uses the same width.
+- Approved spacing scale 2 (badges only), 4, 8, 12, 16, 24, 32dp. All full-screen pages target a centered 640dp maximum width and a single 16dp horizontal gutter; the preview uses the equivalent 16px. Native migration is tracked in spec/30-app-look.md.
+- One canonical app design, with no competing gutter or composer variants. Theme, device and text sizing remain independent review controls.
 - Minimum touch target 48dp.
 
 ## Components
@@ -81,7 +82,7 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - **Secondary button**: `surface` with 1dp `border`, `ink` text.
 - **Text button**: `primary` text, no container.
 - **Card**: `surface`, 1dp `border`, 16dp radius, no shadow.
-- **Text field**: outlined, 1dp `borderStrong`, `accent` when focused, 12dp radius.
+- **Text field**: outlined, 1dp `fieldBorder`, `accent` when focused, 12dp radius. Composer uses quiet `border` at rest.
 - **Form dropdown**: the whole field opens the choices. A 20dp down chevron is centered
   vertically with a 12dp trailing inset. Keep the selected text clear of the chevron
   and the field at least 48dp high. An optional choice can be cleared with **Optional**.

@@ -42,13 +42,13 @@ The automated test fails if a new page/overlay is added without an inventory ent
 
 | Surface | Existing browser contract | Draft comparison |
 | --- | --- | --- |
-| Android-style local preview | design-review-browser.cjs; 360/412/600 frame controls, light/dark, text scale, reduced motion | LK-33..40 selectable; GA-05b..f and NB-05/06/10 prototype |
+| Android-style local preview | design-review-browser.cjs; 360/412/600 frame controls, light/dark, text scale, reduced motion | LK-33..40 single approved preview; GA-05b..f and NB-05/06/10 prototype |
 | Public site | origin.spec.mjs: native download, static links, deletion failure, legal footer, no-JS, refreshed demo keyboard/save/reset | WS-13 applied spacing and outlines to actual HTML; home/privacy/terms/releases/deletion screenshot checks |
 | Admin | admin-preview.mjs: SC-22, validation, native POST, pending/duplicate, uncertain result, clipboard, no-JS, touch and density | WS-13 real field contrast and shared spacing; historic WS-11/12 draft comparison retained |
 
 ## Outstanding acceptance and design decisions
 
-- Draft LK-33..40 and WS-11/12 are prototypes: choose one gutter and approve before moving to native Compose / production styles. Full normalization of every CSS spacing declaration, table/detail refinements, public content/one-release/navigation changes WS-01/02/04/05 and WS-06 migration remain outside the approved slice.
+- LK-33..40 use the approved single 16px preview design; remaining native Compose parity and WS-11/12 production web styles require separate implementation and acceptance. Full normalization of every CSS spacing declaration, table/detail refinements, public content/one-release/navigation changes WS-01/02/04/05 and WS-06 migration remain outside the approved slice.
 - GA-05b..f agreement is synthetic; server acceptance/version evidence, verified legal copy, full policy navigation and real account gates are not implemented by the prototype.
 - NB-12 requires physical Android 15+ predictive-back progress/cancellation, one-pop and keyboard/TalkBack; browser does not model native motion. Review/editor-specific dirty/busy guards still need systematic native acceptance.
 - Manual review: all pages/overlays in both themes, 360/412/600 and large text, empty/error/retry/offline, touch targets, focus restore, screen reader announcements, rapid activation, layout/scroll continuity. Existing automated journeys cover a subset, not all combinations.
