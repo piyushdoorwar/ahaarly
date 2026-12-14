@@ -200,12 +200,9 @@ class EntrySyncRepository internal constructor(
                     }.filter { it.metadata.dataOrigin.packageName == gateway.ownPackageName }
                     // Count distinct persisted IDs in the same observed snapshot only.
                     // Repeated rows, foreign records, blank IDs and absent reads are not proof.
-                    val groups = records.groupBy { it.metadata.clientRecordId }
-                    for ((id, matches) in groups) {
-                        if (id == null || id !in targetIds) continue
-                        val persisted = matches.map { it.metadata.id }.filter { it.isNotBlank() }.toSet()
-                        if (persisted.isNotEmpty()) observed[id] = observed[id] == true || persisted.size > 1
-                    }
+                    val snapshot = observedNutritionIdentities(targetIds,
+                        records.map { it.metadata.clientRecordId to it.metadata.id })
+                    for ((id, duplicate) in snapshot) observed[id] = observed[id] == true || duplicate
                     return records.associateBy { it.metadata.clientRecordId }
                 }
 
@@ -281,3 +278,9 @@ internal fun validateLogRemovalSnapshot(reviewed: FoodEntry, current: FoodEntry?
     if (current != reviewed || (!current.isLogged() && current.status != "pending_delete")) throw StaleLogRemoval()
     return true
 }
+
+/** A snapshot proves duplication only when distinct persisted IDs coexist for one expected client ID. */
+internal fun observedNutritionIdentities(targets: Set<String>, ownedRecords: List<Pair<String?, String>>): Map<String, Boolean> =
+    ownedRecords.mapNotNull { (clientId, persistedId) ->
+        if (clientId != null && clientId in targets && persistedId.isNotBlank()) clientId to persistedId else null
+    }.groupBy({ it.first }, { it.second }).mapValues { (_, ids) -> ids.toSet().size > 1 }
