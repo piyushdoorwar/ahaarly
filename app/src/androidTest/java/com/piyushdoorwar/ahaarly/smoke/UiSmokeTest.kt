@@ -277,7 +277,7 @@ class UiSmokeTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test fun LK_21_usage_clear_focus_recovers_after_failure_and_success() {
-        val opener = FocusRequester()
+        val openerRequester = FocusRequester()
         var feedback by mutableStateOf(com.piyushdoorwar.ahaarly.ui.settings.UsageClearFeedback())
         compose.setContent {
             AhaarlyTheme(darkTheme = false) {
@@ -286,8 +286,8 @@ class UiSmokeTest {
                 owner.RestoreWhenClosed(feedback.dialogOpen, preferFallback = feedback.cleared)
                 Column {
                     // Keep the opener placed even after success to simulate a delayed DB flow.
-                    TextButton(onClick = { owner.capture(opener, fallback); feedback = feedback.open() },
-                        modifier = Modifier.focusRequester(opener)) { Text("Usage options") }
+                    TextButton(onClick = { owner.capture(openerRequester, fallback); feedback = feedback.open() },
+                        modifier = Modifier.focusRequester(openerRequester)) { Text("Usage options") }
                     TextButton(onClick = {}, modifier = Modifier.focusRequester(fallback)) { Text("Selected period") }
                 }
                 if (feedback.dialogOpen) androidx.compose.material3.AlertDialog(
@@ -312,7 +312,7 @@ class UiSmokeTest {
         try {
             instrumentation.setInTouchMode(false)
             // Establish the starting focus explicitly; a Tab can advance past an already focused opener.
-            compose.runOnIdle { opener.requestFocus() }
+            compose.runOnIdle { openerRequester.requestFocus() }
             awaitFocus(opener)
             activate(opener)
             awaitFocus(cancel)
