@@ -121,3 +121,71 @@ class ReplayHistoryCandidateTest {
         }
     }
 }
+
+/** CL-09b paired experiment: compare only independently validated, matched observations.
+ * Unknown costs, interrupted runs and invalid outputs cannot be dropped to claim savings.
+ */
+internal object ReplayExperiment {
+    data class Sample(val model: String, val promptVersion: String, val input: Long,
+        val output: Long, val cacheWrite: Long, val cacheRead: Long, val elapsedMs: Long,
+        val firstPassValid: Boolean, val complete: Boolean = true) {
+        fun cost(): java.math.BigDecimal? = if (!complete) null else
+            com.piyushdoorwar.ahaarly.core.usage.UsagePricing.cost(
+                com.piyushdoorwar.ahaarly.core.usage.UsageCall(0, "chat", model, input, output, cacheWrite, cacheRead))
+    }
+
+    data class PairResult(val baseline: Sample, val candidate: Sample) {
+        val comparable: Boolean get() = baseline.complete && candidate.complete &&
+            baseline.model == candidate.model && baseline.promptVersion == candidate.promptVersion &&
+            baseline.elapsedMs >= 0 && candidate.elapsedMs >= 0 &&
+            baseline.cost() != null && candidate.cost() != null
+        val qualityPreserved: Boolean get() = comparable && baseline.firstPassValid && candidate.firstPassValid
+    }
+    data class Report(val pairs: Int, val comparable: Int, val baselineValid: Int, val candidateValid: Int,
+        val baselineCostPerSuccess: java.math.BigDecimal?, val candidateCostPerSuccess: java.math.BigDecimal?,
+        val savingsFraction: java.math.BigDecimal?, val eligibleForFurtherReview: Boolean)
+
+    fun report(pairs: List<PairResult>): Report {
+        val comparable = pairs.count { it.comparable }
+        val baselineValid = pairs.count { it.baseline.complete && it.baseline.firstPassValid }
+        val candidateValid = pairs.count { it.candidate.complete && it.candidate.firstPassValid }
+        fun perSuccess(samples: List<Sample>, valid: Int): java.math.BigDecimal? {
+            if (pairs.isEmpty() || comparable != pairs.size || valid == 0) return null
+            return samples.fold(java.math.BigDecimal.ZERO) { sum, row -> sum + requireNotNull(row.cost()) }
+                .divide(java.math.BigDecimal.valueOf(valid.toLong()), 12, java.math.RoundingMode.HALF_UP)
+        }
+        val baseline = perSuccess(pairs.map { it.baseline }, baselineValid)
+        val candidate = perSuccess(pairs.map { it.candidate }, candidateValid)
+        val savings = if (baseline != null && baseline.signum() > 0 && candidate != null)
+            java.math.BigDecimal.ONE - candidate.divide(baseline, 12, java.math.RoundingMode.HALF_UP) else null
+        return Report(pairs.size, comparable, baselineValid, candidateValid, baseline, candidate, savings,
+            pairs.isNotEmpty() && pairs.all { it.qualityPreserved } && savings != null && savings.signum() > 0)
+    }
+}
+
+class ReplayExperimentTest {
+    private val baseline = ReplayExperiment.Sample("claude-haiku-5-5", "2026-12-12.1",
+        1000, 100, 0, 0, 100, true)
+    private val reduced = baseline.copy(input = 500, elapsedMs = 80)
+
+    @Test fun `CL-09b paired cost includes cache and output and never claims success for incomplete observations`() {
+        val pair = ReplayExperiment.PairResult(baseline, reduced)
+        val good = ReplayExperiment.report(listOf(pair))
+        assertTrue(good.eligibleForFurtherReview)
+        assertTrue(requireNotNull(good.savingsFraction).signum() > 0)
+        val cacheHeavy = reduced.copy(cacheWrite = 10000)
+        assertFalse(ReplayExperiment.report(listOf(ReplayExperiment.PairResult(baseline, cacheHeavy))).eligibleForFurtherReview)
+        val failed = ReplayExperiment.report(listOf(pair, ReplayExperiment.PairResult(baseline, reduced.copy(firstPassValid = false))))
+        assertEquals(1, failed.candidateValid)
+        assertFalse(failed.eligibleForFurtherReview)
+        assertNotNull(failed.candidateCostPerSuccess)
+        for (incomplete in listOf(reduced.copy(complete = false), reduced.copy(model = "unknown"),
+            reduced.copy(promptVersion = "different"))) {
+            val report = ReplayExperiment.report(listOf(pair, ReplayExperiment.PairResult(baseline, incomplete)))
+            assertEquals(1, report.comparable)
+            assertNull(report.savingsFraction)
+            assertFalse(report.eligibleForFurtherReview)
+        }
+        assertFalse(ReplayExperiment.report(emptyList()).eligibleForFurtherReview)
+    }
+}
