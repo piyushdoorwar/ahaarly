@@ -571,15 +571,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } else emptyList()
             // RSI-06: keep the entire unsent draft so attachment removal is an explicit
             // user choice, not an automatic selection or a guessed multi-pack merge.
+            val decoded = draft.photos.zip(labelReads).map { (photo, read) ->
+                read?.barcodes ?: try { container.photos.decodedBarcodes(photo) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { null }
+            }
             if (labelReads.isNotEmpty()) {
-                val decoded = draft.photos.zip(labelReads).map { (photo, read) ->
-                    read?.barcodes ?: try { container.photos.decodedBarcodes(photo) }
-                    catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { null }
-                }
                 val issue = com.piyushdoorwar.ahaarly.data.db.DayLabelRouting.identityIssue(labelReads, decoded = decoded)
                 if (issue != null) {
-                    _action.value = ChatAction(labelHint = issue.readable() + " Your draft is unchanged.")
+                    _action.value = ChatAction(labelHint = issue.reason + " Your draft is unchanged.")
                     return@runAction
                 }
             }
@@ -647,7 +647,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     // LT-02: name the lookup while it runs; the next reply streams fresh.
                     text.clear()
                     _action.value = _action.value.copy(replyText = "", status = status)
-                }, onCommitting = { _action.value = _action.value.copy(sending = false) }, explicitRetry = turnId != null)
+                }, onCommitting = { _action.value = _action.value.copy(sending = false) }, explicitRetry = turnId != null,
+                    preflightReads = labelReads.takeIf { turnId == null },
+                    preflightDecoded = decoded.takeIf { turnId == null })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -363,7 +363,7 @@ class DayChatRepository(
         dao.failReply(request.message_id, ReplyFailure.PLAN_MEAL_OBSOLETE)
     }
 
-    suspend fun complete(
+    internal suspend fun complete(
         chat: String,
         turnId: String,
         key: String,
@@ -373,12 +373,15 @@ class DayChatRepository(
         onStatus: (String) -> Unit = {},
         onCommitting: () -> Unit = {},
         explicitRetry: Boolean = false,
+        preflightReads: List<PhotoLabelRead?>? = null,
+        preflightDecoded: List<Set<String>?>? = null,
     ): String? {
         // CL-19: both diagnostic and non-diagnostic paths use the same experiment boundary.
         // Reuse remains off until the candidate passes its acceptance checks.
         suspend fun runTurn(learning: com.piyushdoorwar.ahaarly.core.telemetry.LearningExecution?) =
             claude.withTurnClient(key) {
-                completeTracked(chat, turnId, key, settings, now, onText, onStatus, onCommitting, learning)
+                completeTracked(chat, turnId, key, settings, now, onText, onStatus, onCommitting, learning,
+                    preflightReads, preflightDecoded)
             }
         if (telemetry == null || !settings.diagnosticsEnabled)
             return runTurn(null)
@@ -412,6 +415,7 @@ class DayChatRepository(
         chat: String, turnId: String, key: String, settings: Settings, now: ZonedDateTime,
         onText: (String) -> Unit, onStatus: (String) -> Unit, onCommitting: () -> Unit,
         learning: com.piyushdoorwar.ahaarly.core.telemetry.LearningExecution?,
+        preflightReads: List<PhotoLabelRead?>?, preflightDecoded: List<Set<String>?>?,
     ): String? {
         val messages = dao.messages(chat)
         val unresolved = messages.first { it.id == turnId && it.awaiting_reply }
@@ -435,14 +439,24 @@ class DayChatRepository(
         var pending = unresolved
         val decoded = mutableMapOf<File, Set<String>?>()
         if (files.isNotEmpty()) {
-            onStatus("Reading your photos…")
-            for (file in files) {
-                reads[file] = try { photos.readLabel(file) }
-                catch (e: CancellationException) { throw e }
-                catch (_: Exception) { null }
-                decoded[file] = reads[file]?.barcodes ?: try { photos.decodedBarcodes(file) }
-                catch (e: CancellationException) { throw e }
-                catch (_: Exception) { null }
+            // A freshly staged turn already ran the local scan before it was retained.
+            // Reuse that evidence in the same send only; persisted/retried turns rescan.
+            if (preflightReads != null && preflightDecoded != null &&
+                preflightReads.size == files.size && preflightDecoded.size == files.size) {
+                files.forEachIndexed { index, file ->
+                    reads[file] = preflightReads[index]
+                    decoded[file] = preflightDecoded[index]
+                }
+            } else {
+                onStatus("Reading your photos…")
+                for (file in files) {
+                    reads[file] = try { photos.readLabel(file) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                    decoded[file] = reads[file]?.barcodes ?: try { photos.decodedBarcodes(file) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                }
             }
             val previousLabels = DayLabelRouting.indices(pending)
             if (DayLabelRouting.identityIssue(files.map { reads[it] }, previousLabels,
