@@ -53,3 +53,13 @@ test("PR-15 photo action sheet only offers removal when a photo exists",()=>{
  ui.fields.photo="sample";const actions=nodes(V.overlay(s,ui));
  assert.ok(actions.some(n=>n.label==="Replace photo"));assert.ok(actions.some(n=>n.label==="Remove photo"));
 });
+
+test("LK-49 subpages show summaries first and retain advanced actions",()=>{
+ const s=V.seed(), ui={data:{},fields:{},settingsDetails:{}};s.settings.key=true;
+ const ai=nodes(V.page(s,{...ui,page:"ai"}));assert.ok(ai.some(n=>n.label==="Test connection"));assert.ok(ai.some(n=>n.label==="API key options"));assert.ok(!ai.some(n=>n.label==="Remove key"));
+ const key=nodes(V.overlay(s,{...ui,modal:{id:"keyOptions",data:{}}}));assert.ok(key.some(n=>n.label==="Remove key"));assert.ok(key.some(n=>n.label==="Replace key"));
+ const health=nodes(V.page(s,{...ui,page:"health"}));assert.ok(health.some(n=>n.label==="Manage AI health access"&&n.expanded===false));
+ const usage=nodes(V.page(s,{...ui,page:"usage"}));assert.ok(usage.some(n=>n.text==="Estimated AI cost (USD)"));assert.ok(usage.some(n=>n.label==="API call history"&&n.expanded===false));
+ const expanded=nodes(V.page(s,{...ui,page:"usage",settingsDetails:{usageCalls:true}}));assert.ok(expanded.some(n=>n.text?.includes("Claude Sonnet 4.6")));
+ const backup=nodes(V.page(s,{...ui,page:"backup"}));assert.ok(backup.some(n=>n.label==="Import backup file"));assert.ok(backup.some(n=>n.label==="Export backup file"));
+});

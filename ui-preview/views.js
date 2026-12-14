@@ -1172,7 +1172,7 @@ const Ahaarly = (() => {
           : col(t("Connect Claude to send meal descriptions and photos.", "bodyMedium", "muted"),
           s.keyCleanupPending && col(node("status",{text:"Key already removed. Model-cache cleanup is incomplete.",state:"failed",live:true}),
              button("Retry cleanup",ui.busy ? null : open("removeKey"),"text")),
-           field("API key", "apiKey", ui.fields.apiKey || "", "password"), row("", button("Save key", ["saveKey"]), button("Use demo key", ["demoKey"], "text")),officialLink("Get an API key","https://platform.claude.com/settings/keys")))),
+           field("API key", "apiKey", ui.fields.apiKey || "", "password"), row("", button("Save key", ["saveKey"]), button("Use demo key", ["demoKey"], "text")),officialLink("Get an API key","https://platform.claude.com/settings/keys"))),
         sx.key && section("Models", t("Ahaarly picks the model for each message.", "bodyMedium"),
           row("between",t("Text messages"),t("Claude Haiku 5.5","bodyMedium","muted")), row("between",t("Photo messages"),t("Claude Sonnet 5.5","bodyMedium","muted"))),
         section("About AI", t("Anthropic bills you directly. Basic food and water logging works without AI. Nutrition estimates are not medical advice.","bodyMedium","muted"))
