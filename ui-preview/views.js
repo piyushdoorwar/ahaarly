@@ -911,8 +911,10 @@ const Ahaarly = (() => {
           note((plan.scope==="rest_of_day"?"Day total (logged at planning + planned): ":"Planned total: ")+number(D.fixturePlanTotal(plan))+" kcal"+(s.profile.calories?" · Target "+number(s.profile.calories)+" kcal":"")),button("Open in chat",["selectChat",chat.id,index],"text",true));})(),
         dashcard("Activity", "footsteps", row("nowrap dashboard-card-tools", sourceIcon("steps"),
           ui.stepsRefreshing ? { ...icon("status-running", "Refreshing steps", null), tone: "refresh-running" }
-            : icon("refresh", "Refresh steps", !checking && sx.steps && ui.mode !== "health-unavailable" ? ["refreshSteps"] : null, true)), stat(steps, "No step data"),
-          ui.stepsRefreshing?node("status",{text:"Refreshing steps…",state:"running",live:true}):stepRead.detail&&node("status",{text:stepRead.detail,state:stepRead.failed?"failed":"waiting",live:true}))
+            : icon("refresh", "Refresh steps", !checking && sx.steps && ui.mode !== "health-unavailable" ? ["refreshSteps"] : null, true)),
+          node("structured",{className:"steps-feedback-slot"},[
+            ui.stepsRefreshing?node("status",{text:"Refreshing steps…",state:"running",live:true}):stepRead.detail&&node("status",{text:stepRead.detail,state:stepRead.failed?"failed":"waiting",live:true})
+          ]), stat(steps, "No step data"))
       ]
     ], { ...opts, className:"dashboard-screen", band: "Nutrition, hydration and activity", preBody: [node("structured", { className: "dashboard-period" }, [period])] });
   }

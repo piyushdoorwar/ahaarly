@@ -187,6 +187,9 @@
 /* Keep readable titles intact; put tools on the next line when space runs out. */
 :root #app .dashboard-card .card-title h2 {flex:1 0 max-content;min-width:0;max-width:100%;overflow-wrap:normal;word-break:normal;}
 :root #app .dashboard-card-tools {margin-inline-start:auto;flex:none;}
+/* LK-24: reserve the Steps feedback immediately below its action, including at the scroll boundary. */
+:root #app .steps-feedback-slot {min-height:40px;}
+:root[data-preview-text="large"] #app .steps-feedback-slot {min-height:64px;}
 :root #app .dashboard-macros .metric {min-width:0;}
 :root[data-preview-text="large"] #app .dashboard-macros .metrics {flex-wrap:wrap;}
 

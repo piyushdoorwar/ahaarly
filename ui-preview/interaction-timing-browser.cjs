@@ -89,7 +89,7 @@ async function fixture(browser,mode,kind) {
       await card.getByText("Steps unchanged in Health Connect.",{exact:true}).waitFor();
       await selectMode(mode==="normal"?"steps-refresh-updated":mode==="slow"?"slow-response":"offline");
       if(mode==="offline")await context.setOffline(true);
-      await card.evaluate(e=>e.scrollIntoView({block:"center"}));
+      await card.evaluate(e=>e.scrollIntoView({block:"end"}));
       await measure(page,refresh,{selector:".dashboard-card",contains:"Activity"},"Refreshing steps…","Refresh steps",mode);
       assert.equal(await refresh.count(),0,"Duplicate refresh is unavailable while pending");
       assert.match(await card.innerText(),/5,930/,"Previous count stays visible");
@@ -99,10 +99,10 @@ async function fixture(browser,mode,kind) {
       assert.ok(await refresh.isEnabled());
     }else{
       const control=app.getByRole("switch",{name:"Save packaged foods to My Foods",exact:true});
-      const section=app.locator(".section").filter({has:control});
+      const section=app.locator(".section").filter({has:page.getByRole("switch",{name:"Save packaged foods to My Foods",exact:true})});
       await selectMode(mode==="normal"?"working":mode==="slow"?"slow-response":"offline");
       if(mode==="offline")await context.setOffline(true);
-      await section.evaluate(e=>e.scrollIntoView({block:"center"}));
+      await section.evaluate(e=>e.scrollIntoView({block:"start"}));
       await measure(page,control,{selector:".section",contains:"Save packaged foods to My Foods"},"Saving…","Save packaged foods to My Foods",mode);
       assert.ok(await control.isDisabled(),"Duplicate preference write is blocked");
       assert.equal(await control.getAttribute("aria-checked"),"true","Pending value is not optimistic");
