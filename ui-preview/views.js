@@ -1070,7 +1070,8 @@ const Ahaarly = (() => {
           data.problem && t(data.problem, "bodyMedium", "warning"),
           !data.missing && (data.unavailable || blocked && D.canonicalBarcode(draft.code ?? data.code)) &&
             [button("Photograph the label", ["barcodeFallback", true], "text"), manual],
-          row("end", cancel(), !data.missing && button(blocked ? "Look up saved food" : data.problem ? "Try again" : "Look up", ["lookup"]))
+          data.missing ? row("end", cancel()) : node("drinkProposalFooter", {...barcodeEntryFooter(draft.code ?? data.code),
+            label: blocked ? "Look up saved food" : data.problem ? "Try again" : "Look up", action:["lookup"]})
         ]);
       }
       case "barcodeActions": return modal("Barcode", [
@@ -1268,6 +1269,10 @@ const Ahaarly = (() => {
   function renameFooter(title, busy) {
     return D.value(title) || busy ? {reason:"", field:null} : {reason:"Enter a title.", field:"name"};
   }
+  function barcodeEntryFooter(input) {
+    const reason = D.barcodeEntryIssue(input);
+    return {reason, field: reason ? "code" : null};
+  }
   function savedServingFooter(f, draft) {
     const {reason, field} = D.savedServingValidation(f, draft);
     return {reason, field};
@@ -1290,7 +1295,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

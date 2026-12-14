@@ -104,6 +104,8 @@ LK-27 Log saved food: open the Food log, choose **Add food** then **Log saved fo
 
 LK-27 Rename chat: open a chat's menu, choose **Rename** and clear the title. **Save** turns off with "Enter a title." beside it and comes back once any title is typed; while a suggested title is loading, only its progress shows. Run `node --test ui-preview/rename-chat.test.js`. Android: the same, with TalkBack reading the reason on Save.
 
+LK-27 Type barcode number: open the scanner and choose **Type barcode number**. With the field blank, **Look up** is off with "Enter the barcode number." beside it; type `123` and the line asks for a valid 8, 12, 13 or 14 digit barcode. A valid code turns Look up back on. Run `node --test ui-preview/barcode-entry.test.js`. Android: the same, and on **Attach barcode** for **Confirm barcode**.
+
 LK-19a / DH-20 / DH-14 acceptance: in Dashboard Today with steps enabled, tap refresh, observe a stable spinning slot and unchanged-data toast; repeat in Offline for failure and with reduced motion for static progress. On Drinks the date card has sync-review (when enabled) and add icons, and sync still requires review. Android: verify real changed, unchanged, empty and error results, repeat taps, permission changes and TalkBack. In Settings check the website APK update status and progress.
 
 BK-24a acceptance: open Backup, connect demo Drive, tap Back up now. Observe preparation, simulated acknowledged progress and finalization in the button area; no duplicate footer status. Success appears in Google Drive; Offline shows failure in the same section. Android device acceptance uses real staged bytes, not these demo steps, and must cover first backup, incremental, reused photos, failure/retry and changes during transfer.

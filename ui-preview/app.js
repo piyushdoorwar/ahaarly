@@ -189,7 +189,7 @@ function fieldControl(d) {
         else review.removeAttribute("aria-describedby");
       }
     }
-    if (["editDrink", "serving", "rename"].includes(ui.modal?.id)) {
+    if (["editDrink", "serving", "rename", "barcode"].includes(ui.modal?.id)) {
       const footer = app.querySelector(".dialog [data-drink-proposal-footer]");
       const updated = V.overlay(state, ui)?.children.find(node => node.type === "drinkProposalFooter");
       if (footer && updated) {
@@ -1520,7 +1520,7 @@ function exportBackup() {
 function lookup(input, data) {
   const code = canonicalBarcode(input);
   if (!code) {
-    open("barcode", { ...data, code: input, problem: "Enter a valid retail barcode with its check digit." }, true);
+    open("barcode", { ...data, code: input, problem: "Enter a valid 8, 12, 13 or 14 digit barcode." }, true);
     return;
   }
   const saved = state.foods.find(f => canonicalBarcode(f.code) === code);
@@ -2038,7 +2038,7 @@ function dispatch(action) {
     case "scanUnknown": lookup(V.unknownBarcode, data); break;
     case "barcodeFallback": {
       const code = canonicalBarcode(draft.code ?? data.code ?? data.food?.code);
-      if (!code) { notify("Enter a valid retail barcode with its check digit."); break; }
+      if (!code) { notify("Enter a valid 8, 12, 13 or 14 digit barcode."); break; }
       const saved = data.recheck && state.foods.find(food => food.id === data.savedId);
       const f = data.food || saved || { id: data.savedId, name: "", brand: "", amount: "", unit: "", code };
       if (a) {
