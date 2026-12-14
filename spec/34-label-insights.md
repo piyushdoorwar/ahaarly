@@ -1,6 +1,6 @@
 # 34 Label insights
 
-Status: Approved 2026-12-13 (LI-Q1..LI-Q5 answered with the proposed defaults; LI-01..09 and LI-15..17 Kotlin/.NET runners, shared vectors and catalog read API/MCP implemented (CI pending; LI-10..14 Android badges, details/methodology sheet, display preference and cross-screen integration implemented for debug builds; physical-device and TalkBack acceptance pending; LI-22 Terms page implemented, operator approval and live publication pending; release display disabled); LI-L1..LI-L2 remain Draft; LI-23..28 expansion approved 2026-12-14, planned; candidate thresholds and category rules gated by LI-Q6..08). Replaces the "Label insight, later"
+Status: Approved 2026-12-13 (LI-Q1..LI-Q5 answered with the proposed defaults; LI-01..09 and LI-15..17 Kotlin/.NET runners, shared vectors and catalog read API/MCP implemented (CI pending; LI-10..14 Android badges, details/methodology sheet, display preference and cross-screen integration implemented for debug builds; physical-device and TalkBack acceptance pending; LI-22 Terms page implemented, operator approval and live publication pending; release display disabled); LI-L1..LI-L2 remain Draft; LI-23..28 expansion approved 2026-12-14, planned; slice 1 core matrix specified (LI-2026-2); later rules gated by LI-Q7..08). Replaces the "Label insight, later"
 idea in [27 Shared food catalog](27-shared-food-catalog.md) (SC-L1..SC-L4) and answers
 SC-Q4 (now LI-Q1).
 
@@ -240,7 +240,7 @@ front-of-pack symbols.
 
 ### LI-23 — Taxonomy and semantics
 - Warnings (red): high total sugar, high saturated fat, high salt, high total fat
-  (supplementary), and the existing contains-trans-fat rule. Highly sweetened
+  (supplementary), and the refined trans-fat threshold rule (LI-24). Highly sweetened
   beverage is a later category-specific candidate, not a synonym for high sugar.
 - Strengths (green): high protein, high fibre, source of protein/fibre, low sugar,
   low sodium, low saturated fat; later low fat, low energy, sugar-free and high
@@ -255,50 +255,133 @@ front-of-pack symbols.
   strengths. A green claim never offsets, suppresses or downgrades a red one.
   No overall score, rankings or healthy/unhealthy verdict. *(test)*
 
-### LI-24 — Rule sources and activation
-Retain the UK voluntary front-of-pack LI-05/06 warning rules and existing
-LI-07 thresholds until the next ruleset passes shared tests. Use FSSAI Schedule I
-for nutrient-content strengths, not as an assertion that the pack legally
-qualifies. The following per-100 routes are candidate entries for the next
-ruleset; the complete claim conditions, category scope and units must be checked
-against the current official schedule before activation.
+### LI-24 — Rule sources and activation (slice 1, core matrix finalized 2026-12-14)
 
-| Candidate | Food / 100 g | Drink / 100 ml |
+Target ruleset ID: `LI-2026-2` (specified, not implemented). Do not edit
+`LI-2026-1` or change the release guard. All values below are inclusive or
+exclusive exactly as indicated, evaluated before display rounding. These are
+Ahaarly composition insights derived from named reference standards, not
+certification of a legal pack claim. The first implementation targets ordinary
+packaged foods/beverages; specialized foods remain out of scope.
+
+**Core warning rules** — UK November 2016 voluntary guidance, Annex 3, tables 2
+and 3 (printed pp. 19–20). Portion route requires a verified printed serving
+strictly greater than 100 g for food or 150 ml for drink, and a nutrient amount
+strictly greater than its portion limit. OR with the per-100 route; one badge
+per nutrient even if both fire.
+
+| Stable ID | Food / 100 g | Drink / 100 ml | Food / drink portion |
+|---|---:|---:|---:|
+| high_sugar | >22.5 g total sugar | >11.25 g | >27 / >13.5 g |
+| high_fat | >17.5 g total fat | >8.75 g | >21 / >10.5 g |
+| high_saturated_fat | >5 g | >2.5 g | >6 / >3 g |
+| high_salt | >600 mg sodium | >300 mg | >720 / >360 mg sodium |
+
+Display salt equivalent using sodium × 2.5 / 1000 (g). Total fat is supplementary
+composition context; it is not interchangeable with saturated fat. UK food
+classification is not simply the pack's sales unit: a food sold by volume still
+uses the food table. Use confirmed food/drink classification and matching
+declared mass/volume basis; never apply drink cutoffs to a food solely because
+it is sold in ml. Where classification or compatible basis cannot be established,
+mark the applicable checks not checked; do not invent density.
+
+**Trans fat** — existing concern at >=0.2 g per 100 g/ml for ordinary foods,
+derived from FSSAI Schedule I item 6's strict free-claim threshold. Explain
+that the badge means the reference cutoff is reached, not that smaller
+positive amounts are zero or that a legal trans-fat maximum is exceeded.
+The schedule separately provides a 1 g criterion for edible oils/fats; do
+not apply the ordinary-food derived warning to those products or unknown
+category. Defer a dedicated oil/fat trans-fat warning pending separate
+review of applicable standards. Preserve the existing stable ID, but clarify
+the display wording to "Trans fat ≥0.2 g/100" with the correct g/ml basis.
+
+**Core strengths** — FSSAI Advertising and Claims Regulations, Schedule I
+items 4, 10, 11, 13 and 14 (Version IV, printed schedule pages 8–9).
+Select only the per-100 routes in this release. The engine is not a complete
+legal claim verifier.
+
+| Rule ID | Food / 100 g | Drink / 100 ml |
 |---|---:|---:|
-| Source of protein | >= 10% of reference RDA | >= 5% of reference RDA |
-| Source of fibre | >= 3 g | >= 1.5 g |
-| Low sugar | <= 5 g | <= 2.5 g |
-| Low sodium | <= 120 mg | <= 120 mg |
-| Low saturated fat | verify full Schedule I conditions | verify full Schedule I conditions |
-| Sugar-free (later) | <= 0.5 g | <= 0.5 g |
-| Low fat (later) | <= 3 g | <= 1.5 g |
-| Low energy (later) | <= 40 kcal | <= 20 kcal |
-| High vitamins/minerals (later) | >= 30% of applicable RDA | >= 15% of applicable RDA |
+| high_protein | >=10.8 g | >=5.4 g |
+| source_protein | >=5.4 g | >=2.7 g |
+| high_fibre | >=6 g | >=3 g |
+| source_fibre | >=3 g | >=1.5 g |
+| low_sugar | <=5 g total sugar | <=2.5 g |
+| low_sodium | <=120 mg | <=120 mg |
+| low_saturated_fat | <=1.5 g AND <=10% energy | <=0.75 g AND <=10% energy |
 
-Existing high protein/fibre routes remain as in LI-07. The 50 g protein reference
-is provisional (LI-Q2); verify a fixed, cited reference before adding new
-RDA-dependent rules. A user's personalized protein goal must never change a
-product's badge. Evaluate alternative per-energy/serving routes explicitly:
-do not silently enable them or imply full equivalence with the statutory claim.
-Compound rules (e.g. saturated-fat quantity plus energy share where applicable)
-must satisfy every required predicate; missing predicates mean not checked.
-Exclude supplements/special-purpose food claims until their separate standards
-are reviewed.
+Protein uses a fixed 54 g/day reference, the ICMR-NIN 2020 adult male RDA
+(Table 2a, p. 5 of brief note; adult female RDA is 45.7 g/day). FSSAI defines
+RDA by life stage/gender and refers to ICMR; 54 g is an explicit conservative
+choice by Ahaarly for a consistent adult reference (higher of the two
+nonpregnant adult references), not a universal Indian RDA or a personalized
+target. This replaces the provisional 50 g only when the new ruleset is
+activated. Explain it in methodology. Source/high are 10/20% for solids,
+5/10% for liquids. Schedule I also allows protein per 100 kcal (5/10%)
+or per serving (10/20%), fibre per 100 kcal (1.5/3 g). Deliberately defer
+these alternative routes: maintain per-100 product comparability and avoid
+ratio-only labels on dilute foods. Do not assert that failure means the
+food cannot legally qualify via an alternative route.
 
-References reviewed 2026-12-14:
-- [FSSAI Advertising and Claims amendments](https://fssai.gov.in/food-law/regulations/amendments/advertising-claims)
-  and [2022 Gazette amendment, Schedule I](https://www.fssai.gov.in/upload/notifications/2022/12/63998e33c2ad6Gazette_Notification_Amendment_14_12_2022.pdf).
-- [UK voluntary front-of-pack guidance](https://www.gov.uk/government/publications/front-of-pack-nutrition-labelling-guidance).
-- [WHO South-East Asia Nutrient Profile Model, 2026-11-25](https://www.who.int/publications/i/item/9789292800352):
-  16 categories, policy-oriented classification. Evaluate its full tables,
-  applicability and category mapping before adopting any thresholds. Publication
-  existence/scope verified; full tables and complete FSSAI amendment PDF not
-  accessible in this review. Do not invent missing cut-offs.
+Low saturated fat requires verified positive total energy and compatible
+saturated fat; compute 9 × saturated-fat grams / kcal × 100 using the same
+basis, without rounding; exactly 10% qualifies. Missing/zero/invalid energy
+means not checked (never divide by zero), even with declared zero saturates.
+LI-08's 20 kcal display floor does not determine compound-rule eligibility.
+High beats source. If the same nutrient triggers a portion warning but meets
+a per-100 low threshold, the warning takes presentation precedence: retain
+the underlying low result in the explanation, suppress the contradictory
+green badge and exclude it from low-label filters. Other independent green
+labels always coexist with red warnings.
 
-LI-Q6..08 record unresolved source and category decisions. The expansion is
-approved as product direction; unverified new rules remain disabled. LI-20
-requires a new ruleset ID for changed labels/thresholds, with cited source version
-and golden vectors. *(test)*
+**Later strengths (disabled in slice 2):** low fat (<=3/1.5 g), low energy
+(<=40/20 kcal), sugar-free (<=0.5 g either basis), vitamins/minerals high
+(>=30/15% RDA; alternative routes 10% per 100 kcal, 30% per serving), and
+omega-3 (separate ALA and EPA+DHA criteria; total omega-3 alone is insufficient).
+The numeric criteria are documented for planning, not enabled by this spec
+slice. Micronutrients require verified nutrient-specific RDA and units.
+
+**Neutral evidence policy:** all neutral badge IDs remain disabled until
+their required evidence fields and applicable checks exist (LI-Q8).
+Schedule I item 18 lactose-free: <=0.1% lactose; item 19 gluten-free:
+<=20 mg/kg gluten; do not infer either from nutrition/ingredient absence.
+Item 15 probiotic source requires >=10^8 CFU in the recommended daily serving;
+fermentation alone is insufficient. Regulation 6(1) no-added-sugar requires
+no direct/indirect sugar addition, no sweetened ingredients or sugar
+substitutes as ingredients, no processing increasing sugar above ingredient
+contribution, and a naturally-occurring-sugars disclosure where applicable.
+Record explicit version-matched manufacturer/pack claims and required
+supporting evidence; do not derive this from zero added sugar alone.
+Vegan/vegetarian, caffeine, sweeteners and other ingredient facts need
+separate evidence mapping before activation; none imply allergy safety.
+
+**Category policy:** ordinary foods with reliable applicable basis are
+eligible; retain factual high-fat/sugar/salt warnings on plain nuts, honey,
+sugar, salt, ghee and oils with context, not blanket proposed FSSAI exemptions.
+Explain that naturally occurring nutrient content does not establish overall
+food quality. For oils/fats apply the trans-fat exception above. Skip
+special-purpose/supplement/infant-food categories pending their own rules.
+An unknown classification cannot match category-dependent checks. Don't
+guess that a product is an edible oil, drink, or specialized food from
+its sales unit. Record incomplete classification as not checked.
+
+**Verified primary references, 2026-12-14:**
+- [FSSAI Advertising and Claims compendium Version IV, 14 Dec 2022](https://fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_14_12_2022.pdf),
+  definitions (reg. 2), non-addition (reg. 6), Schedule I items 1–19.
+- [FSSAI amendments index](https://www.fssai.gov.in/food-law/regulations/amendments/advertising-claims).
+- [UK front-of-pack guidance, Nov 2016, Annex 3 pp. 19–20](https://assets.publishing.service.gov.uk/media/5a80cd03ed915d74e33fc7c5/FoP_Nutrition_labelling_UK_guidance.pdf).
+- [ICMR-NIN 2020 RDA brief, Table 2a](https://nin.res.in/rdabook/brief_note.pdf).
+- [WHO SE Asia nutrient profile model, 25 Nov 2026](https://www.who.int/southeastasia/publications-detail/9789292800352).
+  WHO publication scope (16 categories) verified, full document download
+  inaccessible. It is a policy classification tool, not automatically a
+  consumer badge system. LI-Q7 remains deferred for WHO adoption and any
+  future FSSAI notified front-of-pack thresholds; UK interim rules retained.
+  No WHO cutoffs or draft Indian exemptions are activated.
+
+LI-Q6 resolved for the core per-100 rules only; future RDA-dependent claims
+remain gated. LI-Q7 core interim policy resolved, WHO/regulatory adoption
+deferred. LI-Q8 neutral evidence mapping deferred. LI-20 requires the new
+version and shared golden vectors before activation. *(test)*
 
 ### LI-25 — Provenance, applicability and recalculation
 Extend the shared deterministic Kotlin/.NET runners, not a new AI classifier.
@@ -315,7 +398,7 @@ values are invalid. Use LI-02/03/04/06; no conversion between mass and volume
 without verified basis, no inferred serving size, no rounding before comparison.
 Category handling must distinguish single-ingredient oils, ghee, nuts, honey,
 sugar, salt and other inherently nutrient-dense foods from formulated products.
-Until a sourced exception matrix is approved, retain v1 warnings with context;
+Use the interim category policy and trans-fat exception in LI-24;
 do not silently exempt foods or describe a proposed Indian exemption as law.
 Unknown category cannot trigger a category-specific rule. Neutral facts require
 explicit pack/credible evidence, provenance and applicable regulatory conditions;
@@ -361,8 +444,8 @@ meal-planner usage are later scope and require separate approval (LI-18 remains)
 
 ### LI-28 — Delivery and acceptance
 Work in five ordered spec-first slices:
-1. Finalize and cite rule matrix, source/RDA/category applicability and vectors;
-   keep unresolved rules disabled.
+1. Core rule matrix, cited source/RDA/category applicability and acceptance
+   vectors specified (2026-12-14); unresolved later rules remain disabled.
 2. Extend shared ruleset, Kotlin/.NET evaluation and API parity; prove boundary,
    missing/zero, invalid units, compound rule, provenance and cache tests.
 3. Prototype one design, then implement red/green/neutral badges and explanation
@@ -381,3 +464,42 @@ sugar; low sodium vs missing sodium; missing energy on compound rule; verified
 zero vs absent, invalid units and inconsistent totals; unverified draft versus
 approved product; unknown category and single-ingredient contextual warning;
 new row/ruleset invalidates cache and both runners agree. *(test)*
+
+#### Slice 1 acceptance vectors for LI-2026-2 (synthetic, to implement in slice 2)
+
+All examples assume ordinary eligible verified pack data and matching basis unless
+stated otherwise; expectations refer to the nutrient under test, not unrelated
+missing inputs. Shared executable vectors must include each exact and adjacent
+threshold in the LI-24 tables, for both food and drink, using decimal quantities.
+
+| Case | Inputs | Expected |
+|---|---|---|
+| Protein solid boundaries | 5.39, 5.4, 10.79, 10.8 g/100 g | none, source, source, high only |
+| Protein liquid boundaries | 2.69, 2.7, 5.39, 5.4 g/100 ml | none, source, source, high only |
+| Fibre solid boundaries | 2.99, 3, 5.99, 6 g/100 g | none, source, source, high only |
+| Fibre liquid boundaries | 1.49, 1.5, 2.99, 3 g/100 ml | none, source, source, high only |
+| Sugar low / high food | 5, 5.01, 22.5, 22.51 g/100 g | low, none, none, high |
+| Sugar low / high drink | 2.5, 2.51, 11.25, 11.26 g/100 ml | low, none, none, high |
+| Sodium | 0, null, 120, 120.01 mg/100 | low, not checked, low, none |
+| Saturates compound food | 1.5 g with 135 vs 134.99 kcal/100 g | low vs none (10% inclusive) |
+| Saturates compound drink | 0.75 g with 67.5 vs 67.49 kcal/100 ml | low vs none |
+| Saturates missing energy | 0 g; energy null or 0 | not checked |
+| Small-energy legitimate | 0.1 g saturates, 10 kcal/100 | low; no LI-08 displayed percent |
+| Mixed independent claims | 12 g protein, 28 g sugar/100 g | high protein AND high sugar |
+| Portion trigger | 11 g sugar/100 ml, 300 ml printed serving | high sugar by portion (33 g) |
+| Portion eligibility boundary | 10 g sugar/100 ml; serving 150 vs 151 ml | none vs high sugar |
+| Portion threshold equality | 9 g sugar/100 ml, 150 ml; or 6.75 g, 200 ml | no portion warning in either case |
+| Same nutrient low and large portion | 2.5 g sugar/100 ml, 600 ml serving | high sugar; low check explained, no green badge or low filter match |
+| Trans fat ordinary vs oil | 0.2 g/100, ordinary food vs edible oil | concern vs not applicable |
+| Trans fat below cutoff | 0.19 g/100 g | no concern, not a zero claim |
+| Food sold by volume | food category, per-100 ml only, no density | not checked, not drink thresholds |
+| Unknown classification | no verified food/drink class | category-dependent checks not checked |
+| Plain nuts | high fat, reliable composition | factual warning plus context, no blanket exemption |
+| Unsupported neutral fact | 0 added sugar or ingredient list omits wheat | no no-added-sugar/gluten-free badge |
+| Ineligible data | AI estimate, special-purpose food, unverified value | no definitive claim |
+| Version transition | protein 10.2 g/100 g | v1 high; v2 source only; no cache reuse |
+
+Additional parity cases: negative/nonfinite values, incompatible units, declared
+zero vs absent, inconsistent nutrient parents, missing printed serving, draft
+preview vs approved row, cache invalidation on row/ruleset change, disabled
+micronutrient and neutral rules, settings off and release guard unchanged.
