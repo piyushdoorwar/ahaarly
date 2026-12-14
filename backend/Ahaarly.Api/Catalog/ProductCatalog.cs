@@ -173,13 +173,15 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         var choices = visible.Where(draft => draft.Operator == actor).ToLookup(draft => draft.Barcode,
             draft => new DraftChoice(draft.Id, $"{draft.Action} · {ProductRules.Read(draft.Document).Name}"));
         var latest = visible.ToLookup(draft => draft.Barcode);
+        var currentProducts = (await database.Products.AsNoTracking().Where(row => barcodes.Contains(row.Barcode))
+            .ToArrayAsync(cancellation)).ToDictionary(row => row.Barcode, row => ProductVersion.Read(row).Product);
         return groups.Select(group =>
         {
             var row = latest[group.Barcode].FirstOrDefault();
             var product = row is null ? null : ProductRules.Read(row.Document);
             return new CatalogDraftGroup(group.Barcode, group.Count, group.Latest,
                 choices[group.Barcode].ToArray(), product?.Name, product?.Brand, row?.Channel,
-                product is not null && row?.Action != "retire" ? LabelInsightsV2.Preview(product) : null, row?.Action);
+                product is not null && row?.Action != "retire" ? LabelInsightsV2.Preview(LabelInsightsV2.PublicationEvidence(product, currentProducts.GetValueOrDefault(group.Barcode))) : null, row?.Action);
         }).ToArray();
     }
 
