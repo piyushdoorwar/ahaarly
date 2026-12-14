@@ -890,5 +890,650 @@
     "labels": [
       "high_fat"
     ]
+  },
+  {
+    "name": "g high_sugar below threshold",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sugar": 22.49
+    },
+    "labels": []
+  },
+  {
+    "name": "g high_sugar portion below",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sugar": 13.49
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "g high_sugar portion equal",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sugar": 13.5
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "g high_sugar portion above",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sugar": 13.51
+    },
+    "labels": [
+      "high_sugar"
+    ],
+    "printedServing": 200
+  },
+  {
+    "name": "g high_fat below threshold",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "fat_g": 17.49
+    },
+    "labels": []
+  },
+  {
+    "name": "g high_fat portion below",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "fat_g": 10.49
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "g high_fat portion equal",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "fat_g": 10.5
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "g high_fat portion above",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "fat_g": 10.51
+    },
+    "labels": [
+      "high_fat"
+    ],
+    "printedServing": 200
+  },
+  {
+    "name": "g high_saturated_fat below threshold",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 4.99
+    },
+    "labels": []
+  },
+  {
+    "name": "g high_saturated_fat portion below",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 2.99
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "g high_saturated_fat portion equal",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 3
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "g high_saturated_fat portion above",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 3.01
+    },
+    "labels": [
+      "high_saturated_fat"
+    ],
+    "printedServing": 200
+  },
+  {
+    "name": "g high_salt below threshold",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sodium": 599.99
+    },
+    "labels": []
+  },
+  {
+    "name": "g high_salt portion below",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sodium": 359.99
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "g high_salt portion equal",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sodium": 360
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "g high_salt portion above",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sodium": 360.01
+    },
+    "labels": [
+      "high_salt"
+    ],
+    "printedServing": 200
+  },
+  {
+    "name": "g low_sugar below",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sugar": 4.99
+    },
+    "labels": [
+      "low_sugar"
+    ]
+  },
+  {
+    "name": "g low_sodium below",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sodium": 119.99
+    },
+    "labels": [
+      "low_sodium"
+    ]
+  },
+  {
+    "name": "g trans fat equal",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "trans_fat": 0.2
+    },
+    "labels": [
+      "contains_trans_fat"
+    ]
+  },
+  {
+    "name": "g trans fat above",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "trans_fat": 0.21
+    },
+    "labels": [
+      "contains_trans_fat"
+    ]
+  },
+  {
+    "name": "g decimal compound exact",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 0.07,
+      "kcal": 6.3
+    },
+    "labels": [
+      "low_saturated_fat"
+    ]
+  },
+  {
+    "name": "g decimal compound just above",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 0.07,
+      "kcal": 6.299999
+    },
+    "labels": []
+  },
+  {
+    "name": "ml high_sugar below threshold",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "sugar": 11.24
+    },
+    "labels": []
+  },
+  {
+    "name": "ml high_sugar portion below",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "sugar": 6.74
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "ml high_sugar portion equal",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "sugar": 6.75
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "ml high_sugar portion above",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "sugar": 6.76
+    },
+    "labels": [
+      "high_sugar"
+    ],
+    "printedServing": 200
+  },
+  {
+    "name": "ml high_fat below threshold",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "fat_g": 8.74
+    },
+    "labels": []
+  },
+  {
+    "name": "ml high_fat portion below",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "fat_g": 5.24
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "ml high_fat portion equal",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "fat_g": 5.25
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "ml high_fat portion above",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "fat_g": 5.26
+    },
+    "labels": [
+      "high_fat"
+    ],
+    "printedServing": 200
+  },
+  {
+    "name": "ml high_saturated_fat below threshold",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 2.49
+    },
+    "labels": []
+  },
+  {
+    "name": "ml high_saturated_fat portion below",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 1.49
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "ml high_saturated_fat portion equal",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 1.5
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "ml high_saturated_fat portion above",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 1.51
+    },
+    "labels": [
+      "high_saturated_fat"
+    ],
+    "printedServing": 200
+  },
+  {
+    "name": "ml high_salt below threshold",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "sodium": 299.99
+    },
+    "labels": []
+  },
+  {
+    "name": "ml high_salt portion below",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "sodium": 179.99
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "ml high_salt portion equal",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "sodium": 180
+    },
+    "labels": [],
+    "printedServing": 200
+  },
+  {
+    "name": "ml high_salt portion above",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "sodium": 180.01
+    },
+    "labels": [
+      "high_salt"
+    ],
+    "printedServing": 200
+  },
+  {
+    "name": "ml low_sugar below",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "sugar": 2.49
+    },
+    "labels": [
+      "low_sugar"
+    ]
+  },
+  {
+    "name": "ml low_sodium below",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "sodium": 119.99
+    },
+    "labels": [
+      "low_sodium"
+    ]
+  },
+  {
+    "name": "ml trans fat equal",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "trans_fat": 0.2
+    },
+    "labels": [
+      "contains_trans_fat"
+    ]
+  },
+  {
+    "name": "ml trans fat above",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "trans_fat": 0.21
+    },
+    "labels": [
+      "contains_trans_fat"
+    ]
+  },
+  {
+    "name": "ml decimal compound exact",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 0.07,
+      "kcal": 6.3
+    },
+    "labels": [
+      "low_saturated_fat"
+    ]
+  },
+  {
+    "name": "ml decimal compound just above",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 0.07,
+      "kcal": 6.299999
+    },
+    "labels": []
+  },
+  {
+    "name": "normalized protein exact",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "protein_g": 3.24
+    },
+    "labels": [
+      "high_protein"
+    ],
+    "storedServing": 30
+  },
+  {
+    "name": "normalized protein below",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "protein_g": 3.239999
+    },
+    "labels": [
+      "source_protein"
+    ],
+    "storedServing": 30
+  },
+  {
+    "name": "normalized sodium exact",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sodium": 36
+    },
+    "labels": [
+      "low_sodium"
+    ],
+    "storedServing": 30
+  },
+  {
+    "name": "normalized sugar portion exact",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "sugar": 2.025
+    },
+    "labels": [],
+    "storedServing": 30,
+    "printedServing": 200
+  },
+  {
+    "name": "normalized sugar portion above",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "sugar": 2.025001
+    },
+    "labels": [
+      "high_sugar"
+    ],
+    "storedServing": 30,
+    "printedServing": 200
+  },
+  {
+    "name": "normalized compound decimal exact",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 0.07,
+      "kcal": 6.3
+    },
+    "labels": [
+      "low_saturated_fat"
+    ],
+    "storedServing": 30
+  },
+  {
+    "name": "suppressed low sodium by serving",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sodium": 120
+    },
+    "labels": [
+      "high_salt"
+    ],
+    "printedServing": 601,
+    "check": {
+      "low_sodium": "suppressed"
+    }
+  },
+  {
+    "name": "suppressed low saturates by serving",
+    "basis": "ml",
+    "classification": "drink",
+    "verified": true,
+    "nutrients": {
+      "saturated_fat": 0.75,
+      "kcal": 100
+    },
+    "labels": [
+      "high_saturated_fat"
+    ],
+    "printedServing": 401,
+    "check": {
+      "low_saturated_fat": "suppressed"
+    }
+  },
+  {
+    "name": "zero not equivalent to missing",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sugar": 0,
+      "sodium": 0,
+      "saturated_fat": 0,
+      "kcal": 100
+    },
+    "labels": [
+      "low_sugar",
+      "low_sodium",
+      "low_saturated_fat"
+    ]
+  },
+  {
+    "name": "neutral and micronutrient rules disabled",
+    "basis": "g",
+    "classification": "food",
+    "verified": true,
+    "nutrients": {
+      "sugar": 0
+    },
+    "labels": [
+      "low_sugar"
+    ]
   }
 ]
