@@ -266,6 +266,10 @@ public sealed class CatalogAdminTests
         Assert.Contains(EditUrl, search);
         Assert.DoesNotContain("Masala Chana", await admin.GetStringAsync("/admin/catalog?q=unrelated"));
         var initial = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        var unknown = initial.GetProperty("nutritionInsights");
+        Assert.Equal("LI-2026-2", unknown.GetProperty("ruleset").GetString());
+        Assert.Empty(unknown.GetProperty("labels").EnumerateArray());
+        Assert.All(unknown.GetProperty("checks").EnumerateArray(), check => Assert.Equal("not_checked", check.GetProperty("outcome").GetString()));
         Assert.Equal(120, initial.GetProperty("product").GetProperty("nutrients").GetProperty("sodium").GetDecimal());
         // LI-17: derived insights are siblings, never stored as product nutrients.
         var insights = initial.GetProperty("insights");
@@ -285,11 +289,17 @@ public sealed class CatalogAdminTests
         form["reason"] = "Correct the printed name";
         form["name"] = "Masala Chana & Makhana";
         form["sodium"] = "800";
+        form["nutritionClassification"] = "food";
+        form["nutritionClassificationEvidence"] = "Pack identifies roasted chana snack.";
         Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, EditUrl, form)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await PostForm(admin, EditUrl, form)).StatusCode);
         Assert.Contains("Version 1", await admin.GetStringAsync(EditUrl));
         var updated = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
         Assert.Equal(2, updated.GetProperty("version").GetInt32());
+        Assert.Equal("food", updated.GetProperty("product").GetProperty("nutritionClassification").GetString());
+        var v2Labels = updated.GetProperty("nutritionInsights").GetProperty("labels").EnumerateArray().Select(x => x.GetProperty("id").GetString()).ToArray();
+        Assert.Contains("high_protein", v2Labels);
+        Assert.Contains("high_salt", v2Labels);
         Assert.Contains(updated.GetProperty("insights").GetProperty("labels").EnumerateArray(),
             item => item.GetProperty("id").GetString() == "high_salt" && item.GetProperty("value").GetDouble() == 2.0);
 
