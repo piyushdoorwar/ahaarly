@@ -157,3 +157,5 @@ WS-13: public website refreshed to match the current Day Chat header, plus attac
 Canonical polish (LK-08/27/41/42): empty chat retains the estimate warning, not an idle Send hint; starter cards and their labels are centered. Scroll the drawer and other app content normally (no visible scrollbar); label details use a 16px glyph with 48px independent target. Browser review checks the centered geometry, scrollability and icon dimensions.
 
 LK-43..46: Settings uses flat grouped Connections and Legal rows with plain aligned icons and retained chevrons. Account and empty-chat starter cards are filled, not outlined. Field/focus/error outlines and complex nutrition surfaces stay intact. Review in light/dark, narrow/wide and larger text.
+
+DH-21..24 and PR-15: Dashboard Today/Last 7 days use filled metric surfaces, plain header glyphs, compact targets and next-meal summary, preserving Steps refresh and source states. Profile avatar edit opens a photo action sheet with Change/Replace and conditional Remove; preview photo edits remain staged until Save changes.

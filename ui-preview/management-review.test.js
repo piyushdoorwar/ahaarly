@@ -4,7 +4,10 @@ const nodes=n=>n?[n,...(n.children||[]).flatMap(nodes)]:[];
 test("MP-38 active plan dashboard comes from its owning chat and uses linked logged state",()=>{
  const s=V.seed(),p=V.activeTodayPlan(s);assert.equal(p.chat.id,41);assert.equal(V.fixturePlanTotal(p.plan),1230);
  const view=nodes(V.page(s,{page:"dashboard",period:"Today",data:{}}));
- assert.ok(view.some(n=>n.title==="Today's plan"));assert.ok(view.some(n=>n.text==="Logged"));
+ assert.ok(view.some(n=>n.title==="Today's plan"));assert.ok(view.some(n=>n.text?.includes("1 of 3 meals logged")));assert.ok(view.some(n=>n.text==="Next meal"));assert.ok(view.some(n=>n.text===p.plan.meals[1].title));
+ for(const meal of p.plan.meals){const link=V.fixtureMealLink(p.chat,p.plan,meal);s.foodLog.push({date:link.date,meal:link.slot,fixturePlanLink:link});}
+ const complete=nodes(V.page(s,{page:"dashboard",period:"Today",data:{}}));
+ assert.ok(complete.some(n=>n.text==="All planned meals logged"));assert.ok(!complete.some(n=>n.text==="Next meal"));
  assert.deepEqual(view.find(n=>n.label==="Open in chat").action,["selectChat",41,p.index]);
  p.plan.discarded=true;assert.ok(!nodes(V.page(s,{page:"dashboard",period:"Today",data:{}})).some(n=>n.title==="Today's plan"));
 });

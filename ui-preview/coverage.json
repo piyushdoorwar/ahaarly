@@ -120,6 +120,7 @@
       "discardChanges",
       "discardDraft",
       "profileCountry",
+      "profilePhotoActions",
       "profileAvoided",
       "finishExistingFood"
     ],
