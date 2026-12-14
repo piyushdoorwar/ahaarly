@@ -41,6 +41,21 @@ class DayLabelRoutingTest {
         assertNull(DayLabelRouting.identityIssue(listOf(label, meal)))
     }
 
+    @Test fun `RSI-06 explicit product choices isolate proven barcode groups and unknown labels`() {
+        val first = label.copy(barcodes = setOf("4006381333931"))
+        val second = meal.copy(barcodes = setOf("96385074"))
+        val equivalent = first.copy(barcodes = setOf("04006381333931"))
+        val reads = listOf(first, second, equivalent, label, meal)
+        val decoded = reads.map { it.barcodes }
+        assertEquals(listOf(listOf(0, 2), listOf(1), listOf(3)), DayLabelRouting.productChoices(reads, decoded))
+        assertNotNull(DayLabelRouting.identityIssue(listOf(label, second)))
+        assertNull(DayLabelRouting.identityIssue(listOf(label, meal)))
+        assertEquals(emptyList<List<Int>>(), DayLabelRouting.productChoices(listOf(first, equivalent),
+            listOf(first.barcodes, equivalent.barcodes)))
+        val mixed = first.copy(barcodes = first.barcodes + second.barcodes)
+        assertEquals(emptyList<List<Int>>(), DayLabelRouting.productChoices(listOf(mixed), listOf(mixed.barcodes)))
+    }
+
     @Test fun `RSI-06 multiple label panels need a shared decoded identity`() {
         val known = label.copy(barcodes = setOf("4006381333931"))
         assertNotNull(DayLabelRouting.identityIssue(listOf(label, label)))
