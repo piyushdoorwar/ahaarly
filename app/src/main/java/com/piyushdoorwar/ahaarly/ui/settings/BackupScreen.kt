@@ -4,6 +4,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -113,6 +114,8 @@ fun BackupScreen(
     var fileOptions by rememberSaveable { mutableStateOf(false) }
     val driveOpener = remember(account.id) { FocusRequester() }
     val fileOpener = remember(account.id) { FocusRequester() }
+    val restoreOpener = remember(account.id) { FocusRequester() }
+    val exportOpener = remember(account.id) { FocusRequester() }
     val modalFocus = rememberModalFocusOwner()
     modalFocus.RestoreWhenClosed(driveOptions || fileOptions || driveAction != null || driveFiles != null ||
         state.counts != null || state.busy)
@@ -132,7 +135,9 @@ fun BackupScreen(
     val export = rememberLauncherForActivityResult(exportContract) { uri ->
         uri?.let(vm::export)
     }
-    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::inspect) }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { modalFocus.capture(fileOpener, exportOpener); vm.inspect(it) }
+    }
     val close = { if (!state.busy) { vm.cancelImport(); onBack() } }
     BackHandler(enabled = state.busy) { }
     SettingsPage("Backup", close, groupSpacing = AhaarlySpacing.xl) {
@@ -141,7 +146,7 @@ fun BackupScreen(
             SettingsStatusCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     SettingsHeadingText("Google Drive", if (connected) account.email else null, Modifier.weight(1f))
-                    if (connected) TooltipIconButton(AppIcons.more, "Google Drive options", tint = colors.muted, enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(driveOpener)) { modalFocus.capture(driveOpener); driveOptions = true }
+                    if (connected) TooltipIconButton(AppIcons.more, "Google Drive options", tint = colors.muted, enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(driveOpener)) { modalFocus.capture(driveOpener, exportOpener); driveOptions = true }
                 }
                 when {
                     !vm.driveAvailable -> Text("Google Drive backup needs Google Play services.", color = colors.muted)
@@ -201,10 +206,13 @@ fun BackupScreen(
         // BK-24: the file export and import sit one tap away.
         item {
             SettingsSection("Backup files", separated = false) {
-                if (connected) SettingsRow("Restore from Drive", onClick = { vm.listDriveBackups(account) },
-                    detail = "Replace this phone's data with a Drive backup", enabled = canRestore && !state.busy && !backingUp)
+                if (connected) SettingsRow("Restore from Drive", onClick = {
+                    modalFocus.capture(restoreOpener, exportOpener)
+                    vm.listDriveBackups(account)
+                }, detail = "Replace this phone's data with a Drive backup",
+                    enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(restoreOpener))
                 SettingsRow("Export backup file", onClick = { export.launch("ahaarly-backup-${LocalDate.now()}.json") },
-                    enabled = !state.busy && !backingUp)
+                    enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(exportOpener))
                 SettingsRow("Import backup file", onClick = { import.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
                     enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(fileOpener))
                 if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
@@ -265,7 +273,7 @@ fun BackupScreen(
                     color = colors.danger)
             }
         },
-        dismissButton = { TextButton(onClick = vm::dismissDriveAction, enabled = !state.busy) { Text("Cancel") } },
+        dismissButton = { BackupDialogCancel(vm::dismissDriveAction, enabled = !state.busy) },
     )
     val restoreReason = restoreBlockReason(canRestore, state.busy)
     driveFiles?.let { files ->
@@ -301,7 +309,7 @@ fun BackupScreen(
                         }
                     }
                 }
-            }, confirmButton = { TextButton(onClick = vm::hideDriveBackups, enabled = !state.busy) { Text("Cancel") } })
+            }, confirmButton = { BackupDialogCancel(vm::hideDriveBackups, enabled = !state.busy) })
     }
     state.counts?.let { counts ->
         AlertDialog(onDismissRequest = { if (!state.busy) vm.cancelImport() }, title = { Text("Replace local data?") },
@@ -338,8 +346,15 @@ fun BackupScreen(
                     Text(if (state.busy) "Restoring…" else if (state.failed) "Review and retry" else "Replace and restore", color = colors.danger)
                 }
             },
-            dismissButton = { TextButton(onClick = vm::cancelImport, enabled = !state.busy) { Text("Cancel") } })
+            dismissButton = { BackupDialogCancel(vm::cancelImport, enabled = !state.busy) })
     }
+}
+
+/** LK-21: stage keyboard focus on the safe, non-destructive action in the modal window. */
+@Composable
+internal fun BackupDialogCancel(onClick: () -> Unit, enabled: Boolean) {
+    val modifier = if (enabled) Modifier.focusRequester(rememberModalEntryFocus()) else Modifier
+    TextButton(onClick = onClick, enabled = enabled, modifier = modifier) { Text("Cancel") }
 }
 
 @Composable
