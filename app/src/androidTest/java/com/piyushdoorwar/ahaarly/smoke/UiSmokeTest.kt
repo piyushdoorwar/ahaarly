@@ -220,6 +220,57 @@ class UiSmokeTest {
     }
 
     @OptIn(ExperimentalTestApi::class)
+    @Test fun LK_21_backup_review_chain_returns_focus_to_restore_opener() {
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                var stage by remember { mutableIntStateOf(0) }
+                val opener = remember { FocusRequester() }
+                val owner = rememberModalFocusOwner()
+                owner.RestoreWhenClosed(stage != 0)
+                TextButton(onClick = { owner.capture(opener); stage = 1 },
+                    modifier = Modifier.focusRequester(opener)) { Text("Restore opener") }
+                when (stage) {
+                    1 -> androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { stage = 0 },
+                        title = { Text("Restore points") },
+                        text = { TextButton(onClick = { stage = 2 }) { Text("Inspect point") } },
+                        confirmButton = { com.piyushdoorwar.ahaarly.ui.settings.BackupDialogCancel({ stage = 0 }, true) })
+                    2 -> androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { stage = 0 },
+                        title = { Text("Replace local data?") },
+                        confirmButton = { TextButton(onClick = {}) { Text("Replace and restore") } },
+                        dismissButton = { com.piyushdoorwar.ahaarly.ui.settings.BackupDialogCancel({ stage = 0 }, true) })
+                }
+            }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opener = compose.onNodeWithText("Restore opener")
+        val cancel = compose.onNodeWithText("Cancel")
+        fun activate(node: SemanticsNodeInteraction) =
+            node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
+        fun awaitFocus(node: SemanticsNodeInteraction) {
+            compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+        }
+        try {
+            instrumentation.setInTouchMode(false)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            activate(compose.onNodeWithText("Inspect point"))
+            compose.onNodeWithText("Replace local data?").assertIsDisplayed()
+            awaitFocus(cancel)
+            activate(cancel)
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            activate(cancel)
+            awaitFocus(opener)
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
     @Test fun LK_21_rename_dialog_restores_focus_and_guards_pending_save() {
         var savedTitle by mutableStateOf("Original title")
         var visible by mutableStateOf(false)
