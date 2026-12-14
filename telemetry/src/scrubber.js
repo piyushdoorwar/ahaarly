@@ -282,7 +282,8 @@ export function sanitizeLearning(raw) {
 // RSI-03: an observed execution is not evidence of verified task correctness.
 export function executionQuality(summary) {
   if (!summary.qualityObserved) return "unobserved";
-  const [attempts,,corrections,,] = summary.values;
+  const [attempts,,corrections] = summary.values;
+  if (attempts === 0) return "unobserved";
   if (summary.outcome === "cancelled") return "cancelled";
   if (!["proposal_ready","reply_ready"].includes(summary.outcome)) return "not_ready";
   if (["choice","my_food_choice","app_action"].includes(summary.skill)) return "review_or_choice";
