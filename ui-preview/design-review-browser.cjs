@@ -396,6 +396,49 @@ async function run(){
       await review.waitFor({state:"hidden"});
       assert.equal(await opener.evaluate(el=>el===document.activeElement),true);
     } finally {await restorePage.close();}
+    // UL-05a / LK-21: safe entry, retryable failure, cancellation and
+    // fallback to the selected period after the overflow action disappears.
+    const usagePage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
+    try {
+      await usagePage.goto(url);
+      await usagePage.evaluate(()=>{
+        const s=Ahaarly.seed();s.signed=true;s.settings.key=true;
+        localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));
+      });
+      await usagePage.reload();
+      const ua=usagePage.locator("#app");
+      await ua.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await ua.getByRole("button",{name:"Settings",exact:true}).click();
+      await ua.getByRole("button",{name:"Usage",exact:true}).click();
+      const options=ua.getByRole("button",{name:"Usage options",exact:true});
+      const sheet=ua.getByRole("dialog",{name:"Usage options",exact:true});
+      const confirm=ua.getByRole("dialog",{name:"Clear usage log?",exact:true});
+      const period=ua.getByRole("button",{name:"30 days",exact:true});
+      await period.click();
+      const openClear=async()=>{
+        await options.focus();await options.press("Enter");await sheet.waitFor();
+        await sheet.getByRole("button",{name:"Clear usage log",exact:true}).click();
+        await confirm.waitFor();
+        assert.equal(await confirm.getByRole("button",{name:"Cancel",exact:true}).evaluate(el=>el===document.activeElement),true);
+      };
+      await options.focus();await options.press("Enter");await sheet.waitFor();
+      await usagePage.keyboard.press("Escape");await sheet.waitFor({state:"hidden"});
+      assert.equal(await options.evaluate(el=>el===document.activeElement),true);
+      await usagePage.locator("#preview-connections").selectOption("usage-clear-failure");
+      await openClear();
+      await confirm.getByRole("button",{name:"Clear",exact:true}).click();
+      await confirm.getByText("Couldn't clear the usage log. Try again.",{exact:true}).waitFor();
+      assert.equal(await confirm.getByRole("button",{name:"Cancel",exact:true}).evaluate(el=>el===document.activeElement),true);
+      await usagePage.keyboard.press("Escape");await confirm.waitFor({state:"hidden"});
+      assert.equal(await options.evaluate(el=>el===document.activeElement),true);
+      await usagePage.locator("#preview-connections").selectOption("working");
+      await openClear();
+      await confirm.getByRole("button",{name:"Clear",exact:true}).click();
+      await confirm.waitFor({state:"hidden"});
+      await ua.getByText("Usage log cleared.",{exact:true}).waitFor();
+      assert.equal(await options.count(),0);
+      assert.equal(await period.evaluate(el=>el===document.activeElement),true);
+    } finally {await usagePage.close();}
     assert.deepEqual(failures,[]);
     await page.evaluate(()=>{localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(Ahaarly.seed()));});
     await page.reload();
