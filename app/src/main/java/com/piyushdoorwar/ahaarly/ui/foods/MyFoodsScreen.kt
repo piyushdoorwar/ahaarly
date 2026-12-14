@@ -355,6 +355,7 @@ fun MyFoodsScreen(
                 webReview = result to food
             else saveEditor(food, result.savedId) { match = null }
         }, catalogNote = result.catalogNote(), printedInsightServing = result.printedServing,
+            catalogInsightContext = result.fromCatalog, catalogInsights = result.nutritionInsights,
             onBarcode = { match = null; barcodeOpen = true },
             onEstimate = { match = null; openChat(selected?.takeIf { it.id == result.savedId }, result.food, true, false) },
             saved = foods.firstOrNull { it.id == result.savedId }?.food)
