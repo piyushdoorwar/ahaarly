@@ -398,6 +398,57 @@ const Ahaarly = (() => {
     try { write(next); } catch (_) { return {error:"Couldn't save the simulated request. Your account is still signed in. Try again."}; }
     return {next,receipt:next.deletionReceipt};
   }
+  // FL-18: the preview has synthetic own records; its id represents the client id.
+  // The optional recordId represents the separate external identity when supplied.
+  function orphanAttempt(state,id,kind) {
+    const record = (state.healthOnly || []).find(f=>f.id===id && f.date===state.date);
+    return {id,day:state.date,kind,snapshot:record ? structuredClone(record) : null,pending:false};
+  }
+  function orphanRecoveryIssue(state,attempt) {
+    if (!attempt || !["restore","remove"].includes(attempt.kind) || !attempt.snapshot ||
+        attempt.day!==state.date || attempt.snapshot.id!==attempt.id ||
+        attempt.snapshot.date!==attempt.day)
+      return {error:"This record is no longer available. Review the refreshed list.",stale:true};
+    if (!state.settings.nutrition) return {error:"Health Connect permission not granted. Check permissions and try again."};
+    const current = (state.healthOnly || []).find(f=>f.id===attempt.id && f.date===attempt.day);
+    if (!current || current.ownRecord===false ||
+        JSON.stringify(current)!==JSON.stringify(attempt.snapshot) ||
+        state.foodLog.some(f=>f.id===attempt.id) ||
+        (state.pendingRemovals || []).some(f=>f.id===attempt.id))
+      return {error:"This record is no longer an orphan or has changed. Review the refreshed list.",stale:true};
+    return null;
+  }
+  function orphanRecoveryFeedback(state,attempt,busy=false) {
+    const pending=Boolean(attempt?.pending), removing=attempt?.kind==="remove";
+    const issue=orphanRecoveryIssue(state,attempt);
+    const detail=pending ? removing ? "Removing from Health Connect…" : "Adding back to my log…" :
+      attempt?.error || issue?.error || (busy ? "Wait for the current action to finish." : "");
+    return {enabled:!pending && !busy && !attempt?.stale && !issue,dismissible:!pending,detail,
+      label:pending ? removing ? "Removing…" : "Adding back…" :
+        attempt?.error && !attempt?.stale ? "Retry" : removing ? "Remove" : "Add back to my log"};
+  }
+  function commitOrphanRecoveryFixture(state,attempt,mode,write) {
+    if (!attempt?.pending) return {error:"Review the record again.",stale:true};
+    const issue=orphanRecoveryIssue(state,attempt);
+    if (issue) return issue;
+    const removing=attempt.kind==="remove";
+    if (mode==="health-unavailable") return {error:"Health Connect unavailable. Try again."};
+    if (mode==="orphan-recovery-failure") return {error:removing ?
+      "Couldn't remove the record from Health Connect. Try again." :
+      "Couldn't add the record back to your log. Try again."};
+    if (mode==="orphan-recovery-stale") return {error:"This record has changed. Review the refreshed list.",stale:true};
+    const next=structuredClone(state);
+    const current=next.healthOnly.find(f=>f.id===attempt.id && f.date===attempt.day);
+    if (!removing) {
+      const {recordId,ownRecord,...local}=current;
+      next.foodLog.push({...local,synced:true});
+    }
+    next.healthOnly=next.healthOnly.filter(f=>f.id!==attempt.id);
+    try { write(next); } catch (_) { return {error:removing ?
+      "Couldn't confirm removal in the preview. Try again." :
+      "Couldn't add the record back to your log. Try again."}; }
+    return {next,message:removing ? "Removed from Health Connect." : "Added back to my log."};
+  }
   function catalogSaveRoute(settings, eligible, seed) {
     if (settings.shareCatalogProducts === false || !eligible) return seed ? "blocked" : "local";
     return seed || !settings.catalogSharingNoticeSeen ? "confirm" : "automatic";
@@ -934,9 +985,16 @@ const Ahaarly = (() => {
           button("Retry removal", ui.busy ? null : ["retryFood", f.id], "text")))),
         sx.nutrition && healthOnly.length > 0 && section("In Health Connect only",
           t("Ahaarly wrote these, but they are not in this food log.", "bodyMedium", "muted"),
-          healthOnly.map(food => col(t(food.name + " · " + food.time + " · " + number(food.kcal) + " kcal"),
-            row("", button("Add back to my log", ["addBackHealthRecord", food.id], "text"),
-              button("Remove from Health Connect", open("removeHealthRecord", { id: food.id }), "text"))))),
+          healthOnly.map(food => {
+            const attempt=ui.orphanRecovery?.id===food.id && ui.orphanRecovery?.day===s.date ? ui.orphanRecovery : null;
+            const feedback=attempt && orphanRecoveryFeedback(s,attempt);
+            const locked=Boolean(ui.busy || ui.orphanRecovery?.pending);
+            return col(t(food.name + " · " + food.time + " · " + number(food.kcal) + " kcal"),
+              feedback?.detail && node("status",{text:feedback.detail,state:attempt.pending ? "running" : "failed",live:true}),
+              row("",button(attempt?.pending ? "Adding back…" : attempt?.error && !attempt.stale ? "Retry add back" : "Add back to my log",
+                locked ? null : ["addBackHealthRecord",food.id],"text"),
+                button("Remove from Health Connect",locked ? null : open("removeHealthRecord",{id:food.id}),"text")));
+          })),
         sx.otherNutrition && s.date === today && section("Also in Health Connect", t("165 kcal from other apps", "bodyMedium", "muted"), t("Banana · Health Connect · 11:05 · 165 kcal"))
       ], { ...opts, band: foodDayLabel(s.date), actions: [icon("add", "Add food", ui.busy ? null : open("addFood"), true)], preBody: [(retry || ui.foodWrites?.length > 0 || ui.foodRemovals?.length > 0) &&
         node("structured", { className: "fixed-date" }, [statusLine(retrying || !retry ? "Updating Health Connect…" : retry.message,
@@ -1573,8 +1631,18 @@ const Ahaarly = (() => {
           row("end", cancel(), {...button("Replace and restore", reason ? null : ["restore"], "danger"), disabledReason: reason})
         ]);
       }
-      case "removeHealthRecord": return confirm("Remove from Health Connect?", "This removes the record saved by Ahaarly.",
-        "Remove", ["removeHealthRecord", data.id], "danger");
+      case "removeHealthRecord": {
+        const attempt=selectedModal.attempt;
+        const feedback=orphanRecoveryFeedback(s,attempt,Boolean(ui.busy));
+        const record=attempt?.snapshot;
+        return modal("Remove from Health Connect?", [
+          t(record ? record.name + " · " + dateLabel(record.date) + " · " + record.time + " · " + number(record.kcal) + " kcal" : "Review the record again."),
+          t("This removes only the reviewed record saved by Ahaarly."),
+          feedback.detail && node("status",{text:feedback.detail,state:attempt?.pending ? "running" : "failed",live:true}),
+          row("end",button("Cancel",feedback.dismissible ? ["close"] : null,"text"),
+            button(feedback.label,feedback.enabled ? ["removeHealthRecord",data.id] : null,"danger"))
+        ]);
+      }
       case "clearUsage": {
         const feedback = removalFeedback(selectedModal,Boolean(ui.busy));
         return modal("Clear usage log?", [
@@ -1693,7 +1761,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, accountDeletionFeedback, accountDeletionLocked, commitAccountDeletionFixture, orphanAttempt, orphanRecoveryIssue, orphanRecoveryFeedback, commitOrphanRecoveryFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

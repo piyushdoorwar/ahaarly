@@ -174,3 +174,5 @@ marked and the inputs stay as typed. One check drives the reason and Review, so 
 no longer closes the dialog without opening the review table. The preview uses the same
 order except the nutrition limit, which only Android computes. CI and device/browser
 acceptance pending.
+
+FL-18 / LK-25 preview parity: Add back shows scoped row progress and retry, Remove keeps the reviewed confirmation and blocks dismissal/competing actions during simulated work. Revalidate the synthetic own record, date, snapshot and local duplicate before committing. Add back restores a synced row; removal affects only the selected orphan. Fixture failures preserve data and stale confirmations require reopening. No real Health Connect calls; browser reload/activity recreation and device acceptance are not established by preview tests. CI/browser acceptance pending.

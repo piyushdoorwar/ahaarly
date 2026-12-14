@@ -529,3 +529,7 @@ LK-25/26: synthetic pending, pre-deletion failure, partial cleanup failure, retr
 ### GA-L2a account deletion submission preview parity
 
 LK-24/25/26: synthetic pending lock, retryable failure, accepted receipt, pending gate and session-rejection check path; no real account operations or local data removal. Regression tests added; CI/browser acceptance pending.
+
+### FL-18 Health Connect-only recovery preview parity
+
+LK-24/25/26: synthetic scoped row/dialog progress, mutually exclusive actions, retryable errors, stale target review and acknowledged fixture commits. No real external writes; CI/browser acceptance pending.

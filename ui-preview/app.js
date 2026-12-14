@@ -1016,6 +1016,7 @@ function open(id, data = {}, replace = false) {
   }
   if (id === "clearUsage") ui.usageCleared = false;
   if (["driveAccount","deleteDrive"].includes(id)) ui.modal.data = {...data,account:V.demo.email};
+  if (id === "removeHealthRecord") ui.modal.attempt = V.orphanAttempt(state,data.id,"remove");
   if (id === "pickPhoto" && data?.mode === "camera" && data.target === "composer") {
     const modal = ui.modal;
     modal.camera = {ready: false, busy: false};
@@ -1803,13 +1804,47 @@ function startAccountDeletionFixture(modal) {
     draw();
   },350);
 }
+// FL-18: use the same reviewed target for pending, failure and explicit retry.
+function startOrphanRecovery(id,kind,modal=null) {
+  if (ui.page!=="foodLog" || ui.busy || ui.orphanRecovery?.pending || modal?.attempt?.pending) return;
+  if (kind==="remove" && (ui.modal!==modal || modal?.id!=="removeHealthRecord" || modal.attempt?.id!==id)) return;
+  if (kind==="restore" && ui.modal) return;
+  const previous=ui.orphanRecovery;
+  const retry=previous?.id===id && previous?.day===state.date && previous?.kind===kind && !previous.stale;
+  const reviewed=modal ? modal.attempt : retry ? previous : V.orphanAttempt(state,id,kind);
+  const issue=V.orphanRecoveryIssue(state,reviewed);
+  if (reviewed.stale) return;
+  const setAttempt=attempt=>{if (modal) modal.attempt=attempt; else ui.orphanRecovery=attempt;};
+  if (issue) {setAttempt({...reviewed,...issue,pending:false});draw();return;}
+  const attempt={...reviewed,pending:true,error:""};
+  setAttempt(attempt);
+  if (modal) delete ui.orphanRecovery;
+  const page=ui.page, mode=ui.mode;
+  ui.busy={operation:"orphanRecovery"};
+  draw();
+  setTimeout(()=>{
+    if (ui.page!==page || ui.busy?.operation!=="orphanRecovery" ||
+        (modal ? ui.modal!==modal || modal.attempt!==attempt : ui.orphanRecovery!==attempt)) return;
+    const result=V.commitOrphanRecoveryFixture(state,attempt,mode,next=>localStorage.setItem(storageKey,JSON.stringify(next)));
+    delete ui.busy;
+    if (result.error) setAttempt({...attempt,...result,pending:false});
+    else {
+      state=result.next;
+      delete ui.orphanRecovery;
+      if (modal) close(true);
+      notify(result.message);
+    }
+    draw();
+    if (ui.modal) focusOverlay();
+  },350);
+}
 function dispatch(action) {
   const [id, a, b, replace] = action;
   const m = ui.modal || { data: {}, draft: {} };
   const data = m.data;
   const draft = m.draft;
   const previousModal = ui.modal?.id;
-  if (V.accountDeletionLocked(m)) return;
+  if (V.accountDeletionLocked(m) || ui.orphanRecovery?.pending || m.id === "removeHealthRecord" && m.attempt?.pending) return;
   if ((["review","webProductReview","shareCatalogProduct","foodEditor","deleteSaved","clearUsage","driveAccount","deleteDrive","removeKey"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
     case "go": go(a, b); break;
@@ -2200,17 +2235,8 @@ function dispatch(action) {
       else if (data.actionIndex != null) day().messages[data.actionIndex].action.done = "Removed from the food log and Health Connect";
       close(true); notify(reason || "Food entry removed"); break;
     }
-    case "addBackHealthRecord": {
-      const record = state.healthOnly?.find(food => food.id === a);
-      if (!record) break;
-      upsert(state.foodLog, record);
-      state.healthOnly = state.healthOnly.filter(food => food.id !== a);
-      break;
-    }
-    case "removeHealthRecord":
-      state.healthOnly = state.healthOnly.filter(food => food.id !== a);
-      close(true);
-      break;
+    case "addBackHealthRecord": startOrphanRecovery(a,"restore"); return;
+    case "removeHealthRecord": startOrphanRecovery(a,"remove",m); return;
     case "retryFood": {
       if (ui.busy) break;
       close(true);
