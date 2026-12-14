@@ -292,3 +292,6 @@ Ordinary destinations use flat full-width rows: 40dp alignment slot with plain 2
 ### Form hierarchy (LK-47 / PR-11..14)
 
 Display read-only identity and values as plain selectable text when copyability matters. Group fields by purpose, 24dp between sections and 12dp inside, preserve editable outlines and numeric units. Pairs stack on narrow content or enlarged text. Use a compact avatar edit glyph with independent 48dp target. Pin Save changes for long forms, enable only for valid edits, preserve unsaved confirmation and error/retry behavior. Keep contextual privacy disclosures visible.
+
+### Summary hierarchy (LK-48)
+Use one filled metric surface per meaningful group, no decorative nested tiles; large tabular actual values, smaller units, compact target context and plain secondary metrics. Chevron opens details, plus adds, refresh refreshes; source/status actions remain distinct. Steps uses the same metric hierarchy and keeps explicit refresh. Weekly charts retain data coverage and on-demand values. Avatar edit opens replace/remove actions rather than a separate permanent removal link.

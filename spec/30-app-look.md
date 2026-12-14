@@ -563,3 +563,6 @@ Terms impact: none; presentation only. Implementation: Settings grouped flat row
 ### LK-47 Form hierarchy and identity (Approved 2026-12-14)
 
 Apply PR-11..14 throughout equivalent forms: plain selectable text for read-only values rather than imitation inputs; compact accessible photo edit control; purpose-based form sections with 24dp gaps and 12dp field spacing, functional editable outlines, visible unit suffixes, responsive field pairs, pinned primary form action enabled only for valid changes. Preserve privacy disclosures, errors, save/retry and accessibility. No change to underlying models or data flows.
+
+### LK-48 Dashboard information hierarchy (Approved 2026-12-14)
+Summaries prioritize primary actual values, small units, progress and concise target context; secondary metrics use open aligned rows, details remain on demand. Use filled borderless metric cards where surface contrast suffices, plain header glyphs and navigation chevrons; retain distinct add/refresh/source controls and functional outlines. Weekly summaries use trends, coverage and expandable daily values, not duplicated daily layouts. Meal summaries prioritize the next unlogged item. Apply DH-21..24; avatar edit actions group under one affordance (PR-15).
