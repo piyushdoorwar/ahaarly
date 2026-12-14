@@ -369,7 +369,9 @@ async function run(){
       await restorePage.goto(url);
       await restorePage.evaluate(()=>{
         const s=Ahaarly.seed();s.signed=true;s.settings.key=true;s.drive=true;
-        s.driveFiles=[{id:1,label:"Synthetic restore point",size:"1 KB",copy:Ahaarly.seed()}];
+        // Use an explicit valid backup payload, not the full demo UI seed.
+        const copy={version:1,chats:[{id:1,title:"Synthetic chat",messages:[]}],foodLog:[],foods:[],drinks:[],profile:{name:"Synthetic profile",photo:""},calls:[]};
+        s.driveFiles=[{id:1,label:"Synthetic restore point",size:"1 KB",copy}];
         localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));
       });
       await restorePage.reload();
