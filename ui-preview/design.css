@@ -293,7 +293,8 @@
 /* LK-50: quiet static information, associated with its owning action. */
 :root #app .settings-info-note {display:flex;align-items:flex-start;gap:8px;min-width:0;color:var(--muted);}
 :root #app .settings-info-note > .icon {width:16px;height:16px;flex:0 0 16px;margin-top:1px;color:var(--muted);}
-:root #app .settings-info-note > .t {flex:1;min-width:0;margin:0;line-height:1.45;}
+:root #app .settings-info-note > .t {flex:1;min-width:0;margin:0;font-size:12px;line-height:17px;font-weight:400;}
+:root[data-preview-text="large"] #app .settings-info-note > .t {font-size:18px;line-height:1.45;}
 
 /* LK-51: a heading and supporting identity form ONE content block. */
 :root #app .settings-status-heading {display:flex;align-items:center;gap:12px;min-width:0;}
