@@ -288,3 +288,7 @@ Use shared stateful controls: idle → pending → verified success/check, uncha
 ### Navigation and surface hierarchy (LK-43..46)
 
 Ordinary destinations use flat full-width rows: 40dp alignment slot with plain 20dp accent icon, 12dp gap, titleMedium and optional muted bodyMedium copy, muted 20dp trailing chevron, minimum 56dp row and 8dp vertical padding. Group by whitespace (24dp between sections), not repeated outlines. Controls or direct actions have no navigation chevron. Simple filled actions use surfaceRaised, 16dp padding/radius and no resting border; keep ripple/visible accent focus. Account summary may use the same filled surface. Reserve outlines for functional boundaries and complex cards. Domain art/food tiles stay distinct. The specification is the source of truth and each UI change updates it before preview and app code.
+
+### Form hierarchy (LK-47 / PR-11..14)
+
+Display read-only identity and values as plain selectable text when copyability matters. Group fields by purpose, 24dp between sections and 12dp inside, preserve editable outlines and numeric units. Pairs stack on narrow content or enlarged text. Use a compact avatar edit glyph with independent 48dp target. Pin Save changes for long forms, enable only for valid edits, preserve unsaved confirmation and error/retry behavior. Keep contextual privacy disclosures visible.
