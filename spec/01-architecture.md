@@ -65,8 +65,7 @@ RSI-17..21 adds native typed, turn-scoped guarded continuations to existing Kotl
 
 ## Android UI design workflow
 
-Prototype changes to Android screens and interactions in [the local UI preview](../ui-preview/)
-before implementing them in Compose. Walk through the flow with sample data, including the
+Record approved UI conventions and behavior in the relevant specification and DESIGN.md first. Prototype the approved change in [the local UI preview](../ui-preview/) before implementing it in Compose. Exploratory ideas may be described in the spec as drafts, but do not introduce competing preview designs without operator approval. Walk through the flow with sample data, including the
 loading and error states it needs. Update the relevant specification with the approved behavior
 before implementing it in the app. The specification governs behavior and DESIGN.md governs
 shared visual conventions. Verify native behavior, accessibility, and real integrations on Android.

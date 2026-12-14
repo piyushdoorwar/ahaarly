@@ -108,18 +108,17 @@ before it is built in Compose.
   with a 12dp radius in `primaryTint`, holding the role's icon (IC-03) at 20dp in `accent`.
   A compact header (LK-09) uses a 32dp tile with an 18dp icon. The lettered tile (IC-07)
   keeps its own look, since it stands for a food, not a kind.
-- LK-07 **Settings opens with tile cards.** Each place Settings leads to (AI setup, Health
-  Connect, Backup, Usage, Privacy Policy) is a card: icon tile, the name in `titleMedium`
-  `ink`, and one line in `bodyMedium` `muted` saying what is there ("Your Claude key and
-  model", "What Ahaarly reads and writes"), with a chevron at the trailing edge. Cards are
-  one column, two at 600dp and wider, 12dp apart. Controls that live on the main screen
-  (photo retention, release information) stay as rows, grouped in their own card. Pressed
-  or focused, a card shows a 3dp `accent` line along its bottom edge, as well as the ripple.
+- LK-07 **Settings uses navigation rows (revised by LK-43..46).** AI setup, Health Connect,
+  Backup and Usage form one Connections group; Privacy Policy and Terms of Service form a
+  Legal group. A single column of flat rows uses a plain leading icon, readable title and
+  optional muted description, and a trailing chevron. The whole row is actionable. Settings
+  controls use open labelled sections. Important account content may use one filled surface.
+  Interaction feedback follows LK-45; no resting outline around rows or icon tiles.
 - LK-08 **Starters are cards.** The empty conversation (EC-01) keeps the bowl mark and
   prompt, adds one line under the prompt in `bodyMedium` `muted` ("Tell me what you ate, or
   send a photo."), and shows its starters as full-width outlined cards instead of chips:
-  `surface`, 1dp `border`, 16dp radius, `bodyLarge` `ink` text, 8dp
-  apart, with the LK-07 pressed line. The equal-width starter stack is centered on the same axis as the mark and prompt, fills the available width up to 372dp (372px in preview), and centers each label. Under the composer, only while the chat has no
+  `surfaceRaised` fill, no resting border, 16dp radius, `bodyLarge` `ink` text, 8dp
+  apart, with the LK-45 focus/pressed feedback. The equal-width starter stack is centered on the same axis as the mark and prompt, fills the available width up to 372dp (372px in preview), and centers each label. Under the composer, only while the chat has no
   messages, one line in `labelSmall` `muted` with an info icon: "Estimates can be wrong.
   Check them before you save." Follow-up buttons (FU-01) stay chips.
 
@@ -262,7 +261,7 @@ card, which stays Ahaarly's look (a fill alone cannot separate a card in light m
   by a 24dp gap and their own label, not by a divider. Inside a bordered card, a sub-group is
   separated by spacing or a `surfaceSubtle` fill, never by a second, nested border (extending
   the saved-food snapshot rule in DESIGN.md to every card). Cards keep their 1dp `border`;
-  this does not swap card borders for fills.
+  except simple action cards and navigation under LK-43..46, which use fill or open rows.
 - LK-34 **One line per edge, inset in lists, horizontal in tables.** A list inside a bordered
   card draws a divider only between rows: none above the first row or under the last, where
   the card's border already is. In icon-led rows (tile or glyph, then text, such as
@@ -550,3 +549,14 @@ LK-25 cross-surface review: see [screen and state coverage](../ui-preview/covera
 - LK-42 / LI-10/11: compact contextual info glyphs use 16dp (16px at default preview text size), muted tint, vertically centered next to the row text, with a separate 48dp minimum actionable target and accessible label. Do not shrink the hit area or replace regular navigation/menu icons. Larger preview text may scale the glyph to 20px. Existing small inline estimate/warning glyphs remain unchanged.
 
 Preview and native starter/label changes implemented; browser visual, CI and device acceptance pending.
+
+## LK-43..46 — Surface hierarchy and navigation convention (Approved 2026-12-14)
+
+Reference: operator's Ahaarly Settings and Uber Account screenshots (2026-12-14). Uber shows filled shortcut/promotion surfaces only where useful, and a flat list of secondary destinations with aligned icons, titles and optional supporting copy. Ahaarly's screenshot repeats a container outline and tinted icon background for every destination. Related external reference: [Uber Base](https://base.uber.com/), [navigation header](https://base.uber.com/6d2425e9f/v/0/p/34a642-navigation-header), [elevation](https://base.uber.com/6d2425e9f/p/595594-elevation). This is an Ahaarly convention derived from the comparison, not an assertion that Uber uses our exact tokens.
+
+- LK-43 **Navigation is a row, not a card.** Use a single-column, flat, fully tappable row for ordinary destinations, even on tablets inside the centered column. Use a 40dp leading alignment slot with a plain 20dp accent glyph, no icon tile fill/outline; 12dp text gap; title in titleMedium/ink, optional bodyMedium/muted secondary line; 20dp muted trailing chevron for navigation to another screen. No chevron for toggles, direct actions or informational text. Minimum 56dp row height (48dp target minimum), 8dp vertical padding, 16dp page margin; wrap copy, do not clip. Group related rows by their heading and whitespace, not individual outlines. Preserve all existing destinations, actions, status, accessibility labels and navigation.
+- LK-44 **Choose the surface by purpose.** Account identity and simple standalone action cards (starters, update shortcuts) may use surfaceRaised with 16dp radius, 16dp padding, no resting border and no shadow. Filled cards have 8–12dp separation; ordinary navigation rows need neither fill nor border. Complex nutrition/receipt/data cards retain their existing boundary where a fill alone is insufficient, especially in light theme. Editable fields, selection, errors, keyboard focus and other semantic boundaries retain appropriate outlines. No blanket removal of borders or icon tiles; domain illustrations/food tiles and table headers retain their purpose.
+- LK-45 **Interaction is not decoration.** Flat rows and filled actions show ripple/pressed fill and a visible accent focus outline or accent underline; never add a permanent neutral border to imply clickability. Keep the navigation chevron, accessible single row action and 48dp independent target for separate controls. Use existing green brand and DM Sans, not Uber's brand or assets.
+- LK-46 **Group and migrate consistently.** Settings: account block, Connections (AI setup, Health Connect, Backup, Usage), Legal (Privacy Policy, Terms of Service), then existing preference/About/account management sections, with 24dp between major groups and 8dp inside them. Controls and descriptions keep their existing behavior and validation; retain sign-out and deletion affordances. Apply the shared navigation-row and filled-action convention to equivalent app destinations and simple actions (Settings/subpages, update shortcuts, drawer navigation, chat starters); audit other screens by semantic role before migration. Do not restyle complex receipts, input fields or food tiles just because they have a border. Keep one approved UI; no comparison modes. Spec and DESIGN.md are updated before code, then preview and Compose. Acceptance: light/dark, 360/412/600 widths, large text, focus, no resting borders on navigation, visible chevrons, normal scrolling and unchanged actions. Record partial implementation and outstanding screen-by-screen audit honestly.
+
+Terms impact: none; presentation only. Implementation pending at specification approval.

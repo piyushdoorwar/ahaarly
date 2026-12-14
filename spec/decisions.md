@@ -1713,3 +1713,7 @@ Approved by Piyush: one iteration, update current app representations and produc
 ## 2026-12-14 One canonical app design (LK-33..40, Approved)
 
 - The operator approved the 16px/16dp gutter and one design for Ahaarly. Retain quiet composer borders, shared spacing, field-only contrast and grouped content. Remove preview variants and composer comparison; keep theme, device, text and connection simulation controls. The preview always opens the same design. Future changes amend that design rather than introducing parallel variants. Native and web implementation status and acceptance remain tracked independently; this is not approval of unrelated sign-in/Terms behavior.
+
+## 2026-12-14 Flat navigation and purposeful surfaces (LK-43..46, Approved)
+
+- Operator's Ahaarly/Uber screenshots establish a new semantic surface hierarchy: flat navigation with plain aligned icons and retained chevrons; filled borderless simple action/account cards; functional outlines and complex content boundaries retained. Group by space. One approved design and spec-first changes. No new service, data flow or terms. Implementation and acceptance tracked separately.

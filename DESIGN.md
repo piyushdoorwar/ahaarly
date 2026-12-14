@@ -71,7 +71,7 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 
 - Corner radius: 12dp for buttons and fields, 16dp for cards, and 24dp for composer and
   sheets' top corners. Compact tags and thumbnails use 6–8dp. The composer actions are round.
-- Borders 1dp `border`; no elevation shadows anywhere (tonal elevation 0).
+- Borders are purposeful, not universal: no resting border on navigation rows or simple filled actions; keep semantic field/focus/state boundaries and complex content separation. No elevation shadows (tonal elevation 0).
 - Approved spacing scale 2 (badges only), 4, 8, 12, 16, 24, 32dp. All full-screen pages target a centered 640dp maximum width and a single 16dp horizontal gutter; the preview uses the equivalent 16px. Native migration is tracked in spec/30-app-look.md.
 - One canonical app design, with no competing gutter or composer variants. Theme, device and text sizing remain independent review controls.
 - Minimum touch target 48dp.
@@ -81,7 +81,7 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - **Primary button**: filled `primary`, `onPrimary` text, 12dp radius, 48dp touch target.
 - **Secondary button**: `surface` with 1dp `border`, `ink` text.
 - **Text button**: `primary` text, no container.
-- **Card**: `surface`, 1dp `border`, 16dp radius, no shadow.
+- **Card**: complex content uses `surface` and a quiet 1dp `border` where needed; simple standalone actions and account summaries use `surfaceRaised`, 16dp radius, no resting border or shadow (LK-44).
 - **Text field**: outlined, 1dp `fieldBorder`, `accent` when focused, 12dp radius. Composer uses quiet `border` at rest.
 - **Form dropdown**: the whole field opens the choices. A 20dp down chevron is centered
   vertically with a 12dp trailing inset. Keep the selected text clear of the chevron
@@ -284,3 +284,7 @@ Use shared stateful controls: idle → pending → verified success/check, uncha
 
 - **Natural scroll**: keep native scrolling without persistent scrollbar chrome; hide only the scrollbar in the simulated app, not the scroll interaction or outer browser scrollbar.
 - **Contextual info**: use a quiet 16dp visible glyph beside row text and a separate accessible 48dp touch target. Keep ordinary navigation and action icons at their own specified sizes.
+
+### Navigation and surface hierarchy (LK-43..46)
+
+Ordinary destinations use flat full-width rows: 40dp alignment slot with plain 20dp accent icon, 12dp gap, titleMedium and optional muted bodyMedium copy, muted 20dp trailing chevron, minimum 56dp row and 8dp vertical padding. Group by whitespace (24dp between sections), not repeated outlines. Controls or direct actions have no navigation chevron. Simple filled actions use surfaceRaised, 16dp padding/radius and no resting border; keep ripple/visible accent focus. Account summary may use the same filled surface. Reserve outlines for functional boundaries and complex cards. Domain art/food tiles stay distinct. The specification is the source of truth and each UI change updates it before preview and app code.
