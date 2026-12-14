@@ -1211,16 +1211,15 @@ const Ahaarly = (() => {
       case "backup": return screen("Backup", [
         statusCard(row("between",t("Google Drive","title"),s.drive && icon("more","Google Drive options",ui.busy?null:open("driveMore"),true)), s.drive ? [
           t(demo.email,"bodyMedium","muted"),
-          ui.busy?.operation === "driveBackup" ? null : s.driveError ? t(s.driveError, "bodyMedium", "warning")
+          ui.busy?.operation === "driveBackup" ? null : s.drivePaused ? t("Backups are paused. Open Google Drive options to retry disconnect or reconnect.","bodyMedium","warning") : s.driveError ? t(s.driveError, "bodyMedium", "warning")
             : ui.mode === "backup-overdue" && !ui.backupChecked ? t("12 changes waiting to back up", "bodyMedium", "muted")
             : ui.backupChecked ? t("Backup is up to date · Backed up just now", "bodyMedium", "muted")
             : s.driveFiles.length ? t("Backed up 2 hours ago", "bodyMedium", "muted")
             : t("First backup waiting for Wi-Fi or unmetered data", "bodyMedium", "muted"),
-          ui.busy?.operation !== "driveBackup" && ui.mode === "backup-overdue" && !ui.backupChecked && !s.driveError && t("No backup since " + dateLabel(addDate(today, -4)), "bodyMedium", "warning"),
+          ui.busy?.operation !== "driveBackup" && !s.drivePaused && ui.mode === "backup-overdue" && !ui.backupChecked && !s.driveError && t("No backup since " + dateLabel(addDate(today, -4)), "bodyMedium", "warning"),
           ui.busy?.operation === "driveBackup" ? node("backupProgress", { percent: ui.backupPercent, label: ui.backupPhase })
             : button("Back up now", ui.busy || s.drivePaused ? null : ["backupDrive"], "primary", true),
-          s.drivePaused ? t("Backups are paused. Open Google Drive options to retry disconnect or reconnect.","bodyMedium","warning")
-            : infoNote("Changes back up automatically, including on mobile data after the first backup.")
+          !s.drivePaused && infoNote("Changes back up automatically, including on mobile data after the first backup.")
         ] : [t("Back up changes to hidden storage in your Google account within minutes. After the first backup, mobile data may be used. Keep up to five restore points.", "bodyMedium", "muted"),
           button("Connect Google Drive", open("driveAuth"), "primary", true)]),
         section("Backup files", s.drive && link("Restore from Drive","Replace this phone's data with a Drive backup",ui.busy?null:open("driveList"),"","backup"),

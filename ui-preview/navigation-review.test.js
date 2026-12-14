@@ -63,3 +63,20 @@ test("LK-49 subpages show summaries first and retain advanced actions",()=>{
  const expanded=nodes(V.page(s,{...ui,page:"usage",settingsDetails:{usageCalls:true}}));assert.ok(expanded.some(n=>n.text?.includes("Claude Sonnet 4.6")));
  const backup=nodes(V.page(s,{...ui,page:"backup"}));assert.ok(backup.some(n=>n.label==="Import backup file"));assert.ok(backup.some(n=>n.label==="Export backup file"));
 });
+
+test("BK-26 contextual backup explanation follows the action and never repeats connected status",()=>{
+ const s=V.seed(),ui={page:"backup",fields:{},backupChecked:true};s.drive=true;
+ const card=()=>V.page(s,ui).children[0].children;
+ const note="Changes back up automatically, including on mobile data after the first backup.";
+ const initial=card();
+ assert.equal(initial.some(n=>n.text==="Connected"),false);
+ assert.equal(initial.findIndex(n=>n.type==="infoNote"&&n.text===note),initial.findIndex(n=>n.label==="Back up now")+1);
+ ui.busy={operation:"driveBackup"};assert.equal(card().findIndex(n=>n.type==="infoNote"),card().findIndex(n=>n.type==="backupProgress")+1);
+ delete ui.busy;s.drivePaused=true;
+ assert.equal(card().find(n=>n.label==="Back up now").action,null);
+ assert.ok(card().some(n=>n.text?.startsWith("Backups are paused.")));
+ assert.ok(!card().some(n=>n.text===note||n.text?.includes("Backup is up to date")));
+ s.drive=false;s.drivePaused=false;
+ const disconnected=nodes(V.page(s,ui));
+ assert.equal(disconnected.filter(n=>n.text?.includes("Ahaarly adds no encryption")).length,1);
+});
