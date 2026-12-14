@@ -1014,6 +1014,7 @@ function open(id, data = {}, replace = false) {
     ui.modal.data = {...data,label:food ? [food.name,food.brand,food.size].filter(Boolean).join(", ") : "Saved food"};
   }
   if (id === "clearUsage") ui.usageCleared = false;
+  if (["driveAccount","deleteDrive"].includes(id)) ui.modal.data = {...data,account:V.demo.email};
   if (id === "pickPhoto" && data?.mode === "camera" && data.target === "composer") {
     const modal = ui.modal;
     modal.camera = {ready: false, busy: false};
@@ -1726,13 +1727,37 @@ function startRemovalFixture(modal, action, id) {
     if (ui.modal) focusOverlay();
   },350);
 }
+// BK-16a: never close the reviewed confirmation until the fixture acknowledges success.
+function startDriveActionFixture(modal, action) {
+  if (ui.modal !== modal || !V.canStartDriveAction(state,modal,action,Boolean(ui.busy))) return;
+  const page = ui.page, mode = ui.mode;
+  modal.pending = true;
+  modal.error = "";
+  draw();
+  setTimeout(() => {
+    if (ui.modal !== modal || ui.page !== page) return;
+    const result = V.commitDriveActionFixture(state,modal,mode,next=>localStorage.setItem(storageKey,JSON.stringify(next)));
+    delete modal.pending;
+    if (result.next) state = result.next;
+    if (result.error) {
+      modal.error = result.error;
+      ui.backupChecked = false;
+    } else {
+      ui.backupChecked = false;
+      close(true);
+      notify(result.message);
+    }
+    draw();
+    if (ui.modal) focusOverlay();
+  },350);
+}
 function dispatch(action) {
   const [id, a, b, replace] = action;
   const m = ui.modal || { data: {}, draft: {} };
   const data = m.data;
   const draft = m.draft;
   const previousModal = ui.modal?.id;
-  if ((["review","webProductReview","shareCatalogProduct","foodEditor","deleteSaved","clearUsage"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
+  if ((["review","webProductReview","shareCatalogProduct","foodEditor","deleteSaved","clearUsage","driveAccount","deleteDrive"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
     case "go": go(a, b); break;
     case "back": back(); break;
@@ -2459,13 +2484,13 @@ function dispatch(action) {
     case "clearUsage": startRemovalFixture(m,id); return;
     case "connectDrive":
       simulate("drive", online => {
-        if (online) { state.drive = true; state.driveError = null; close(); }
+        if (online) { state.drive = true; state.drivePaused = false; state.driveError = null; close(); }
         notify(online ? "Google Drive connected" : "Couldn't connect to Google Drive. Try again.");
       });
       break;
-    case "disconnectDrive": state.drive = false; close(true); notify("Google Drive disconnected"); break;
+    case "disconnectDrive": startDriveActionFixture(m,id); return;
     case "backupDrive": {
-      if (ui.busy) break;
+      if (ui.busy || state.drivePaused || !state.drive) break;
       ui.busy = { operation: "driveBackup" };
       ui.backupPhase = "Preparing backup…";
       ui.backupPercent = null;
@@ -2526,7 +2551,7 @@ function dispatch(action) {
         notify("Backup restored");
       }
       break;
-    case "deleteDrive": state.driveFiles = []; close(true); notify("Drive backups deleted"); break;
+    case "deleteDrive": startDriveActionFixture(m,id); return;
     case "exportBackup": exportBackup(); break;
     case "checkUpdates":
       simulate("updates", online => {

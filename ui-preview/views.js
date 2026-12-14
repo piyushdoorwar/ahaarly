@@ -300,6 +300,51 @@ const Ahaarly = (() => {
     try { write(next); } catch (_) { return {error}; }
     return {next, message:deleting ? "Saved food removed" : "Usage log cleared."};
   }
+  // BK-16a / DS-18: browser-only account-bound destructive action fixtures.
+  function driveActionFeedback(state, modal, busy = false) {
+    const deleting = modal?.id === "deleteDrive";
+    const valid = Boolean(state.signed && state.drive && modal?.data?.account === demo.email &&
+      ["deleteDrive","driveAccount"].includes(modal?.id));
+    const pending = Boolean(modal?.pending);
+    return {enabled: valid && !pending && !busy, dismissible: !pending,
+      label: pending ? deleting ? "Deleting backups…" : "Disconnecting…" :
+        modal?.error ? "Retry" : deleting ? "Delete backups" : "Disconnect",
+      detail: pending ? deleting ? "Deleting backups…" : "Disconnecting…" :
+        !valid ? "Drive account changed. Close and review again." : modal?.error ||
+        (busy ? "Wait for the current action to finish." : "")};
+  }
+  function canStartDriveAction(state, modal, action, busy = false) {
+    return (action === "deleteDrive" && modal?.id === "deleteDrive" ||
+      action === "disconnectDrive" && modal?.id === "driveAccount") &&
+      driveActionFeedback(state, modal, busy).enabled;
+  }
+  function commitDriveActionFixture(state, modal, mode, write) {
+    const deleting = modal?.id === "deleteDrive";
+    if (!modal?.pending || !canStartDriveAction(state,{...modal,pending:false},deleting ? "deleteDrive" : "disconnectDrive"))
+      return {error:"Drive account changed. Close and review again."};
+    const next = structuredClone(state);
+    let error = "";
+    if (mode === "offline") error = "No connection. Try again.";
+    else if (deleting && mode === "drive-delete-failure") {
+      next.driveFiles = next.driveFiles.slice(1);
+      next.driveError = "Some backup copies may have been deleted. Retry deletion to remove remaining copies.";
+      error = next.driveError;
+    } else if (!deleting && mode === "drive-disconnect-failure") {
+      next.drivePaused = true;
+      next.driveError = "Backups may be paused. Retry disconnect. Existing Drive copies were not deleted.";
+      error = next.driveError;
+    } else if (deleting) {
+      next.driveFiles = [];
+      next.driveError = next.drivePaused ? "Backups may be paused. Retry disconnect." : null;
+    } else {
+      next.drive = false;
+      next.drivePaused = false;
+      next.driveError = null;
+    }
+    if (mode === "offline") return {error};
+    try { write(next); } catch (_) { return {error:"Couldn't save the simulated result. Try again."}; }
+    return {next,error,message:error ? "" : deleting ? "Drive backups deleted" : "Google Drive disconnected"};
+  }
   function catalogSaveRoute(settings, eligible, seed) {
     if (settings.shareCatalogProducts === false || !eligible) return seed ? "blocked" : "local";
     return seed || !settings.catalogSharingNoticeSeen ? "confirm" : "automatic";
@@ -966,7 +1011,7 @@ const Ahaarly = (() => {
           ui.busy?.operation !== "driveBackup" && ui.mode === "backup-overdue" && !ui.backupChecked && !s.driveError && t("No backup since " + dateLabel(addDate(today, -4)), "bodyMedium", "warning"),
           t("Changes back up automatically, including on mobile data after the first backup.", "bodyMedium", "muted"),
           ui.busy?.operation === "driveBackup" ? node("backupProgress", { percent: ui.backupPercent, label: ui.backupPhase })
-            : button("Back up now", ui.busy ? null : ["backupDrive"], "primary", true),
+            : button("Back up now", ui.busy || s.drivePaused ? null : ["backupDrive"], "primary", true),
           button("More options", ui.busy ? null : open("driveMore"), "text")
         ] : [t("Back up changes to hidden storage in your Google account within minutes. After the first backup, mobile data may be used. Keep up to five restore points. Ahaarly adds no encryption.", "bodyMedium", "muted"),
           button("Connect Google Drive", open("driveAuth"), "primary", true)]),
@@ -1397,9 +1442,18 @@ const Ahaarly = (() => {
       case "accountDeletion": return confirm("Request account deletion?", "Ahaarly will suspend access while an operator reviews your request. Your phone and Drive data remain under your control. This preview never submits a real request.", "Request deletion", ["demoAccountDeletion"], "danger");
       case "signOut": return confirm("Sign out of Ahaarly?", "Your food log, chats, and saved foods stay on this phone. Sign in with Google again anytime to continue.", "Sign out", ["signOut"], "danger");
       case "driveAuth": return confirm("Connect Google Drive", "Allow Ahaarly to store its backups in Google Drive for " + demo.email + "?", ui.busy?.operation === "drive" ? "Connecting…" : "Allow", ui.busy ? null : ["connectDrive"]);
-      case "driveAccount": return confirm("Disconnect Google Drive?",
-        "Automatic backups stop for " + demo.email + ". Backups already in Drive stay there until you delete them.",
-        "Disconnect", ["disconnectDrive"], "danger");
+      case "driveAccount":
+      case "deleteDrive": {
+        const deleting = id === "deleteDrive";
+        const feedback = driveActionFeedback(s, selectedModal, Boolean(ui.busy));
+        return modal(deleting ? "Delete backups from Drive?" : "Disconnect Google Drive?", [
+          t(deleting ? "Permanently delete Ahaarly’s backup copies for " + data.account + "? This cannot be undone. Local data stays on this device."
+            : "Automatic backups stop for " + data.account + ". Backups already in Drive stay there until you delete them."),
+          feedback.detail && node("status",{text:feedback.detail,state:selectedModal.pending ? "running" : selectedModal.error ? "failed" : "waiting",live:true}),
+          row("end",button("Cancel",feedback.dismissible ? ["close"] : null,"text"),
+            button(feedback.label,feedback.enabled ? [deleting ? "deleteDrive" : "disconnectDrive"] : null,"danger"))
+        ]);
+      }
       case "driveMore": return modal("Google Drive", [
         link("Restore from Drive", "Replace this phone's data with a Drive backup", open("driveList", {}, true)),
         link("Delete backups from Drive", "Remove Ahaarly's copies from your Drive", open("deleteDrive", {}, true))], "sheet");
@@ -1438,7 +1492,6 @@ const Ahaarly = (() => {
           row("end", cancel(), {...button("Replace and restore", reason ? null : ["restore"], "danger"), disabledReason: reason})
         ]);
       }
-      case "deleteDrive": return confirm("Delete backups from Drive?", "This permanently deletes Ahaarly’s backup copies from Google Drive.", "Delete backups", ["deleteDrive"], "danger");
       case "removeHealthRecord": return confirm("Remove from Health Connect?", "This removes the record saved by Ahaarly.",
         "Remove", ["removeHealthRecord", data.id], "danger");
       case "clearUsage": {
@@ -1559,7 +1612,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

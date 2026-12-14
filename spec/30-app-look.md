@@ -517,3 +517,7 @@ SC-08 / PK-18: align the label-sharing preview with the existing Android first-s
 ### LK-25/26 destructive confirmation preview parity
 
 MF-16 / UL-05a: pending, failure/retry, cancel and committed local success for saved-food deletion and usage-log clear. Preserve target identity and unrelated records, guard repeat activation and dismissal; announce status on the initiating surface. Preview tests cover both flows and storage failure; manual browser/device and timing acceptance remains pending. No architecture or Terms change.
+
+### BK-16a Drive destructive-action preview parity
+
+LK-25/26: simulated account-bound confirmation, pending lock, partial deletion and paused revocation failures, retry and acknowledged completion. Local data remains untouched; no real cloud operations. CI and browser acceptance pending.
