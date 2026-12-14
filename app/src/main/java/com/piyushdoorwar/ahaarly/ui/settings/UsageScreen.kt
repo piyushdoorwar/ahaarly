@@ -161,8 +161,8 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 }
             }
         }
-        item { SettingsDisclosure("API call history", showCalls) { showCalls = !showCalls } }
-        if (showCalls && summary.calls.isEmpty()) item { Text("No Claude calls in this period.", color = colors.muted) }
+        if (summary.calls.isNotEmpty()) item { SettingsDisclosure("API call history", showCalls) { showCalls = !showCalls } }
+        else item { Text("No Claude calls in this period.", color = colors.muted) }
         if (showCalls) summary.calls.groupBy(summary::dayOf).forEach { (day, calls) ->
             item(key = "day-$day") {
                 Text(if (day == today) "Today" else day.format(dayLabel), style = MaterialTheme.typography.labelLarge,

@@ -259,6 +259,18 @@ async function run(){
     for(const [name,file] of [["Health Connect","health-connect"],["Backup","backup"],["Usage","usage"]]){
       await app.getByRole("button",{name,exact:true}).click();
       await screenshot(file+"-600-dark-large");
+      if(name==="Health Connect"){
+        const access=app.getByRole("button",{name:"Manage AI health access",exact:true});
+        assert.equal(await access.getAttribute("aria-expanded"),"false");
+        await access.click();
+        assert.equal(await access.getAttribute("aria-expanded"),"true");
+        await screenshot("health-connect-expanded-600-dark-large");
+      }
+      if(name==="Usage"){
+        const history=app.getByRole("button",{name:"API call history",exact:true});
+        if(await history.count()){await history.click();assert.equal(await history.getAttribute("aria-expanded"),"true");}
+        await screenshot("usage-history-600-dark-large");
+      }
       await app.getByRole("button",{name:"Back",exact:true}).click();
     }
     assert.deepEqual(failures,[]);

@@ -36,7 +36,9 @@ test("LK-31 a failed Health Connect switch save keeps the saved value and names 
 
 test("LK-31 the Health Connect page uses the persisted-truth switch for every toggle", () => {
   const state = V.seed();
-  const page = V.page(state, { page: "health", fields: {}, busy: { operation: "healthSwitch", scope: { key: "steps" } } });
+  const collapsed = V.page(state, { page: "health", fields: {} });
+  assert.equal(switches(collapsed).length,4);
+  const page = V.page(state, { page: "health", fields: {}, settingsDetails:{healthAI:true}, busy: { operation: "healthSwitch", scope: { key: "steps" } } });
   const found = switches(page);
   assert.equal(found.length, Object.keys(V.healthSwitches).length);
   assert.equal(found.filter(n => n.pending).length, 1);
