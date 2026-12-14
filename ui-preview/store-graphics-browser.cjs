@@ -1,0 +1,154 @@
+"use strict";
+// PL-15/PL-15a: Play store graphics from the UI preview. Seeded demo data only (RL-11), no service calls.
+const { chromium } = require("../backend/tests/e2e/node_modules/playwright");
+const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+const output = process.env.AHAARLY_STORE_GRAPHICS_DIR || path.join(__dirname, "store-graphics");
+const url = "http://127.0.0.1:8765/";
+const server = spawn("python3", ["-u", "ui-preview/serve.py"], { cwd: path.join(__dirname, ".."), stdio: ["ignore", "pipe", "inherit"] });
+const failures = [];
+
+async function ready() {
+  for (let i = 0; i < 100; i++) {
+    try { if ((await fetch(url)).ok) return; } catch {}
+    await new Promise(r => setTimeout(r, 100));
+  }
+  throw Error("Preview did not start");
+}
+
+// Play wants the icon as a 32-bit PNG, and screenshots and the feature graphic without
+// alpha (24-bit PNG or JPEG). Width, height and colour type come from the file header.
+function pngInfo(buffer) {
+  return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20), alpha: buffer[25] === 6 };
+}
+function jpegSize(buffer) {
+  for (let i = 2; i < buffer.length;) {
+    const marker = buffer[i + 1];
+    if (marker >= 0xc0 && marker <= 0xc3) return { width: buffer.readUInt16BE(i + 7), height: buffer.readUInt16BE(i + 5) };
+    i += 2 + buffer.readUInt16BE(i + 2);
+  }
+  throw Error("JPEG has no size header");
+}
+
+// take(type) returns a screenshot buffer; alpha says whether the file must keep its alpha channel.
+async function save(name, take, width, height, alpha = false) {
+  let buffer = await take("png");
+  let file = name + ".png";
+  let size = pngInfo(buffer);
+  if (alpha && !size.alpha) throw Error(`${name} has no alpha channel`);
+  if (!alpha && size.alpha) {
+    buffer = await take("jpeg");
+    file = name + ".jpg";
+    size = jpegSize(buffer);
+  }
+  if (size.width !== width || size.height !== height)
+    throw Error(`${name} is ${size.width} x ${size.height}, expected ${width} x ${height}`);
+  fs.writeFileSync(path.join(output, file), buffer);
+  console.log(`${file} ${width} x ${height}`);
+}
+
+async function step(name, work) {
+  try { await work(); } catch (error) {
+    failures.push(`${name}: ${error.message.split("\n")[0]}`);
+    console.error(`FAILED ${name}: ${error.stack}`);
+  }
+}
+
+async function svg(browser, file, name, width, height, alpha) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  try {
+    await page.goto(url + "store/" + file);
+    await page.evaluate(() => document.fonts.ready);
+    await save(name, type => page.screenshot({ type, omitBackground: alpha, ...(type === "jpeg" ? { quality: 95 } : {}) }), width, height, alpha);
+  } finally { await page.close(); }
+}
+
+async function screens(browser) {
+  // 360 x 640 at 3x is 1080 x 1920, the 9:16 size Play recommends for phone screenshots.
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1200 }, deviceScaleFactor: 3, reducedMotion: "reduce", colorScheme: "light" });
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.goto(url);
+  await page.evaluate(() => {
+    const data = Ahaarly.seed();
+    data.signed = true;
+    data.settings.key = true;
+    localStorage.setItem("ahaarly-figma-preview-v1", JSON.stringify(data));
+  });
+  await page.reload();
+  await page.locator("#preview-theme").selectOption("light");
+  await page.locator("#preview-size").selectOption("360");
+  const device = page.locator(".preview-device");
+  const app = page.locator("#app");
+  const menu = async (destination) => {
+    await page.keyboard.press("Escape");
+    await app.getByRole("button", { name: "Chat menu", exact: true }).click();
+    await app.getByRole("button", { name: destination, exact: true }).click();
+  };
+  const shot = async (name) => {
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(600);
+    if (pageErrors.length) throw Error("page error: " + pageErrors.join("; "));
+    // The device's inner box, without any frame drawn around it.
+    const clip = await device.evaluate(e => {
+      const r = e.getBoundingClientRect();
+      return { x: r.left + e.clientLeft, y: r.top + e.clientTop, width: e.clientWidth, height: e.clientHeight };
+    });
+    await save(name, type => page.screenshot({ type, clip, animations: "disabled", caret: "hide", ...(type === "jpeg" ? { quality: 95 } : {}) }), 1080, 1920);
+  };
+  let review;
+  await step("1 chat with a meal estimate", async () => {
+    await app.getByRole("textbox", { name: "Message Ahaarly" }).fill("I had two rotis and a bowl of dal for lunch");
+    await app.getByRole("button", { name: "Send", exact: true }).click();
+    review = app.getByRole("button", { name: /review/i }).last();
+    await review.waitFor({ timeout: 15000 });
+    await review.scrollIntoViewIfNeeded();
+    await shot("phone-1-chat-estimate");
+  });
+  await step("2 review before Health Connect", async () => {
+    await review.click();
+    await app.getByRole("dialog").last().waitFor();
+    await shot("phone-2-review");
+  });
+  await step("4 dashboard", async () => {
+    await menu("Dashboard");
+    await app.getByRole("heading", { name: "Nutrition", exact: true }).waitFor();
+    await shot("phone-4-dashboard");
+  });
+  await step("6 drink sheet", async () => {
+    await app.getByRole("button", { name: "Add drink", exact: true }).first().click();
+    await app.getByRole("dialog", { name: "Add drink" }).waitFor();
+    await shot("phone-6-drink");
+  });
+  await step("5 My Foods", async () => {
+    await page.keyboard.press("Escape");
+    await app.getByRole("button", { name: "Back", exact: true }).first().click().catch(() => {});
+    await menu("My Foods");
+    await app.getByRole("heading", { name: "My Foods", exact: true }).first().waitFor();
+    await shot("phone-5-my-foods");
+  });
+  await step("3 barcode result", async () => {
+    await app.getByRole("button", { name: "Barcode", exact: true }).first().click();
+    const lookUp = app.getByRole("button", { name: "Look up barcode", exact: true }).or(app.getByRole("link", { name: "Look up barcode", exact: true }));
+    if (await lookUp.count()) await lookUp.first().click();
+    await app.getByRole("button", { name: "Scan sample barcode", exact: true }).click();
+    await app.getByText("Rolled oats").first().waitFor({ timeout: 15000 });
+    await shot("phone-3-barcode");
+  });
+  await page.close();
+}
+
+async function run() {
+  await ready();
+  fs.mkdirSync(output, { recursive: true });
+  const browser = await chromium.launch({ headless: true });
+  try {
+    await step("icon", () => svg(browser, "play-icon.svg", "icon-512", 512, 512, true));
+    await step("feature graphic", () => svg(browser, "feature-graphic.svg", "feature-graphic-1024x500", 1024, 500, false));
+    await screens(browser);
+  } finally { await browser.close(); }
+  if (failures.length) throw Error("Store graphics incomplete:\n" + failures.join("\n"));
+}
+
+run().then(() => { server.kill(); }, error => { console.error(error.message); server.kill(); process.exitCode = 1; });

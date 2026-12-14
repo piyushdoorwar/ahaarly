@@ -35,3 +35,6 @@ ahaarly-backup-*.json
 
 # cf build output and generated types (telemetry Worker)
 .cloudflare/
+
+# PL-15a: Play store graphics are a CI artifact, never committed
+ui-preview/store-graphics/

@@ -1,0 +1,39 @@
+name: Play store graphics
+# PL-15a: renders the Play listing icon, feature graphic and six phone screenshots from the
+# UI preview's invented demo data. Download the artifact and upload it in Play Console.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ui-preview/**'
+      - 'app/src/main/res/drawable/**'
+      - '.github/workflows/play-store-graphics.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.0'
+          cache: npm
+          cache-dependency-path: backend/tests/e2e/package-lock.json
+      - name: Install existing Playwright dependency
+        run: |
+          npm --prefix backend/tests/e2e ci
+          npx --prefix backend/tests/e2e playwright install --with-deps chromium
+      - name: Render store graphics (PL-15a)
+        env:
+          AHAARLY_STORE_GRAPHICS_DIR: ${{ runner.temp }}/ahaarly-play-store-graphics
+        run: node ui-preview/store-graphics-browser.cjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ahaarly-play-store-graphics
+          path: ${{ runner.temp }}/ahaarly-play-store-graphics
+          if-no-files-found: warn
+          retention-days: 90

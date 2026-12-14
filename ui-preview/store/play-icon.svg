@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="18 18 72 72" role="img" aria-label="Ahaarly">
+  <!-- PL-15a: launcher mark (ic_launcher_background + ic_launcher_foreground), cropped to the
+       adaptive icon's visible 72 x 72 area and drawn full-bleed; Play rounds the corners. -->
+  <rect width="108" height="108" fill="#0E7A43"/>
+  <g fill="#FFFFFF">
+    <path d="M27 53h54a27 24 0 0 1-27 24a27 24 0 0 1-27-24z"/>
+    <path d="M46.25 80h15.5a2.25 2.25 0 0 1 0 4.5h-15.5a2.25 2.25 0 0 1 0-4.5z"/>
+    <path d="M54.5 49c0-11 6-19 17-21c-1 12-7 19-17 21z"/>
+    <path d="M53.5 49c-1-8-6-13-14-15c0 8 6 13 14 15z"/>
+  </g>
+</svg>

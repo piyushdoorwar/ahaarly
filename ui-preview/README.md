@@ -159,3 +159,12 @@ Canonical polish (LK-08/27/41/42): empty chat retains the estimate warning, not 
 LK-43..46: Settings uses flat grouped Connections and Legal rows with plain aligned icons and retained chevrons. Account and empty-chat starter cards are filled, not outlined. Field/focus/error outlines and complex nutrition surfaces stay intact. Review in light/dark, narrow/wide and larger text.
 
 DH-21..24 and PR-15: Dashboard Today/Last 7 days use filled metric surfaces, plain header glyphs, compact targets and next-meal summary, preserving Steps refresh and source states. Profile avatar edit opens a photo action sheet with Change/Replace and conditional Remove; preview photo edits remain staged until Save changes.
+
+## Play store graphics
+
+`node ui-preview/store-graphics-browser.cjs` (after the Playwright install above) renders the
+Play listing graphics (PL-15a) into `ui-preview/store-graphics/`, which git ignores: the
+512 x 512 icon from `store/play-icon.svg`, the 1024 x 500 feature graphic from
+`store/feature-graphic.svg`, and six 1080 x 1920 phone screenshots of the seeded demo
+account. The **Play store graphics** workflow runs the same script and uploads the files as
+the `ahaarly-play-store-graphics` artifact, ready to upload in Play Console.
