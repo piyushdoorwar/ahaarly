@@ -155,7 +155,7 @@ async function run(){
     await app.getByRole("button",{name:"Chat menu",exact:true}).click();
     await app.getByRole("button",{name:"Dashboard",exact:true}).click();
     const activity=app.locator(".dashboard-card").filter({has:app.getByRole("heading",{name:"Activity",exact:true})});
-    await app.getByText("Today's plan",{exact:true}).waitFor();
+    await app.getByText("Today's plan",{exact:true}).scrollIntoViewIfNeeded();
     await screenshot("dashboard-plan-360-light");
     await select("connections","steps-refresh-updated");
     await activity.getByRole("button",{name:"Refresh steps",exact:true}).click();
@@ -196,7 +196,7 @@ async function run(){
     await screenshot("profile-preferences-600-dark-large");
     await select("connections","working");
     await saveProfile.click();
-    await app.getByText("Profile saved locally",{exact:true}).waitFor();
+    await page.waitForFunction(()=>document.querySelector("#toast").textContent==="Profile saved locally"&&!document.querySelector("#toast").hidden);
     await app.getByRole("button",{name:"Food log",exact:true}).click();
     await screenshot("food-log-600-dark-large");
     await app.getByRole("button",{name:"Back",exact:true}).click();
