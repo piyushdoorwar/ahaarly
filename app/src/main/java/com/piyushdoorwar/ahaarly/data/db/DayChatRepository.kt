@@ -267,6 +267,9 @@ class DayChatRepository(
         id: String = RecordIds.new(), plannedMeal: PlanMealLink? = null, nudge: Boolean = false,
         labelReads: List<PhotoLabelRead?> = emptyList(),
     ): String {
+        DayLabelRouting.identityIssue(labelReads)?.let {
+            throw com.piyushdoorwar.ahaarly.core.chat.SkillRejected(listOf(it))
+        }
         val day = DayBoundary.dayOf(now.toInstant(), now.zone)
         val paths = photos.retain(day, staged)
         try {
@@ -385,7 +388,7 @@ class DayChatRepository(
         var error = "local_failure"
         try {
             val failure = runTurn(learning)
-            error = failure.orEmpty()
+            error = if (failure == ReplyFailure.AMBIGUOUS_PRODUCT) "local_failure" else failure.orEmpty()
             result = when (failure) {
                 null -> if (learning.committedProposalId != null) "proposal_ready" else "reply_ready"
                 ReplyFailure.CORRECTION_LIMIT, ReplyFailure.LOOKUP_LIMIT -> "invalid"
@@ -412,6 +415,7 @@ class DayChatRepository(
     ): String? {
         val messages = dao.messages(chat)
         val unresolved = messages.first { it.id == turnId && it.awaiting_reply }
+        if (unresolved.reply_failure == ReplyFailure.AMBIGUOUS_PRODUCT) return ReplyFailure.AMBIGUOUS_PRODUCT
         val mealRequest = dao.actionsForMessage(turnId).firstOrNull { it.type == PLAN_MEAL_REQUEST }
         val mealLink = mealRequest?.mealLink(PLAN_MEAL_REQUEST)
         if (mealRequest != null) {
@@ -429,15 +433,26 @@ class DayChatRepository(
         val files = unresolved.imagePaths().map(photos::file)
         val reads = mutableMapOf<File, PhotoLabelRead?>()
         var pending = unresolved
-        if (files.isNotEmpty() && DayLabelRouting.indices(pending).isEmpty()) {
+        val decoded = mutableMapOf<File, Set<String>?>()
+        if (files.isNotEmpty()) {
             onStatus("Reading your photos…")
-            for (file in files) reads[file] = try { photos.readLabel(file) }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { null }
-            val ocr = DayLabelRouting.blocks(files.map { reads[it] })
-            if (ocr.isNotEmpty()) {
-                pending = DayLabelRouting.append(pending, ocr)
-                check(dao.updatePendingContent(turnId, chat, pending.api_content) == 1)
+            for (file in files) {
+                reads[file] = try { photos.readLabel(file) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { null }
+                decoded[file] = reads[file]?.barcodes ?: try { photos.decodedBarcodes(file) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { null }
+            }
+            val previousLabels = DayLabelRouting.indices(pending)
+            if (DayLabelRouting.identityIssue(files.map { reads[it] }, previousLabels,
+                    files.map { decoded[it] }) != null) return ReplyFailure.AMBIGUOUS_PRODUCT
+            if (previousLabels.isEmpty()) {
+                val ocr = DayLabelRouting.blocks(files.map { reads[it] })
+                if (ocr.isNotEmpty()) {
+                    pending = DayLabelRouting.append(pending, ocr)
+                    check(dao.updatePendingContent(turnId, chat, pending.api_content) == 1)
+                }
             }
         }
         val active = pending.withToolResults(resultsFor(completed.lastOrNull()))
@@ -446,7 +461,7 @@ class DayChatRepository(
         val product = if (files.isEmpty()) null else {
             onStatus("Checking packaged food…")
             PhotoProductLookup.resolve(files, active.text.orEmpty(), scan = { file ->
-                reads[file]?.barcodes ?: photos.decodedBarcodes(file)
+                decoded[file] ?: throw java.io.IOException("Barcode recognition unavailable")
             }, saved = { code -> library.singleOrNull { it.food.barcode == code } }, catalog = lookupCatalogProduct)
                 ?.let { if (withheld.isEmpty()) it else it.copy(withholdPhotos = false) }
         }

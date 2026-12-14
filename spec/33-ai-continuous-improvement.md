@@ -613,3 +613,7 @@ label/basis, and portion re-entry. Remaining: Day Chat multi-product choice and
 identity disambiguation across all capture routes, full device scenario tests,
 label evidence calibration and live CI acceptance. This is a partial slice, not
 completion of RSI-04/06 across all domains.
+
+### RSI-04/06 Day Chat ambiguity gate
+
+Day Chat checks decoded GTINs and recognized label panels locally before the existing local label or provider path. Distinct codes, multiple labels without a shared decoded identity, and conflicting accepted label values/bases require explicit clarification: retain the text/photos in the composer and ask the user to keep evidence for one product and send other products separately. Repeated equivalent GTINs, one label with an ordinary meal photo, and ordinary non-label photos retain existing routing. Previously persisted unanswered turns re-check local evidence before provider requests; a detected ambiguous turn requires discard and changed evidence, not unchanged retry. No photo or barcode content is added to telemetry. This is conservative attachment-level disambiguation, not automatic multi-product assignment; unreadable or undetected identities, per-item multi-product association and device/live label calibration remain open. Existing review and catalog gates remain unchanged. CI/device acceptance pending.

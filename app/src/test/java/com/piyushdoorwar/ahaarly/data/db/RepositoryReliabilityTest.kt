@@ -364,6 +364,32 @@ class RepositoryReliabilityTest {
         assertTrue(health.food.isEmpty())
     }
 
+    @Test fun `RSI-06 ambiguous photo start preserves staged photos and creates no turn or proposal`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val store = PhotoStore(context)
+        val chat = DayChatRepository(db, store, ClaudeService(context), HealthConnectGateway(context))
+        val now = date.atTime(15, 0).atZone(zone)
+        val first = java.io.File.createTempFile("label-first", ".jpg", context.cacheDir).apply { writeText("fixture") }
+        val second = java.io.File.createTempFile("label-second", ".jpg", context.cacheDir).apply { writeText("fixture") }
+        val text = "Per 100 g\nEnergy 100 kcal\nProtein 5 g\nCarbohydrate 11 g\nFat 4 g"
+        val evidence = com.piyushdoorwar.ahaarly.data.images.PhotoLabelRead(setOf("4006381333931"), text,
+            com.piyushdoorwar.ahaarly.core.barcode.LabelRules.read(text))
+        try {
+            chat.startTurn("chat", date, "log these", listOf(first, second), now,
+                labelReads = listOf(evidence, evidence.copy(barcodes = setOf("96385074"))))
+            fail("Expected ambiguous product to be rejected")
+        } catch (e: com.piyushdoorwar.ahaarly.core.chat.SkillRejected) {
+            assertEquals("ambiguous_product", e.issues.single().code)
+        }
+        assertTrue(first.isFile && second.isFile)
+        assertTrue(dao.messages("chat").isEmpty())
+        assertTrue(dao.entries(date.toString()).isEmpty())
+        assertTrue(health.food.isEmpty())
+        first.delete()
+        second.delete()
+        Unit
+    }
+
     private fun libraryFood() = MyFood(name = "Invented snack", brand = "Example", size = "100 g",
         portion = 100.0, unit = "g", nutrients = mapOf("kcal" to 100.0, "protein_g" to 5.0,
             "carbs_g" to 11.0, "fat_g" to 4.0), barcode = "01234567890128", source = MyFoodSource.LABEL_PHOTO)

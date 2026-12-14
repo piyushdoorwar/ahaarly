@@ -547,7 +547,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
         val pending = if (turnId == null) PendingSend(RecordIds.new(), chat.id, draft, choice == null && plannedMeal == null && !nudge) else null
         runAction(sending = true, pendingSend = pending, planActionId = plannedMeal?.planId,
             planMealIndex = plannedMeal?.mealIndex, planGenerationChatId = chat.id.takeIf { nudge }) {
-            if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply } != true) {
+            if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply && ReplyFailure.canRetry(it.reply_failure) } != true) {
                 return@runAction
             }
             val settings = container.settings.values.first()
@@ -569,6 +569,20 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     catch (_: Exception) { null }
                 }
             } else emptyList()
+            // RSI-06: keep the entire unsent draft so attachment removal is an explicit
+            // user choice, not an automatic selection or a guessed multi-pack merge.
+            if (labelReads.isNotEmpty()) {
+                val decoded = draft.photos.zip(labelReads).map { (photo, read) ->
+                    read?.barcodes ?: try { container.photos.decodedBarcodes(photo) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                }
+                val issue = com.piyushdoorwar.ahaarly.data.db.DayLabelRouting.identityIssue(labelReads, decoded = decoded)
+                if (issue != null) {
+                    _action.value = ChatAction(labelHint = issue.readable() + " Your draft is unchanged.")
+                    return@runAction
+                }
+            }
             val singleLabel = labelReads.singleOrNull()
             if (turnId == null && choice == null && plannedMeal == null && !nudge && singleLabel != null) {
                 if (container.chat.tryLocalLabelTurn(chat.id, chat.daily, draft.text.trim(), draft.photos,

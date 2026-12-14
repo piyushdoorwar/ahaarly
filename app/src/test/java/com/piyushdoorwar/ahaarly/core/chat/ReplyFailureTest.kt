@@ -18,6 +18,11 @@ class ReplyFailureTest {
         assertTrue(ReplyFailure.needsKey(ReplyFailure.MISSING_KEY))
     }
 
+    @Test fun RSI_06_ambiguous_product_requires_changed_evidence_not_retry() {
+        assertFalse(ReplyFailure.canRetry(ReplyFailure.AMBIGUOUS_PRODUCT))
+        assertTrue(ReplyFailure.message(ReplyFailure.AMBIGUOUS_PRODUCT).contains("Discard"))
+    }
+
     @Test fun MP_26a_obsolete_meal_requests_cannot_retry() {
         assertFalse(ReplyFailure.canRetry(ReplyFailure.PLAN_MEAL_OBSOLETE))
         assertTrue(ReplyFailure.message(ReplyFailure.PLAN_MEAL_OBSOLETE).contains("Discard"))
