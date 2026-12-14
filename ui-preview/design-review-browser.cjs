@@ -209,7 +209,17 @@ async function run(){
     const google=app.getByRole("button",{name:"Continue with Google",exact:true});
     await google.waitFor();
     assert.equal(await app.locator(".thali-art").getAttribute("aria-hidden"),"true");
-    assert.equal(await app.locator(".thali-steam").evaluate(e=>getComputedStyle(e).animationName),"none");
+    const art=app.locator(".thali-art");
+    const motion=art.locator(".thali-motion");
+    assert.equal(await motion.count(),7);
+    assert.ok((await motion.evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).animationName))).every(name=>name==="none"));
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    assert.deepEqual(await motion.evaluateAll(nodes=>[...new Set(nodes.map(e=>getComputedStyle(e).animationName))]),["thali-breathe","thali-drift","thali-steam"]);
+    assert.ok((await motion.evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).animationDuration))).every(duration=>duration==="8s"));
+    await page.evaluate(()=>document.documentElement.setAttribute("data-preview-hidden",""));
+    assert.ok((await motion.evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).animationPlayState))).every(state=>state==="paused"));
+    await page.evaluate(()=>document.documentElement.removeAttribute("data-preview-hidden"));
+    await page.emulateMedia({reducedMotion:"reduce"});
     const signFrame=await device.boundingBox(),googleBox=await google.boundingBox();
     assert.ok(googleBox.y+googleBox.height<=signFrame.y+signFrame.height);
     await screenshot("sign-in-approved-360-light");

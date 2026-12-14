@@ -457,14 +457,17 @@ function block(d) {
       svg.setAttribute("viewBox","0 0 420 320");svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
       svg.classList.add("thali-art");if(d.still)svg.classList.add("still");
       const shape=(tag,attrs,parent=svg)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));parent.append(n);return n;};
+      shape("circle",{cx:210,cy:170,r:147,class:"thali-halo thali-motion"});
       shape("circle",{cx:210,cy:170,r:135,class:"thali-plate"});shape("circle",{cx:210,cy:170,r:121,class:"thali-rim"});
-      for(const [x,y,r] of [[145,111,44],[264,109,44],[265,223,42]]){
-        shape("circle",{cx:x,cy:y,r,class:"thali-bowl"});shape("circle",{cx:x,cy:y,r:r-7,class:"thali-food"});
-        for(const [dx,dy] of [[-13,-7],[12,9],[0,16],[-8,5]])shape("circle",{cx:x+dx,cy:y+dy,r:4,class:"thali-garnish"});
+      for(const [i,[x,y,r]] of [[145,111,44],[264,109,44],[265,223,42]].entries()){
+        const bowl=shape("g",{class:"thali-drift thali-motion thali-drift-"+i});
+        shape("circle",{cx:x,cy:y,r,class:"thali-bowl"},bowl);shape("circle",{cx:x,cy:y,r:r-7,class:"thali-food"},bowl);
+        for(const [dx,dy] of [[-13,-7],[12,9],[0,16],[-8,5]])shape("circle",{cx:x+dx,cy:y+dy,r:4,class:"thali-garnish"},bowl);
       }
       shape("ellipse",{cx:147,cy:220,rx:53,ry:37,transform:"rotate(-18 147 220)",class:"thali-roti"});shape("ellipse",{cx:144,cy:210,rx:48,ry:31,transform:"rotate(12 144 210)",class:"thali-roti"});
       for(const [x,y] of [[129,206],[151,220],[159,197],[120,218]])shape("circle",{cx:x,cy:y,r:3,class:"thali-garnish"});
-      shape("path",{d:"M131 54 Q118 43 131 31 Q143 19 131 8 M157 53 Q144 40 157 28 Q168 16 157 5 M251 53 Q239 41 251 29 Q263 17 251 5",class:"thali-steam"});
+      for(const [i,d] of ["M131 54 Q118 43 131 31 Q143 19 131 8","M157 53 Q144 40 157 28 Q168 16 157 5","M251 53 Q239 41 251 29 Q263 17 251 5"].entries())
+        shape("path",{d,class:"thali-steam thali-motion thali-steam-"+i});
       return add(el("div","auth-art"),[svg]);
     }
     case "termsCheckbox": {
@@ -2826,6 +2829,10 @@ document.addEventListener("keydown", event => {
   }
 });
 document.addEventListener("scroll", hideIconTooltip, { capture: true, passive: true });
+// Decorative motion never runs in a hidden browser tab.
+function updatePreviewVisibility(){document.documentElement.toggleAttribute("data-preview-hidden",document.hidden);}
+document.addEventListener("visibilitychange",updatePreviewVisibility);
+updatePreviewVisibility();
 window.addEventListener("resize", hideIconTooltip);
 
 theme.value = readStorage(storageKey + "-theme") || "system";

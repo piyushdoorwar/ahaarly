@@ -938,7 +938,7 @@ const Ahaarly = (() => {
       signIn:[row("auth-brand",mark(true),t("Ahaarly","large")),t("Log what you eat by chatting","bodyLarge","muted"),
         node("google",{action:busy?null:open("google"),busy:ui.busy?.operation==="signIn"})]
     };
-    return screen("",[node("authArtwork",{still:state!=="signIn"}),node("structured",{className:"auth-bottom"},[
+    return screen("",[node("authArtwork",{still:state!=="signIn"||busy||!!ui.modal}),node("structured",{className:"auth-bottom"},[
       blocks[state]||blocks.signIn,ui.error&&statusLine(ui.error,"failed"),
       busy&&state!=="signIn"&&statusLine("Checking account status…","running"),
       row("auth-links",button("Terms of Service",busy?null:open("terms"),"text"),button("Privacy Policy",busy?null:open("privacyPolicy"),"text"))

@@ -201,10 +201,19 @@
 .thali-food {fill:currentColor;opacity:.28;}
 .thali-garnish {fill:currentColor;opacity:.7;}
 .thali-roti {fill:var(--primaryTint);stroke:currentColor;stroke-width:2;}
+.thali-halo {fill:none;stroke:currentColor;stroke-width:1.5;opacity:.13;transform-box:fill-box;transform-origin:center;animation:thali-breathe 8s ease-in-out infinite;}
+.thali-drift {animation:thali-drift 8s ease-in-out infinite;}
+.thali-drift-1 {animation-delay:-2.6s;}
+.thali-drift-2 {animation-delay:-5.2s;}
 .thali-steam {fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;opacity:.6;animation:thali-steam 8s ease-in-out infinite;}
-.thali-art.still .thali-steam {animation:none;}
-@keyframes thali-steam {0%,100%{transform:translateY(3px);opacity:.45}50%{transform:translateY(-4px);opacity:.75}}
-@media(prefers-reduced-motion:reduce){.thali-steam{animation:none}}
+.thali-steam-1 {animation-delay:-2.6s;}
+.thali-steam-2 {animation-delay:-5.2s;}
+@keyframes thali-steam {0%,100%{transform:translateY(4px);opacity:.25}50%{transform:translateY(-7px);opacity:.8}}
+@keyframes thali-drift {0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes thali-breathe {0%,100%{transform:scale(.98);opacity:.08}50%{transform:scale(1.045);opacity:.23}}
+.thali-art.still .thali-motion {animation:none;}
+:root[data-preview-hidden] .thali-motion, #app:has(.overlay) .thali-motion {animation-play-state:paused;}
+@media(prefers-reduced-motion:reduce){.thali-art .thali-motion{animation:none}}
 .auth-draft .auth-bottom {flex:none;display:flex;flex-direction:column;gap:12px;width:100%;max-width:420px;align-self:center;padding:16px var(--page-gutter,16px) 16px;}
 .auth-brand {gap:8px;}
 .auth-brand .mark {width:40px;height:40px;}
