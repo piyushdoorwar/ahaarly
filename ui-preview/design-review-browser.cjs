@@ -76,6 +76,11 @@ async function run(){
       assert.ok(await history.evaluate(e=>{e.scrollTop=100;return e.scrollTop>0;}));
     } finally {await polishPage.close();}
     await openSettings();
+    const nav=app.locator(".settings-navigation .link-row");
+    assert.equal(await nav.count(),6);
+    assert.ok((await nav.evaluateAll(rows=>rows.map(row=>({border:getComputedStyle(row).borderTopWidth,height:row.getBoundingClientRect().height,background:getComputedStyle(row).backgroundColor,icons:row.querySelectorAll(".icon").length})))).every(row=>row.border==="0px"&&row.height>=56&&row.background==="rgba(0, 0, 0, 0)"&&row.icons===2));
+    assert.equal(await app.locator(".settings-navigation .link-row > .icon:first-child").first().evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)");
+    assert.equal(await app.locator(".account-card").evaluate(e=>getComputedStyle(e).borderTopWidth),"0px");
     const band=await styles("#app .page-band");
     assert.equal(band.paddingLeft,"12px");
     assert.equal((await body()).paddingTop,"0px");

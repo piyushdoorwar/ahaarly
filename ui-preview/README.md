@@ -155,3 +155,5 @@ See [coverage.md](coverage.md) for the screen/overlay inventory and open gates. 
 WS-13: public website refreshed to match the current Day Chat header, plus attachment chooser, review receipt and updated feature/install copy, with illustrated Dashboard/My Foods. The public E2E screenshot suite now checks the actual site CSS, not a draft overlay. Admin real-form contrast checks cover both themes. App preview remains separate; native draft choices are unchanged.
 
 Canonical polish (LK-08/27/41/42): empty chat retains the estimate warning, not an idle Send hint; starter cards and their labels are centered. Scroll the drawer and other app content normally (no visible scrollbar); label details use a 16px glyph with 48px independent target. Browser review checks the centered geometry, scrollability and icon dimensions.
+
+LK-43..46: Settings uses flat grouped Connections and Legal rows with plain aligned icons and retained chevrons. Account and empty-chat starter cards are filled, not outlined. Field/focus/error outlines and complex nutrition surfaces stay intact. Review in light/dark, narrow/wide and larger text.

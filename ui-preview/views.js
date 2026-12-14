@@ -1124,14 +1124,16 @@ const Ahaarly = (() => {
       }
       case "settings": return screen("Settings", [
         node("account", { name: demo.name, email: demo.email }, [button("Sign out", open("signOut"), "danger")]),
-        node("structured", { className: "settings-tiles" }, [
+        section("Connections", node("structured", { className: "settings-navigation" }, [
           link("AI setup", "Your Claude key and model", go("ai"), "", "key"),
           link("Health Connect", "What Ahaarly reads and writes", go("health"), "", "link"),
           link("Backup", "Google Drive and backup files", go("backup"), "", "backup"),
-          link("Usage", "Claude requests and token use", go("usage"), "", "dashboard"),
+          link("Usage", "Claude requests and token use", go("usage"), "", "dashboard")
+        ])),
+        section("Legal", node("structured", { className: "settings-navigation" }, [
           link("Privacy Policy", "How Ahaarly handles your data", go("privacy"), "", "privacy"),
           link("Terms of Service", "Eligibility and conditions of use", open("terms"), "", "info")
-        ]),
+        ])),
         section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), preference:true, disabled:!!ui.busy },preferenceFeedback("retention",ui)),
         section("Glass size",t("For quick drink entries.","bodyMedium","muted"),row("wrap",[200,250,300].map(ml=>chip(ml+" mL",ui.busy?null:["setPreference","quickGlassMl",ml],D.glassSize(sx)===ml)),chip("Custom",ui.busy?null:open("customGlass"),![200,250,300].includes(D.glassSize(sx)))),t("Saved size: "+number(D.glassSize(sx))+" mL","label","muted"),preferenceFeedback("quickGlassMl",ui)),
         section("Meal planning",preferenceSwitch("mealPlanSuggestion",sx,ui)),
