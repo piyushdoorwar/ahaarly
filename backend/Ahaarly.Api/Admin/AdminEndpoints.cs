@@ -82,7 +82,10 @@ internal static class AdminEndpoints
 
     private static async Task<IResult> Home(CatalogDb db, LookupSnapshot snapshots, TimeProvider time,
         AccountAdmission admission, CancellationToken ct) =>
-        AdminViews.Home(await Stats(db, snapshots, time, ct), await admission.ReadAsync(db, ct));
+        AdminViews.Home(await Stats(db, snapshots, time, ct), await admission.ReadAsync(db, ct),
+            await db.Drafts.AsNoTracking().Where(row => row.ReviewedAt == null)
+                .GroupBy(row => row.Channel).Select(g => new { Channel = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Channel, x => x.Count, ct));
 
     private static async Task<IResult> Admit(HttpContext http, CatalogDb db, AccountAdmission admission, CancellationToken ct)
     {
@@ -209,8 +212,18 @@ internal static class AdminEndpoints
         });
     }
 
-    private static async Task<IResult> Queue(HttpContext http, ProductCatalog catalog, CancellationToken ct) =>
-        AdminViews.Queue(await catalog.QueueAsync(AdminAccess.Actor(http), Page(http), ct), Page(http));
+    private static async Task<IResult> Queue(HttpContext http, ProductCatalog catalog, CancellationToken ct)
+    {
+        var query = http.Request.Query["q"].ToString().Trim();
+        var source = http.Request.Query["source"].ToString();
+        var action = http.Request.Query["action"].ToString();
+        if (query.Length > 200 || source is not ("" or "android" or "via_mcp" or "admin") ||
+            action is not ("" or "add" or "update" or "retire" or "restore"))
+            return AdminViews.Problem("Choose a valid filter and use 200 characters or fewer.", 400);
+        var filter = new ReviewFilter(query, source, action);
+        var page = Page(http);
+        return AdminViews.Queue(await catalog.QueueAsync(AdminAccess.Actor(http), page, ct, filter), page, filter);
+    }
 
     private static async Task<IResult> ReviewGroup(string barcode, ProductCatalog catalog, CancellationToken ct)
     {

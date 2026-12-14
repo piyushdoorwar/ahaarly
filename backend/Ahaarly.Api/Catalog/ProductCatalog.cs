@@ -6,7 +6,12 @@ namespace Ahaarly.Api.Catalog;
 internal enum LookupOutcome { Catalog, Missing, Unavailable, MyFoods }
 
 internal sealed record CatalogPage(IReadOnlyList<ProductVersion> Products, int? NextPage);
-internal sealed record CatalogDraftGroup(string Barcode, int Count, DateTimeOffset Latest, DraftChoice[] OperatorDrafts);
+internal sealed record CatalogDraftGroup(string Barcode, int Count, DateTimeOffset Latest, DraftChoice[] OperatorDrafts,
+    string? Name = null, string? Brand = null, string? Channel = null);
+internal sealed record ReviewFilter(string Query = "", string Source = "", string Action = "")
+{
+    internal bool Active => Query.Length > 0 || Source.Length > 0 || Action.Length > 0;
+}
 internal sealed record DraftChoice(Guid Id, string Label);
 internal sealed record CatalogChange(string Action, ProductData Product, int BaseVersion, string? Reason = null);
 internal sealed record PendingDraft(Guid Id, ProductData Product, string Action, int BaseVersion,
@@ -76,22 +81,52 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
             result.Length > PageSize ? page + 1 : null);
     }
 
-    internal async Task<CatalogDraftGroup[]> QueueAsync(string actor, int page, CancellationToken cancellation)
+    internal async Task<CatalogDraftGroup[]> QueueAsync(string actor, int page, CancellationToken cancellation,
+        ReviewFilter? filter = null)
     {
+        filter ??= new();
         var pending = database.Drafts.AsNoTracking().Where(draft => draft.ReviewedAt == null);
+        if (filter.Source.Length > 0) pending = pending.Where(draft => draft.Channel == filter.Source);
+        if (filter.Action.Length > 0) pending = pending.Where(draft => draft.Action == filter.Action);
+        foreach (var word in filter.Query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            // Query JSON scalar fields, not the entire document. Provider SQL is fixed;
+            // FromSqlInterpolated binds literal search terms as parameters, not patterns.
+            var barcode = new ProductLookupRequest(word).CanonicalBarcode() ?? word;
+            var matches = database.Database.IsNpgsql()
+                ? database.Drafts.FromSqlInterpolated($"""
+                    SELECT * FROM catalog.drafts WHERE
+                    strpos("Barcode", {barcode}) > 0 OR strpos("Barcode", {word}) > 0 OR
+                    strpos(lower(coalesce("Document"->>'name', '')), lower({word})) > 0 OR
+                    strpos(lower(coalesce("Document"->>'brand', '')), lower({word})) > 0
+                    """)
+                : database.Drafts.FromSqlInterpolated($"""
+                    SELECT * FROM drafts WHERE
+                    instr("Barcode", {barcode}) > 0 OR instr("Barcode", {word}) > 0 OR
+                    instr(lower(coalesce(json_extract("Document", '$.name'), '')), lower({word})) > 0 OR
+                    instr(lower(coalesce(json_extract("Document", '$.brand'), '')), lower({word})) > 0
+                    """);
+            pending = pending.Where(draft => matches.Any(match => match.Id == draft.Id));
+        }
         var groups = await pending.GroupBy(draft => draft.Barcode)
             .Select(group => new { Barcode = group.Key, Count = group.Count(), Latest = group.Max(draft => draft.CreatedAt) })
             .OrderByDescending(group => group.Latest).ThenBy(group => group.Barcode)
             .Skip((page - 1) * PageSize).Take(PageSize + 1).ToArrayAsync(cancellation);
         var barcodes = groups.Take(PageSize).Select(group => group.Barcode).ToArray();
-        var operatorDrafts = await pending.Where(draft => draft.Operator == actor && barcodes.Contains(draft.Barcode))
-            .OrderByDescending(draft => draft.CreatedAt)
-            .Select(draft => new { draft.Id, draft.Barcode, draft.Action, draft.Document })
+        var visible = await pending.Where(draft => barcodes.Contains(draft.Barcode))
+            .OrderByDescending(draft => draft.CreatedAt).ThenByDescending(draft => draft.Id)
+            .Select(draft => new { draft.Id, draft.Barcode, draft.Action, draft.Document, draft.Channel, draft.Operator })
             .ToArrayAsync(cancellation);
-        var choices = operatorDrafts.ToLookup(draft => draft.Barcode,
+        var choices = visible.Where(draft => draft.Operator == actor).ToLookup(draft => draft.Barcode,
             draft => new DraftChoice(draft.Id, $"{draft.Action} · {ProductRules.Read(draft.Document).Name}"));
-        return groups.Select(group => new CatalogDraftGroup(
-            group.Barcode, group.Count, group.Latest, choices[group.Barcode].ToArray())).ToArray();
+        var latest = visible.ToLookup(draft => draft.Barcode);
+        return groups.Select(group =>
+        {
+            var row = latest[group.Barcode].FirstOrDefault();
+            var product = row is null ? null : ProductRules.Read(row.Document);
+            return new CatalogDraftGroup(group.Barcode, group.Count, group.Latest,
+                choices[group.Barcode].ToArray(), product?.Name, product?.Brand, row?.Channel);
+        }).ToArray();
     }
 
     internal Task<CatalogDraft[]> DraftsAsync(string barcode, CancellationToken cancellation) =>

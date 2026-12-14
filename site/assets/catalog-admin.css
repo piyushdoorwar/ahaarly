@@ -47,6 +47,10 @@ main { grid-area: main; min-width: 0; overflow: auto; }
 .metric .icon-tile { width: 36px; height: 36px; display: grid; place-items: center; flex: none; border-radius: var(--radius); color: var(--accent); background: var(--primary-tint); }
 .metric strong,.metric dd { display: block; font-size: 23px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 a.metric:hover,a.metric:focus-visible { box-shadow: inset 0 -3px var(--accent); }
+.metric-open { margin-inline-start: auto; color: var(--accent); font-weight: 500; }
+.review-product { min-width: 180px; }
+.review-product a { font-weight: 600; }
+.review-brand { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
 .fields { margin-top: var(--space-m); align-items: start; }
 .fields.nutrients { grid-template-columns: repeat(auto-fit,minmax(min(100%, 150px),1fr)); }
 label { display: grid; gap: var(--space-xs); font-weight: 500; font-size: 13px; color: var(--ink); min-width: 0; }

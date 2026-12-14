@@ -20,7 +20,7 @@ internal static partial class AdminViews
         ("labelReader", "Label reading method"), ("appVersion", "App version"),
     ];
 
-    internal static IResult Home(AdminStats stats, AccountCapacity capacity)
+    internal static IResult Home(AdminStats stats, AccountCapacity capacity, IReadOnlyDictionary<string, int>? sources = null)
     {
         var counts = stats.Lookups.Outcomes;
         return Page("Overview", $"""
@@ -29,6 +29,15 @@ internal static partial class AdminViews
                 {Metric("Approved products", stats.ApprovedProducts, "/admin/catalog", "inventory_2")}
                 {Metric("Pending drafts", stats.PendingDrafts, "/admin/review", "fact_check")}
             </section>
+            <form class="filters" method="get" action="/admin/review">
+                <label class="search">Find a product<span class="search-field">{Icon("search")}<input type="search" name="q" maxlength="200" placeholder="Name, brand or barcode"></span></label>
+                <button>Search review queue</button><button formaction="/admin/catalog">Search approved catalog</button>
+            </form>
+            <section class="panel"><h2>Pending drafts by source</h2><div class="metrics">
+                {Metric("Android app", sources?.GetValueOrDefault("android") ?? 0, "/admin/review?source=android", "fact_check")}
+                {Metric("MCP", sources?.GetValueOrDefault("via_mcp") ?? 0, "/admin/review?source=via_mcp", "fact_check")}
+                {Metric("Admin", sources?.GetValueOrDefault("admin") ?? 0, "/admin/review?source=admin", "fact_check")}
+            </div></section>
             <section class="panel"><h2>Barcode lookups</h2>
                 <dl class="metrics">
                     {Metric("My Foods", counts["MyFoods"])}{Metric("Ahaarly catalog", counts["Catalog"])}
@@ -57,7 +66,7 @@ internal static partial class AdminViews
             var tile = $"""<span class="icon-tile">{Icon(icon)}</span>""";
             return href is null
                 ? $"""<div class="metric">{tile}<div><dt>{H(label)}</dt><dd>{value:N0}</dd></div></div>"""
-                : $"""<a class="metric" href="{href}">{tile}<div><span>{H(label)}</span><strong>{value:N0}</strong></div></a>""";
+                : $"""<a class="metric metric-link" href="{H(href)}">{tile}<div><span>{H(label)}</span><strong>{value:N0}</strong></div><span class="metric-open">View</span></a>""";
         }
     }
 
@@ -241,8 +250,16 @@ internal static partial class AdminViews
         </form>
         """);
 
-    internal static IResult Queue(CatalogDraftGroup[] groups, int page)
+    internal static IResult Queue(CatalogDraftGroup[] groups, int page, ReviewFilter? filter = null)
     {
+        filter ??= new();
+        string Option(string value, string label, string selected) =>
+            $"""<option value="{H(value)}" {(value == selected ? "selected" : "")}>{H(label)}</option>""";
+        var source = Option("", "All sources", filter.Source) + Option("android", "Android app", filter.Source) +
+            Option("via_mcp", "MCP", filter.Source) + Option("admin", "Admin", filter.Source);
+        var action = Option("", "All actions", filter.Action) + Option("add", "New product", filter.Action) +
+            Option("update", "Correction", filter.Action) + Option("retire", "Retirement", filter.Action) +
+            Option("restore", "Restore", filter.Action);
         var rows = groups.Take(ProductCatalog.PageSize).Select(group =>
         {
             var check = group.OperatorDrafts.Length switch
@@ -256,18 +273,27 @@ internal static partial class AdminViews
                     </select>
                     """,
             };
-            return $"""<tr><td>{check}</td><td class="mono"><a href="/admin/review/{group.Barcode}">{group.Barcode}</a></td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td></tr>""";
+            var origin = group.Channel switch { "android" => "Android app", "via_mcp" => "MCP", "admin" => "Admin", _ => "Unknown" };
+            return $"""<tr><td>{check}</td><td class="review-product"><a href="/admin/review/{group.Barcode}">{Show(group.Name)}</a><span class="review-brand">{Show(group.Brand)}</span></td><td class="mono"><a href="/admin/review/{group.Barcode}">{group.Barcode}</a></td><td>{H(origin)}</td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td></tr>""";
         });
-        var items = groups.Length == 0 ? Notice("No drafts waiting for review.", "empty") : $"""
+        var items = groups.Length == 0 ? Notice(filter.Active ? "No drafts match these filters." : "No drafts waiting for review.", "empty") : $"""
             <form method="post" action="/admin/review/bulk">
-                <div class="scroll"><table><thead><tr><th>Bulk approval</th><th>Barcode</th><th>Drafts</th>
+                <div class="scroll"><table><thead><tr><th>Bulk approval</th><th>Product / brand</th><th>Barcode</th><th>Source</th><th>Drafts</th>
                     <th>Latest submission</th></tr></thead><tbody>{string.Join("", rows)}</tbody></table></div>
                 <div class="actions"><button class="primary">Approve selected drafts</button></div>
             </form>
             """;
         return Page("Review queue", $"""
             <div class="heading"><p>Review product changes by barcode. Select one operator draft per barcode for bulk approval.</p><a class="button primary" href="/admin/review/new">{Icon("add")}Add draft</a></div>
-            {items}{Pagination(page, groups.Length > ProductCatalog.PageSize, "/admin/review")}
+            <form class="filters" method="get" action="/admin/review">
+                <label class="search">Search by barcode, name or brand<span class="search-field">{Icon("search")}<input type="search" name="q" value="{H(filter.Query)}" maxlength="200"></span></label>
+                <label>Source<select name="source">{source}</select></label>
+                <label>Action<select name="action">{action}</select></label>
+                <button>Search</button><a class="button" href="/admin/review">Clear filters</a>
+            </form>
+            {(filter.Active ? "<p>Showing matching drafts. Open a barcode to see all pending versions.</p>" : "")}
+            {items}{Pagination(page, groups.Length > ProductCatalog.PageSize, "/admin/review",
+                "&q=" + Uri.EscapeDataString(filter.Query) + "&source=" + Uri.EscapeDataString(filter.Source) + "&action=" + Uri.EscapeDataString(filter.Action))}
             """);
     }
 
