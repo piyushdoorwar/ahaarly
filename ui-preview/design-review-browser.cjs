@@ -178,6 +178,11 @@ async function run(){
     await app.getByRole("button",{name:"Chat menu",exact:true}).click();
     await app.getByRole("button",{name:"Dashboard",exact:true}).click();
     const activity=app.locator(".dashboard-card").filter({has:page.getByRole("heading",{name:"Activity",exact:true})});
+    const nutrition=app.locator(".dashboard-card").filter({has:page.getByRole("heading",{name:"Nutrition",exact:true})});
+    assert.equal(await nutrition.evaluate(e=>getComputedStyle(e).borderTopWidth),"0px");
+    assert.equal(await nutrition.locator(".dashboard-macros .metric").first().evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)");
+    assert.ok(await nutrition.getByRole("button",{name:"View nutrition",exact:true}).isVisible());
+    assert.match(await app.locator(".dashboard-card").filter({has:page.getByRole("heading",{name:"Today's plan",exact:true})}).innerText(),/meals logged|All planned meals logged/);
     await app.getByText("Today's plan",{exact:true}).scrollIntoViewIfNeeded();
     await screenshot("dashboard-plan-360-light");
     await select("connections","steps-refresh-updated");
@@ -208,6 +213,16 @@ async function run(){
     assert.equal(await app.locator('input[name="email"]').count(),0);
     assert.ok(await app.getByText("ananya@example.com",{exact:true}).isVisible());
     assert.ok(await app.getByRole("button",{name:"Change photo",exact:true}).isVisible());
+    assert.equal(await app.getByRole("button",{name:"Remove photo",exact:true}).count(),0);
+    await app.getByRole("button",{name:"Change photo",exact:true}).click();
+    const photoActions=app.getByRole("dialog",{name:"Profile photo",exact:true});
+    assert.equal(await photoActions.getByRole("button",{name:"Remove photo",exact:true}).count(),0);
+    await photoActions.getByRole("button",{name:"Change photo",exact:true}).click();
+    await app.getByRole("dialog",{name:"Choose photo",exact:true}).getByRole("button",{name:/sample photo/i}).click();
+    await app.getByRole("button",{name:"Change photo",exact:true}).click();
+    assert.ok(await photoActions.getByRole("button",{name:"Replace photo",exact:true}).isVisible());
+    await photoActions.getByRole("button",{name:"Remove photo",exact:true}).click();
+    assert.equal(await saveProfile.isDisabled(),true);
     const nameField=app.getByRole("textbox",{name:"Name",exact:true});
     const originalName=await nameField.inputValue();
     await nameField.fill("Edited name");

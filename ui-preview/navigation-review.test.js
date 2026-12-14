@@ -45,3 +45,11 @@ test("PR-14 profile footer is gated by actual changes",()=>{
  assert.equal(V.dirtyPage(s,{page:"profile",fields:{name:s.profile.name}}),false);
  assert.equal(V.dirtyPage(s,{page:"profile",fields:{name:"new"}}),true);
 });
+
+test("PR-15 photo action sheet only offers removal when a photo exists",()=>{
+ const s=V.seed();const ui={page:"profile",fields:{},modal:{id:"profilePhotoActions",data:{}}};
+ assert.ok(nodes(V.overlay(s,ui)).some(n=>n.label==="Change photo"));
+ assert.ok(!nodes(V.overlay(s,ui)).some(n=>n.label==="Remove photo"));
+ ui.fields.photo="sample";const actions=nodes(V.overlay(s,ui));
+ assert.ok(actions.some(n=>n.label==="Replace photo"));assert.ok(actions.some(n=>n.label==="Remove photo"));
+});

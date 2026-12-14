@@ -2117,7 +2117,7 @@ function dispatch(action) {
         ui.photos = [...ui.photos, ...b].slice(0, V.MAX_ATTACHMENTS);
       close(true); break;
     case "removePhoto": ui.photos = ui.photos.filter((_, index) => index !== a); ui.labelHint=""; break;
-    case "removeProfilePhoto": ui.fields.photo = ""; break;
+    case "removeProfilePhoto": if (!ui.busy) { ui.fields.photo = ""; close(true); } break;
     case "zoom": ui.zoom = Math.min(3, Math.max(1, (ui.zoom || 1) + a * 0.5)); break;
     case "toggleZoom": ui.zoom = ui.zoom > 1 ? 1 : 2; break;
     case "changePhoto": data.index = Math.max(0, Math.min(data.photos.length - 1, data.index + a)); ui.zoom = 1; break;

@@ -805,7 +805,7 @@ const Ahaarly = (() => {
       return node("structured", { className: "dashboard-source-slot" }, [action]);
     };
     const targetDifference = (m, value, target) => {
-      if (value < target) return number(target - value) + " " + m.unit + " remaining";
+      if (value < target) return number(target - value) + " " + m.unit + " left";
       if (m.key !== "kcal") return "Target reached";
       return value === target ? "At target" : number(value - target) + " " + m.unit + " above target";
     };
@@ -816,9 +816,8 @@ const Ahaarly = (() => {
         t(m.label, "label"),
         value == null ? node("structured", { className: "dashboard-amount placeholder" }, [t(checking || m.key === "steps" && (!sx.steps || healthUnavailable) ? "—" : empty || "No data", "title")])
           : node("dashboardAmount", { value: number(value), unit: m.unit }),
-        target ? [note("Target " + number(target) + " " + m.unit),
-          meter([value == null ? 0 : Math.min(100, value / target * 100), m.color]),
-          value != null && note(targetDifference(m, value, target))
+        target ? [meter([value == null ? 0 : Math.min(100, value / target * 100), m.color]),
+          note("of " + number(target) + " " + m.unit + (value == null ? "" : " · " + targetDifference(m, value, target)))
         ] : button("Set " + m.label.toLowerCase() + " target", go("profile"), "text")
       ]);
     };
@@ -865,7 +864,7 @@ const Ahaarly = (() => {
       const showValues = Boolean(ui.dailyValues?.[m.key]);
       const target = targetOf(m);
       return dashcard(m.label, "", row("nowrap dashboard-card-tools", sourceIcon(m.source),
-        label && icon("visibility", label, go(detail), true)),
+        label && icon("next", label, go(detail), true)),
         node("dashboardAmount", { value: completed.length ? number(completed.reduce((sum, point) => sum + point, 0) / completed.length) : "—",
           unit: completed.length ? m.unit : "" }),
         note(completed.length ? "Daily average · " + completed.length + " of 6 completed days" : "No data on completed days"),
@@ -883,7 +882,7 @@ const Ahaarly = (() => {
     return screen("Dashboard", [
       week ? dashboardMetrics.map(weeklyCard) : [
         dashcard("Nutrition", "meal-unknown", row("nowrap dashboard-card-tools", sourceIcon("otherNutrition"),
-          icon("visibility", "View nutrition", go("nutrition"), true)),
+          icon("next", "View nutrition", go("nutrition"), true)),
           node("structured", { className: "dashboard-metrics" }, [stat(calories), stat(protein)]),
           node("structured", { className: "dashboard-macros" }, [
             metrics(...[["c", "Carbs"], ["f", "Fat"], ["fiber", "Fibre"]]
@@ -891,17 +890,22 @@ const Ahaarly = (() => {
           ])),
         dashcard("Hydration", "drink", row("nowrap dashboard-card-tools", sourceIcon("otherDrinks"),
           icon("add", "Add drink", open("editDrink", { date: today }), true),
-          icon("visibility", "View drinks", go("drinks"), true)),
+          icon("next", "View drinks", go("drinks"), true)),
           stat(hydration, "No drinks logged")),
-        (()=>{const active=D.activeTodayPlan(s);if(!active)return null;const {plan,chat,index}=active;return dashcard("Today's plan","meal-unknown",null,
-          note(plan.scope==="rest_of_day"?"Rest of today":"Full day"),plan.meals.map(meal=>row("between",col(t(meal.title,"bodyLarge"),note(meal.description)),D.fixtureMealProjection(chat,D.fixtureMealLink(chat,plan,meal),s.foodLog).state==="logged"&&node("status",{text:"Logged",state:"done"}))),
-          t(number(D.fixturePlanTotal(plan))+" kcal planned"+(s.profile.calories?" · Target "+number(s.profile.calories)+" kcal":""),"bodyMedium"),button("Open in chat",["selectChat",chat.id,index],"secondary",true));})(),
+        (()=>{const active=D.activeTodayPlan(s);if(!active)return null;const {plan,chat,index}=active;
+          const meals=plan.meals.map(meal=>({meal,state:D.fixtureMealProjection(chat,D.fixtureMealLink(chat,plan,meal),s.foodLog).state}));
+          const logged=meals.filter(item=>item.state==="logged").length;
+          const next=meals.find(item=>item.state!=="logged");
+          return dashcard("Today's plan","meal-unknown",null,
+          note((plan.scope==="rest_of_day"?"Rest of today":"Full day")+" · "+logged+" of "+meals.length+" meals logged"),
+          next?col(note("Next meal"),t(next.meal.title,"title"),note(next.meal.description),next.state==="pending"&&node("status",{text:"Review pending",state:"waiting"})):node("status",{text:"All planned meals logged",state:"done"}),
+          note((plan.scope==="rest_of_day"?"Day total (logged at planning + planned): ":"Planned total: ")+number(D.fixturePlanTotal(plan))+" kcal"+(s.profile.calories?" · Target "+number(s.profile.calories)+" kcal":"")),button("Open in chat",["selectChat",chat.id,index],"text",true));})(),
         dashcard("Activity", "footsteps", row("nowrap dashboard-card-tools", sourceIcon("steps"),
           ui.stepsRefreshing ? { ...icon("status-running", "Refreshing steps", null), tone: "refresh-running" }
             : icon("refresh", "Refresh steps", !checking && sx.steps && ui.mode !== "health-unavailable" ? ["refreshSteps"] : null, true)), stat(steps, "No step data"),
           ui.stepsRefreshing?node("status",{text:"Refreshing steps…",state:"running",live:true}):stepRead.detail&&node("status",{text:stepRead.detail,state:stepRead.failed?"failed":"waiting",live:true}))
       ]
-    ], { ...opts, band: "Nutrition, hydration and activity", preBody: [node("structured", { className: "dashboard-period" }, [period])] });
+    ], { ...opts, className:"dashboard-screen", band: "Nutrition, hydration and activity", preBody: [node("structured", { className: "dashboard-period" }, [period])] });
   }
 
   const privacy = [
@@ -1182,9 +1186,8 @@ const Ahaarly = (() => {
         const fields = profileFields(p);
         return screen("Profile", [requiresUpdate(s, ui) && requiredUpdate("Profile changes stay on this phone until you update and sync resumes."),
           node("structured", { className: "profile-photo" }, [
-            node("structured", {className:"profile-avatar-edit"}, [avatar(s.profile.name, p.photo, true), {...icon("edit","Change photo",ui.busy?null:open("pickPhoto",{target:"profile"})), profileEdit:true}]),
-            t(s.profile.name || "Add your name","large"),node("text",{text:demo.email,style:"bodyMedium",tone:"muted",selectable:true}),
-            p.photo && button("Remove photo", ui.busy?null:["removeProfilePhoto"], "text")]),
+            node("structured", {className:"profile-avatar-edit"}, [avatar(s.profile.name, p.photo, true), {...icon("edit","Change photo",ui.busy?null:open("profilePhotoActions")), profileEdit:true}]),
+            t(s.profile.name || "Add your name","large"),node("text",{text:demo.email,style:"bodyMedium",tone:"muted",selectable:true})]),
           section("Personal information", fields[0], t("Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.", "bodyMedium", "muted"), node("structured",{className:"profile-pair"},[fields[1],fields[2]]),fields[3]),
           section("Daily nutrition goals", fields[4]),
           section("Food preferences",t("Optional. Allergies and restrictions guide planning; they are not logging warnings.","bodyMedium","muted"),
@@ -1366,6 +1369,13 @@ const Ahaarly = (() => {
             row("end", cancel(), button("Review nutrition", food ? ["reviewLocalLabel"] : null))
           ])
         ]);
+      }
+      case "profilePhotoActions": {
+        const photo=({...s.profile,...ui.fields}).photo;
+        return modal("Profile photo", [
+          button(photo?"Replace photo":"Change photo",ui.busy?null:open("pickPhoto",{target:"profile"},true),"text",true,"edit"),
+          photo&&button("Remove photo",ui.busy?null:["removeProfilePhoto"],"danger",true,"delete")
+        ],"sheet");
       }
       case "pickPhoto": {
         if (data.mode === "camera") {
