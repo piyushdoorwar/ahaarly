@@ -117,6 +117,20 @@ Re-read each Play Console form when filling it in; the questions change.
   Connect, a barcode result, the dashboard, My Foods, and the drink sheet. All from the
   local UI preview (`ui-preview/`) with invented foods and numbers (RL-11); never from a
   real device log.
+- PL-15a **How the graphics are made.** `ui-preview/store-graphics-browser.cjs` renders
+  all eight files in CI, in the **Play store graphics** workflow (run by hand, and on any
+  change to the preview or the graphic sources). The six screenshots come from the
+  preview's 360 x 640 device in light mode at 3x, so each is 1080 x 1920, from the seeded
+  demo account only. The icon is `ui-preview/store/play-icon.svg`: the launcher mark
+  (`ic_launcher_foreground` on `ic_launcher_background`) cropped to the adaptive icon's
+  visible area and drawn full-bleed, because Play rounds the corners itself. The feature
+  graphic is `ui-preview/store/feature-graphic.svg`, in the site's colours and type, with
+  the short description's wording. The PNGs are a workflow artifact that the operator
+  downloads and uploads in Play Console; they are not committed. Why: committed PNGs
+  would each need a pinned checksum (RL-10) and go stale with every UI change, while the
+  sources stay reviewable as text. The script fails if a screenshot shows a page error or
+  a size other than Play's. Terms impact: none; listing graphics add no feature, data
+  flow or service. Architecture impact: none (a CI artifact, no deployed component).
 
 ### Data safety answers
 
