@@ -109,6 +109,10 @@ fun MyFoodsScreen(
     val canSeed by vm.canSeed.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.refreshSeederAccess() }
     val colors = LocalAhaarlyColors.current
+    val discoveryAvailable = com.piyushdoorwar.ahaarly.ui.components.LocalShowLabelInsights.current
+    var discoveryOpen by remember { mutableStateOf(false) }
+    val discoveryOpener = remember { FocusRequester() }
+    LaunchedEffect(discoveryAvailable) { if (!discoveryAvailable) discoveryOpen = false }
     var query by rememberSaveable { mutableStateOf("") }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var edit by rememberSaveable { mutableStateOf(false) }
@@ -199,6 +203,8 @@ fun MyFoodsScreen(
                 item {
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = AhaarlySpacing.xs),
                         colors = ahaarlyOutlinedFieldColors(), label = { Text("Search saved foods") }, singleLine = true)
+                    if (discoveryAvailable) TextButton(onClick = { modalFocus.capture(discoveryOpener); discoveryOpen = true },
+                        modifier = Modifier.focusRequester(discoveryOpener)) { Text("Discover catalog") }
                 }
                 // MF-17: a confirmed review may have committed before the app stopped.
                 if (recovery != null || recoveryError != null) item {
@@ -347,7 +353,12 @@ fun MyFoodsScreen(
     )
     var webReview by remember { mutableStateOf<Pair<BarcodeMatch, MyFood>?>(null) }
     var webAttempt by remember(webReview) { mutableStateOf(FoodSaveAttempt()) }
-    modalFocus.RestoreWhenClosed(barcodeActions || barcodeOpen || match != null || webReview != null || addManually || storing)
+    if (discoveryAvailable && discoveryOpen) CatalogDiscovery(onDismiss = { discoveryOpen = false }, onMatch = { result ->
+        discoveryOpen = false
+        val saved = foods.firstOrNull { it.food.barcode == result.food.barcode }
+        match = result.copy(savedId = saved?.id)
+    })
+    modalFocus.RestoreWhenClosed(discoveryOpen || barcodeActions || barcodeOpen || match != null || webReview != null || addManually || storing)
     match?.let { result ->
         if (webReview == null) MyFoodEditor(result.food, busy = editorBusy, saveError = editorAttempt.error,
             onDismiss = { match = null }, onSave = { food ->
