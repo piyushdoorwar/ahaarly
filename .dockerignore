@@ -9,6 +9,7 @@
 !shared/
 !shared/label-insights/
 !shared/label-insights/LI-2026-1.json
+!shared/label-insights/LI-2026-2.json
 !backend/
 !backend/global.json
 !backend/dotnet-tools.json
