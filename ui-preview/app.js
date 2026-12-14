@@ -781,6 +781,10 @@ function composer(d) {
     ]))),
     capacityText,
     d.identityHint && block({type:"status",text:d.identityHint,state:"waiting",live:true,children:[]}),
+    d.productChoices?.length && add(el("div","col"), [
+      el("p","muted","Keep one set. Other photos will be removed from this draft; your message stays unchanged."),
+      ...d.productChoices.map(indices=>act("button text", "Keep only photo"+(indices.length===1?" ":"s ")+indices.map(i=>i+1).join(", "), ["keepProductPhotos",indices,[...d.photos]]))
+    ]),
     add(el("div", "composer"), [attachment,
       field, act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation"], [labelIcon("voice")]), send]),
     reason
@@ -2126,6 +2130,15 @@ function dispatch(action) {
       else if (V.attachmentCapacity(ui.photos.length, false, !ui.busy).canAddPhoto)
         ui.photos = [...ui.photos, ...b].slice(0, V.MAX_ATTACHMENTS);
       close(true); break;
+    case "keepProductPhotos": {
+      if (ui.page !== "day" || ui.busy || !Array.isArray(a) ||
+          JSON.stringify(ui.photos) !== JSON.stringify(b) ||
+          !V.productPhotoChoices(ui.photos).some(group=>JSON.stringify(group)===JSON.stringify(a))) return;
+      ui.photos=ui.photos.filter((_,index)=>a.includes(index));
+      ui.labelHint="";
+      notify("Selected product photos kept. Check your message and send when ready.");
+      break;
+    }
     case "removePhoto": ui.photos = ui.photos.filter((_, index) => index !== a); ui.labelHint=""; break;
     case "removeProfilePhoto": if (!ui.busy) { ui.fields.photo = ""; close(true); } break;
     case "zoom": ui.zoom = Math.min(3, Math.max(1, (ui.zoom || 1) + a * 0.5)); break;
