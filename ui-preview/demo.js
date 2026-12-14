@@ -121,7 +121,7 @@ const PreviewDemo = (() => {
       { id: 24, name: "Water", amount: 500, date: addDate(today, -5), time: "12:15", synced: true }
     ],
     profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "", avoidedFoods: [], allergies: [], otherAllergy: "", diet: "", addOns: [], focus: [], country: "", cuisines: [], otherCuisine: "" },
-    settings: { key: false, retention: "30 days", updates: true, nutrition: false, otherNutrition: false, otherDrinks: false, steps: false, syncDrinks: false, weight: false, height: false, bodyFat: false, shareSteps: false, activeCalories: false, exercise: false, history: false },
+    settings: { key: false, retention: "30 days", quickGlassMl:250, savePackagedFoods:true, mealPlanSuggestion:true, updates: true, nutrition: false, otherNutrition: false, otherDrinks: false, steps: false, syncDrinks: false, weight: false, height: false, bodyFat: false, shareSteps: false, activeCalories: false, exercise: false, history: false },
     drive: false, driveFiles: [], calls: [
       { id: 13, feature: "Chat", input: 832, output: 247, write: 120, read: 0, date: today, time: "08:15", model: "Claude Sonnet 4.6" },
       { id: 14, feature: "My Foods", input: 570, output: 120, write: 0, read: 0, date: addDate(today, -2), time: "11:32", model: "Claude Sonnet 4.6" }
@@ -444,6 +444,15 @@ const PreviewDemo = (() => {
     return {reason:"", field:null, drink:{...source, amount:amount(quantity), date, time}};
   }
   // LK-27 / spec 17: Add and Edit drink explain the first blocker beside Save; the same check gates Save.
+  const glassSizeReason=input=>validDrink(input)?"":"Enter a glass size greater than 0 and at most 100,000 mL.";
+  const glassSize=settings=>validDrink(settings?.quickGlassMl)?amount(settings.quickGlassMl):250;
+  const packagedSaveDefault=settings=>settings?.savePackagedFoods!==false;
+  function validPreviewPreference(key,value) {
+    if(key==="retention")return ["7 days","30 days","90 days","Keep forever"].includes(value);
+    if(key==="quickGlassMl")return typeof value==="number"&&!glassSizeReason(value);
+    if(["savePackagedFoods","mealPlanSuggestion","showLabelInsights","shareCatalogProducts","diagnosticsEnabled"].includes(key))return typeof value==="boolean";
+    return false;
+  }
   function drinkEditorValidation(f, draft, bottleCapacity, now = new Date()) {
     const type = draft.type || (["Water", "Coffee or tea"].includes(f.name) ? f.name : "Other nonalcoholic drink");
     const name = type === "Other nonalcoholic drink" ? value(f.name) || type : type;
@@ -595,7 +604,7 @@ const PreviewDemo = (() => {
       const bottle = /\b(?:half|full|finished my)\b/.test(input) && /\bbottle\b/.test(input) && state.bottleCapacity;
       // SK-41: a known set of sizes is asked with tappable options.
       if (!volume && !bottle) return { choice: { question: "How much did you drink?", multi: false, options: [
-        { label: "250 mL glass", value: "250" }, { label: "300 mL can", value: "300" }, { label: "500 mL bottle", value: "500" }] } };
+        { label: glassSize(state.settings)+" mL glass", value: String(glassSize(state.settings)) }, { label: "300 mL can", value: "300" }, { label: "500 mL bottle", value: "500" }] } };
       const ml = volume ? Number(volume[1]) * (volume[2] === "ml" ? 1 : 1000)
         : state.bottleCapacity * (/\bhalf\b/.test(input) ? 0.5 : 1);
       if (!validDrink(ml)) return { text: "What was the amount you drank? Enter a volume up to 100,000 mL." };
@@ -622,7 +631,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,activeTodayPlan, planningRequest, planSuggestion, fixturePlanTotal, stepsProjection, finishStepsFixture, ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,activeTodayPlan, planningRequest, planSuggestion, fixturePlanTotal, stepsProjection, finishStepsFixture, ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

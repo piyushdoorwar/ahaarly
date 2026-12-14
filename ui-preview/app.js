@@ -161,6 +161,7 @@ function fieldControl(d) {
   if (d.invalid) input.setAttribute("aria-invalid", "true");
   if (d.readOnly) input.readOnly = true;
   else if (d.input === "file") input.addEventListener("change", () => { if (input.files.length) readFiles(d.key, Array.from(input.files)); });
+  else if (d.preference) input.addEventListener("change",()=>dispatch(["setPreference",d.key,input.value]));
   else if (d.setting) input.addEventListener("change", () => {
     state.settings[d.key] = input.value;
     persist();
@@ -193,7 +194,7 @@ function fieldControl(d) {
         else review.removeAttribute("aria-describedby");
       }
     }
-    if (["editDrink", "serving", "rename", "barcode"].includes(ui.modal?.id)) {
+    if (["editDrink", "serving", "rename", "barcode","customGlass"].includes(ui.modal?.id)) {
       const footer = app.querySelector(".dialog [data-drink-proposal-footer]");
       const updated = V.overlay(state, ui)?.children.find(node => node.type === "drinkProposalFooter");
       if (footer && updated) {
@@ -1145,16 +1146,21 @@ function addUsage(feature, photos = false) {
 // LK-31 / ST-21: a Settings switch saves before it moves. Offline, a sharing opt-out is fixtured as
 // saved with its cleanup unfinished, so the switch stays off and locked until Retry.
 function savePreference(key, wanted) {
-  if (ui.busy) return;
+  if (ui.busy||!V.validPreviewPreference(key,wanted)) return;
   const errors = { ...ui.preferenceErrors };
   if (wanted && errors[key]?.cleanupPending) return;
   delete errors[key];
   ui.preferenceErrors = errors;
-  simulate("preference", online => {
-    if (online) { state.settings[key] = wanted; return; }
-    const cleanup = !wanted && Boolean(V.preferenceSwitches[key].cleanup);
-    if (cleanup) state.settings[key] = false;
-    ui.preferenceErrors[key] = { wanted, cleanupPending: cleanup, message: V.preferenceFailure(key, cleanup) };
+  simulate("preference", (online,mode) => {
+    const write=next=>localStorage.setItem(storageKey,JSON.stringify(next));
+    if (online&&mode!=="preference-save-failure") {
+      const next={...state,settings:{...state.settings,[key]:wanted}};
+      try{write(next);state=next;return;}catch{/* retain committed value */}
+    }
+    const cleanup = wanted===false && Boolean(V.preferenceSwitches[key]?.cleanup) && !online;
+    let cleaned=false;
+    if(cleanup){const next={...state,settings:{...state.settings,[key]:false}};try{write(next);state=next;cleaned=true;}catch{}}
+    ui.preferenceErrors[key] = { wanted, cleanupPending: cleaned, message: V.preferenceFailure(key, cleaned) };
   }, { key });
 }
 // LK-31: a Health Connect switch saves before it moves; offline keeps the saved value with an error.
@@ -1564,7 +1570,7 @@ function leaveFoodDraft() {
 }
 function snapshot() {
   const { chats, foodLog, foods, drinks, profile, calls, bottleCapacity } = state;
-  const preferences = Object.fromEntries(["retention"].map(key => [key, state.settings[key]]));
+  const preferences = Object.fromEntries(["retention","quickGlassMl","savePackagedFoods","mealPlanSuggestion"].filter(key=>V.validPreviewPreference(key,state.settings[key])).map(key=>[key,state.settings[key]]));
   return { version: 1, chats, foodLog, foods, drinks, profile, calls, bottleCapacity, preferences };
 }
 function prepareRestore(copy) {
@@ -2031,9 +2037,9 @@ function dispatch(action) {
     }
     case "form": draft[a] = b; break;
     case "formToggle":
-      draft[a] = !(draft[a] ?? (a === "scale"));
+      draft[a] = !(draft[a] ?? (a === "scale" || (a==="add"&&m.id==="packaged"&&V.packagedSaveDefault(state.settings))));
       break;
-    case "drinkAmount": draft.amountMode = a; if (a === "250 mL") draft.amount = 250; break;
+    case "drinkAmount": draft.amountMode = a; if (a === V.glassSize(state.settings)+" mL") draft.amount = V.glassSize(state.settings); break;
     case "period": ui.period = a; ui.weekDate = V.today; break;
     case "weekDate": ui.weekDate = a; break;
     case "dailyValues": ui.dailyValues = { ...ui.dailyValues, [a]: !ui.dailyValues?.[a] }; break;
@@ -2395,7 +2401,7 @@ function dispatch(action) {
       if (data.proposal) return;
       const rows = state.drinks;
       const previous = rows.find(f => f.id === data.id);
-      const form = { name: "Water", amount: 250, time: "14:30", date: data.date || state.date, ...previous, ...draft };
+      const form = { name: "Water", amount: V.glassSize(state.settings), time: "14:30", date: data.date || state.date, ...previous, ...draft };
       // LK-27: Save is disabled with its reason shown; this check only guards a stale press.
       const checked = V.drinkEditorValidation(form, draft, state.bottleCapacity);
       if (checked.reason) break;
@@ -2502,7 +2508,7 @@ function dispatch(action) {
       const reason = V.packagedReviewReason(f, quantity, date, draft.time ?? "");
       if (reason) { notify(reason); break; }
       const time = draft.time ? draft.time.padStart(5, "0") : new Date().toTimeString().slice(0, 5);
-      review([{ ...scaleFood(f, amount(quantity), f.unit), id: undefined, myFoodId:data.saved?f.id:undefined, date, time, meal: draft.meal || "Other" }], [], draft.add ? f : undefined); break;
+      review([{ ...scaleFood(f, amount(quantity), f.unit), id: undefined, myFoodId:data.saved?f.id:undefined, date, time, meal: draft.meal || "Other" }], [], !data.saved&&(draft.add??V.packagedSaveDefault(state.settings)) ? f : undefined); break;
     }
     case "draftFood": beginFoodDraft(a, state.foods.find(f => f.id === a) || null); break;
     case "resumeFoodChat": {
@@ -2657,6 +2663,12 @@ function dispatch(action) {
       });
       break;
     case "removeKey": startKeyRemovalFixture(m); return;
+    case "setPreference": if(ui.page==="settings"&&V.validPreviewPreference(a,b))savePreference(a,b);break;
+    case "saveCustomGlass": {
+      const input=draft.glass??V.glassSize(state.settings);
+      if(m.id==="customGlass"&&!ui.busy&&!V.glassSizeReason(input)){close();savePreference("quickGlassMl",V.amount(input));}
+      break;
+    }
     case "toggle":
       if (V.preferenceSwitches[a]) savePreference(a, !(state.settings[a] ?? true));
       else if (a === "updates") {
@@ -2742,8 +2754,8 @@ function dispatch(action) {
         for (const key of ["chats", "foodLog", "foods", "drinks", "profile", "calls"]) state[key] = structuredClone(ui.restore[key] ?? state[key]);
         recoverPreviewTurns(state.chats);
         state.foodSession = null;
-        for (const key of ["retention"]) {
-          if (typeof ui.restore.preferences?.[key] === "string") state.settings[key] = ui.restore.preferences[key];
+        for (const key of ["retention","quickGlassMl","savePackagedFoods","mealPlanSuggestion"]) {
+          if (V.validPreviewPreference(key,ui.restore.preferences?.[key])) state.settings[key] = ui.restore.preferences[key];
         }
         const ids = [state.chats, state.foodLog, state.foods, state.drinks, state.calls, state.driveFiles, state.healthOnly].flat().map(row => row.id);
         state.nextId = ids.reduce((next, id) => Math.max(next, id + 1), state.nextId);

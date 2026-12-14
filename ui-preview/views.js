@@ -1132,9 +1132,10 @@ const Ahaarly = (() => {
           link("Privacy Policy", "How Ahaarly handles your data", go("privacy"), "", "privacy"),
           link("Terms of Service", "Eligibility and conditions of use", open("terms"), "", "info")
         ]),
-        section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), setting: true }),
+        section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), preference:true, disabled:!!ui.busy },preferenceFeedback("retention",ui)),
+        section("Glass size",t("For quick drink entries.","bodyMedium","muted"),row("wrap",[200,250,300].map(ml=>chip(ml+" mL",ui.busy?null:["setPreference","quickGlassMl",ml],D.glassSize(sx)===ml)),chip("Custom",ui.busy?null:open("customGlass"),![200,250,300].includes(D.glassSize(sx)))),t("Saved size: "+number(D.glassSize(sx))+" mL","label","muted"),preferenceFeedback("quickGlassMl",ui)),
         section("Meal planning",preferenceSwitch("mealPlanSuggestion",sx,ui)),
-        section("Packaged foods", preferenceSwitch("showLabelInsights", sx, ui)),
+        section("Packaged foods", preferenceSwitch("savePackagedFoods",sx,ui),preferenceSwitch("showLabelInsights", sx, ui)),
         section("Privacy", preferenceSwitch("shareCatalogProducts", sx, ui), preferenceSwitch("diagnosticsEnabled", sx, ui)),
         section("About",
           node("version", {
@@ -1266,6 +1267,7 @@ const Ahaarly = (() => {
     const chat = s.chats.find(c => c.id === s.dayChat) || s.chats[0];
     const proposal = data.message == null ? chat.proposal : chat.messages[data.message]?.proposal;
     switch (id) {
+      case "customGlass": {const input=draft.glass??D.glassSize(s.settings);return modal("Custom glass size",[field("Glass size in mL","glass",input,"decimal"),node("drinkProposalFooter",{reason:D.glassSizeReason(input),field:D.glassSizeReason(input)?"glass":null,label:"Save",action:["saveCustomGlass"]})]);}
       case "profileCountry": return modal("Country",[field("Search countries","query",draft.query||"","search"),node("filter",{key:"query"},[link("Not set","",["chooseProfileCountry",""]),D.countryChoices(draft.query).map(([code,label])=>link(label,code,["chooseProfileCountry",code]))])],"sheet");
       case "profileAvoided": return modal("Add a food to avoid",[field("Food name","name",draft.name||""),t("A short dislike, not an allergy.","bodyMedium","muted"),row("end",cancel(),button("Add",["addProfileAvoided"]))]);
       case "resetDemo": return confirm("Reset preview?", "This replaces your preview data in this browser with the sample records.", "Reset", ["resetDemo"], "danger");
@@ -1499,13 +1501,14 @@ const Ahaarly = (() => {
             node("drinkProposalFooter", {reason, field:validation.field, busy, label:busy && selectedModal.pending === "apply" ? "Applying changes…" : "Apply"})
           ]);
         }
-        const f = { name: "Water", amount: 250, date: data.date || s.date, time: "14:30", ...source, ...draft };
+        const glass=D.glassSize(s.settings),glassLabel=glass+" mL";
+        const f = { name: "Water", amount: glass, date: data.date || s.date, time: "14:30", ...source, ...draft };
         const type = draft.type || (["Water", "Coffee or tea"].includes(f.name) ? f.name : "Other nonalcoholic drink");
-        const amount = draft.amountMode || (Number(f.amount) === 250 ? "250 mL" : "Custom amount");
+        const amount = draft.amountMode || (Number(f.amount) === glass ? glassLabel : "Custom amount");
         return modal(source ? "Edit drink" : "Add drink", [
           row("", ["Water", "Coffee or tea", "Other nonalcoholic drink"].map(label => chip(label, ["form", "type", label], type === label))),
           type === "Other nonalcoholic drink" && field("Drink name", "name", f.name),
-          row("", ["250 mL", "My bottle", "Custom amount"].map(label => chip(label, ["drinkAmount", label], amount === label))),
+          row("", [glassLabel, "My bottle", "Custom amount"].map(label => chip(label, ["drinkAmount", label], amount === label))),
           amount === "My bottle" && [field("Bottle capacity in mL", "bottle", draft.bottle ?? s.bottleCapacity ?? "", "decimal"),
             row("", ["Full bottle", "Half bottle"].map(label => chip(label, ["form", "bottleSize", label], (draft.bottleSize || "Full bottle") === label)))],
           amount !== "My bottle" && editAmount("Amount drunk in mL", f.amount), field("Food day (YYYY-MM-DD)", "date", f.date, "date"),
@@ -1597,7 +1600,7 @@ const Ahaarly = (() => {
           field("Food date (YYYY-MM-DD)", "date", draft.date ?? data.date ?? chat.date ?? today, "date"),
           field("Time (HH:mm), optional", "time", draft.time ?? "", "time"),
           field("Meal", "meal", draft.meal ?? "Other", "select", meals),
-          !data.saved && toggle("Save to My Foods", !!draft.add, ["formToggle", "add"]),
+          !data.saved && toggle("Save to My Foods", draft.add??D.packagedSaveDefault(s.settings), ["formToggle", "add"]),
           node("packagedReviewFooter", { reason })
         ]);
       }
@@ -1815,6 +1818,7 @@ const Ahaarly = (() => {
   // LK-31 / ST-21: Settings switches show the saved value. A sharing opt-out that saved but whose
   // cleanup failed stays off and locked until Retry finishes the cleanup.
   const preferenceSwitches = {
+    savePackagedFoods: {label:"Save packaged foods to My Foods",name:"packaged-food saving",detail:"Save complete packaged products when you confirm a food log. When off, choose to save them separately."},
     mealPlanSuggestion: {label:"Meal plan suggestion",name:"meal plan suggestion",detail:"Show the daily suggestion in chat. Existing plans and manual planning remain available."},
     showLabelInsights: { label: "Show label insights", name: "label insights",
       detail: "Show experimental nutrient labels for packaged foods. Changes only what you see." },
@@ -1825,7 +1829,14 @@ const Ahaarly = (() => {
   };
   const preferenceFailure = (key, cleanup) => cleanup
     ? "Turned off, but cleanup couldn't finish. Retry before turning it on again."
-    : "Couldn't save " + preferenceSwitches[key].name + ". Try again.";
+    : "Couldn't save " + (preferenceSwitches[key]?.name||({retention:"photo retention",quickGlassMl:"glass size"}[key])) + ". Try again.";
+  function preferenceFeedback(key,ui) {
+    const saving=ui.busy?.operation==="preference"&&ui.busy.scope?.key===key;
+    const failure=!saving&&ui.preferenceErrors?.[key];
+    return [saving&&node("status",{text:"Saving…",state:"running",live:true}),
+      failure&&node("status",{text:failure.message,state:"failed",live:true}),
+      failure&&button("Retry",ui.busy?null:["retryPreference",key],"text")];
+  }
   function preferenceSwitch(key, sx, ui) {
     const p = preferenceSwitches[key];
     const saving = ui.busy?.operation === "preference" && ui.busy.scope?.key === key;

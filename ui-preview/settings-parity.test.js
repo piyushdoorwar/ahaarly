@@ -1,0 +1,30 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),V=require("./views.js");
+const nodes=n=>n?[n,...(n.children||[]).flatMap(nodes)]:[];
+test("ST-20 custom glass size same reason and preset persisted value",()=>{
+ const s=V.seed();assert.equal(V.glassSize(s.settings),250);
+ for(const input of ["",0,-1,"NaN",100001])assert.match(V.glassSizeReason(input),/greater than 0/);
+ assert.equal(V.glassSizeReason("330,5"),"");
+ const m={id:"customGlass",draft:{glass:"0"}};
+ assert.match(nodes(V.overlay(s,{modal:m})).find(n=>n.type==="drinkProposalFooter").reason,/greater than 0/);
+ m.draft.glass="330,5";assert.equal(nodes(V.overlay(s,{modal:m})).find(n=>n.type==="drinkProposalFooter").reason,"");
+ s.settings.quickGlassMl=330.5;
+ assert.ok(nodes(V.overlay(s,{modal:{id:"editDrink"}})).some(n=>n.label==="330.5 mL"));
+});
+test("ST-21 persisted Settings fields lock and show scoped retry",()=>{
+ const s=V.seed();const ui={page:"settings",data:{},busy:{operation:"preference",scope:{key:"retention"}}};
+ const n=nodes(V.page(s,ui));
+ assert.ok(n.some(n=>n.key==="retention"&&n.disabled));assert.ok(n.some(n=>n.text==="Saving…"));
+ assert.ok(n.filter(n=>n.type==="switch").every(n=>!n.action));
+ assert.equal(V.validPreviewPreference("retention","forever maybe"),false);
+ assert.equal(V.validPreviewPreference("quickGlassMl","250"),false);
+ delete ui.busy;ui.preferenceErrors={quickGlassMl:{wanted:300,message:"Couldn't save glass size. Try again."}};
+ assert.ok(nodes(V.page(s,ui)).some(n=>n.label==="Retry"&&n.action[1]==="quickGlassMl"));
+});
+test("PK-19 packaged save preference sets initial choice, explicit choice overrides and saved match cannot duplicate",()=>{
+ const s=V.seed(),m={id:"packaged",data:{food:V.product},draft:{}};
+ const checked=()=>nodes(V.overlay(s,{modal:m})).find(n=>n.label==="Save to My Foods");
+ assert.equal(checked().checked,true);s.settings.savePackagedFoods=false;assert.equal(checked().checked,false);
+ m.draft.add=true;assert.equal(checked().checked,true);
+ m.data.saved=true;assert.equal(checked(),undefined);
+});

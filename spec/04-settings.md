@@ -132,8 +132,7 @@ without it; only the features that call Claude ask for a key.
   value within DH-10's limits.
   LK-27 slice: in the custom dialog, Save stays off with "Enter a glass size greater than 0
   and at most 100,000 mL." under the field, read as Save's state, from the same check that
-  enables it. A comma decimal is accepted as in the other amount fields. The preview has no
-  glass size control, so this slice is Android-only.
+  enables it. A comma decimal is accepted as in the other amount fields. The browser preview now includes the same control and validation as a fixture.
 
 ## Other settings screens
 
@@ -170,3 +169,5 @@ LK-20..25 (spec 30): immediate truthful preference feedback, stable controls and
 Button microinteractions (LK-26..28/31): prefer native switch motion; show persisted value and scoped pending/error with ST-21 opt-out cleanup exception, reason and recovery for unavailable controls. No optimistic privacy consent, custom bounce or gesture-only confirmation. Account deletion/key removal retain existing deliberate confirmation requirements.
 
 ST-05b / LK-25 preview parity: simulated removal locks the confirmation during work, preserves the saved-key indicator on pre-deletion failure, and exposes a persistent cleanup retry after partial success even if the confirmation is dismissed. Replacement input is retained until successful removal; a new key save supersedes cleanup feedback. No actual key, encrypted storage or provider cache is accessed. Regression tests added; CI/browser acceptance pending.
+
+ST-20/21 preview parity: retained values for photo retention and glass size, scoped pending/failure/retry, custom validation, quick drink default and validated backup preferences. PK-19 packaged-food save preference controls the initial portion-sheet choice; explicit user selection still overrides it. No real settings writes outside browser fixture data. CI/browser acceptance pending.
