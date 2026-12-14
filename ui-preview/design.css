@@ -257,7 +257,7 @@
 :root #app .profile-photo > .t {user-select:text;-webkit-user-select:text;}
 :root #app .profile-avatar-edit {position:relative;width:104px;height:104px;display:grid;place-items:center;}
 :root #app .profile-avatar-edit .icon-button {position:absolute;right:-4px;bottom:-4px;width:48px;height:48px;background:transparent;}
-:root #app .profile-avatar-edit .icon-button .icon {box-sizing:content-box;width:16px;height:16px;padding:7px;border-radius:50%;background:var(--primary);color:#fff;border:2px solid var(--background);}
+:root #app .profile-avatar-edit .icon-button .icon {box-sizing:content-box;width:16px;height:16px;padding:7px;border-radius:50%;background:var(--primary);color:var(--onPrimary);border:2px solid var(--background);}
 :root #app .profile-pair {display:grid;grid-template-columns:1fr;gap:12px;min-width:0;}
 @container (min-width:360px) {:root:not([data-preview-text="large"]) #app .profile-pair {grid-template-columns:repeat(2,minmax(0,1fr));}}
 :root #app .field-unit-control {position:relative;display:block;}
