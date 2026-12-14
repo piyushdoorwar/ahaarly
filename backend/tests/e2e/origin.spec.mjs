@@ -112,13 +112,26 @@ test("WS-09/10: APK activation acknowledges request without claiming completion 
   const link = page.locator("[data-download]").first();
   await expect(link).toHaveAttribute("href", /ahaarly-1\.2\.3\.apk$/);
   await expect(page.locator("[data-download-meta]").first()).toContainText("Version 1.2.3");
-  const before = await link.boundingBox();
+  // Focus may scroll the viewport (smooth scrolling is enabled on the site).
+  // Measure document coordinates, not viewport coordinates, after fonts and focus.
+  await page.evaluate(() => document.fonts.ready);
   await link.focus();
+  await expect(link).toBeFocused();
+  const geometry = () => link.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return { x: rect.left + window.scrollX, y: rect.top + window.scrollY,
+      width: rect.width, height: rect.height };
+  });
+  const before = await geometry();
   const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
   expect(download.suggestedFilename()).toBe("fixture.apk");
   await expect(link.locator("[data-download-feedback]")).toHaveText("Download requested");
   await expect(page.locator(".download-live-status")).toHaveText("Download requested. Check your browser downloads.");
-  expect(await link.boundingBox()).toEqual(before);
+  const after = await geometry();
+  for (const key of ["x", "y", "width", "height"]) {
+    // Permit subpixel rounding only; still catch any real layout shift.
+    expect(Math.abs(after[key] - before[key]), "download geometry: " + key).toBeLessThanOrEqual(0.5);
+  }
   await expect(link.locator("[data-download-feedback]")).toHaveText("");
   await expect(page.locator(".download-live-status")).toHaveText("");
   await expect(link).toHaveAttribute("href", /ahaarly-1\.2\.3\.apk$/);
