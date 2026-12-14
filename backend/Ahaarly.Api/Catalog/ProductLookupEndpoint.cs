@@ -9,6 +9,8 @@ namespace Ahaarly.Api.Catalog;
 
 internal static class ProductLookupEndpoint
 {
+    private sealed record DiscoveryRequest(string? Query = null, string[]? LabelIds = null, int Offset = 0);
+
     internal static void MapProductLookup(this WebApplication app)
     {
         app.MapGet("/api/v1/products/{barcode}", (string barcode, HttpContext http) =>
@@ -55,6 +57,35 @@ internal static class ProductLookupEndpoint
                     insights = LabelInsights.ForProduct(result),
                     nutritionInsights = LabelInsightsV2.ForProduct(result),
                 });
+        }).AddEndpointFilter<SessionAuthFilter>();
+
+        app.MapPost("/api/v1/catalog/search", async (HttpContext http, ProductCatalog catalog, CancellationToken cancellation) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            if (!http.Request.HasJsonContentType()) return Results.StatusCode(415);
+            if (http.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()
+                is { IsReadOnly: false } limit) limit.MaxRequestBodySize = 4096;
+            DiscoveryRequest? input;
+            try
+            {
+                input = await JsonSerializer.DeserializeAsync<DiscoveryRequest>(http.Request.Body, ProductRules.Json, cancellation);
+            }
+            catch (JsonException) { return Results.BadRequest(new { error = "invalid_catalog_search" }); }
+            var query = input?.Query?.Trim() ?? "";
+            var ids = input?.LabelIds ?? [];
+            if (input is null || query.Length > 200 || input.Offset is < 0 or > 1_000_000 ||
+                ids.Length > LabelInsightsV2.SearchableIds.Count ||
+                ids.Any(id => id is null || !LabelInsightsV2.SearchableIds.Contains(id)))
+                return Results.BadRequest(new { error = "invalid_catalog_search" });
+            try
+            {
+                return Results.Ok(await catalog.DiscoverAsync(query, ids.ToHashSet(StringComparer.Ordinal),
+                    input.Offset, cancellation));
+            }
+            catch (Exception failure) when (failure is NpgsqlException or DbUpdateException or TimeoutException)
+            {
+                return Results.Json(new { error = "catalog_search_unavailable" }, statusCode: 503);
+            }
         }).AddEndpointFilter<SessionAuthFilter>();
 
         app.MapGet("/api/v1/catalog/capabilities", (HttpContext http, IConfiguration configuration) =>
