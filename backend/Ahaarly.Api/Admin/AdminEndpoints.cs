@@ -16,6 +16,7 @@ internal static class AdminEndpoints
         admin.MapGet("/stats", async (CatalogDb db, LookupSnapshot snapshots, TimeProvider time, CancellationToken ct) =>
             Results.Ok(await Stats(db, snapshots, time, ct)));
         admin.MapGet("/catalog", List);
+        admin.MapPost("/nutrition-preview", NutritionPreview);
         admin.MapGet("/catalog/new", () => AdminViews.Form(new Dictionary<string, string> { ["basis"] = "g" }));
         admin.MapPost("/catalog/new", SaveNew);
         admin.MapGet("/catalog/{barcode}", Detail);
@@ -120,6 +121,17 @@ internal static class AdminEndpoints
         var page = Page(http);
         var retired = http.Request.Query["retired"] == "1";
         return AdminViews.List(await catalog.SearchAsync(query, page, retired, ct), query, page, retired);
+    }
+
+    private static async Task<IResult> NutritionPreview(HttpContext http, ProductCatalog catalog, CancellationToken ct)
+    {
+        if (!http.Request.HasFormContentType) return Results.StatusCode(415);
+        if (http.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()
+            is { IsReadOnly: false } limit) limit.MaxRequestBodySize = 64 * 1024;
+        var form = await AdminForm.Read(http, ct);
+        var barcode = new ProductLookupRequest(form.Get("barcode")?.Trim() ?? "").CanonicalBarcode();
+        var current = barcode is null ? null : await catalog.GetAsync(barcode, ct);
+        return Results.Content(AdminNutritionPreview.FromFields(form.Fields, current), "text/html; charset=utf-8");
     }
 
     private static async Task<IResult> Detail(string barcode, ProductCatalog catalog, CatalogDb db,
@@ -277,7 +289,8 @@ internal static class AdminEndpoints
     {
         var draft = (await catalog.DraftsAsync(barcode, ct)).FirstOrDefault(row => row.Id == id);
         return draft is null || draft.Action == "retire" ? AdminViews.Problem("Editable draft not found.", 404) :
-            AdminViews.Form(AdminForm.ValuesFor(ProductRules.Read(draft.Document)), draft: draft);
+            AdminViews.Form(AdminForm.ValuesFor(ProductRules.Read(draft.Document)), draft: draft,
+                comparison: await catalog.GetAsync(barcode, ct));
     }
 
     private static async Task<IResult> SaveDraft(string barcode, Guid id, HttpContext http,
@@ -290,7 +303,7 @@ internal static class AdminEndpoints
         var product = form.Product(barcode);
         var reason = form.Reason();
         if (form.Errors.Count != 0)
-            return AdminViews.Form(form.Fields, form.Errors, draft: draft);
+            return AdminViews.Form(form.Fields, form.Errors, draft: draft, comparison: await catalog.GetAsync(barcode, ct));
         return await Change(async () =>
         {
             await catalog.ReviseDraftAsync(barcode, id, product, reason!, AdminAccess.Actor(http), "admin", ct);
@@ -312,7 +325,7 @@ internal static class AdminEndpoints
             product = form.Product(barcode);
             reason = form.Reason();
             if (form.Errors.Count != 0)
-                return AdminViews.Form(form.Fields, form.Errors, draft: draft);
+                return AdminViews.Form(form.Fields, form.Errors, draft: draft, comparison: await catalog.GetAsync(barcode, ct));
         }
         return await Change(async () =>
         {
