@@ -208,6 +208,29 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     internal fun dismissLabelEditor() { _labelEditor.value = null }
 
+    internal data class ProductPhotoSelection(val chatId: String, val draft: ChatDraft, val choices: List<List<Int>>)
+    private val _productPhotoSelection = MutableStateFlow<ProductPhotoSelection?>(null)
+    internal val productPhotoSelection = _productPhotoSelection.asStateFlow()
+
+    internal fun dismissProductPhotoSelection() { _productPhotoSelection.value = null }
+
+    /** User explicitly chooses which evidence stays in the composer. Never sends or saves. */
+    internal fun selectProductPhotos(selection: ProductPhotoSelection, indices: List<Int>) {
+        if (_action.value.busy || _productPhotoSelection.value != selection) return
+        val chatId = _selected.value.id
+        if (chatId != selection.chatId || _drafts.value[chatId] != selection.draft ||
+            indices !in selection.choices || indices.isEmpty()) {
+            dismissProductPhotoSelection()
+            return
+        }
+        val kept = selection.draft.photos.filterIndexed { index, _ -> index in indices }
+        val removed = selection.draft.photos.filterNot { it in kept }
+        setDrafts(_drafts.value + (chatId to selection.draft.copy(photos = kept)))
+        removed.forEach { it.delete() }
+        dismissProductPhotoSelection()
+        _action.value = ChatAction(labelHint = "Selected product photos kept. Check your message and send when ready.")
+    }
+
     internal fun reviewLabelEditor(editor: LabelEditorState, name: String, amount: String) {
         if (_action.value.busy || _labelEditor.value != editor) return
         val chat = _selected.value
@@ -541,6 +564,7 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private fun send(turnId: String?, choice: ChoiceAnswer?, plannedMeal: PlanMealLink? = null, plannedText: String? = null, nudge: Boolean = false) {
         if (_action.value.busy) return
         dismissLabelEditor()
+        dismissProductPhotoSelection()
         val chat = _selected.value
         val draft = plannedText?.let { ChatDraft(text = it) } ?: choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
         if (turnId == null && draft.text.isBlank() && draft.photos.isEmpty()) return
@@ -579,6 +603,10 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             if (labelReads.isNotEmpty()) {
                 val issue = com.piyushdoorwar.ahaarly.data.db.DayLabelRouting.identityIssue(labelReads, decoded = decoded)
                 if (issue != null) {
+                    val choices = com.piyushdoorwar.ahaarly.data.db.DayLabelRouting.productChoices(labelReads, decoded)
+                    if (choices.isNotEmpty() && _selected.value.id == chat.id && _drafts.value[chat.id] == draft) {
+                        _productPhotoSelection.value = ProductPhotoSelection(chat.id, draft, choices)
+                    }
                     _action.value = ChatAction(labelHint = issue.reason + " Your draft is unchanged.")
                     return@runAction
                 }
