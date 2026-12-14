@@ -427,6 +427,14 @@ function block(d) {
       }
       return add(control, [add(el("div", "backup-progress-label status is-busy"), [labelIcon("status-running"), d.label + (d.percent == null ? "" : " " + d.percent + "%")])]);
     }
+    case "choiceSend": {
+      const send = act("button primary", "Send", d.action);
+      const reason = el("p", "t label muted", d.reason);
+      reason.id = d.reasonId;
+      reason.hidden = !d.reason;
+      if (d.reason) send.setAttribute("aria-describedby", reason.id);
+      return add(el("div", "col"), [reason, send]);
+    }
     case "button": return act("button " + d.variant + (d.block ? " block" : ""), d.label, d.action,
       [d.name && labelIcon(d.name), d.label]);
     case "google": return act("button primary block", d.busy ? "Signing in…" : "Continue with Google", d.busy ? null : d.action);
@@ -1754,7 +1762,7 @@ function dispatch(action) {
     case "sendChoice": {
       const message = (b ? ui.foodMessages : day().messages)[a];
       const picks = message?.choice?.picks || [];
-      if (!message?.choice || message.choice.answer || !picks.length) break;
+      if (!message?.choice || message.choice.answer || V.choiceSendReason(message.choice.multi, picks, ui.busy)) break;
       send({ choice: message.choice, values: picks, labels: message.choice.options.filter(o => picks.includes(o.value)).map(o => o.label) });
       break;
     }

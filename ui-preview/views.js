@@ -331,14 +331,23 @@ const Ahaarly = (() => {
   const messageCopy = m => !m ? "" : [
     m.text, m.choice && [m.choice.question, ...m.choice.options.map(option => "- " + option.label)].join("\n")
   ].filter(Boolean).join("\n\n");
+  // LK-27 / SK-43: one gate for the visible explanation and Send dispatch.
+  function choiceSendReason(multi, picked, busy) {
+    if (busy) return "Wait for the current action to finish.";
+    if (picked.length) return "";
+    return multi ? "Select at least one option." : "Select an option to continue.";
+  }
   function choiceCard(choice, index, busy, editor) {
     const picked = choice.answer || choice.picks || [];
     const answered = Boolean(choice.answer);
+    const reason = choiceSendReason(choice.multi, picked, busy);
     return card(message("assistant", choice.question, open("messageActions", { index, editor })),
       choice.options.map(option => node("choiceOption", { label: option.label, multi: choice.multi, selected: picked.includes(option.value),
         action: answered || busy ? null : ["pickChoice", index, option.value, editor] })),
       answered ? (choice.typed && t("Answered in chat", "label", "muted"))
-        : col(button("Other", busy ? null : ["focusComposer"], "text"), button("Send", picked.length && !busy ? ["sendChoice", index, editor] : null)));
+        : col(button("Other", busy ? null : ["focusComposer"], "text"),
+          node("choiceSend", { reason, reasonId: `choice-${editor ? "food" : "day"}-${index}-send-reason`,
+            action: reason ? null : ["sendChoice", index, editor] })));
   }
   // MP-26 / LK-24/26/27: only durable fixture state may say Logged or Review pending.
   function mealPlanFeedback(state, active, isToday, busy, targeted) {
@@ -1295,7 +1304,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

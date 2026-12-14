@@ -25,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.core.chat.AskedChoice
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceState
@@ -46,6 +48,14 @@ internal fun ChoiceMessage(
             ChoiceCard(asked, state, enabled, onOther, onSend)
         }
     }
+}
+
+/** LK-27 / SK-43: keep the visible reason and Send eligibility in the same gate. */
+internal fun choiceSendReason(enabled: Boolean, multi: Boolean, hasSelection: Boolean): String? = when {
+    !enabled -> "Wait for the current action to finish."
+    hasSelection -> null
+    multi -> "Select at least one option."
+    else -> "Select an option to continue."
 }
 
 /** SK-43: radio buttons for one answer, checkboxes for several; Send once something is chosen. */
@@ -88,8 +98,11 @@ private fun ChoiceCard(
             when (state) {
                 ChoiceState.Open -> {
                     TextButton(onClick = onOther, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) { Text("Other") }
+                    val reason = choiceSendReason(enabled, question.multi, chosen.isNotEmpty())
+                    reason?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                     Button(
-                        enabled = enabled && chosen.isNotEmpty(),
+                        enabled = reason == null,
+                        modifier = Modifier.semantics { reason?.let { stateDescription = it } },
                         shape = MaterialTheme.shapes.medium,
                         onClick = {
                             val picked = question.options.filter { it.value in chosen }

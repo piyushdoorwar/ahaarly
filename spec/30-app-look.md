@@ -474,3 +474,10 @@ Browser/device timing, focus return and accessibility acceptance remain pending.
 Preview first (LK-25): scoped opener identity, nested dismissal, focus preservation on modal redraw and Tab/Shift+Tab wrapping exclude disabled, hidden and inert background controls; Escape follows existing cancellation. Android shared ActionSheet/CaptureSheet and DialogHeader stage keyboard focus on Close (or the first available action for an untitled sheet), retain native modal accessibility/window isolation, and route Escape to the existing guarded dismissal. Attachment, food log add, My Foods barcode/manual add/detail actions and draft review, message options, label insight and backup option openers use a window-aware return target; nested capture/review chains wait for the surviving window and removed targets fall back where available. No forced keyboard display, added animation, scroll reset or save bypass. Existing native AlertDialog and other specialised modal paths are not all migrated. CI smoke, device TalkBack/keyboard, browser focus, reduced-motion and timing acceptance remain pending.
 
 LK-21 smoke recovery: the API 34 report showed a timeout at the initial ActionSheet Close focus, with seven other tests passing and one calibration test skipped. Observe native window focus and touch-mode transitions for each modal root, retry a rejected request over at most four placement frames (no animation or wall-clock gate), and establish/verify the emulator keyboard mode before activation. Keep all nested-close, Escape and draft-preservation assertions. CI rerun/device acceptance pending.
+
+### LK-27 AI choice card validation slice
+
+SK-43: both food chat and My Foods use a shared Send blocker with visible text and
+accessible disabled-state description. The preview renders the same reason and checks
+it on dispatch. Selection, busy and answered behavior are unchanged. Unit and preview
+regressions added; CI/device/browser acceptance pending. No architecture or Terms change.
