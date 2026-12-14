@@ -521,3 +521,7 @@ MF-16 / UL-05a: pending, failure/retry, cancel and committed local success for s
 ### BK-16a Drive destructive-action preview parity
 
 LK-25/26: simulated account-bound confirmation, pending lock, partial deletion and paused revocation failures, retry and acknowledged completion. Local data remains untouched; no real cloud operations. CI and browser acceptance pending.
+
+### ST-05b key removal preview parity
+
+LK-25/26: synthetic pending, pre-deletion failure, partial cleanup failure, retry and completion states. No real credential operations; CI/browser acceptance pending.

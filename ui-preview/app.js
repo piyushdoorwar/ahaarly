@@ -1751,13 +1751,38 @@ function startDriveActionFixture(modal, action) {
     if (ui.modal) focusOverlay();
   },350);
 }
+// ST-05b: the confirmation owns the operation until both deletion and cleanup succeed.
+function startKeyRemovalFixture(modal) {
+  if (ui.modal !== modal || !V.keyRemovalFeedback(state,modal,Boolean(ui.busy)).enabled) return;
+  const page = ui.page, mode = ui.mode;
+  modal.pending = true;
+  modal.error = "";
+  draw();
+  setTimeout(() => {
+    if (ui.modal !== modal || ui.page !== page) return;
+    const result = V.commitKeyRemovalFixture(state,modal,mode,next=>localStorage.setItem(storageKey,JSON.stringify(next)));
+    delete modal.pending;
+    if (result.next) {
+      state = result.next;
+      ui.keyTestFeedback = null;
+    }
+    if (result.error) modal.error = result.error;
+    else {
+      ui.fields.apiKey = "";
+      close();
+      notify(result.message);
+    }
+    draw();
+    if (ui.modal) focusOverlay();
+  },350);
+}
 function dispatch(action) {
   const [id, a, b, replace] = action;
   const m = ui.modal || { data: {}, draft: {} };
   const data = m.data;
   const draft = m.draft;
   const previousModal = ui.modal?.id;
-  if ((["review","webProductReview","shareCatalogProduct","foodEditor","deleteSaved","clearUsage","driveAccount","deleteDrive"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
+  if ((["review","webProductReview","shareCatalogProduct","foodEditor","deleteSaved","clearUsage","driveAccount","deleteDrive","removeKey"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
     case "go": go(a, b); break;
     case "back": back(); break;
@@ -2442,16 +2467,16 @@ function dispatch(action) {
     case "saveKey":
       if (!value(draft.apiKey ?? ui.fields.apiKey)) { notify("Enter a value or use the demo key."); break; }
       // The preview only tracks whether setup is complete. Entered values are discarded.
-      ui.fields.apiKey = ""; state.settings.key = true; close(); notify("Demo key saved"); break;
-    case "demoKey": ui.fields.apiKey = ""; state.settings.key = true; close(); notify("Demo key saved"); break;
+      ui.fields.apiKey = ""; state.settings.key = true; state.keyCleanupPending = false; ui.keyTestFeedback = null; close(); notify("Demo key saved"); break;
+    case "demoKey": ui.fields.apiKey = ""; state.settings.key = true; state.keyCleanupPending = false; ui.keyTestFeedback = null; close(); notify("Demo key saved"); break;
     case "testKey":
-      if (ui.busy) break;
+      if (ui.busy || !state.settings.key) break;
       ui.keyTestFeedback = null;
       simulate("keyTest", online => {
         ui.keyTestFeedback = {ok: online, text: online ? "Key accepted." : "Couldn't reach Claude. Try again."};
       });
       break;
-    case "removeKey": state.settings.key = false; close(); notify("Key removed"); break;
+    case "removeKey": startKeyRemovalFixture(m); return;
     case "toggle":
       if (V.preferenceSwitches[a]) savePreference(a, !(state.settings[a] ?? true));
       else if (a === "updates") {

@@ -345,6 +345,32 @@ const Ahaarly = (() => {
     try { write(next); } catch (_) { return {error:"Couldn't save the simulated result. Try again."}; }
     return {next,error,message:error ? "" : deleting ? "Drive backups deleted" : "Google Drive disconnected"};
   }
+  // ST-05b: only a synthetic boolean and cleanup marker are persisted; never key contents.
+  function keyRemovalFeedback(state, modal, busy = false) {
+    const pending = Boolean(modal?.pending);
+    const cleanup = !state.settings.key && Boolean(state.keyCleanupPending);
+    const valid = modal?.id === "removeKey" && (state.settings.key || cleanup);
+    return {enabled: Boolean(valid && !pending && !busy), dismissible: !pending,
+      label: pending ? cleanup ? "Clearing cache…" : "Removing…" : modal?.error || cleanup ? "Retry" : "Remove",
+      detail: pending ? cleanup ? "Clearing model cache…" : "Removing…" : modal?.error ||
+        (cleanup ? "Key already removed. Retry model-cache cleanup." :
+          busy ? "Wait for the current action to finish." : !valid ? "No saved key to remove." : "")};
+  }
+  function commitKeyRemovalFixture(state, modal, mode, write) {
+    if (!modal?.pending || !keyRemovalFeedback(state,{...modal,pending:false}).enabled)
+      return {error:"Review key removal again."};
+    if (state.settings.key && mode === "key-removal-failure")
+      return {error:"Couldn't remove the key. Your existing key is still saved. Try again."};
+    const next = structuredClone(state);
+    next.settings.key = false;
+    next.keyCleanupPending = mode === "key-cleanup-failure";
+    try { write(next); } catch (_) {
+      return {error: state.settings.key ? "Couldn't remove the key. Your existing key is still saved. Try again." :
+        "Key already removed. Couldn't finish model-cache cleanup. Try again."};
+    }
+    return next.keyCleanupPending ? {next,error:"Key already removed. Couldn't clear the model cache. Retry cleanup."} :
+      {next,message:"Key removed"};
+  }
   function catalogSaveRoute(settings, eligible, seed) {
     if (settings.shareCatalogProducts === false || !eligible) return seed ? "blocked" : "local";
     return seed || !settings.catalogSharingNoticeSeen ? "confirm" : "automatic";
@@ -974,7 +1000,9 @@ const Ahaarly = (() => {
           ui.busy?.operation === "keyTest" ? statusLine("Checking Claude connection…", "running")
             : ui.keyTestFeedback && statusLine(ui.keyTestFeedback.text, ui.keyTestFeedback.ok ? "done" : "failed"))
           : col(t("Connect Claude to send meal descriptions and photos.", "bodyMedium", "muted"),
-          field("API key", "apiKey", ui.fields.apiKey || "", "password"), row("", button("Save key", ["saveKey"]), button("Use demo key", ["demoKey"], "text")))),
+          s.keyCleanupPending && col(node("status",{text:"Key already removed. Model-cache cleanup is incomplete.",state:"failed",live:true}),
+             button("Retry cleanup",ui.busy ? null : open("removeKey"),"text")),
+           field("API key", "apiKey", ui.fields.apiKey || "", "password"), row("", button("Save key", ["saveKey"]), button("Use demo key", ["demoKey"], "text")))),
         sx.key && section("Models", t("Ahaarly picks the model for each message.", "bodyMedium"),
           t("Typed messages: Claude Haiku 5.5", "bodyMedium", "muted"), t("Messages with photos: Claude Sonnet 5.5", "bodyMedium", "muted"))
       ], opts);
@@ -1437,7 +1465,16 @@ const Ahaarly = (() => {
       case "permission": return modal("Health Connect", [t(healthLabels[data.key] || "Allow access", "title"), t("Allow Ahaarly to use this data in Health Connect?", "bodyMedium", "muted"),
         row("end", button("Don't allow", ["denyPermission"], "text"), button("Allow", ["allowPermission", data.key]))]);
       case "key": return modal("Anthropic API key", [field("New API key", "apiKey", "", "password"), button("Use demo key", ["demoKey"], "text"), actionFooter("Save key", ["saveKey"])]);
-      case "removeKey": return confirm("Remove API key?", "Add a key when you’re ready to use Claude again.", "Remove", ["removeKey"], "danger");
+      case "removeKey": {
+        const feedback = keyRemovalFeedback(s, selectedModal, Boolean(ui.busy));
+        return modal(s.keyCleanupPending && !s.settings.key ? "Finish key removal" : "Remove API key?", [
+          t(s.keyCleanupPending && !s.settings.key ? "The key has already been removed. Finish clearing the model cache."
+            : "Add a key when you’re ready to use Claude again."),
+          feedback.detail && node("status",{text:feedback.detail,state:selectedModal.pending ? "running" : selectedModal.error ? "failed" : "waiting",live:true}),
+          row("end",button("Cancel",feedback.dismissible ? ["close"] : null,"text"),
+            button(feedback.label,feedback.enabled ? ["removeKey"] : null,"danger"))
+        ]);
+      }
       case "fixtureRecovery": return confirm("Cancel request?", "Withdraw the simulated deletion request and verify account access? No real account is changed.", "Cancel request", ["confirmRecoveryFixture"]);
       case "accountDeletion": return confirm("Request account deletion?", "Ahaarly will suspend access while an operator reviews your request. Your phone and Drive data remain under your control. This preview never submits a real request.", "Request deletion", ["demoAccountDeletion"], "danger");
       case "signOut": return confirm("Sign out of Ahaarly?", "Your food log, chats, and saved foods stay on this phone. Sign in with Google again anytime to continue.", "Sign out", ["signOut"], "danger");
@@ -1612,7 +1649,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, driveActionFeedback, canStartDriveAction, commitDriveActionFixture, keyRemovalFeedback, commitKeyRemovalFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
