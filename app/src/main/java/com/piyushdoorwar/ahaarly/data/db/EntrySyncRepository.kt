@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.data.db
 
+import com.piyushdoorwar.ahaarly.core.telemetry.WriteAuditSummary
 import com.piyushdoorwar.ahaarly.core.health.NutritionRetrySelection
 import com.piyushdoorwar.ahaarly.core.health.NutritionRetryOperation
 import com.piyushdoorwar.ahaarly.core.model.NutritionRules
@@ -22,10 +23,12 @@ class EntrySyncRepository internal constructor(
     private val dao: DayDao, private val gateway: HealthSyncGateway, private val preferences: Flow<Settings>,
     private val drinks: DrinkRepository,
     private val packagedApproval: suspend (FoodEntry) -> FoodEntry = { it },
+    private val startWriteAudit: () -> (WriteAuditSummary) -> Unit = { {} },
 ) {
     constructor(dao: DayDao, gateway: HealthSyncGateway, settings: SettingsStore, drinks: DrinkRepository,
-        packagedApproval: suspend (FoodEntry) -> FoodEntry = { it }) :
-        this(dao, gateway, settings.values, drinks, packagedApproval)
+        packagedApproval: suspend (FoodEntry) -> FoodEntry = { it },
+        startWriteAudit: () -> (WriteAuditSummary) -> Unit = { {} }) :
+        this(dao, gateway, settings.values, drinks, packagedApproval, startWriteAudit)
 
     private val mutex = Mutex()
 
@@ -164,9 +167,17 @@ class EntrySyncRepository internal constructor(
         reconcileFirst: Boolean = false,
     ) {
         val items = entries.map(FoodEntry::foodItem)
+        val publishAudit = startWriteAudit()
+        val targetIds = entries.map { it.id }.toSet()
+        val observed = mutableMapOf<String, Boolean>()
+        fun reportAudit() {
+            val summary = WriteAuditSummary(observed.size, observed.values.count { it }, targetIds.size - observed.size)
+            summary.sanitized()?.let { runCatching { publishAudit(it) } }
+        }
         val now = System.currentTimeMillis()
         if (gateway.availability() != HealthConnectGateway.Availability.AVAILABLE) {
             applyIfCurrent(entries, entries.map { it.failed("Health Connect is unavailable") })
+            reportAudit()
             return
         }
         var reconciled = emptyMap<String, FoodEntry>()
@@ -179,14 +190,24 @@ class EntrySyncRepository internal constructor(
                 val limit = com.piyushdoorwar.ahaarly.core.lookup.Lookups.legacyHistoryLimit(grants, today)
                 val days = if (gateway.readPermission in grants) entries.map { LocalDate.parse(it.date) }
                     .distinct().filter { (limit == null || it >= limit) && canRead(it) } else emptyList()
-                suspend fun ownRecords(readDays: List<LocalDate>) = readDays.flatMap { day ->
-                    if (!canRead(day)) return@flatMap emptyList()
-                    gateway.readRange(
-                        DayBoundary.startOf(day, zone).toInstant(),
-                        DayBoundary.endExclusive(day, zone).toInstant(),
-                    )
-                }.filter { it.metadata.dataOrigin.packageName == gateway.ownPackageName }
-                    .associateBy { it.metadata.clientRecordId }
+                suspend fun ownRecords(readDays: List<LocalDate>): Map<String?, androidx.health.connect.client.records.NutritionRecord> {
+                    val records = readDays.flatMap { day ->
+                        if (!canRead(day)) return@flatMap emptyList()
+                        gateway.readRange(
+                            DayBoundary.startOf(day, zone).toInstant(),
+                            DayBoundary.endExclusive(day, zone).toInstant(),
+                        )
+                    }.filter { it.metadata.dataOrigin.packageName == gateway.ownPackageName }
+                    // Count distinct persisted IDs in the same observed snapshot only.
+                    // Repeated rows, foreign records, blank IDs and absent reads are not proof.
+                    val groups = records.groupBy { it.metadata.clientRecordId }
+                    for ((id, matches) in groups) {
+                        if (id == null || id !in targetIds) continue
+                        val persisted = matches.map { it.metadata.id }.filter { it.isNotBlank() }.toSet()
+                        if (persisted.isNotEmpty()) observed[id] = observed[id] == true || persisted.size > 1
+                    }
+                    return records.associateBy { it.metadata.clientRecordId }
+                }
 
                 // RSI-05: a prior write may have committed even if its response was lost.
                 // Only a matching owned ID, version and payload can prove completion.
@@ -196,6 +217,8 @@ class EntrySyncRepository internal constructor(
                     catch (_: Exception) { emptyMap() } // HC-06 permits replay with the same ID/version.
                 } else emptyMap()
                 reconciled = entries.mapNotNull { entry ->
+                    if (observed[entry.id] == true)
+                        return@mapNotNull entry.id to entry.failed("Multiple Health Connect records share this entry identity; review before retrying")
                     val found = existing[entry.id] ?: return@mapNotNull null
                     if (found.metadata.clientRecordVersion < entry.hc_version) return@mapNotNull null
                     val result = if (NutritionRecordMapper.receiptMatches(entry.foodItem(), found)) {
@@ -212,7 +235,9 @@ class EntrySyncRepository internal constructor(
                 entries.mapIndexed { index, entry ->
                     reconciled[entry.id]?.let { return@mapIndexed it }
                     val found = records[entry.id]
-                    if (LocalDate.parse(entry.date) in days && canRead(LocalDate.parse(entry.date)) &&
+                    if (observed[entry.id] == true) {
+                        entry.failed("Multiple Health Connect records share this entry identity; review before retrying")
+                    } else if (LocalDate.parse(entry.date) in days && canRead(LocalDate.parse(entry.date)) &&
                         (found == null || !NutritionRecordMapper.coreMatches(items[index], found))) {
                         entry.failed("The Health Connect record did not match the approved values")
                     } else {
@@ -234,6 +259,7 @@ class EntrySyncRepository internal constructor(
             entries.map { reconciled[it.id] ?: it.failed("Couldn't sync with Health Connect") }
         }
         applyIfCurrent(entries, updated)
+        reportAudit()
     }
 
     private suspend fun applyIfCurrent(previous: List<FoodEntry>, updated: List<FoodEntry>) {
