@@ -441,8 +441,12 @@ function block(d) {
       if (d.label === "Taking photo…") control.setAttribute("aria-busy", "true");
       return control;
     }
-    case "button": return act("button " + d.variant + (d.block ? " block" : ""), d.label, d.action,
-      [d.name && labelIcon(d.name), d.label]);
+    case "button": {
+      const button = act("button " + d.variant + (d.block ? " block" : ""), d.label, d.action,
+        [d.name && labelIcon(d.name), d.label]);
+      if (d.disabledReason && !d.action) button.setAttribute("aria-description", d.disabledReason);
+      return button;
+    }
     case "google": return act("button primary block", d.busy ? "Signing in…" : "Continue with Google", d.busy ? null : d.action);
     case "chip": {
       const chip = act("chip" + (d.selected ? " selected" : ""), d.label, d.action);
@@ -1503,6 +1507,7 @@ function snapshot() {
   return { version: 1, chats, foodLog, foods, drinks, profile, calls, bottleCapacity, preferences };
 }
 function prepareRestore(copy) {
+  if (V.restoreBlockReason(ui)) { notify(V.restoreBlockReason(ui)); return; }
   const records = (rows, valid) => Array.isArray(rows) && rows.every(row => row && Number.isSafeInteger(row.id) && row.id > 0 && valid(row));
   const photo = url => typeof url === "string" && (!url || url === samplePhoto || url === "assets/mark.svg" || /^data:image\/(?:webp|jpeg|png|gif);base64,/.test(url));
   const food = row => typeof row.name === "string" && typeof row.unit === "string" && isPositive(row.amount)
@@ -2335,7 +2340,7 @@ function dispatch(action) {
       return;
     }
     case "restore":
-      if (ui.restore) {
+      if (ui.restore && !V.restoreBlockReason(ui)) {
         const kept = new Set(ui.restore.foodLog.map(food => food.id));
         const records = new Map((state.healthOnly || []).concat(state.foodLog.filter(food => food.synced))
           .map(food => [food.id, food]));

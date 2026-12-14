@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..35 borders and field outlines and LK-36..40 spacing Draft 2026-12-13, not built)
+Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, and reviewed backup restore blocker feedback); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..35 borders and field outlines and LK-36..40 spacing Draft 2026-12-13, not built)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -497,3 +497,7 @@ DC-10/BC-02: shared CameraX initialization feedback uses the existing reduced-mo
 ### LK-20/24/26 food preference suggestion feedback slice
 
 MP-35 / RSI-07: targeted Add/Not now pending copy and persisted outcome, duplicate guards, rejection and interrupted claim guidance; the existing account-bound preference write and manual recovery remain authoritative. Preview models local browser persistence and rollback, independently of connectivity. Regression tests added; CI/device/browser timing and accessibility acceptance pending. No architecture or Terms change.
+
+### LK-27 backup restore eligibility feedback slice
+
+BK-05a: reviewed Drive restore points and local/Drive replacement confirmation explain a conflicting chat/save or ongoing backup operation without discarding the review. Preview fixture and unit regression tests added; CI/device/browser acceptance pending. Existing restore and confirmation contracts are unchanged. No architecture or Terms change.

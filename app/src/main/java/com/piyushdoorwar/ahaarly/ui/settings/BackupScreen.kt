@@ -61,6 +61,7 @@ import com.piyushdoorwar.ahaarly.data.drive.incrementalOverdueSince
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import kotlinx.coroutines.delay
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
@@ -275,6 +276,7 @@ fun BackupScreen(
         },
         dismissButton = { TextButton(onClick = vm::dismissDriveAction, enabled = !state.busy) { Text("Cancel") } },
     )
+    val restoreReason = restoreBlockReason(canRestore, state.busy)
     driveFiles?.let { files ->
         AlertDialog(onDismissRequest = { if (!state.busy) vm.hideDriveBackups() }, title = { Text("Restore from Drive") },
             text = {
@@ -286,6 +288,9 @@ fun BackupScreen(
                     if (!state.busy && state.failed) state.message?.let {
                         Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
+                    if (!state.busy) restoreReason?.let {
+                        Text(it, color = colors.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
                     if (files.isEmpty()) Text("No Ahaarly backups found for this Google account.")
                     for (kind in listOf(RestoreKind.LATEST, RestoreKind.SNAPSHOT, RestoreKind.LEGACY)) {
                         val points = files.filter { it.kind == kind }
@@ -295,7 +300,9 @@ fun BackupScreen(
                             RestoreKind.LEGACY -> "Older full backups"
                         }, style = MaterialTheme.typography.titleSmall, color = colors.muted)
                         points.forEach { point ->
-                            TextButton(onClick = { vm.inspectDrive(account, point) }, enabled = canRestore && !state.busy) {
+                            TextButton(onClick = { if (restoreReason == null) vm.inspectDrive(account, point) },
+                                enabled = restoreReason == null,
+                                modifier = Modifier.semantics { restoreReason?.let { stateDescription = it } }) {
                                 Text(listOfNotNull(point.label, formatDriveTime(point.date),
                                     if (kind == RestoreKind.LEGACY) Formatter.formatFileSize(context, point.file.bytes) else null)
                                     .joinToString(" · "))
@@ -328,10 +335,15 @@ fun BackupScreen(
                         Text(state.progress ?: "Restoring backup…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
                     state.message?.let { Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                    if (!state.busy) restoreReason?.let {
+                        Text(it, color = colors.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { vm.restore(onRestored) }, enabled = canRestore && !state.busy) {
+                TextButton(onClick = { if (restoreReason == null) vm.restore(onRestored) },
+                    enabled = restoreReason == null,
+                    modifier = Modifier.semantics { restoreReason?.let { stateDescription = it } }) {
                     Text(if (state.busy) "Restoring…" else if (state.failed) "Review and retry" else "Replace and restore", color = colors.danger)
                 }
             },

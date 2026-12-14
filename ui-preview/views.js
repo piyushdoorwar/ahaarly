@@ -1252,8 +1252,17 @@ const Ahaarly = (() => {
         t("Chats, saved foods, entries, and profile in one JSON file. Your API key stays on this device.", "bodyMedium", "muted"),
         button("Export backup", ["exportBackup"], "primary", true), button("Import backup", open("importBackup", {}, true), "secondary", true)], "sheet");
       case "importBackup": return modal("Import backup", [field("Backup file", "backupFile", "", "file"), button("Use sample backup", ["sampleBackup"]), cancel()]);
-      case "driveList": return modal("Restore from Drive", [ui.mode === "offline" ? t("Couldn't read backups from Drive. Try again.") : s.driveFiles.length ? s.driveFiles.map(f => link(f.label, f.size, ["prepareRestore", f.id])) : t("No Ahaarly backups found for this Google account."), cancel()]);
+      case "driveList": {
+        const reason = restoreBlockReason(ui);
+        return modal("Restore from Drive", [
+          reason && t(reason, "bodyMedium", "muted"),
+          ui.mode === "offline" ? t("Couldn't read backups from Drive. Try again.") : s.driveFiles.length
+            ? s.driveFiles.map(f => ({...link(f.label, f.size, reason ? null : ["prepareRestore", f.id]), disabledReason: reason}))
+            : t("No Ahaarly backups found for this Google account."), cancel()
+        ]);
+      }
       case "restore": {
+        const reason = restoreBlockReason(ui);
         const copy = ui.restore;
         const count = (size, unit) => number(size) + " " + unit + (size === 1 ? "" : "s");
         const entries = copy.foodLog.concat(copy.drinks);
@@ -1270,7 +1279,8 @@ const Ahaarly = (() => {
             : missing ? number(missing) + " local entries are missing from this backup and will be removed from your Ahaarly log."
               : "All current log entries are included in this backup.", "bodyMedium", missing ? "warning" : "muted"),
           t("Records already saved to Health Connect stay there."),
-          row("end", cancel(), button("Replace and restore", ["restore"], "danger"))
+          reason && t(reason, "bodyMedium", "muted"),
+          row("end", cancel(), {...button("Replace and restore", reason ? null : ["restore"], "danger"), disabledReason: reason})
         ]);
       }
       case "deleteDrive": return confirm("Delete backups from Drive?", "This permanently deletes Ahaarly’s backup copies from Google Drive.", "Delete backups", ["deleteDrive"], "danger");
@@ -1368,6 +1378,12 @@ const Ahaarly = (() => {
       action: ui.busy ? null : ["toggle", "updates"], pending: saving,
       detail: saving ? "Saving\u2026" : ui.updatesAutoError || "", warning: !saving && Boolean(ui.updatesAutoError) });
   }
+  // BK-05a / LK-27: use the same gate for the reviewed backup's controls and dispatch.
+  function restoreBlockReason(ui) {
+    if (ui.busy) return "Wait for the backup operation to finish.";
+    if (ui.mode === "restore-blocked") return "Wait for the current chat or save to finish before restoring.";
+    return "";
+  }
   // LK-21: only an exact surviving ordinal is restored; otherwise use a safe fallback.
   function modalFocusIndex(count, ordinal) {
     return Number.isInteger(ordinal) && ordinal >= 0 && ordinal < count ? ordinal : -1;
@@ -1380,7 +1396,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

@@ -1,6 +1,6 @@
 # 09 Backup
 
-Status: Approved (BK-16a and BK-05a implemented; CI/device acceptance pending)
+Status: Approved (BK-16a and BK-05a implemented; BK-05a/LK-27 reviewed restore blocker feedback implemented; CI/device/browser acceptance pending)
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
   permission). Default name `ahaarly-backup-2026-12-06.json`.
@@ -206,3 +206,5 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
 LK-20..25 (spec 30) extends BK-24a without replacing it: retain in-place progress, phase/percentage semantics, stable target and owning-section retry/terminal status. Acknowledge immediately; never fake progress or success before Drive commit and verification per spec 32. Retain prior backup metadata and usable local data on error. Review/restore remains a staged, accessible confirmation. Preview first backup, subsequent backup, unchanged, unknown denominator, offline, failure/retry and reduced motion.
 
 Button microinteractions (LK-26..28): reuse BK-24a in-place phase/percentage; terminal tick only after verified commit, no false sync or success. Explain unavailable backup/restore actions, preserve the last verified state, and keep restore review/confirmation; a hold/slide could only be separately prototyped for destructive restore and cannot replace explicit accessible confirmation or spec 32 safeguards.
+
+BK-05a / LK-27 restore review slice: Drive restore-point selection and the final local/Drive replacement confirmation use their existing eligibility gate for a visible and accessible disabled reason, retaining the reviewed counts and warnings when eligibility changes. The preview has a synthetic conflicting-chat/save fixture and checks the same gate on dispatch. Unit and preview regressions added; CI and real device/browser acceptance pending. No changes to backup contents, restore policy, Health Connect, architecture or Terms.
