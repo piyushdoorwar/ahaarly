@@ -145,16 +145,7 @@ fun BackupScreen(
                 when {
                     !vm.driveAvailable -> Text("Google Drive backup needs Google Play services.", color = colors.muted)
                     connected -> {
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(painterResource(AppIcons.check), null, Modifier.size(20.dp), tint = colors.accent)
-                            Column(Modifier.weight(1f)) {
-                                Text(account.email, style = MaterialTheme.typography.labelLarge, color = colors.ink)
-                                Text("Connected", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                            }
-                        }
+                        Text(account.email, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                         val current = drive
                         if (current != null && INCREMENTAL_BACKUP_ENABLED) {
                             val manualError = state.message?.takeIf { state.driveBackup && state.failed }
@@ -169,8 +160,6 @@ fun BackupScreen(
                             }
                             if (current.error == "Drive is full.") Text("Free space in your Google Drive, then tap Back up now.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                             if (current.error == "No connection. Try again.") Text("Changes stay on your phone until you reconnect.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                            Text("Changes back up automatically, including on mobile data after the first backup.", color = colors.muted,
-                                style = MaterialTheme.typography.bodySmall)
                         } else {
                             if (!backingUp) Text(current?.lastTime?.let { time ->
                                 "Last backup ${formatDriveTime(Instant.parse(time))} · ${Formatter.formatFileSize(context, current.lastSize)}"
@@ -190,7 +179,9 @@ fun BackupScreen(
                             modifier = Modifier.fillMaxWidth(), enabled = !state.busy) {
                             Text(if (accessRemoved) "Connect again" else "Back up now")
                         }
-
+                        if (current != null && INCREMENTAL_BACKUP_ENABLED && !accessRemoved) {
+                            SettingsInfoNote("Changes back up automatically, including on mobile data after the first backup.")
+                        }
                     }
                     disconnectPending -> {
                         Text(REVOKE_FAILED, color = colors.warning)
@@ -198,7 +189,7 @@ fun BackupScreen(
                     }
                     else -> {
                         Text(if (INCREMENTAL_BACKUP_ENABLED)
-                            "Back up changes to hidden storage in your Google account within minutes when online. After the first backup, mobile data may be used. Keep up to five restore points. Ahaarly adds no encryption."
+                            "Back up changes to hidden storage in your Google account within minutes when online. After the first backup, mobile data may be used. Keep up to five restore points."
                             else "Keep up to five backups in hidden storage in your Google account. Restore them here.",
                             color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                         PrimaryButton(onClick = { vm.connectDrive(account) }, modifier = Modifier.fillMaxWidth(),
@@ -217,7 +208,7 @@ fun BackupScreen(
                 SettingsRow("Import backup file", onClick = { import.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
                     enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(fileOpener))
                 if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                Text("Your API key stays on this device. Ahaarly adds no encryption to backups.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                SettingsInfoNote("Your API key stays on this device. Ahaarly adds no encryption to backups.")
             }
         }
         if (state.busy && !state.driveBackup && state.counts == null && driveAction == null) item {

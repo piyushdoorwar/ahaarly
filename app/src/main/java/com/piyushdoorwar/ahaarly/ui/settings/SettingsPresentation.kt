@@ -44,3 +44,14 @@ internal fun SettingsDisclosure(label: String, expanded: Boolean, onClick: () ->
         Icon(painterResource(AppIcons.next), null, Modifier.size(20.dp).rotate(if (expanded) 270f else 90f), tint = colors.muted)
     }
 }
+
+/** LK-50: static contextual information, not a separate interactive target. */
+@Composable
+internal fun SettingsInfoNote(text: String) {
+    val colors = LocalAhaarlyColors.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top) {
+        Icon(painterResource(AppIcons.info), null, Modifier.padding(top = 1.dp).size(16.dp), tint = colors.muted)
+        Text(text, Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.bodySmall)
+    }
+}

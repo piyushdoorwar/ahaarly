@@ -14,6 +14,7 @@ const Ahaarly = (() => {
   const row = (mode, ...children) => node("row", { mode }, children);
   const card = (...children) => node("card", {}, children);
   const statusCard = (...children) => node("structured",{className:"settings-status-card"},children);
+  const infoNote = text => node("infoNote",{text});
   const disclosure = (label,ui,key,...children) => node("structured",{className:"settings-disclosure"},[
     {...button(label,["toggleSettingsDetail",key],"text",true),expanded:!!ui.settingsDetails?.[key]},
     ui.settingsDetails?.[key] && children
@@ -1175,14 +1176,14 @@ const Ahaarly = (() => {
            field("API key", "apiKey", ui.fields.apiKey || "", "password"), row("", button("Save key", ["saveKey"]), button("Use demo key", ["demoKey"], "text")),officialLink("Get an API key","https://platform.claude.com/settings/keys"))),
         sx.key && section("Models", t("Ahaarly picks the model for each message.", "bodyMedium"),
           row("between",t("Text messages"),t("Claude Haiku 5.5","bodyMedium","muted")), row("between",t("Photo messages"),t("Claude Sonnet 5.5","bodyMedium","muted"))),
-        section("About AI", t("Anthropic bills you directly. Basic food and water logging works without AI. Nutrition estimates are not medical advice.","bodyMedium","muted"))
+        section("About AI", infoNote("Anthropic bills you directly. Basic food and water logging works without AI. Nutrition estimates are not medical advice."))
       ], {...opts,className:"settings-subpage"});
       case "health": return screen("Health Connect", [
-        statusCard(t("Health Connect","title"),t(sx.nutrition ? "Nutrition read and write access granted." : "Nutrition read and write access is off.", "bodyMedium", "muted"),
+        statusCard(t("Nutrition access","title"),t(sx.nutrition ? "Read and write access granted." : "Read and write access is off.", "bodyMedium", "muted"),
           !sx.nutrition && button("Allow nutrition access", open("permission", { key: "nutrition" })), link("Manage in Health Connect", "", go("healthPermissions"))),
         section("Dashboard data",t("Read data locally for your dashboard.","bodyMedium","muted"), healthSwitch("otherNutrition", sx, ui), healthSwitch("otherDrinks", sx, ui), healthSwitch("steps", sx, ui)),
         section("Write to Health Connect", healthSwitch("syncDrinks", sx, ui)),
-        section("Share with Claude", t("Optional health summaries may be sent to Anthropic when your question needs them. Dashboard reads do not enable AI sharing.", "bodyMedium", "muted"),
+        section("Share with Claude", infoNote("Optional health summaries may be sent to Anthropic when your question needs them. Dashboard reads do not enable AI sharing."),
           disclosure("Manage AI health access",ui,"healthAI",["weight", "height", "bodyFat", "shareSteps", "activeCalories", "exercise", "history"].map(key => healthSwitch(key, sx, ui))))
       ], {...opts,className:"settings-subpage"});
       case "healthPermissions": return screen("Health Connect permissions",
@@ -1216,17 +1217,16 @@ const Ahaarly = (() => {
             : s.driveFiles.length ? t("Backed up 2 hours ago", "bodyMedium", "muted")
             : t("First backup waiting for Wi-Fi or unmetered data", "bodyMedium", "muted"),
           ui.busy?.operation !== "driveBackup" && ui.mode === "backup-overdue" && !ui.backupChecked && !s.driveError && t("No backup since " + dateLabel(addDate(today, -4)), "bodyMedium", "warning"),
-          t("Changes back up automatically, including on mobile data after the first backup.", "bodyMedium", "muted"),
           ui.busy?.operation === "driveBackup" ? node("backupProgress", { percent: ui.backupPercent, label: ui.backupPhase })
             : button("Back up now", ui.busy || s.drivePaused ? null : ["backupDrive"], "primary", true),
-          s.drivePaused && t("Backups are paused. Open More options to retry disconnect or reconnect.","bodyMedium","muted"),
-          t("Connected","label","muted")
-        ] : [t("Back up changes to hidden storage in your Google account within minutes. After the first backup, mobile data may be used. Keep up to five restore points. Ahaarly adds no encryption.", "bodyMedium", "muted"),
+          s.drivePaused ? t("Backups are paused. Open Google Drive options to retry disconnect or reconnect.","bodyMedium","warning")
+            : infoNote("Changes back up automatically, including on mobile data after the first backup.")
+        ] : [t("Back up changes to hidden storage in your Google account within minutes. After the first backup, mobile data may be used. Keep up to five restore points.", "bodyMedium", "muted"),
           button("Connect Google Drive", open("driveAuth"), "primary", true)]),
         section("Backup files", s.drive && link("Restore from Drive","Replace this phone's data with a Drive backup",ui.busy?null:open("driveList"),"","backup"),
           link("Export backup file","Save a copy of your data",ui.busy?null:["exportBackup"],"","backup"),
           link("Import backup file","Restore from a file",ui.busy?null:open("importBackup"),"","backup"),
-          t("Your API key stays on this device. Ahaarly adds no encryption to backups.","bodyMedium","muted"))
+          infoNote("Your API key stays on this device. Ahaarly adds no encryption to backups."))
       ], {...opts,className:"settings-subpage"});
       case "usage": {
         const usagePeriod = ui.usagePeriod || "7 days";

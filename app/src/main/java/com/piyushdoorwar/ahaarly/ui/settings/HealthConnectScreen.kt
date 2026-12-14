@@ -99,7 +99,7 @@ internal fun HealthConnectScreen(
 
         item {
             SettingsStatusCard {
-                Text("Health Connect", style = MaterialTheme.typography.titleMedium)
+                Text("Nutrition access", style = MaterialTheme.typography.titleMedium)
                 Text(
                     when {
                         mayRead && mayWrite -> "Ahaarly can save and read nutrition records."
@@ -169,10 +169,7 @@ internal fun HealthConnectScreen(
         item {
             SettingsSection("Share with Claude", separated = false) {
                 // HX-01: each kind is off until I turn it on; Claude reads it only when it asks.
-                Text(
-                    "When you turn on a kind, Ahaarly may send daily summaries of it to Anthropic (Claude) when your chat question needs that data. Each kind is optional.",
-                    color = colors.muted, style = MaterialTheme.typography.bodyMedium,
-                )
+                SettingsInfoNote("Optional health summaries may be sent to Anthropic (Claude) when your chat question needs them. Dashboard reads do not enable AI sharing.")
                 SettingsDisclosure("Manage AI health access", sharingExpanded) { sharingExpanded = !sharingExpanded }
                 if (sharingExpanded) HealthKind.entries.forEach { kind ->
                     val permission = gateway.permission(kind)

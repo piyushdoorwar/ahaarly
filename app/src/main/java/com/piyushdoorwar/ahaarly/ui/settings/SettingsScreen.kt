@@ -356,7 +356,7 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
         if (suffix == null || replacing || firstRun) item {
             SettingsSection("AI is optional", separated = false) {
                 Text("Ahaarly's nutrition figures are estimates, not medical advice.")
-                Text("Use your own Anthropic API key for descriptions, photos and questions. Anthropic bills you directly. You can still log simple entries, saved foods and water without AI.")
+                Text("Use your own Anthropic API key for descriptions, photos and questions. You can still log simple entries, saved foods and water without AI.")
                 AiSetupCostNote()
                 TextButton(enabled = !key.busy, onClick = {
                     linkError = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, AiSetupPolicy.API_KEYS_URL.toUri())) }.isFailure
@@ -462,7 +462,7 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
         }
         if (suffix != null && !replacing && !firstRun) item {
             SettingsSection("About AI", separated = false) {
-                Text("Anthropic bills you directly. Basic food and water logging works without AI. Nutrition estimates are not medical advice.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                SettingsInfoNote("Basic food and water logging works without AI. Nutrition estimates are not medical advice.")
                 AiSetupCostNote()
             }
         }
