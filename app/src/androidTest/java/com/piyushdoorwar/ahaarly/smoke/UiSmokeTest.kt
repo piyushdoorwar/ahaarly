@@ -275,6 +275,66 @@ class UiSmokeTest {
         }
     }
 
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun LK_21_usage_clear_focus_recovers_after_failure_and_success() {
+        var feedback by mutableStateOf(com.piyushdoorwar.ahaarly.ui.settings.UsageClearFeedback())
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                val opener = remember { FocusRequester() }
+                val fallback = remember { FocusRequester() }
+                val owner = rememberModalFocusOwner()
+                owner.RestoreWhenClosed(feedback.dialogOpen, preferFallback = feedback.cleared)
+                Column {
+                    // Keep the opener placed even after success to simulate a delayed DB flow.
+                    TextButton(onClick = { owner.capture(opener, fallback); feedback = feedback.open() },
+                        modifier = Modifier.focusRequester(opener)) { Text("Usage options") }
+                    TextButton(onClick = {}, modifier = Modifier.focusRequester(fallback)) { Text("Selected period") }
+                }
+                if (feedback.dialogOpen) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { feedback = feedback.dismiss() },
+                    title = { Text("Clear usage log?") },
+                    text = { feedback.error?.let { Text(it) } },
+                    confirmButton = { TextButton(onClick = { feedback = feedback.start() },
+                        enabled = !feedback.busy) { Text("Clear") } },
+                    dismissButton = { com.piyushdoorwar.ahaarly.ui.settings.UsageClearCancel(
+                        { feedback = feedback.dismiss() }, !feedback.busy) })
+            }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opener = compose.onNodeWithText("Usage options")
+        val cancel = compose.onNodeWithText("Cancel")
+        val clear = compose.onNodeWithText("Clear", substring = false)
+        fun activate(node: SemanticsNodeInteraction) =
+            node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
+        fun awaitFocus(node: SemanticsNodeInteraction) {
+            compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+        }
+        try {
+            instrumentation.setInTouchMode(false)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            activate(cancel)
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            activate(clear)
+            cancel.assertIsNotEnabled()
+            compose.runOnIdle { feedback = feedback.fail() }
+            awaitFocus(cancel)
+            activate(cancel)
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            activate(clear)
+            compose.runOnIdle { feedback = feedback.succeed() }
+            awaitFocus(compose.onNodeWithText("Selected period"))
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
     @Test fun LK_21_rename_dialog_restores_focus_and_guards_pending_save() {
         var savedTitle by mutableStateOf("Original title")
         var visible by mutableStateOf(false)
