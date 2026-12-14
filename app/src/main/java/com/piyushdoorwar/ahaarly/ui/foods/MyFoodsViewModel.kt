@@ -964,6 +964,14 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val requested = (completed + turn).toMutableList()
             var gate = LabelPhotoGate(turn.withheldPhotos, turn.photoFallbackUsed)
             var releasedThisAttempt = false
+            val generation = container.telemetry.learningGeneration()
+            val learning = com.piyushdoorwar.ahaarly.core.telemetry.LearningExecution().apply {
+                skill = "my_food_editor"
+                this.retry = retry != null
+            }
+            var qualityOutcome = "local_failure"
+            var qualityError = "local_failure"
+            try {
             while (true) {
                 val first = requested.indices.reversed().asSequence().filter { requested[it].user && !requested[it].hidden }
                     .drop(12).firstOrNull() ?: 0
@@ -974,6 +982,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val plan = withContext(Dispatchers.IO) {
                     requested.drop(first).mapIndexed { i, turn -> toRequest(i, turn, if (i == 0) earlierPhotos else emptyList()) }
                 }
+                learning.attempts++
+                learning.tier = route.tier.name.lowercase()
                 val reply = try {
                     val partial = StringBuilder()
                     val purpose = when {
@@ -982,7 +992,16 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         before.captureMode || evidence.any { it.reading.isLabel } -> "my_food_label_image"
                         else -> "my_food"
                     }
-                    container.claude.foodReply(key, route, plan, onComplete = dao.recordUsage(purpose, route)) { chunk ->
+                    container.claude.foodReply(key, route, plan, onComplete = { completedReply ->
+                        learning.input += completedReply.inputTokens
+                        learning.output += completedReply.outputTokens
+                        learning.cacheWrite += completedReply.cacheWrite
+                        learning.cacheRead += completedReply.cacheRead
+                        learning.promptVersion = completedReply.promptVersion.orEmpty()
+                        learning.recordCost(completedReply.model, completedReply.inputTokens, completedReply.outputTokens,
+                            completedReply.cacheWrite, completedReply.cacheRead)
+                        dao.recordUsage(purpose, route)(completedReply)
+                    }) { chunk ->
                         val text = partial.append(chunk).toString()
                         update { state -> if (state.id == before.id) state.copy(action = state.action.copy(replyText = text)) else state }
                     }
@@ -990,17 +1009,24 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     throw e
                 } catch (e: Exception) {
                     val failure = claudeFailure(e)
+                    qualityOutcome = "provider_failure"
+                    qualityError = failure.reason
                     container.telemetry.recordClaudeError("my_foods", e, failure)
                     failReply(turn.id, failure.reason, claudeError(e).takeIf { ReplyFailure.showsDetail(failure.reason) })
                     return@work
                 }
                 if (reply.stopReason !in setOf("end_turn", "tool_use")) {
-                    failReply(turn.id, ReplyFailure.fromStop(reply.stopReason))
+                    qualityError = ReplyFailure.fromStop(reply.stopReason)
+                    qualityOutcome = if (qualityError == ReplyFailure.REFUSED) "denied" else "unresolved"
+                    failReply(turn.id, qualityError)
                     return@work
                 }
                 val blocks = reply.blocks.map { it.jsonObject }
                 val calls = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" }
                 if ((reply.stopReason == "tool_use") != calls.isNotEmpty()) {
+                    learning.validationFailures++
+                    qualityOutcome = "invalid"
+                    qualityError = ReplyFailure.CORRECTION_LIMIT
                     failReply(turn.id, ReplyFailure.CORRECTION_LIMIT)
                     return@work
                 }
@@ -1014,6 +1040,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
                 }
                 if (photoCall != null && gate.canRequest(reason, turn.photos.isNotEmpty() && turn.photos.all(File::isFile))) {
+                    learning.lookups++
                     gate = gate.copy(requested = true)
                     releasedThisAttempt = true
                     val now = System.currentTimeMillis()
@@ -1106,12 +1133,19 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 if (problem != null) {
                     if (problem !is IllegalArgumentException) throw problem
                     val issues = (problem as? SkillRejected)?.issues.orEmpty()
+                    learning.validationFailures++
+                    learning.corrections++
                     val decision = correction.reject(route, calls, issues)
                     if (decision.fail || calls.isEmpty()) {
+                        qualityOutcome = "invalid"
+                        qualityError = ReplyFailure.CORRECTION_LIMIT
                         failReply(turn.id, ReplyFailure.CORRECTION_LIMIT)
                         return@work
                     }
-                    if (decision.escalate) route = ModelRouting.chat(container.settings.values.first().models, newPhotos = false, escalation = true)
+                    if (decision.escalate) {
+                        learning.escalations++
+                        route = ModelRouting.chat(container.settings.values.first().models, newPhotos = false, escalation = true)
+                    }
                     val content = SkillLimits.errorResult(
                         issues.takeIf { it.isNotEmpty() }?.map { it.readable() } ?: problem.message.orEmpty().split("; "),
                         stop = decision.stop, issues = issues)
@@ -1176,7 +1210,28 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         action = ChatAction(),
                     )
                 }
+                val needsDetails = proposed != null && (before.captureMode || withhold) &&
+                    CaptureQuestions.gaps(_session.value.food, includeBarcode = false).isNotEmpty()
+                learning.skill = when {
+                    needsDetails || calls.any { it["name"]?.jsonPrimitive?.contentOrNull == ChoiceQuestion.TOOL } -> "my_food_choice"
+                    proposed != null -> "my_food_draft"
+                    else -> "my_food_reply"
+                }
+                qualityOutcome = when {
+                    needsDetails -> "reply_ready"
+                    proposed != null -> "proposal_ready"
+                    text.isNotBlank() || calls.isNotEmpty() -> "reply_ready"
+                    else -> "unresolved"
+                }
+                qualityError = ""
                 break
+            }
+            } catch (e: CancellationException) {
+                qualityOutcome = "cancelled"
+                qualityError = "stopped"
+                throw e
+            } finally {
+                container.telemetry.recordLearning(learning.event(qualityOutcome, qualityError), generation)
             }
         }
     }
