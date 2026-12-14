@@ -10,7 +10,7 @@ internal static class AdminNutritionPreview
     private static string H(string? value) => WebUtility.HtmlEncode(value ?? "");
     private static string N(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
     private static string Name(InsightLabel label, string? basis) =>
-        label.Id == "contains_trans_fat" ? label.Label + " " + basis : label.Label;
+        label.Id == "contains_trans_fat" ? (basis is null ? "Trans-fat concern" : label.Label + " " + basis) : label.Label;
     private static string Pill(InsightLabel label, string? basis) =>
         $"<span class=\"nutrition-pill {(label.Kind == "warning" ? "concern" : "strength")}\">{H(Name(label, basis))}</span>";
 
@@ -56,10 +56,11 @@ internal static class AdminNutritionPreview
         var approved = current is null ? null : LabelInsightsV2.ForProduct(current);
         var proposedIds = result?.Labels.Select(l => l.Id).ToHashSet() ?? [];
         var approvedIds = approved?.Labels.Select(l => l.Id).ToHashSet() ?? [];
+        string Delta(IEnumerable<string> ids) { var names = string.Join(", ", ids.Select(LabelInsightsV2.LabelName)); return names.Length == 0 ? "None" : H(names); }
         var delta = current is null ? "<p>No current approved version for comparison.</p>" : $"""
             <p>Compared with approved version {current.Version}:</p>
-            <p><strong>Added:</strong> {H(string.Join(", ", proposedIds.Except(approvedIds).Select(LabelInsightsV2.LabelName)).NullIfEmpty() ?? "None")}</p>
-            <p><strong>Removed:</strong> {H(string.Join(", ", approvedIds.Except(proposedIds).Select(LabelInsightsV2.LabelName)).NullIfEmpty() ?? "None")}</p>
+            <p><strong>Added:</strong> {Delta(proposedIds.Except(approvedIds))}</p>
+            <p><strong>Removed:</strong> {Delta(approvedIds.Except(proposedIds))}</p>
             """;
         var clearing = product.NutritionClassificationEvidence is not null && candidate.NutritionClassificationEvidence is null
             ? "<p class=\"nutrition-uncertain\">Classification evidence will be cleared on publication unless reconfirmed for the changed identity/source.</p>" : "";
