@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportReasons
 import com.piyushdoorwar.ahaarly.core.chat.sendBlocker
@@ -79,7 +80,7 @@ internal fun ReplyReportSheet(target: ReportTarget, appVersion: String, onDismis
                     if (comment != it && attempted) { id = UUID.randomUUID().toString(); attempted = false }
                     comment = it
                 }
-            }, enabled = !busy, label = { Text("Comment (optional)") },
+            }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Comment (optional)") },
                 supportingText = { Text("${comment.length}/500") }, modifier = Modifier.fillMaxWidth())
             Text("Exactly what will be sent", style = MaterialTheme.typography.titleMedium)
             Text(payload.reply)

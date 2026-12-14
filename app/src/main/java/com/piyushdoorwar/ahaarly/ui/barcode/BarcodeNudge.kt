@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
@@ -61,7 +62,7 @@ internal fun BarcodeAssociationSheet(label: String, onClose: () -> Unit,
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Confirm that this barcode belongs to " + label + ". Existing nutrition values will not change.")
                 OutlinedTextField(input, { input = it; error = false }, Modifier.fillMaxWidth(),
-                    label = { Text("Barcode number") }, singleLine = true, enabled = !busy,
+                    colors = ahaarlyOutlinedFieldColors(), label = { Text("Barcode number") }, singleLine = true, enabled = !busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = input.isNotBlank() && code == null,
                     // LK-27: the reason Confirm barcode is off, from the same check that enables it.

@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.core.auth.AuthPolicy
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
@@ -211,7 +212,7 @@ internal fun BarcodeLookup(
                     if (updateRequired == null || recheck == null) {
                         OutlinedTextField(
                             input, { input = it; error = null; missing = false; unavailable = false },
-                            label = { Text("Barcode number") }, singleLine = true, readOnly = recheck != null,
+                            colors = ahaarlyOutlinedFieldColors(), label = { Text("Barcode number") }, singleLine = true, readOnly = recheck != null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             isError = input.isNotBlank() && code == null,
                             // LK-27: the reason Look up is off, from the same check that enables it.

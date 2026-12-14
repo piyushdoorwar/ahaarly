@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.barcode
 
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -138,11 +139,11 @@ internal fun PackagedPortion(
                     TextButton(onClick = { editing = true }) { Text("Enter missing details") }
                     TextButton(onClick = onCamera) { Text("Snap nutrition label for AI") }
                 }
-                OutlinedTextField(amount, { amount = it }, label = { Text("Amount eaten (${food.unit.orEmpty()})") },
+                OutlinedTextField(amount, { amount = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount eaten (${food.unit.orEmpty()})") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = issue == PackagedReviewIssue.AMOUNT || issue == PackagedReviewIssue.NUTRITION)
                 FoodDatePicker(day, today, enabled = true) { day = it }
-                OutlinedTextField(time, { time = it }, label = { Text("Time (HH:mm), optional") },
+                OutlinedTextField(time, { time = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Time (HH:mm), optional") },
                     singleLine = true, isError = issue == PackagedReviewIssue.TIME)
                 FilterChip(selectMeal, { selectMeal = !selectMeal }, label = { Text("Meal · ${meal.label}") },
                     leadingIcon = { Icon(painterResource(meal.icon()), null) })

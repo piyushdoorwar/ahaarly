@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
@@ -77,12 +78,12 @@ internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave:
         onDismissRequest = { if (!busy) onDismiss() }, title = { Text("Edit ${row.label}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(amount, { amount = it }, label = { Text("Amount drunk in mL") }, enabled = !busy, singleLine = true,
+                OutlinedTextField(amount, { amount = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount drunk in mL") }, enabled = !busy, singleLine = true,
                     isError = validation.issue == DrinkProposalIssue.AMOUNT, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 if (row.foodEntryId == null) {
-                    OutlinedTextField(date, { date = it }, label = { Text("Food day (YYYY-MM-DD)") }, enabled = !busy, singleLine = true,
+                    OutlinedTextField(date, { date = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Food day (YYYY-MM-DD)") }, enabled = !busy, singleLine = true,
                         isError = validation.issue == DrinkProposalIssue.DATE)
-                    OutlinedTextField(time, { time = it }, label = { Text("Time (HH:mm)") }, enabled = !busy, singleLine = true, isError = validation.issue == DrinkProposalIssue.TIME || validation.issue == DrinkProposalIssue.FUTURE)
+                    OutlinedTextField(time, { time = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Time (HH:mm)") }, enabled = !busy, singleLine = true, isError = validation.issue == DrinkProposalIssue.TIME || validation.issue == DrinkProposalIssue.FUTURE)
                 } else Text("The drink uses the linked food entry's date and time.")
                 TextButton(enabled = !busy && canSubmit,
                     modifier = Modifier.semantics { if (removeReason != null) stateDescription = removeReason },

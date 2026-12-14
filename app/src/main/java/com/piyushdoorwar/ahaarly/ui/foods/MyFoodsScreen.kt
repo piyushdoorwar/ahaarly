@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
 import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.LocalHeaderIconColor
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
@@ -194,7 +195,7 @@ fun MyFoodsScreen(
                 pageBand("My Foods", "Find and manage your saved foods", onBack, actions)
                 item {
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                        label = { Text("Search saved foods") }, singleLine = true)
+                        colors = ahaarlyOutlinedFieldColors(), label = { Text("Search saved foods") }, singleLine = true)
                 }
                 // MF-17: a confirmed review may have committed before the app stopped.
                 if (recovery != null || recoveryError != null) item {
@@ -760,7 +761,7 @@ private fun CaptureGapCard(session: FoodSession, enabled: Boolean,
                 }
             } else {
                 OutlinedTextField(answer, { answer = it; invalid = false }, Modifier.fillMaxWidth(),
-                    label = { Text(gap.label) }, singleLine = true, enabled = enabled, isError = invalid)
+                    colors = ahaarlyOutlinedFieldColors(), label = { Text(gap.label) }, singleLine = true, enabled = enabled, isError = invalid)
                 TextButton(enabled = enabled && answer.isNotBlank(), onClick = {
                     if (onAnswer(gap.key, answer)) { answer = ""; invalid = false } else invalid = true
                 }) { Text("Add detail") }

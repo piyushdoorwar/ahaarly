@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.ui.day
 
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.BorderStroke
@@ -293,9 +294,9 @@ fun FoodLogScreen(
         },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Saved per ${ref.food.serving}")
-                OutlinedTextField(amount, { amount = it }, label = { Text("Amount eaten") }, singleLine = true,
+                OutlinedTextField(amount, { amount = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount eaten") }, singleLine = true,
                     isError = issue == SavedServingIssue.AMOUNT || issue == SavedServingIssue.NUTRITION)
-                OutlinedTextField(unit, { unit = it }, label = { Text("Unit") }, singleLine = true,
+                OutlinedTextField(unit, { unit = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") }, singleLine = true,
                     isError = issue == SavedServingIssue.UNIT || issue == SavedServingIssue.MEASURE)
                 // LK-27: the first blocker sits beside Review, from the same check that gates it.
                 issue?.let { Text(it.message, color = colors.warning, style = MaterialTheme.typography.bodySmall,
@@ -480,7 +481,7 @@ private fun SavedFoodPicker(foods: List<FoodReference>, onDismiss: () -> Unit, o
     var query by remember { mutableStateOf("") }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Choose a saved food") }, text = {
         Column {
-            OutlinedTextField(query, { query = it }, label = { Text("Search My Foods") }, singleLine = true)
+            OutlinedTextField(query, { query = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Search My Foods") }, singleLine = true)
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 val list = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(folded(query)) }
                 if (list.isEmpty()) Text("No matching saved foods.", Modifier.padding(top = 8.dp))

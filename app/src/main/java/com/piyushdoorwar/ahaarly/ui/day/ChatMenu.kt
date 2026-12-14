@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
@@ -259,7 +260,7 @@ internal fun ChatMenu(
         AlertDialog(onDismissRequest = { if (!state.saving) renaming = null }, title = { Text("Rename chat") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(state.name, { state = state.edit(it) }, label = { Text("Title") },
+                    OutlinedTextField(state.name, { state = state.edit(it) }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Title") },
                         enabled = !state.busy, singleLine = true, isError = state.saveBlocker != null, trailingIcon = {
                             if (state.suggesting) ActivityProgress(Modifier.size(20.dp))
                             else IconButton(enabled = !state.busy, onClick = {
@@ -299,7 +300,7 @@ private fun ChatSearchActivation(query: String, onActivate: () -> Unit, onClear:
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(colors.surfaceRaised)
-        .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier),
+        .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier.border(1.dp, colors.fieldBorder, shape)),
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).heightIn(min = 56.dp).clickable(
             interactionSource = interaction, role = Role.Button, onClickLabel = "Edit search", onClick = onActivate,

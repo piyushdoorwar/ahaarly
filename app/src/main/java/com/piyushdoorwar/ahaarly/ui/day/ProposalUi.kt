@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.em
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.IconTile
 import com.piyushdoorwar.ahaarly.ui.components.StatusBadge
 import com.piyushdoorwar.ahaarly.core.format.Numbers
@@ -510,16 +511,16 @@ fun FoodEditor(
                 Text(if (creating) "Log food manually" else "Edit item", style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 525.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it }, enabled = !busy, label = { Text("Name") }, isError = name.isBlank(), singleLine = true)
+                    OutlinedTextField(name, { name = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Name") }, isError = name.isBlank(), singleLine = true)
                     if (packagedReview) {
-                        OutlinedTextField(brand, { brand = it }, enabled = !busy, label = { Text("Brand") }, singleLine = true)
-                        OutlinedTextField(packSize, { packSize = it }, enabled = !busy, label = { Text("Pack size") }, singleLine = true)
+                        OutlinedTextField(brand, { brand = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Brand") }, singleLine = true)
+                        OutlinedTextField(packSize, { packSize = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Pack size") }, singleLine = true)
                     }
-                    OutlinedTextField(date, { date = it }, enabled = !busy, label = { Text("Food date (YYYY-MM-DD)") }, isError = currentDate == null)
+                    OutlinedTextField(date, { date = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Food date (YYYY-MM-DD)") }, isError = currentDate == null)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(quantity, { quantity = it }, Modifier.weight(1f), label = { Text("Quantity") }, enabled = !busy,
+                        OutlinedTextField(quantity, { quantity = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Quantity") }, enabled = !busy,
                             isError = currentQuantity == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank(), singleLine = true)
+                        OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank(), singleLine = true)
                     }
                     if (!creating) Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Scale nutrients with quantity", Modifier.weight(1f))
@@ -536,14 +537,14 @@ fun FoodEditor(
                                 }
                             }
                         }
-                        OutlinedTextField(time, { time = it }, Modifier.weight(1f), label = { Text("Time (HH:mm)") }, enabled = !busy, isError = currentTime == null)
+                        OutlinedTextField(time, { time = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Time (HH:mm)") }, enabled = !busy, isError = currentTime == null)
                     }
                     val nutrients = NutrientCatalog.all.filter { it.core } + if (showExtras) ordered else emptyList()
                     nutrients.forEach { nutrient ->
                         val raw = values[nutrient.key].orEmpty()
                         OutlinedTextField(
                             raw, { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
-                            label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, enabled = !busy,
+                            colors = ahaarlyOutlinedFieldColors(), label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, enabled = !busy,
                             isError = (nutrient in NutrientCatalog.required || raw.isNotBlank()) && fields[nutrient.key] == null,
                             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         )

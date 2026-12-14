@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.dashboard
 
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.core.model.RecordIds
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -268,7 +269,7 @@ private fun DrinkEditor(
                     }
                 }
                 if (type != DrinkType.WATER) {
-                    OutlinedTextField(label, { label = it.take(80) }, singleLine = true, label = { Text("Drink name") }, enabled = !action.busy)
+                    OutlinedTextField(label, { label = it.take(80) }, singleLine = true, colors = ahaarlyOutlinedFieldColors(), label = { Text("Drink name") }, enabled = !action.busy)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(!choosingBottle && amount == "250", { choosingBottle = false; amount = "250" }, { Text("250 mL") }, enabled = !action.busy)
@@ -280,20 +281,20 @@ private fun DrinkEditor(
                 }
                 if (choosingBottle) {
                     OutlinedTextField(bottle, { bottle = it; rememberBottle = true }, singleLine = true,
-                        label = { Text("Bottle capacity in mL") }, keyboardOptions = decimal, enabled = !action.busy,
+                        colors = ahaarlyOutlinedFieldColors(), label = { Text("Bottle capacity in mL") }, keyboardOptions = decimal, enabled = !action.busy,
                         isError = bottle.isNotBlank() && issue == DrinkEditorIssue.BOTTLE)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(!half, { half = false }, { Text("Full bottle") }, enabled = !action.busy)
                         FilterChip(half, { half = true }, { Text("Half bottle") }, enabled = !action.busy)
                     }
                 } else {
-                    OutlinedTextField(amount, { amount = it }, singleLine = true, label = { Text("Amount drunk in mL") },
+                    OutlinedTextField(amount, { amount = it }, singleLine = true, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount drunk in mL") },
                         keyboardOptions = decimal, enabled = !action.busy, isError = amount.isNotBlank() && issue == DrinkEditorIssue.AMOUNT)
                 }
                 if (original != null) OutlinedTextField(drinkDate, { drinkDate = it }, singleLine = true,
-                    label = { Text("Food day (YYYY-MM-DD)") }, enabled = !action.busy, isError = parsedDate == null || parsedDate > today)
+                    colors = ahaarlyOutlinedFieldColors(), label = { Text("Food day (YYYY-MM-DD)") }, enabled = !action.busy, isError = parsedDate == null || parsedDate > today)
                 OutlinedTextField(time, { time = it }, singleLine = true,
-                    label = { Text(if (date == today) "Time (HH:mm, defaults to now)" else "Time (HH:mm)") },
+                    colors = ahaarlyOutlinedFieldColors(), label = { Text(if (date == today) "Time (HH:mm, defaults to now)" else "Time (HH:mm)") },
                     enabled = !action.busy, isError = time.isNotBlank() && (consumed == null || consumed.toInstant().isAfter(now)))
                 if (valid) Text("$displayName · ${displayAmount(requireNotNull(volume), "mL")} mL · $parsedDate at " +
                     requireNotNull(consumed).toLocalTime().format(drinkClock))

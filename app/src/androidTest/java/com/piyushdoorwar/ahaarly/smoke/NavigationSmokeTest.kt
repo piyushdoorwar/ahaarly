@@ -67,8 +67,9 @@ class NavigationSmokeTest {
         waitText("Message Ahaarly")
         openSettings()
         clickText("Backup")
-        clickText("Export or import")
-        clickText("Export backup")
+        // BK-25: export is a direct row now, not an action sheet.
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Export backup file"))
+        clickText("Export backup file")
         waitText("Backup exported.")
         assertTrue(app.exportedFile.readText().contains("Invented navigation food"))
         assertFalse(app.exportedFile.readText().contains("invented-smoke-session"))
