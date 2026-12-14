@@ -61,6 +61,32 @@ try {
   await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
   await page.screenshot({path:join(output,"admin-nutrition-preview-dark.png"),fullPage:true});
   await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
+  // LI-26/27b: use rendered colors, actual mobile layout and native keyboard activation.
+  await page.setViewportSize({ width: 320, height: 720 });
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    assert.equal(await page.locator("html").evaluate(el => el.scrollWidth), 320);
+    const ratios = await nutritionPreview.locator(".nutrition-pill").evaluateAll(pills => {
+      function lum(color) {
+        const values = color.match(/[\d.]+/g).slice(0,3).map(Number).map(n=>n/255)
+          .map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
+        return .2126*values[0]+.7152*values[1]+.0722*values[2];
+      }
+      return pills.map(pill=>{
+        const style=getComputedStyle(pill), a=lum(style.color), b=lum(style.backgroundColor);
+        return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+      });
+    });
+    assert(ratios.length > 0 && ratios.every(r=>r>=4.5), "Nutrition badge contrast: "+ratios.join(","));
+    const recalculate = page.getByRole("button", { name: "Recalculate preview" });
+    assert(await recalculate.evaluate(el=>el.getBoundingClientRect().height)>=44);
+    await recalculate.focus();
+    await page.keyboard.press("Enter");
+    await nutritionStatus.filter({hasText:"Preview recalculated. Nothing saved."}).waitFor();
+    await page.screenshot({path:join(output,"admin-nutrition-mobile-"+colorScheme+".png"),fullPage:true});
+  }
+  await page.setViewportSize({ width: 1320, height: 920 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await fieldContrast(page,'[name="name"]');
   assert.equal(await page.locator(".panel").first().evaluate(e=>getComputedStyle(e).paddingLeft),"16px");
   await page.screenshot({ path: join(output, "admin-add-product.png"), fullPage: true });
