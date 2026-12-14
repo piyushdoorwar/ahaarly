@@ -147,7 +147,8 @@ class UiSmokeTest {
             compose.runOnIdle { dark.value = theme }
             for (label in listOf("High in sugar", "High in fat", "+1 more concerns", "+2 more strengths", "Some nutrition checks unavailable")) {
                 val node = compose.onNodeWithText(label, substring = false).assertIsDisplayed()
-                assertTrue("Badge must fit: $label", node.getUnclippedBoundsInRoot().width <= 280.dp)
+                val bounds = node.getUnclippedBoundsInRoot()
+                assertTrue("Badge must fit: $label", bounds.right - bounds.left <= 280.dp)
             }
         }
         compose.runOnIdle { enabled.value = false }
