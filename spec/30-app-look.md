@@ -602,3 +602,5 @@ LK-21 / ST-05b: API-key options-to-removal confirmation retains focus ownership,
 LK-21 / PR-14: Profile discard confirmation starts keyboard focus on Keep editing and restores the stable Back control (native) or actual initiating control/field (preview) when cancelled. Draft values and explicit discard semantics unchanged. Regression tests added; CI/device acceptance pending. No NB production migration.
 
 LK-21 / GA-06: sign-out confirmation stages keyboard focus on Cancel and restores the signed-in opener on dismissal, with no return-focus request during confirmed sign-out. Native and preview regression coverage added; CI and physical-device/TalkBack acceptance pending.
+
+LK-21 / PR-15: profile photo action and selection sheets preserve the original avatar edit focus owner until the system picker returns and any photo write settles. Native and canonical browser regression coverage added; CI and physical-device/TalkBack acceptance pending.

@@ -258,14 +258,35 @@ async function run(){
     assert.ok(await app.getByText("ananya@example.com",{exact:true}).isVisible());
     assert.ok(await app.getByRole("button",{name:"Change photo",exact:true}).isVisible());
     assert.equal(await app.getByRole("button",{name:"Remove photo",exact:true}).count(),0);
-    await app.getByRole("button",{name:"Change photo",exact:true}).click();
+    // PR-15 / LK-21: retain the avatar opener across the full sheet chain.
+    const avatarEdit=app.getByRole("button",{name:"Change photo",exact:true});
     const photoActions=app.getByRole("dialog",{name:"Profile photo",exact:true});
+    const photoPicker=app.getByRole("dialog",{name:"Choose photo",exact:true});
+    const photoFocused=async locator=>assert.equal(await locator.evaluate(el=>el===document.activeElement),true);
+    const openPhotoActions=async()=>{
+      await avatarEdit.focus();await avatarEdit.press("Enter");await photoActions.waitFor();
+      await photoFocused(photoActions.getByRole("button",{name:"Close",exact:true}));
+    };
+    await openPhotoActions();
     assert.equal(await photoActions.getByRole("button",{name:"Remove photo",exact:true}).count(),0);
+    await page.keyboard.press("Escape");await photoActions.waitFor({state:"hidden"});await photoFocused(avatarEdit);
+    await openPhotoActions();
     await photoActions.getByRole("button",{name:"Change photo",exact:true}).click();
-    await app.getByRole("dialog",{name:"Choose photo",exact:true}).getByRole("button",{name:/sample photo/i}).click();
-    await app.getByRole("button",{name:"Change photo",exact:true}).click();
+    await photoPicker.waitFor();await photoFocused(photoPicker.getByRole("button",{name:"Close",exact:true}));
+    await page.keyboard.press("Escape");await photoPicker.waitFor({state:"hidden"});await photoFocused(avatarEdit);
+    assert.equal(await saveProfile.isDisabled(),true);
+    await openPhotoActions();
+    await photoActions.getByRole("button",{name:"Change photo",exact:true}).click();
+    await photoPicker.getByRole("button",{name:/sample photo/i}).click();
+    await photoPicker.waitFor({state:"hidden"});await photoFocused(avatarEdit);
+    await openPhotoActions();
     assert.ok(await photoActions.getByRole("button",{name:"Replace photo",exact:true}).isVisible());
+    await photoActions.getByRole("button",{name:"Replace photo",exact:true}).click();
+    await photoPicker.getByRole("button",{name:"Close",exact:true}).click();
+    await photoPicker.waitFor({state:"hidden"});await photoFocused(avatarEdit);
+    await openPhotoActions();
     await photoActions.getByRole("button",{name:"Remove photo",exact:true}).click();
+    await photoActions.waitFor({state:"hidden"});await photoFocused(avatarEdit);
     assert.equal(await saveProfile.isDisabled(),true);
     const nameField=app.getByRole("textbox",{name:"Name",exact:true});
     const originalName=await nameField.inputValue();

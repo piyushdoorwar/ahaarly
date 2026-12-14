@@ -398,6 +398,83 @@ class UiSmokeTest {
     }
 
     @OptIn(ExperimentalTestApi::class)
+    @Test fun PR_15_LK_21_profile_photo_chain_returns_focus_after_picker_and_write() {
+        var stage by mutableIntStateOf(0)
+        var busy by mutableStateOf(false)
+        var hasPhoto by mutableStateOf(false)
+        val requester = FocusRequester()
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                val owner = rememberModalFocusOwner()
+                owner.RestoreWhenClosed(stage != 0 || busy)
+                Column {
+                    Text("Unsaved profile draft")
+                    TextButton(onClick = { owner.capture(requester); stage = 1 },
+                        enabled = !busy && stage != 3,
+                        modifier = Modifier.focusRequester(requester)) { Text("Avatar edit") }
+                    when (stage) {
+                        1 -> com.piyushdoorwar.ahaarly.ui.settings.ProfilePhotoActions(
+                            hasPhoto, busy, { stage = 0 }, { stage = 2 }, { busy = true; stage = 0 })
+                        2 -> com.piyushdoorwar.ahaarly.ui.components.PhotoSelectionSheet(
+                            onClose = { stage = 0 }, onChoose = { stage = 3 }, single = true)
+                    }
+                }
+            }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opener = compose.onNodeWithText("Avatar edit")
+        val close = compose.onNodeWithContentDescription("Close")
+        fun activate(node: SemanticsNodeInteraction) =
+            node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
+        fun awaitFocus(node: SemanticsNodeInteraction) {
+            compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+        }
+        fun openChooser(label: String) {
+            activate(opener)
+            awaitFocus(close)
+            activate(compose.onNodeWithText(label, substring = false))
+            awaitFocus(close)
+        }
+        try {
+            instrumentation.setInTouchMode(false)
+            compose.runOnIdle { requester.requestFocus() }
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(close)
+            activate(close)
+            awaitFocus(opener)
+            openChooser("Change photo")
+            activate(close)
+            awaitFocus(opener)
+            openChooser("Change photo")
+            activate(compose.onNodeWithText("Choose image", substring = false))
+            opener.assertIsNotEnabled()
+            // Activity result cancellation: no photo write.
+            compose.runOnIdle { stage = 0 }
+            awaitFocus(opener)
+            openChooser("Change photo")
+            activate(compose.onNodeWithText("Choose image", substring = false))
+            // Successful activity result: restoration waits through the write.
+            compose.runOnIdle { busy = true; stage = 0 }
+            opener.assertIsNotEnabled()
+            compose.runOnIdle { hasPhoto = true; busy = false }
+            awaitFocus(opener)
+            openChooser("Replace photo")
+            activate(close)
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(close)
+            activate(compose.onNodeWithText("Remove photo", substring = false))
+            opener.assertIsNotEnabled()
+            compose.runOnIdle { hasPhoto = false; busy = false }
+            awaitFocus(opener)
+            compose.onNodeWithText("Unsaved profile draft").assertIsDisplayed()
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
     @Test fun GA_06_LK_21_sign_out_cancel_restores_focus_without_signing_out() {
         var dialogOpen by mutableStateOf(false)
         var confirmed by mutableIntStateOf(0)

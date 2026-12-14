@@ -91,8 +91,15 @@ fun ProfileScreen(
     val photo = settings.profilePhoto?.let(vm::profilePhoto)
     var choosePhoto by rememberSaveable { mutableStateOf(false) }
     var photoActions by rememberSaveable { mutableStateOf(false) }
+    var pickerPending by rememberSaveable { mutableStateOf(false) }
+    val photoOpener = remember { FocusRequester() }
+    val photoFocus = rememberModalFocusOwner()
+    // The system picker has its own window. Keep the original avatar action
+    // as owner until its result and any immediate photo write have settled.
+    photoFocus.RestoreWhenClosed(photoActions || choosePhoto || pickerPending || action.busy)
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         uri?.let(vm::replaceProfilePhoto)
+        pickerPending = false
     }
     var birthYear by rememberSaveable { mutableStateOf(saved.birthYear?.toString().orEmpty()) }
     var sex by rememberSaveable { mutableStateOf(saved.sex) }
@@ -136,7 +143,7 @@ fun ProfileScreen(
             } else onBack()
         }
     }
-    BackHandler(enabled = (dirty || action.busy) && !choosePhoto && !photoActions && !discard) { requestBack() }
+    BackHandler(enabled = (dirty || action.busy) && !choosePhoto && !photoActions && !pickerPending && !discard) { requestBack() }
     val fieldColors = ahaarlyOutlinedFieldColors()
     SettingsPage("Profile", requestBack, groupSpacing = AhaarlySpacing.xl,
         backModifier = Modifier.focusRequester(backOpener), footer = {
@@ -161,8 +168,9 @@ fun ProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
                     ProfileAvatar(settings.profileName, photo, 84.dp)
-                    IconButton(onClick = { photoActions = true }, enabled = !action.busy,
-                        modifier = Modifier.align(Alignment.BottomEnd).size(48.dp)) {
+                    IconButton(onClick = { photoFocus.capture(photoOpener, backOpener); photoActions = true },
+                        enabled = !action.busy && !pickerPending,
+                        modifier = Modifier.align(Alignment.BottomEnd).size(48.dp).focusRequester(photoOpener)) {
                         Box(Modifier.size(32.dp).clip(CircleShape).background(colors.primary)
                             .border(2.dp, colors.background, CircleShape), contentAlignment = Alignment.Center) {
                             Icon(painterResource(AppIcons.edit), "Change photo", Modifier.size(16.dp), tint = colors.onPrimary)
@@ -244,24 +252,39 @@ fun ProfileScreen(
         onKeepEditing = { discard = false },
         onDiscard = { discard = false; onBack() },
     )
-    if (photoActions) ActionSheet(onDismiss = { photoActions = false }, title = "Profile photo") {
-        ActionSheetRow(if (photo == null) "Change photo" else "Replace photo", icon = AppIcons.edit, enabled = !action.busy) {
-            photoActions = false
-            choosePhoto = true
-        }
-        if (photo != null) ActionSheetRow("Remove photo", icon = AppIcons.delete, danger = true, enabled = !action.busy) {
-            photoActions = false
-            vm.replaceProfilePhoto(null)
-        }
-    }
+    if (photoActions) ProfilePhotoActions(
+        hasPhoto = photo != null, busy = action.busy,
+        onClose = { photoActions = false },
+        onChoose = { photoActions = false; choosePhoto = true },
+        onRemove = { photoActions = false; vm.replaceProfilePhoto(null) },
+    )
     if (choosePhoto) PhotoSelectionSheet(
         onClose = { choosePhoto = false },
         onChoose = {
+            pickerPending = true
             choosePhoto = false
-            picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+            try {
+                picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+            } catch (error: Exception) {
+                pickerPending = false
+                throw error
+            }
         },
         single = true,
     )
+}
+
+/** PR-15 / LK-21: the shared sheet provides safe Close entry and dismissal. */
+@Composable
+internal fun ProfilePhotoActions(
+    hasPhoto: Boolean, busy: Boolean, onClose: () -> Unit, onChoose: () -> Unit, onRemove: () -> Unit,
+) {
+    ActionSheet(onDismiss = onClose, title = "Profile photo") {
+        ActionSheetRow(if (hasPhoto) "Replace photo" else "Change photo", icon = AppIcons.edit,
+            enabled = !busy, onClick = onChoose)
+        if (hasPhoto) ActionSheetRow("Remove photo", icon = AppIcons.delete, danger = true,
+            enabled = !busy, onClick = onRemove)
+    }
 }
 
 /** PR-14 / LK-21: keyboard focus starts on the non-destructive choice. */
