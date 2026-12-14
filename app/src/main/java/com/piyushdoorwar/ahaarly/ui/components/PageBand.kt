@@ -53,6 +53,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 internal fun LazyListScope.pageBand(
@@ -140,14 +141,14 @@ internal fun InteractiveCard(
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
     val underline by animateFloatAsState(if (pressed || focused) 1f else 0f, tween(appMotionDuration(120)), label = "Card highlight")
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(colors.surface)
-        .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.border, shape)
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(colors.surfaceRaised)
+        .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)
         .clickable(interactionSource = interaction, enabled = enabled, role = Role.Button, onClick = onClick)
         .drawWithContent {
             drawContent()
             val thickness = 3.dp.toPx()
             drawRect(colors.accent, Offset(0f, size.height - thickness), Size(size.width, thickness), alpha = underline)
-        }.padding(horizontal = 16.dp, vertical = 14.dp),
+        }.padding(AhaarlySpacing.l),
         verticalAlignment = Alignment.CenterVertically, content = content)
 }
 

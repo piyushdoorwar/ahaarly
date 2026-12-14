@@ -14,7 +14,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,9 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.platform.LocalConfiguration
-import com.piyushdoorwar.ahaarly.ui.components.IconTile
-import com.piyushdoorwar.ahaarly.ui.components.InteractiveCard
+import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
 import com.piyushdoorwar.ahaarly.ui.components.PinnedPageBar
 import com.piyushdoorwar.ahaarly.ui.components.pageBand
 import androidx.compose.foundation.lazy.items
@@ -102,28 +99,19 @@ internal fun SettingsScreen(
     val colors = LocalAhaarlyColors.current
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     val accountActionBusy = signingOut || deletionRequest.busy
-    val columns = if (LocalConfiguration.current.screenWidthDp >= 600) 2 else 1
     SettingsPage("Settings", onBack, band = "Manage your app and connections") {
         item {
             Surface(
                 shape = MaterialTheme.shapes.large,
-                color = colors.surface,
-                border = BorderStroke(1.dp, colors.border),
+                color = colors.surfaceRaised,
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().padding(AhaarlySpacing.l),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = colors.primaryTint,
-                        contentColor = colors.accent,
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(painterResource(AppIcons.person), null, Modifier.size(22.dp))
-                        }
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(AppIcons.person), null, Modifier.size(20.dp), tint = colors.accent)
                     }
                     Column(Modifier.weight(1f)) {
                         Text(account.displayName, style = MaterialTheme.typography.labelLarge)
@@ -143,15 +131,18 @@ internal fun SettingsScreen(
             }
         }
         item {
-            FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = columns,
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val width = Modifier.fillMaxWidth(if (columns == 2) .48f else 1f)
-                SettingsTile("AI setup", if (key.ending == null) "Not set up" else "Key saved", AppIcons.key, width, onAiSetup)
-                SettingsTile("Health Connect", "What Ahaarly reads and writes", AppIcons.link, width, onHealthConnect)
-                SettingsTile("Backup", "Google Drive and backup files", AppIcons.backup, width, onBackup)
-                SettingsTile("Usage", "Claude requests and token use", AppIcons.dashboard, width, onUsage)
-                SettingsTile("Privacy Policy", "How Ahaarly handles your data", AppIcons.privacy, width, onPrivacy)
-                SettingsTile("Terms of Service", "Eligibility and conditions of use", AppIcons.info, width, onTerms)
+            Column(Modifier.fillMaxWidth().padding(top = AhaarlySpacing.m),
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
+                SettingsSection("Connections", separated = false) {
+                    AppNavigationRow("AI setup", onAiSetup, if (key.ending == null) "Not set up" else "Key saved", icon = AppIcons.key)
+                    AppNavigationRow("Health Connect", onHealthConnect, "What Ahaarly reads and writes", icon = AppIcons.link)
+                    AppNavigationRow("Backup", onBackup, "Google Drive and backup files", icon = AppIcons.backup)
+                    AppNavigationRow("Usage", onUsage, "Claude requests and token use", icon = AppIcons.dashboard)
+                }
+                SettingsSection("Legal", separated = false) {
+                    AppNavigationRow("Privacy Policy", onPrivacy, "How Ahaarly handles your data", icon = AppIcons.privacy)
+                    AppNavigationRow("Terms of Service", onTerms, "Eligibility and conditions of use", icon = AppIcons.info)
+                }
             }
         }
         settings?.let { value ->
@@ -533,25 +524,8 @@ internal fun SettingsPage(title: String, onBack: () -> Unit, band: String? = nul
 }
 
 @Composable
-private fun SettingsTile(title: String, description: String, icon: Int, modifier: Modifier, onClick: () -> Unit) {
-    val colors = LocalAhaarlyColors.current
-    InteractiveCard(onClick, modifier) {
-        IconTile(icon)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
-            Text(description, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-        }
-        Icon(painterResource(AppIcons.next), null, Modifier.size(20.dp), tint = colors.muted)
-    }
-}
-
-@Composable
 private fun SettingsControlCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    val colors = LocalAhaarlyColors.current
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surface,
-        border = BorderStroke(1.dp, colors.border)) {
-        Column(Modifier.padding(16.dp)) { SettingsSection(title, separated = false, content = content) }
-    }
+    SettingsSection(title, content = content)
 }
 
 @Composable
@@ -561,9 +535,8 @@ internal fun SettingsSection(
     action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = LocalAhaarlyColors.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (separated) HorizontalDivider(Modifier.padding(bottom = 8.dp), color = colors.border)
+    Column(Modifier.fillMaxWidth().padding(top = if (separated) AhaarlySpacing.m else 0.dp),
+        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             action?.invoke()
@@ -579,19 +552,5 @@ internal fun SettingsRow(
     detail: String? = null,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
-) {
-    val colors = LocalAhaarlyColors.current
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.labelLarge, color = if (enabled) colors.ink else colors.muted)
-            detail?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
-        }
-        Icon(painterResource(AppIcons.next), null, Modifier.size(20.dp), tint = colors.muted)
-    }
-}
+) = AppNavigationRow(title, onClick, detail, enabled = enabled, modifier = modifier)
+

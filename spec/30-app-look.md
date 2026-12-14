@@ -261,7 +261,7 @@ card, which stays Ahaarly's look (a fill alone cannot separate a card in light m
   by a 24dp gap and their own label, not by a divider. Inside a bordered card, a sub-group is
   separated by spacing or a `surfaceSubtle` fill, never by a second, nested border (extending
   the saved-food snapshot rule in DESIGN.md to every card). Cards keep their 1dp `border`;
-  except simple action cards and navigation under LK-43..46, which use fill or open rows.
+  except for simple action cards and navigation under LK-43..46, which use fill or open rows.
 - LK-34 **One line per edge, inset in lists, horizontal in tables.** A list inside a bordered
   card draws a divider only between rows: none above the first row or under the last, where
   the card's border already is. In icon-led rows (tile or glyph, then text, such as
@@ -559,4 +559,4 @@ Reference: operator's Ahaarly Settings and Uber Account screenshots (2026-12-14)
 - LK-45 **Interaction is not decoration.** Flat rows and filled actions show ripple/pressed fill and a visible accent focus outline or accent underline; never add a permanent neutral border to imply clickability. Keep the navigation chevron, accessible single row action and 48dp independent target for separate controls. Use existing green brand and DM Sans, not Uber's brand or assets.
 - LK-46 **Group and migrate consistently.** Settings: account block, Connections (AI setup, Health Connect, Backup, Usage), Legal (Privacy Policy, Terms of Service), then existing preference/About/account management sections, with 24dp between major groups and 8dp inside them. Controls and descriptions keep their existing behavior and validation; retain sign-out and deletion affordances. Apply the shared navigation-row and filled-action convention to equivalent app destinations and simple actions (Settings/subpages, update shortcuts, drawer navigation, chat starters); audit other screens by semantic role before migration. Do not restyle complex receipts, input fields or food tiles just because they have a border. Keep one approved UI; no comparison modes. Spec and DESIGN.md are updated before code, then preview and Compose. Acceptance: light/dark, 360/412/600 widths, large text, focus, no resting borders on navigation, visible chevrons, normal scrolling and unchanged actions. Record partial implementation and outstanding screen-by-screen audit honestly.
 
-Terms impact: none; presentation only. Implementation pending at specification approval.
+Terms impact: none; presentation only. Implementation: Settings grouped flat rows and account fill in Android and preview; shared AppNavigationRow also replaces SettingsRow, shared InteractiveCard uses filled borderless action styling (chat starters and update shortcuts), and preview starter style matches. Existing drawer destinations remain flat. Complex card and field boundaries deliberately unchanged. Other screen-by-screen audit, CI and device acceptance remain pending.
