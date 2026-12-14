@@ -28,6 +28,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -779,6 +783,12 @@ fun DayScreen(
                 LocalLabelEditorDialog(editor, action.busy, action.error, vm::dismissLabelEditor,
                     { name, amount -> vm.reviewLabelEditor(editor, name, amount) })
             }
+            val productSelection by vm.productPhotoSelection.collectAsStateWithLifecycle()
+            productSelection?.takeIf { it.chatId == chat.id && it.draft == draft && !action.busy }?.let { selection ->
+                ProductPhotoSelectionDialog(selection, vm::dismissProductPhotoSelection) { indices ->
+                    vm.selectProductPhotos(selection, indices)
+                }
+            }
             ChatComposer(
                 draft = if (pendingSend?.fromComposer == true) ChatDraft() else draft, enabled = !action.busy, vm = vm, draftId = chat.id,
                 modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
@@ -1145,3 +1155,42 @@ internal fun FailedReply(
     }
 }
 
+
+/** RSI-06: show the actual evidence and let the user narrow the draft explicitly. */
+@Composable
+internal fun ProductPhotoSelectionDialog(
+    selection: DayViewModel.ProductPhotoSelection,
+    onDismiss: () -> Unit,
+    onSelect: (List<Int>) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose one product") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                Text("Keep one set of photos. Other photos will be removed from this draft. Your message stays unchanged; edit it before sending if needed.")
+                selection.choices.forEach { indices ->
+                    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                        indices.chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                                pair.forEach { index ->
+                                    PhotoThumbnail(selection.draft.photos[index], Modifier.size(80.dp))
+                                }
+                            }
+                        }
+                        val numbers = indices.joinToString(", ") { (it + 1).toString() }
+                        TextButton(onClick = { onSelect(indices) }) {
+                            Text("Keep only photo" + (if (indices.size == 1) " " else "s ") + numbers)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.focusRequester(rememberModalEntryFocus())) {
+                Text("Keep editing")
+            }
+        },
+    )
+}
