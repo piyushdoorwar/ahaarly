@@ -415,4 +415,9 @@ async function run(){
     console.log("LK-25 browser review: frame sizes, single 16px gutter, grouping, light/dark outlines, large text and retained input passed.");
   }finally{await browser.close();}
 }
-run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.kill());
+run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{
+  server.kill();
+  // LK-33..52: the cross-screen consistency audit runs in the same CI job, even after a failure above.
+  const audit=require("node:child_process").spawnSync(process.execPath,[path.join(__dirname,"consistency-audit-browser.cjs")],{stdio:"inherit"});
+  if(audit.status!==0)process.exitCode=1;
+});
