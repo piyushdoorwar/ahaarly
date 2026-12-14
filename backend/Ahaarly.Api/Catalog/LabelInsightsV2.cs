@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Globalization;
+using System.Numerics;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Ahaarly.Api.Catalog;
@@ -53,7 +55,7 @@ internal static class LabelInsightsV2
 
     internal static ProductData PublicationEvidence(ProductData candidate, ProductData? before) =>
         before is not null && candidate.NutritionClassificationEvidence == before.NutritionClassificationEvidence &&
-        (candidate.Name != before.Name || candidate.Brand != before.Brand || candidate.Quantity != before.Quantity ||
+        (candidate.NutritionClassification != before.NutritionClassification || candidate.Name != before.Name || candidate.Brand != before.Brand || candidate.Quantity != before.Quantity ||
          candidate.Basis != before.Basis || candidate.Source != before.Source || candidate.SourceUrl != before.SourceUrl)
             ? candidate with { NutritionClassification = null, NutritionClassificationEvidence = null } : candidate;
 
@@ -73,6 +75,33 @@ internal static class LabelInsightsV2
         });
     }
 
+    // Compare products of round-trip decimal representations exactly, including scientific notation.
+    // BigInteger avoids decimal overflow/underflow for finite Double inputs.
+    private static (BigInteger Coefficient, int Exponent) DecimalProduct(IEnumerable<double> values)
+    {
+        var coefficient = BigInteger.One;
+        var exponent = 0;
+        foreach (var value in values)
+        {
+            var parts = value.ToString("R", CultureInfo.InvariantCulture).Split('E', 'e');
+            var mantissa = parts[0];
+            if (parts.Length == 2) exponent += int.Parse(parts[1], CultureInfo.InvariantCulture);
+            var dot = mantissa.IndexOf('.');
+            if (dot >= 0) exponent -= mantissa.Length - dot - 1;
+            coefficient *= BigInteger.Parse(mantissa.Replace(".", ""), CultureInfo.InvariantCulture);
+        }
+        return (coefficient, exponent);
+    }
+
+    private static int CompareProducts(double[] left, double[] right)
+    {
+        var (a, ae) = DecimalProduct(left);
+        var (b, be) = DecimalProduct(right);
+        if (ae > be) a *= BigInteger.Pow(10, ae - be);
+        if (be > ae) b *= BigInteger.Pow(10, be - ae);
+        return a.CompareTo(b);
+    }
+
     internal static InsightV2Result? Evaluate(string? basis, IReadOnlyDictionary<string, double> nutrients,
         InsightClassification classification, bool verified, double? storedServing = null, double? printedServing = null)
     {
@@ -80,6 +109,7 @@ internal static class LabelInsightsV2
             storedServing is double s && (!double.IsFinite(s) || s <= 0)) return null;
         var drink = classification == InsightClassification.Drink;
         var compatible = classification != InsightClassification.Unknown && basis == (drink ? "ml" : "g");
+        var basisAmount = storedServing ?? 100;
         var scale = storedServing is double size ? 100.0 / size : 1;
         var values = nutrients.Select(p => (p.Key, Value: p.Value * scale))
             .Where(p => double.IsFinite(p.Value) && p.Value >= 0).ToDictionary(p => p.Key, p => p.Value);
@@ -107,12 +137,15 @@ internal static class LabelInsightsV2
             var hasEnergy = values.TryGetValue("kcal", out var energy);
             if (rule.EnergyMaxPercent.HasValue && (!hasEnergy || energy <= 0 || !rule.Factor.HasValue))
             { Check("not_checked", "kcal"); continue; }
+            var original = nutrients[rule.Key];
+            var comparison = CompareProducts([original, 100], [limit, basisAmount]);
             var per100 = (rule.Comparison switch
             {
-                "gt" => raw > limit, "gte" => raw >= limit, "lte" => raw <= limit,
+                "gt" => comparison > 0, "gte" => comparison >= 0, "lte" => comparison <= 0,
                 _ => throw new InvalidOperationException("Unknown comparator"),
-            }) && (!rule.EnergyMaxPercent.HasValue || raw * rule.Factor!.Value * 100 <= rule.EnergyMaxPercent.Value * energy);
-            var byPortion = portion.HasValue && portionLimit.HasValue && portion.Value > portionLimit.Value;
+            }) && (!rule.EnergyMaxPercent.HasValue || CompareProducts([original, rule.Factor!.Value, 100], [rule.EnergyMaxPercent.Value, nutrients["kcal"]]) <= 0);
+            var byPortion = portion.HasValue && portionLimit.HasValue && printed.HasValue &&
+                CompareProducts([original, printed.Value], [portionLimit.Value, basisAmount]) > 0;
             if (!per100 && !byPortion) { Check("does_not_apply"); continue; }
             int? percent = null;
             if (hasEnergy && energy >= 20 && rule.Factor is double factor)
