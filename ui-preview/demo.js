@@ -58,7 +58,7 @@ const PreviewDemo = (() => {
   const roti = { name: "Roti", amount: 2, unit: "piece", meal: "Lunch", time: "13:05", date: today, kcal: 240, p: 8, c: 44, f: 4, fiber: 6 };
   const dal = { ...roti, name: "Dal tadka", amount: 1, unit: "bowl", kcal: 210, p: 11, c: 27, f: 7, fiber: 7 };
   const curd = { ...dal, name: "Curd", kcal: 95, p: 5, c: 7, f: 5, fiber: 0 };
-  const product = { name: "Rolled oats", brand: "Harvest Mill", size: "500 g", amount: 100, unit: "g", kcal: 375, p: 13, c: 60, f: 7, fiber: 10, code: "8901234567890" };
+  const product = { name: "Rolled oats", brand: "Harvest Mill", nutritionClassification: "food", nutritionClassificationEvidence: "Synthetic pack identifies rolled oats", size: "500 g", amount: 100, unit: "g", kcal: 375, p: 13, c: 60, f: 7, fiber: 10, code: "8901234567890" };
   const dateLabel = date => new Date(date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(/^(\w{3}) /, "$1, ");
   const addDate = (date, offset) => { const day = new Date(date + "T12:00:00Z"); day.setUTCDate(day.getUTCDate() + offset); return day.toISOString().slice(0, 10); };
   const number = value => new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(value || 0);
