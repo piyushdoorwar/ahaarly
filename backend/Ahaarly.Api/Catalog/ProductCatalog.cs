@@ -11,7 +11,8 @@ internal sealed record CatalogDiscoveryHit(string Barcode, string Name, string? 
 internal sealed record CatalogDiscoveryPage(string Ruleset, IReadOnlyList<CatalogDiscoveryHit> Products,
     int Examined, int Incomplete, int? NextOffset);
 internal sealed record CatalogDraftGroup(string Barcode, int Count, DateTimeOffset Latest, DraftChoice[] OperatorDrafts,
-    string? Name = null, string? Brand = null, string? Channel = null);
+    string? Name = null, string? Brand = null, string? Channel = null,
+    InsightV2Result? ProposedInsights = null, string? ProposalAction = null);
 internal sealed record ReviewFilter(string Query = "", string Source = "", string Action = "")
 {
     internal bool Active => Query.Length > 0 || Source.Length > 0 || Action.Length > 0;
@@ -177,7 +178,8 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
             var row = latest[group.Barcode].FirstOrDefault();
             var product = row is null ? null : ProductRules.Read(row.Document);
             return new CatalogDraftGroup(group.Barcode, group.Count, group.Latest,
-                choices[group.Barcode].ToArray(), product?.Name, product?.Brand, row?.Channel);
+                choices[group.Barcode].ToArray(), product?.Name, product?.Brand, row?.Channel,
+                product is not null && row?.Action != "retire" ? LabelInsightsV2.Preview(product) : null, row?.Action);
         }).ToArray();
     }
 
@@ -379,12 +381,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         if (change.Action is "add" or "update")
         {
             // LI-25a: inherited classification is not evidence for a changed identity/source.
-            var candidate = change.Product;
-            if (before is not null && candidate.NutritionClassificationEvidence == before.Product.NutritionClassificationEvidence &&
-                (candidate.Name != before.Product.Name || candidate.Brand != before.Product.Brand ||
-                 candidate.Quantity != before.Product.Quantity || candidate.Basis != before.Product.Basis ||
-                 candidate.Source != before.Product.Source || candidate.SourceUrl != before.Product.SourceUrl))
-                candidate = candidate with { NutritionClassification = null, NutritionClassificationEvidence = null };
+            var candidate = LabelInsightsV2.PublicationEvidence(change.Product, before?.Product);
             row.Document = ProductRules.Encode(candidate);
             row.SearchName = ProductRules.SearchText(change.Product.Name!);
             row.SearchBrand = ProductRules.SearchText(change.Product.Brand ?? "");
