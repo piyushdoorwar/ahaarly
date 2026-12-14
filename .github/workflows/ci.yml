@@ -52,8 +52,9 @@ jobs:
       - uses: android-actions/setup-android@v4
       - uses: gradle/actions/wrapper-validation@v6
       - uses: gradle/actions/setup-gradle@v6
+      # Both variants write Room schemas to the same directory. Serialize tasks to avoid a concurrent schema read/write.
       - name: Build and run Android unit tests
-        run: ./gradlew --no-daemon --console=plain --max-workers=2 assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest
+        run: ./gradlew --no-daemon --console=plain --max-workers=1 assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest
       - name: Check Room-generated sync schema against the migration
         run: python3 scripts/test_sync_schema.py
       - name: Check distribution manifests and identity
