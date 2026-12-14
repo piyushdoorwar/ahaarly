@@ -457,7 +457,7 @@ function block(d) {
       svg.setAttribute("viewBox","0 0 420 320");svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
       svg.classList.add("thali-art");if(d.still)svg.classList.add("still");
       const shape=(tag,attrs,parent=svg)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));parent.append(n);return n;};
-      shape("circle",{cx:210,cy:170,r:147,class:"thali-halo thali-motion"});
+      shape("circle",{cx:210,cy:170,r:142,class:"thali-halo thali-motion"});
       shape("circle",{cx:210,cy:170,r:135,class:"thali-plate"});shape("circle",{cx:210,cy:170,r:121,class:"thali-rim"});
       for(const [i,[x,y,r]] of [[145,111,44],[264,109,44],[265,223,42]].entries()){
         const bowl=shape("g",{class:"thali-drift thali-motion thali-drift-"+i});

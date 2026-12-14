@@ -1,22 +1,17 @@
 package com.piyushdoorwar.ahaarly.ui.auth
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -51,6 +45,10 @@ fun SignInScreen(
     onLeaveWaitlist: () -> Unit = {},
     recoveryOperation: RecoveryOperation? = null,
 ) {
+    if (updateRequired == null && deletion == null && !rebind && waitlist == null) {
+        AnimatedSignInContent(busy, error, onContinueWithGoogle, onOpenPrivacy, onOpenTerms)
+        return
+    }
     val colors = LocalAhaarlyColors.current
     var confirm by rememberSaveable { mutableStateOf(false) }
     Box(
@@ -118,60 +116,6 @@ fun SignInScreen(
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 if (error != null) Text(error, color = colors.warning, textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            } else {
-                Text(
-                    text = "Sign in to Ahaarly",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = colors.ink,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = "Continue with a verified Google account to use Ahaarly. Your food log, daily chats, and photos stay on this phone.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.muted,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(4.dp))
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = colors.surface,
-                    border = BorderStroke(1.dp, colors.border),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        PrimaryButton(
-                            onClick = onContinueWithGoogle,
-                            enabled = !busy,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                if (busy) {
-                                    ActivityProgress(Modifier.size(18.dp))
-                                    Text("Signing in...")
-                                } else {
-                                    Text("Continue with Google")
-                                }
-                            }
-                        }
-                        Text("By continuing you confirm you are 18 or older and agree to the Terms of Service",
-                            style = MaterialTheme.typography.bodySmall, color = colors.muted, textAlign = TextAlign.Center)
-                        if (error != null) {
-                            Text(
-                                text = error,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.warning,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
-                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onOpenTerms, enabled = !busy) {
