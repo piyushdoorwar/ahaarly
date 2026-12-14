@@ -35,6 +35,16 @@ internal data class CatalogDraftSubmission(
     val sourceUrl: String? = null,
     val capture: String? = null,
 ) {
+    /** Compare only product facts, not historical reader/consent metadata. */
+    internal fun matchesSavedFood(food: MyFood): Boolean {
+        val current = when (source) {
+            "label_photo" -> fromLabel(food, barcode, LabelBarcodeMatch.NOT_SEEN, appVersion)
+            "web_search" -> fromWeb(food, appVersion)
+            else -> null
+        } ?: return false
+        return current.copy(barcodeMatch = barcodeMatch, labelReader = labelReader, capture = capture) == this
+    }
+
     companion object {
         /** PK-17: only complete label-derived product facts qualify for automatic contribution. */
         fun automaticLabel(food: MyFood, barcode: String, match: LabelBarcodeMatch,

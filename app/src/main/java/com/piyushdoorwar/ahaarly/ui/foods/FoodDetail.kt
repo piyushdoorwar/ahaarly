@@ -118,13 +118,17 @@ internal fun FoodDetailPage(
 
 @Composable
 private fun SavedCatalogContribution(food: MyFood, state: String?, onShare: (() -> Unit)?) {
-    if (state == null && onShare == null) return
+    if (state == null && onShare == null && food.barcode == null) return
     val colors = LocalAhaarlyColors.current
     val confirm = remember(food) { androidx.compose.runtime.mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         Text("Shared catalog", style = MaterialTheme.typography.titleSmall)
         Text(state?.let { com.piyushdoorwar.ahaarly.data.catalog.myFoodCatalogStatus(it) }
-            ?: "No catalog submission recorded on this device.", color = colors.muted)
+            ?: when {
+                onShare != null -> "No catalog submission recorded on this device."
+                food.source != MyFoodSource.LABEL_PHOTO -> "Not shared: no verified label-derived product data."
+                else -> "Not shared: check brand, pack size and complete label nutrition."
+            }, color = colors.muted)
         if (onShare != null && state !in setOf("pending", "submitted", "already_listed")) {
             androidx.compose.material3.TextButton(onClick = { confirm.value = true }) {
                 Text(if (state == null) "Submit saved product" else "Review and retry")

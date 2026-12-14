@@ -152,7 +152,9 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val dao = container.database.dayDao()
     private val repository = MyFoodRepository(container.database)
     val foods = repository.foods
-    internal val catalogReceipts = container.database.myFoodCatalog().observe()
+    internal val catalogReceipts = kotlinx.coroutines.flow.combine(
+        container.database.myFoodCatalog().observe(), container.settings.values
+    ) { rows, preferences -> rows.filter { it.owner == preferences.account?.id } }
     internal fun canReviewSavedCatalog(food: MyFood): Boolean =
         container.versionName?.let { CatalogDraftSubmission.fromSavedLabel(food, it) } != null
 
@@ -601,7 +603,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         onError()
                         return@launch
                     }
-                    if (previous.food != food) {
+                    if (previous.food != food || previous.catalogDraft != catalogDraft ||
+                        previous.turnOffSharing != turnOffSharing) {
                         if (repository.inspectReviewed(previous) != ReviewedFoodSaveState.READY) {
                             _saveRecoveryError.value = "The earlier review may already be saved. Check it before changing the food."
                             onError()
@@ -721,21 +724,6 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { _saveRecoveryError.value = "Couldn't discard the review. Try again." }
             finally { _storing.value = false }
-        }
-    }
-
-    private suspend fun queueCatalogDraft(draft: CatalogDraftSubmission) {
-        try {
-            val settings = container.settings.values.first()
-            val owner = settings.account?.id
-            if (settings.shareCatalogProducts && owner != null) {
-                if (!settings.catalogSharingNoticeSeen) container.settings.markCatalogSharingNoticeSeen()
-                CatalogDraftWorker.enqueue(getApplication(), owner, draft)
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            android.widget.Toast.makeText(getApplication(), "Food saved. Sharing couldn't be queued.", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 

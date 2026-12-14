@@ -28,6 +28,18 @@ class CatalogDraftSubmissionTest {
         assertNull(CatalogDraftSubmission.fromLabel(food.copy(source = MyFoodSource.UNKNOWN), code, LabelBarcodeMatch.MATCHED, "0.3.0"))
     }
 
+    @Test fun `SC-12b saved label recovery preserves facts without inventing provenance`() {
+        val saved = food.copy(brand = "Fixture brand", size = "100 g")
+        val draft = requireNotNull(CatalogDraftSubmission.fromSavedLabel(saved, "0.15.0"))
+        assertNull(draft.labelReader)
+        assertNull(draft.capture)
+        assertEquals("not_seen", draft.barcodeMatch)
+        assertTrue(draft.matchesSavedFood(saved.copy(aliases = listOf("another private alias"))))
+        assertTrue(!draft.matchesSavedFood(saved.copy(name = "Different product")))
+        assertNull(CatalogDraftSubmission.fromSavedLabel(saved.copy(source = MyFoodSource.AI_ESTIMATE), "0.15.0"))
+        assertNull(CatalogDraftSubmission.fromSavedLabel(saved.copy(brand = null), "0.15.0"))
+    }
+
     @Test fun `SC-18 differing or ambiguous photo barcodes block sharing`() {
         assertEquals(LabelBarcodeMatch.MATCHED, LabelBarcodeMatch.check(code, setOf(code)))
         assertEquals(LabelBarcodeMatch.NOT_SEEN, LabelBarcodeMatch.check(code, emptySet()))

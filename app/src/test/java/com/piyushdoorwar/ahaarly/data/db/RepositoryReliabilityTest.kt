@@ -394,6 +394,48 @@ class RepositoryReliabilityTest {
         portion = 100.0, unit = "g", nutrients = mapOf("kcal" to 100.0, "protein_g" to 5.0,
             "carbs_g" to 11.0, "fat_g" to 4.0), barcode = "01234567890128", source = MyFoodSource.LABEL_PHOTO)
 
+    @Test fun `SC-12b reviewed food and catalog receipt commit together and recover once`() = runBlocking {
+        val repo = MyFoodRepository(db)
+        val food = MyFood(name = "Fixture crackers", brand = "Fixture", size = "100 g",
+            barcode = "01234567890128", portion = 25.0, unit = "g", source = MyFoodSource.LABEL_PHOTO,
+            nutrients = mapOf("kcal" to 100.0, "protein_g" to 2.0, "carbs_g" to 14.0, "fat_g" to 4.0))
+        val draft = requireNotNull(CatalogDraftSubmission.fromSavedLabel(food, "0.15.0"))
+        val review = ReviewedFoodSave("operation", "food-id", food, ownerId = "owner", catalogDraft = draft)
+        assertEquals(ReviewedFoodSaveResult.COMMITTED, repo.saveReviewed(review))
+        val receipt = requireNotNull(db.myFoodCatalog().get("food-id"))
+        assertEquals("pending", receipt.state)
+        assertEquals(draft, receipt.draft())
+        assertEquals(ReviewedFoodSaveResult.RECONCILED, MyFoodRepository(db).saveReviewed(review))
+        assertEquals(receipt, db.myFoodCatalog().get("food-id"))
+        assertEquals(0, db.myFoodCatalog().finish("food-id", "stale-operation", "submitted"))
+        assertEquals(1, db.myFoodCatalog().finish("food-id", "operation", "submitted"))
+        assertEquals(0, db.myFoodCatalog().finish("food-id", "operation", "failed"))
+        val saved = repo.snapshot().single()
+        assertFalse(repo.queueReviewedProduct(saved, "owner", draft))
+        repo.save(food.copy(name = "Changed"), saved.id)
+        assertNull(db.myFoodCatalog().get(saved.id))
+        repo.delete(saved.id)
+        assertTrue(repo.snapshot().isEmpty())
+    }
+
+    @Test fun `SC-12b failed local save cannot create an upload receipt`() = runBlocking {
+        val repo = MyFoodRepository(db)
+        val food = MyFood(name = "Fixture crackers", brand = "Fixture", size = "100 g",
+            barcode = "01234567890128", portion = 25.0, unit = "g", source = MyFoodSource.LABEL_PHOTO,
+            nutrients = mapOf("kcal" to 100.0, "protein_g" to 2.0, "carbs_g" to 14.0, "fat_g" to 4.0))
+        val draft = requireNotNull(CatalogDraftSubmission.fromSavedLabel(food, "0.15.0"))
+        repo.save(food, "existing")
+        try {
+            repo.saveReviewed(ReviewedFoodSave("operation", "duplicate", food, ownerId = "owner", catalogDraft = draft))
+            fail("Duplicate barcode must roll back")
+        } catch (_: IllegalArgumentException) { }
+        assertNull(db.myFoodCatalog().get("duplicate"))
+        assertTrue(repo.queueReviewedProduct(repo.snapshot().single(), "owner", draft))
+        db.myFoodCatalog().cancelPending()
+        assertEquals("not_shared", db.myFoodCatalog().get("existing")?.state)
+        assertEquals(0, db.myFoodCatalog().finish("existing", requireNotNull(db.myFoodCatalog().get("existing")).operationId, "submitted"))
+    }
+
     @Test fun `RSI-05 MF-17 interrupted create reconciles the exact food without writing twice`() = runBlocking {
         val repo = MyFoodRepository(db)
         val food = libraryFood().copy(barcode = null)

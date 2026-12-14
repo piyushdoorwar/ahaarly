@@ -14,6 +14,8 @@ import com.piyushdoorwar.ahaarly.core.barcode.CatalogShareDecision
 import com.piyushdoorwar.ahaarly.core.barcode.catalogShareDecision
 import com.piyushdoorwar.ahaarly.data.auth.BackendAuthClient
 import com.piyushdoorwar.ahaarly.data.db.MyFoodCatalogReceipt
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import kotlinx.serialization.json.Json
 import java.io.IOException
 import kotlinx.coroutines.flow.first
 
@@ -34,9 +36,12 @@ class MyFoodCatalogWorker(context: Context, parameters: WorkerParameters) : Coro
         val submission = row.draft() ?: return finish("invalid")
         suspend fun allowed(): Boolean {
             val settings = app.settings.values.first()
-            return catalogShareDecision(settings.shareCatalogProducts, settings.catalogSharingNoticeSeen,
-                row.owner, settings.account?.id) == CatalogShareDecision.READY &&
-                dao.get(foodId) == row && app.database.syncOutbox().food(foodId) != null
+            if (catalogShareDecision(settings.shareCatalogProducts, settings.catalogSharingNoticeSeen,
+                    row.owner, settings.account?.id) != CatalogShareDecision.READY || dao.get(foodId) != row)
+                return false
+            val saved = app.database.syncOutbox().food(foodId) ?: return false
+            val food = runCatching { Json.decodeFromString<MyFood>(saved.data) }.getOrNull() ?: return false
+            return submission.matchesSavedFood(food)
         }
         if (!allowed()) return finish("not_shared")
         val session = app.sessions.useSaved() ?: return Result.retry()

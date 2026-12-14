@@ -162,7 +162,7 @@ fun MyFoodsScreen(
         onDelete = { vm.requestDeletion(selected) }, onUpdate = { if (needsApiKey) edit = true else { selectedId = null; openChat(selected, null, false, false) } },
         barcodeMatch = selected.id == matchedSavedId,
         catalogStatus = catalogReceipts.firstOrNull { it.foodId == selected.id }?.state,
-        onShareCatalog = if (vm.canReviewSavedCatalog(selected.food)) {{ vm.shareReviewedSavedFood(selected) }} else null,
+        onShareCatalog = if (vm.canReviewSavedCatalog(selected.food)) ({ vm.shareReviewedSavedFood(selected) }) else null,
         modalActive = edit || barcodeOpen || attachBarcodeTo != null || deletion != null || storing,
         onAddBarcode = if (selected.food.barcode == null && selected.food.source == MyFoodSource.LABEL_PHOTO) {
             { attachBarcodeTo = selected }
@@ -207,7 +207,7 @@ fun MyFoodsScreen(
                         Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                             Text("Interrupted save", style = MaterialTheme.typography.titleSmall)
                             recovery?.let { Text(it.food.label + " · " + it.food.serving, color = colors.muted) }
-                            Text(recoveryError ?: "Check the reviewed save before trying again. Catalog sharing will not be repeated.")
+                            Text(recoveryError ?: "Check the reviewed save before trying again. A committed catalog receipt is not duplicated.")
                             Row {
                                 TextButton(enabled = !storing && recovery != null, onClick = { checkRecovery = true }) { Text("Check save") }
                                 TextButton(enabled = !storing, onClick = { discardRecovery = true }) { Text("Discard review", color = colors.danger) }
@@ -244,7 +244,7 @@ fun MyFoodsScreen(
         onDismissRequest = { if (!storing) checkRecovery = false },
         title = { Text("Check reviewed save?") },
         text = { Text(recovery?.let { it.food.label + " · " + it.food.serving +
-            ". Retry uses the original record. No catalog submission is repeated." }.orEmpty()) },
+            ". Retry uses the original record and does not duplicate a committed catalog receipt." }.orEmpty()) },
         confirmButton = { TextButton(enabled = !storing, onClick = {
             checkRecovery = false
             vm.retryReviewedSave()

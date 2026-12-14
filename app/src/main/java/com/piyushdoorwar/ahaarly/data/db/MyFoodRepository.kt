@@ -60,7 +60,7 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
                 save(review.food, review.recordId)
                 val draft = review.catalogDraft
                 if (!review.turnOffSharing && draft != null && review.ownerId != null) {
-                    check(draft.barcode == review.food.barcode)
+                    check(draft.matchesSavedFood(review.food))
                     database.myFoodCatalog().put(MyFoodCatalogReceipt(review.recordId, review.operationId,
                         review.ownerId, Json.encodeToString(draft), System.currentTimeMillis()))
                 }
@@ -76,7 +76,7 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
 
     internal suspend fun queueReviewedProduct(ref: FoodReference, owner: String,
         draft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission): Boolean = database.withTransaction {
-        if (snapshot().firstOrNull { it.id == ref.id }?.food != ref.food || ref.food.barcode != draft.barcode)
+        if (snapshot().firstOrNull { it.id == ref.id }?.food != ref.food || !draft.matchesSavedFood(ref.food))
             return@withTransaction false
         val old = database.myFoodCatalog().get(ref.id)
         if (old?.state in setOf("pending", "submitted", "already_listed") && old?.owner == owner)
