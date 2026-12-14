@@ -51,6 +51,7 @@ import com.piyushdoorwar.ahaarly.ui.components.PinnedPageBar
 import com.piyushdoorwar.ahaarly.ui.components.pageBand
 import com.piyushdoorwar.ahaarly.ui.foods.SectionHeader
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -241,7 +242,7 @@ internal fun DashboardScreen(
                                     headerActions = {
                                         connectionIcon(metric.source)
                                         if (viewLabel != null) {
-                                            TooltipIconButton(AppIcons.next, viewLabel, colors.muted) { detail = metric.source }
+                                            TooltipIconButton(AppIcons.next, viewLabel, LocalAhaarlyColors.current.muted) { detail = metric.source }
                                         }
                                     }) {
                                     if (metric.source == DashboardSource.NUTRITION) {
