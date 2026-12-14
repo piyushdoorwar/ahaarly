@@ -12,6 +12,7 @@ import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import android.net.Uri
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
@@ -118,6 +119,39 @@ class UiSmokeTest {
         compose.runOnIdle { enabled.value = false }
         compose.onNodeWithText("High in sugar", substring = false).assertDoesNotExist()
         compose.onNodeWithContentDescription("About these labels").assertDoesNotExist()
+    }
+
+    @Test fun LI_26_27_compact_warnings_wrap_at_narrow_width_and_large_text() {
+        val enabled = mutableStateOf(true)
+        val dark = mutableStateOf(false)
+        val hit = com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryHit(
+            barcode = "01234567890128", name = "Synthetic snack", version = 1, basis = "g",
+            labelIds = listOf("high_sugar", "high_fat", "high_saturated_fat", "high_protein", "high_fibre"),
+            incomplete = true)
+        compose.setContent {
+            AhaarlyTheme(darkTheme = dark.value) {
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 1.5f),
+                    com.piyushdoorwar.ahaarly.ui.components.LocalShowLabelInsights provides enabled.value
+                ) {
+                    androidx.compose.foundation.layout.Box(Modifier.width(280.dp)) {
+                        Column {
+                            com.piyushdoorwar.ahaarly.ui.components.CatalogCompactInsights(hit)
+                        }
+                    }
+                }
+            }
+        }
+        for (theme in listOf(false, true)) {
+            compose.runOnIdle { dark.value = theme }
+            for (label in listOf("High in sugar", "High in fat", "+1 more concerns", "+2 more strengths", "Some nutrition checks unavailable")) {
+                compose.onNodeWithText(label, substring = false).assertIsDisplayed()
+                    .assertWidthIsAtMost(280.dp)
+            }
+        }
+        compose.runOnIdle { enabled.value = false }
+        compose.onNodeWithText("High in sugar", substring = false).assertDoesNotExist()
     }
 
     @OptIn(ExperimentalTestApi::class)
