@@ -203,6 +203,18 @@ businesses only.
   step that answered (My Foods, Ahaarly catalog, none). Counts only, no barcodes
   linked to accounts. Trends and charts live in Grafana (OB-L5), not in `/admin`.
 
+
+- SC-12a Review queue discoverability (approved): server-side search across pending
+  product name, brand and barcode; source (Android, MCP, admin) and action filters
+  combine with search before grouped pagination. Show the latest matching product
+  name, brand and submission origin per barcode, matching draft count and time;
+  the detail page still exposes all pending versions. Bulk selection is limited to
+  matching drafts the operator is already authorized to approve. Keep query/filter
+  values across pages and provide a clear/reset action and filtered empty state.
+  Overview exposes direct search to review or approved catalog, and clickable
+  pending counts by submission source. Anonymous aggregate lookup metrics remain
+  aggregates; do not create per-user or per-barcode scan histories. *(test)*
+
 ## Seeding
 
 Target: the first 1,000 to 2,000 barcodes, starting with the most-bought categories
