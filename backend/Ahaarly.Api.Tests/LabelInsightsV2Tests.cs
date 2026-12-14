@@ -55,7 +55,7 @@ public sealed class LabelInsightsV2Tests
     [Fact]
     public void LI_25a_changed_class_requires_fresh_evidence_and_preview_is_uncached()
     {
-        var original = CatalogFixtures.Product with { Basis = "g", NutritionClassification = "food",
+        var original = CatalogFixtures.Product with { Barcode = "00000096385074", Basis = "g", NutritionClassification = "food",
             NutritionClassificationEvidence = "Original classification evidence", Nutrients = new() { ["protein_g"] = 12m } };
         var row = new ProductVersion(original, 1, DateTimeOffset.Parse("2026-12-14T00:00:00Z"), false);
         var proposed = original with { NutritionClassification = "edible_oil_fat", Nutrients = new() { ["protein_g"] = 2m } };
