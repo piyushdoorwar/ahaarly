@@ -52,7 +52,8 @@ const Ahaarly = (() => {
     const reason = count >= MAX_ATTACHMENTS ? `Maximum ${MAX_ATTACHMENTS} photos per message. Remove a photo to add another.` : "";
     return {reason, canAddPhoto: enabled && !reason, canOpen: enabled && (!reason || hasBarcode)};
   }
-  const compose = (ui, editor = false, disabled = false) => node("composer", { text: ui.composer, photos: ui.photos, editor, disabled });
+  const compose = (ui, editor = false, disabled = false) => node("composer", { text: ui.composer, photos: ui.photos, editor, disabled,
+    identityHint: ui.labelHint && D.photoIdentityIssue(ui.photos,editor?ui.data?.catalogBarcode:null) ? ui.labelHint : "" });
   const screen = (title, children, opts = {}) => ({ title, children: children.flat(Infinity).filter(Boolean), ...opts });
   const modal = (title, children, kind = "alert", opts = {}) => screen(title, children, { kind, ...opts });
   const go = (page, data) => ["go", page, data];
@@ -247,7 +248,8 @@ const Ahaarly = (() => {
   const failureCopy = {
     network: "Check your internet connection, then retry.",
     auth: "Key rejected. Check your Anthropic API key in Settings.",
-    missing_key: "Add an Anthropic API key in Settings, then retry."
+    missing_key: "Add an Anthropic API key in Settings, then retry.",
+    ambiguous_product: "The photos may describe different products or conflicting labels. Discard this request and send photos of one product at a time."
   };
   const previousDetails = f => {
     if (!f.before) return "";
@@ -737,7 +739,7 @@ const Ahaarly = (() => {
       m.text && message(m.role, m.text, open("messageActions", { index, editor })),
       m.unanswered && running !== m && col(
         t(failureCopy[m.failure] || "The reply was interrupted. Try again.", "bodyMedium", "warning"),
-        row("", button("Retry", busy ? null : ["retryReply", index, editor], "text"),
+        row("", m.failure !== "ambiguous_product" && button("Retry", busy ? null : ["retryReply", index, editor], "text"),
           button("Discard", busy ? null : ["discardReply", index, editor], "text"),
           ["auth", "missing_key"].includes(m.failure) && button("Open Settings", busy ? null : go("ai"), "text"))),
       m.fixtureRequest && ["retry","obsolete"].includes(m.fixtureRequest.status) && col(
@@ -1268,7 +1270,8 @@ const Ahaarly = (() => {
         return modal("Add attachment", [capacity.reason && t(capacity.reason, "bodyMedium", "muted"),
           photoAction("Take photo", open("pickPhoto", { target: "composer", mode: "camera" }, true), "camera"),
           photoAction("Choose photos", open("pickPhoto", { target: "composer" }, true), "photos"),
-          !data.editor && photoAction("Use sample nutrition label", ["sampleLabel"], "photos", "Preview fixture"),
+          photoAction("Use sample nutrition label", ["sampleLabel"], "photos", "Preview fixture"),
+          photoAction("Use second product label", ["sampleSecondLabel"], "photos", "Different product · preview fixture"),
           !data.editor && link("Scan barcode", "", !ui.busy ? open("scanner", { origin: "day" }, true) : null, "", "packaged-food")], "sheet");
       }
       case "localLabel": {

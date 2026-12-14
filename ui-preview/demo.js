@@ -132,6 +132,14 @@ const PreviewDemo = (() => {
   const unknownBarcode = "9999999999994";
   // LR-05 fixture only: accepted label data and separately matched catalog identity.
   const labelSample = "assets/demo-label.svg";
+  const secondLabelSample = "assets/demo-label-second.svg";
+  // Synthetic identities only: the preview does not recognize actual photographs.
+  function photoIdentityIssue(photos, expected=null) {
+    const fixtureCodes = {[labelSample]:"4006381333931",[secondLabelSample]:"96385074"};
+    const codes = [...new Set((photos||[]).map(src=>canonicalBarcode(fixtureCodes[src])).filter(Boolean))];
+    if (expected && codes.some(code=>code!==canonicalBarcode(expected))) return "The photo shows a different barcode. Keep a photo of the intended pack or scan again.";
+    return codes.length>1 ? "These photos show different product barcodes. Keep photos of just one product and send the other products separately." : "";
+  }
   function labelEditor(text, photos) {
     if (photos.length !== 1 || photos[0] !== labelSample) return null;
     const input = value(text).toLowerCase();
@@ -554,7 +562,7 @@ const PreviewDemo = (() => {
   }
 
   return { ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
-    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
+    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();
 

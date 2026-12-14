@@ -743,6 +743,7 @@ function composer(d) {
       act("icon-button", "Remove photo " + (index + 1), d.disabled ? null : ["removePhoto", index], [labelIcon("close")])
     ]))),
     capacityText,
+    d.identityHint && block({type:"status",text:d.identityHint,state:"waiting",live:true,children:[]}),
     add(el("div", "composer"), [attachment,
       field, act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation"], [labelIcon("voice")]), send]),
     reason
@@ -1095,7 +1096,7 @@ function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.
   ui.page = "day";
   if (!keepBack) { ui.history = []; ui.data = {}; }
   Object.assign(ui, ui.chatDrafts[chat.id] || { composer: "", photos: [] });
-  ui.error = "";
+  ui.error = ""; ui.labelHint="";
   ui.jumpToMessage = messageIndex;
   close(true);
 }
@@ -1324,6 +1325,9 @@ function send(answer) {
   const text = answer?.labels.join(", ") ?? value(ui.composer);
   const photos = answer ? [] : ui.photos;
   if (V.composerSendReason(!ui.busy, false, Boolean(text || photos.length))) return;
+  const issue=V.photoIdentityIssue(photos,ui.page==="foodChat"?ui.data.catalogBarcode:null);
+  if(issue){ui.labelHint=issue+" Your draft is unchanged.";ui.error="";return;}
+  ui.labelHint="";
   const editor = !answer && ui.page === "day" ? V.labelEditor(text, photos) : null;
   if (editor) {
     open("localLabel", { editor, chatId:state.dayChat });
@@ -1490,7 +1494,7 @@ function beginFoodDraft(id, draft = null) {
   if (ui.page === "foodDetail") back(true);
   rememberChatDraft();
   go("foodChat", { id });
-  Object.assign(ui, { draft, foodMessages: [], composer: "", photos: [], error: "", sourceFood: null });
+  Object.assign(ui, { draft, foodMessages: [], composer: "", photos: [], error: "", labelHint:"", sourceFood: null });
 }
 function entryFoodDraft(source, input = "") {
   const physical = /^(g|ml)$/i.test(source.unit);
@@ -1961,7 +1965,8 @@ function dispatch(action) {
     case "retryReply": {
       const messages = b ? ui.foodMessages : day().messages;
       const message = messages[a];
-      if (message?.unanswered && !ui.busy) {
+      if (message?.unanswered && !ui.busy && message.failure!=="ambiguous_product") {
+        if(V.photoIdentityIssue(message.photos,b?ui.data.catalogBarcode:null)){message.failure="ambiguous_product";break;}
         if (b) replyFood(message);
         else { resumeDayFollow(); reply(day(), message); }
       }
@@ -1993,6 +1998,7 @@ function dispatch(action) {
     }
     case "samplePhoto": dispatch(["setPhotos", a, [samplePhoto]]); return;
     case "sampleLabel": dispatch(["setPhotos", "composer", [V.labelSample]]); return;
+    case "sampleSecondLabel": dispatch(["setPhotos", "composer", [V.secondLabelSample]]); return;
     case "reviewLocalLabel": {
       const food = V.labelReview(draft.name, draft.amount);
       if (!food || state.dayChat !== data.chatId || !V.labelEditor(ui.composer, ui.photos)) break;
@@ -2004,11 +2010,12 @@ function dispatch(action) {
       close(true); break;
     }
     case "setPhotos":
+      ui.labelHint="";
       if (a === "profile") { ui.fields.photo = b[0]; }
       else if (V.attachmentCapacity(ui.photos.length, false, !ui.busy).canAddPhoto)
         ui.photos = [...ui.photos, ...b].slice(0, V.MAX_ATTACHMENTS);
       close(true); break;
-    case "removePhoto": ui.photos = ui.photos.filter((_, index) => index !== a); break;
+    case "removePhoto": ui.photos = ui.photos.filter((_, index) => index !== a); ui.labelHint=""; break;
     case "removeProfilePhoto": ui.fields.photo = ""; break;
     case "zoom": ui.zoom = Math.min(3, Math.max(1, (ui.zoom || 1) + a * 0.5)); break;
     case "toggleZoom": ui.zoom = ui.zoom > 1 ? 1 : 2; break;

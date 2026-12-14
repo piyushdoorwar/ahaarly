@@ -90,6 +90,42 @@ async function run(){
     await select("design","current");
     assert.equal(await key.inputValue(),"synthetic-review-only");
     assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(197, 208, 201)");
+    // LI-10..14: inspect actual independent compact control, sheet, nested method and preference.
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    await app.getByRole("button",{name:"My Foods",exact:true}).click();
+    await app.getByRole("button",{name:"Rolled oats",exact:true}).click();
+    await app.getByText("High in protein",{exact:true}).waitFor();
+    await select("design","draft16");
+    await screenshot("label-insights-detail-360-light");
+    await app.getByRole("button",{name:"About these labels",exact:true}).click();
+    const sheet=app.getByRole("dialog",{name:"Rolled oats"});
+    await sheet.getByText("Experimental",{exact:true}).waitFor();
+    await screenshot("label-insights-sheet-360-light");
+    await sheet.getByRole("button",{name:"How these are worked out"}).click();
+    await app.getByRole("dialog",{name:"How these are worked out"}).getByText("Ruleset: LI-2026-1").waitFor();
+    await select("theme","dark");
+    await screenshot("label-insights-methodology-360-dark");
+    await app.getByRole("button",{name:"Back to labels"}).click();
+    await sheet.getByRole("button",{name:"Close"}).click();
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    // Compact info is separate from the food-row action.
+    await app.locator(".saved-food-insight-row").filter({hasText:"Rolled oats"}).getByRole("button",{name:"About these labels"}).click();
+    await sheet.waitFor();
+    await sheet.getByRole("button",{name:"Close"}).click();
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    await app.getByRole("button",{name:"Add attachment",exact:true}).click();
+    await app.getByRole("button",{name:"Use sample nutrition label",exact:true}).click();
+    await app.getByRole("button",{name:"Add attachment",exact:true}).click();
+    await app.getByRole("button",{name:"Use second product label",exact:true}).click();
+    await app.getByRole("textbox",{name:"Message Ahaarly"}).fill("log these");
+    await app.getByRole("button",{name:"Send",exact:true}).click();
+    await app.getByText(/Your draft is unchanged/).waitFor();
+    assert.equal(await app.getByRole("textbox",{name:"Message Ahaarly"}).inputValue(),"log these");
+    assert.equal(await app.locator(".photo-attachment").count(),2);
+    await screenshot("chat-ambiguous-packages-360-dark");
+    await app.getByRole("button",{name:"Remove photo 2"}).click();
+    assert.equal(await app.locator(".photo-attachment").count(),1);
     assert.deepEqual(failures,[]);
     console.log("LK-25 browser review: frame sizes, gutter comparison, grouping, light/dark outlines, large text and retained input passed.");
   }finally{await browser.close();}
