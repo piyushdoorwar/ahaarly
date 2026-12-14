@@ -77,7 +77,7 @@ const PreviewInsights = (() => {
     return {ruleset:definitionV2.ruleset,basis,labels,checks,suppressed,notChecked:[],inconsistent:[...inconsistent]};
   }
   function show(settings,result,compact=false){
-    return settings?.showLabelInsights!==false&&!!result&&(result.labels.length>0||!compact&&(result.notChecked.length>0||result.inconsistent.length>0||result.checks?.some(c=>["not_checked","not_applicable","suppressed"].includes(c.outcome))));
+    return settings?.showLabelInsights!==false&&!!result&&(result.labels.length>0||!compact&&(result.ruleset==="LI-2026-2"||result.notChecked.length>0||result.inconsistent.length>0||result.checks?.some(c=>["not_checked","not_applicable","suppressed"].includes(c.outcome))));
   }
   return {evaluate,evaluateV2,show,definition,definitionV2,name};
 })();
