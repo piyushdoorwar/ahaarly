@@ -17,12 +17,15 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
@@ -57,6 +60,8 @@ import com.piyushdoorwar.ahaarly.core.usage.MealGroup
 import java.time.LocalDate
 import com.piyushdoorwar.ahaarly.ui.components.SegmentedBar
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
@@ -95,6 +100,16 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     var showCalls by rememberSaveable { mutableStateOf(false) }
     var showPricing by rememberSaveable { mutableStateOf(false) }
     var usageOptions by rememberSaveable { mutableStateOf(false) }
+    var clearRequested by remember { mutableStateOf(false) }
+    val usageOpener = remember { FocusRequester() }
+    val periodFallback = remember { FocusRequester() }
+    val modalFocus = rememberModalFocusOwner()
+    // Keep the sheet-to-confirmation transition within one focus ownership chain.
+    LaunchedEffect(clearFeedback.dialogOpen) {
+        if (clearFeedback.dialogOpen) usageOptions = false
+    }
+    modalFocus.RestoreWhenClosed(usageOptions || clearFeedback.dialogOpen,
+        preferFallback = clearRequested && clearFeedback.cleared)
     val zone = ZoneId.systemDefault()
     val today = DayBoundary.dayOf(Instant.now(), zone)
     val all = remember(rows) {
@@ -118,6 +133,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     Column(Modifier.fillMaxWidth().selectableGroup()) {
                         UsagePeriod.entries.forEach { option ->
                             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .then(if (period == option) Modifier.focusRequester(periodFallback) else Modifier)
                                 .selectable(period == option, role = Role.RadioButton, onClick = { period = option }),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 RadioButton(period == option, onClick = null)
@@ -129,7 +145,8 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     UsagePeriod.entries.forEachIndexed { index, option ->
                         SegmentedButton(period == option, { period = option },
                             SegmentedButtonDefaults.itemShape(index, UsagePeriod.entries.size),
-                            modifier = Modifier.heightIn(min = 48.dp)) { Text(option.label) }
+                            modifier = Modifier.heightIn(min = 48.dp)
+                                .then(if (period == option) Modifier.focusRequester(periodFallback) else Modifier)) { Text(option.label) }
                     }
                 }
             }
@@ -148,7 +165,12 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                         if (cost.knownCalls > 0 && cost.unknownCalls > 0) Text("Known subtotal", color = colors.muted, style = MaterialTheme.typography.labelMedium)
                         Text(amount, style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
                     }
-                    if (rows.isNotEmpty()) TooltipIconButton(AppIcons.more, "Usage options", tint = colors.muted, enabled = !clearFeedback.busy) { usageOptions = true }
+                    if (rows.isNotEmpty()) TooltipIconButton(AppIcons.more, "Usage options", tint = colors.muted,
+                        enabled = !clearFeedback.busy, modifier = Modifier.focusRequester(usageOpener)) {
+                        clearRequested = false
+                        modalFocus.capture(usageOpener, periodFallback)
+                        usageOptions = true
+                    }
                 }
                 if (cost.unknownCalls > 0) Text("Cost not known for ${cost.unknownCalls} call(s). Total and average unavailable.", color = colors.muted)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l)) {
@@ -225,9 +247,9 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
-    if (usageOptions) ActionSheet(onDismiss = { usageOptions = false }, title = "Usage options") {
+    if (usageOptions && !clearFeedback.dialogOpen) ActionSheet(onDismiss = { usageOptions = false }, title = "Usage options") {
         ActionSheetRow("Clear usage log", icon = AppIcons.delete, danger = true, enabled = !clearFeedback.busy) {
-            usageOptions = false
+            clearRequested = true
             vm.requestUsageClear()
         }
     }
@@ -249,8 +271,15 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 Text(if (clearFeedback.busy) "Clearing…" else "Clear", color = colors.danger)
             }
         },
-        dismissButton = { TextButton(onClick = vm::cancelUsageClear, enabled = !clearFeedback.busy) { Text("Cancel") } },
+        dismissButton = { UsageClearCancel(vm::cancelUsageClear, enabled = !clearFeedback.busy) },
     )
+}
+
+/** LK-21: safe entry, including when a failed clear enables cancellation again. */
+@Composable
+internal fun UsageClearCancel(onClick: () -> Unit, enabled: Boolean) {
+    val modifier = if (enabled) Modifier.focusRequester(rememberModalEntryFocus()) else Modifier
+    TextButton(onClick = onClick, enabled = enabled, modifier = modifier) { Text("Cancel") }
 }
 
 @Composable
