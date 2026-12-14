@@ -1,6 +1,5 @@
-/* LK-33..40 DRAFT ONLY. The current preview and Android production theme are unchanged.
-   Switch between proposed 16/20 gutters and compare composer outlines without re-rendering. */
-:root[data-preview-design^="draft"] {
+/* LK-33..40: single approved 16px preview design. */
+:root {
   --space-2xs: 2px;
   --space-xs: 4px;
   --space-s: 8px;
@@ -12,13 +11,12 @@
   --field-border: #7f8b84;
   --touch-target: 48px;
 }
-:root[data-preview-design="draft20"] { --page-gutter: 20px; /* Comparison only; not a second production token. */ }
-:root[data-preview-design^="draft"][data-theme="dark"] { --field-border: #757a77; }
+:root[data-theme="dark"] { --field-border: #757a77; }
 @media (prefers-color-scheme: dark) {
-  :root[data-preview-design^="draft"]:not([data-theme="light"]) { --field-border: #757a77; }
+  :root:not([data-theme="light"]) { --field-border: #757a77; }
 }
 
-/* Preview hardware controls work in either design; keep the frame within the actual viewport. */
+/* Preview hardware controls are independent of the approved design; keep the frame within the actual viewport. */
 :root[data-preview-size="360"] { --review-width: 360px; --review-height: 640px; }
 :root[data-preview-size="412"] { --review-width: 412px; --review-height: 820px; }
 :root[data-preview-size="600"] { --review-width: 600px; --review-height: 900px; }
@@ -41,124 +39,123 @@
 }
 
 /* LK-38: one horizontal edge inside the device, including headers and fixed action areas. */
-:root[data-preview-design^="draft"] #app :is(.body,.settings-screen .body,.my-foods .body,.food-detail .body,.sign-in .body) {
+:root #app :is(.body,.settings-screen .body,.my-foods .body,.food-detail .body,.sign-in .body) {
   padding-inline: var(--page-gutter);
   padding-block: var(--space-l);
   gap: var(--space-m);
 }
-:root[data-preview-design^="draft"] #app :is(.app-header,.settings-screen .app-header,.my-foods .app-header,.food-detail .app-header) {
+:root #app :is(.app-header,.settings-screen .app-header,.my-foods .app-header,.food-detail .app-header) {
   padding-inline: var(--page-gutter);
   gap: var(--space-s);
 }
-:root[data-preview-design^="draft"] #app :is(.app-footer,.food-detail .app-footer,.day-totals,.fixed-date,.dashboard-period) {
+:root #app :is(.app-footer,.food-detail .app-footer,.day-totals,.fixed-date,.dashboard-period) {
   padding-inline: var(--page-gutter);
 }
-:root[data-preview-design^="draft"] #app .body.with-band { padding-block-start: 0; }
-:root[data-preview-design^="draft"] #app .page-band {
+:root #app .body.with-band { padding-block-start: 0; }
+:root #app .page-band {
   margin: var(--space-s) 0 0;
   padding: var(--space-m);
   gap: var(--space-s);
 }
-:root[data-preview-design^="draft"] #app .body.chat-body { gap: var(--space-xl); }
-:root[data-preview-design^="draft"] #app .app-footer { padding-block: var(--space-s) var(--space-l); }
+:root #app .body.chat-body { gap: var(--space-xl); }
+:root #app .app-footer { padding-block: var(--space-s) var(--space-l); }
 
 /* LK-33/37/39: separate sibling groups by space rather than repeated edges. */
-:root[data-preview-design^="draft"] #app :is(.section,.settings-screen .section,.meal-group + .meal-group) {
+:root #app :is(.section,.settings-screen .section,.meal-group + .meal-group) {
   border-block-start: 0;
   margin: 0;
   padding-block-start: 0;
   gap: var(--space-s);
 }
-:root[data-preview-design^="draft"] #app .body > .section:not(:first-child),
-:root[data-preview-design^="draft"] #app .meal-group + .meal-group {
+:root #app .body > .section:not(:first-child),
+:root #app .meal-group + .meal-group {
   margin-block-start: var(--space-m);
 }
-:root[data-preview-design^="draft"] #app .body > .section + .section { margin-block-start: var(--space-m); }
-:root[data-preview-design^="draft"] #app :is(.card,.dashboard-card,.sign-in .card,.starter,.account-card,.settings-tiles .link-row) {
+:root #app .body > .section + .section { margin-block-start: var(--space-m); }
+:root #app :is(.card,.dashboard-card,.sign-in .card,.starter,.account-card,.settings-tiles .link-row) {
   padding: var(--space-l);
   gap: var(--space-s);
 }
-:root[data-preview-design^="draft"] #app :is(.receipt,.saved-food-row,.food-change-list,.day-totals) {
+:root #app :is(.receipt,.saved-food-row,.food-change-list,.day-totals) {
   padding: var(--space-m);
 }
-:root[data-preview-design^="draft"] #app .day-totals { padding-inline: var(--page-gutter); }
-:root[data-preview-design^="draft"] #app :is(.col,.row,.chat-message,.card-title,.field,.choice-option,.link-row,.switch-row) {
+:root #app .day-totals { padding-inline: var(--page-gutter); }
+:root #app :is(.col,.row,.chat-message,.card-title,.field,.choice-option,.link-row,.switch-row) {
   gap: var(--space-s);
 }
-:root[data-preview-design^="draft"] #app :is(.field,.link-row .copy,.switch-row .copy,.receipt-row > .col,.food-detail-intro,.saved-food-copy) {
+:root #app :is(.field,.link-row .copy,.switch-row .copy,.receipt-row > .col,.food-detail-intro,.saved-food-copy) {
   gap: var(--space-xs);
 }
-:root[data-preview-design^="draft"] #app :is(.settings-tiles,.meal-group,.dashboard-metrics) { gap: var(--space-m); }
-:root[data-preview-design^="draft"] #app :is(.card,.account-card) .card {
+:root #app :is(.settings-tiles,.meal-group,.dashboard-metrics) { gap: var(--space-m); }
+:root #app :is(.card,.account-card) .card {
   border: 0;
   background: var(--surfaceSubtle);
 }
-:root[data-preview-design^="draft"] #app .receipt-divider { margin-inline-start: var(--space-2xl); }
-:root[data-preview-design^="draft"] #app .card > .divider:first-child,
-:root[data-preview-design^="draft"] #app .card > .divider:last-child { display: none; }
-:root[data-preview-design^="draft"] #app .card > :is(.link-row,.switch-row) + .divider {
+:root #app .receipt-divider { margin-inline-start: var(--space-2xl); }
+:root #app .card > .divider:first-child,
+:root #app .card > .divider:last-child { display: none; }
+:root #app .card > :is(.link-row,.switch-row) + .divider {
   margin-inline-start: var(--space-2xl);
 }
-:root[data-preview-design^="draft"] #app .table :is(td,th) {
+:root #app .table :is(td,th) {
   border-inline: 0;
   padding: var(--space-s) var(--space-m);
 }
-:root[data-preview-design^="draft"] #app .table tbody tr:last-child td { border-block-end: 0; }
-:root[data-preview-design^="draft"] #app .table :is(td,th):not(:first-child) {
+:root #app .table tbody tr:last-child td { border-block-end: 0; }
+:root #app .table :is(td,th):not(:first-child) {
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
 /* LK-35: only editable fields receive the stronger resting outline. */
-:root[data-preview-design^="draft"] #app :is(.field input,.field textarea,.field select,.outlined-field > input):not([readonly],[disabled],[type="file"]),
-:root[data-preview-design^="draft"] #app .chat-search {
+:root #app :is(.field input,.field textarea,.field select,.outlined-field > input):not([readonly],[disabled],[type="file"]),
+:root #app .chat-search {
   border: 1px solid var(--field-border);
 }
-:root[data-preview-design^="draft"] #app :is(.field input,.field textarea,.field select,.outlined-field > input):not([type="file"]) {
+:root #app :is(.field input,.field textarea,.field select,.outlined-field > input):not([type="file"]) {
   padding-block: var(--space-m);
   padding-inline-start: var(--space-m);
 }
-:root[data-preview-design^="draft"] #app :is(.field input,.field textarea,.field select,.outlined-field > input):focus {
+:root #app :is(.field input,.field textarea,.field select,.outlined-field > input):focus {
   border-color: var(--accent);
 }
-:root[data-preview-design^="draft"] #app :is(.field input,.field textarea,.field select,.outlined-field > input)[aria-invalid="true"] {
+:root #app :is(.field input,.field textarea,.field select,.outlined-field > input)[aria-invalid="true"] {
   border-color: var(--danger);
 }
-:root[data-preview-design^="draft"] #app :is(.field input,.field textarea,.field select,.outlined-field > input):disabled {
+:root #app :is(.field input,.field textarea,.field select,.outlined-field > input):disabled {
   border-color: var(--border);
 }
-:root[data-preview-design^="draft"] #app .composer { border-color: var(--border); gap: var(--space-s); padding: var(--space-xs); }
-:root[data-preview-design^="draft"][data-preview-composer="outlined"] #app .composer { border-color: var(--field-border); }
-:root[data-preview-design^="draft"] #app .composer:focus-within { border-color: var(--accent); }
+:root #app .composer { border-color: var(--border); gap: var(--space-s); padding: var(--space-xs); }
+:root #app .composer:focus-within { border-color: var(--accent); }
 
 /* LK-40: fixed footer stays separate from the scrolling content. Do not change action semantics. */
-:root[data-preview-design^="draft"] #app :is(.button,.chip,.link-row,.switch-row,.choice-option,.icon-button) {
+:root #app :is(.button,.chip,.link-row,.switch-row,.choice-option,.icon-button) {
   min-height: var(--touch-target);
 }
-:root[data-preview-design^="draft"] #app .icon-button { min-width: var(--touch-target); }
-:root[data-preview-design^="draft"] #app :is(.header-actions,.capture-actions,.row.end,.dashboard-card-tools,.drawer-footer) {
+:root #app .icon-button { min-width: var(--touch-target); }
+:root #app :is(.header-actions,.capture-actions,.row.end,.dashboard-card-tools,.drawer-footer) {
   gap: var(--space-s);
 }
-:root[data-preview-design^="draft"] #app :is(.button,.chip) {
+:root #app :is(.button,.chip) {
   padding-inline: var(--space-m);
   overflow-wrap: anywhere;
 }
-:root[data-preview-design^="draft"] #app .app-header h1 { min-width: 0; overflow-wrap: anywhere; }
-:root[data-preview-design^="draft"] #app :is(.overlay.alert,.overlay:not(.sheet,.drawer,.capture-sheet,.context,.photo-view)) {
+:root #app .app-header h1 { min-width: 0; overflow-wrap: anywhere; }
+:root #app :is(.overlay.alert,.overlay:not(.sheet,.drawer,.capture-sheet,.context,.photo-view)) {
   padding: var(--page-gutter);
 }
-:root[data-preview-design^="draft"] #app :is(.dialog-header,.alert .dialog-header,.capture-sheet .dialog-header) {
+:root #app :is(.dialog-header,.alert .dialog-header,.capture-sheet .dialog-header) {
   padding: var(--space-l) var(--page-gutter) var(--space-s);
   gap: var(--space-s);
 }
-:root[data-preview-design^="draft"] #app :is(.dialog-body,.alert .dialog-body,.capture-sheet .dialog-body) {
+:root #app :is(.dialog-body,.alert .dialog-body,.capture-sheet .dialog-body) {
   padding: var(--space-s) var(--page-gutter) var(--space-l);
   gap: var(--space-m);
 }
-:root[data-preview-design^="draft"] #app :is(.drawer .dialog-body,.context .dialog-body,.photo-view .dialog-body) {
+:root #app :is(.drawer .dialog-body,.context .dialog-body,.photo-view .dialog-body) {
   padding-inline: var(--page-gutter);
 }
-:root[data-preview-design^="draft"] #app .alert .dialog-body > .row.end:last-child { gap: var(--space-s); }
+:root #app .alert .dialog-body > .row.end:last-child { gap: var(--space-s); }
 
 /* Large-text review approximation: scale text and line heights, not the whole screen/targets. */
 :root[data-preview-text="large"] #app :is(.bodyMedium,.label,.button,.chip,.link-row,.switch-row,.choice-option,.field,.t.bodySmall,.table table,.status,.account-identity,.version-row .copy) {
@@ -180,22 +177,22 @@
 :root[data-preview-text="large"] #app :is(.app-header,.dialog-header,.page-band,.choice-option) { min-height: 48px; height: auto; }
 :root[data-preview-text="large"] #app .totals-figures { grid-template-columns: repeat(2,minmax(0,1fr)); }
 
-:root[data-preview-design^="draft"] #app .review-action-footer {
+:root #app .review-action-footer {
   padding: var(--space-s) var(--page-gutter) var(--space-l);
 }
 
 /* Management surfaces: avoid double insets and preserve dashboard card geometry. */
-:root[data-preview-design^="draft"] #app .body.with-band > .dashboard-period {padding-inline:0;}
-:root[data-preview-design^="draft"] #app .card-title {flex-wrap:wrap;align-items:center;}
+:root #app .body.with-band > .dashboard-period {padding-inline:0;}
+:root #app .card-title {flex-wrap:wrap;align-items:center;}
 /* Keep readable titles intact; put tools on the next line when space runs out. */
-:root[data-preview-design^="draft"] #app .dashboard-card .card-title h2 {flex:1 0 max-content;min-width:0;max-width:100%;overflow-wrap:normal;word-break:normal;}
-:root[data-preview-design^="draft"] #app .dashboard-card-tools {margin-inline-start:auto;flex:none;}
-:root[data-preview-design^="draft"] #app .dashboard-macros .metric {min-width:0;}
-:root[data-preview-design^="draft"] #app .settings-tiles .link-row .copy {min-width:0;overflow-wrap:anywhere;}
+:root #app .dashboard-card .card-title h2 {flex:1 0 max-content;min-width:0;max-width:100%;overflow-wrap:normal;word-break:normal;}
+:root #app .dashboard-card-tools {margin-inline-start:auto;flex:none;}
+:root #app .dashboard-macros .metric {min-width:0;}
+:root #app .settings-tiles .link-row .copy {min-width:0;overflow-wrap:anywhere;}
 :root[data-preview-text="large"] #app .dashboard-macros .metrics {flex-wrap:wrap;}
 
 /* GA-05c preview only: artwork yields space first, and the bottom action stays reachable. */
-:root[data-preview-design] #app .auth-draft .body { padding:0; gap:0; overflow:auto; }
+:root #app .auth-draft .body { padding:0; gap:0; overflow:auto; }
 .auth-draft .auth-art {flex:1 1 0;min-height:0;display:flex;justify-content:center;align-items:center;overflow:hidden;background:var(--primaryTint);}
 .thali-art {display:block;width:100%;height:100%;max-width:600px;max-height:440px;color:var(--accent);}
 .thali-plate {fill:var(--surface);stroke:currentColor;stroke-width:3;}

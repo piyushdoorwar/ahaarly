@@ -11,7 +11,7 @@ const { samplePhoto, scaleFood, canonicalBarcode, value, amount, isPositive, val
 const theme = document.querySelector("#preview-theme");
 const connections = document.querySelector("#preview-connections");
 const resetButton = document.querySelector("#preview-reset");
-const reviewControls = ["design", "size", "text", "composer"];
+const reviewControls = ["size", "text"];
 
 function readStorage(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -30,7 +30,7 @@ function initialUi() {
     usagePeriod: "7 days", fields: {}, query: "", composer: "", photos: [], error: "",
     chatDrafts: {}, dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
     termsGate:state.signed&&state.previewRequiredTermsVersion?V.termsGate(state,"updated"):null,
-    recoveryFixture: Boolean(state.deletionReceipt), draftDesign:document.documentElement.getAttribute("data-preview-design")?.startsWith("draft")||false,
+    recoveryFixture: Boolean(state.deletionReceipt), draftDesign: true,
     updateBanner: state.update === "available" && !state.installed
   };
 }
@@ -2840,12 +2840,11 @@ for (const name of reviewControls) {
   const key = storageKey + "-review-" + name;
   const saved = readStorage(key);
   if (Array.from(control.options).some(option => option.value === saved)) control.value = saved;
-  const apply = () => { document.documentElement.setAttribute("data-preview-" + name, control.value); if(name==="design")ui.draftDesign=control.value.startsWith("draft"); };
+  const apply = () => { document.documentElement.setAttribute("data-preview-" + name, control.value); };
   apply();
   control.addEventListener("change", () => {
     apply();
     hideIconTooltip();
-    if(name==="design"&&(ui.page==="signIn"||ui.page==="deletionReceipt"))draw();
     try { localStorage.setItem(key, JSON.stringify(control.value)); } catch { /* Review works for this visit. */ }
   });
 }

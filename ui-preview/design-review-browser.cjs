@@ -50,27 +50,22 @@ async function run(){
     await select("size","360");
     assert.equal(await device.evaluate(e=>e.clientWidth),360);
     assert.equal(await device.evaluate(e=>e.clientHeight),640);
-    await screenshot("chat-current-360-light");
-    await select("design","draft16");
+    assert.equal(await page.locator("#preview-design, #preview-composer").count(),0);
     assert.equal((await body()).paddingLeft,"16px");
     assert.equal((await body()).gap,"24px");
-    await screenshot("chat-draft16-360-light");
-    await select("design","draft20");
-    assert.equal((await body()).paddingLeft,"20px");
-    await screenshot("chat-draft20-360-light");
-    await select("design","draft16");
+    await screenshot("chat-approved-360-light");
     await openSettings();
     const band=await styles("#app .page-band");
     assert.equal(band.paddingLeft,"12px");
     assert.equal((await body()).paddingTop,"0px");
     assert.equal((await styles("#app .section")).borderWidth,"0px");
-    await screenshot("settings-draft16-360-light");
+    await screenshot("settings-approved-360-light");
     await select("theme","dark");
-    await screenshot("settings-draft16-360-dark");
+    await screenshot("settings-approved-360-dark");
     await select("size","600");
     assert.equal(await device.evaluate(e=>e.clientWidth),600);
     await select("text","large");
-    await screenshot("settings-draft16-600-dark-large");
+    await screenshot("settings-approved-600-dark-large");
     await app.getByRole("button",{name:/AI setup/}).click();
     // Password inputs have no implicit textbox role; locate by accessible label instead.
     const key=app.getByLabel("API key",{exact:true});
@@ -80,23 +75,19 @@ async function run(){
     assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(117, 122, 119)");
     await select("theme","light");
     assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(127, 139, 132)");
-    await select("design","draft20");
     assert.equal(await key.inputValue(),"synthetic-review-only");
-    assert.equal((await body()).paddingLeft,"20px");
-    await select("design","draft16");
+    assert.equal((await body()).paddingLeft,"16px");
     await select("size","360");
-    await screenshot("ai-setup-draft16-360-light-large");
+    await screenshot("ai-setup-approved-360-light-large");
     await select("text","normal");
-    await select("design","current");
     assert.equal(await key.inputValue(),"synthetic-review-only");
-    assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(197, 208, 201)");
+    assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(127, 139, 132)");
     // LI-10..14: inspect actual independent compact control, sheet, nested method and preference.
     await app.getByRole("button",{name:"Back",exact:true}).click();
     await app.getByRole("button",{name:"Back",exact:true}).click();
     await app.getByRole("button",{name:"My Foods",exact:true}).click();
     await app.getByRole("button",{name:"Rolled oats",exact:true}).click();
     await app.getByText("High in protein",{exact:true}).waitFor();
-    await select("design","draft16");
     await screenshot("label-insights-detail-360-light");
     await app.getByRole("button",{name:"About these labels",exact:true}).click();
     const sheet=app.getByRole("dialog",{name:"Rolled oats"});
@@ -151,7 +142,6 @@ async function run(){
     await page.evaluate(()=>{const s=Ahaarly.seed();s.signed=true;s.settings.steps=true;s.settings.key=true;
       localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));});
     await page.reload();
-    await select("design","draft16");
     await select("size","360");
     await select("theme","light");
     await app.getByRole("button",{name:"Chat menu",exact:true}).click();
@@ -215,18 +205,18 @@ async function run(){
     assert.deepEqual(failures,[]);
     await page.evaluate(()=>{localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(Ahaarly.seed()));});
     await page.reload();
-    await select("design","draft16");await select("size","360");await select("text","normal");await select("theme","light");
+    await select("size","360");await select("text","normal");await select("theme","light");
     const google=app.getByRole("button",{name:"Continue with Google",exact:true});
     await google.waitFor();
     assert.equal(await app.locator(".thali-art").getAttribute("aria-hidden"),"true");
     assert.equal(await app.locator(".thali-steam").evaluate(e=>getComputedStyle(e).animationName),"none");
     const signFrame=await device.boundingBox(),googleBox=await google.boundingBox();
     assert.ok(googleBox.y+googleBox.height<=signFrame.y+signFrame.height);
-    await screenshot("sign-in-draft-360-light");
+    await screenshot("sign-in-approved-360-light");
     await select("size","600");await select("theme","dark");await select("text","large");
     const largeFrame=await device.boundingBox(),largeButton=await google.boundingBox();
     assert.ok(largeButton.y>largeFrame.y+largeFrame.height*0.65,"Large-text sign-in action stays in thumb zone");
-    await screenshot("sign-in-draft-600-dark-large");
+    await screenshot("sign-in-approved-600-dark-large");
     await select("size","360");await select("text","normal");
     async function chooseGoogle(){
       await google.click();
@@ -305,7 +295,7 @@ async function run(){
     assert.equal(await packaged.getAttribute("aria-checked"),"false");
     await screenshot("settings-preferences-360-dark");
     assert.deepEqual(failures,[]);
-    console.log("LK-25 browser review: frame sizes, gutter comparison, grouping, light/dark outlines, large text and retained input passed.");
+    console.log("LK-25 browser review: frame sizes, single 16px gutter, grouping, light/dark outlines, large text and retained input passed.");
   }finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.kill());
