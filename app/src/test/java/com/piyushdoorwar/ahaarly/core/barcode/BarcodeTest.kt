@@ -49,6 +49,24 @@ class BarcodeTest {
         assertTrue(product.copy(product = facts.copy(basis = null)).asFood().nutrients.isEmpty())
     }
 
+    @Test fun `LI-25a approved catalog read evaluates v2 without guessing classification or serving`() {
+        val code = "01234567890128"
+        val approved = BarcodeProduct.decode(
+            """{"barcode":"$code","version":2,"product":{"name":"Drink","basis":"ml","quantity":"600 ml","servingSize":"600 ml","nutritionClassification":"drink","nutritionClassificationEvidence":"Pack states beverage","nutrients":{"sugar":2.5}}}""", code)
+        val result = requireNotNull(approved.nutritionInsights())
+        assertEquals("LI-2026-2", result.ruleset)
+        assertEquals(listOf("high_sugar"), result.labels.map { it.id })
+        assertEquals(listOf("low_sugar"), result.suppressed.map { it.id })
+        val noEvidence = approved.copy(product = approved.product.copy(nutritionClassificationEvidence = null))
+        assertTrue(requireNotNull(noEvidence.nutritionInsights()).labels.isEmpty())
+        val noServing = approved.copy(product = approved.product.copy(servingSize = null))
+        assertEquals(listOf("low_sugar"), requireNotNull(noServing.nutritionInsights()).labels.map { it.id })
+        val oil = approved.copy(product = approved.product.copy(nutritionClassification = "edible_oil_fat"))
+        assertTrue(requireNotNull(oil.nutritionInsights()).labels.isEmpty())
+        val special = approved.copy(product = approved.product.copy(nutritionClassification = "special_purpose"))
+        assertNull(special.nutritionInsights())
+    }
+
     @Test fun `BC-03 a typed code matches a saved food stored under its canonical barcode`() {
         val saved = MyFood(name = "Invented biscuits", barcode = canonicalBarcode("012345678905"))
         assertEquals(saved.barcode, canonicalBarcode("0012345678905"))
