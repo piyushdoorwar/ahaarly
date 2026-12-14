@@ -304,3 +304,6 @@ Avoid repeating headings or already clear status labels. Put action-specific exp
 
 ### Semantic spacing (LK-51)
 Use zero added gap (maximum 4dp) between a title and its supporting subtitle/account or label/value. Treat them as one column beside any trailing action (48dp minimum target). Put the 12dp card gap AFTER the group, not between its lines; 24dp between major sections. Verify rendered geometry, not just token usage.
+
+### Analytics refinement (LK-52 / UL-06)
+Keep full-width equal segmented period choices with outlined track and clear selected state. Put overflow with the summary it manages, not beside the period tabs. Use a single filled summary, open charts and swatch legends, compact label/value grouping, and left-aligned disclosure headings with trailing chevrons. Preserve proven patterns; compare actual rendered layouts before accepting a redesign.
