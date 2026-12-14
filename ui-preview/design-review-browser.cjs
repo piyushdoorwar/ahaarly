@@ -75,6 +75,8 @@ async function run(){
     // Password inputs have no implicit textbox role; locate by accessible label instead.
     const key=app.getByLabel("API key",{exact:true});
     await key.fill("synthetic-review-only");
+    assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(60, 194, 122)");
+    await key.blur();
     assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(117, 122, 119)");
     await select("theme","light");
     assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(127, 139, 132)");
