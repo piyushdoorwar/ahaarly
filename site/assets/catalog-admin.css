@@ -188,3 +188,17 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 :is(td,th){border-inline:0;}
 .panel,.metric,.scroll,.empty,.alert,.filters{padding:var(--space-l);}
 @media(max-width:700px),(pointer:coarse){.console{padding-inline:var(--space-l);}button,.button{min-height:44px;}input:not([type=checkbox],[type=radio],[type=hidden]),textarea,select{min-height:44px;}}
+
+
+/* LI-27b: provisional operator preview uses existing semantic tokens. */
+.nutrition-preview,.nutrition-result,.nutrition-compact{min-width:0;display:grid;gap:var(--space-s);}
+.nutrition-result{margin-block:var(--space-s);}
+.nutrition-result h3{font-size:14px;color:var(--ink);margin:0;}
+.nutrition-pills{display:flex;gap:var(--space-xs);flex-wrap:wrap;align-items:center;}
+.nutrition-pill{display:inline-flex;align-items:center;max-width:100%;border:1px solid currentColor;border-radius:999px;padding:var(--space-2xs) var(--space-s);font-size:12px;overflow-wrap:anywhere;}
+.nutrition-pill.concern{color:var(--danger);background:var(--surface-raised);}
+.nutrition-pill.strength{color:var(--accent);background:var(--primary-tint);}
+.nutrition-checks{margin:0;padding-inline-start:var(--space-l);display:grid;gap:var(--space-xs);overflow-wrap:anywhere;}
+.nutrition-uncertain{color:var(--warning);}
+[data-nutrition-status]{min-height:1.5em;}
+[data-nutrition-preview-result][hidden],[data-nutrition-recalculate][hidden]{display:none;}
