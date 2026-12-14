@@ -104,7 +104,7 @@ before it is built in Compose.
 
 ## Cards, tiles and starters
 
-- LK-06 **Icon tiles.** A card that names a thing leads with an icon tile: a 40dp square
+- LK-06 **Domain icon tiles.** A content card that names a thing may lead with an icon tile: a 40dp square
   with a 12dp radius in `primaryTint`, holding the role's icon (IC-03) at 20dp in `accent`.
   A compact header (LK-09) uses a 32dp tile with an 18dp icon. The lettered tile (IC-07)
   keeps its own look, since it stands for a food, not a kind.
@@ -260,8 +260,7 @@ card, which stays Ahaarly's look (a fill alone cannot separate a card in light m
   Food log meal groups, Dashboard sections, Health Connect permission groups) are separated
   by a 24dp gap and their own label, not by a divider. Inside a bordered card, a sub-group is
   separated by spacing or a `surfaceSubtle` fill, never by a second, nested border (extending
-  the saved-food snapshot rule in DESIGN.md to every card). Cards keep their 1dp `border`;
-  except for simple action cards and navigation under LK-43..46, which use fill or open rows.
+  the saved-food snapshot rule in DESIGN.md to every card). Complex content cards keep a quiet boundary where needed; simple action cards and navigation under LK-43..46 use fill or open rows.
 - LK-34 **One line per edge, inset in lists, horizontal in tables.** A list inside a bordered
   card draws a divider only between rows: none above the first row or under the last, where
   the card's border already is. In icon-led rows (tile or glyph, then text, such as

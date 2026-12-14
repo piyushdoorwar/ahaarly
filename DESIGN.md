@@ -149,7 +149,7 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   The 64dp-minimum footer grows if accessibility text needs space, and its
   navigation-bar inset stays below the row. The settings glyph is centred in its 48dp
   trailing touch target.
-- **Icon tile**: 40dp square, 12dp corners, primaryTint fill and a 20dp accent glyph.
+- **Domain icon tile**: 40dp square, 12dp corners, primaryTint fill and a 20dp accent glyph. Ordinary navigation uses the same alignment slot without a tile fill (LK-43).
   Table headers use a 32dp tile and an 18dp glyph.
 - **Table cards**: a compact title and count, tinted uppercase column labels and tabular
   figures. Food log meal entries use spacing and dividers between meal groups.
@@ -163,7 +163,7 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   initials in semibold. Use 84dp with 27sp initials in Profile and 40dp with 16sp
   initials in the drawer. Center the person icon when there are no initials or photo.
 - **Empty conversation**: a centered bowl mark, meal prompt, and an API key shortcut when
-  setup is needed, then up to three outlined starter cards, centered as a stack (maximum 372dp), with centered labels. An estimate note sits beneath
+  setup is needed, then up to three filled, borderless starter cards, centered as a stack (maximum 372dp), with centered labels. An estimate note sits beneath
   the composer until the first message. No redundant idle composer hint; real action blockers still have feedback.
 - **Follow-up buttons**: Chip style, at most three, under the card they belong to (FU-01).
 - **Settings**: AI setup and Health Connect each have a row that opens a dedicated page.

@@ -72,7 +72,7 @@
   margin-block-start: var(--space-m);
 }
 :root #app .body > .section + .section { margin-block-start: var(--space-m); }
-:root #app :is(.card,.dashboard-card,.sign-in .card,.starter,.account-card,.settings-tiles .link-row) {
+:root #app :is(.card,.dashboard-card,.sign-in .card,.starter,.account-card) {
   padding: var(--space-l);
   gap: var(--space-s);
 }
@@ -86,7 +86,7 @@
 :root #app :is(.field,.link-row .copy,.switch-row .copy,.receipt-row > .col,.food-detail-intro,.saved-food-copy) {
   gap: var(--space-xs);
 }
-:root #app :is(.settings-tiles,.meal-group,.dashboard-metrics) { gap: var(--space-m); }
+:root #app :is(.meal-group,.dashboard-metrics) { gap: var(--space-m); }
 :root #app :is(.card,.account-card) .card {
   border: 0;
   background: var(--surfaceSubtle);
@@ -188,7 +188,6 @@
 :root #app .dashboard-card .card-title h2 {flex:1 0 max-content;min-width:0;max-width:100%;overflow-wrap:normal;word-break:normal;}
 :root #app .dashboard-card-tools {margin-inline-start:auto;flex:none;}
 :root #app .dashboard-macros .metric {min-width:0;}
-:root #app .settings-tiles .link-row .copy {min-width:0;overflow-wrap:anywhere;}
 :root[data-preview-text="large"] #app .dashboard-macros .metrics {flex-wrap:wrap;}
 
 /* GA-05c preview only: artwork yields space first, and the bottom action stays reachable. */
@@ -242,7 +241,7 @@
 :root #app .settings-navigation .link-row > .icon:first-child {width:40px;height:40px;padding:10px;color:var(--accent);background:transparent;border:0;border-radius:0;}
 :root #app .settings-navigation .link-row > .icon:last-child {width:20px;height:20px;flex:none;color:var(--muted);}
 :root #app .settings-navigation .link-row .copy {min-width:0;gap:2px;overflow-wrap:anywhere;}
-:root #app .settings-navigation .link-row strong {font-size:16px;font-weight:600;line-height:1.4;}
+:root #app .settings-navigation .link-row strong {font-size:17px;font-weight:600;line-height:1.4;}
 :root #app .settings-navigation .link-row:active {background:var(--surfaceRaised);}
 :root #app .settings-navigation .link-row:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
 :root #app .settings-screen .body > .section {margin-block-start:12px;}

@@ -499,7 +499,7 @@
 .pinned-header.is-pinned { opacity: 1; pointer-events: auto; }
 .with-band > :not(.page-band) { scroll-margin-top: 64px; }
 @media (prefers-reduced-motion: reduce) {
-  .pinned-header, .starter, .settings-tiles .link-row { transition: none; }
+  .pinned-header, .starter, .settings-navigation .link-row { transition: none; }
 }
 .dashboard-source-slot { width: 48px; height: 48px; flex: none; }
 .dashboard-source-slot .accent { color: var(--accent); }
@@ -517,10 +517,7 @@
 .entry-heading > :last-child, .meal-heading > :last-child { white-space: nowrap; }
 .entry-meta .icon { width: 16px; height: 16px; }
 .log-entry { align-items: flex-start; gap: 0; }
-.settings-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr)); gap: 12px; }
-.settings-tiles .link-row { border: 1px solid var(--border); border-radius: 16px; padding: 12px; background: var(--surface); }
-.settings-tiles .link-row > .icon:first-child { width: 40px; height: 40px; padding: 10px; border-radius: 12px; background: var(--primaryTint); color: var(--accent); }
-.settings-tiles .link-row:active, .settings-tiles .link-row:focus-visible, .starter:active, .starter:focus-visible { box-shadow: inset 0 -3px var(--accent); }
+.starter:active, .starter:focus-visible { box-shadow: inset 0 -3px var(--accent); }
 .drawer-brand { display: flex; align-items: center; gap: 16px; min-height: 48px; }
 .drawer-brand h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .drawer-brand .mark { width: 36px; height: 36px; border-radius: 12px; flex: none; }
