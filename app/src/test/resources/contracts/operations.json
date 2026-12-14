@@ -68,6 +68,73 @@
         "fiber_g"
       ],
       "inconsistent": []
+    },
+    "nutritionInsights": {
+      "ruleset": "LI-2026-2",
+      "labels": [],
+      "checks": [
+        {
+          "id": "high_sugar",
+          "outcome": "not_checked",
+          "reason": "classification_or_basis"
+        },
+        {
+          "id": "high_fat",
+          "outcome": "not_checked",
+          "reason": "classification_or_basis"
+        },
+        {
+          "id": "high_saturated_fat",
+          "outcome": "not_checked",
+          "reason": "classification_or_basis"
+        },
+        {
+          "id": "high_salt",
+          "outcome": "not_checked",
+          "reason": "classification_or_basis"
+        },
+        {
+          "id": "contains_trans_fat",
+          "outcome": "not_checked",
+          "reason": "classification_or_basis"
+        },
+        {
+          "id": "high_protein",
+          "outcome": "not_checked",
+          "reason": "classification_or_basis"
+        },
+        {
+          "id": "high_fibre",
+          "outcome": "not_checked",
+          "reason": "classification_or_basis"
+        },
+        {
+          "id": "source_protein",
+          "outcome": "not_checked",
+          "reason": "classification_or_basis"
+        },
+        {
+          "id": "source_fibre",
+          "outcome": "not_checked",
+          "reason": "classification_or_basis"
+        },
+        {
+          "id": "low_sugar",
+          "outcome": "not_checked",
+          "reason": "classification_or_basis"
+        },
+        {
+          "id": "low_sodium",
+          "outcome": "not_checked",
+          "reason": "classification_or_basis"
+        },
+        {
+          "id": "low_saturated_fat",
+          "outcome": "not_checked",
+          "reason": "classification_or_basis"
+        }
+      ],
+      "suppressed": []
     }
   },
   "capabilitiesResponse": {
