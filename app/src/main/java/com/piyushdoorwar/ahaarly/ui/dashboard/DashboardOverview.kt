@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +46,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
@@ -309,10 +309,10 @@ private fun TodayMetric(
 }
 
 @Composable
-internal fun DashboardValueRow(label: String, value: ReportedNutrient, unit: String) {
+internal fun DashboardValueRow(label: String, value: ReportedNutrient, unit: String, index: Int) {
     val colors = LocalAhaarlyColors.current
     Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-        HorizontalDivider(color = colors.border)
+        BetweenRowsDivider(index)
         Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), modifier = Modifier.fillMaxWidth()) {
             Text(label, Modifier.weight(1f), color = colors.body, style = MaterialTheme.typography.bodyMedium)
             Text(

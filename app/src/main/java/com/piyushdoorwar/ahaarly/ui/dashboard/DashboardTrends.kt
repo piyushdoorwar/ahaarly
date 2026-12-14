@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
 import com.piyushdoorwar.ahaarly.core.dashboard.weeklyInsight
@@ -90,8 +90,8 @@ internal fun WeeklyCard(
         }
         if (showValues) {
             Column(Modifier.selectableGroup()) {
-                points.forEach { point ->
-                    HorizontalDivider(color = colors.border)
+                points.forEachIndexed { index, point ->
+                    BetweenRowsDivider(index)
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             .background(if (point.date == date) colors.primaryTint else colors.surfaceRaised)

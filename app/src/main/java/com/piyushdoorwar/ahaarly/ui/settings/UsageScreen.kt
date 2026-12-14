@@ -8,9 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -45,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.usage.UsageBucket
@@ -197,8 +197,9 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 Text(if (day == today) "Today" else day.format(dayLabel), style = MaterialTheme.typography.labelLarge,
                     color = colors.muted, modifier = Modifier.padding(top = AhaarlySpacing.xs))
             }
-            items(calls, key = UsageCall::id) { call ->
+            itemsIndexed(calls, key = { _, call -> call.id }) { index, call ->
                 Column {
+                    BetweenRowsDivider(index, modifier = Modifier.padding(bottom = AhaarlySpacing.s))
                     Row(Modifier.fillMaxWidth()) {
                         Text("${Instant.ofEpochMilli(call.at).atZone(zone).format(time)} · ${purposeLabel(call.purpose)}",
                             Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -208,7 +209,6 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                         color = colors.muted, style = MaterialTheme.typography.bodySmall)
                     Text(UsagePricing.cost(call)?.let(UsagePricing::usd) ?: "Cost not known",
                         color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                    HorizontalDivider(Modifier.padding(top = AhaarlySpacing.s), color = colors.border)
                 }
             }
         }

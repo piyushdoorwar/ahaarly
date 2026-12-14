@@ -21,6 +21,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.listRowTextInset
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.core.model.MealType
@@ -173,7 +174,7 @@ internal fun OutcomeItem(text: String, amount: String? = null) {
 
 @Composable
 private fun ReceiptDivider() {
-    HorizontalDivider(Modifier.padding(start = AhaarlySpacing.xxl), color = LocalAhaarlyColors.current.border)
+    HorizontalDivider(Modifier.padding(start = listRowTextInset(20.dp, AhaarlySpacing.m)), color = LocalAhaarlyColors.current.border)
 }
 
 @Composable

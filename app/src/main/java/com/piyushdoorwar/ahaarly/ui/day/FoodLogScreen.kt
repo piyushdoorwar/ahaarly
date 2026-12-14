@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -29,7 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -185,7 +186,8 @@ fun FoodLogScreen(
                 meals.forEachIndexed { index, (meal, entries) ->
                     item(key = "meal:${meal.key}") {
                         Column {
-                            if (index > 0) HorizontalDivider(Modifier.padding(top = AhaarlySpacing.xs, bottom = AhaarlySpacing.l), color = colors.border)
+                            // LK-33: lazy-list 12dp gap + 12dp inset = 24dp between meal groups.
+                            if (index > 0) Spacer(Modifier.height(AhaarlySpacing.m))
                             Row(Modifier.fillMaxWidth().padding(end = 48.dp),
                                 horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(painterResource(meal.icon()), null, Modifier.size(20.dp), tint = colors.accent)

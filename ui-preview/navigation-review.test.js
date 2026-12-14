@@ -100,3 +100,20 @@ test("UL-06 hybrid Usage keeps the full-width period group separate and an open 
  const summary=items.find(n=>n.className==="settings-status-card");assert.ok(nodes(summary).some(n=>n.label==="Usage options"));assert.ok(!nodes(period).some(n=>n.label==="Usage options"));
  const mix=items.find(n=>n.className==="usage-token-mix");assert.equal(mix.type,"structured");assert.deepEqual(mix.children.filter(n=>n.type==="usageSwatch").map(n=>n.color),["series1","series2","series3","series4"]);
 });
+
+test("LK-34 Usage history has separators only between calls in each day",()=>{
+ const s=V.seed();s.calls.push({...s.calls[0],id:99,time:"09:30"});
+ const view=nodes(V.page(s,{page:"usage",fields:{},settingsDetails:{usageCalls:true}}));
+ const history=view.find(n=>n.className==="settings-disclosure"&&n.children.some(c=>c.label==="API call history"));
+ assert.ok(history);
+ const groups=history.children.filter(n=>n.type==="col");
+ assert.equal(groups.length,2);
+ const rows=groups.map(group=>group.children.filter(n=>n.type==="col"));
+ assert.deepEqual(rows.map(group=>group.length),[2,1]);
+ for(const group of rows) group.forEach((row,index)=>{
+   const rules=row.children.filter(n=>n.type==="rule");
+   assert.equal(rules.length,index===0?0:1);
+   if(index>0) assert.equal(row.children[0].type,"rule");
+   assert.notEqual(row.children.at(-1).type,"rule");
+ });
+});

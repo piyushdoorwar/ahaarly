@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.compareFood
@@ -37,7 +37,7 @@ internal fun FoodChangeSummary(saved: MyFood?, proposed: MyFood) {
         Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             Text("Changes to saved food", style = MaterialTheme.typography.titleMedium)
             changes.fields.forEachIndexed { index, change ->
-                if (index > 0) HorizontalDivider(color = colors.border)
+                BetweenRowsDivider(index)
                 val description = when {
                     change.proposed == null -> "Saved value ${change.saved}. Removed."
                     change.saved == null -> "Added ${change.proposed}."

@@ -1273,8 +1273,8 @@ const Ahaarly = (() => {
             row("between", t(part.label), t(callsLabel(part.calls) + " · " + number(part.tokens), "bodyMedium", "muted")))),
           !calls.length&&t("No Claude calls in this period.","bodyMedium","muted"),
           calls.length>0&&disclosure("API call history",ui,"usageCalls",daysWithCalls.length ? daysWithCalls.map(day => col(t(day === today ? "Today" : dateLabel(day), "label", "muted"),
-            calls.filter(c => c.date === day).map(c => col(row("between", t(c.time + " · " + c.feature), t(number(tokens(c)), "label")),
-              t(c.model + " · in " + number(c.input) + " · out " + number(c.output) + " · cache " + number(c.read), "label", "muted"), node("rule")))))
+            calls.filter(c => c.date === day).map((c, index) => col(index > 0 && node("rule"), row("between", t(c.time + " · " + c.feature), t(number(tokens(c)), "label")),
+              t(c.model + " · in " + number(c.input) + " · out " + number(c.output) + " · cache " + number(c.read), "label", "muted")))))
             : t("No Claude calls in this period.", "bodyMedium", "muted")),
           disclosure("How costs are calculated",ui,"usagePricing",t("Preview uses the repository's Sonnet 4.6 fixture rates checked 2026-12-13. Average divides known total by distinct logged meal groups in the period; other models may be unknown. Anthropic's console shows what you are billed.","bodyMedium","muted"),officialLink("Anthropic pricing","https://platform.claude.com/docs/en/about-claude/pricing")),
           ui.usageCleared && node("status",{text:"Usage log cleared.",state:"done",live:true})], {...opts,className:"settings-subpage usage-screen"});

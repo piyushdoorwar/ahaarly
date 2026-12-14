@@ -208,9 +208,9 @@ internal fun DashboardScreen(
                                 DashboardOutlineAction(AppIcons.foodLog, "Open food log") { openFoodLog(selectedDay) }
                                 val nutrients = days.getValue(selectedDay)
                                 if (nutrients.isEmpty()) DashboardNote("No nutrition values logged")
-                                NutrientCatalog.all.forEach { nutrient ->
+                                NutrientCatalog.all.filter { it.key in nutrients }.forEachIndexed { index, nutrient ->
                                     nutrients[nutrient.key]?.let { value ->
-                                        DashboardValueRow(nutrient.label, value, nutrient.unit.symbol)
+                                        DashboardValueRow(nutrient.label, value, nutrient.unit.symbol, index)
                                     }
                                 }
                             }

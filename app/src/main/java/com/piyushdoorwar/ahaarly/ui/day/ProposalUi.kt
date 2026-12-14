@@ -11,6 +11,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.em
+import com.piyushdoorwar.ahaarly.ui.components.listRowTextInset
+import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.IconTile
@@ -231,7 +233,9 @@ fun ProposalCard(
                 }
                 HorizontalDivider(color = colors.border)
             }
-            drinks.forEach { row ->
+            drinks.forEachIndexed { index, row ->
+                // Drink-only review is an icon-led list; mixed food/drink review retains table rules.
+                if (rows.isEmpty()) BetweenRowsDivider(index, startInset = AhaarlySpacing.m + listRowTextInset(20.dp, AhaarlySpacing.s))
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Button, onClickLabel = "Edit ${row.label}") {
                     onEditDrink(row)
                 }.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
@@ -240,7 +244,7 @@ fun ProposalCard(
                     Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     Text("${d(row.volumeMl, "mL")} mL · ${row.date}")
                 }
-                HorizontalDivider(color = colors.border)
+                if (rows.isNotEmpty()) HorizontalDivider(color = colors.border)
             }
             if (rows.isNotEmpty()) Row(
                 Modifier.fillMaxWidth().background(colors.surfaceSubtle).padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
