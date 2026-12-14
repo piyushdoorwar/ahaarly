@@ -1,7 +1,7 @@
 # 14 Chat interaction
 
 Status: Approved (MN-01..03, OC-01..07 and TS-01..02 implemented;
-latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-27 rename blank-title and Send report reasons implemented (CI/device acceptance pending))
+latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-27 rename blank-title, Send report and composer Send reasons implemented (CI/device acceptance pending))
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -546,3 +546,5 @@ Apply LK-20..25 (spec 30) to composer Send/Stop/mic, chat menu/search, streaming
 Button microinteractions (LK-26..32): explicit message/proposal/totals copy uses short truthful “Copied” status or scoped fallback after the existing long-press menu closes; do not add permanent action buttons or confuse clipboard copy with FU copied-food provenance. Send/Stop/mic/follow-up disabled states expose actionable reasons when not obvious; preserve draft and stable composer. Validation/errors stay readable with no routine shake or extra celebration.
 
 LK-26 implementation slice: direct message Copy closes only after successful OS clipboard write (Android minSdk 34 uses native confirmation); failure remains in the sheet. Explicit AI copy action reserves the row as copying before writing, then transitions to confirmed or copy_failed only after the attempt; explicit retry is available after a known failure, never automatic. An interrupted copying state is unconfirmed and never auto-replayed. Preview copy feedback lasts 1.5 seconds, reports failure without marking Copied, and guards overlapping action copies. CI/device acceptance pending.
+
+LK-27 composer Send slice: food chat and My Foods share a blocker for an unavailable Send while an action is pending or dictation is active; the same gate enables the button and supplies visible, accessible text. Preserve the mic when empty, Stop during a stoppable reply, typed drafts and attachments. The preview explains its existing disabled Send and shares the gate with dispatch; dictation remains a modal sample. Unit and preview regressions added; CI, device/browser accessibility and timing acceptance pending. Terms: no change.

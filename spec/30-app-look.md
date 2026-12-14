@@ -481,3 +481,7 @@ SK-43: both food chat and My Foods use a shared Send blocker with visible text a
 accessible disabled-state description. The preview renders the same reason and checks
 it on dispatch. Selection, busy and answered behavior are unchanged. Unit and preview
 regressions added; CI/device/browser acceptance pending. No architecture or Terms change.
+
+### LK-27 composer Send validation slice
+
+Spec 14: shared Android composer Send gate supplies the visible and accessible reason, with no warning on mic or Stop. Preview gate also guards dispatch. No changes to chat requests, attachment limits, capture or dictation lifecycle. Regression tests added; CI/device/browser acceptance pending. No architecture or Terms change.

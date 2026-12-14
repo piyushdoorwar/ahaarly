@@ -695,7 +695,17 @@ function composer(d) {
   field.setAttribute("aria-label", "Message Ahaarly");
   field.disabled = d.disabled;
   const send = act("icon-button send", "Send", ["send"], [labelIcon("send")]);
-  const update = () => { send.disabled = d.disabled || (!field.value.trim() && !d.photos.length); };
+  const reason = el("p", "t label muted");
+  reason.id = d.editor ? "food-composer-send-reason" : "day-composer-send-reason";
+  const update = () => {
+    // The preview uses a modal sample dictation flow, not a live recognizer.
+    const blocker = V.composerSendReason(!d.disabled, false, Boolean(field.value.trim() || d.photos.length));
+    send.disabled = Boolean(blocker);
+    reason.textContent = blocker;
+    reason.hidden = !blocker;
+    if (blocker) send.setAttribute("aria-describedby", reason.id);
+    else send.removeAttribute("aria-describedby");
+  };
   update();
   field.addEventListener("input", () => { ui.composer = field.value; update(); });
   field.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!send.disabled) dispatch(["send"]); } });
@@ -706,7 +716,8 @@ function composer(d) {
     ]))),
     add(el("div", "composer"), [act("icon-button", d.editor ? "Attach photo" : "Add attachment",
       d.disabled || d.photos.length >= 4 ? null : ["open", "attachments", { editor: d.editor }], [labelIcon("add")]),
-      field, act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation"], [labelIcon("voice")]), send])
+      field, act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation"], [labelIcon("voice")]), send]),
+    reason
   ]);
 }
 function overlayLayer(overlay, id) {
@@ -1264,7 +1275,7 @@ function send(answer) {
   if (ui.busy) return;
   const text = answer?.labels.join(", ") ?? value(ui.composer);
   const photos = answer ? [] : ui.photos;
-  if (!text && !photos.length) return;
+  if (V.composerSendReason(!ui.busy, false, Boolean(text || photos.length))) return;
   const editor = !answer && ui.page === "day" ? V.labelEditor(text, photos) : null;
   if (editor) {
     open("localLabel", { editor, chatId:state.dayChat });

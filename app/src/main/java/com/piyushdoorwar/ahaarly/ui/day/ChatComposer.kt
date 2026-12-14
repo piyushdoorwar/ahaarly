@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -88,6 +89,14 @@ internal fun composerControl(hasContent: Boolean, canStopReply: Boolean): Compos
     else -> ComposerControl.MIC
 }
 
+/** LK-27: the Send gate also supplies its actionable explanation. */
+internal fun composerSendReason(enabled: Boolean, listening: Boolean, hasContent: Boolean): String? = when {
+    !enabled -> "Wait for the current action to finish."
+    listening -> "Finish or cancel dictation to send."
+    !hasContent -> "Type a message or attach a photo."
+    else -> null
+}
+
 @Composable
 fun ChatComposer(
     draft: ChatDraft, enabled: Boolean, vm: DraftActions, draftId: String, modifier: Modifier = Modifier,
@@ -107,7 +116,9 @@ fun ChatComposer(
     val colors = LocalAhaarlyColors.current
     val slots = PhotoPolicy.MAX_ATTACHMENTS - draft.photos.size
     val hasContent = draft.text.isNotBlank() || draft.photos.isNotEmpty()
-    val canSend = enabled && !dictation.listening && hasContent
+    val sendReason = composerSendReason(enabled, dictation.listening, hasContent)
+    val canSend = sendReason == null
+    val control = composerControl(hasContent, canStopReply)
     val single = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.attach(attachmentDraft, listOf(uri))
     }
@@ -145,6 +156,11 @@ fun ChatComposer(
                 }
             }
             DictationStatusLine(dictation, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+            // Empty drafts use the mic; an active reply uses Stop. Neither needs a Send warning.
+            if (control == ComposerControl.SEND && sendReason != null) {
+                Text(sendReason, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            }
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -178,7 +194,6 @@ fun ChatComposer(
                 )
                 key(draftId) {
                     DictationControls(enabled, dictation, onTranscript = { vm.appendDictation(draftId, it) }) { canDictate, dictate ->
-                        val control = composerControl(hasContent, canStopReply)
                         val microphone = control == ComposerControl.MIC
                         // Keep dictation available when text is already present, without moving the primary action.
                         if (!microphone && !dictation.listening) IconButton(
@@ -199,7 +214,10 @@ fun ChatComposer(
                                 ComposerControl.SEND -> canSend
                                 ComposerControl.STOP -> true
                             },
-                            modifier = Modifier.size(48.dp).semantics { contentDescription = control.label }.then(
+                            modifier = Modifier.size(48.dp).semantics {
+                                contentDescription = control.label
+                                if (control == ComposerControl.SEND) sendReason?.let { stateDescription = it }
+                            }.then(
                                 if (microphone || canStopReply || canSend) Modifier
                                 else Modifier.border(1.dp, colors.borderStrong, CircleShape),
                             ),

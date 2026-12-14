@@ -32,6 +32,13 @@ const Ahaarly = (() => {
   const metrics = (...items) => node("metrics", { items });
   const meter = (...values) => node("meter", { values });
   const bars = (items, selected, action) => node("bars", { items, selected, action });
+  // LK-27: share Send eligibility and the reason with the renderer and dispatch.
+  function composerSendReason(enabled, listening, hasContent) {
+    if (!enabled) return "Wait for the current action to finish.";
+    if (listening) return "Finish or cancel dictation to send.";
+    if (!hasContent) return "Type a message or attach a photo.";
+    return "";
+  }
   const compose = (ui, editor = false, disabled = false) => node("composer", { text: ui.composer, photos: ui.photos, editor, disabled });
   const screen = (title, children, opts = {}) => ({ title, children: children.flat(Infinity).filter(Boolean), ...opts });
   const modal = (title, children, kind = "alert", opts = {}) => screen(title, children, { kind, ...opts });
@@ -1304,7 +1311,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
