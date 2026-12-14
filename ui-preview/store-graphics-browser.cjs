@@ -121,7 +121,9 @@ async function svg(browser, file, name, width, height, alpha) {
 
 async function screens(browser) {
   // 360 x 640 at 3x is 1080 x 1920, the 9:16 size Play recommends for phone screenshots.
-  const page = await browser.newPage({ viewport: { width: 1280, height: 1200 }, deviceScaleFactor: 3, reducedMotion: "reduce", colorScheme: "light" });
+  // Indian locale and time zone, as for the app's first market (PL-21).
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1200 }, deviceScaleFactor: 3, reducedMotion: "reduce",
+    colorScheme: "light", locale: "en-IN", timezoneId: "Asia/Kolkata" });
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.goto(url);
@@ -129,6 +131,8 @@ async function screens(browser) {
     const data = Ahaarly.seed();
     data.signed = true;
     data.settings.key = true;
+    // A store listing shows no other company's brand: keep unbranded foods and the invented one.
+    data.foods = data.foods.filter(food => !food.brand || food.brand === "Harvest Mill");
     localStorage.setItem("ahaarly-figma-preview-v1", JSON.stringify(data));
   });
   await page.reload();
@@ -158,6 +162,7 @@ async function screens(browser) {
     await app.getByRole("button", { name: "Send", exact: true }).click();
     review = app.getByRole("button", { name: /review/i }).last();
     await review.waitFor({ timeout: 15000 });
+    // The whole estimate card fits at 640 high; scrolling up to the typed message cuts it off.
     await review.scrollIntoViewIfNeeded();
     await shot("phone-1-chat-estimate");
   });
@@ -197,7 +202,8 @@ async function screens(browser) {
 async function run() {
   await ready();
   fs.mkdirSync(output, { recursive: true });
-  const browser = await chromium.launch({ headless: true });
+  // --lang sets the format of native date fields, which the page's locale does not.
+  const browser = await chromium.launch({ headless: true, args: ["--lang=en-IN"], env: { ...process.env, LANGUAGE: "en_IN", LANG: "en_IN.UTF-8" } });
   try {
     await step("icon", () => svg(browser, "play-icon.svg", "icon-512", 512, 512, true));
     await step("feature graphic", () => svg(browser, "feature-graphic.svg", "feature-graphic-1024x500", 1024, 500, false));
