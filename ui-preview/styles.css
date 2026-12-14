@@ -221,7 +221,7 @@
   width: 100%;
   min-height: 48px;
   gap: 12px;
-  padding: 9px 11px;
+  padding: 11px; /* 12dp compact inset including the 1px border (LK-39) */
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
