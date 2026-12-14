@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-14 Nutrition Insights expansion (LI-23..28, Approved)
+
+- Operator approved the spec-first expansion of existing label insights: red nutrient concerns, green strengths, muted neutral dietary information, explainable thresholds, search filters and admin preview. Keep independent labels rather than a composite score; do not copy official-looking warning signs. Extend the shared Kotlin/.NET deterministic ruleset and offline calculation, with evidence gates and row/ruleset invalidation. Preserve the existing release/Terms guard and current LI-2026-1 until a new version passes acceptance. Why: useful information without a health halo or false regulatory endorsement. Alternatives: manual catalog labels, AI-generated claims, backend-only scoring and an overall health rating (rejected). New source/RDA/category decisions remain open (LI-Q6..08); unverified candidate rules stay disabled. Review Terms scope before release; no release or legal-text change approved here.
+
 ## 2026-12-13 LR-10 evaluation harness; calibration pending
 
 - Use an explicitly opted-in, isolated debug test to compare the three label readers independently against 50 verified printed labels. Separate rejection/missing, basis mismatch, incorrect and unverified fields; record tokens and elapsed time. No paid run or real-pack evidence yet. Keep LR-04 provisional and OCR-only catalog sharing/seeding blocked. Alternatives: treating synthetic fixtures or Claude consensus as ground truth (rejected). See spec 28 for the operator procedure.
