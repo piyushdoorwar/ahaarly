@@ -215,6 +215,21 @@ businesses only.
   pending counts by submission source. Anonymous aggregate lookup metrics remain
   aggregates; do not create per-user or per-barcode scan histories. *(test)*
 
+- SC-12b / PK-17/18 My Foods catalog delivery reliability (approved): commit the
+  eligible, explicitly consented product-only submission receipt in the same Room
+  transaction as the reviewed local food save. Recover pending receipts independently
+  of the editor on app startup; network retries are bounded by the existing seven-day
+  expiry and server idempotency. A local save is not a server acknowledgment.
+  Show pending, submitted for review, already listed, not shared, and actionable
+  failure status on the saved food detail. No private photos, chat or account ID in
+  the submission document. Bind work to the original local account and exact receipt;
+  opt-out, deletion, changed product and restore invalidate pending work. Never
+  import delivery receipts from backups. For existing saved label-derived products,
+  offer an explicit review/confirmation of printed product values before sharing;
+  no automatic retroactive sharing, invented reader or barcode-photo match, or
+  promotion of estimates/manual values. Respect the existing product validation,
+  catalog lookup and daily quota. *(test)*
+
 ## Seeding
 
 Target: the first 1,000 to 2,000 barcodes, starting with the most-bought categories
