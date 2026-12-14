@@ -119,7 +119,7 @@ def favicon():
 def insight_rules():
     """Expose the checked-in shared rules only, not the rest of the repository."""
     rules = PREVIEW.parent / "shared/label-insights/LI-2026-1.json"
-    return b"const PreviewInsightRules = " + rules.read_bytes() + b";\n"
+    return b"const PreviewInsightRules = " + rules.read_bytes() + b";\nconst PreviewInsightRulesV2 = " + (rules.parent / "LI-2026-2.json").read_bytes() + b";\n"
 
 
 class PreviewHandler(SimpleHTTPRequestHandler):
