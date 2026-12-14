@@ -2,7 +2,7 @@
 
 Status: Approved 2026-12-12. Every Play question is answered (PL-Q18..PL-Q20 settled the
 last Data safety points, see [open-questions.md](open-questions.md)). Built: the `play`
-flavor (PL-09). Not built: the internal-track upload (PL-10), the CI acceptance of full navigation smoke tests (PL-26). PL-28 terms page and links implemented, awaiting operator wording approval, CI and live publication. The rest is Play Console and operator work, done when each
+flavor (PL-09). PL-10 internal-track upload workflow implemented; CI and live Play acceptance pending. Not complete: the CI acceptance of full navigation smoke tests (PL-26). PL-28 terms page and links implemented, awaiting operator wording approval, CI and live publication. The rest is Play Console and operator work, done when each
 milestone (M8 to M11, [00 Product](00-product.md)) reaches it.
 
 Ahaarly ships on Google Play next to the signed APK on the site. This spec collects what
@@ -69,6 +69,14 @@ and are listed here.
   `production` environment, never in the repo or logs. Release notes come from the same
   text as the site release (SU-05). Check the current API and any upload action's
   release page before choosing; pin it in the workflow.
+  Implementation: release.yml checks DS-24 on the tagged revision and skips Play while
+  enforcement is explicitly false. After site verification it checks the signed AAB
+  checksum, reuses the website release notes (limited to 500 characters per locale),
+  and uses the pinned upload action v1.1.5 for the internal track only. Configure
+  `AHAARLY_PLAY_SERVICE_ACCOUNT_JSON` in the production environment after Play Console
+  app creation, signing enrollment and any required first manual upload; the same DS-24
+  gate applies to that manual upload. CI cannot certify a live Play upload without
+  operator setup. No automatic promotion.
 - PL-11 Promotion from internal to closed testing and to production is a manual step in
   Play Console. CI never promotes. The site release and the internal upload use the same
   tag, so both stores show the same version.
