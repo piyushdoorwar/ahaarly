@@ -131,7 +131,15 @@ internal static class AdminEndpoints
         var form = await AdminForm.Read(http, ct);
         var barcode = new ProductLookupRequest(form.Get("barcode")?.Trim() ?? "").CanonicalBarcode();
         var current = barcode is null ? null : await catalog.GetAsync(barcode, ct);
-        return Results.Content(AdminNutritionPreview.FromFields(form.Fields, current), "text/html; charset=utf-8");
+        ProductData? previousDraft = null;
+        if (!string.IsNullOrEmpty(form.Get("nutritionPreviewDraftId")))
+        {
+            if (!Guid.TryParse(form.Get("nutritionPreviewDraftId"), out var id) ||
+                await catalog.FindDraftAsync(id, ct) is not { } draft || draft.Barcode != barcode || draft.Action == "retire")
+                return Results.StatusCode(409);
+            previousDraft = ProductRules.Read(draft.Document);
+        }
+        return Results.Content(AdminNutritionPreview.FromFields(form.Fields, current, previousDraft), "text/html; charset=utf-8");
     }
 
     private static async Task<IResult> Detail(string barcode, ProductCatalog catalog, CatalogDb db,
