@@ -6,6 +6,9 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
+| LI-Q6 | Which current FSSAI Schedule I claim routes, fixed RDA references and compound conditions are applicable to new strengths? | Preserve LI-2026-1; verify the complete current primary schedule and RDA; new candidates disabled until sourced. No personalized RDA. | 34 LI-24 |
+| LI-Q7 | Adopt WHO South-East Asia 2026 category thresholds or continue UK interim warnings? How should inherently nutrient-dense single-ingredient foods be treated? | Keep UK baseline with contextual explanations; evaluate WHO full tables and category/exception matrix; no invented or blanket exemptions. | 34 LI-24..25 |
+| LI-Q8 | What evidence and applicable conditions support each neutral dietary/ingredient fact, including free-from and no-added-sugar claims? | Explicit verified product/pack evidence only; no inference from missing values or absent ingredients; leave unsupported facts disabled. | 34 LI-23..25 |
 | WS-Q2 | Show only the current release's notes on the home page, or also a short list of the last few versions? | Current release only (WS-01) | 29 WS-01 |
 | UL-Q1 | Barcode web search (SC-06) is billed per search as well as per token, but the Usage estimate (UL-06) prices tokens only. Record the search count per call and price it, or label web search rows as excluding search fees? | Label the rows until the search count is stored | 10 UL-06, 27 SC-06 |
 | MP-Q1 | Is the calorie floor right: the higher of 1,200 kcal and target minus 500? Should it depend on sex or age (HX-05)? | Keep the flat rule for v1 | 25 MP-31 |
