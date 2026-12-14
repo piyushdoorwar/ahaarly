@@ -1,0 +1,61 @@
+# Screen and state review inventory (LK-25)
+
+This inventory maps the browser preview's visible pages and overlay handlers to requirements.
+It is a coverage ledger, not a statement of release acceptance. All data and account flows are
+synthetic; production Android, public content and authenticated actions must be tested separately.
+The automated test fails if a new page/overlay is added without an inventory entry.
+
+| Page | Requirement family | Review evidence / planned check |
+| --- | --- | --- |
+| signIn | GA-05/05b..f | Current and draft browser journey |
+| deletionReceipt | GA-L2a/L6 | Account deletion fixtures/unit tests |
+| privacy | GA-L1, RL-16 | Manual review |
+| day | DC, CS, SK, CF, MP | Browser journey |
+| foodLog | FL, HC-19 | Browser journey + recovery tests |
+| dashboard | ND, DH, MP-38 | Browser journey |
+| nutrition | ND-01..04 | Manual review |
+| drinks | DH-10..20 | Unit + manual review |
+| foods | MF, BC | Browser journey |
+| foodDetail | MF, LI-10 | Browser journey |
+| foodChat | MF, LR, RSI-06 | Unit + manual journey |
+| settings | ST-20/21, LK-31, PK-19 | Browser journey |
+| ai | ST-01..19 | Browser journey |
+| health | HC, LK-31 | Browser journey |
+| healthPermissions | HC-18 | Simulated device page, manual |
+| profile | PR, MP-01..04 | Browser journey |
+| backup | BK, DS | Browser journey + unit recovery |
+| usage | UL-05a | Browser journey + clear tests |
+
+## Overlay groups
+
+**Consent, account and legal (GA, PL, ST)**: `google`, `welcome`, `termsAcceptance`, `termsDeclined`, `fixtureRecovery`, `accountDeletion`, `signOut`, `source`, `terms`, `privacyPolicy`, `installer`, `resetDemo`.
+
+**Chat, navigation and profile (DC, CS, NB, PR, MP)**: `menu`, `chatOptions`, `rename`, `attachments`, `pickPhoto`, `photo`, `dictation`, `messageActions`, `share`, `chooseEntry`, `discardChanges`, `discardDraft`, `profileCountry`, `profileAvoided`, `finishExistingFood`.
+
+**Food, label and review (CF, FL, MF, LR, PK, BC, SC, LI, RSI)**: `localLabel`, `review`, `editItem`, `pickFood`, `serving`, `addFood`, `logOptions`, `removeFood`, `barcode`, `labelInsights`, `labelMethodology`, `webSearchFixture`, `webProductReview`, `barcodeActions`, `scanner`, `packaged`, `foodSaveRecovery`, `discardFoodSaveRecovery`, `foodEditor`, `shareCatalogProduct`, `seedAlreadyListed`, `deleteSaved`, `removeHealthRecord`.
+
+**Hydration and preferences (DH, ST, HC, UL)**: `customGlass`, `editDrink`, `deleteDrink`, `syncDrinks`, `permission`, `key`, `removeKey`, `clearUsage`.
+
+**Backup (BK, DS)**: `driveAuth`, `driveAccount`, `deleteDrive`, `driveMore`, `backupFile`, `importBackup`, `driveList`, `restore`.
+
+## Cross-surface review
+
+| Surface | Existing browser contract | Draft comparison |
+| --- | --- | --- |
+| Android-style local preview | design-review-browser.cjs; 360/412/600 frame controls, light/dark, text scale, reduced motion | LK-33..40 selectable; GA-05b..f and NB-05/06/10 prototype |
+| Public site | origin.spec.mjs: native download, static links, deletion failure, legal footer, no-JS | WS-11/12 local spacing on actual HTML, home/privacy/terms/deletion |
+| Admin | admin-preview.mjs: SC-22, validation, native POST, pending/duplicate, uncertain result, clipboard, no-JS, touch and density | WS-11/12 field contrast and form/catalog comparison, desktop/phone |
+
+## Outstanding acceptance and design decisions
+
+- Draft LK-33..40 and WS-11/12 are prototypes: choose one gutter and approve before moving to native Compose / production styles. Full normalization of every CSS spacing declaration, table/detail refinements, public content/one-release/navigation changes WS-01/02/04/05 and WS-06 migration remain outside the approved slice.
+- GA-05b..f agreement is synthetic; server acceptance/version evidence, verified legal copy, full policy navigation and real account gates are not implemented by the prototype.
+- NB-12 requires physical Android 15+ predictive-back progress/cancellation, one-pop and keyboard/TalkBack; browser does not model native motion. Review/editor-specific dirty/busy guards still need systematic native acceptance.
+- Manual review: all pages/overlays in both themes, 360/412/600 and large text, empty/error/retry/offline, touch targets, focus restore, screen reader announcements, rapid activation, layout/scroll continuity. Existing automated journeys cover a subset, not all combinations.
+- ST-20/21/PK-19 browser Settings fixture represents glass size, retention and save preference. Real automatic packaged-food receipt save/undo, OCR provenance, Drive/Health Connect, AI and recovery remain device/live tests.
+- No actual rendered screenshot inspection or golden pixel baseline is implied by CI screenshot capture. Review artifacts and record device findings, visual exceptions and ordinary/throttled input-to-feedback timing (LK-24/25, WS-08/09) before approving release. Existing admin pending-feedback timing assertions are a fixture, not production SLA measurement.
+- Future/conditional features (hosted credits, multi-device Drive phase 2, ingredient insights and learning surfaces) are not current product acceptance.
+
+Run `node --test ui-preview/*.test.js` and the workflows linked in README. Use screenshot
+artifacts for review and record any exception against its requirement ID. Do not set Built
+merely because an entry exists here.

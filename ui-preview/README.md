@@ -147,3 +147,7 @@ Management browser review additionally exercises the Today/weekly dashboard, upd
 Draft sign-in/navigation review: select Draft design before signing out. The vector thali uses theme tokens and reduced-motion stillness. Google selection opens a synthetic agreement (no credentials/network); compare failure, expired credential, updated Terms, waitlist, deleted and rebind fixture modes. Not now on first acceptance discards the temporary gate; updated Terms keeps access gated. Use the draft Profile/AI/food editor Back or Escape to review the shared unsaved-changes dialog. NB-12 explicitly excludes browser predictive motion; Android arrow/gesture transitions and physical-device checks remain unimplemented.
 
 ST-20/21/PK-19 Settings review: select a glass preset or Custom, enter 0 then a valid comma decimal; try preference-save-failure/Working and Retry. Retention and glass keep the persisted value while saving. The packaged-food save preference sets the portion sheet default; explicit choice remains possible. The browser uses synthetic local data only.
+
+## Cross-surface acceptance
+
+See [coverage.md](coverage.md) for the screen/overlay inventory and open gates. The normal visual workflow now also exercises glass size, photo retention and packaged-food saving. The authenticated SC-22 fixture and public origin Playwright suite load a separate draft stylesheet only on loopback for WS-11/12 screenshots. Production styles and public routes are unchanged. Inspect CI artifacts before approving draft design choices.

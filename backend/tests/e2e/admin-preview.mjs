@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
+import { draftComparison,fieldContrast } from "./design-comparison.mjs";
 
 const baseURL = process.env.CATALOG_PREVIEW_BASE;
 const assertion = process.env.CATALOG_PREVIEW_ASSERTION;
@@ -247,6 +248,24 @@ try {
   assert.equal(await recoveryPage.evaluate(() => history.state.ahaarlyAdminPostPending), undefined);
   assert.equal(await recoveryPage.locator('[name="name"]').inputValue(), "Retained operator draft");
   await recoveryPage.close();
+
+  // WS-11/12: compare real console HTML in a separate fixture context, not production.
+  const draftContext=await browser.newContext({baseURL,viewport:{width:1320,height:920},reducedMotion:"reduce",colorScheme:"light",extraHTTPHeaders:{"Cf-Access-Jwt-Assertion":assertion}});
+  try {
+    await draftComparison(draftContext,baseURL,"admin");const draft=await draftContext.newPage();
+    await draft.goto("/admin/catalog/new");await draft.getByRole("heading",{name:"Add product"}).waitFor();
+    const name=draft.locator('[name="name"]');await name.fill("Synthetic design comparison");await name.blur();
+    await fieldContrast(draft,'[name="name"]');
+    assert.equal(await draft.locator(".panel").first().evaluate(e=>getComputedStyle(e).paddingLeft),"16px");
+    await draft.screenshot({path:join(output,"admin-draft-add-desktop-light.png"),fullPage:true});
+    await draft.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});await fieldContrast(draft,'[name="name"]');
+    await draft.setViewportSize({width:393,height:852});assert.equal(await draft.locator("html").evaluate(e=>e.scrollWidth),393);
+    assert.equal(await name.inputValue(),"Synthetic design comparison");
+    assert(await draft.getByRole("button",{name:"Publish product"}).evaluate(e=>e.getBoundingClientRect().height)>=44);
+    await draft.screenshot({path:join(output,"admin-draft-add-phone-dark.png"),fullPage:true});
+    await draft.goto("/admin/catalog");await draft.getByRole("searchbox").waitFor();
+    await draft.screenshot({path:join(output,"admin-draft-catalog-phone-dark.png"),fullPage:true});
+  } finally {await draftContext.close();}
 
   // Native search is fully functional without JavaScript.
   const native = await browser.newContext({ baseURL, javaScriptEnabled: false,

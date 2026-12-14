@@ -278,6 +278,29 @@ async function run(){
     await discard.getByRole("button",{name:"Discard",exact:true}).click();
     await health.waitFor();
     assert.deepEqual(failures,[]);
+    // Settings parity: invalid custom value, retained preference on failure, then exact retry.
+    await app.getByRole("heading",{name:"Settings",exact:true}).first().waitFor();
+    await app.getByRole("button",{name:"Custom",exact:true}).click();
+    const glass=app.getByRole("dialog",{name:"Custom glass size",exact:true});
+    await glass.getByLabel("Glass size in mL").fill("0");
+    assert.equal(await glass.getByRole("button",{name:"Save",exact:true}).isDisabled(),true);
+    await glass.getByLabel("Glass size in mL").fill("330,5");
+    await select("connections","preference-save-failure");
+    await glass.getByRole("button",{name:"Save",exact:true}).click();
+    await app.getByText("Couldn't save glass size. Try again.",{exact:true}).waitFor();
+    await app.getByText("Saved size: 250 mL",{exact:true}).waitFor();
+    await screenshot("settings-glass-failure-360-dark");
+    await select("connections","working");
+    await app.getByRole("button",{name:"Retry",exact:true}).click();
+    await app.getByText("Saved size: 330.5 mL",{exact:true}).waitFor();
+    await app.getByLabel("Keep photos",{exact:true}).selectOption("90 days");
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")).settings.retention==="90 days");
+    const packaged=app.getByRole("switch",{name:"Save packaged foods to My Foods",exact:true});
+    await packaged.click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")).settings.savePackagedFoods===false);
+    assert.equal(await packaged.getAttribute("aria-checked"),"false");
+    await screenshot("settings-preferences-360-dark");
+    assert.deepEqual(failures,[]);
     console.log("LK-25 browser review: frame sizes, gutter comparison, grouping, light/dark outlines, large text and retained input passed.");
   }finally{await browser.close();}
 }

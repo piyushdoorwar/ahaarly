@@ -543,3 +543,5 @@ LK-25 browser review foundation: path-filtered Playwright workflow measures sele
 LK-22/40 preview action reachability: review/save, packaged portion and entry/saved-food editor validation footers remain outside the scrolling region. Existing validation and confirmation contracts are unchanged. Browser geometry checks pending; no Android draft-theme migration.
 
 Management preview alignment: LK-22/24/26/27/31 Profile pinned Save, failed local-save retry, structured preference chips, Today's plan panel, daily suggestion toggle and scoped step refresh states. Draft management layouts avoid double dashboard insets and wrap headers/controls. Browser/device acceptance pending; no production theme change.
+
+LK-25 cross-surface review: see [screen and state coverage](../ui-preview/coverage.md) for the explicit screen inventory, requirement groups, automated journey evidence and outstanding release gates. Coverage is not a claim that every state or device has been accepted. WS-11/12 draft fixture comparisons and remaining Settings preview parity are included; production Draft changes remain unapproved.
