@@ -277,10 +277,10 @@ class UiSmokeTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test fun LK_21_usage_clear_focus_recovers_after_failure_and_success() {
+        val opener = FocusRequester()
         var feedback by mutableStateOf(com.piyushdoorwar.ahaarly.ui.settings.UsageClearFeedback())
         compose.setContent {
             AhaarlyTheme(darkTheme = false) {
-                val opener = remember { FocusRequester() }
                 val fallback = remember { FocusRequester() }
                 val owner = rememberModalFocusOwner()
                 owner.RestoreWhenClosed(feedback.dialogOpen, preferFallback = feedback.cleared)
@@ -311,7 +311,8 @@ class UiSmokeTest {
         }
         try {
             instrumentation.setInTouchMode(false)
-            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+            // Establish the starting focus explicitly; a Tab can advance past an already focused opener.
+            compose.runOnIdle { opener.requestFocus() }
             awaitFocus(opener)
             activate(opener)
             awaitFocus(cancel)
