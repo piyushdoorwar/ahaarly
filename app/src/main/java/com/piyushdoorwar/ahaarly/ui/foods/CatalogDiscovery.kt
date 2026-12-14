@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,6 +21,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.core.barcode.*
 import com.piyushdoorwar.ahaarly.core.insight.LabelInsightsV2
@@ -102,34 +108,40 @@ internal fun CatalogDiscovery(onDismiss: () -> Unit, onMatch: (BarcodeMatch) -> 
                 OutlinedTextField(query, { query = it.take(200) }, Modifier.fillMaxWidth(),
                     label = { Text("Product, brand or barcode") }, singleLine = true,
                     colors = ahaarlyOutlinedFieldColors(), enabled = !busy && opening == null)
-                Row {
-                    TextButton(onClick = { filtersOpen = !filtersOpen }, enabled = !busy) {
+                FlowRow {
+                    TextButton(onClick = { filtersOpen = !filtersOpen }, modifier = Modifier.heightIn(min = 48.dp), enabled = !busy && opening == null) {
                         Text("Nutrition filters (" + selected.size + ")")
                     }
                     TextButton(onClick = {
                         query = ""; selected = emptySet(); request = null; page = null
                         results = emptyList(); examined = 0; incomplete = 0; error = null
-                    }, enabled = !busy && opening == null) { Text("Clear") }
+                    }, modifier = Modifier.heightIn(min = 48.dp), enabled = !busy && opening == null) { Text("Clear") }
                 }
                 if (filtersOpen) FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                     thresholds.forEach { rule ->
                         FilterChip(rule.id in selected, {
                             selected = if (rule.id in selected) selected - rule.id else selected + rule.id
-                        }, label = { Text(if (rule.id == "contains_trans_fat") "Trans-fat concern" else rule.label) },
+                        }, modifier = Modifier.heightIn(min = 48.dp), label = { Text(if (rule.id == "contains_trans_fat") "Trans-fat concern" else rule.label) },
                             enabled = !busy && opening == null)
                     }
                 }
                 TextButton(onClick = { submit(CatalogDiscoveryRequest(query.trim(), selected.sorted())) },
-                    enabled = !busy && opening == null) { Text("Search catalog") }
-                if (busy || opening != null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    modifier = Modifier.heightIn(min = 48.dp), enabled = !busy && opening == null) { Text("Search catalog") }
+                if (busy || opening != null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(if (busy) "Searching catalog…" else "Opening current product…", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.muted)
+                }
                 val changed = request?.let { it.query != query.trim() || it.labelIds.toSet() != selected } == true
-                if (changed) Text("Search again to apply your changes.", color = colors.muted)
+                if (changed) Text("Showing previous search results. Search again to apply your changes.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.warning)
                 if (incomplete > 0) Text("$incomplete of $examined checked products have incomplete nutrition data for this search.",
-                    color = colors.warning, style = MaterialTheme.typography.bodySmall)
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.warning, style = MaterialTheme.typography.bodySmall)
                 if (!busy && page != null && results.isEmpty()) Text(
                     if (page?.nextOffset != null) "No matches in the batches checked so far. More products remain."
                     else if (incomplete > 0) "No verified matches. Some products could not be checked."
-                    else "No matching products.", color = colors.muted)
+                    else "No matching products.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.muted)
+            }
+            if (results.isNotEmpty()) item {
+                Text("${results.size} matching products loaded", Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleSmall)
             }
             items(results, key = { it.barcode }) { hit ->
                 Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
@@ -138,21 +150,21 @@ internal fun CatalogDiscovery(onDismiss: () -> Unit, onMatch: (BarcodeMatch) -> 
                         Text(hit.name, style = MaterialTheme.typography.titleSmall)
                         Text(listOfNotNull(hit.brand, hit.quantity).joinToString(" · "), color = colors.muted)
                         CatalogCompactInsights(hit)
-                        TextButton(onClick = { opening = hit.barcode }, enabled = !busy && opening == null) {
+                        TextButton(onClick = { opening = hit.barcode }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "View details for ${hit.name}" }, enabled = !busy && opening == null) {
                             Text("View details")
                         }
                     }
                 }
             }
             item {
-                error?.let { Text(it, color = colors.warning) }
+                error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.warning) }
                 val current = request
                 val unchanged = current != null && current.query == query.trim() && current.labelIds.toSet() == selected
                 if (error != null && unchanged && current != null)
-                    TextButton(onClick = { submit(current) }, enabled = !busy && opening == null) { Text("Retry search") }
+                    TextButton(onClick = { submit(current) }, modifier = Modifier.heightIn(min = 48.dp), enabled = !busy && opening == null) { Text("Retry search") }
                 val next = page?.nextOffset
                 if (next != null && unchanged && current != null && error == null)
-                    TextButton(onClick = { submit(current.copy(offset = next)) }, enabled = !busy && opening == null) {
+                    TextButton(onClick = { submit(current.copy(offset = next)) }, modifier = Modifier.heightIn(min = 48.dp), enabled = !busy && opening == null) {
                         Text("Check next batch")
                     }
                 Text("Experimental nutrition information. No badge does not mean low or safe.",
