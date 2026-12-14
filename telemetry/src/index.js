@@ -197,7 +197,7 @@ async function handleAndroidTelemetry(request, env) {
       // No install/account identifier, country, device data, stack, or arbitrary content.
       prepared.push({ dataPoint: {
         indexes: ["learning"],
-        blobs: ["learning", name, appVersion, "", "day_chat", summary.skill, summary.promptVersion,
+        blobs: ["learning", name, appVersion, "", summary.skill.startsWith("my_food_") ? "my_foods" : "day_chat", summary.skill, summary.promptVersion,
           summary.outcome, summary.tier, "", "", "", "", "", summary.error, summary.modelVersion,
           name === "turn_execution" ? executionQuality(summary) : ""],
         doubles: [1, finiteMetric(rawEvent.durationMs ?? 0, 3_600_000), 0, ...summary.values,
