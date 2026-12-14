@@ -155,7 +155,7 @@ function fieldControl(d) {
     }
   }
   if (d.input !== "file") input.value = d.value ?? "";
-  if (d.disabled) input.disabled = true;
+  if (d.disabled || ui.busy?.operation==="profileSave") input.disabled = true;
   if (d.invalid) input.setAttribute("aria-invalid", "true");
   if (d.readOnly) input.readOnly = true;
   else if (d.input === "file") input.addEventListener("change", () => { if (input.files.length) readFiles(d.key, Array.from(input.files)); });
@@ -1134,7 +1134,7 @@ function saveHealthSwitch(key, wanted) {
   ui.healthSwitchErrors = { ...ui.healthSwitchErrors };
   delete ui.healthSwitchErrors[key];
   simulate("healthSwitch", online => {
-    if (online) {state.settings[key] = wanted;if(key==="steps"&&!wanted)delete ui.stepRead;}
+    if (online) {state.settings[key] = wanted;if(key==="steps"&&!wanted){delete ui.stepRead;delete ui.stepRefreshToken;ui.stepsRefreshing=false;}}
     else ui.healthSwitchErrors[key] = V.healthSwitchError(key);
   }, { key });
 }
@@ -2209,10 +2209,11 @@ function dispatch(action) {
     case "refreshSteps": {
       if(ui.stepsRefreshing||ui.healthChecking||!state.settings.steps||ui.mode==="health-unavailable")break;
       const owner=ui,mode=ui.mode,previous=V.stepsProjection(state.settings,mode,ui.stepRead).value;
+      const token={};ui.stepRefreshToken=token;
       ui.stepRead={date:V.today,value:previous,detail:""};ui.stepsRefreshing=true;
       setTimeout(()=>{
-        if(ui!==owner)return;
-        ui.stepsRefreshing=false;
+        if(ui!==owner||ui.stepRefreshToken!==token)return;
+        delete ui.stepRefreshToken;ui.stepsRefreshing=false;
         if(!state.settings.steps||ui.mode==="health-unavailable"){delete ui.stepRead;draw();return;}
         ui.stepRead=V.finishStepsFixture(mode,previous);
         if(ui.page==="dashboard"&&ui.period==="Today")notify(ui.stepRead.detail);
@@ -2613,7 +2614,7 @@ function dispatch(action) {
       else state.settings[a] = true;
       break;
     case "denyPermission": close(); notify("Permission declined"); break;
-    case "managePermission": state.settings[a] = !state.settings[a]; break;
+    case "managePermission": state.settings[a] = !state.settings[a]; if(a==="steps"&&!state.settings[a]){delete ui.stepRead;delete ui.stepRefreshToken;ui.stepsRefreshing=false;} break;
     case "clearUsage": startRemovalFixture(m,id); return;
     case "connectDrive":
       simulate("drive", online => {
@@ -2765,7 +2766,7 @@ for (const name of reviewControls) {
 }
 connections.addEventListener("change", () => {
   ui.mode = connections.value;
-  if(ui.mode==="health-unavailable"||!state.settings.steps)delete ui.stepRead;
+  if(ui.mode==="health-unavailable"||!state.settings.steps){delete ui.stepRead;delete ui.stepRefreshToken;ui.stepsRefreshing=false;}
   ui.backupChecked = false;
   if (ui.page === "dashboard") checkDashboardHealth();
   draw();

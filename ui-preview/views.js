@@ -718,7 +718,7 @@ const Ahaarly = (() => {
     const active = !plan.discarded && !plan.replaced;
     const generation = mealPlanGenerationFeedback(busy, ui.busy?.operation === "planGeneration" && ui.planGeneration?.index === index, plan.generationError, active);
     return card(t("Meal plan · " + dateLabel(plan.date), "title"),
-      t(plan.discarded ? "Discarded" : plan.replaced ? "Replaced" : "Full day", "label", "muted"),
+      t(plan.discarded ? "Discarded" : plan.replaced ? "Replaced" : plan.scope==="rest_of_day"?"Rest of today":"Full day", "label", "muted"),
       plan.meals.map((meal, i) => {
         const projection = D.fixtureMealProjection(chat, D.fixtureMealLink(chat, plan, meal), s.foodLog);
         const feedback = mealPlanFeedback(projection.state, active, plan.date === today, busy,
@@ -1178,6 +1178,7 @@ const Ahaarly = (() => {
           t("Changes back up automatically, including on mobile data after the first backup.", "bodyMedium", "muted"),
           ui.busy?.operation === "driveBackup" ? node("backupProgress", { percent: ui.backupPercent, label: ui.backupPhase })
             : button("Back up now", ui.busy || s.drivePaused ? null : ["backupDrive"], "primary", true),
+          s.drivePaused && t("Backups are paused. Open More options to retry disconnect or reconnect.","bodyMedium","muted"),
           button("More options", ui.busy ? null : open("driveMore"), "text")
         ] : [t("Back up changes to hidden storage in your Google account within minutes. After the first backup, mobile data may be used. Keep up to five restore points. Ahaarly adds no encryption.", "bodyMedium", "muted"),
           button("Connect Google Drive", open("driveAuth"), "primary", true)]),
