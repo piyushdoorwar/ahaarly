@@ -420,6 +420,86 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task LI_27a_discovery_uses_AND_filters_and_preserves_sparse_continuations()
+    {
+        await using var harness = await TestOrigin.CreateAsync();
+        using var scope = harness.Factory.Services.CreateScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<ProductCatalog>();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        static string Code(int number)
+        {
+            var prefix = number.ToString("D13");
+            var sum = prefix.Select((digit, i) => (digit - '0') * (i % 2 == 0 ? 3 : 1)).Sum();
+            return prefix + (10 - sum % 10) % 10;
+        }
+        for (var number = 1; number <= 105; number++)
+        {
+            var classified = number != 1;
+            var nutrients = new Dictionary<string, decimal>(CatalogFixtures.Product.Nutrients!)
+                { ["protein_g"] = number >= 101 || number == 1 ? 18 : 4 };
+            if (number == 102) nutrients.Remove("sodium");
+            if (number == 103) nutrients["sodium"] = 800;
+            var product = CatalogFixtures.Product with
+            {
+                Barcode = Code(number), Nutrients = nutrients,
+                NutritionClassification = classified ? "food" : null,
+                NutritionClassificationEvidence = classified ? "Synthetic snack pack" : null,
+            };
+            await catalog.PublishAsync(new("add", product, 0), Operator, default);
+            if (number == 105) await catalog.PublishAsync(new("retire", product, 1, "Synthetic retirement"), Operator, default);
+        }
+        var filter = new HashSet<string> { "high_protein", "low_sodium" };
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var first = await catalog.DiscoverAsync("kafi mas", filter, 0, default);
+        Assert.Equal(100, first.Examined);
+        Assert.Empty(first.Products);
+        Assert.Equal(1, first.Incomplete);
+        Assert.Equal(100, first.NextOffset);
+        var next = await catalog.DiscoverAsync("kafi mas", filter, first.NextOffset!.Value, default);
+        Assert.Equal(4, next.Examined);
+        Assert.Equal(1, next.Incomplete);
+        Assert.Null(next.NextOffset);
+        Assert.Equal(new[] { Code(101), Code(104) }, next.Products.Select(p => p.Barcode));
+        Assert.All(next.Products, hit => Assert.All(filter, id => Assert.Contains(id, hit.LabelIds)));
+        Assert.Equal(2, await db.Products.AsNoTracking().CountAsync(row => row.Served));
+        var browse = await catalog.DiscoverAsync("", new HashSet<string>(), 0, default);
+        Assert.Equal(20, browse.Products.Count);
+        Assert.Equal(20, browse.Examined);
+        Assert.Equal(20, browse.NextOffset);
+        Assert.Equal(1, browse.Products.Count(hit => hit.Barcode == Code(1)));
+        Assert.Empty(browse.Products.Single(hit => hit.Barcode == Code(1)).LabelIds);
+        Console.WriteLine("LI-27a bounded SQLite discovery (105 seeded products): {0} ms", timer.ElapsedMilliseconds);
+    }
+
+    [Fact]
+    public async Task LI_27a_search_endpoint_requires_session_and_rejects_unknown_filters()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var anonymous = harness.Factory.CreateClient();
+        using var phone = await PhoneAsync(harness, google);
+        using var admin = Admin(harness, keys.Token());
+        const string path = "/api/v1/catalog/search";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync(path, new { query = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await phone.PostAsJsonAsync(path, new { labelIds = new[] { "gluten_free" } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await phone.PostAsJsonAsync(path, new { offset = -1 })).StatusCode);
+        var form = ProductForm();
+        form["nutritionClassification"] = "food";
+        form["nutritionClassificationEvidence"] = "Synthetic snack pack.";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/catalog/new", form)).StatusCode);
+        var response = await phone.PostAsJsonAsync(path, new { query = "Masala", labelIds = new[] { "high_protein", "low_sodium" } });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("LI-2026-2", json.GetProperty("ruleset").GetString());
+        Assert.Single(json.GetProperty("products").EnumerateArray());
+        var result = json.GetProperty("products")[0];
+        Assert.Contains("high_protein", result.GetProperty("labelIds").EnumerateArray().Select(x => x.GetString()));
+        Assert.Contains("low_sodium", result.GetProperty("labelIds").EnumerateArray().Select(x => x.GetString()));
+        Assert.False(result.TryGetProperty("ingredients", out _));
+    }
+
+    [Fact]
     public async Task LI_25a_classification_requires_evidence_and_is_cleared_on_changed_identity()
     {
         using var keys = new AccessIssuer();
