@@ -469,6 +469,8 @@ Preview first (LK-25): scoped opener identity, nested dismissal, focus preservat
 
 LK-21 smoke recovery: the API 34 report showed a timeout at the initial ActionSheet Close focus, with seven other tests passing and one calibration test skipped. Observe native window focus and touch-mode transitions for each modal root, retry a rejected request over at most four placement frames (no animation or wall-clock gate), and establish/verify the emulator keyboard mode before activation. Keep all nested-close, Escape and draft-preservation assertions. CI rerun/device acceptance pending.
 
+LK-21 Rename Chat slice: native AlertDialog stages keyboard focus on Cancel in its own window without requesting the IME; Escape, Back, outside dismissal and Cancel share the existing MN-03 saving guard. On dismissal or acknowledged save the originating history row is restored by stable row identity, with Dashboard as fallback if the row is removed or filtered out. The browser preview retains its existing Close-first behavior and restores the originating row by chat ID, with a logical destination fallback. Regression checks cover keyboard dismissal, persistence guards, retained edits after failure and preview rename/return. Other specialized modal paths and physical-device accessibility acceptance remain pending.
+
 ### LK-27 AI choice card validation slice
 
 SK-43: both food chat and My Foods use a shared Send blocker with visible text and

@@ -90,6 +90,32 @@ async function run(){
         assert.equal(await newChatRow.locator('use[href="#next"]').count(),0,"Direct actions must not have navigation chevrons");
       }
       assert.ok(await history.evaluate(e=>{e.scrollTop=100;return e.scrollTop>0;}));
+      // LK-21: keyboard context menu -> rename -> Escape, then rename and restore by stable chat ID.
+      await history.evaluate(e=>{e.scrollTop=0;});
+      const chatRow=history.locator(".chat-history-item").first();
+      const chatId=await chatRow.getAttribute("data-chat-id");
+      const opener=history.locator('[data-chat-id="'+chatId+'"] .history-link');
+      const rename=async()=>{
+        await opener.focus();
+        await opener.press("Shift+F10");
+        await polishPage.getByRole("button",{name:"Rename",exact:true}).click();
+        const dialog=polishPage.getByRole("dialog",{name:"Rename chat"});
+        assert.ok(await dialog.getByRole("button",{name:"Close",exact:true}).evaluate(e=>document.activeElement===e));
+        return dialog;
+      };
+      const initialTitle=await opener.locator("strong").innerText();
+      let renameDialog=await rename();
+      await renameDialog.getByRole("textbox",{name:"Title"}).fill("Discarded fixture title");
+      await polishPage.keyboard.press("Escape");
+      assert.equal(await renameDialog.count(),0);
+      assert.equal(await opener.locator("strong").innerText(),initialTitle);
+      assert.ok(await opener.evaluate(e=>document.activeElement===e));
+      renameDialog=await rename();
+      await renameDialog.getByRole("textbox",{name:"Title"}).fill("Renamed focus fixture");
+      await renameDialog.getByRole("button",{name:"Save",exact:true}).click();
+      assert.equal(await renameDialog.count(),0);
+      assert.equal(await opener.locator("strong").innerText(),"Renamed focus fixture");
+      assert.ok(await opener.evaluate(e=>document.activeElement===e));
       await dashboardRow.click();
       assert.ok(await polishPage.getByText("Nutrition, hydration and activity",{exact:true}).isVisible());
     } finally {await polishPage.close();}

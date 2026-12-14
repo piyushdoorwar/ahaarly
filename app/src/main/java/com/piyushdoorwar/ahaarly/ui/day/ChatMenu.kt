@@ -19,6 +19,9 @@ import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
 import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
+import com.piyushdoorwar.ahaarly.ui.components.modalEscape
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.hoverable
@@ -111,6 +114,9 @@ internal fun ChatMenu(
     // A new drawer session always starts with a non-editable search activation control.
     var searchSession by remember(drawerOpen) { mutableStateOf(DrawerSearchSession(drawerOpen)) }
     var renaming by remember { mutableStateOf<Conversation?>(null) }
+    val renameFocus = rememberModalFocusOwner()
+    val drawerFallback = remember { FocusRequester() }
+    renameFocus.RestoreWhenClosed(renaming != null || !drawerOpen)
     val colors = LocalAhaarlyColors.current
     val search = query.trim()
     val searchFlow = remember(search) { if (search.isEmpty()) flowOf(emptyList()) else vm.search(search) }
@@ -144,6 +150,7 @@ internal fun ChatMenu(
             Column(Modifier.padding(top = AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 AppNavigationRow(
                     title = "Dashboard", icon = AppIcons.dashboard, enabled = !action.busy,
+                    modifier = Modifier.focusRequester(drawerFallback),
                     onClick = { close(); openDashboard() },
                 )
                 if (searchSession.editing) ChatSearchField(query, onQueryChange = { query = it })
@@ -158,6 +165,7 @@ internal fun ChatMenu(
             items(shownChats, key = { it.first.id }) { (chat, date) ->
                 val day = chat.daily_date?.let(LocalDate::parse)
                 var options by remember { mutableStateOf(false) }
+                val rowFocus = remember { FocusRequester() }
                 var focused by remember { mutableStateOf(false) }
                 val pointer = remember { MutableInteractionSource() }
                 val hovered by pointer.collectIsHoveredAsState()
@@ -180,6 +188,7 @@ internal fun ChatMenu(
                     .hoverable(pointer).onFocusChanged { focused = it.hasFocus }.focusGroup()) {
                     Row(
                         Modifier.weight(1f)
+                            .focusRequester(rowFocus)
                             .onPreviewKeyEvent { event ->
                                 val contextKey = event.key == Key(android.view.KeyEvent.KEYCODE_MENU) ||
                                     (event.key == Key.F10 && event.isShiftPressed)
@@ -224,7 +233,11 @@ internal fun ChatMenu(
                             Icon(painterResource(AppIcons.more), "Options for ${chat.title}", Modifier.size(20.dp), tint = iconColor)
                         }
                         DropdownMenu(expanded = options, onDismissRequest = { options = false }, containerColor = colors.surfaceRaised) {
-                            DropdownMenuItem(text = { Text("Rename") }, onClick = { options = false; renaming = chat })
+                            DropdownMenuItem(text = { Text("Rename") }, onClick = {
+                                renameFocus.capture(rowFocus, drawerFallback)
+                                options = false
+                                renaming = chat
+                            })
                         }
                     }
                 }
@@ -262,20 +275,52 @@ internal fun ChatMenu(
     }
     renaming?.let { chat ->
         var state by remember(chat.id) { mutableStateOf(RenameChatState(chat.title)) }
-        AlertDialog(onDismissRequest = { if (!state.saving) renaming = null }, title = { Text("Rename chat") },
+        RenameChatDialog(
+            state = state,
+            onEdit = { state = state.edit(it) },
+            onSuggest = {
+                if (!state.busy) {
+                    state = state.beginSuggestion()
+                    vm.suggestTitle(chat.id) { title, error ->
+                        state = state.finishSuggestion(title, error)
+                    }
+                }
+            },
+            onSave = {
+                if (state.canSave) {
+                    state = state.beginSave()
+                    vm.rename(chat.id, state.name) { error ->
+                        if (error == null) renaming = null
+                        else state = state.saveFailed(error)
+                    }
+                }
+            },
+            onDismiss = { renaming = null },
+        )
+    }
+}
+
+/** LK-21/MN-03: enter keyboard focus on Cancel without opening the IME.
+ * Native modal isolation remains authoritative; Escape, Back and Cancel share the saving guard. */
+@Composable
+internal fun RenameChatDialog(
+    state: RenameChatState,
+    onEdit: (String) -> Unit,
+    onSuggest: () -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    val dismiss = { if (!state.saving) onDismiss() }
+    AlertDialog(onDismissRequest = dismiss, modifier = Modifier.modalEscape(dismiss), title = { Text("Rename chat") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                    OutlinedTextField(state.name, { state = state.edit(it) }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Title") },
+                    OutlinedTextField(state.name, onEdit, colors = ahaarlyOutlinedFieldColors(), label = { Text("Title") },
                         enabled = !state.busy, singleLine = true, isError = state.saveBlocker != null, trailingIcon = {
                             if (state.suggesting) ActivityProgress(Modifier.size(20.dp))
-                            else IconButton(enabled = !state.busy, onClick = {
-                                if (!state.busy) {
-                                    state = state.beginSuggestion()
-                                    vm.suggestTitle(chat.id) { title, error ->
-                                        state = state.finishSuggestion(title, error)
-                                    }
-                                }
-                            }) { Icon(painterResource(AppIcons.sparkle), "Suggest a title", tint = colors.accent) }
+                            else IconButton(enabled = !state.busy, onClick = onSuggest) {
+                                Icon(painterResource(AppIcons.sparkle), "Suggest a title", tint = colors.accent)
+                            }
                         })
                     if (state.saving) Text("Saving…", style = MaterialTheme.typography.bodySmall)
                     state.problem?.let { Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall) }
@@ -284,17 +329,12 @@ internal fun ChatMenu(
                 }
             },
             confirmButton = { TextButton(enabled = state.canSave,
-                modifier = Modifier.semantics { state.saveBlocker?.let { stateDescription = it } }, onClick = {
-                if (state.canSave) {
-                    state = state.beginSave()
-                    vm.rename(chat.id, state.name) { error ->
-                        if (error == null) renaming = null
-                        else state = state.saveFailed(error)
-                    }
-                }
-            }) { Text(if (state.saving) "Saving…" else "Save") } },
-            dismissButton = { TextButton(enabled = !state.saving, onClick = { if (!state.saving) renaming = null }) { Text("Cancel") } })
-    }
+                modifier = Modifier.semantics { state.saveBlocker?.let { stateDescription = it } }, onClick = onSave,
+            ) { Text(if (state.saving) "Saving…" else "Save") } },
+            dismissButton = {
+                val entry = rememberModalEntryFocus()
+                TextButton(enabled = !state.saving, onClick = dismiss, modifier = Modifier.focusRequester(entry)) { Text("Cancel") }
+            })
 }
 
 /** Resting search is a button, not a text editor: automatic focus cannot start the IME. */

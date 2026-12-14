@@ -154,6 +154,66 @@ class UiSmokeTest {
         }
     }
 
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun LK_21_rename_dialog_restores_focus_and_guards_pending_save() {
+        var savedTitle by mutableStateOf("Original title")
+        var visible by mutableStateOf(false)
+        var state by mutableStateOf(RenameChatState(savedTitle))
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                val opener = remember { FocusRequester() }
+                val owner = rememberModalFocusOwner()
+                owner.RestoreWhenClosed(visible)
+                TextButton(onClick = {
+                    owner.capture(opener)
+                    state = RenameChatState(savedTitle)
+                    visible = true
+                }, modifier = Modifier.focusRequester(opener)) { Text("Open rename") }
+                if (visible) RenameChatDialog(
+                    state = state, onEdit = { state = state.edit(it) },
+                    onSuggest = {}, onSave = { state = state.beginSave() },
+                    onDismiss = { visible = false },
+                )
+            }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opener = compose.onNodeWithText("Open rename")
+        val cancel = compose.onNodeWithText("Cancel")
+        fun awaitFocus(node: SemanticsNodeInteraction) {
+            compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+            node.assertIsFocused()
+        }
+        fun activate(node: SemanticsNodeInteraction) =
+            node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
+        try {
+            instrumentation.setInTouchMode(false)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ESCAPE)
+            compose.onNodeWithText("Rename chat").assertDoesNotExist()
+            awaitFocus(opener)
+            assertEquals("Original title", savedTitle)
+
+            activate(opener)
+            awaitFocus(cancel)
+            compose.runOnIdle { state = state.edit("Edited title") }
+            activate(compose.onNodeWithText("Save"))
+            cancel.assertIsNotEnabled()
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ESCAPE)
+            compose.onNodeWithText("Rename chat").assertIsDisplayed()
+            compose.runOnIdle { state = state.saveFailed("Couldn't save the title. Try again.") }
+            compose.onNodeWithText("Edited title").assertIsDisplayed()
+            cancel.assertIsEnabled()
+            activate(cancel)
+            awaitFocus(opener)
+            assertEquals("Original title", savedTitle)
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
     @Test fun LK_22_attachment_open_and_remove_targets_are_separate() {
         var opens = 0
         var removals = 0

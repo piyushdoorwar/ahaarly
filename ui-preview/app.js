@@ -865,7 +865,7 @@ function focusOverlay() {
   else if (ui.modal?.id === "menu" && ui.chatActionId != null) {
     const link = dialog?.querySelector('[data-chat-id="' + ui.chatActionId + '"] .history-link');
     delete ui.chatActionId;
-    (link || dialog)?.focus({ preventScroll: true });
+    (link || dialog.querySelector(".drawer-destination") || dialog)?.focus({ preventScroll: true });
   } else restoreFocus(null);
 }
 function draw() {
