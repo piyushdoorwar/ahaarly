@@ -362,6 +362,38 @@ async function run(){
       }
       await app.getByRole("button",{name:"Back",exact:true}).click();
     }
+    // LK-21 / BK-05a: a cancelled Drive restore returns keyboard focus to the
+    // initiating row, including after the restore-point list is replaced by review.
+    const restorePage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
+    try {
+      await restorePage.goto(url);
+      await restorePage.evaluate(()=>{
+        const s=Ahaarly.seed();s.signed=true;s.settings.key=true;s.drive=true;
+        s.driveFiles=[{id:1,label:"Synthetic restore point",size:"1 KB",copy:Ahaarly.seed()}];
+        localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));
+      });
+      await restorePage.reload();
+      const ra=restorePage.locator("#app");
+      await ra.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await ra.getByRole("button",{name:"Settings",exact:true}).click();
+      await ra.getByRole("button",{name:"Backup",exact:true}).click();
+      const opener=ra.getByRole("button",{name:"Restore from Drive",exact:true});
+      const list=ra.getByRole("dialog",{name:"Restore from Drive",exact:true});
+      await opener.focus();await opener.press("Enter");
+      await list.waitFor();
+      assert.ok(await list.evaluate(el=>el.contains(document.activeElement)));
+      await restorePage.keyboard.press("Escape");
+      await list.waitFor({state:"hidden"});
+      assert.equal(await opener.evaluate(el=>el===document.activeElement),true);
+      await opener.press("Enter");
+      await list.getByRole("button",{name:"Synthetic restore point",exact:true}).click();
+      const review=ra.getByRole("dialog",{name:"Replace local data?",exact:true});
+      await review.waitFor();
+      assert.ok(await review.evaluate(el=>el.contains(document.activeElement)));
+      await restorePage.keyboard.press("Escape");
+      await review.waitFor({state:"hidden"});
+      assert.equal(await opener.evaluate(el=>el===document.activeElement),true);
+    } finally {await restorePage.close();}
     assert.deepEqual(failures,[]);
     await page.evaluate(()=>{localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(Ahaarly.seed()));});
     await page.reload();
