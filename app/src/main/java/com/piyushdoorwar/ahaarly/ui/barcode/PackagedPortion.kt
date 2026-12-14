@@ -110,10 +110,13 @@ internal fun PackagedPortion(
         MyFoodEditor(food, onDismiss = if (food.unit == null) onDismiss else ({ editing = false }),
             onSave = {
                 amount = if (food.unit == null && amount.isBlank()) "" else retainPackagedAmount(food, it, amount)
-                product = product.copy(food = it, printedServing = product.printedServing.takeIf { _ -> it.sameProductValues(food) })
+                val unchanged = com.piyushdoorwar.ahaarly.ui.components.sameInsightValues(food, it)
+                product = product.copy(food = it, printedServing = product.printedServing.takeIf { unchanged },
+                    nutritionInsights = product.nutritionInsights.takeIf { unchanged })
                 editing = false
             }, title = "Packaged food details",
-            catalogNote = product.catalogNote(), onEstimate = onCamera, printedInsightServing = product.printedServing)
+            catalogNote = product.catalogNote(), onEstimate = onCamera, printedInsightServing = product.printedServing,
+            catalogInsightContext = product.fromCatalog, catalogInsights = product.nutritionInsights)
         return
     }
 
@@ -127,7 +130,8 @@ internal fun PackagedPortion(
                     FoodInitialTile(food.name.orEmpty())
                     Text(food.label.ifBlank { "Barcode ${food.barcode}" })
                 }
-                FoodLabelInsights(food, catalog = product.fromCatalog, printedServing = product.printedServing)
+                FoodLabelInsights(food, catalog = product.fromCatalog, printedServing = product.printedServing,
+                    catalogInsights = product.nutritionInsights)
                 product.catalogNote()?.let { Text(it) }
                 if (food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
                     WebSourceLink(food.sourceUrl)
