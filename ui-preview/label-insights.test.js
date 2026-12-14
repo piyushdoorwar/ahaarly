@@ -41,8 +41,26 @@ test("LI-10..14 badges, compact independent info, details and methodology",()=>{
 test("LI-10/18 catalog portion and capture editor show insights, final nutrition review does not",()=>{
   const s=V.seed();
   for(const id of ["packaged","foodEditor"]){
-    const modal={id,data:{food:{...pack,catalog:true},catalog:true},draft:{}};
+    const modal={id,data:{food:{...pack,catalog:true,nutritionClassification:"food",nutritionClassificationEvidence:"Synthetic pack"},catalog:true},draft:{}};
     assert.ok(nodes(V.overlay(s,{modal})).some(n=>n.type==="insightPill"));
   }
   assert.ok(!nodes(V.overlay(s,{modal:{id:"review",data:{source:"manual"}},review:{foods:[pack],drinks:[]}})).some(n=>n.type==="insightPill"));
+});
+
+test("LI-26 v2 groups warnings and strengths; unknown classification never falls back to v1",()=>{
+  const s=V.seed();
+  const food={...pack,p:12,nutritionClassification:"food",nutritionClassificationEvidence:"Synthetic pack"};
+  const result=I.evaluateV2(food,"catalog");
+  assert.ok(result.labels.some(l=>l.id==="high_sugar"));
+  assert.ok(result.labels.some(l=>l.id==="high_protein"));
+  const sheet=nodes(V.overlay(s,{modal:{id:"labelInsights",data:{name:food.name,result}}}));
+  assert.ok(sheet.some(n=>n.text==="Nutrients of concern"));
+  assert.ok(sheet.some(n=>n.text==="Nutritional strengths"));
+  assert.ok(sheet.some(n=>n.text==="Ruleset: LI-2026-2"));
+  const unknown=I.evaluateV2({...food,nutritionClassificationEvidence:null},"catalog");
+  assert.equal(unknown.labels.length,0);
+  assert.ok(I.show(s.settings,unknown));
+  const drink=I.evaluateV2({unit:"ml",amount:100,sugar:2.5,nutritionClassification:"drink",nutritionClassificationEvidence:"Synthetic beverage"},"catalog",600);
+  assert.deepEqual(drink.labels.map(l=>l.id),["high_sugar"]);
+  assert.deepEqual(drink.suppressed.map(l=>l.id),["low_sugar"]);
 });
