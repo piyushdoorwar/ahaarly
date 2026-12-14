@@ -28,6 +28,7 @@ jobs:
       tag: ${{ steps.tag.outputs.tag }}
       version: ${{ steps.tag.outputs.version }}
       revision: ${{ steps.tag.outputs.revision }}
+      play_upload: ${{ steps.drive.outputs.enabled }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -76,7 +77,15 @@ jobs:
           ref: ${{ steps.tag.outputs.revision }}
           persist-credentials: false
       - name: Verify DS-24 device acceptance before release
-        run: python3 scripts/check_drive_acceptance.py
+        id: drive
+        run: |
+          set -euo pipefail
+          python3 scripts/check_drive_acceptance.py
+          if jq -e '.enforced == true' spec/drive-sync-acceptance.json >/dev/null; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'enabled=false' >> "$GITHUB_OUTPUT"
+          fi
       - name: Verify Nutrition Insights remains disabled (LI-22)
         run: python3 scripts/check_label_insights_release.py
 
@@ -352,3 +361,54 @@ jobs:
             echo
             echo "The database migration, API health check and both public APK checksums passed."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish_play:
+    name: Publish signed AAB to Play internal testing (PL-10)
+    needs: [prepare, android, prepare_site, verify]
+    if: needs.prepare.outputs.play_upload == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: android-release
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: website-release
+          path: publication
+      - name: Verify signed artifacts and prepare shared release notes
+        run: |
+          (cd dist && sha256sum --check --strict SHA256SUMS)
+          test -s "dist/ahaarly-$VERSION.aab"
+          gzip -dc "dist/ahaarly-$VERSION-play-mapping.txt.gz" > mapping.txt
+          mkdir -p whatsnew
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          release = json.loads(Path("publication/latest.json").read_text())
+          if release["tag"] != os.environ["RELEASE_TAG"]:
+              raise SystemExit("Release notes tag mismatch")
+          notes = release["notes"].strip()
+          # Google Play permits 500 characters per locale; use the same public text.
+          if len(notes) > 500:
+              notes = notes[:499].rstrip() + "…"
+          Path("whatsnew/whatsnew-en-US").write_text(notes, encoding="utf-8")
+          PY
+      - name: Upload to Google Play internal testing only
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.AHAARLY_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.piyushdoorwar.ahaarly
+          releaseFiles: dist/ahaarly-${{ needs.prepare.outputs.version }}.aab
+          releaseName: ${{ needs.prepare.outputs.tag }}
+          tracks: internal
+          status: completed
+          whatsNewDirectory: whatsnew
+          mappingFile: mapping.txt
