@@ -491,11 +491,15 @@ function block(d) {
     }
     case "history": return chatHistoryItem(d);
     case "profileLink": return act("link-row", "Open Profile", d.action, [block({ type: "avatar", name: d.name, photo: d.photo }), el("span", "profile-name", d.label)]);
-    case "link": return act("link-row", d.label, d.action, [
-      d.name && labelIcon(d.name),
-      add(el("span", "copy"), [el("strong", "", d.label), d.detail && el("small", "", d.detail)]),
-      d.trailing && el("span", "trailing", d.trailing), labelIcon("next")
-    ]);
+    case "link": {
+      const button = act("link-row", d.label, d.action, [
+        d.name && labelIcon(d.name),
+        add(el("span", "copy"), [el("strong", "", d.label), d.detail && el("small", "", d.detail)]),
+        d.trailing && el("span", "trailing", d.trailing), labelIcon("next")
+      ]);
+      if (d.disabledReason && !d.action) button.setAttribute("aria-description", d.disabledReason);
+      return button;
+    }
     case "switch": {
       const detail = d.detail && el("small", d.warning ? "warning" : "", d.detail);
       if (detail && (d.pending || d.warning)) detail.setAttribute("aria-live", "polite");
@@ -709,13 +713,20 @@ function composer(d) {
   update();
   field.addEventListener("input", () => { ui.composer = field.value; update(); });
   field.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!send.disabled) dispatch(["send"]); } });
+  const capacity = V.attachmentCapacity(d.photos.length, !d.editor, !d.disabled);
+  const attachment = act("icon-button", d.editor ? "Attach photo" : "Add attachment",
+    capacity.canOpen ? ["open", "attachments", { editor: d.editor }] : null, [labelIcon("add")]);
+  const capacityText = el("p", "t label muted", capacity.reason);
+  capacityText.id = d.editor ? "food-attachment-capacity" : "day-attachment-capacity";
+  capacityText.hidden = !capacity.reason;
+  if (capacity.reason) attachment.setAttribute("aria-describedby", capacityText.id);
   return add(el("div", "col"), [
     d.photos.length && add(el("div", "row"), d.photos.map((src, index) => add(el("div", "photo-attachment"), [
       block({ type: "photo", src, thumb: true, action: ["open", "photo", { photos: d.photos, index }] }),
       act("icon-button", "Remove photo " + (index + 1), d.disabled ? null : ["removePhoto", index], [labelIcon("close")])
     ]))),
-    add(el("div", "composer"), [act("icon-button", d.editor ? "Attach photo" : "Add attachment",
-      d.disabled || d.photos.length >= 4 ? null : ["open", "attachments", { editor: d.editor }], [labelIcon("add")]),
+    capacityText,
+    add(el("div", "composer"), [attachment,
       field, act("icon-button", "Dictate", d.disabled ? null : ["open", "dictation"], [labelIcon("voice")]), send]),
     reason
   ]);
@@ -1732,7 +1743,8 @@ function dispatch(action) {
     }
     case "setPhotos":
       if (a === "profile") { ui.fields.photo = b[0]; }
-      else ui.photos = [...ui.photos, ...b].slice(0, 4);
+      else if (V.attachmentCapacity(ui.photos.length, false, !ui.busy).canAddPhoto)
+        ui.photos = [...ui.photos, ...b].slice(0, V.MAX_ATTACHMENTS);
       close(true); break;
     case "removePhoto": ui.photos = ui.photos.filter((_, index) => index !== a); break;
     case "removeProfilePhoto": ui.fields.photo = ""; break;

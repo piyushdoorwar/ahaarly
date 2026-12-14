@@ -97,6 +97,15 @@ internal fun composerSendReason(enabled: Boolean, listening: Boolean, hasContent
     else -> null
 }
 
+/** DC-09 / LK-27: photo capacity never blocks an otherwise available barcode route. */
+internal data class AttachmentCapacity(val reason: String?, val canAddPhoto: Boolean, val canOpen: Boolean)
+
+internal fun attachmentCapacity(count: Int, hasBarcode: Boolean, enabled: Boolean = true): AttachmentCapacity {
+    val reason = if (count >= PhotoPolicy.MAX_ATTACHMENTS)
+        "Maximum ${PhotoPolicy.MAX_ATTACHMENTS} photos per message. Remove a photo to add another." else null
+    return AttachmentCapacity(reason, enabled && reason == null, enabled && (reason == null || hasBarcode))
+}
+
 @Composable
 fun ChatComposer(
     draft: ChatDraft, enabled: Boolean, vm: DraftActions, draftId: String, modifier: Modifier = Modifier,
@@ -115,6 +124,7 @@ fun ChatComposer(
     var attachmentDraft by rememberSaveable { mutableStateOf(draftId) }
     val colors = LocalAhaarlyColors.current
     val slots = PhotoPolicy.MAX_ATTACHMENTS - draft.photos.size
+    val capacity = attachmentCapacity(draft.photos.size, onBarcode != null, enabled)
     val hasContent = draft.text.isNotBlank() || draft.photos.isNotEmpty()
     val sendReason = composerSendReason(enabled, dictation.listening, hasContent)
     val canSend = sendReason == null
@@ -128,10 +138,10 @@ fun ChatComposer(
     LaunchedEffect(requestLabelPhoto) {
         if (requestLabelPhoto) {
             onLabelPhotoRequested?.invoke()
-            if (enabled && slots > 0) {
+            if (capacity.canAddPhoto) {
                 modalFocus.capture(attachmentOpener)
                 attachmentSheet = AttachmentSheet.Camera
-            } else vm.showError("Remove a photo before adding another.")
+            } else vm.showError(capacity.reason ?: "Wait for the current action to finish.")
         }
     }
 
@@ -155,6 +165,8 @@ fun ChatComposer(
                     }
                 }
             }
+            capacity.reason?.let { Text(it, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                color = colors.muted, style = MaterialTheme.typography.bodySmall) }
             DictationStatusLine(dictation, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
             // Empty drafts use the mic; an active reply uses Stop. Neither needs a Send warning.
             if (control == ComposerControl.SEND && sendReason != null) {
@@ -168,8 +180,10 @@ fun ChatComposer(
             ) {
                 IconButton(
                     onClick = { modalFocus.capture(attachmentOpener); attachmentSheet = AttachmentSheet.Actions },
-                    enabled = enabled && (slots > 0 || onBarcode != null),
-                    modifier = Modifier.focusRequester(attachmentOpener).size(48.dp),
+                    enabled = capacity.canOpen,
+                    modifier = Modifier.focusRequester(attachmentOpener).size(48.dp).semantics {
+                        capacity.reason?.let { stateDescription = it }
+                    },
                 ) {
                     Icon(painterResource(AppIcons.add), "Add attachment", Modifier.size(24.dp))
                 }
@@ -243,13 +257,14 @@ fun ChatComposer(
         AttachmentSheet.Actions -> CaptureSheet("Add attachment", closeAttachments) {
             if (needsApiKey) Text("Meal photos need AI. Labels can be read without AI once on-device label reading is available.",
                 color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodyMedium)
-            AttachmentAction("Take photo", AppIcons.camera, enabled = slots > 0) {
+            capacity.reason?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
+            AttachmentAction("Take photo", AppIcons.camera, enabled = capacity.canAddPhoto, reason = capacity.reason) {
                 attachmentSheet = AttachmentSheet.Camera
             }
-            AttachmentAction("Choose photos", AppIcons.photos, enabled = slots > 0) {
+            AttachmentAction("Choose photos", AppIcons.photos, enabled = capacity.canAddPhoto, reason = capacity.reason) {
                 attachmentSheet = AttachmentSheet.Photos
             }
-            if (onBarcode != null) AttachmentAction("Scan barcode", AppIcons.packagedFood) {
+            if (onBarcode != null) AttachmentAction("Scan barcode", AppIcons.packagedFood, enabled = enabled) {
                 closeAttachments()
                 onBarcode()
             }
@@ -274,8 +289,10 @@ fun ChatComposer(
 }
 
 @Composable
-private fun AttachmentAction(text: String, icon: Int, enabled: Boolean = true, onClick: () -> Unit) {
-    TextButton(onClick, modifier = Modifier.fillMaxWidth(), enabled = enabled) {
+private fun AttachmentAction(text: String, icon: Int, enabled: Boolean = true, reason: String? = null, onClick: () -> Unit) {
+    TextButton(onClick, modifier = Modifier.fillMaxWidth().semantics {
+        if (!enabled) reason?.let { stateDescription = it }
+    }, enabled = enabled) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

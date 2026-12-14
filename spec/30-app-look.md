@@ -485,3 +485,7 @@ regressions added; CI/device/browser acceptance pending. No architecture or Term
 ### LK-27 composer Send validation slice
 
 Spec 14: shared Android composer Send gate supplies the visible and accessible reason, with no warning on mic or Stop. Preview gate also guards dispatch. No changes to chat requests, attachment limits, capture or dictation lifecycle. Regression tests added; CI/device/browser acceptance pending. No architecture or Terms change.
+
+### LK-27 attachment capacity feedback slice
+
+DC-09/10: photo-only actions use one capacity gate with a visible remove-photo recovery and accessible reason. Barcode scanning is independent of photo capacity; the existing photo removal and picker limits are unchanged. Preview and unit regressions added; CI/device/browser acceptance pending. No architecture or Terms change.

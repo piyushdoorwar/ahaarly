@@ -39,6 +39,12 @@ const Ahaarly = (() => {
     if (!hasContent) return "Type a message or attach a photo.";
     return "";
   }
+  const MAX_ATTACHMENTS = 4;
+  // DC-09 / LK-27: barcode availability is independent of photo capacity.
+  function attachmentCapacity(count, hasBarcode, enabled = true) {
+    const reason = count >= MAX_ATTACHMENTS ? `Maximum ${MAX_ATTACHMENTS} photos per message. Remove a photo to add another.` : "";
+    return {reason, canAddPhoto: enabled && !reason, canOpen: enabled && (!reason || hasBarcode)};
+  }
   const compose = (ui, editor = false, disabled = false) => node("composer", { text: ui.composer, photos: ui.photos, editor, disabled });
   const screen = (title, children, opts = {}) => ({ title, children: children.flat(Infinity).filter(Boolean), ...opts });
   const modal = (title, children, kind = "alert", opts = {}) => screen(title, children, { kind, ...opts });
@@ -908,10 +914,16 @@ const Ahaarly = (() => {
         draft.problem && t(draft.problem, "bodyMedium", "warning"),
         node("drinkProposalFooter", {...renameFooter(draft.name ?? s.chats.find(c => c.id === data.id)?.title, ui.busy), label:"Save", action:["rename", data.id]})
       ]);
-      case "attachments": return modal("Add attachment", [link("Take photo", "", open("pickPhoto", { target: "composer", mode: "camera" }, true), "", "camera"),
-        link("Choose photos", "", open("pickPhoto", { target: "composer" }, true), "", "photos"),
-        !data.editor && link("Use sample nutrition label", "Preview fixture", ["sampleLabel"], "", "photos"),
-        !data.editor && link("Scan barcode", "", open("scanner", { origin: "day" }, true), "", "packaged-food")], "sheet");
+      case "attachments": {
+        const capacity = attachmentCapacity(ui.photos.length, !data.editor, !ui.busy);
+        const photoAction = (label, action, name, detail = "") => ({...link(label, detail, capacity.canAddPhoto ? action : null, "", name),
+          disabledReason: capacity.reason});
+        return modal("Add attachment", [capacity.reason && t(capacity.reason, "bodyMedium", "muted"),
+          photoAction("Take photo", open("pickPhoto", { target: "composer", mode: "camera" }, true), "camera"),
+          photoAction("Choose photos", open("pickPhoto", { target: "composer" }, true), "photos"),
+          !data.editor && photoAction("Use sample nutrition label", ["sampleLabel"], "photos", "Preview fixture"),
+          !data.editor && link("Scan barcode", "", !ui.busy ? open("scanner", { origin: "day" }, true) : null, "", "packaged-food")], "sheet");
+      }
       case "localLabel": {
         const {food, reason} = D.labelReviewValidation(draft.name, draft.amount);
         return modal("Read from label", [
@@ -1311,7 +1323,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
