@@ -275,6 +275,31 @@ const Ahaarly = (() => {
   const receiptItem = (text, amount) => row("entry-heading", t(text), amount && t(amount, "label", "muted"));
   // LK-24/26: one review offer owns feedback, not every receipt in the chat.
   // SC-08 / PK-18: a first label contribution waits for consent, later eligible ones do not.
+  // MF-16 / UL-05a: the modal owns the operation and its immutable reviewed target.
+  function removalFeedback(modal, busy = false) {
+    const deleting = modal?.id === "deleteSaved";
+    const pending = Boolean(modal?.pending);
+    return {enabled: !pending && !busy, pending,
+      label: pending ? deleting ? "Deleting…" : "Clearing…" : deleting ? modal?.error ? "Retry" : "Delete" : "Clear",
+      detail: pending ? deleting ? "Deleting…" : "Clearing…" : modal?.error || (busy ? "Wait for the current action to finish." : "")};
+  }
+  function canStartRemoval(modal, action, id, busy = false) {
+    return modal?.id === action && ["deleteSaved","clearUsage"].includes(action) &&
+      removalFeedback(modal,busy).enabled && (action !== "deleteSaved" || id != null && id === modal.data?.id);
+  }
+  // No fixture state changes until persistence acknowledges the candidate.
+  function commitRemovalFixture(state, modal, mode, write) {
+    if (!modal?.pending || !["deleteSaved","clearUsage"].includes(modal.id) ||
+        modal.id === "deleteSaved" && modal.data?.id == null) return {error:"Review the action again."};
+    const deleting = modal.id === "deleteSaved";
+    const error = deleting ? "Couldn't delete the saved food. Try again." : "Couldn't clear the usage log. Try again.";
+    if (mode === (deleting ? "saved-food-delete-failure" : "usage-clear-failure")) return {error};
+    const next = structuredClone(state);
+    if (deleting) next.foods = next.foods.filter(food=>food.id !== modal.data.id);
+    else next.calls = [];
+    try { write(next); } catch (_) { return {error}; }
+    return {next, message:deleting ? "Saved food removed" : "Usage log cleared."};
+  }
   function catalogSaveRoute(settings, eligible, seed) {
     if (settings.shareCatalogProducts === false || !eligible) return seed ? "blocked" : "local";
     return seed || !settings.catalogSharingNoticeSeen ? "confirm" : "automatic";
@@ -983,7 +1008,8 @@ const Ahaarly = (() => {
             calls.filter(c => c.date === day).map(c => col(row("between", t(c.time + " · " + c.feature), t(number(tokens(c)), "label")),
               t(c.model + " · in " + number(c.input) + " · out " + number(c.output) + " · cache " + number(c.read), "label", "muted"), node("rule")))))
             : t("No Claude calls in this period.", "bodyMedium", "muted")),
-          s.calls.length > 0 && button("Clear usage log", open("clearUsage"), "danger")], opts);
+          s.calls.length > 0 && button("Clear usage log", ui.busy ? null : open("clearUsage"), "danger"),
+          ui.usageCleared && node("status",{text:"Usage log cleared.",state:"done",live:true})], opts);
       }
       default: return screen("Ahaarly", [button("Open chat", go("day"))]);
     }
@@ -1348,7 +1374,16 @@ const Ahaarly = (() => {
         t(data.product, "bodyMedium"),
         row("end", button("Done", ["close"], "text"), button("Scan next", open("scanner", { origin: "foods", seed: true }, true)))
       ]);
-      case "deleteSaved": return confirm("Delete saved food?", "Past food log entries keep their saved values.", "Delete", ["deleteSaved", data.id], "danger");
+      case "deleteSaved": {
+        const feedback = removalFeedback(selectedModal,Boolean(ui.busy));
+        const label = data.label || s.foods.find(food=>food.id===data.id)?.name || "Saved food";
+        return modal("Delete saved food?", [
+          t(label + ". Past food log entries keep their saved values."),
+          feedback.detail && node("status",{text:feedback.detail,state:feedback.pending ? "running" : selectedModal.error ? "failed" : "waiting",live:true}),
+          row("end", button("Cancel",feedback.enabled ? ["close"] : null,"text"),
+            button(feedback.label,feedback.enabled && data.id != null ? ["deleteSaved",data.id] : null,"danger"))
+        ]);
+      }
       case "finishExistingFood": return modal("You have an unfinished food draft", [
         button("Resume draft", ["resumeFoodChat"], "text"), cancel()
       ]);
@@ -1406,7 +1441,15 @@ const Ahaarly = (() => {
       case "deleteDrive": return confirm("Delete backups from Drive?", "This permanently deletes Ahaarly’s backup copies from Google Drive.", "Delete backups", ["deleteDrive"], "danger");
       case "removeHealthRecord": return confirm("Remove from Health Connect?", "This removes the record saved by Ahaarly.",
         "Remove", ["removeHealthRecord", data.id], "danger");
-      case "clearUsage": return confirm("Clear usage log?", "This removes all saved API usage rows.", "Clear", ["clearUsage"], "danger");
+      case "clearUsage": {
+        const feedback = removalFeedback(selectedModal,Boolean(ui.busy));
+        return modal("Clear usage log?", [
+          t("This removes all saved API usage rows."),
+          feedback.detail && node("status",{text:feedback.detail,state:feedback.pending ? "running" : selectedModal.error ? "failed" : "waiting",live:true}),
+          row("end",button("Cancel",feedback.enabled ? ["close"] : null,"text"),
+            button(feedback.label,feedback.enabled ? ["clearUsage"] : null,"danger"))
+        ]);
+      }
       case "installer": return confirm("Install update?", "Ahaarly 0.5.0 is ready to install in this preview.", "Install", ["install"]);
       case "source": return modal("Source code and licence", [t("Ahaarly · Open source Android app"), t("github.com/piyushdoorwar/ahaarly", "bodyMedium", "muted"), button("Close", ["close"])]);
       case "terms": return modal("Terms of Service", [t("18 or older. Nutrition estimates and experimental label insights are general information, not medical advice."), t("ahaarly.piyushdoorwar.com/terms/", "bodyMedium", "muted"), button("Close", ["close"])]);
@@ -1516,7 +1559,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, removalFeedback, canStartRemoval, commitRemovalFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

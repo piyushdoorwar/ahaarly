@@ -1,6 +1,6 @@
 # 10 Usage log
 
-Status: Approved (Built except UL-07, which waits for spec 24; UL-05a implemented, CI/device acceptance pending)
+Status: Approved (Built except UL-07, which waits for spec 24; UL-05a implemented including LK-25 preview parity, CI/device/browser acceptance pending)
 
 - UL-01 Every completed API response writes one `usage_log` row from its `usage` and
   `model` (spec 02), with purpose `chat`, `my_food`, or `title`. That includes each request
@@ -63,3 +63,5 @@ LR-10: completed label OCR provider requests have purpose `chat_label_text`,
 in Usage). Existing MR-08 model routing remains independent. Local OCR-only reviews
 do not create API usage rows; their local source marker records the path. Mixed
 photo/chat requests include all request tokens, not a label-only cost allocation.
+
+UL-05a / LK-25/26 preview acceptance slice: clear retains the confirmation while a simulated local write runs, locks repeat activation and dismissal, preserves rows on failure, and provides retry or Cancel. A committed clear removes usage rows across all periods only and announces a persistent success receipt on Usage. Synthetic storage and failure modes; no real writes. Regression tests added; CI and manual browser acceptance pending.

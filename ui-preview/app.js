@@ -1009,6 +1009,11 @@ function open(id, data = {}, replace = false) {
   pendingFocus = null;
   if (ui.modal && !replace && ui.modal.id !== "welcome") ui.overlayHistory.push(ui.modal);
   ui.modal = { id, data: data || {}, draft: {}, opener };
+  if (id === "deleteSaved") {
+    const food = state.foods.find(item=>item.id===data.id);
+    ui.modal.data = {...data,label:food ? [food.name,food.brand,food.size].filter(Boolean).join(", ") : "Saved food"};
+  }
+  if (id === "clearUsage") ui.usageCleared = false;
   if (id === "pickPhoto" && data?.mode === "camera" && data.target === "composer") {
     const modal = ui.modal;
     modal.camera = {ready: false, busy: false};
@@ -1083,6 +1088,7 @@ function selectChat(chat, messageIndex, keepBack = ui.page === "day" && ui.data.
   close(true);
 }
 function addUsage(feature, photos = false) {
+  ui.usageCleared = false;
   // MR-03: photo turns use the deep tier, everything else the fast tier.
   const model = photos ? "Claude Sonnet 5.5" : "Claude Haiku 5.5";
   state.calls.unshift({ id: nextId(), feature, input: 832, output: 247, write: 120, read: state.calls.length ? 512 : 0, date: V.today, time: "14:" + String(20 + state.calls.length % 35), model });
@@ -1695,13 +1701,38 @@ function startCatalogFixtureSave(modal, food, seed, choice) {
     if (ui.modal) focusOverlay();
   },350);
 }
+// MF-16 / UL-05a: acknowledge immediately, commit once, and leave failures retryable.
+function startRemovalFixture(modal, action, id) {
+  if (ui.modal !== modal || !V.canStartRemoval(modal,action,id,Boolean(ui.busy))) return;
+  const page = ui.page, mode = ui.mode;
+  modal.pending = true;
+  modal.error = "";
+  draw();
+  setTimeout(() => {
+    if (ui.modal !== modal || ui.page !== page) return;
+    const result = V.commitRemovalFixture(state,modal,mode,next=>localStorage.setItem(storageKey,JSON.stringify(next)));
+    delete modal.pending;
+    if (result.error) modal.error = result.error;
+    else {
+      state = result.next;
+      if (action === "deleteSaved" && ui.page === "foodDetail" && ui.data.id === id) back(true);
+      else close();
+      if (action === "clearUsage") {
+        ui.usageCleared = true;
+        ui.usageBar = null;
+      } else notify(result.message);
+    }
+    draw();
+    if (ui.modal) focusOverlay();
+  },350);
+}
 function dispatch(action) {
   const [id, a, b, replace] = action;
   const m = ui.modal || { data: {}, draft: {} };
   const data = m.data;
   const draft = m.draft;
   const previousModal = ui.modal?.id;
-  if ((["review","webProductReview","shareCatalogProduct","foodEditor"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
+  if ((["review","webProductReview","shareCatalogProduct","foodEditor","deleteSaved","clearUsage"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
     case "go": go(a, b); break;
     case "back": back(); break;
@@ -2367,7 +2398,7 @@ function dispatch(action) {
       startCatalogFixtureSave(m,data.food,Boolean(data.seed),a);
       return;
     }
-    case "deleteSaved": state.foods = state.foods.filter(f => f.id !== a); back(true); notify("Saved food removed"); break;
+    case "deleteSaved": startRemovalFixture(m,id,a); return;
     case "leaveFoodChat": if (!ui.busy) leaveFoodDraft(); break;
     case "saveProfile": {
       if (ui.busy) break;
@@ -2425,7 +2456,7 @@ function dispatch(action) {
       break;
     case "denyPermission": close(); notify("Permission declined"); break;
     case "managePermission": state.settings[a] = !state.settings[a]; break;
-    case "clearUsage": state.calls = []; close(); notify("Usage cleared"); break;
+    case "clearUsage": startRemovalFixture(m,id); return;
     case "connectDrive":
       simulate("drive", online => {
         if (online) { state.drive = true; state.driveError = null; close(); }

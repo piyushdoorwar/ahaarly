@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, and catalog-sharing confirmation preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..35 borders and field outlines and LK-36..40 spacing Draft 2026-12-13, not built)
+Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..35 borders and field outlines and LK-36..40 spacing Draft 2026-12-13, not built)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -513,3 +513,7 @@ SC-07: local save and save-before-share identify the pending choice, explain una
 ### LK-25/26 catalog-sharing confirmation preview parity
 
 SC-08 / PK-18: align the label-sharing preview with the existing Android first-share decision and separate operator submission. Show scoped progress, preserve review on failure, and distinguish a local commit from a failed contribution. Guard repeated activation and Back; use synthetic fixtures only. CI/browser acceptance pending. No architecture or Terms change.
+
+### LK-25/26 destructive confirmation preview parity
+
+MF-16 / UL-05a: pending, failure/retry, cancel and committed local success for saved-food deletion and usage-log clear. Preserve target identity and unrelated records, guard repeat activation and dismissal; announce status on the initiating surface. Preview tests cover both flows and storage failure; manual browser/device and timing acceptance remains pending. No architecture or Terms change.
