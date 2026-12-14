@@ -16,6 +16,8 @@ internal static class CatalogMcp
           "brand":{"type":["string","null"],"maxLength":120},
           "quantity":{"type":["string","null"],"maxLength":80,"description":"Printed net quantity with unit."},
           "basis":{"type":"string","enum":["g","ml"]},
+          "nutritionClassification":{"enum":["food","drink","edible_oil_fat","special_purpose",null],"description":"Explicit pack classification; never infer from basis."},
+          "nutritionClassificationEvidence":{"type":["string","null"],"maxLength":300,"description":"Factual supporting evidence from the current pack or cited source; both fields or neither."},
           "nutrients":{"type":"object","additionalProperties":false,"description":"Printed values per 100 g or ml."},
           "servingSize":{"type":["string","null"],"maxLength":80},
           "ingredients":{"type":["string","null"],"maxLength":5000},
@@ -225,7 +227,7 @@ internal static class CatalogMcp
             }
             if (name == "get_product")
                 return (new { current!.Product, current.Version, current.UpdatedAt, current.Retired,
-                    insights = LabelInsights.ForProduct(current) }, false);
+                    insights = LabelInsights.ForProduct(current), nutritionInsights = LabelInsightsV2.ForProduct(current) }, false);
 
             var action = name switch
             {
