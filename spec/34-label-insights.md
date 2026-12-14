@@ -1,6 +1,6 @@
 # 34 Label insights
 
-Status: Approved 2026-12-13 (LI-Q1..LI-Q5 answered with the proposed defaults; LI-01..09 and LI-15..17 Kotlin/.NET runners, shared vectors and catalog read API/MCP implemented (CI pending; LI-10..14 Android badges, details/methodology sheet, display preference and cross-screen integration implemented for debug builds; physical-device and TalkBack acceptance pending; LI-22 Terms page implemented, operator approval and live publication pending; release display disabled); LI-L1..LI-L2 remain Draft; LI-23..28 expansion approved 2026-12-14, planned; slice 1 core matrix specified (LI-2026-2); later rules gated by LI-Q7..08). Replaces the "Label insight, later"
+Status: Approved 2026-12-13 (LI-Q1..LI-Q5 answered with the proposed defaults; LI-01..09 and LI-15..17 Kotlin/.NET runners, shared vectors and catalog read API/MCP implemented (CI pending; LI-10..14 Android badges, details/methodology sheet, display preference and cross-screen integration implemented for debug builds; physical-device and TalkBack acceptance pending; LI-22 Terms page implemented, operator approval and live publication pending; release display disabled); LI-L1..LI-L2 remain Draft; LI-23..28 expansion approved 2026-12-14, planned; slice 1 core matrix specified; slice 2 candidate Kotlin/.NET runners and shared executable vectors implemented, CI pending; classification/evidence integration and API activation pending; later rules gated by LI-Q7..08). Replaces the "Label insight, later"
 idea in [27 Shared food catalog](27-shared-food-catalog.md) (SC-L1..SC-L4) and answers
 SC-Q4 (now LI-Q1).
 
@@ -257,7 +257,7 @@ front-of-pack symbols.
 
 ### LI-24 — Rule sources and activation (slice 1, core matrix finalized 2026-12-14)
 
-Target ruleset ID: `LI-2026-2` (specified, not implemented). Do not edit
+Target ruleset ID: `LI-2026-2` (candidate runners implemented; not active). Do not edit
 `LI-2026-1` or change the release guard. All values below are inclusive or
 exclusive exactly as indicated, evaluated before display rounding. These are
 Ahaarly composition insights derived from named reference standards, not
@@ -503,3 +503,7 @@ Additional parity cases: negative/nonfinite values, incompatible units, declared
 zero vs absent, inconsistent nutrient parents, missing printed serving, draft
 preview vs approved row, cache invalidation on row/ruleset change, disabled
 micronutrient and neutral rules, settings off and release guard unchanged.
+
+#### Slice 2 candidate implementation (2026-12-14; partial, CI pending)
+
+`shared/label-insights/LI-2026-2.json` defines 12 core rules; `golden-vectors-v2.json` contains 76 shared scenarios. `LabelInsightsV2.kt` and `LabelInsightsV2.cs` evaluate explicit verified classification/evidence, quantity and portion predicates, compound energy check, suppression, missing/inconsistent checks, and versioned server candidate caching. Both test suites consume the same fixtures and exercise legacy/v2 separation. Resource packaging includes the candidate in Android and .NET/Docker. The existing v1 files, display and public API remain unchanged. No active catalog row currently has an explicit verified food/drink/special-purpose classification in its contract: do not infer this from basis. Before slice 2 is complete, define the version-matched classification/evidence contract, integrate it on both read paths, verify API/MCP/local parity and run the executable suites. The candidate requires verified inputs and returns no definitive result for unverified or special-purpose foods; provisional UI preview and full contextual explanation remain later work. No release enablement, no catalog mutation. CI and actual execution not yet verified.
