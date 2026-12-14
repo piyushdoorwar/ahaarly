@@ -10,17 +10,17 @@ class LabelInsightsV2Test {
     @Serializable private data class Vector(
         val name: String, val basis: String, val classification: String, val verified: Boolean,
         val nutrients: Map<String, Double>, val labels: List<String>,
-        val printedServing: Double? = null, val ineligible: Boolean = false,
+        val printedServing: Double? = null, val storedServing: Double? = null, val ineligible: Boolean = false,
         val check: Map<String, String> = emptyMap(),
     )
     @Test fun LI_24_25_shared_v2_vectors() {
         val vectors = checkNotNull(javaClass.getResourceAsStream("/golden-vectors-v2.json"))
             .bufferedReader().use { Json.decodeFromString<List<Vector>>(it.readText()) }
-        assertTrue(vectors.size >= 76)
+        assertTrue(vectors.size >= 130)
         for (v in vectors) {
             assertTrue(v.name, v.nutrients.keys.all { NutrientCatalog[it] != null })
             val result = LabelInsightsV2.evaluate(
-                InsightInput(InsightOrigin.CATALOG, v.basis, v.nutrients, printedServing = v.printedServing),
+                InsightInput(InsightOrigin.CATALOG, v.basis, v.nutrients, storedServing = v.storedServing, printedServing = v.printedServing),
                 InsightClassification.valueOf(v.classification.uppercase(java.util.Locale.ROOT)), v.verified)
             if (v.ineligible) { assertNull(v.name, result); continue }
             assertNotNull(v.name, result)
