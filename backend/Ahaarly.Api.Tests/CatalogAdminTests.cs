@@ -420,6 +420,36 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task LI_25a_classification_requires_evidence_and_is_cleared_on_changed_identity()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+
+        var form = ProductForm();
+        form["nutritionClassification"] = "food";
+        var invalid = await PostForm(admin, "/admin/catalog/new", form);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Contains("error-nutritionClassificationEvidence", await invalid.Content.ReadAsStringAsync());
+        form["nutritionClassificationEvidence"] = "Printed pack identifies a roasted snack.";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/catalog/new", form)).StatusCode);
+        var approved = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        Assert.Equal("food", approved.GetProperty("product").GetProperty("nutritionClassification").GetString());
+        Assert.NotEmpty(approved.GetProperty("nutritionInsights").GetProperty("labels").EnumerateArray());
+
+        form["version"] = "1";
+        form["reason"] = "Correct product identity";
+        form["name"] = "Corrected product name";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, EditUrl, form)).StatusCode);
+        var revised = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        Assert.Equal(2, revised.GetProperty("version").GetInt32());
+        Assert.False(revised.GetProperty("product").TryGetProperty("nutritionClassification", out _));
+        Assert.Empty(revised.GetProperty("nutritionInsights").GetProperty("labels").EnumerateArray());
+    }
+
+    [Fact]
     public async Task SC_24_SC_25_SC_26_mcp_requires_access_and_queues_versioned_changes_for_review()
     {
         using var keys = new AccessIssuer();
