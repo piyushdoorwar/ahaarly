@@ -1,6 +1,6 @@
 # 04 Settings
 
-Status: Approved (ST-21 preference feedback, LI-14 label insights preference and ST-05b implemented; CI/device acceptance pending; Terms of Service link implemented, CI/device acceptance and publication pending, PL-28)
+Status: Approved (ST-21 preference feedback, LI-14 label insights preference, ST-05b and LK-27 custom glass size reason implemented; CI/device acceptance pending; Terms of Service link implemented, CI/device acceptance and publication pending, PL-28)
 
 ## M2 acceptance checks
 
@@ -130,6 +130,10 @@ without it; only the features that call Claude ask for a key.
   30 days (default), 90 days, and Keep forever (DC-14). Selecting a value saves it immediately.
 - ST-20 **Glass size** for quick entries (QE-01): 200, 250 (default) or 300 mL, or a custom
   value within DH-10's limits.
+  LK-27 slice: in the custom dialog, Save stays off with "Enter a glass size greater than 0
+  and at most 100,000 mL." under the field, read as Save's state, from the same check that
+  enables it. A comma decimal is accepted as in the other amount fields. The preview has no
+  glass size control, so this slice is Android-only.
 
 ## Other settings screens
 
