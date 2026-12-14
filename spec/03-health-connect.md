@@ -120,3 +120,6 @@ not, is logged in `decisions.md`; it does not block M2 (R-01).
 
 The chat build removes that test button. To verify a write in the chat build, review and
 save an invented meal through CF-11, then check the resulting records in Health Connect.
+
+## HC — Settings information hierarchy (approved 2026-12-14)
+Separate Nutrition permission/availability and manage permissions, Dashboard data reads (nutrition, hydration, steps), Drink sync writes, and optional Share with Claude. Put granular Claude controls in a dedicated expandable subsection or subpage with visible description and enabled count when meaningful. Local dashboard reads never imply sharing. Preserve separate grants, paused/denied/unavailable, consent, disable/revoke, per-control pending/error and actual permission handling. Do not hide a blocking state or silently enable any permission. Implementation pending at approval.

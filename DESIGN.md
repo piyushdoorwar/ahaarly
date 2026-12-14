@@ -295,3 +295,6 @@ Display read-only identity and values as plain selectable text when copyability 
 
 ### Summary hierarchy (LK-48)
 Use one filled metric surface per meaningful group, no decorative nested tiles; large tabular actual values, smaller units, compact target context and plain secondary metrics. Chevron opens details, plus adds, refresh refreshes; source/status actions remain distinct. Steps uses the same metric hierarchy and keeps explicit refresh. Weekly charts retain data coverage and on-demand values. Avatar edit opens replace/remove actions rather than a separate permanent removal link.
+
+### Settings subpages (LK-49)
+Use compact plain secondary headers, status-first filled surfaces, a clear primary action, overflow for infrequent management, and readable open sections. Keep sensitive permissions distinct, consent and destructive confirmation intact; analytics shows cost/summary before detail and legal reading preserves complete disclosures. 16dp gutter, 24dp major groups, 12dp related controls, 48dp targets and visible focus. No new design variants.
