@@ -290,3 +290,24 @@ private fun NutritionInsightSheet(name: String, basis: String, result: InsightV2
         }
     }
 }
+
+
+/** LI-27a: compact approved search results. More warnings can never be hidden behind strengths. */
+@Composable
+internal fun CatalogCompactInsights(hit: com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryHit) {
+    if (!LocalShowLabelInsights.current) return
+    val colors = LocalAhaarlyColors.current
+    val compact = remember(hit.labelIds) { com.piyushdoorwar.ahaarly.core.barcode.compactNutritionLabels(hit.labelIds) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+        compact.visible.forEach { rule ->
+            InsightPill(if (rule.id == "contains_trans_fat") rule.label + " " + hit.basis.orEmpty() else rule.label, rule.kind)
+        }
+        if (compact.moreConcerns > 0) InsightPill("+${compact.moreConcerns} more concerns", "warning")
+        if (compact.moreStrengths > 0) InsightPill("+${compact.moreStrengths} more strengths", "positive")
+    }
+    if (hit.incomplete) Text("Some nutrition checks unavailable", color = colors.warning,
+        style = MaterialTheme.typography.bodySmall)
+    if (compact.visible.isEmpty() && !hit.incomplete)
+        Text("No applicable badges from this data", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+}
