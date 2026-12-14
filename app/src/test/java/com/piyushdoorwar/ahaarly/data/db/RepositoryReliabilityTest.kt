@@ -64,6 +64,22 @@ class RepositoryReliabilityTest {
         sync = EntrySyncRepository(dao, health, settings, drinks)
     }
 
+    @Test fun `RSI-03 persisted duplicate identity audit counts distinct remote rows only`() {
+        val observed = observedNutritionIdentities(setOf("a", "b", "c", "missing"), listOf(
+            "a" to "record-1", "a" to "record-1", "a" to "record-2",
+            "b" to "record-3", "b" to "record-3", "c" to "", "foreign" to "record-4", null to "record-5"))
+        assertEquals(mapOf("a" to true, "b" to false), observed)
+    }
+
+    @Test fun `RSI-03 no authorized read stays unobserved rather than zero duplicate success`() = runBlocking {
+        val audits = mutableListOf<com.piyushdoorwar.ahaarly.core.telemetry.WriteAuditSummary>()
+        val audited = EntrySyncRepository(dao, health, settings, drinks, startWriteAudit = { { audits += it } })
+        val food = proposal()
+        assertTrue(audited.approve(listOf(food), emptyList(), zone, { false }))
+        assertEquals(listOf(com.piyushdoorwar.ahaarly.core.telemetry.WriteAuditSummary(0, 0, 1)), audits)
+        assertEquals(1, health.writes)
+    }
+
     @After fun close() { db.close() }
 
     private fun row(id: String = "00000000-0000-4000-8000-000000000001", message: String = "message") = FoodEntry(
