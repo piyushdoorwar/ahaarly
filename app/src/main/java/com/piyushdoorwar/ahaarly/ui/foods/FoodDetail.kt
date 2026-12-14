@@ -69,6 +69,8 @@ internal fun FoodDetailPage(
     onAddBarcode: (() -> Unit)? = null, showBarcodeNudge: Boolean = false,
     onDismissBarcodeNudge: () -> Unit = {},
     modalActive: Boolean = false,
+    catalogStatus: String? = null,
+    onShareCatalog: (() -> Unit)? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     val food = ref.food
@@ -101,6 +103,7 @@ internal fun FoodDetailPage(
         ) {
             FoodIdentity(food, onRecheck)
             FoodLabelInsights(food)
+            SavedCatalogContribution(food, catalogStatus, onShareCatalog)
             if (showBarcodeNudge && onAddBarcode != null) BarcodeNudgeLine("Add barcode", true, onAddBarcode, onDismissBarcodeNudge)
             if (barcodeMatch) Text("This barcode is already in My Foods.", color = colors.muted)
             MacroSplit(food)
@@ -111,6 +114,30 @@ internal fun FoodDetailPage(
             Text("Update with AI")
         }
     }
+}
+
+@Composable
+private fun SavedCatalogContribution(food: MyFood, state: String?, onShare: (() -> Unit)?) {
+    if (state == null && onShare == null) return
+    val colors = LocalAhaarlyColors.current
+    val confirm = remember(food) { androidx.compose.runtime.mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+        Text("Shared catalog", style = MaterialTheme.typography.titleSmall)
+        Text(state?.let { com.piyushdoorwar.ahaarly.data.catalog.myFoodCatalogStatus(it) }
+            ?: "No catalog submission recorded on this device.", color = colors.muted)
+        if (onShare != null && state !in setOf("pending", "submitted", "already_listed")) {
+            androidx.compose.material3.TextButton(onClick = { confirm.value = true }) {
+                Text(if (state == null) "Submit saved product" else "Review and retry")
+            }
+        }
+    }
+    if (confirm.value && onShare != null) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirm.value = false },
+        title = { Text("Share this saved product?") },
+        text = { Text("Confirm that the barcode, brand, pack size and saved nutrition values match the printed label. Only product facts are shared for review, not your meals, photos or account details.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirm.value = false; onShare() }) { Text("Submit for review") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm.value = false }) { Text("Cancel") } },
+    )
 }
 
 @Composable

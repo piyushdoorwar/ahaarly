@@ -99,6 +99,7 @@ fun MyFoodsScreen(
     needsApiKey: Boolean = false,
 ) {
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
+    val catalogReceipts by vm.catalogReceipts.collectAsStateWithLifecycle(initialValue = emptyList())
     val pending by vm.pending.collectAsStateWithLifecycle()
     val recovery by vm.saveRecovery.collectAsStateWithLifecycle()
     val recoveryError by vm.saveRecoveryError.collectAsStateWithLifecycle()
@@ -160,6 +161,8 @@ fun MyFoodsScreen(
     if (selected != null) FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
         onDelete = { vm.requestDeletion(selected) }, onUpdate = { if (needsApiKey) edit = true else { selectedId = null; openChat(selected, null, false, false) } },
         barcodeMatch = selected.id == matchedSavedId,
+        catalogStatus = catalogReceipts.firstOrNull { it.foodId == selected.id }?.state,
+        onShareCatalog = if (vm.canReviewSavedCatalog(selected.food)) {{ vm.shareReviewedSavedFood(selected) }} else null,
         modalActive = edit || barcodeOpen || attachBarcodeTo != null || deletion != null || storing,
         onAddBarcode = if (selected.food.barcode == null && selected.food.source == MyFoodSource.LABEL_PHOTO) {
             { attachBarcodeTo = selected }

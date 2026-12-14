@@ -62,7 +62,7 @@ class AppContainer internal constructor(
     val database = Room.databaseBuilder(app, AhaarlyDatabase::class.java, "ahaarly.db")
         .addMigrations(conversationMigration(app), backupRestoreMigration(app), drinkMigration(app),
             usageRouteMigration(app), replyFailureMigration(app), foodEditMigration(app), promptVersionMigration(app),
-            syncOutboxMigration(app)).addCallback(syncOutboxCallback(app)).build()
+            syncOutboxMigration(app), com.piyushdoorwar.ahaarly.data.db.myFoodCatalogMigration(app)).addCallback(syncOutboxCallback(app)).build()
     val photos = PhotoStore(app)
     val keys = ApiKeyStore(app)
     val sessions = sessionStore ?: SessionStore(app)
@@ -90,6 +90,18 @@ class AppContainer internal constructor(
         if (startBackground) {
             background.launch { syncSettings.observe() }
             background.launch { driveScheduler.observe() }
+            background.launch {
+                database.myFoodCatalog().observe().collect { rows ->
+                    for (row in rows.filter { it.state == "pending" }) {
+                        try {
+                            if (com.piyushdoorwar.ahaarly.data.catalog.catalogDraftExpired(row.createdAt))
+                                database.myFoodCatalog().finish(row.foodId, row.operationId, "expired")
+                            else com.piyushdoorwar.ahaarly.data.catalog.MyFoodCatalogWorker.enqueue(app, row)
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: Exception) { /* Receipt remains pending; next startup retries scheduling. */ }
+                    }
+                }
+            }
         }
     }
 

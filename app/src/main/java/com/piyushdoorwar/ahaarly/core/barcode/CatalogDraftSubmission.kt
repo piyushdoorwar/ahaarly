@@ -46,6 +46,15 @@ internal data class CatalogDraftSubmission(
             return checked.copy(labelReader = reader, capture = capture)
         }
 
+        /** Explicitly reviewed saved label data: historical reader/photo-match is unknown. */
+        fun fromSavedLabel(food: MyFood, version: String): CatalogDraftSubmission? {
+            if (!CaptureQuestions.complete(food)) return null
+            val code = food.barcode ?: return null
+            val draft = fromLabel(food, code, LabelBarcodeMatch.NOT_SEEN, version) ?: return null
+            if (draft.brand == null || draft.quantity == null) return null
+            return draft.copy(labelReader = null, capture = null)
+        }
+
         fun fromWeb(food: MyFood, version: String): CatalogDraftSubmission? {
             val code = food.barcode ?: return null
             if (food.source != MyFoodSource.WEB_SEARCH || !isHttpsFoodSource(food.sourceUrl) ||

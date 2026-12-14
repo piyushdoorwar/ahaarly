@@ -284,10 +284,11 @@ data class LoggedMealGroup(val date: String, val meal_type: String)
 
 @Database(entities = [DrinkEntry::class, ChatMessage::class, FoodEntry::class, UsageRow::class, Conversation::class,
     StoredFood::class, ChatActionRow::class, PendingBackupRestore::class,
-    SyncChange::class, SyncClock::class, SyncSetting::class], version = 9)
+    SyncChange::class, SyncClock::class, SyncSetting::class, MyFoodCatalogReceipt::class], version = 10)
 abstract class AhaarlyDatabase : RoomDatabase() {
     abstract fun dayDao(): DayDao
     abstract fun drinkDao(): DrinkDao
     abstract fun backupDao(): BackupDao
     internal abstract fun syncOutbox(): SyncOutboxDao
+    internal abstract fun myFoodCatalog(): MyFoodCatalogDao
 }

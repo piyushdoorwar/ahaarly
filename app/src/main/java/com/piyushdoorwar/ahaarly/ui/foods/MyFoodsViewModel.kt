@@ -152,6 +152,32 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val dao = container.database.dayDao()
     private val repository = MyFoodRepository(container.database)
     val foods = repository.foods
+    internal val catalogReceipts = container.database.myFoodCatalog().observe()
+    internal fun canReviewSavedCatalog(food: MyFood): Boolean =
+        container.versionName?.let { CatalogDraftSubmission.fromSavedLabel(food, it) } != null
+
+    internal fun shareReviewedSavedFood(ref: FoodReference) {
+        viewModelScope.launch {
+            try {
+                val settings = container.settings.values.first()
+                val owner = settings.account?.id
+                val draft = container.versionName?.let { CatalogDraftSubmission.fromSavedLabel(ref.food, it) }
+                if (!settings.shareCatalogProducts || owner == null || draft == null) {
+                    android.widget.Toast.makeText(getApplication(), "Sign in, enable sharing and verify the label first.", android.widget.Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                container.settings.markCatalogSharingNoticeSeen()
+                if (repository.queueReviewedProduct(ref, owner, draft)) {
+                    container.database.myFoodCatalog().get(ref.id)?.let {
+                        com.piyushdoorwar.ahaarly.data.catalog.MyFoodCatalogWorker.enqueue(getApplication(), it)
+                    }
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                android.widget.Toast.makeText(getApplication(), "Couldn't queue sharing. Your saved food is unchanged.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     private val _storing = MutableStateFlow(false)
     internal val storing = _storing.asStateFlow()
     internal val saveFeedback = container.savedFoodFeedback.event
@@ -565,7 +591,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val owner = container.settings.values.first().account?.id
                 val previous = withContext(sessionWrites) { sessionStore.loadReviewedSave() }
                 val requested = ReviewedFoodSave(operationId, id ?: operationId, food, original,
-                    sourceAction, sessionId, owner, turnOffSharing)
+                    sourceAction, sessionId, owner, turnOffSharing, catalogDraft)
                 val review = if (previous == null) requested else {
                     // The original target and operation identity remain fixed across corrections.
                     if (previous.ownerId != owner || previous.operationId != requested.operationId ||
@@ -581,7 +607,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                             onError()
                             return@launch
                         }
-                        previous.copy(food = food, turnOffSharing = turnOffSharing)
+                        previous.copy(food = food, turnOffSharing = turnOffSharing, catalogDraft = catalogDraft)
                     } else previous
                 }
                 withContext(sessionWrites) { sessionStore.saveReviewedSave(review) }
@@ -610,7 +636,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         catch (e: CancellationException) { throw e }
                         catch (_: Exception) { }
                     }
-                    if (catalogDraft != null) viewModelScope.launch { queueCatalogDraft(catalogDraft) }
+                    // SC-12b: the product-only receipt was committed with the food.
+                    // AppContainer schedules independently of this editor's lifetime.
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
@@ -632,7 +659,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             dao.cancelPackagedShares()
         }
         check(container.settings.values.first().account?.id == review.ownerId)
-        val result = repository.saveReviewed(review)
+        val preferences = container.settings.values.first()
+        val safeReview = if (review.catalogDraft != null && preferences.shareCatalogProducts &&
+            preferences.account?.id != null && preferences.account?.id == review.ownerId && !review.turnOffSharing) {
+            container.settings.markCatalogSharingNoticeSeen()
+            review
+        } else review.copy(catalogDraft = null)
+        val result = repository.saveReviewed(safeReview)
         if (result != ReviewedFoodSaveResult.CONFLICT) {
             // Clear the matching chat before its receipt; a process death between
             // the two cleanup steps still leaves a safe receipt to check.

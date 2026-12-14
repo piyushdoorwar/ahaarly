@@ -176,6 +176,7 @@ internal class BackupRepository(
                         if (missing != preview.missingLogEntries)
                             throw RestoreReviewChanged(preview.copy(missingLogEntries = missing))
                         val previousChatPhotos = backup.messages().flatMap { it.imagePaths() }.distinct().filter(::isChatImagePath)
+                        database.myFoodCatalog().clear()
                         backup.clearActions()
                         backup.clearMessages()
                         backup.clearConversations()
