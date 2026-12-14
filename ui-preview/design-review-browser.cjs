@@ -72,8 +72,26 @@ async function run(){
       const history=polishPage.locator(".drawer .dialog-body > [data-filter]");
       assert.equal(await history.evaluate(e=>getComputedStyle(e).scrollbarWidth),"none");
       assert.equal(await history.evaluate(e=>getComputedStyle(e).overflowY),"auto");
-      await polishPage.locator("#preview-size").selectOption("360");
+      const dashboardRow=polishPage.getByRole("button",{name:"Dashboard",exact:true});
+      const newChatRow=polishPage.getByRole("button",{name:"New chat",exact:true});
+      for (const size of ["412","360"]) {
+        await polishPage.locator("#preview-size").selectOption(size);
+        const navGeometry=await dashboardRow.evaluate(e=>{
+          const style=getComputedStyle(e);
+          const glyph=e.querySelector(".drawer-leading .icon");
+          const trailing=e.querySelector(":scope > .icon:last-child");
+          return {height:e.getBoundingClientRect().height,border:style.borderTopWidth,
+            leading:glyph.getBoundingClientRect().width,trailing:trailing.getBoundingClientRect().width,
+            trailingGlyph:trailing.querySelector("use").getAttribute("href")};
+        });
+        assert.ok(navGeometry.height>=56,"LK-43 drawer destination height");
+        assert.deepEqual({border:navGeometry.border,leading:navGeometry.leading,trailing:navGeometry.trailing,trailingGlyph:navGeometry.trailingGlyph},
+          {border:"0px",leading:20,trailing:20,trailingGlyph:"#next"});
+        assert.equal(await newChatRow.locator('use[href="#next"]').count(),0,"Direct actions must not have navigation chevrons");
+      }
       assert.ok(await history.evaluate(e=>{e.scrollTop=100;return e.scrollTop>0;}));
+      await dashboardRow.click();
+      assert.ok(await polishPage.getByText("Nutrition, hydration and activity",{exact:true}).isVisible());
     } finally {await polishPage.close();}
     await openSettings();
     const nav=app.locator(".settings-navigation .link-row");

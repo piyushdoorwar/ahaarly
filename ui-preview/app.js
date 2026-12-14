@@ -495,8 +495,9 @@ function block(d) {
     case "drawerBrand": return add(el("div", "drawer-brand"), [
       block({ type: "mark", filled: true }), el("h2", "", "Ahaarly")
     ]);
-    case "drawerAction": return act("drawer-action", d.label, d.action, [
-      add(el("span", "drawer-leading"), [labelIcon(d.name)]), el("span", "", d.label)
+    case "drawerAction": return act("drawer-action" + (d.destination ? " drawer-destination" : ""), d.label, d.action, [
+      add(el("span", "drawer-leading"), [labelIcon(d.name)]), el("span", "drawer-action-label", d.label),
+      d.destination && labelIcon("next")
     ]);
     case "chatSearch": {
       if (!d.active) {

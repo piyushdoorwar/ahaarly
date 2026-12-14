@@ -40,6 +40,15 @@ class NavigationSmokeTest {
         clickText("Continue with Google")
         waitText("Message Ahaarly")
         assertNotNull(runBlocking { app.container.sessions.useSaved() })
+
+        // LK-43/46: the shared flat drawer destination still opens Dashboard and returns to chat.
+        clickIcon("Chat menu")
+        waitText("Dashboard")
+        compose.onAllNodesWithText("Dashboard", substring = false).onFirst().assertHasClickAction().performClick()
+        waitText("Nutrition, hydration and activity")
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitText("Message Ahaarly")
+
         compose.onNode(hasSetTextAction()).assertIsDisplayed().performTextInput("250 ml water")
         clickIcon("Send")
         clickText("Review and save")

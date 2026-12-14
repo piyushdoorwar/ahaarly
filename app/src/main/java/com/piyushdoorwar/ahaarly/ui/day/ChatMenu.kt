@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
+import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.hoverable
@@ -141,7 +142,10 @@ internal fun ChatMenu(
                     style = MaterialTheme.typography.titleMedium, color = colors.ink)
             }
             Column(Modifier.padding(top = AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
-                MenuButton("Dashboard", AppIcons.dashboard, !action.busy) { close(); openDashboard() }
+                AppNavigationRow(
+                    title = "Dashboard", icon = AppIcons.dashboard, enabled = !action.busy,
+                    onClick = { close(); openDashboard() },
+                )
                 if (searchSession.editing) ChatSearchField(query, onQueryChange = { query = it })
                 else ChatSearchActivation(query, onActivate = { searchSession = searchSession.activate() },
                     onClear = { query = "" })
