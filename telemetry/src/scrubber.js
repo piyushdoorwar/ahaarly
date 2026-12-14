@@ -252,7 +252,7 @@ export function finiteMetric(value, max = 1e12) {
 // RSI-01/02: fixed categories only. Missing or malformed aggregates are not successes.
 export function sanitizeLearning(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const skills = ["unknown", "reply", "food_proposal", "meal_plan", "app_action", "choice", "my_food_draft", "my_food_reply", "my_food_choice"];
+  const skills = ["unknown", "reply", "food_proposal", "meal_plan", "app_action", "choice", "my_food_draft", "my_food_reply", "my_food_choice", "my_food_editor"];
   const outcomes = ["proposal_ready", "reply_ready", "unresolved", "invalid", "denied", "cancelled", "provider_failure", "local_failure", "confirmed", "user_edited", "discarded", "review_blocked"];
   const errors = new Set(["", "correction_limit", "lookup_limit", "plan_meal_obsolete", "refused", "cut_off", "stopped", "local_failure", ...ALLOWED_ERROR_REASONS]);
   const {skill = "unknown", outcome = "unresolved", promptVersion = "", tier = "", error = ""} = raw;
@@ -286,7 +286,7 @@ export function executionQuality(summary) {
   if (summary.outcome === "cancelled") return "cancelled";
   if (!["proposal_ready","reply_ready"].includes(summary.outcome)) return "not_ready";
   if (["choice","my_food_choice","app_action"].includes(summary.skill)) return "review_or_choice";
-  if (summary.skill === "unknown" || attempts === 0) return "unobserved";
+  if (["unknown","my_food_editor"].includes(summary.skill) || attempts === 0) return "unobserved";
   if (corrections > 0 || summary.validationFailures > 0) return "recovered_ready";
   return attempts === 1 ? "first_pass_ready" : "multi_call_ready";
 }
