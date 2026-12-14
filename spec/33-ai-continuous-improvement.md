@@ -190,8 +190,7 @@ without deleting its history. No automatic selection of a newer version or mergi
 of contradictory instructions. Recent windows protect unreviewed candidates from
 retention; stale unreviewed candidate purge deletes its windows atomically and retains
 audit. Reviewed history remains preserved. The operator view exposes counts and
-conflict status, not personal events. Live adapter, automatic stale-version discovery,
-cross-candidate semantic consolidation and production migration remain planned; CI pending.
+conflict status, not personal events. Cross-candidate typed consolidation slice: the explicitly equivalent LabelCapture invalid-input/unavailable-capability pair is grouped for review by a deterministic representative at the same base version. Distinct triggers and fingerprints remain immutable so synthetic evidence and evaluation coverage are not silently rewritten. Other skills and typed defects stay separate. Related base versions are displayed without declaring a deployed version; overlapping UTC days are counted but evidence is never pooled across drafts. Invalid or contradictory same-version open peer policy blocks evaluation acquisition and publication; explicit operator retirement removes the peer block, retaining history. Bounded same-version comparison fails closed if truncated. The isolated review detail exposes related drafts and overlap; no automatic merging, approval, activation or live adapter. CI, broader semantic taxonomy, trusted cohort provenance, deployed-version discovery and production migration remain pending.
 
 An isolated, unregistered EF context maps draft candidates and draft-created audit
 records to learning.candidates and learning.audit_entries, with UUIDv7 IDs, row
