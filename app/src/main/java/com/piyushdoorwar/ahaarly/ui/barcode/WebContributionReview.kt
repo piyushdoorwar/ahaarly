@@ -6,6 +6,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
+import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,11 +28,16 @@ import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.isHttpsFoodSource
 
 @Composable
-internal fun WebSourceLink(url: String?) {
+internal fun WebSourceLink(url: String?, enabled: Boolean = true) {
     val handler = LocalUriHandler.current
+    var failed by remember(url) { mutableStateOf(false) }
     if (url != null && isHttpsFoodSource(url)) {
         Text(url)
-        TextButton(onClick = { runCatching { handler.openUri(url) } }) { Text("Open source page") }
+        TextButton(enabled = enabled, onClick = {
+            failed = runCatching { handler.openUri(url) }.isFailure
+        }) { Text(if (failed) "Retry opening source" else "Open source page") }
+        if (failed) Text("Couldn't open the source page. Try again.", color = LocalAhaarlyColors.current.danger,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }
 
@@ -34,25 +46,37 @@ internal fun WebSourceLink(url: String?) {
 internal fun WebContributionReview(food: MyFood, onBack: () -> Unit, busy: Boolean = false,
     saveError: String? = null, onSave: (CatalogDraftSubmission?) -> Unit) {
     var attemptedSave by remember(food) { mutableStateOf(false) }
+    var pending by remember(food) { mutableStateOf<WebSaveChoice?>(null) }
     val app = LocalContext.current.applicationContext as AhaarlyApp
     val settings by app.container.settings.values.collectAsStateWithLifecycle(initialValue = null)
     val draft = app.container.versionName?.let { CatalogDraftSubmission.fromWeb(food, it) }
-    val canShare = settings?.let { it.shareCatalogProducts && it.account != null } == true && draft != null
-    AlertDialog(onDismissRequest = { if (!busy) onBack() }, title = { Text("Confirm web product") },
+    val feedback = webReviewFeedback(settings != null, settings?.shareCatalogProducts == true,
+        settings?.account != null, draft != null, pending, busy)
+    LaunchedEffect(busy, pending) {
+        if (!busy) pending = null
+    }
+    fun submit(choice: WebSaveChoice) {
+        if (busy || pending != null || choice == WebSaveChoice.SHARE && !feedback.canShare) return
+        pending = choice
+        attemptedSave = true
+        onSave(if (choice == WebSaveChoice.SHARE) draft else null)
+    }
+    AlertDialog(onDismissRequest = { if (feedback.enabled) onBack() }, title = { Text("Confirm web product") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Check the source page shows the exact barcode, pack and nutrition values. Web results may be outdated or wrong.")
-            WebSourceLink(food.sourceUrl)
-            if (canShare) Text("Save and share sends only the product details, barcode, nutrition and source URL for review. No photos or food log. You can turn sharing off in Settings.")
-            else Text("Save locally. Sharing is unavailable or disabled.")
-            if (attemptedSave && busy) Text("Saving…")
-            if (attemptedSave && !busy && saveError != null) Text(saveError, color = LocalAhaarlyColors.current.danger)
+            WebSourceLink(food.sourceUrl, enabled = feedback.enabled)
+            if (feedback.canShare) Text("Save and share sends only the product details, barcode, nutrition and source URL for review. No photos or food log. You can turn sharing off in Settings.")
+            else feedback.unavailable?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            feedback.progress?.let { ActivityStatusLine(it, ActivityStatus.RUNNING) }
+            if (attemptedSave && feedback.enabled && saveError != null)
+                ActivityStatusLine(saveError, ActivityStatus.FAILED)
         } }, confirmButton = {
-            if (canShare) TextButton(enabled = !busy, onClick = { attemptedSave = true; onSave(draft) }) { Text("Save and share") }
-            else TextButton(enabled = !busy, onClick = { attemptedSave = true; onSave(null) }) { Text("Save locally") }
+            if (feedback.canShare) TextButton(enabled = feedback.enabled, onClick = { submit(WebSaveChoice.SHARE) }) { Text("Save and share") }
+            else TextButton(enabled = feedback.enabled, onClick = { submit(WebSaveChoice.LOCAL) }) { Text("Save locally") }
         }, dismissButton = {
             Column {
-                if (canShare) TextButton(enabled = !busy, onClick = { attemptedSave = true; onSave(null) }) { Text("Save locally") }
-                TextButton(enabled = !busy, onClick = onBack) { Text("Back to review") }
+                if (feedback.canShare) TextButton(enabled = feedback.enabled, onClick = { submit(WebSaveChoice.LOCAL) }) { Text("Save locally") }
+                TextButton(enabled = feedback.enabled, onClick = onBack) { Text("Back to review") }
             }
         })
 }

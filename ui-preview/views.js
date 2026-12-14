@@ -274,6 +274,19 @@ const Ahaarly = (() => {
   const receiptFoodName = food => [food.name, food.brand, food.size].filter(Boolean).join(", ");
   const receiptItem = (text, amount) => row("entry-heading", t(text), amount && t(amount, "label", "muted"));
   // LK-24/26: one review offer owns feedback, not every receipt in the chat.
+  function webProductFeedback(sharing, cited, pending, error, busy = false) {
+    const canShare = sharing && cited;
+    return {canShare,enabled:!pending && !busy,pending:Boolean(pending),
+      unavailable:!sharing ? "Sharing is turned off in Settings. You can still save locally."
+        : !cited ? "This result is not eligible for sharing. You can still save locally." : "",
+      detail:pending === "share" ? "Saving on this device before requesting catalog review…"
+        : pending === "local" ? "Saving on this device…" : error || ""};
+  }
+  function unchangedWebFixture(original, reviewed) {
+    return Boolean(original?.webResult) &&
+      ["name","brand","size","code","amount","unit",...D.nutrients.map(([key])=>key)]
+        .every(key => (original[key] ?? null) === (reviewed[key] ?? null));
+  }
   function foodReviewKey(chatId, index, itemId = null) {
     return JSON.stringify([chatId,index,itemId]);
   }
@@ -1180,12 +1193,29 @@ const Ahaarly = (() => {
           update,
           field("Barcode number", "code", draft.code ?? data.code ?? "", "numeric"),
           data.missing ? [t(missing, "bodyMedium", "warning"), button("Photograph the label", ["barcodeFallback", true], "text"),
-            manual] : button("Scan barcode", open("scanner", data, true), "text"),
+            !data.seed && button("Search the web (sample)", open("webSearchFixture", data, true), "text"), manual] : button("Scan barcode", open("scanner", data, true), "text"),
           data.problem && t(data.problem, "bodyMedium", "warning"),
           !data.missing && (data.unavailable || blocked && D.canonicalBarcode(draft.code ?? data.code)) &&
             [button("Photograph the label", ["barcodeFallback", true], "text"), manual],
           data.missing ? row("end", cancel()) : node("drinkProposalFooter", {...barcodeEntryFooter(draft.code ?? data.code),
             label: blocked ? "Look up saved food" : data.problem ? "Try again" : "Look up", action:["lookup"]})
+        ]);
+      }
+      case "webSearchFixture": return confirm("Search the web?",
+        "In the app, this uses your own AI key and sends only the barcode and product research instructions. This preview uses invented product data and makes no search.",
+        "Show sample result", ["webSearchFixture"]);
+      case "webProductReview": {
+        const feedback = webProductFeedback(s.settings.shareCatalogProducts !== false, Boolean(data.food?.webResult), selectedModal.pending, selectedModal.error, Boolean(ui.busy));
+        return modal("Confirm web product", [
+          t("Check the source page shows the exact barcode, pack and nutrition values. Web results may be outdated or wrong."),
+          t(data.food?.name || "Product", "title"),
+          t("Sample citation: " + (data.food?.sourceUrl || "Unavailable"), "label", "muted"),
+          feedback.canShare ? t("Save and share sends only product details, barcode, nutrition and source URL for review. No photos or food log.")
+            : t(feedback.unavailable, "bodyMedium", "muted"),
+          feedback.detail && node("status", {text:feedback.detail,state:feedback.pending ? "running" : "failed",live:true}),
+          row("end", button("Back to review", feedback.enabled ? ["close"] : null, "text"),
+            button("Save locally", feedback.enabled ? ["saveWebProduct",false] : null, "text"),
+            feedback.canShare && button("Save and share", feedback.enabled ? ["saveWebProduct",true] : null))
         ]);
       }
       case "barcodeActions": return modal("Barcode", [
@@ -1200,7 +1230,7 @@ const Ahaarly = (() => {
       ], "capture-sheet");
       case "packaged": {
         const f = data.food || product;
-        const source = data.saved ? "This barcode is already in My Foods." : f.catalog ? "Ahaarly catalog · Version 1" : "";
+        const source = data.saved ? "This barcode is already in My Foods." : f.catalog ? "Ahaarly catalog · Version 1" : f.webResult ? "Web result · Check the source and all values before saving." : "";
         const reason = D.packagedReviewReason(f, draft.amount ?? packagedAmount(f),
           draft.date ?? data.date ?? chat.date ?? today, draft.time ?? "");
         return modal("Log packaged food", [
@@ -1233,6 +1263,7 @@ const Ahaarly = (() => {
         ], "sheet");
         return modal(data.id ? "Edit saved food" : data.barcode && data.origin === "day" ? "Packaged food details" : "Save to My Foods", [
           f.code && t("Barcode " + f.code, "label", "muted"),
+          source?.webResult && t("Web result · Verify source: " + source.sourceUrl, "label", "muted"),
           data.catalog && t("Ahaarly catalog · Version 1", "label", "muted"),
           data.origin !== "day" && foodChanges(s.foods, data.fromLog ? { ...f, id: undefined } : f),
           data.draft && ui.sourceFood && (logPortionComparison(ui.sourceFood, f) || node("logPortionComparison")),
@@ -1425,7 +1456,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

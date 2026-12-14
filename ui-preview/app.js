@@ -1359,7 +1359,7 @@ function upsert(list, item) {
 function proposalAt(chat, index) {
   return index == null ? chat.proposal : chat.messages[index]?.proposal;
 }
-function saveReview(source, index) {
+function saveReview(source, index, shareWeb = false) {
   const chat = day();
   const message = index == null ? chat : chat.messages[index];
   const pending = source === "chat" ? proposalAt(chat, index) : ui.review;
@@ -1388,6 +1388,7 @@ function saveReview(source, index) {
     saved.drinks.push(item.id);
   }
   if (pending.saveFood) saveProduct(pending.saveFood);
+  if (shareWeb) state.settings.catalogSharingNoticeSeen = true;
   const written = [...saved.foods, ...saved.edits.map(edit => edit.id)];
   const count = written.length + saved.drinks.length;
   if (source === "chat") {
@@ -1419,7 +1420,9 @@ function saveReview(source, index) {
   close(true);
   const drinkWrites = state.settings.syncDrinks ? saved.drinks : [];
   if ((writesNutrition && written.length) || drinkWrites.length) syncLog(writesNutrition ? written : [], drinkWrites);
-  notify(count === 1 ? "Entry saved locally" : count + " entries saved locally");
+  notify(shareWeb ? "Entry saved locally. Sample catalog review requested."
+    : count === 1 ? "Entry saved locally" : count + " entries saved locally");
+  return true;
 }
 function syncLog(ids, drinkIds = []) {
   if (ui.busy) return;
@@ -1664,7 +1667,7 @@ function dispatch(action) {
   const data = m.data;
   const draft = m.draft;
   const previousModal = ui.modal?.id;
-  if ((m.id === "review" || m.id === "editDrink" && m.data.proposal) && m.pending) return;
+  if ((m.id === "review" || m.id === "webProductReview" || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
     case "go": go(a, b); break;
     case "back": back(); break;
@@ -1973,6 +1976,10 @@ function dispatch(action) {
       const pending = a === "chat" ? proposalAt(day(), b) : ui.review;
       const blocked = V.reviewSaveReason(pending, state.foodLog, Boolean(ui.busy), day());
       if (blocked) { m.error = blocked; draw(); return; }
+      if (a === "manual" && pending.saveFood?.webResult) {
+        open("webProductReview", {food:pending.saveFood,origin:"day"});
+        break;
+      }
       m.pending = true;
       m.error = "";
       draw();
@@ -2141,6 +2148,57 @@ function dispatch(action) {
     case "lookup": lookup(value(draft.code ?? data.code), data); break;
     case "scanSample": lookup(V.product.code, data); break;
     case "scanUnknown": lookup(V.unknownBarcode, data); break;
+    case "webSearchFixture": {
+      if (ui.busy || m.id !== "webSearchFixture" || data.seed || !data.missing) break;
+      const code = canonicalBarcode(data.code);
+      if (!code) break;
+      const food = {...V.product, name:"Sample oat flakes", brand:"Example brand", code,
+        webResult:true, sourceUrl:"https://example.invalid/sample-product", id:data.savedId};
+      open(data.origin === "day" ? "packaged" : "foodEditor",
+        {...data,food,barcode:true},true);
+      break;
+    }
+    case "saveWebProduct": {
+      if (m.id !== "webProductReview" || ui.busy) break;
+      const feedback = V.webProductFeedback(state.settings.shareCatalogProducts !== false,
+        Boolean(data.food?.webResult), m.pending,m.error,Boolean(ui.busy));
+      if (!feedback.enabled || a && !feedback.canShare) break;
+      m.pending = a ? "share" : "local";
+      m.error = "";
+      draw();
+      const mode = ui.mode;
+      setTimeout(() => {
+        if (ui.modal !== m) return;
+        delete m.pending;
+        if (mode === "web-product-save-failure") {
+          m.error = "Couldn't save the food. Your review is still here; try again.";
+        } else if (data.origin === "day") {
+          const shareNow = a && state.settings.shareCatalogProducts !== false && data.food.webResult;
+          if (a && !shareNow) m.error = "Sharing is no longer available. Choose Save locally.";
+          else if (ui.review?.saveFood !== data.food) m.error = "This review changed. Go back and review it again.";
+          else saveReview("manual",undefined,Boolean(shareNow));
+        } else {
+          const previous = structuredClone(state);
+          if (a && (state.settings.shareCatalogProducts === false || !data.food.webResult)) {
+            m.error = "Sharing is no longer available. Choose Save locally.";
+          } else {
+            try {
+              saveProduct(data.food);
+              if (a) state.settings.catalogSharingNoticeSeen = true;
+              localStorage.setItem(storageKey,JSON.stringify(state));
+              close(true);
+              notify(a ? "Saved to My Foods. Sample catalog review requested." : "Saved to My Foods");
+            } catch (_) {
+              state = previous;
+              m.error = "Couldn't save the food. Your review is still here; try again.";
+            }
+          }
+        }
+        draw();
+        if (ui.modal) focusOverlay();
+      },350);
+      return;
+    }
     case "barcodeFallback": {
       const code = canonicalBarcode(draft.code ?? data.code ?? data.food?.code);
       if (!code) { notify("Enter a valid 8, 12, 13 or 14 digit barcode."); break; }
@@ -2217,6 +2275,14 @@ function dispatch(action) {
         close();
         notify("Saved to My Foods");
         break;
+      }
+      if (source?.webResult) {
+        const unchanged = V.unchangedWebFixture(source,f);
+        if (!unchanged) { delete f.webResult; delete f.sourceUrl; }
+        if (data.origin !== "day") {
+          open("webProductReview",{food:f,origin:"foods"});
+          break;
+        }
       }
       if (data.fromLog) delete f.id;
       if (data.origin === "day") { close(true); open("packaged", { food: f, origin: "day", date: data.date }); break; }

@@ -3,7 +3,7 @@
 Status: Approved 2026-12-09. Operator catalog management, MCP, server draft intake
 and the reviewed barcode lookup are built. My Foods can share a reviewed barcode
 label-photo draft, with on-device barcode matching and background retry. Cited web
-search and barcode nudges are built, and so is automatic capture and sharing from
+search and barcode nudges are built (SC-07/LK-24/26 confirmation feedback implemented; CI/device/browser acceptance pending), and so is automatic capture and sharing from
 [31 Packaged food capture](31-packaged-food-capture.md) (PK-17 to PK-20), which changes
 SC-06, SC-07, SC-08 and SC-19. On-device text reading (spec 28) is built in My Foods;
 its products are not shared until the LR-10 calibration is done. My Foods provenance and the allowlisted seeding loop are
@@ -330,3 +330,5 @@ Kept in place until the code catches up, each marked with a pointer here:
 ## Button microinteraction integration (planned)
 
 WS-10 (spec 29) and LK-26..32 (spec 30): operator action feedback reflects committed draft or approved revision separately; maintain existing confirmation, reason, stale revision, authorization and audit contracts. Explain unavailable approve/delete/add actions and preserve field errors/input; support explicit permitted identifier copying with truthful local feedback. No gesture-only destructive action, no optimistic approval, no new persistent clipboard logging.
+
+SC-07 / LK-24/26 web confirmation slice: name the local save or save-before-share operation on the existing confirmation, lock repeated activation and Back while saving, explain unavailable sharing and source-opening failure, and retain errors for retry. Local save, explicit contribution consent, provenance and catalog worker contracts are unchanged. Preview uses an invented cited result and simulated local storage failure; no provider calls or actual contribution. Unit and preview regressions added; CI/device/browser acceptance pending. No architecture or Terms change.
