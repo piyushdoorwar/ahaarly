@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, and cited web-product confirmation feedback); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..35 borders and field outlines and LK-36..40 spacing Draft 2026-12-13, not built)
+Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, and catalog-sharing confirmation preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..35 borders and field outlines and LK-36..40 spacing Draft 2026-12-13, not built)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -509,3 +509,7 @@ Spec 14: scoped preparation and dismissal feedback for food review offers and ta
 ### LK-24/26 web-product confirmation feedback
 
 SC-07: local save and save-before-share identify the pending choice, explain unavailable sharing, lock duplicate submission and retain retryable errors. Source opening failure is visible. Preview adds an invented cited result and failure fixture. Existing consent and persistence remain authoritative. CI/device/browser acceptance pending. No architecture or Terms change.
+
+### LK-25/26 catalog-sharing confirmation preview parity
+
+SC-08 / PK-18: align the label-sharing preview with the existing Android first-share decision and separate operator submission. Show scoped progress, preserve review on failure, and distinguish a local commit from a failed contribution. Guard repeated activation and Back; use synthetic fixtures only. CI/browser acceptance pending. No architecture or Terms change.

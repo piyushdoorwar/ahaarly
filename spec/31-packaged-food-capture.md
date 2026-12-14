@@ -1,6 +1,6 @@
 # 31 Packaged food capture
 
-Status: Approved (existing requirements built; BC-05/LK-27 portion validation implemented (CI/device acceptance pending); spec 33 learning integration planned). Previous status: Built 2026-12-11 (PK-01 to PK-20). Products read by the spec 28 OCR rules are
+Status: Approved (existing requirements built; BC-05/LK-27 portion validation implemented (CI/device acceptance pending); PK-18/LK-25/26 catalog-sharing preview parity implemented (CI/browser acceptance pending); spec 33 learning integration planned). Previous status: Built 2026-12-11 (PK-01 to PK-20). Products read by the spec 28 OCR rules are
 saved but not shared until the LR-10 calibration is done. PK-Q1..PK-Q5 answered 2026-12-10 with the
 proposed defaults ([open questions](open-questions.md)).
 

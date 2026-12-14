@@ -274,6 +274,55 @@ const Ahaarly = (() => {
   const receiptFoodName = food => [food.name, food.brand, food.size].filter(Boolean).join(", ");
   const receiptItem = (text, amount) => row("entry-heading", t(text), amount && t(amount, "label", "muted"));
   // LK-24/26: one review offer owns feedback, not every receipt in the chat.
+  // SC-08 / PK-18: a first label contribution waits for consent, later eligible ones do not.
+  function catalogSaveRoute(settings, eligible, seed) {
+    if (settings.shareCatalogProducts === false || !eligible) return seed ? "blocked" : "local";
+    return seed || !settings.catalogSharingNoticeSeen ? "confirm" : "automatic";
+  }
+  function catalogConfirmationFeedback(settings, seed, pending, error, busy = false) {
+    const firstShare = !settings.catalogSharingNoticeSeen;
+    const canShare = settings.shareCatalogProducts !== false;
+    return {firstShare, canShare, enabled:!pending && !busy, pending:Boolean(pending),
+      localChoice:!seed ? firstShare && canShare ? "off" : "local" : null,
+      detail:pending === "seed" ? "Submitting draft for review…"
+        : pending === "share" ? "Saving on this device before requesting catalog review…"
+        : pending === "off" ? "Turning sharing off and saving locally…"
+        : pending === "local" ? "Saving on this device…" : error || ""};
+  }
+  // All writes here are browser fixtures. Construct a candidate before attempting persistence.
+  function catalogFixtureSave(state, food, choice, seed, mode, origin) {
+    if (seed ? choice !== "seed" : !["local","off","share"].includes(choice))
+      return {error:"Choose an available action."};
+    if (["share","seed"].includes(choice) && state.settings.shareCatalogProducts === false)
+      return {error:"Sharing is turned off. Return to review or save locally."};
+    if (seed && state.canSeedCatalog === false)
+      return {error:"This account no longer has seeding access."};
+    if (seed && (mode === "offline" || mode === "catalog-seed-failure"))
+      return {error:"Couldn't submit the draft. Your review is still available to retry."};
+    if (!seed && mode === "catalog-local-failure")
+      return {error:"Couldn't save the food. Your changes are still here; try again."};
+    const next = structuredClone(state);
+    if (!seed) {
+      const existing = D.savedFoodFor(next.foods,food);
+      const {id,meal,time,date,synced,syncError,low,...reference} = food;
+      const record = {...reference,id:existing?.id || id || next.nextId++};
+      const at = next.foods.findIndex(item=>item.id===record.id);
+      if (at < 0) next.foods.push(record); else next.foods[at] = record;
+      const chat = next.chats.find(c=>c.id===next.dayChat);
+      if (origin?.actionIndex != null && chat?.messages[origin.actionIndex]?.action)
+        chat.messages[origin.actionIndex].action.done = "Saved to My Foods";
+      const suggestion = chat?.messages[origin?.suggestionIndex]?.suggestions?.find(item=>item.id===origin?.itemId);
+      if (suggestion) suggestion.done = true;
+    }
+    if (choice === "off") next.settings.shareCatalogProducts = false;
+    if (choice === "share" || choice === "seed") next.settings.catalogSharingNoticeSeen = true;
+    next.foodSession = null;
+    const queueFailed = choice === "share" && mode === "catalog-queue-failure";
+    return {next, message:seed ? "Sample draft submitted for review"
+      : queueFailed ? "Food saved locally. Sharing couldn't be queued."
+      : choice === "share" ? "Saved to My Foods. Sample product queued for review."
+      : choice === "off" ? "Saved to My Foods. Sharing turned off." : "Saved to My Foods"};
+  }
   function webProductFeedback(sharing, cited, pending, error, busy = false) {
     const canShare = sharing && cited;
     return {canShare,enabled:!pending && !busy,pending:Boolean(pending),
@@ -1256,6 +1305,9 @@ const Ahaarly = (() => {
         const source = data.food || (data.draft ? ui.draft : data.id ? s.foods.find(f => f.id === data.id) : s.foodLog.find(f => f.id === data.fromLog));
         const f = { name: "", amount: 1, unit: "serving", ...source, ...draft };
         const save = node("foodEditorSave", { reason: D.foodEditorBlockReason(f, data.equivalentFor) });
+        if (selectedModal.pending) return modal("Save to My Foods", [
+          t(f.name,"title"), node("status",{text:catalogConfirmationFeedback(s.settings,false,selectedModal.pending,"").detail,state:"running",live:true})
+        ],"sheet");
         if (data.equivalentFor) return modal("Edit saved food", [
           t(f.name, "title"), t("Reference portion: " + portion(f), "label", "muted"),
           row("split", field("Equivalent", "equivalent", f.equivalent, "decimal"), field("g or ml", "equivalentUnit", f.equivalentUnit)),
@@ -1275,15 +1327,23 @@ const Ahaarly = (() => {
           // SK-27: a serving or piece without a weight or volume cannot convert g or mL amounts later.
           !/^(g|kg|ml|l)$/i.test(f.unit || "") && !(Number(f.equivalent) > 0) && t("Add a weight or volume so other amounts can be logged.", "label", "muted"),
           section("Nutrition per reference portion", nutrientFields(f), draft.more && nutrientFields(f, true)),
-          button(draft.more ? "Show fewer fields" : "More nutrients", ["formToggle", "more"], "text"), save
+          button(draft.more ? "Show fewer fields" : "More nutrients", ["formToggle", "more"], "text"),
+          selectedModal.error && node("status",{text:selectedModal.error,state:"failed",live:true}), save
         ], "sheet");
       }
-      case "shareCatalogProduct": return modal(data.seed ? "Submit this product for review?" : "Share this product for review?", [
-        t("Share if the product details and nutrition values match the photographed label.", "bodyMedium"),
-        !s.settings.catalogSharingNoticeSeen && t("Ahaarly receives product details only. Your photo and food log stay out of the catalog. An operator reviews the draft before it appears in scans. You can turn this off in Settings.", "bodyMedium"),
-        row("end", data.seed ? cancel() : button("Save to My Foods only", ["saveCatalogProduct", false], "text"),
-          button(data.seed ? "Submit draft" : "Save and share", ["saveCatalogProduct", true]))
-      ]);
+      case "shareCatalogProduct": {
+        const feedback = catalogConfirmationFeedback(s.settings,Boolean(data.seed),selectedModal.pending,selectedModal.error,Boolean(ui.busy));
+        const action = choice => feedback.enabled ? ["saveCatalogProduct",choice] : null;
+        return modal(data.seed ? "Submit this product for review?" : "Share new products with Ahaarly?", [
+          t("Share if the product details and nutrition values match the photographed label.", "bodyMedium"),
+          feedback.firstShare && t("When you save a new packaged product read from its label, Ahaarly automatically sends its barcode, name, brand, pack size and label nutrition for review. Your photos and what you ate are never sent to the catalog. Turn this off in Settings at any time.", "bodyMedium"),
+          !feedback.canShare && t("Sharing is turned off in Settings.", "bodyMedium","muted"),
+          feedback.detail && node("status",{text:feedback.detail,state:feedback.pending ? "running" : "failed",live:true}),
+          row("end", button("Back to review",feedback.enabled ? ["close"] : null,"text"),
+            !data.seed && button(feedback.localChoice === "off" ? "Turn off" : "Save to My Foods only",action(feedback.localChoice),"text"),
+            feedback.canShare && button(data.seed ? "Submit draft" : "OK",action(data.seed ? "seed" : "share")))
+        ]);
+      }
       case "seedAlreadyListed": return modal("Already in the catalog", [
         t(data.product, "bodyMedium"),
         row("end", button("Done", ["close"], "text"), button("Scan next", open("scanner", { origin: "foods", seed: true }, true)))
@@ -1456,7 +1516,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, webProductFeedback, unchangedWebFixture, catalogSaveRoute, catalogConfirmationFeedback, catalogFixtureSave, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

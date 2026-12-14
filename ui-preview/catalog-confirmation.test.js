@@ -1,0 +1,55 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const V = require("./views.js");
+const sample = {...V.product,code:V.unknownBarcode,source:"label_photo"};
+test("SC-08 PK-18 first share is one-time and seeding always confirms",()=>{
+  assert.equal(V.catalogSaveRoute({},true,false),"confirm");
+  assert.equal(V.catalogSaveRoute({catalogSharingNoticeSeen:true},true,false),"automatic");
+  assert.equal(V.catalogSaveRoute({catalogSharingNoticeSeen:true},true,true),"confirm");
+  assert.equal(V.catalogSaveRoute({shareCatalogProducts:false},true,false),"local");
+  assert.equal(V.catalogSaveRoute({shareCatalogProducts:false},true,true),"blocked");
+  assert.equal(V.catalogSaveRoute({},false,false),"local");
+  assert.equal(V.catalogSaveRoute({},false,true),"blocked");
+});
+test("SC-08 LK-25/26 pending confirmation locks choices and Back; failure is retryable",()=>{
+  const s=V.seed();
+  const modal={id:"shareCatalogProduct",data:{food:sample,seed:false}};
+  const flat=n=>[n,...(n.children||[]).flatMap(flat)];
+  const controls=m=>flat(V.overlay(s,{modal:m}));
+  assert.deepEqual(controls(modal).find(n=>n.label==="OK").action,["saveCatalogProduct","share"]);
+  assert.deepEqual(controls(modal).find(n=>n.label==="Turn off").action,["saveCatalogProduct","off"]);
+  assert.ok(controls({...modal,pending:"off"}).filter(n=>n.type==="button").every(n=>n.action===null));
+  assert.ok(controls({...modal,pending:"off"}).some(n=>n.text==="Turning sharing off and saving locally…"));
+  assert.ok(controls({...modal,error:"Try again"}).some(n=>n.text==="Try again"));
+  assert.deepEqual(controls({...modal,error:"Try again"}).find(n=>n.label==="Back to review").action,["close"]);
+  assert.ok(controls({...modal,data:{food:sample,seed:true},pending:"seed"}).some(n=>n.text==="Submitting draft for review…"));
+});
+test("SC-08 a failed save leaves original fixture unchanged; opt-out and success are explicit",()=>{
+  const s=V.seed(), before=structuredClone(s);
+  const failure=V.catalogFixtureSave(s,sample,"off",false,"catalog-local-failure");
+  assert.ok(failure.error);
+  assert.equal(failure.next,undefined);
+  assert.deepEqual(s,before);
+  const off=V.catalogFixtureSave(s,sample,"off",false,"working").next;
+  assert.equal(off.settings.shareCatalogProducts,false);
+  assert.equal(off.foods.length,s.foods.length+1);
+  assert.equal(off.settings.catalogSharingNoticeSeen,undefined);
+  assert.equal(V.catalogFixtureSave(off,sample,"share",false,"working").next,undefined);
+  const shared=V.catalogFixtureSave(s,sample,"share",false,"working").next;
+  assert.equal(shared.settings.catalogSharingNoticeSeen,true);
+  assert.equal(V.catalogFixtureSave(shared,sample,"share",false,"working").next.foods.length,shared.foods.length);
+  assert.deepEqual(s,before);
+});
+test("SC-08 remote queue failure is not local failure; seed never creates a saved food",()=>{
+  const s=V.seed();
+  const queue=V.catalogFixtureSave(s,sample,"share",false,"catalog-queue-failure");
+  assert.match(queue.message,/Food saved locally/);
+  assert.equal(queue.next.foods.length,s.foods.length+1);
+  assert.equal(V.catalogFixtureSave(s,sample,"seed",true,"catalog-seed-failure").next,undefined);
+  assert.equal(V.catalogFixtureSave(s,sample,"seed",true,"offline").next,undefined);
+  assert.equal(V.catalogFixtureSave(s,sample,"local",true,"working").next,undefined);
+  const seeded=V.catalogFixtureSave(s,sample,"seed",true,"working").next;
+  assert.deepEqual(seeded.foods,s.foods);
+  assert.equal(seeded.settings.catalogSharingNoticeSeen,true);
+});

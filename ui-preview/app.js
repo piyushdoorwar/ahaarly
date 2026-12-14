@@ -1661,13 +1661,47 @@ async function copyText(text, done = () => {}) {
   if (succeeded) { notify("Copied", 1500); done(); }
   else notify("Copy failed. Open the message and try again, or select the text manually.");
 }
+// LK-24/26: keep the reviewed label and consent open until the fixture write succeeds.
+function startCatalogFixtureSave(modal, food, seed, choice) {
+  if (ui.modal !== modal || ui.busy || modal.pending) return;
+  const feedback = V.catalogConfirmationFeedback(state.settings,seed,null,null);
+  if (seed ? choice !== "seed" || !feedback.canShare
+      : !["local","off","share"].includes(choice) || choice === "share" && !feedback.canShare ||
+        choice === "off" && feedback.localChoice !== "off") return;
+  const origin = ui.data.sourceAction;
+  const page = ui.page;
+  const mode = ui.mode;
+  modal.pending = choice;
+  modal.error = "";
+  draw();
+  setTimeout(() => {
+    if (ui.modal !== modal || ui.page !== page) return;
+    delete modal.pending;
+    const result = V.catalogFixtureSave(state,food,choice,seed,mode,origin);
+    if (result.error) modal.error = result.error;
+    else {
+      try {
+        localStorage.setItem(storageKey,JSON.stringify(result.next));
+        state = result.next;
+        close(true);
+        if (ui.page === "foodChat") leaveFoodDraft();
+        if (seed) open("scanner",{origin:"foods",seed:true});
+        notify(result.message);
+      } catch (_) {
+        modal.error = "Couldn't save the review in this browser. Your changes are still here; try again.";
+      }
+    }
+    draw();
+    if (ui.modal) focusOverlay();
+  },350);
+}
 function dispatch(action) {
   const [id, a, b, replace] = action;
   const m = ui.modal || { data: {}, draft: {} };
   const data = m.data;
   const draft = m.draft;
   const previousModal = ui.modal?.id;
-  if ((m.id === "review" || m.id === "webProductReview" || m.id === "editDrink" && m.data.proposal) && m.pending) return;
+  if ((["review","webProductReview","shareCatalogProduct","foodEditor"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
     case "go": go(a, b); break;
     case "back": back(); break;
@@ -2293,9 +2327,22 @@ function dispatch(action) {
           break;
         }
       }
-      if (data.draft && ui.data.catalogPhotoReady && state.settings.shareCatalogProducts !== false) {
-        open("shareCatalogProduct", { food: f, seed: ui.data.seeding }, true);
-        break;
+      if (data.draft && ui.data.catalogPhotoReady) {
+        const eligible = Boolean(V.canonicalBarcode(f.code) && f.brand && f.size && f.source === "label_photo");
+        const seed = Boolean(ui.data.seeding);
+        const route = V.catalogSaveRoute(state.settings,eligible,seed);
+        if (route === "blocked") {
+          m.error = "Complete the label details and enable sharing before submitting.";
+          break;
+        }
+        if (route === "confirm") {
+          open("shareCatalogProduct", {food:f,seed});
+          break;
+        }
+        if (route === "automatic" || route === "local") {
+          startCatalogFixtureSave(m,f,false,route === "automatic" ? "share" : "local");
+          return;
+        }
       }
       saveProduct(f);
       if (data.draft && ui.data.sourceAction) {
@@ -2314,15 +2361,11 @@ function dispatch(action) {
       notify("Saved to My Foods"); break;
     }
     case "saveCatalogProduct": {
-      if (!data.seed) saveProduct(data.food);
-      if (a) state.settings.catalogSharingNoticeSeen = true;
-      close(true);
-      leaveFoodDraft();
-      if (data.seed) {
-        open("scanner", { origin: "foods", seed: true });
-        notify("Draft submitted for review");
-      } else notify(a ? "Saved to My Foods. Product queued for review." : "Saved to My Foods");
-      break;
+      if (m.id !== "shareCatalogProduct" || !data.food) break;
+      const feedback = V.catalogConfirmationFeedback(state.settings,Boolean(data.seed),m.pending,m.error,Boolean(ui.busy));
+      if (!feedback.enabled || (data.seed ? a !== "seed" : a !== "share" && a !== feedback.localChoice)) break;
+      startCatalogFixtureSave(m,data.food,Boolean(data.seed),a);
+      return;
     }
     case "deleteSaved": state.foods = state.foods.filter(f => f.id !== a); back(true); notify("Saved food removed"); break;
     case "leaveFoodChat": if (!ui.busy) leaveFoodDraft(); break;
