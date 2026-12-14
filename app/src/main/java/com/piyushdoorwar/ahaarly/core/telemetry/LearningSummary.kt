@@ -93,12 +93,90 @@ internal class LearningExecution(private val startNanos: Long = System.nanoTime(
                 validationFailures = validationFailures))
 }
 
-/** RSI-03: bounded process-local correlation. Keys never enter a TelemetryEvent.
- * Lost/evicted/restarted receipts are unknown, not zero-cost confirmations. */
-internal class LearningReceiptStore(private val capacity: Int = 128) {
-    private val pending = linkedMapOf<String, LearningSummary>()
-    private val retryChains = linkedMapOf<String, LearningSummary>()
+/** Only bounded, sanitized cost attribution is checkpointed. No raw IDs, chat data or tool arguments. */
+@Serializable
+internal data class LearningReceiptEntry(val key: String, val savedAt: Long, val summary: LearningSummary)
+
+@Serializable
+internal data class LearningReceiptSnapshot(
+    val version: Int = 1,
+    val pending: List<LearningReceiptEntry> = emptyList(),
+    val retries: List<LearningReceiptEntry> = emptyList(),
+)
+
+internal interface LearningReceiptPersistence {
+    fun load(): LearningReceiptSnapshot?
+    fun save(snapshot: LearningReceiptSnapshot): Boolean
+    fun clear(): Boolean
+}
+
+/** RSI-03: bounded local correlation across process restarts. The checkpoint contains
+ * opaque local digests and cost totals only; no digest is ever sent in a TelemetryEvent.
+ * A missing, expired, invalid or evicted prefix is unknown, not zero-cost success.
+ * The caller serializes durable operations with consent changes, on IO.
+ */
+internal class LearningReceiptStore(
+    private val capacity: Int = 128,
+    private val persistence: LearningReceiptPersistence? = null,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val pending = linkedMapOf<String, LearningReceiptEntry>()
+    private val retryChains = linkedMapOf<String, LearningReceiptEntry>()
+    private var loaded = false
     private var epoch = 0L
+
+    private fun digest(kind: String, key: String): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(("ahaarly-local-learning-v1:" + kind + ":" + key).encodeToByteArray())
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+
+    // Keep only fields that the review attribution actually reads, and use a valid
+    // receipt outcome even for a failed prefix (the execution outcome is recorded separately).
+    private fun receipt(summary: LearningSummary): LearningSummary = LearningSummary(
+        skill = "food_proposal", outcome = "proposal_ready",
+        promptVersion = summary.promptVersion, tier = summary.tier, modelVersion = summary.modelVersion,
+        knownCostMicros = summary.knownCostMicros, pricedCalls = summary.pricedCalls,
+        unknownCostCalls = summary.unknownCostCalls, taskExecutions = summary.taskExecutions,
+        taskComplete = summary.taskComplete,
+    )
+
+    private fun valid(row: LearningReceiptEntry, time: Long): Boolean =
+        DIGEST.matches(row.key) && row.savedAt > 0 && row.savedAt <= time &&
+            time - row.savedAt <= MAX_AGE_MS && row.summary.sanitized() != null &&
+            row.summary == receipt(row.summary)
+
+    private fun loadAndPrune() {
+        val time = now()
+        if (!loaded) {
+            loaded = true
+            val snapshot = persistence?.load()
+            if (snapshot?.version == 1 && snapshot.pending.size <= 128 && snapshot.retries.size <= 128) {
+                for (row in snapshot.pending) if (valid(row, time)) put(pending, row)
+                for (row in snapshot.retries) if (valid(row, time)) put(retryChains, row)
+            }
+        }
+        pending.values.removeAll { !valid(it, time) }
+        retryChains.values.removeAll { !valid(it, time) }
+    }
+
+    private fun put(map: LinkedHashMap<String, LearningReceiptEntry>, row: LearningReceiptEntry) {
+        map.remove(row.key)
+        map[row.key] = row
+        while (map.size > capacity.coerceIn(0, 128)) map.remove(map.keys.first())
+    }
+
+    private fun checkpoint(): Boolean {
+        val disk = persistence ?: return true
+        val saved = if (pending.isEmpty() && retryChains.isEmpty()) disk.clear()
+            else disk.save(LearningReceiptSnapshot(pending = pending.values.toList(), retries = retryChains.values.toList()))
+        if (!saved) {
+            // Prefer missing attribution to a stale checkpoint that could be matched twice.
+            pending.clear()
+            retryChains.clear()
+            disk.clear()
+        }
+        return saved
+    }
 
     @Synchronized fun generation(): Long = epoch
 
@@ -106,24 +184,23 @@ internal class LearningReceiptStore(private val capacity: Int = 128) {
 
     @Synchronized fun remember(key: String, summary: LearningSummary, generation: Long) {
         if (generation != epoch || summary.outcome != "proposal_ready" || summary.sanitized() == null) return
-        pending.remove(key)
-        pending[key] = summary
-        while (pending.size > capacity.coerceAtLeast(0)) pending.remove(pending.keys.first())
+        loadAndPrune()
+        put(pending, LearningReceiptEntry(digest("proposal", key), now(), receipt(summary)))
+        checkpoint()
     }
 
-    /** Same local unanswered message ID across explicit retries; never serialized.
-     * A missing prefix (restart/eviction/opt-out) remains partial even if the final call is priced. */
+    /** Same local unanswered message across explicit retries. Only a digest is checkpointed. */
     @Synchronized fun recordTurn(turnKey: String, proposalKey: String?, summary: LearningSummary, generation: Long) {
-        if (generation != epoch) return
-        val previous = retryChains.remove(turnKey).takeIf { summary.retry }
-        if (summary.sanitized() == null) return
+        if (generation != epoch || summary.sanitized() == null) return
+        loadAndPrune()
+        val key = digest("turn", turnKey)
+        val previous = retryChains.remove(key)?.summary.takeIf { summary.retry }
         val count = (previous?.taskExecutions ?: 0) + 1
         val priced = (previous?.pricedCalls ?: 0) + summary.pricedCalls
         val unknown = (previous?.unknownCostCalls ?: 0) + summary.unknownCostCalls
         val micros = (previous?.knownCostMicros ?: 0L) + summary.knownCostMicros
         val withinBounds = count <= 32 && priced <= 32 && unknown <= 32 && micros <= 1_000_000_000L
-        // Overflow or loss never becomes a fully attributed chain.
-        val combined = summary.copy(
+        val combined = receipt(summary.copy(
             taskExecutions = if (withinBounds) count else 1,
             taskComplete = withinBounds && (!summary.retry || previous?.taskComplete == true),
             pricedCalls = if (withinBounds) priced else summary.pricedCalls,
@@ -132,23 +209,34 @@ internal class LearningReceiptStore(private val capacity: Int = 128) {
             modelVersion = if (previous != null && previous.modelVersion != summary.modelVersion) "mixed" else summary.modelVersion,
             promptVersion = if (previous != null && previous.promptVersion != summary.promptVersion) "" else summary.promptVersion,
             tier = if (previous != null && previous.tier != summary.tier) "" else summary.tier,
-        )
+        ))
         when (summary.outcome) {
-            "proposal_ready" -> if (proposalKey != null) remember(proposalKey, combined, generation)
+            "proposal_ready" -> if (proposalKey != null)
+                put(pending, LearningReceiptEntry(digest("proposal", proposalKey), now(), combined))
             "reply_ready" -> Unit
-            else -> {
-                retryChains[turnKey] = combined
-                while (retryChains.size > capacity.coerceAtLeast(0)) retryChains.remove(retryChains.keys.first())
-            }
+            else -> put(retryChains, LearningReceiptEntry(key, now(), combined))
         }
+        checkpoint()
     }
 
-    @Synchronized fun take(key: String): LearningSummary? = pending.remove(key)
+    @Synchronized fun take(key: String): LearningSummary? {
+        loadAndPrune()
+        val found = pending.remove(digest("proposal", key))?.summary
+        // Claim durably before returning the costs; a restart cannot count them again.
+        return if (checkpoint()) found else null
+    }
 
-    @Synchronized fun clear() {
+    @Synchronized fun clear(): Boolean {
         pending.clear()
         retryChains.clear()
+        loaded = true
         epoch++
+        return persistence?.clear() ?: true
+    }
+
+    companion object {
+        private val DIGEST = Regex("[0-9a-f]{64}")
+        internal const val MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
     }
 }
 
