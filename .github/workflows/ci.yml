@@ -143,6 +143,10 @@ jobs:
         env:
           AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
         run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~PostgresAdmissionTests --logger "console;verbosity=detailed"
+      - name: PostgreSQL catalog discovery benchmark and integrity (LI-27a)
+        env:
+          AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~PostgresCatalogDiscoveryTests --logger "console;verbosity=detailed"
       - uses: actions/setup-node@v7
         with:
           node-version: '24.22.0'
