@@ -56,6 +56,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -120,7 +122,13 @@ internal fun AppUpdates(updates: UpdateViewModel, openIntent: (Intent) -> Unit) 
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Check for updates automatically", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            Switch(checked = about.automatic, onCheckedChange = updates::setAutomatic)
+            // LK-31: shows the saved value; locked while a save runs so a second tap cannot race it.
+            Switch(checked = about.automatic, onCheckedChange = updates::setAutomatic, enabled = !about.savingAutomatic)
         }
+        val automaticNote = if (about.savingAutomatic) "Saving…" else about.automaticError
+        if (automaticNote != null) Text(automaticNote,
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = if (about.savingAutomatic) colors.muted else colors.warning,
+            style = MaterialTheme.typography.bodySmall)
     }
 }

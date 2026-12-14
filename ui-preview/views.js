@@ -741,7 +741,7 @@ const Ahaarly = (() => {
             action: ui.busy ? null : ["checkUpdates"]
           }),
           s.update === "available" && button("Download and install", open("installer"), "primary", true),
-          S("updates", "Check for updates automatically", sx), link("Source code and licence", "", open("source"))),
+          autoUpdateSwitch(sx, ui), link("Source code and licence", "", open("source"))),
         section("Account management", t("Request removal of your Ahaarly account. Data on this phone and in Google Drive remains under your control.", "bodyMedium", "muted"),
           button("Request account deletion", open("accountDeletion"), "danger"))
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
@@ -1220,6 +1220,14 @@ const Ahaarly = (() => {
     if (review.original == null ? current == null : same(current, review.original)) return "ready";
     return "conflict";
   }
+  // LK-31: the switch shows the last saved value. While a save runs it is locked with a
+  // pending line; a failed save keeps the saved value and says so beside the switch.
+  function autoUpdateSwitch(sx, ui) {
+    const saving = ui.busy?.operation === "updatesAuto";
+    return node("switch", { label: "Check for updates automatically", checked: !!sx.updates,
+      action: ui.busy ? null : ["toggle", "updates"], pending: saving,
+      detail: saving ? "Saving\u2026" : ui.updatesAutoError || "", warning: !saving && Boolean(ui.updatesAutoError) });
+  }
   // LK-21: only an exact surviving ordinal is restored; otherwise use a safe fallback.
   function modalFocusIndex(count, ordinal) {
     return Number.isInteger(ordinal) && ordinal >= 0 && ordinal < count ? ordinal : -1;
@@ -1232,7 +1240,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

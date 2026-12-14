@@ -487,9 +487,12 @@ function block(d) {
       d.trailing && el("span", "trailing", d.trailing), labelIcon("next")
     ]);
     case "switch": {
-      const button = act("switch-row", d.label, d.action, [add(el("span", "copy"), [el("strong", "", d.label), d.detail && el("small", "", d.detail)]), el("span", "switch" + (d.checked ? " on" : ""))]);
+      const detail = d.detail && el("small", d.warning ? "warning" : "", d.detail);
+      if (detail && (d.pending || d.warning)) detail.setAttribute("aria-live", "polite");
+      const button = act("switch-row", d.label, d.action, [add(el("span", "copy"), [el("strong", "", d.label), detail]), el("span", "switch" + (d.checked ? " on" : ""))]);
       button.setAttribute("role", "switch");
       button.setAttribute("aria-checked", Boolean(d.checked));
+      if (d.pending) { button.disabled = true; button.setAttribute("aria-busy", "true"); }
       return button;
     }
     case "profileSave": {
@@ -2162,7 +2165,17 @@ function dispatch(action) {
     case "removeKey": state.settings.key = false; close(); notify("Key removed"); break;
     case "toggle":
       if (a === "diagnosticsEnabled" || a === "shareCatalogProducts" || a === "showLabelInsights") state.settings[a] = !(state.settings[a] ?? true);
-      else if (a !== "updates" && !state.settings[a]) open("permission", { key: a });
+      else if (a === "updates") {
+        // LK-31: the saved value changes only after the write; a failure keeps it and says so.
+        if (ui.busy) break;
+        const wanted = !state.settings.updates;
+        delete ui.updatesAutoError;
+        simulate("updatesAuto", online => {
+          if (online) state.settings.updates = wanted;
+          else ui.updatesAutoError = "Couldn't save automatic checks. Try again.";
+        });
+      }
+      else if (!state.settings[a]) open("permission", { key: a });
       else state.settings[a] = !state.settings[a];
       break;
     case "allowPermission": state.settings[a] = true; close(); notify("Permission granted"); break;
