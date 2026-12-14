@@ -1,7 +1,7 @@
 # 14 Chat interaction
 
 Status: Approved (MN-01..03, OC-01..07 and TS-01..02 implemented;
-latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-27 rename blank-title, Send report and composer Send reasons implemented (CI/device acceptance pending))
+latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-24/26 food review preparation and dismissal feedback implemented; LK-27 rename blank-title, Send report and composer Send reasons implemented (CI/device acceptance pending))
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -552,3 +552,5 @@ LK-27 composer Send slice: food chat and My Foods share a blocker for an unavail
 LK-27 / DC-09 attachment capacity slice: the shared composer and attachment sheet explain the four-photo limit, keep the food-chat barcode route available, and clear the reason after a photo is removed. My Foods keeps its existing photo-only route. Preview mirrors capacity and guards attachment intake. Unit and preview regressions added; CI/device/browser acceptance pending. Terms: no change.
 
 DC-10 / LK-24/26/27 camera slice: the shared chat camera reports initialization, gates capture, retains the existing draft on failure and names Retry capture; barcode shares initialization feedback. Synthetic preview supports delayed capture, scoped failure/retry and dismissal without adding a photo. CI/device/browser acceptance pending. Terms: no change.
+
+LK-24/26 food review action slice: Save/Review and Not now on chat-generated food offers identify the pending lookup or dismissal on the initiating card, guard repeat activation, and retain retryable errors. A multi-target review keeps its chooser on read failure; the existing review/editor and removal confirmation remain authoritative. Dismissal reports only the stored transition. Preview simulates scoped local delay/failure, with no real writes. Regression tests added; CI/device/browser acceptance pending. Terms and architecture: no change.

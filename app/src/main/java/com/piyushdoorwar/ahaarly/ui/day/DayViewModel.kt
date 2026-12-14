@@ -1090,6 +1090,18 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun dismissAction(id: String) = viewModelScope.launch { resolveAction(id, "dismissed") }
 
+    /** LK-24/26: the card waits for the actual transition and never dismisses another offer. */
+    internal suspend fun dismissFoodReview(reviewed: ChatActionRow): Boolean {
+        val chatId = _selected.value.id
+        val row = dao.action(reviewed.id) ?: return false
+        val message = dao.message(row.message_id) ?: return false
+        if (row.message_id != reviewed.message_id || row.type != reviewed.type ||
+            row.type !in setOf("save_food", "suggest_food", "delete_entry") ||
+            message.role != "assistant" || message.chat_id != chatId || _selected.value.id != chatId ||
+            row.state !in setOf("ready", "offered")) return false
+        return dao.transitionAction(row.id, row.state, "dismissed") == 1
+    }
+
     // MP-35: scope feedback to the exact offer and keep the persisted transition authoritative.
     private suspend fun currentAvoidedFoodOffer(id: String, chatId: String): ChatActionRow? {
         val row = dao.action(id) ?: return null

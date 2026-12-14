@@ -1615,12 +1615,42 @@ function handleChatAction(index, target) {
       .finally(() => copyingEntries.delete(entry));
     return;
   }
-  const targets = entry.targets.filter(id => state.foodLog.some(food => food.id === id));
-  if (!targets.length) { notify("This item is no longer available."); return; }
-  if (target == null && targets.length > 1) { open("chooseEntry", { index, targets }); return; }
-  const selected = target ?? targets[0];
-  if (entry.type === "remove") open("removeFood", { id: selected, actionIndex: index });
-  else beginFromEntry(state.foodLog.find(food => food.id === selected), { actionIndex: index });
+  prepareFixtureFoodReview(index, null, false, target);
+}
+function prepareFixtureFoodReview(index, itemId, dismissing, target = null) {
+  if (ui.busy) return;
+  const chat = day(), message = chat.messages[index];
+  const offer = itemId == null ? message?.action : message?.suggestions?.find(item => item.id === itemId);
+  if (!offer || offer.done || offer.dismissed) return;
+  const key = V.foodReviewKey(chat.id,index,itemId);
+  const issues = ui.foodReviewIssues ||= {};
+  delete issues[key];
+  const modal = ui.modal;
+  simulate("foodReview", (_,mode) => {
+    if (ui.page !== "day" || day() !== chat || ui.modal !== modal ||
+        (itemId == null ? chat.messages[index]?.action : chat.messages[index]?.suggestions?.find(item => item.id === itemId)) !== offer ||
+        offer.done || offer.dismissed) return;
+    if (mode === "food-review-failure") {
+      issues[key] = dismissing ? "Couldn't confirm dismissal. Try again." : "Couldn't prepare this review. Try again.";
+      return;
+    }
+    if (dismissing) {
+      offer.dismissed = true;
+      try { localStorage.setItem(storageKey, JSON.stringify(state)); }
+      catch (_) { delete offer.dismissed; issues[key] = "Couldn't confirm dismissal. Try again."; }
+      return;
+    }
+    const targets = (itemId == null ? offer.targets || [] : [itemId]).filter(id => state.foodLog.some(food => food.id === id));
+    if (!targets.length || target != null && !targets.includes(target)) {
+      issues[key] = "This item is no longer available."; return;
+    }
+    if (target == null && targets.length > 1) { open("chooseEntry", {index,targets}); return; }
+    const selected = target ?? targets[0];
+    if (itemId == null && offer.type === "remove") open("removeFood", {id:selected,actionIndex:index}, Boolean(modal));
+    else beginFromEntry(state.foodLog.find(food => food.id === selected),
+      itemId == null ? {actionIndex:index} : {suggestionIndex:index,itemId});
+  }, {key,dismissing});
+
 }
 const copyingEntries = new WeakSet();
 async function copyText(text, done = () => {}) {
@@ -1646,7 +1676,7 @@ function dispatch(action) {
     case "renameFromMenu":
       open("rename", { id: a }, true);
       break;
-    case "close": close(); break;
+    case "close": if (!(m.id === "chooseEntry" && ui.busy?.operation === "foodReview")) close(); break;
     case "signIn":
       if (ui.mode === "update-required" && !state.installed) { close(true); break; }
       close(true);
@@ -1802,15 +1832,9 @@ function dispatch(action) {
       draw();
       app.querySelector(".composer textarea")?.focus();
       return;
-    case "dismissSuggestedFood": {
-      const suggestion = day().messages[a]?.suggestions?.find(item => item.id === b);
-      if (suggestion) suggestion.dismissed = true;
-      break;
-    }
+    case "dismissSuggestedFood": prepareFixtureFoodReview(a,b,true); break;
     case "retryTurn": syncLog(a, b); break;
-    case "reviewSuggestedFood":
-      beginFromEntry(state.foodLog.find(food => food.id === b), { suggestionIndex: a, itemId: b });
-      break;
+    case "reviewSuggestedFood": prepareFixtureFoodReview(a,b,false); break;
     case "saveEntryFood": beginFromEntry(state.foodLog.find(food => food.id === a)); break;
     case "saveProposedFood": beginFromEntry(proposalAt(day(), a)?.foods[b]); break;
     case "pickChoice": {

@@ -273,6 +273,24 @@ const Ahaarly = (() => {
   });
   const receiptFoodName = food => [food.name, food.brand, food.size].filter(Boolean).join(", ");
   const receiptItem = (text, amount) => row("entry-heading", t(text), amount && t(amount, "label", "muted"));
+  // LK-24/26: one review offer owns feedback, not every receipt in the chat.
+  function foodReviewKey(chatId, index, itemId = null) {
+    return JSON.stringify([chatId,index,itemId]);
+  }
+  function foodReviewFeedback(ui, chatId, index, itemId = null) {
+    const key = foodReviewKey(chatId,index,itemId);
+    const pending = ui?.busy?.operation === "foodReview" && ui.busy.scope?.key === key;
+    const busy = Boolean(ui?.busy);
+    const dismissing = pending && ui.busy.scope.dismissing;
+    return {enabled: !busy, pending: Boolean(pending), dismissing: Boolean(dismissing),
+      detail: pending ? (dismissing ? "Dismissing…" : "Preparing review…")
+        : busy ? "Wait for the current action to finish." : ui?.foodReviewIssues?.[key] || "",
+      failed: !busy && Boolean(ui?.foodReviewIssues?.[key])};
+  }
+  function foodReviewStatus(feedback) {
+    return feedback.detail && node("status", {text:feedback.detail,
+      state:feedback.pending ? "running" : feedback.failed ? "failed" : "waiting", live:true});
+  }
   function turnOutcomes(m, index, s, ui, busy) {
     const rows = [];
     const saved = m.saved && typeof m.saved === "object" ? m.saved : {};
@@ -307,11 +325,13 @@ const Ahaarly = (() => {
     }
     for (const suggestion of m.suggestions || []) {
       const entry = s.foodLog.find(food => food.id === suggestion.id);
-      if (suggestion.dismissed || !entry && !suggestion.done) continue;
+      if (suggestion.dismissed) continue;
+      const feedback = foodReviewFeedback(ui, s.dayChat, index, suggestion.id);
       rows.push(receiptRow("saved-food", suggestion.done ? "Saved to My Foods" : "Save to My Foods?", null,
-        col(entry && receiptItem(receiptFoodName(entry)), suggestion.done && statusLine("Saved", "done")),
-        !suggestion.done && row("", chip("Save", busy ? null : ["reviewSuggestedFood", index, suggestion.id]),
-          chip("Not now", busy ? null : ["dismissSuggestedFood", index, suggestion.id]))));
+        col(entry ? receiptItem(receiptFoodName(entry)) : !suggestion.done && t("This item is no longer available.", "label", "muted"),
+          suggestion.done && statusLine("Saved", "done"), !suggestion.done && foodReviewStatus(feedback)),
+        !suggestion.done && row("", chip("Save", feedback.enabled && entry ? ["reviewSuggestedFood", index, suggestion.id] : null),
+          chip("Not now", feedback.enabled ? ["dismissSuggestedFood", index, suggestion.id] : null))));
     }
     // PK-08..10/18: packaged confirmations belong to this receipt, not a second card.
     for (const product of m.packagedOutcomes || []) {
@@ -322,9 +342,14 @@ const Ahaarly = (() => {
     }
     if (m.opened) rows.push(receiptRow("visibility", "Opened " + m.opened.label, null, null, button("Open again", ["openScreen", index], "text")));
     const a = m.action;
-    if (a) rows.push(receiptRow(a.type === "copy" ? "copy" : a.type === "delete" ? "delete" : "food-log", a.done || a.title,
-      null, a.text && t(a.text), !a.done && a.type !== "show" && button(a.type === "copy" ? "Copy" : "Review",
-        busy ? null : ["chatAction", index], "text")));
+    if (a) {
+      const isReview = a.type !== "copy" && a.type !== "show";
+      const feedback = foodReviewFeedback(ui, s.dayChat, index);
+      rows.push(receiptRow(a.type === "copy" ? "copy" : a.type === "delete" ? "delete" : "food-log", a.done || a.title,
+        null, col(a.text && t(a.text), isReview && !a.done && foodReviewStatus(feedback)),
+        !a.done && a.type !== "show" && button(a.type === "copy" ? "Copy" : "Review",
+          (isReview ? feedback.enabled : !busy) ? ["chatAction", index] : null, "text")));
+    }
     const all = rows.flatMap(row => row.sync);
     const mixed = all.some(status => status.state === "failed") && all.some(status => status.state !== "failed");
     const status = (values, inset = false) => {
@@ -1021,11 +1046,15 @@ const Ahaarly = (() => {
         link("Share", "", ["shareMessage"], "", "share")], "sheet");
       case "share": return modal("Share message", [t(messageCopy((data.editor ? ui.foodMessages : chat.messages)[data.index])),
         button("Copy text", ["copyMessage", data.index])], "sheet");
-      case "chooseEntry": return modal("Which entry?", [
-        data.targets.map(id => s.foodLog.find(food => food.id === id)).filter(Boolean)
-          .map(food => link(food.name, food.date + " · " + portion(food), ["chatAction", data.index, food.id])),
-        cancel()
-      ]);
+      case "chooseEntry": {
+        const feedback = foodReviewFeedback(ui,s.dayChat,data.index);
+        return modal("Which entry?", [
+          foodReviewStatus(feedback),
+          data.targets.map(id => s.foodLog.find(food => food.id === id)).filter(Boolean)
+            .map(food => link(food.name, food.date + " · " + portion(food), feedback.enabled ? ["chatAction", data.index, food.id] : null)),
+          button("Cancel",feedback.pending ? null : ["close"],"text")
+        ]);
+      }
       case "review": {
         const review = data.source === "chat" ? proposal : ui.review;
         const foods = review?.foods || [];
@@ -1396,7 +1425,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, avoidedFoodFeedback, avoidedFoodFixture, finishAvoidedFoodFixture, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, foodReviewKey, foodReviewFeedback, restoreBlockReason, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

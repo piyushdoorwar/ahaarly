@@ -62,6 +62,8 @@ internal fun ChatActionCard(
     var choose by remember(row.id) { mutableStateOf(false) }
     var review by remember(row.id) { mutableStateOf<FoodEntry?>(null) }
     var issue by remember(row.id) { mutableStateOf<String?>(null) }
+    var pendingReview by remember(row.id) { mutableStateOf<FoodReviewOperation?>(null) }
+    val feedback = foodReviewFeedback(pendingReview, busy)
 
     val copy = row.type.startsWith("copy_")
     val canReview = row.type in setOf("save_food", "suggest_food", "delete_entry")
@@ -82,7 +84,10 @@ internal fun ChatActionCard(
     }
 
     suspend fun select(id: String) {
-        if (details.targets.none { it.id == id }) return
+        if (details.targets.none { it.id == id }) {
+            issue = "This item is no longer available."
+            return
+        }
         if (copy) handleCopy(id)
         else {
             val entry = vm.entry(id)
@@ -91,8 +96,11 @@ internal fun ChatActionCard(
                     (row.type == "delete_entry" && it.status == "pending_delete")
             }
             if (available == null) issue = "This item is no longer available."
-            else if (row.type in setOf("save_food", "suggest_food")) onOpenFoodEditor(available.id, row.id)
-            else review = available
+            else {
+                choose = false
+                if (row.type in setOf("save_food", "suggest_food")) onOpenFoodEditor(available.id, row.id)
+                else review = available
+            }
         }
     }
 
@@ -101,13 +109,45 @@ internal fun ChatActionCard(
         if (copy && details.text != null) handleCopy()
         else if (only != null) select(only.id)
         else if (details.targets.isNotEmpty()) choose = true
+        else if (canReview) issue = "This item is no longer available."
+    }
+
+    suspend fun finishReview(operation: FoodReviewOperation, work: suspend () -> Unit) {
+        try {
+            work()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            issue = if (operation == FoodReviewOperation.DISMISS)
+                "Couldn't confirm dismissal. Check this suggestion and try again."
+            else "Couldn't prepare this review. Try again."
+        } finally {
+            pendingReview = null
+        }
+    }
+
+    fun startReview(operation: FoodReviewOperation, work: suspend () -> Unit) {
+        if (!open || busy || pendingReview != null) return
+        pendingReview = operation
+        issue = null
+        scope.launch { finishReview(operation, work) }
+    }
+
+    fun dismissReview() = startReview(FoodReviewOperation.DISMISS) {
+        if (!vm.dismissFoodReview(row)) issue = "This suggestion changed. Check it before trying again."
     }
 
     LaunchedEffect(row.id, latest) {
         if (!latest || row.state != "ready") return@LaunchedEffect
         val automaticCopy = copy && details.explicitCopy && (details.text != null || details.targets.size == 1)
         if (automaticCopy) openReview()
-        else if (canReview && vm.offerAction(row)) openReview()
+        else if (canReview) {
+            if (pendingReview == null) {
+                pendingReview = FoodReviewOperation.PREPARE
+                issue = null
+                finishReview(FoodReviewOperation.PREPARE) { if (vm.offerAction(row)) openReview() }
+            }
+        }
         else if (row.type == "show_log") vm.markLogShown(row)
         else if (row.type == "open_screen") {
             vm.markLogShown(row)
@@ -146,30 +186,47 @@ internal fun ChatActionCard(
         } else details.text?.let { Text(it, color = colors.body) }
         if (row.state == "dismissed") Text("Dismissed", color = colors.muted)
     }
-    issue?.let { ActivityStatusLine(it, ActivityStatus.FAILED, Modifier.padding(start = 32.dp)) }
+    if (canReview && open && !choose) {
+        if (pendingReview != null) ActivityStatusLine(requireNotNull(feedback.detail), ActivityStatus.RUNNING, Modifier.padding(start = 32.dp))
+        else if (busy) Text(requireNotNull(feedback.detail), Modifier.padding(start = 32.dp),
+            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+    }
+    if (!choose && (open || !canReview)) issue?.let { ActivityStatusLine(it, ActivityStatus.FAILED, Modifier.padding(start = 32.dp)) }
     if (copy && row.state == COPY_FAILED) Text("Couldn't write to the clipboard. Try again.",
         Modifier.padding(start = 32.dp), color = colors.danger, style = MaterialTheme.typography.bodySmall)
     if (copy && row.state == COPY_IN_FLIGHT) Text("If this status remains, copy manually from the message.",
         Modifier.padding(start = 32.dp), color = colors.muted, style = MaterialTheme.typography.bodySmall)
     if (open && savesFood) {
         FlowRow(Modifier.padding(start = 32.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AssistChip(enabled = !busy, onClick = { scope.launch { openReview() } }, label = { Text("Save") })
-            AssistChip(enabled = !busy, onClick = { vm.dismissAction(row.id) }, label = { Text("Not now") })
+            AssistChip(enabled = feedback.enabled, onClick = { startReview(FoodReviewOperation.PREPARE) { openReview() } }, label = { Text("Save") })
+            AssistChip(enabled = feedback.enabled, onClick = ::dismissReview, label = { Text("Not now") })
         }
     } else if (open && (copy || canReview)) {
-        TextButton(enabled = !busy, onClick = { scope.launch { openReview() } }) { Text(if (copy && row.state == COPY_FAILED) "Retry copy" else if (copy) "Copy" else "Review") }
+        TextButton(enabled = if (copy) !busy else feedback.enabled, onClick = {
+            if (copy) scope.launch { openReview() }
+            else startReview(FoodReviewOperation.PREPARE) { openReview() }
+        }) { Text(if (copy && row.state == COPY_FAILED) "Retry copy" else if (copy) "Copy" else "Review") }
     }
     if (row.type == "open_screen") TextButton(enabled = !busy, onClick = { onOpenScreen(details) }) { Text("Open again") }
 
     fun dismiss() {
+        if (canReview && (busy || pendingReview != null)) return
         review = null
         choose = false
-        vm.dismissAction(row.id)
+        if (canReview) dismissReview() else vm.dismissAction(row.id)
     }
     if (choose && open) AlertDialog(onDismissRequest = ::dismiss, title = { Text("Which entry?") },
-        text = { Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) { details.targets.forEach { target ->
-            TextButton(onClick = { choose = false; scope.launch { select(target.id) } }) { Text(target.label) }
-        } } }, confirmButton = { TextButton(onClick = ::dismiss) { Text("Cancel") } })
+        text = { Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+            if (canReview && pendingReview != null) ActivityStatusLine(requireNotNull(feedback.detail), ActivityStatus.RUNNING)
+            else if (canReview && busy) Text(requireNotNull(feedback.detail), color = colors.muted)
+            issue?.let { ActivityStatusLine(it, ActivityStatus.FAILED) }
+            details.targets.forEach { target ->
+                TextButton(enabled = if (copy) !busy else feedback.enabled, onClick = {
+                    if (copy) { choose = false; scope.launch { select(target.id) } }
+                    else startReview(FoodReviewOperation.PREPARE) { select(target.id) }
+                }) { Text(target.label) }
+            }
+        } }, confirmButton = { TextButton(enabled = if (copy) true else feedback.enabled, onClick = ::dismiss) { Text("Cancel") } })
     review?.takeIf { open }?.let { entry ->
         if (row.type == "delete_entry") {
             val linked by remember(entry.id) { vm.linkedDrink(entry.id) }.collectAsStateWithLifecycle(null)
