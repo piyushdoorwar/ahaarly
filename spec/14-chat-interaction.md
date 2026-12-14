@@ -1,7 +1,7 @@
 # 14 Chat interaction
 
 Status: Approved (MN-01..03, OC-01..07 and TS-01..02 implemented;
-latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending))
+latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-27 rename blank-title reason implemented (CI/device acceptance pending))
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -133,6 +133,9 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   On failure or missing conversation, retain the entered title and show a retryable
   inline error. A rename trims the title and limits it to 80 characters as before.
   *(test: rename state transitions, normalization, missing row, persistence error)*
+  LK-27 slice: a blank title keeps Save disabled with "Enter a title." beside it, read as
+  Save's state description and marking the field; a suggestion or save in progress shows its
+  own progress instead. The preview gates Save the same way and keeps the 80-character limit.
 
 ## Request context
 

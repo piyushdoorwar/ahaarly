@@ -889,7 +889,8 @@ const Ahaarly = (() => {
         node("field", { label: "Title", key: "name", value: draft.name ?? s.chats.find(c => c.id === data.id)?.title,
           input: "text", outlined: true, trailing: icon("sparkle", "Suggest a title", ui.busy ? null : ["suggestTitle"]) }),
         ui.busy?.operation === "title" && statusLine("Suggesting a title…", "running"),
-        draft.problem && t(draft.problem, "bodyMedium", "warning"), actionFooter("Save", ["rename", data.id])
+        draft.problem && t(draft.problem, "bodyMedium", "warning"),
+        node("drinkProposalFooter", {...renameFooter(draft.name ?? s.chats.find(c => c.id === data.id)?.title, ui.busy), label:"Save", action:["rename", data.id]})
       ]);
       case "attachments": return modal("Add attachment", [link("Take photo", "", open("pickPhoto", { target: "composer", mode: "camera" }, true), "", "camera"),
         link("Choose photos", "", open("pickPhoto", { target: "composer" }, true), "", "photos"),
@@ -1263,6 +1264,10 @@ const Ahaarly = (() => {
     const {reason, field} = D.drinkEditorValidation(f, draft, bottleCapacity, now);
     return {reason, field};
   }
+  // LK-27 / MN-03: a blank title explains why Save is off; a suggestion in flight shows its own progress.
+  function renameFooter(title, busy) {
+    return D.value(title) || busy ? {reason:"", field:null} : {reason:"Enter a title.", field:"name"};
+  }
   function savedServingFooter(f, draft) {
     const {reason, field} = D.savedServingValidation(f, draft);
     return {reason, field};
@@ -1285,7 +1290,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

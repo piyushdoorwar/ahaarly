@@ -189,7 +189,7 @@ function fieldControl(d) {
         else review.removeAttribute("aria-describedby");
       }
     }
-    if (ui.modal?.id === "editDrink" || ui.modal?.id === "serving") {
+    if (["editDrink", "serving", "rename"].includes(ui.modal?.id)) {
       const footer = app.querySelector(".dialog [data-drink-proposal-footer]");
       const updated = V.overlay(state, ui)?.children.find(node => node.type === "drinkProposalFooter");
       if (footer && updated) {
@@ -1668,8 +1668,8 @@ function dispatch(action) {
     }
     case "rename": {
       const chat = state.chats.find(c => c.id === a);
-      if (!value(draft.name)) { if (draft.name === undefined) close(); else notify("Enter a title."); break; }
-      if (chat) chat.title = value(draft.name).slice(0, 65);
+      if (!value(draft.name)) { if (draft.name === undefined) close(); break; }
+      if (chat) chat.title = value(draft.name).slice(0, 80);
       close(); break;
     }
     case "form": draft[a] = b; break;

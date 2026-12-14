@@ -69,11 +69,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -257,7 +260,7 @@ internal fun ChatMenu(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(state.name, { state = state.edit(it) }, label = { Text("Title") },
-                        enabled = !state.busy, singleLine = true, trailingIcon = {
+                        enabled = !state.busy, singleLine = true, isError = state.saveBlocker != null, trailingIcon = {
                             if (state.suggesting) ActivityProgress(Modifier.size(20.dp))
                             else IconButton(enabled = !state.busy, onClick = {
                                 if (!state.busy) {
@@ -270,9 +273,12 @@ internal fun ChatMenu(
                         })
                     if (state.saving) Text("Saving…", style = MaterialTheme.typography.bodySmall)
                     state.problem?.let { Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall) }
+                    state.saveBlocker?.let { Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                 }
             },
-            confirmButton = { TextButton(enabled = state.canSave, onClick = {
+            confirmButton = { TextButton(enabled = state.canSave,
+                modifier = Modifier.semantics { state.saveBlocker?.let { stateDescription = it } }, onClick = {
                 if (state.canSave) {
                     state = state.beginSave()
                     vm.rename(chat.id, state.name) { error ->
