@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.auth.SignedInAccount
@@ -509,7 +510,7 @@ internal fun SettingsPage(title: String, onBack: () -> Unit, band: String? = nul
         val list = rememberLazyListState()
         if (band == null) {
             Row(
-                Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 HeaderIcon(AppIcons.back, "Back", onBack)
@@ -520,7 +521,7 @@ internal fun SettingsPage(title: String, onBack: () -> Unit, band: String? = nul
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
-                contentPadding = if (band == null) PaddingValues(20.dp) else PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                contentPadding = if (band == null) PaddingValues(AhaarlySpacing.l) else PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (band != null) pageBand(title, band, onBack)

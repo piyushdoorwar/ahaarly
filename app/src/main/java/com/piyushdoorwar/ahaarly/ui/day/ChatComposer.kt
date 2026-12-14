@@ -151,7 +151,7 @@ fun ChatComposer(
         modifier = modifier.fillMaxWidth(),
         color = colors.surface,
         shape = MaterialTheme.shapes.extraLarge,
-        border = BorderStroke(1.dp, if (focused) colors.accent else colors.borderStrong),
+        border = BorderStroke(1.dp, if (focused) colors.accent else colors.border),
     ) {
         Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
             if (draft.photos.isNotEmpty()) {
