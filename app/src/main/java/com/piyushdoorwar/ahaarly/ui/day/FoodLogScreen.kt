@@ -154,19 +154,19 @@ fun FoodLogScreen(
                 else -> ActivityStatus.RUNNING
             }
             ActivityStatusLine(status, state,
-                modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 16.dp)
+                modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l)
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium)
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
-                contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 pageBand("Food log", dayLabel, onBack, addFood)
                 // HC-20: entries on any day that are not in Health Connect, with one retry for all of them.
                 if (unsynced.isNotEmpty() || retry?.pending == true && retry.all) item(key = "sync-banner") {
                     val days = otherAffectedDays(unsynced.map(FoodEntry::date), day)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                         Text("${unsynced.size} ${if (unsynced.size == 1) "entry is" else "entries are"} not in Health Connect",
                             color = colors.warning, style = MaterialTheme.typography.titleSmall)
                         if (days.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -185,9 +185,9 @@ fun FoodLogScreen(
                 meals.forEachIndexed { index, (meal, entries) ->
                     item(key = "meal:${meal.key}") {
                         Column {
-                            if (index > 0) HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 16.dp), color = colors.border)
+                            if (index > 0) HorizontalDivider(Modifier.padding(top = AhaarlySpacing.xs, bottom = AhaarlySpacing.l), color = colors.border)
                             Row(Modifier.fillMaxWidth().padding(end = 48.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(painterResource(meal.icon()), null, Modifier.size(20.dp), tint = colors.accent)
                                 Text(meal.label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                                 Text("${displayAmount(entries.sumOf(FoodEntry::kcal), "kcal")} kcal", color = colors.muted,
@@ -209,7 +209,7 @@ fun FoodLogScreen(
                 }
                 if (pending.isNotEmpty()) item(key = "removal-heading") { LogGroupHeading("Removal pending") }
                 items(pending, key = { it.id }) { entry ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                         Text(entry.summary(), color = colors.warning)
                         val removing = retry?.removing(entry.id) == true
                         if (removing) ActivityStatusLine("Removing from Health Connect…", ActivityStatus.RUNNING,
@@ -226,14 +226,14 @@ fun FoodLogScreen(
                     LogGroupHeading("In Health Connect only", "Ahaarly wrote these, but they are not in this food log.")
                 }
                 items(orphans, key = { "orphan:${it.recordId}" }) { orphan ->
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
                         Text("${orphan.name} · ${orphan.time.format(clock)}" +
                             (orphan.kcal?.let { " · ${displayAmount(it, "kcal")} kcal" } ?: ""))
                         val recovery = orphanRecovery?.takeIf { it.day == day &&
                             it.record.recordId == orphan.recordId && it.kind == OrphanRecoveryKind.RESTORE }
                         if (recovery?.busy == true) ActivityStatusLine("Adding back to my log…", ActivityStatus.RUNNING)
                         recovery?.error?.let { ActivityStatusLine(it, ActivityStatus.FAILED) }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                             if (orphan.entry != null) TextButton(enabled = !action.busy, onClick = { vm.restoreOrphan(day, orphan) }) {
                                 Text(if (recovery?.error != null && !recovery.stale) "Retry add back" else "Add back to my log")
                             }
@@ -266,7 +266,7 @@ fun FoodLogScreen(
         AlertDialog(onDismissRequest = { vm.dismissOrphanRemoval(day, attempt.record.recordId) },
             title = { Text("Remove from Health Connect?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     Text("${attempt.record.name} will be deleted from Health Connect. This can't be undone.")
                     if (attempt.busy) ActivityStatusLine("Removing from Health Connect…", ActivityStatus.RUNNING)
                     attempt.error?.let { ActivityStatusLine(it, ActivityStatus.FAILED) }
@@ -287,12 +287,12 @@ fun FoodLogScreen(
         val quantity = amount.number()
         val issue = savedServingIssue(ref.food, quantity, unit)
         AlertDialog(onDismissRequest = { serving = null }, title = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                 FoodInitialTile(ref.food.name.orEmpty())
                 Text(ref.food.label)
             }
         },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            text = { Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text("Saved per ${ref.food.serving}")
                 OutlinedTextField(amount, { amount = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount eaten") }, singleLine = true,
                     isError = issue == SavedServingIssue.AMOUNT || issue == SavedServingIssue.NUTRITION)
@@ -375,13 +375,13 @@ private fun FoodLogTotals(entries: List<FoodEntry>) {
     val macros = listOf("Protein", "Carbs", "Fat").zip(summary.grams)
     Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = MaterialTheme.shapes.large,
         border = BorderStroke(1.dp, colors.border)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text(displayAmount(summary.kcal, "kcal"), Modifier.alignByBaseline(),
                     style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink)
                 Text("kcal", Modifier.alignByBaseline(), style = MaterialTheme.typography.labelMedium, color = colors.muted)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 macros.forEach { (label, value) ->
                     Column(Modifier.weight(1f)) {
                         Text(label, style = MaterialTheme.typography.labelMedium, color = colors.muted)
@@ -396,7 +396,7 @@ private fun FoodLogTotals(entries: List<FoodEntry>) {
 
 @Composable
 private fun LogGroupHeading(title: String, detail: String? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         if (detail != null) Text(detail, color = LocalAhaarlyColors.current.muted)
     }
@@ -420,21 +420,21 @@ private fun LogEntryRow(
         if (drink != null) add("${displayAmount(drink.volumeMl, "mL")} mL fluid")
     }.joinToString(" · ")
     val macros = "P ${displayAmount(entry.protein_g, "g")} g  C ${displayAmount(entry.carbs_g, "g")} g  F ${displayAmount(entry.fat_g, "g")} g"
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).heightIn(min = 48.dp).combinedClickable(enabled = !busy,
                 onClickLabel = "Edit", onClick = onEdit, onLongClickLabel = "Show entry options",
-                onLongClick = { menuOpen = true }).padding(vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                onLongClick = { menuOpen = true }).padding(vertical = AhaarlySpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     Text(entry.foodItem().recordName, Modifier.weight(1f).alignByBaseline(), maxLines = 2,
                         overflow = TextOverflow.Ellipsis, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
                     Text("${displayAmount(entry.kcal, "kcal")} kcal", Modifier.alignByBaseline(), color = colors.ink,
                         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
                     insightFood?.let { FoodLabelInsights(it, compact = true) }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
                         FoodSourceIcon(entry)
                         Text(description, color = colors.muted,
                             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
@@ -462,7 +462,7 @@ private fun LogEntryRow(
             }
         }
         if (retryable || writing || entry.sync_error == "Health Connect permission not granted") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 if (retryable || writing) TextButton(enabled = !busy && !writing, onClick = onRetry) { Text("Retry sync") }
                 if (entry.sync_error == "Health Connect permission not granted") {
                     TextButton(enabled = !busy, onClick = onAllow) { Text("Allow Health Connect") }
@@ -484,7 +484,7 @@ private fun SavedFoodPicker(foods: List<FoodReference>, onDismiss: () -> Unit, o
             OutlinedTextField(query, { query = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Search My Foods") }, singleLine = true)
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 val list = foods.filter { folded(it.food.label + " " + it.food.aliases.joinToString(" ")).contains(folded(query)) }
-                if (list.isEmpty()) Text("No matching saved foods.", Modifier.padding(top = 8.dp))
+                if (list.isEmpty()) Text("No matching saved foods.", Modifier.padding(top = AhaarlySpacing.s))
                 list.forEach { menu -> TextButton(onClick = { onPick(menu) }) { Text(menu.food.label) } }
             }
         }

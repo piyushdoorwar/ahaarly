@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
 import androidx.compose.foundation.combinedClickable
@@ -128,25 +129,25 @@ internal fun ChatMenu(
         }
     }
 
-    Column(Modifier.fillMaxHeight().padding(start = 16.dp, end = 16.dp, top = 8.dp).navigationBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxHeight().padding(start = AhaarlySpacing.l, end = AhaarlySpacing.l, top = AhaarlySpacing.s).navigationBarsPadding().imePadding()) {
         // The header and footer are siblings of the weighted history viewport.
         Column {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.Center) {
                     AppMark(36.dp, filled = true)
                 }
                 Text("Ahaarly", Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium, color = colors.ink)
             }
-            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(top = AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 MenuButton("Dashboard", AppIcons.dashboard, !action.busy) { close(); openDashboard() }
                 if (searchSession.editing) ChatSearchField(query, onQueryChange = { query = it })
                 else ChatSearchActivation(query, onActivate = { searchSession = searchSession.activate() },
                     onClear = { query = "" })
                 MenuButton("New chat", AppIcons.newChat, !action.busy) { vm.newChat(); close() }
             }
-            Text("Chats", Modifier.padding(top = 16.dp, bottom = 4.dp), color = colors.muted,
+            Text("Chats", Modifier.padding(top = AhaarlySpacing.l, bottom = AhaarlySpacing.xs), color = colors.muted,
                 style = MaterialTheme.typography.labelMedium)
         }
         LazyColumn(Modifier.weight(1f)) {
@@ -197,8 +198,8 @@ internal fun ChatMenu(
                             .combinedClickable(interactionSource = pointer, enabled = !action.busy, role = Role.Button, onLongClickLabel = "Chat options",
                                 onLongClick = { options = true }, onClick = { vm.openChat(chat.id); close() })
                             .semantics { this.selected = current }
-                            .heightIn(min = 48.dp).padding(top = 6.dp, bottom = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                            .heightIn(min = 48.dp).padding(top = AhaarlySpacing.s, bottom = AhaarlySpacing.s),
+                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.Center) {
                             if (day == null) Icon(painterResource(AppIcons.chat), null, Modifier.size(24.dp), tint = iconColor)
@@ -230,13 +231,13 @@ internal fun ChatMenu(
                     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !action.busy, role = Role.Button, onClickLabel = "Open matching chat message") {
                         vm.openChat(hit.chat_id, hit.message_id)
                         close()
-                    }.padding(14.dp)) {
+                    }.padding(AhaarlySpacing.m)) {
                         Text(hit.title, style = MaterialTheme.typography.titleSmall)
                         Text(hit.excerpt.drop(from).take(140), color = colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (shownChats.isEmpty() && hits.isEmpty()) item {
-                    Text("No matching chats.", Modifier.padding(14.dp), color = colors.muted)
+                    Text("No matching chats.", Modifier.padding(AhaarlySpacing.m), color = colors.muted)
                 }
             }
         }
@@ -246,7 +247,7 @@ internal fun ChatMenu(
             Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open Profile") {
                 close()
                 openProfile()
-            }, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            }, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
                 verticalAlignment = Alignment.CenterVertically) {
                 ProfileAvatar(profileName, profilePhoto, 40.dp)
                 Text(profileName.ifBlank { "Add your name" }, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
@@ -259,7 +260,7 @@ internal fun ChatMenu(
         var state by remember(chat.id) { mutableStateOf(RenameChatState(chat.title)) }
         AlertDialog(onDismissRequest = { if (!state.saving) renaming = null }, title = { Text("Rename chat") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     OutlinedTextField(state.name, { state = state.edit(it) }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Title") },
                         enabled = !state.busy, singleLine = true, isError = state.saveBlocker != null, trailingIcon = {
                             if (state.suggesting) ActivityProgress(Modifier.size(20.dp))
@@ -304,8 +305,8 @@ private fun ChatSearchActivation(query: String, onActivate: () -> Unit, onClear:
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).heightIn(min = 56.dp).clickable(
             interactionSource = interaction, role = Role.Button, onClickLabel = "Edit search", onClick = onActivate,
-        ).semantics { contentDescription = "Search chats" }.padding(end = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        ).semantics { contentDescription = "Search chats" }.padding(end = AhaarlySpacing.s),
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.Center) {
                 Icon(painterResource(AppIcons.search), null, Modifier.size(24.dp), tint = colors.muted)
             }
@@ -341,8 +342,8 @@ private fun ChatSearchField(query: String, onQueryChange: (String) -> Unit) {
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
             decorationBox = { innerTextField ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(end = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(end = AhaarlySpacing.s),
+                    horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
                     verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.Center) {
                         Icon(painterResource(AppIcons.search), null, Modifier.size(24.dp), tint = colors.muted)
@@ -376,8 +377,8 @@ private fun MenuButton(label: String, icon: Int, enabled: Boolean, onClick: () -
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(fill)
         .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)
         .clickable(interactionSource = interactions, enabled = enabled, role = Role.Button, onClick = onClick)
-        .padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(end = AhaarlySpacing.s, top = AhaarlySpacing.xs, bottom = AhaarlySpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), null, Modifier.size(24.dp), tint = tint)
         }

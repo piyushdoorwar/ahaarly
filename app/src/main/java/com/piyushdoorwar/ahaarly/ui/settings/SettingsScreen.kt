@@ -110,7 +110,7 @@ internal fun SettingsScreen(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(AhaarlySpacing.l),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
@@ -165,7 +165,7 @@ internal fun SettingsScreen(
                         enabled = preferences.canEdit(SettingsPreference.GLASS_SIZE))
                     PreferenceFeedbackRow(preferences, SettingsPreference.GLASS_SIZE, vm::retryPreference)
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                         Column(Modifier.weight(1f)) {
                             Text("Save packaged foods to My Foods", style = MaterialTheme.typography.labelLarge)
                             Text("Save complete packaged products when you confirm a food log. When off, you can save them from the receipt.",
@@ -177,7 +177,7 @@ internal fun SettingsScreen(
                     PreferenceFeedbackRow(preferences, SettingsPreference.PACKAGED_FOODS, vm::retryPreference)
                     if (com.piyushdoorwar.ahaarly.BuildConfig.LABEL_INSIGHTS_AVAILABLE) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                         Column(Modifier.weight(1f)) {
                             Text("Show label insights", style = MaterialTheme.typography.labelLarge)
                             Text("Show experimental nutrient labels for packaged foods. Changes only what you see.",
@@ -193,7 +193,7 @@ internal fun SettingsScreen(
             item {
                 SettingsControlCard("Meal planning") {
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                         Column(Modifier.weight(1f)) {
                             Text("Meal plan suggestion", style = MaterialTheme.typography.labelLarge)
                             Text("Suggest a meal plan in today's chat. Manual planning is always available.",
@@ -210,7 +210,7 @@ internal fun SettingsScreen(
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 56.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text("Share new products with Ahaarly", style = MaterialTheme.typography.labelLarge)
@@ -224,7 +224,7 @@ internal fun SettingsScreen(
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 56.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text("Diagnostics and usage", style = MaterialTheme.typography.labelLarge)
@@ -267,7 +267,7 @@ internal fun SettingsScreen(
         onDismissRequest = onDismissDeletion,
         title = { Text("Request account deletion?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text("Ahaarly will suspend access while an operator reviews your request. Your data on this phone and in your Google Drive remains under your control. You may cancel before deletion is completed.")
                 if (deletionRequest.busy) Text("Submitting request…",
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -315,7 +315,7 @@ internal fun SettingsScreen(
 internal fun PreferenceFeedbackRow(state: PreferenceWriteFeedback, key: PreferenceKey, retry: (PreferenceKey) -> Unit) {
     val colors = LocalAhaarlyColors.current
     if (state.active == key) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             ActivityProgress(Modifier.size(18.dp))
             Text("Saving…", color = colors.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
@@ -353,7 +353,7 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
     }
     BackHandler(enabled = firstRun) { if (!key.busy) onBack() }
 
-    SettingsPage(if (firstRun) "Set up AI" else "AI setup", { if (!key.busy) onBack() }, groupSpacing = 24.dp) {
+    SettingsPage(if (firstRun) "Set up AI" else "AI setup", { if (!key.busy) onBack() }, groupSpacing = AhaarlySpacing.xl) {
         if (suffix == null || replacing || firstRun) item {
             SettingsSection("AI is optional", separated = false) {
                 Text("Ahaarly's nutrition figures are estimates, not medical advice.")
@@ -408,8 +408,8 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                     }
                 } else {
                     Surface(shape = MaterialTheme.shapes.large, color = colors.surfaceRaised) {
-                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.fillMaxWidth().padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(painterResource(AppIcons.key), null, Modifier.size(20.dp), tint = colors.accent)
                                 SettingsHeadingText("Key saved", "Ends in ...$suffix", Modifier.weight(1f))
                                 TooltipIconButton(AppIcons.more, "API key options", tint = colors.muted, enabled = !key.busy) {
@@ -448,11 +448,11 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
                         value.models.find { it.id == id }?.name ?: id
                     }
                     Text("Ahaarly picks the model for each message.", style = MaterialTheme.typography.bodyMedium)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                         Text("Text messages", Modifier.weight(1f))
                         Text(name(ModelTier.FAST), Modifier.weight(1f), color = colors.muted)
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                         Text("Photo messages", Modifier.weight(1f))
                         Text(name(ModelTier.DEEP), Modifier.weight(1f), color = colors.muted)
                     }
@@ -480,7 +480,7 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
         onDismissRequest = vm::cancelKeyRemoval,
         title = { Text(if (removal.keyDeleted) "Finish key removal" else "Remove API key?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text(if (removal.keyDeleted) "Your API key has been removed. Finish clearing the cached models."
                     else "Ahaarly can't talk to Claude until you add a key again.")
                 if (removal.busy) Text("Removing…",
@@ -509,7 +509,7 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
 @Composable
 internal fun SettingsPage(
     title: String, onBack: () -> Unit, band: String? = null,
-    footer: (@Composable () -> Unit)? = null, groupSpacing: Dp = 12.dp,
+    footer: (@Composable () -> Unit)? = null, groupSpacing: Dp = AhaarlySpacing.m,
     items: LazyListScope.() -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
@@ -519,8 +519,8 @@ internal fun SettingsPage(
         val list = rememberLazyListState()
         if (band == null) {
             Row(
-                Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+                Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
+                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically,
             ) {
                 HeaderIcon(AppIcons.back, "Back", onBack)
                 Text(title, style = MaterialTheme.typography.titleLarge)
@@ -530,7 +530,7 @@ internal fun SettingsPage(
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
-                contentPadding = if (band == null) PaddingValues(AhaarlySpacing.l) else PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = 24.dp),
+                contentPadding = if (band == null) PaddingValues(AhaarlySpacing.l) else PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(groupSpacing),
             ) {
                 if (band != null) pageBand(title, band, onBack)

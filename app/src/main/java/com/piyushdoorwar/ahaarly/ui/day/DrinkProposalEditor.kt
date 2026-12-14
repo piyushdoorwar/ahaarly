@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.model.MealType
@@ -77,7 +78,7 @@ internal fun DrinkProposalEditor(row: DrinkEntry, onDismiss: () -> Unit, onSave:
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() }, title = { Text("Edit ${row.label}") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 OutlinedTextField(amount, { amount = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount drunk in mL") }, enabled = !busy, singleLine = true,
                     isError = validation.issue == DrinkProposalIssue.AMOUNT, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 if (row.foodEntryId == null) {

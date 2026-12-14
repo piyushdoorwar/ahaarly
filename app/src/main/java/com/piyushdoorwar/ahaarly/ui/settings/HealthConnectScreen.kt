@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
@@ -91,7 +92,7 @@ internal fun HealthConnectScreen(
             dismissButton = { TextButton(onClick = { consentKind = null }) { Text("Cancel") } },
         )
     }
-    SettingsPage("Health Connect", onBack, groupSpacing = 24.dp) {
+    SettingsPage("Health Connect", onBack, groupSpacing = AhaarlySpacing.xl) {
         if (!available) {
             item { Text("Health Connect is unavailable on this device.", color = colors.muted) }
             return@SettingsPage
@@ -194,7 +195,7 @@ private fun HealthSwitch(
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.auth.DeletionNotice
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,13 +57,13 @@ fun SignInScreen(
             .fillMaxSize()
             .background(colors.background)
             .safeDrawingPadding()
-            .padding(24.dp),
+            .padding(AhaarlySpacing.xl),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.l),
         ) {
             AppMark(size = 64.dp, filled = true)
             if (updateRequired != null) {
@@ -117,7 +118,7 @@ fun SignInScreen(
                 if (error != null) Text(error, color = colors.warning, textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 TextButton(onClick = onOpenTerms, enabled = !busy) {
                     Text("Terms of Service", color = colors.accent)
                 }

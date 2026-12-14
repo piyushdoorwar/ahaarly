@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 /** DESIGN.md: a thin part-to-whole bar with a 2dp surface gap between segments. No text on it. */
@@ -52,7 +53,7 @@ fun SegmentedBar(parts: List<Pair<Color, Double>>, description: String, modifier
 fun SwatchRow(color: Color, label: String, value: String, detail: String? = null) {
     val colors = LocalAhaarlyColors.current
     Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
         Box(Modifier.size(10.dp).background(color, RoundedCornerShape(3.dp)))
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.ink)
         Text(value, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink)

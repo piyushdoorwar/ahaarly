@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.usage.UsageBucket
 import com.piyushdoorwar.ahaarly.core.usage.UsageCall
@@ -109,7 +110,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val time = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH) }
     val dayLabel = remember { DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH) }
 
-    SettingsPage("Usage", onBack, groupSpacing = 24.dp) {
+    SettingsPage("Usage", onBack, groupSpacing = AhaarlySpacing.xl) {
         item {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 if (LocalDensity.current.fontScale > 1.3f && maxWidth < 360.dp) {
@@ -140,7 +141,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     else -> UsagePricing.usd(cost.knownCost)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                     Column(Modifier.weight(1f)) {
                         Text("Estimated AI cost (USD)", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                         if (cost.knownCalls > 0 && cost.unknownCalls > 0) Text("Known subtotal", color = colors.muted, style = MaterialTheme.typography.labelMedium)
@@ -149,11 +150,11 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     if (rows.isNotEmpty()) TooltipIconButton(AppIcons.more, "Usage options", tint = colors.muted, enabled = !clearFeedback.busy) { usageOptions = true }
                 }
                 if (cost.unknownCalls > 0) Text("Cost not known for ${cost.unknownCalls} call(s). Total and average unavailable.", color = colors.muted)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l)) {
                     Column(Modifier.weight(1f)) { Headline("Tokens", tokens(summary.mix.total)) }
                     Column(Modifier.weight(1f)) { Headline("Calls", summary.calls.size.toString()) }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                     Text("Average per logged meal", Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                     Text(cost.averagePerMeal?.let(UsagePricing::usd) ?: "—", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
                 }
@@ -162,7 +163,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         }
         item { TokenBars(summary.buckets, period, zone) }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text("Token mix", style = MaterialTheme.typography.titleMedium)
                 val mix = summary.mix
                 val parts = listOf(
@@ -178,10 +179,10 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             }
         }
         if (summary.byPurpose.isNotEmpty()) item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                 SettingsDisclosure("Usage by feature", showFeatures) { showFeatures = !showFeatures }
                 if (showFeatures) summary.byPurpose.forEach { part ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = AhaarlySpacing.xs)) {
                         Text(purposeLabel(part.purpose), Modifier.weight(1f).alignByBaseline())
                         Text("${part.calls} ${if (part.calls == 1) "call" else "calls"} · ${tokens(part.tokens)}",
                             Modifier.alignByBaseline(), color = colors.muted, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
@@ -194,7 +195,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
         if (showCalls) summary.calls.groupBy(summary::dayOf).forEach { (day, calls) ->
             item(key = "day-$day") {
                 Text(if (day == today) "Today" else day.format(dayLabel), style = MaterialTheme.typography.labelLarge,
-                    color = colors.muted, modifier = Modifier.padding(top = 4.dp))
+                    color = colors.muted, modifier = Modifier.padding(top = AhaarlySpacing.xs))
             }
             items(calls, key = UsageCall::id) { call ->
                 Column {
@@ -207,7 +208,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                         color = colors.muted, style = MaterialTheme.typography.bodySmall)
                     Text(UsagePricing.cost(call)?.let(UsagePricing::usd) ?: "Cost not known",
                         color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                    HorizontalDivider(Modifier.padding(top = 8.dp), color = colors.border)
+                    HorizontalDivider(Modifier.padding(top = AhaarlySpacing.s), color = colors.border)
                 }
             }
         }
@@ -232,7 +233,7 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     if (clearFeedback.dialogOpen) AlertDialog(
         onDismissRequest = vm::cancelUsageClear, title = { Text("Clear usage log?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text("This removes all saved API usage rows.")
                 if (clearFeedback.busy) Text("Clearing…",
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -270,7 +271,7 @@ private fun TokenBars(buckets: List<UsageBucket>, period: UsagePeriod, zone: Zon
     val peakIndex = buckets.indexOfFirst { it.tokens == peak && peak > 0 }
     val format = DateTimeFormatter.ofPattern(if (period == UsagePeriod.TODAY) "HH:mm" else "EEE d MMM", Locale.ENGLISH)
     fun label(index: Int) = Instant.ofEpochMilli(buckets[index].start).atZone(zone).format(format)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         Text(if (period == UsagePeriod.TODAY) "Tokens per hour" else "Tokens per day", style = MaterialTheme.typography.titleMedium)
         val shown = selected ?: peakIndex.takeIf { it >= 0 }
         Text(shown?.let { "${label(it)} · ${tokens(buckets[it].tokens)} tokens${if (selected == null) " (peak)" else ""}" }

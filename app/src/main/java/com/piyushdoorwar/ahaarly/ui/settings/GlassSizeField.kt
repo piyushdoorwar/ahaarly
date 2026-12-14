@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
@@ -37,7 +38,7 @@ internal fun GlassSizeField(value: Double, onSave: (Double) -> Unit, enabled: Bo
     val colors = LocalAhaarlyColors.current
     Text("Glass size: ${displayAmount(value, "mL")} mL", style = MaterialTheme.typography.bodyLarge)
     Text("Used for entries like 1 glass water.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         listOf(200.0, 250.0, 300.0).forEach { size ->
             TextButton(onClick = { onSave(size) }, enabled = enabled) { Text("${size.toInt()} mL") }
         }

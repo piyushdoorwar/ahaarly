@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.ui.day
 
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import android.content.Intent
@@ -77,7 +78,7 @@ internal fun MessageMeta(at: Long) {
     val context = LocalContext.current
     val colors = LocalAhaarlyColors.current
     Text(
-        DateFormat.getTimeFormat(context).format(Date(at)), Modifier.padding(top = 4.dp),
+        DateFormat.getTimeFormat(context).format(Date(at)), Modifier.padding(top = AhaarlySpacing.xs),
         color = colors.muted, style = MaterialTheme.typography.labelSmall,
     )
 }
@@ -90,7 +91,7 @@ private fun MessageActionSheet(text: String, onReport: (() -> Unit)?, onDismiss:
     ActionSheet(onDismiss = onDismiss, title = "Message options") {
         Column(Modifier.fillMaxWidth()) {
             Text(
-                text, Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp),
+                text, Modifier.padding(horizontal = AhaarlySpacing.xl).padding(bottom = AhaarlySpacing.m),
                 color = colors.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -101,7 +102,7 @@ private fun MessageActionSheet(text: String, onReport: (() -> Unit)?, onDismiss:
                 else copyFailed = true
             }
             if (copyFailed) Text("Copy failed. Try again or share the message instead.",
-                Modifier.padding(horizontal = 24.dp, vertical = 4.dp), color = colors.danger,
+                Modifier.padding(horizontal = AhaarlySpacing.xl, vertical = AhaarlySpacing.xs), color = colors.danger,
                 style = MaterialTheme.typography.bodySmall)
             if (text.isNotBlank()) SheetAction(AppIcons.share, "Share") {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
@@ -121,8 +122,8 @@ private fun SheetAction(@DrawableRes icon: Int, label: String, onClick: () -> Un
     val colors = LocalAhaarlyColors.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = AhaarlySpacing.xl),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l),
     ) {
         Icon(painterResource(icon), null, Modifier.size(22.dp), tint = colors.ink)
         Text(label, style = MaterialTheme.typography.bodyLarge)

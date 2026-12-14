@@ -9,6 +9,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
 import com.piyushdoorwar.ahaarly.data.db.PlanMealLink
@@ -29,7 +30,7 @@ internal fun TodayPlanCard(plan: StoredMealPlan, projection: MealPlanProjection,
         val nextIndex = states.indexOfFirst { it != PlanMealState.LOGGED }
         if (nextIndex >= 0) {
             val meal = plan.plan.meals[nextIndex]
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                 DashboardNote("Next meal")
                 Text(meal.title, style = MaterialTheme.typography.titleMedium)
                 DashboardNote(meal.slot.replaceFirstChar(Char::uppercase) + " · " +

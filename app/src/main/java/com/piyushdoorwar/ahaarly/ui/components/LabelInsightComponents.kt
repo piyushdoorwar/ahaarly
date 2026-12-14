@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalUriHandler
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.insight.foodInsightInput
 import androidx.compose.runtime.LaunchedEffect
@@ -81,8 +82,8 @@ internal fun LabelInsightAccess(
     if (compact) {
         InsightInfoButton(Modifier.focusRequester(opener)) { modalFocus.capture(opener); opened = true }
     } else {
-        FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             result.labels.forEach { label -> InsightPill(label.label, label.kind) }
             InsightInfoButton(Modifier.focusRequester(opener)) { modalFocus.capture(opener); opened = true }
         }
@@ -105,8 +106,8 @@ private fun InsightPill(text: String, kind: String) {
     val tint = when (kind) { "warning" -> colors.warning; "positive" -> colors.accent; else -> colors.muted }
     Surface(shape = CircleShape, color = if (kind == "positive") colors.primaryTint else colors.surfaceRaised,
         border = BorderStroke(1.dp, tint)) {
-        Row(Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = AhaarlySpacing.s, vertical = AhaarlySpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
             if (kind == "warning") Icon(painterResource(AppIcons.info), null, Modifier.size(14.dp), tint = tint)
             Text(text, color = tint, style = MaterialTheme.typography.labelMedium)
         }
@@ -120,7 +121,7 @@ private fun LabelInsightSheet(name: String, basis: String, result: InsightResult
     val colors = LocalAhaarlyColors.current
     ActionSheet(onDismiss = onDismiss, title = if (methodology) "How these are worked out" else name) {
         Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            .padding(horizontal = AhaarlySpacing.xl, vertical = AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
             InsightPill("Experimental", "neutral")
             if (methodology) {
                 Text("Warnings use strict limits; positive labels and trans fat use inclusive limits. A printed serving over 100 g or 150 ml can also trigger a warning.", color = colors.body)
@@ -155,7 +156,7 @@ private fun LabelInsightSheet(name: String, basis: String, result: InsightResult
 @Composable
 private fun InsightExplanation(label: InsightLabel, basis: String) {
     val colors = LocalAhaarlyColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         InsightPill(label.label, label.kind)
         Text("${amount(label.per100)} ${label.unit} per 100 $basis", color = colors.body)
         if (label.rule == "portion" && label.serving != null) {

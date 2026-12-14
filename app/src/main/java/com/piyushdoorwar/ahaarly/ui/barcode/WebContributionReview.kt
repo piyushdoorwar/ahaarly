@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
 import androidx.compose.runtime.getValue
@@ -62,7 +63,7 @@ internal fun WebContributionReview(food: MyFood, onBack: () -> Unit, busy: Boole
         onSave(if (choice == WebSaveChoice.SHARE) draft else null)
     }
     AlertDialog(onDismissRequest = { if (feedback.enabled) onBack() }, title = { Text("Confirm web product") },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        text = { Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             Text("Check the source page shows the exact barcode, pack and nutrition values. Web results may be outdated or wrong.")
             WebSourceLink(food.sourceUrl, enabled = feedback.enabled)
             if (feedback.canShare) Text("Save and share sends only the product details, barcode, nutrition and source URL for review. No photos or food log. You can turn sharing off in Settings.")

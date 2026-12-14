@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportPayload
 import com.piyushdoorwar.ahaarly.core.chat.ReplyReportReasons
@@ -61,8 +62,8 @@ internal fun ReplyReportSheet(target: ReportTarget, appVersion: String, onDismis
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.surface, contentColor = colors.ink) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(AhaarlySpacing.l),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             Text("Report AI reply", style = MaterialTheme.typography.titleLarge)
             Text("Choose one reason. Nothing is sent until you tap Send report.")
             ReplyReportReasons.forEach { (value, label) ->
@@ -72,7 +73,7 @@ internal fun ReplyReportSheet(target: ReportTarget, appVersion: String, onDismis
                         reason = value
                     }, verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = reason == value, onClick = null, enabled = !busy)
-                    Text(label, Modifier.padding(start = 8.dp))
+                    Text(label, Modifier.padding(start = AhaarlySpacing.s))
                 }
             }
             OutlinedTextField(value = comment, onValueChange = {

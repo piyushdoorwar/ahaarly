@@ -114,7 +114,7 @@ internal fun DrinkQuickAdd(
     if (iconOnly) TooltipIconButton(AppIcons.add, "Add drink", enabled = !action.busy, onClick = open)
     else PrimaryButton(onClick = open, enabled = !action.busy) {
         Icon(painterResource(AppIcons.add), null, Modifier.size(18.dp))
-        Text("Add drink", Modifier.padding(start = 6.dp))
+        Text("Add drink", Modifier.padding(start = AhaarlySpacing.s))
     }
     if (add) DrinkEditor(vm, date, today, zone, settings, null) { add = false }
 }
@@ -135,7 +135,7 @@ internal fun DrinkLogScreen(
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         SectionHeader("Drinks", back)
         LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), contentPadding = PaddingValues(AhaarlySpacing.l),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
             item {
                 DashboardCard(date.format(dashboardDate), AppIcons.drink, headerActions = {
                     if (settings?.hydrationSync == true) RefreshActionIcon("Sync existing drinks", "Checking drinks to sync",
@@ -262,8 +262,8 @@ private fun DrinkEditor(
         onDismissRequest = { if (!action.busy) close() },
         title = { Text(if (original == null) "Add drink" else "Edit drink") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     DrinkType.entries.forEach { option ->
                         FilterChip(type == option, { type = option; label = "" }, { Text(option.label) }, enabled = !action.busy)
                     }
@@ -271,7 +271,7 @@ private fun DrinkEditor(
                 if (type != DrinkType.WATER) {
                     OutlinedTextField(label, { label = it.take(80) }, singleLine = true, colors = ahaarlyOutlinedFieldColors(), label = { Text("Drink name") }, enabled = !action.busy)
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     FilterChip(!choosingBottle && amount == "250", { choosingBottle = false; amount = "250" }, { Text("250 mL") }, enabled = !action.busy)
                     FilterChip(choosingBottle, {
                         choosingBottle = true
@@ -283,7 +283,7 @@ private fun DrinkEditor(
                     OutlinedTextField(bottle, { bottle = it; rememberBottle = true }, singleLine = true,
                         colors = ahaarlyOutlinedFieldColors(), label = { Text("Bottle capacity in mL") }, keyboardOptions = decimal, enabled = !action.busy,
                         isError = bottle.isNotBlank() && issue == DrinkEditorIssue.BOTTLE)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         FilterChip(!half, { half = false }, { Text("Full bottle") }, enabled = !action.busy)
                         FilterChip(half, { half = true }, { Text("Half bottle") }, enabled = !action.busy)
                     }

@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.R
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -119,7 +120,7 @@ fun DialogHeader(title: String, onClose: () -> Unit, actions: @Composable RowSco
     val focus = rememberModalEntryFocus()
     Row(Modifier.fillMaxWidth().modalEscape(onClose), verticalAlignment = Alignment.CenterVertically) {
         HeaderIcon(AppIcons.close, "Close", Modifier.focusRequester(focus), onClick = onClose)
-        Text(title, Modifier.weight(1f).padding(start = 4.dp).semantics { heading() },
+        Text(title, Modifier.weight(1f).padding(start = AhaarlySpacing.xs).semantics { heading() },
             style = MaterialTheme.typography.titleLarge, maxLines = 2)
         actions()
     }

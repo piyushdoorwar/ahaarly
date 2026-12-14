@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.chat.ModelRouting
 import com.piyushdoorwar.ahaarly.core.chat.ModelTier
 
@@ -97,7 +98,7 @@ internal fun AppUpdates(updates: UpdateViewModel, openIntent: (Intent) -> Unit) 
     val canCheck = state is UpdateUiState.Hidden || state is UpdateUiState.Available ||
         (state is UpdateUiState.Failed && !state.canRetry)
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Version ${about.version}", style = MaterialTheme.typography.labelLarge)
@@ -119,7 +120,7 @@ internal fun AppUpdates(updates: UpdateViewModel, openIntent: (Intent) -> Unit) 
         }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
         ) {
             Text("Check for updates automatically", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             // LK-31: shows the saved value; locked while a save runs so a second tap cannot race it.

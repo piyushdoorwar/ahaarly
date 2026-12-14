@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 /** DC-10 / BC-02: Keep part of the composer or saved-food screen in view. */
@@ -62,8 +63,8 @@ internal fun CaptureSheet(title: String, onClose: () -> Unit, content: @Composab
         containerColor = colors.surface,
         dragHandle = null,
     ) {
-        Column(Modifier.fillMaxWidth().modalEscape(onClose).heightIn(max = limit).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().modalEscape(onClose).heightIn(max = limit).verticalScroll(rememberScrollState()).padding(AhaarlySpacing.l),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             DialogHeader(title, onClose)
             content()
         }

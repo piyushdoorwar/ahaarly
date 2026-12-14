@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
 import com.piyushdoorwar.ahaarly.core.dashboard.weeklyInsight
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
@@ -80,8 +81,8 @@ internal fun WeeklyCard(
                     showValues = !showValues
                 }
                 .semantics { stateDescription = if (showValues) "Expanded" else "Collapsed" }
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = AhaarlySpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Daily values", Modifier.weight(1f), color = colors.accent, style = MaterialTheme.typography.labelLarge)
             Icon(painterResource(AppIcons.next), null,
@@ -95,8 +96,8 @@ internal fun WeeklyCard(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             .background(if (point.date == date) colors.primaryTint else colors.surfaceRaised)
                             .selectable(point.date == date, role = Role.RadioButton, onClick = { select(point.date) })
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            .padding(horizontal = AhaarlySpacing.s, vertical = AhaarlySpacing.s),
+                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -125,7 +126,7 @@ private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalD
     val target = point.target
     Column(
         Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
     ) {
         Text(point.dayLabel(today), color = colors.accent, style = MaterialTheme.typography.titleSmall)
         Text(
@@ -147,7 +148,7 @@ private fun WeekChart(
     val color = metric.chartColor()
     val max = points.maxOf { maxOf(it.actual ?: 0.0, it.target?.toDouble() ?: 0.0) }.coerceAtLeast(1.0)
     val shape = MaterialTheme.shapes.medium
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         Box(Modifier.fillMaxWidth()) {
             Canvas(Modifier.fillMaxWidth().height(96.dp)) {
                 for (line in 1..3) {
@@ -157,7 +158,7 @@ private fun WeekChart(
             }
             Row(
                 Modifier.fillMaxWidth().selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
                 verticalAlignment = Alignment.Top,
             ) {
                 points.forEach { point ->
@@ -170,7 +171,7 @@ private fun WeekChart(
                                 contentDescription = "${point.dayLabel(today)}, ${metric.label}, " +
                                     "${point.actualLabel(metric)}, ${point.targetLabel(metric)}"
                             }
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = AhaarlySpacing.xs),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Canvas(Modifier.fillMaxWidth().height(88.dp)) {
@@ -216,7 +217,7 @@ private fun WeekChart(
         }
         if (points.any { it.target != null }) {
             Row(
-                Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Canvas(Modifier.size(width = 14.dp, height = 2.dp)) {

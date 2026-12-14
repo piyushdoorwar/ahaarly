@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
@@ -30,7 +31,7 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 internal fun SettingsStatusCard(content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalAhaarlyColors.current
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surfaceRaised) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        Column(Modifier.padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), content = content)
     }
 }
 
@@ -39,7 +40,7 @@ internal fun SettingsDisclosure(label: String, expanded: Boolean, onClick: () ->
     val colors = LocalAhaarlyColors.current
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
         .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
         Text(label, Modifier.weight(1f), color = colors.ink, style = MaterialTheme.typography.titleMedium)
         Icon(painterResource(AppIcons.next), null, Modifier.size(20.dp).rotate(if (expanded) 270f else 90f), tint = colors.muted)
     }
@@ -49,7 +50,7 @@ internal fun SettingsDisclosure(label: String, expanded: Boolean, onClick: () ->
 @Composable
 internal fun SettingsInfoNote(text: String) {
     val colors = LocalAhaarlyColors.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
         verticalAlignment = Alignment.Top) {
         Icon(painterResource(AppIcons.info), null, Modifier.padding(top = 1.dp).size(16.dp), tint = colors.muted)
         Text(text, Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.bodySmall)

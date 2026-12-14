@@ -190,8 +190,8 @@ internal fun DashboardScreen(
                 LazyColumn(
                     Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(),
                     state = list,
-                    contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
+                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.l),
                 ) {
                     if (detail == null) {
                         pageBand("Dashboard", "Nutrition, hydration and activity", goBack)

@@ -47,6 +47,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
 import com.piyushdoorwar.ahaarly.core.dashboard.ReportedNutrient
@@ -71,8 +72,8 @@ internal fun DashboardPeriodPicker(period: DashboardPeriod, select: (DashboardPe
     Box(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().background(colors.surfaceRaised, shape)
-                .padding(2.dp).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                .padding(AhaarlySpacing.xxs).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
         ) {
             DashboardPeriod.entries.forEach { option ->
                 val selected = period == option
@@ -80,7 +81,7 @@ internal fun DashboardPeriodPicker(period: DashboardPeriod, select: (DashboardPe
                     Modifier.weight(1f).heightIn(min = 48.dp).clip(shape)
                         .background(if (selected) colors.surface else colors.surfaceRaised)
                         .selectable(selected, role = Role.Tab, onClick = { select(option) })
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = AhaarlySpacing.s, vertical = AhaarlySpacing.s),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -105,10 +106,10 @@ internal fun DashboardCard(
     val colors = LocalAhaarlyColors.current
     Column(
         Modifier.fillMaxWidth().background(if (summary) colors.surfaceRaised else colors.surface, shape)
-            .then(if (summary) Modifier else Modifier.border(1.dp, colors.border, shape)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .then(if (summary) Modifier else Modifier.border(1.dp, colors.border, shape)).padding(AhaarlySpacing.l),
+        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
             verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 if (summary) Icon(painterResource(icon), null, Modifier.size(20.dp), tint = colors.accent)
@@ -137,12 +138,12 @@ internal fun NutritionCard(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             if (maxWidth >= 250.dp * fontScale) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l)) {
                     TodayMetric(DashboardMetric.CALORIES, calories, state, openProfile, Modifier.weight(1f))
                     TodayMetric(DashboardMetric.PROTEIN, protein, state, openProfile, Modifier.weight(1f))
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                     TodayMetric(DashboardMetric.CALORIES, calories, state, openProfile)
                     TodayMetric(DashboardMetric.PROTEIN, protein, state, openProfile)
                 }
@@ -155,14 +156,14 @@ internal fun NutritionCard(
             val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             val columns = (maxWidth / (86.dp * fontScale)).toInt().coerceIn(1, 3)
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
                 maxItemsInEachRow = columns,
             ) {
                 macros.forEach { (nutrient, value) ->
                     Column(
                         Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
                     ) {
                         DashboardNote(if (nutrient.key == "carbs_g") "Carbs" else nutrient.label)
                         Text(value?.let { Numbers.withUnit(it.amount, nutrient.unit.symbol) } ?: " ",
@@ -229,8 +230,8 @@ internal fun DashboardSourceIcon(
 internal fun DashboardActions(content: @Composable () -> Unit) {
     FlowRow(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
+        verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) { content() }
 }
@@ -244,10 +245,10 @@ internal fun DashboardOutlineAction(@DrawableRes icon: Int, label: String, enabl
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, if (enabled) colors.borderStrong else colors.border),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
     ) {
         Icon(painterResource(icon), null, Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(AhaarlySpacing.s))
         Text(label)
     }
 }
@@ -260,7 +261,7 @@ private fun TodayMetric(
     val colors = LocalAhaarlyColors.current
     val actual = point.actual
     val target = point.target
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         DashboardNote(metric.label)
         Box {
             Text(" ", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.clearAndSetSemantics {})
@@ -288,7 +289,7 @@ private fun TodayMetric(
         if (target != null) {
             LinearProgressIndicator(
                 progress = { ((actual ?: 0.0) / target).toFloat().coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).height(5.dp).clearAndSetSemantics {},
+                modifier = Modifier.fillMaxWidth().padding(vertical = AhaarlySpacing.xxs).height(5.dp).clearAndSetSemantics {},
                 color = metric.chartColor(), trackColor = colors.border,
                 strokeCap = StrokeCap.Round,
                 gapSize = 0.dp, drawStopIndicator = {},
@@ -296,9 +297,9 @@ private fun TodayMetric(
             DashboardNote("of ${Numbers.withUnit(target.toDouble(), metric.unit)}" +
                 (actual?.let { " · " + metric.difference(it, target).replace(" remaining", " left") } ?: ""))
         } else {
-            TextButton(onClick = openProfile, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
+            TextButton(onClick = openProfile, contentPadding = PaddingValues(horizontal = AhaarlySpacing.xs, vertical = AhaarlySpacing.s)) {
                 Icon(painterResource(AppIcons.add), null, Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(AhaarlySpacing.xs))
                 Text("Set target", Modifier.clearAndSetSemantics {
                     contentDescription = "Set ${metric.label.lowercase()} target"
                 })
@@ -310,9 +311,9 @@ private fun TodayMetric(
 @Composable
 internal fun DashboardValueRow(label: String, value: ReportedNutrient, unit: String) {
     val colors = LocalAhaarlyColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         HorizontalDivider(color = colors.border)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), modifier = Modifier.fillMaxWidth()) {
             Text(label, Modifier.weight(1f), color = colors.body, style = MaterialTheme.typography.bodyMedium)
             Text(
                 "${displayAmount(value.amount, unit)} $unit" + if (value.isPartial) " logged" else "",
@@ -359,7 +360,7 @@ internal fun SourceMessage(
     showConnected: Boolean = false,
 ) {
     val kind = source.kind
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         when (state) {
             SourceStatus.REVOKED -> DashboardNote("Health Connect access removed")
             SourceStatus.UNAVAILABLE -> DashboardNote("Health Connect unavailable")

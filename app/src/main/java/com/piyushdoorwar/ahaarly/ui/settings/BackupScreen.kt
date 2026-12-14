@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.ui.settings
 
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -134,7 +135,7 @@ fun BackupScreen(
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::inspect) }
     val close = { if (!state.busy) { vm.cancelImport(); onBack() } }
     BackHandler(enabled = state.busy) { }
-    SettingsPage("Backup", close, groupSpacing = 24.dp) {
+    SettingsPage("Backup", close, groupSpacing = AhaarlySpacing.xl) {
         // BK-24: Google Drive first, with Back up now as the one primary action.
         item {
             SettingsStatusCard {
@@ -211,8 +212,8 @@ fun BackupScreen(
             }
         }
         if (state.busy && !state.driveBackup && state.counts == null && driveAction == null) item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActivityProgress(Modifier.padding(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                ActivityProgress(Modifier.padding(AhaarlySpacing.s))
                 Text(state.progress ?: "Working…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
         }
@@ -244,12 +245,12 @@ fun BackupScreen(
         onDismissRequest = vm::dismissDriveAction,
         title = { Text(driveAction.action.title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text(when (driveAction.action) {
                     DriveDestructiveAction.DISCONNECT -> "Automatic backups stop for ${account.email}. Backups already in Drive stay there until you delete them."
                     DriveDestructiveAction.DELETE_BACKUPS -> "This permanently deletes Ahaarly's backup copies from Google Drive. Your local data is unchanged. If Drive stays connected, the next backup starts again from this phone."
                 })
-                if (driveAction.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (driveAction.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     ActivityProgress()
                     Text(driveAction.action.progress, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
@@ -271,7 +272,7 @@ fun BackupScreen(
         AlertDialog(onDismissRequest = { if (!state.busy) vm.hideDriveBackups() }, title = { Text("Restore from Drive") },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                    if (state.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         ActivityProgress()
                         Text(state.progress ?: "Reading backup…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
@@ -305,7 +306,7 @@ fun BackupScreen(
     state.counts?.let { counts ->
         AlertDialog(onDismissRequest = { if (!state.busy) vm.cancelImport() }, title = { Text("Replace local data?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     Text(stringResource(R.string.backup_counts,
                         pluralStringResource(R.plurals.backup_entries, counts.entries, counts.entries),
                         pluralStringResource(R.plurals.backup_days, counts.days, counts.days),
@@ -320,7 +321,7 @@ fun BackupScreen(
                         Text(stringResource(R.string.backup_all_log_entries_included))
                     }
                     Text(stringResource(R.string.backup_health_connect_preserved))
-                    if (state.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         ActivityProgress()
                         Text(state.progress ?: "Restoring backup…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
@@ -343,7 +344,7 @@ fun BackupScreen(
 
 @Composable
 fun BackupRecoveryScreen(failed: Boolean, retry: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    Column(Modifier.fillMaxSize().padding(AhaarlySpacing.xl), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (!failed) {
             ActivityProgress()
@@ -379,8 +380,8 @@ private fun BackupProgressControl(progress: BackupTransferProgress) {
         if (percent != null) Box(Modifier.matchParentSize()) {
             Box(Modifier.fillMaxWidth(percent / 100f).fillMaxHeight().background(colors.primary))
         }
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             ActivityProgress(Modifier.size(18.dp), colors.onPrimary)
             Text(if (percent == null) label else "$label $percent%", color = colors.onPrimary,
                 style = MaterialTheme.typography.labelLarge)
@@ -395,7 +396,7 @@ internal fun BackupFileOptions(canRestore: Boolean, onDismiss: () -> Unit,
     onExport: () -> Unit, onImport: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     ActionSheet(onDismiss = onDismiss) {
-        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = AhaarlySpacing.xl), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
             Text("Chats, saved foods, entries, and profile in one JSON file. Your API key stays on this device.",
                 color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             PrimaryButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }

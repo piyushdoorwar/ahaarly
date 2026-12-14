@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -154,11 +155,11 @@ fun ChatComposer(
         shape = MaterialTheme.shapes.extraLarge,
         border = BorderStroke(1.dp, if (focused) colors.accent else colors.border),
     ) {
-        Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+        Column(Modifier.padding(horizontal = AhaarlySpacing.xs, vertical = AhaarlySpacing.xs)) {
             if (draft.photos.isNotEmpty()) {
                 FlowRow(
-                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    Modifier.fillMaxWidth().padding(start = AhaarlySpacing.s, end = AhaarlySpacing.s, top = AhaarlySpacing.s),
+                    horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
                 ) {
                     draft.photos.forEachIndexed { index, file ->
                         key(file) {
@@ -168,17 +169,17 @@ fun ChatComposer(
                     }
                 }
             }
-            capacity.reason?.let { Text(it, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            capacity.reason?.let { Text(it, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m),
                 color = colors.muted, style = MaterialTheme.typography.bodySmall) }
-            DictationStatusLine(dictation, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+            DictationStatusLine(dictation, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m))
             // Empty drafts use the mic; an active reply uses Stop. Neither needs a Send warning.
             if (control == ComposerControl.SEND && sendReason != null) {
-                Text(sendReason, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                Text(sendReason, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m),
                     color = colors.muted, style = MaterialTheme.typography.bodySmall)
             }
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
                 verticalAlignment = Alignment.Bottom,
             ) {
                 IconButton(
@@ -201,7 +202,7 @@ fun ChatComposer(
                     maxLines = 5,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     decorationBox = { edit ->
-                        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 12.dp)) {
+                        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = AhaarlySpacing.xs, vertical = AhaarlySpacing.m)) {
                             if (draft.text.isEmpty()) {
                                 Text("Message Ahaarly", color = colors.muted, style = MaterialTheme.typography.bodyLarge)
                             }
@@ -298,7 +299,7 @@ private fun AttachmentAction(text: String, icon: Int, enabled: Boolean = true, r
     }, enabled = enabled) {
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(painterResource(icon), null, Modifier.size(24.dp))

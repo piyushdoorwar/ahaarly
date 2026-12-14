@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.appMotionEnabled
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,11 +60,11 @@ internal fun FinishedSteps(actions: List<ChatActionRow>) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val colors = LocalAhaarlyColors.current
     val feature = if (steps.all(FinishedStep::failed)) ActivityStatus.FAILED else ActivityStatus.DONE
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClickLabel = if (expanded) "Hide steps" else "Show steps") { expanded = !expanded }
             .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(feature.icon), null, Modifier.size(16.dp), tint = if (feature == ActivityStatus.FAILED) colors.warning else colors.muted)
             val text = groupFinishedSteps(steps).entries.joinToString(", ") { (step, count) -> step.label(count) }
             Text(text, Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.labelMedium,
@@ -77,10 +78,10 @@ internal fun FinishedSteps(actions: List<ChatActionRow>) {
             exit = shrinkVertically(animationSpec = tween(duration), shrinkTowards = Alignment.Top) +
                 fadeOut(animationSpec = tween(duration)),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                 steps.forEach { step ->
                     ActivityStatusLine(step.label(1), if (step.failed) ActivityStatus.FAILED else ActivityStatus.DONE,
-                        modifier = Modifier.padding(start = 10.dp))
+                        modifier = Modifier.padding(start = AhaarlySpacing.m))
                 }
             }
         }

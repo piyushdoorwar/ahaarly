@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.layout.FlowRow
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -187,17 +188,17 @@ internal fun ChatActionCard(
         if (row.state == "dismissed") Text("Dismissed", color = colors.muted)
     }
     if (canReview && open && !choose) {
-        if (pendingReview != null) ActivityStatusLine(requireNotNull(feedback.detail), ActivityStatus.RUNNING, Modifier.padding(start = 32.dp))
-        else if (busy) Text(requireNotNull(feedback.detail), Modifier.padding(start = 32.dp),
+        if (pendingReview != null) ActivityStatusLine(requireNotNull(feedback.detail), ActivityStatus.RUNNING, Modifier.padding(start = AhaarlySpacing.xxl))
+        else if (busy) Text(requireNotNull(feedback.detail), Modifier.padding(start = AhaarlySpacing.xxl),
             color = colors.muted, style = MaterialTheme.typography.bodySmall)
     }
-    if (!choose && (open || !canReview)) issue?.let { ActivityStatusLine(it, ActivityStatus.FAILED, Modifier.padding(start = 32.dp)) }
+    if (!choose && (open || !canReview)) issue?.let { ActivityStatusLine(it, ActivityStatus.FAILED, Modifier.padding(start = AhaarlySpacing.xxl)) }
     if (copy && row.state == COPY_FAILED) Text("Couldn't write to the clipboard. Try again.",
-        Modifier.padding(start = 32.dp), color = colors.danger, style = MaterialTheme.typography.bodySmall)
+        Modifier.padding(start = AhaarlySpacing.xxl), color = colors.danger, style = MaterialTheme.typography.bodySmall)
     if (copy && row.state == COPY_IN_FLIGHT) Text("If this status remains, copy manually from the message.",
-        Modifier.padding(start = 32.dp), color = colors.muted, style = MaterialTheme.typography.bodySmall)
+        Modifier.padding(start = AhaarlySpacing.xxl), color = colors.muted, style = MaterialTheme.typography.bodySmall)
     if (open && savesFood) {
-        FlowRow(Modifier.padding(start = 32.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(start = AhaarlySpacing.xxl), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             AssistChip(enabled = feedback.enabled, onClick = { startReview(FoodReviewOperation.PREPARE) { openReview() } }, label = { Text("Save") })
             AssistChip(enabled = feedback.enabled, onClick = ::dismissReview, label = { Text("Not now") })
         }
@@ -248,7 +249,7 @@ internal fun DeleteLogDialog(
     val removing = removal?.removing == true
     AlertDialog(onDismissRequest = { if (!removing) onDismiss() }, title = { Text("Remove this entry?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text("${entry.summary()} · ${entry.date}\n\nThis removes the entry from the food log and Health Connect." +
                     if (drink == null) "" else "\n\nAlso removes ${displayAmount(drink.volumeMl, "mL")} mL of ${drink.label} from the drink log.")
                 if (removing) ActivityStatusLine("Removing on this device…", ActivityStatus.RUNNING)

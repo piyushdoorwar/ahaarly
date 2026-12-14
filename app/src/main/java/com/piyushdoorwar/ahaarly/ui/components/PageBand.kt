@@ -62,7 +62,7 @@ internal fun LazyListScope.pageBand(
     item(key = "page-band") {
         val colors = LocalAhaarlyColors.current
         val shape = RoundedCornerShape(20.dp)
-        Box(Modifier.fillMaxWidth().padding(top = 8.dp).clip(shape)) {
+        Box(Modifier.fillMaxWidth().padding(top = AhaarlySpacing.s).clip(shape)) {
             Canvas(Modifier.matchParentSize()) {
                 drawRect(Brush.linearGradient(listOf(colors.bandStart, colors.bandEnd),
                     start = Offset.Zero, end = Offset(size.width, size.width * 0.577f)))
@@ -78,7 +78,7 @@ internal fun LazyListScope.pageBand(
                     center = glow, radius = 64.dp.toPx()), 64.dp.toPx(), glow)
             }
             CompositionLocalProvider(LocalContentColor provides colors.onBand, LocalHeaderIconColor provides colors.onBand) {
-                Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Row(Modifier.fillMaxWidth().padding(AhaarlySpacing.s), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
                     verticalAlignment = Alignment.CenterVertically) {
                     HeaderIcon(AppIcons.back, "Back", onBack)
                     Column(Modifier.weight(1f)) {
@@ -87,7 +87,7 @@ internal fun LazyListScope.pageBand(
                             val rest = title.substringAfter(' ', "")
                             if (rest.isNotEmpty()) withStyle(SpanStyle(color = colors.bandHighlight)) { append(" $rest") }
                         }, Modifier.semantics { heading() }, color = colors.onBand, style = MaterialTheme.typography.titleLarge)
-                        Text(description, Modifier.padding(top = 2.dp), color = colors.onBand.copy(alpha = .85f),
+                        Text(description, Modifier.padding(top = AhaarlySpacing.xxs), color = colors.onBand.copy(alpha = .85f),
                             style = MaterialTheme.typography.bodyMedium)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) { actions() }
@@ -109,7 +109,7 @@ internal fun PinnedPageBar(
     val duration = appMotionDuration(150)
     AnimatedVisibility(pinned, modifier, enter = fadeIn(tween(duration)), exit = fadeOut(tween(duration))) {
         Row(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().background(colors.background)
-            .padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = AhaarlySpacing.s, vertical = AhaarlySpacing.xxs), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
             verticalAlignment = Alignment.CenterVertically) {
             HeaderIcon(AppIcons.back, "Back", onBack)
             Column(Modifier.weight(1f)) {
@@ -155,5 +155,5 @@ internal fun InteractiveCard(
 @Composable
 internal fun StatusBadge(label: String, tint: Color, fill: Color = tint.copy(alpha = .1f)) {
     Text(label, Modifier.background(fill, RoundedCornerShape(percent = 50))
-        .padding(horizontal = 8.dp, vertical = 2.dp), color = tint, style = MaterialTheme.typography.labelSmall)
+        .padding(horizontal = AhaarlySpacing.s, vertical = AhaarlySpacing.xxs), color = tint, style = MaterialTheme.typography.labelSmall)
 }

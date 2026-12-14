@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.chat.AskedChoice
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceState
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
@@ -43,7 +44,7 @@ internal fun ChoiceMessage(
     val copy = listOfNotNull(text?.takeIf(String::isNotBlank)?.let(::readableMarkdown), asked.question.readableText())
         .joinToString("\n\n")
     MessageWithActions(at, copy, showTime = showTime, onReport = onReport) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             if (!text.isNullOrBlank()) ChatMarkdown(text)
             ChoiceCard(asked, state, enabled, onOther, onSend)
         }
@@ -75,7 +76,7 @@ private fun ChoiceCard(
     val shown = if (answered) fixed else chosen
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
         border = BorderStroke(1.dp, colors.border)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             Text(question.question, style = MaterialTheme.typography.titleSmall)
             Column(Modifier.selectableGroup()) {
                 question.options.forEach { option ->
@@ -91,7 +92,7 @@ private fun ChoiceCard(
                     Row(rowModifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (question.multi) Checkbox(selected, onCheckedChange = null, enabled = canChange)
                         else RadioButton(selected, onClick = null, enabled = canChange)
-                        Text(option.label, Modifier.padding(start = 12.dp), color = if (canChange || selected) colors.body else colors.muted)
+                        Text(option.label, Modifier.padding(start = AhaarlySpacing.m), color = if (canChange || selected) colors.body else colors.muted)
                     }
                 }
             }

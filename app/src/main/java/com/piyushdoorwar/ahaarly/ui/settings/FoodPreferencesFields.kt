@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.model.FoodPreferences
 import com.piyushdoorwar.ahaarly.core.model.PreferenceCatalog
 import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
@@ -34,7 +35,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onC
     val colors = LocalAhaarlyColors.current
     var countryOpen by rememberSaveable { mutableStateOf(false) }
     var avoided by rememberSaveable { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
         Text("Food preferences", style = MaterialTheme.typography.titleMedium)
         Text("Optional. Allergies and dietary restrictions are for meal planning, not a guarantee that food is safe. Check ingredients yourself.",
             color = colors.muted, style = MaterialTheme.typography.bodyMedium)
@@ -45,7 +46,7 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onC
             { onChange(value.copy(otherAllergy = it.take(80))) }, Modifier.fillMaxWidth(),
             enabled = enabled, label = { Text("Other allergy") }, singleLine = true, colors = ahaarlyOutlinedFieldColors())
         Text("Diet", style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             val options = PreferenceCatalog.diets + listOfNotNull(value.diet?.takeUnless { it in PreferenceCatalog.diets }?.let { it to it })
             options.forEach { (id, label) ->
                 FilterChip(selected = value.diet == id, onClick = { onChange(value.copy(diet = id.takeUnless { it == value.diet })) },
@@ -73,13 +74,13 @@ internal fun FoodPreferencesFields(value: FoodPreferences, enabled: Boolean, onC
             enabled = enabled, label = { Text("Other cuisine") }, singleLine = true, colors = ahaarlyOutlinedFieldColors())
         Text("Foods I avoid", style = MaterialTheme.typography.labelLarge)
         Text("Dislikes, not allergies. Tap a chip to remove it.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             value.avoidedFoods.forEach { food ->
                 FilterChip(selected = true, onClick = { onChange(value.copy(avoidedFoods = value.avoidedFoods - food)) },
                     label = { Text("$food ×") }, enabled = enabled)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             OutlinedTextField(avoided, { avoided = it.take(40) }, Modifier.weight(1f),
                 label = { Text("Add a food") }, enabled = enabled, singleLine = true, colors = ahaarlyOutlinedFieldColors())
             TextButton(enabled = enabled && value.withAvoidedFood(avoided) != value, onClick = {
@@ -97,7 +98,7 @@ private fun PreferenceChips(title: String, options: Map<String, String>, selecte
     enabled: Boolean, onChange: (Set<String>) -> Unit) {
     Column {
         Text(title, style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             (options + (selected - options.keys).associateWith { it }).forEach { (id, label) ->
                 FilterChip(selected = id in selected, onClick = {
                     onChange(if (id in selected) selected - id else selected + id)
@@ -115,7 +116,7 @@ private fun CountryPicker(current: String?, onDismiss: () -> Unit, onSelect: (St
         label.contains(query.trim(), ignoreCase = true) || code.equals(query.trim(), ignoreCase = true)
     }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Choose country") }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search countries") }, singleLine = true, colors = ahaarlyOutlinedFieldColors())
             LazyColumn(Modifier.heightIn(max = 320.dp)) {
                 items(filtered, key = { it.first }) { (code, label) ->
@@ -123,7 +124,7 @@ private fun CountryPicker(current: String?, onDismiss: () -> Unit, onSelect: (St
                         Text(if (code == current) "$label (selected)" else label)
                     }
                 }
-                if (filtered.isEmpty()) item { Text("No matching countries.", Modifier.padding(8.dp)) }
+                if (filtered.isEmpty()) item { Text("No matching countries.", Modifier.padding(AhaarlySpacing.s)) }
             }
         }
     }, confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
