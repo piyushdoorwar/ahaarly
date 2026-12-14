@@ -179,3 +179,7 @@
 }
 :root[data-preview-text="large"] #app :is(.app-header,.dialog-header,.page-band,.choice-option) { min-height: 48px; height: auto; }
 :root[data-preview-text="large"] #app .totals-figures { grid-template-columns: repeat(2,minmax(0,1fr)); }
+
+:root[data-preview-design^="draft"] #app .review-action-footer {
+  padding: var(--space-s) var(--page-gutter) var(--space-l);
+}

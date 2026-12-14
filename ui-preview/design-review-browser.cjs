@@ -126,6 +126,25 @@ async function run(){
     await screenshot("chat-ambiguous-packages-360-dark");
     await app.getByRole("button",{name:"Remove photo 2"}).click();
     assert.equal(await app.locator(".photo-attachment").count(),1);
+    // Local label review works without a demo AI key, then the final Save stays visible.
+    await app.getByRole("textbox",{name:"Message Ahaarly"}).fill("log 50 g");
+    await app.getByRole("button",{name:"Send",exact:true}).click();
+    const local=app.getByRole("dialog",{name:"Read from label"});
+    await local.getByRole("button",{name:"Review nutrition"}).click();
+    // The proposed entry is not saved yet. Open its existing confirmation sheet.
+    const reviewButton=app.getByRole("button",{name:/review and save|review nutrition|review/i}).last();
+    await reviewButton.click();
+    const review=app.locator(".overlay:not([inert]) .dialog");
+    const save=review.getByRole("button",{name:"Save",exact:true});
+    await save.waitFor();
+    assert.equal(await save.evaluate(e=>!!e.closest(".review-action-footer")),true);
+    const before=await save.boundingBox();
+    await review.locator(".dialog-body").evaluate(e=>e.scrollTop=e.scrollHeight);
+    const after=await save.boundingBox();
+    assert.equal(after.y,before.y);
+    const frame=await device.boundingBox();
+    assert.ok(after.y>=frame.y && after.y+after.height<=frame.y+frame.height);
+    await screenshot("nutrition-review-pinned-360-dark");
     assert.deepEqual(failures,[]);
     console.log("LK-25 browser review: frame sizes, gutter comparison, grouping, light/dark outlines, large text and retained input passed.");
   }finally{await browser.close();}

@@ -644,3 +644,10 @@ button.proposal-edit { min-height: 48px; }
 .saved-food-insight-row > .saved-food { min-width:0;flex:1; }
 .log-entry > .icon-button { flex:none; }
 :root[data-preview-text="large"] #app .insight-pill { font-size:16px; }
+
+/* LK-22/LK-40: review and editor primary action remains in the visible sheet. */
+.dialog.has-review-footer > .dialog-body { min-height:0;flex:1 1 auto; }
+.review-action-footer { flex:none; padding:8px 20px 16px; background:var(--surface); border-top:1px solid var(--border); }
+.review-action-footer .button { min-height:48px; }
+.review-action-footer .row.end { gap:8px; }
+@media(max-width:360px){.review-action-footer { padding-inline:16px; }}

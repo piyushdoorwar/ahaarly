@@ -137,3 +137,5 @@ Automated browser review: `npm --prefix backend/tests/e2e ci`, `npx --prefix bac
 LI-10..14: open My Foods > Rolled oats, use About these labels, then How these are worked out and Back to labels. Check the same info control on its linked Food log row and in a packaged-food preview. Settings > Show label insights hides all insight controls; this is experimental synthetic data and does not enable release display. The final nutrition review never includes these labels.
 
 RSI-06: in Day Chat or My Foods chat, attach the sample nutrition label and the second product label, then Send. The preview keeps the entire draft and prompts one-product-at-a-time review; remove the unrelated photo. These are fixture identities, not actual barcode/OCR recognition. Persisted ambiguous replies cannot retry unchanged photos.
+
+LK-22/40: nutrition confirmation, packaged portion, food editor and entry editor actions use a non-scrolling footer in the preview. The visual review workflow exercises local label review, checks that the final Save stays in the device and does not move when scrolling the nutrition content. Browser/device acceptance remains separate.

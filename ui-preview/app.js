@@ -764,9 +764,16 @@ function overlayLayer(overlay, id) {
       overlay.kind !== "alert" && act("icon-button", "Close", id === "review" && ui.modal?.pending ? null : ["close"], [labelIcon("close")])
     ])]);
   }
-  const body = add(el("div", "dialog-body"), overlay.children.map(block));
+  // Keep review actions outside the scroll region so the main action remains reachable.
+  // The same descriptors still drive validation/dispatch and in-place field updates.
+  const pinTypes = new Set(["reviewSaveFooter","foodEditorSave","packagedReviewFooter","entryEditFooter"]);
+  const last = overlay.children.at(-1);
+  const pinned = last && pinTypes.has(last.type);
+  const body = add(el("div", "dialog-body"), (pinned?overlay.children.slice(0,-1):overlay.children).map(block));
   body.dataset.modal = id;
-  add(dialog, [body, overlay.footer && add(el("footer", "drawer-footer"), overlay.footer.map(block))]);
+  if(pinned)dialog.classList.add("has-review-footer");
+  add(dialog, [body, pinned&&add(el("footer","review-action-footer"),[block(last)]),
+    overlay.footer && add(el("footer", "drawer-footer"), overlay.footer.map(block))]);
   shade.append(dialog);
   shade.addEventListener("click", event => { if (event.target === shade) dispatch(["close"]); });
   return shade;
