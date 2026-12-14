@@ -398,6 +398,19 @@ const PreviewDemo = (() => {
     if (!Number.isFinite(+at) || at > now) return {reason:"Choose a time that is not in the future.", field:"time"};
     return {reason:"", field:null, drink:{name, amount:amount(quantity), date:f.date, time:f.time}, capacity: bottle ? amount(capacity) : null};
   }
+  // LK-27 / spec 26: Log saved food explains the first blocker beside Review; the same check gates Review.
+  function savedServingValidation(f, draft) {
+    if (["kcal", "p", "c", "f"].some(key => f[key] == null))
+      return {reason:"Complete this food's required details in My Foods.", field:null};
+    const requested = draft.amount ?? f.amount;
+    const unit = value(draft.unit ?? f.unit);
+    if (!isPositive(requested)) return {reason:"Enter a positive amount eaten.", field:"amount"};
+    if (!unit) return {reason:"Enter a unit.", field:"unit"};
+    const sameUnit = unit.toLowerCase() === value(f.unit).toLowerCase();
+    const equivalent = unit.toLowerCase() === value(f.equivalentUnit).toLowerCase() && isPositive(f.equivalent);
+    if (!sameUnit && !equivalent) return {reason:"Use the saved unit or its known weight or volume.", field:"unit"};
+    return {reason:"", field:null, basis: sameUnit ? f : {...f, amount:f.equivalent}, amount:amount(requested), unit};
+  }
   function drinkProposalCurrent(proposal, snapshot, index) {
     return Boolean(proposal && !proposal.resolution && snapshot &&
       JSON.stringify(proposal.drinks[index]) === snapshot);
@@ -532,7 +545,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

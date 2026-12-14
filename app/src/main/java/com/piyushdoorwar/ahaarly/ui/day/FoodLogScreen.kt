@@ -49,12 +49,15 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.health.NutritionRetrySelection
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
+import com.piyushdoorwar.ahaarly.core.model.MyFood
+import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.model.folded
 import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
@@ -280,7 +283,7 @@ fun FoodLogScreen(
         var amount by remember(ref.id) { mutableStateOf(ref.food.portion?.let(::displayAmount).orEmpty()) }
         var unit by remember(ref.id) { mutableStateOf(ref.food.unit.orEmpty()) }
         val quantity = amount.number()
-        val valid = quantity != null && ref.food.scale(quantity, unit) != null
+        val issue = savedServingIssue(ref.food, quantity, unit)
         AlertDialog(onDismissRequest = { serving = null }, title = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FoodInitialTile(ref.food.name.orEmpty())
@@ -289,13 +292,20 @@ fun FoodLogScreen(
         },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Saved per ${ref.food.serving}")
-                OutlinedTextField(amount, { amount = it }, label = { Text("Amount eaten") }, singleLine = true)
-                OutlinedTextField(unit, { unit = it }, label = { Text("Unit") }, singleLine = true)
-                if (!valid) Text("Use the saved unit or its known weight or volume.", color = colors.warning)
-            } }, confirmButton = { TextButton(enabled = valid, onClick = {
-                val row = vm.manualFood(ref, day, requireNotNull(quantity), unit.trim())
-                if (row != null) review = null to row
-                serving = null
+                OutlinedTextField(amount, { amount = it }, label = { Text("Amount eaten") }, singleLine = true,
+                    isError = issue == SavedServingIssue.AMOUNT || issue == SavedServingIssue.NUTRITION)
+                OutlinedTextField(unit, { unit = it }, label = { Text("Unit") }, singleLine = true,
+                    isError = issue == SavedServingIssue.UNIT || issue == SavedServingIssue.MEASURE)
+                // LK-27: the first blocker sits beside Review, from the same check that gates it.
+                issue?.let { Text(it.message, color = colors.warning, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            } }, confirmButton = { TextButton(enabled = issue == null,
+                modifier = Modifier.semantics { issue?.let { stateDescription = it.message } }, onClick = {
+                val row = if (issue == null) vm.manualFood(ref, day, requireNotNull(quantity), unit.trim()) else null
+                if (row != null) {
+                    review = null to row
+                    serving = null
+                }
             }) { Text("Review") } }, dismissButton = { TextButton(onClick = { serving = null }) { Text("Cancel") } })
     }
     adding?.let { draft ->
@@ -324,6 +334,26 @@ fun FoodLogScreen(
     removal?.takeIf { it.entry.date == day.toString() }?.let { attempt ->
         DeleteLogDialog(attempt.entry, { vm.dismissLogRemoval(attempt.entry.id) }, attempt.linked,
             removal = attempt, enabled = !action.busy) { vm.confirmLogRemoval(attempt.entry.id) }
+    }
+}
+
+internal enum class SavedServingIssue(val message: String) {
+    DETAILS("Complete this food's required details in My Foods."),
+    AMOUNT("Enter a positive amount eaten."),
+    UNIT("Enter a unit."),
+    MEASURE("Use the saved unit or its known weight or volume."),
+    NUTRITION("Nutrition exceeds supported limits. Check the amount eaten."),
+}
+
+/** LK-27: one check explains and gates Review for a saved food serving. */
+internal fun savedServingIssue(food: MyFood, amount: Double?, unit: String): SavedServingIssue? {
+    if (food.issues().isNotEmpty()) return SavedServingIssue.DETAILS
+    if (amount == null || amount <= 0.0) return SavedServingIssue.AMOUNT
+    if (unit.isBlank()) return SavedServingIssue.UNIT
+    if (food.portionRatio(amount, unit.trim()) == null) return SavedServingIssue.MEASURE
+    val values = food.scale(amount, unit.trim()) ?: return SavedServingIssue.NUTRITION
+    return SavedServingIssue.NUTRITION.takeIf {
+        values.any { (key, value) -> NutrientCatalog[key]?.let { value.isFinite() && value in 0.0..it.max } != true }
     }
 }
 

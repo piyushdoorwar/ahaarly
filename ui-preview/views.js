@@ -984,7 +984,7 @@ const Ahaarly = (() => {
       case "serving": {
         const f = s.foods.find(item => item.id === data.id) || product;
         return modal(f.name, [t("Saved per " + portion(f)), editAmount("Amount eaten", draft.amount ?? f.amount), field("Unit", "unit", draft.unit ?? f.unit),
-          actionFooter("Review", ["reviewServing", data.id])]);
+          node("drinkProposalFooter", {...savedServingFooter(f, draft), label:"Review", action:["reviewServing", data.id]})]);
       }
       case "addFood": return modal("Add food", [
         link("Log manually", "", ["logManually"], "", "edit"),
@@ -1263,6 +1263,10 @@ const Ahaarly = (() => {
     const {reason, field} = D.drinkEditorValidation(f, draft, bottleCapacity, now);
     return {reason, field};
   }
+  function savedServingFooter(f, draft) {
+    const {reason, field} = D.savedServingValidation(f, draft);
+    return {reason, field};
+  }
   function autoUpdateSwitch(sx, ui) {
     const saving = ui.busy?.operation === "updatesAuto";
     return node("switch", { label: "Check for updates automatically", checked: !!sx.updates,
@@ -1281,7 +1285,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

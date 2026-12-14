@@ -189,7 +189,7 @@ function fieldControl(d) {
         else review.removeAttribute("aria-describedby");
       }
     }
-    if (ui.modal?.id === "editDrink") {
+    if (ui.modal?.id === "editDrink" || ui.modal?.id === "serving") {
       const footer = app.querySelector(".dialog [data-drink-proposal-footer]");
       const updated = V.overlay(state, ui)?.children.find(node => node.type === "drinkProposalFooter");
       if (footer && updated) {
@@ -1925,13 +1925,9 @@ function dispatch(action) {
     case "reviewServing": {
       const f = state.foods.find(food => food.id === a);
       if (!f) break;
-      const requested = draft.amount ?? f.amount;
-      const unit = value(draft.unit ?? f.unit);
-      const sameUnit = unit.toLowerCase() === f.unit.toLowerCase();
-      const equivalent = unit.toLowerCase() === value(f.equivalentUnit).toLowerCase() && isPositive(f.equivalent);
-      if (!isPositive(requested) || (!sameUnit && !equivalent)) { notify("Use the saved unit or its known weight or volume."); break; }
-      const basis = equivalent && !sameUnit ? { ...f, amount: f.equivalent } : f;
-      review([{ ...scaleFood(basis, amount(requested), unit), id: undefined, source: "my_food", date: state.date, time: "14:30", meal: "Snack" }]);
+      const checked = V.savedServingValidation(f, draft);
+      if (checked.reason) break;
+      review([{ ...scaleFood(checked.basis, checked.amount, checked.unit), id: undefined, source: "my_food", date: state.date, time: "14:30", meal: "Snack" }]);
       break;
     }
     case "deleteLog": {

@@ -1,6 +1,6 @@
 # 26 Food log
 
-Status: Approved (FL-13..18 implemented; LK-20/24/26/27 scoped nutrition retry slice implemented; regression CI/device acceptance pending)
+Status: Approved (FL-13..18 implemented; LK-20/24/26/27 scoped nutrition retry slice implemented; LK-27 Log saved food Review reason implemented; regression CI/device acceptance pending)
 
 The Food log is the dated list of what I logged, with Health Connect state, for one food
 day. It is not a second way through the day: the chat already runs per food day. So the
@@ -164,3 +164,13 @@ list keys cover section headings and totals; contextual menu includes retry with
 its existing five-action cap. Preview-first fixtures and regression tests added.
 Physical large-text/focus/scroll/400 ms measurements and other interaction flows
 remain pending; no new save pulse for remote sync.
+
+LK-27 Log saved food slice: in the amount dialog that opens after picking a saved food,
+Review stays disabled with the first blocker shown beside it and read as its state
+description: the food's required details are incomplete in My Foods, the amount eaten
+is not positive, the unit is blank, the unit is neither the saved unit nor its known
+weight or volume, or the scaled nutrition exceeds supported limits. The affected field is
+marked and the inputs stay as typed. One check drives the reason and Review, so Review
+no longer closes the dialog without opening the review table. The preview uses the same
+order except the nutrition limit, which only Android computes. CI and device/browser
+acceptance pending.
