@@ -44,7 +44,14 @@ try {
     fiber_g: "9",
   })) await page.locator(`[name="${name}"]`).fill(value);
   await page.getByLabel("Source", { exact: true }).selectOption("label_photo");
+  await page.locator('[name="name"]').blur();
+  await fieldContrast(page,'[name="name"]');
+  assert.equal(await page.locator(".panel").first().evaluate(e=>getComputedStyle(e).paddingLeft),"16px");
   await page.screenshot({ path: join(output, "admin-add-product.png"), fullPage: true });
+  await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
+  await fieldContrast(page,'[name="name"]');
+  await page.screenshot({path:join(output,"admin-add-product-dark.png"),fullPage:true});
+  await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
 
   // WS-08/10: real server validation preserves entered values and allows correction.
   await page.locator('[name="barcode"]').fill("123");

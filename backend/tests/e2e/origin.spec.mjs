@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { draftComparison } from "./design-comparison.mjs";
+
 
 const ALLOWED_EXTERNAL_HOSTS = new Set([
   "static.cloudflareinsights.com",
@@ -369,21 +369,23 @@ test("PL-28 / SU-02 / LI-22: Terms and every public page footer expose legal not
   expect(unexpected).toEqual([]);
 });
 
-// WS-11/12 visual comparison only; original static content and release routes remain unchanged.
-test("WS-11/12 draft public page spacing comparison on real HTML",async({browser,baseURL},testInfo)=>{
+// WS-13: capture the real refreshed site without the previous draft CSS overlay.
+test("WS-13 public site spacing and responsive visual acceptance",async({browser,baseURL},testInfo)=>{
   const context=await browser.newContext({baseURL,viewport:{width:1280,height:900},reducedMotion:"reduce",colorScheme:"light"});
   try{
-    await draftComparison(context,baseURL,"public");const page=await context.newPage();
+    const page=await context.newPage();
     await page.route("https://static.cloudflareinsights.com/**",route=>route.fulfill({status:200,contentType:"application/javascript",body:""}));
-    for(const [path,name] of [["/","home"],["/privacy/","privacy"],["/terms/","terms"],["/delete-account/","delete-account"]]){
+    await page.route("https://accounts.google.com/gsi/**",route=>route.fulfill({status:200,contentType:"application/javascript",body:""}));
+    for(const [path,name] of [["/","home"],["/privacy/","privacy"],["/terms/","terms"],["/releases/","releases"],["/delete-account/","delete-account"]]){
       for(const [theme,width] of [["light",1280],["dark",390]]){
         await page.emulateMedia({colorScheme:theme,reducedMotion:"reduce"});await page.setViewportSize({width,height:900});
         const response=await page.goto(path);expect(response.status()).toBe(200);
-        await page.locator("html").evaluate(el=>{el.dataset.reviewSurface="public";});
+        expect(await page.locator("html").getAttribute("data-review-surface")).toBeNull();
         await expect(page.locator("h1").first()).toBeVisible();
+        if(path==="/"){await expect(page.locator(".screen-example")).toHaveCount(2);await expect(page.locator("#mockReview")).toBeVisible();}
         expect(await page.locator("html").evaluate(e=>e.scrollWidth)).toBeLessThanOrEqual(width);
         expect(await page.locator("html").evaluate(e=>getComputedStyle(e).getPropertyValue("--space-l").trim())).toBe("16px");
-        const file=testInfo.outputPath("draft-"+name+"-"+theme+"-"+width+".png");
+        const file=testInfo.outputPath("site-"+name+"-"+theme+"-"+width+".png");
         await page.screenshot({path:file,fullPage:true,animations:"disabled"});
         await testInfo.attach(name+"-"+theme+"-"+width,{path:file,contentType:"image/png"});
       }

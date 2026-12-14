@@ -169,5 +169,6 @@ jobs:
           path: |
             ${{ runner.temp }}/ahaarly-admin-preview/*.png
             backend/tests/e2e/test-results/**/draft-*.png
+            backend/tests/e2e/test-results/**/site-*.png
           if-no-files-found: warn
           retention-days: 14

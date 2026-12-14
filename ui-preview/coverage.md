@@ -43,8 +43,8 @@ The automated test fails if a new page/overlay is added without an inventory ent
 | Surface | Existing browser contract | Draft comparison |
 | --- | --- | --- |
 | Android-style local preview | design-review-browser.cjs; 360/412/600 frame controls, light/dark, text scale, reduced motion | LK-33..40 selectable; GA-05b..f and NB-05/06/10 prototype |
-| Public site | origin.spec.mjs: native download, static links, deletion failure, legal footer, no-JS | WS-11/12 local spacing on actual HTML, home/privacy/terms/deletion |
-| Admin | admin-preview.mjs: SC-22, validation, native POST, pending/duplicate, uncertain result, clipboard, no-JS, touch and density | WS-11/12 field contrast and form/catalog comparison, desktop/phone |
+| Public site | origin.spec.mjs: native download, static links, deletion failure, legal footer, no-JS, refreshed demo keyboard/save/reset | WS-13 applied spacing and outlines to actual HTML; home/privacy/terms/releases/deletion screenshot checks |
+| Admin | admin-preview.mjs: SC-22, validation, native POST, pending/duplicate, uncertain result, clipboard, no-JS, touch and density | WS-13 real field contrast and shared spacing; historic WS-11/12 draft comparison retained |
 
 ## Outstanding acceptance and design decisions
 

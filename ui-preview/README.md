@@ -151,3 +151,5 @@ ST-20/21/PK-19 Settings review: select a glass preset or Custom, enter 0 then a 
 ## Cross-surface acceptance
 
 See [coverage.md](coverage.md) for the screen/overlay inventory and open gates. The normal visual workflow now also exercises glass size, photo retention and packaged-food saving. The authenticated SC-22 fixture and public origin Playwright suite load a separate draft stylesheet only on loopback for WS-11/12 screenshots. Production styles and public routes are unchanged. Inspect CI artifacts before approving draft design choices.
+
+WS-13: public website refreshed to match the current Day Chat header, plus attachment chooser, review receipt and updated feature/install copy, with illustrated Dashboard/My Foods. The public E2E screenshot suite now checks the actual site CSS, not a draft overlay. Admin real-form contrast checks cover both themes. App preview remains separate; native draft choices are unchanged.

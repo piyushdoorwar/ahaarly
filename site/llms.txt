@@ -1,39 +1,41 @@
 # Ahaarly
 
-> Ahaarly is a free Android app (Android 14 or newer) that logs food into Health Connect by chat. You describe a meal or photograph it, Claude estimates the nutrition using your own Anthropic API key, you review and edit every value in a table, and only then are nutrition records written to Health Connect. Sign in with Google. The app keeps your food log on your phone, with optional backup to your Google Drive. The app has no ads or third-party tracking SDKs; anonymous first-party diagnostics and usage counts are on by default and can be turned off in Settings.
+> Ahaarly is a free chat-first Android food log for Android 14 or newer. Type or dictate a meal, add photos, scan packaged food, or log known foods and drinks manually. AI estimates use your own Anthropic key and must be reviewed before saving. Sign in with Google. Entries are saved locally; Health Connect sync and Google Drive backup are optional. The app has no ads or third-party tracking SDKs; first-party diagnostics can be turned off.
 
 ## How it works
 
-1. Each day has one chat (a day runs from 04:00 to 04:00 local time). Type what you ate, add up to four photos, or both.
-2. Claude proposes each item with energy, protein, carbohydrate, fat and fibre, plus any of 37 further nutrients Health Connect accepts (vitamins, minerals, fat types) when it has a basis. Low-confidence items are tagged "check this". Every value is editable; changing a quantity scales the nutrients.
-3. A review sheet titled "Save to Health Connect" shows exactly the records that will be written, with every nutrient and unit. Out-of-range values block saving. Save writes one NutritionRecord per item.
+1. Each food day has its own chat (04:00 to 04:00 local time). Use the plus menu for photo attachments and barcode capture, or dictate with the microphone.
+2. Review proposed nutrition values and quantities; known catalog and saved foods can be used without AI. Check the pack against catalog values; estimates and label reading can be wrong.
+3. Confirm to save locally. If you grant Health Connect access, eligible nutrition and drink records can sync. Review and correct or remove entries in Food log.
 
 ## Features
 
-- My foods: saved foods with exact values; Claude uses them, scaled to the portion.
-- Day summaries and a habit profile, written by a cheaper model (Haiku by default), improve later estimates. Your own notes are never rewritten.
-- Choose the chat model and the summary model from the models your key can use.
-- Usage log of input, output and cache tokens per call.
-- Backup export and import as one JSON file (never contains the API key).
-- Saved entries can be edited or deleted later; Health Connect is updated through the same review.
-- Self-update: the app reads https://ahaarly.piyushdoorwar.com/latest.json about once a day, downloads the signed APK using the link in that file, checks its SHA-256 and hands it to Android's installer, which requires the same signing key.
+- My Foods: save and reuse foods, label nutrition and compatible portion sizes.
+- Packaged food: barcode lookup, label capture, portion review and optional catalog contributions.
+- Dashboard: today's nutrition, hydration and permitted activity, plus the last seven days.
+- Drinks: log stated quantities and preferred glass or bottle sizes.
+- Optional profile preferences, AI chat, photo analysis and supported model selection using your own Anthropic key. Anthropic bills you directly.
+- Usage log and estimated token costs; no guarantee of the provider's bill.
+- Optional Health Connect reading and writing, local export and reviewed Google Drive backup/restore.
+- Website build: signed APK updates, checksum verification and Android installation.
 
 ## Privacy
 
-- Stored only on the phone: chats, photos (deleted after 30 days by default, EXIF and location removed), entries, my foods, summaries, usage log. Android system backup is off.
-- Sent to Anthropic with your key: that day's chat and photos, a habit summary, relevant my foods.
-- Written to Health Connect: confirmed nutrition records. The app does not read Health Connect.
-- The API key is encrypted with the Android Keystore and never logged or backed up.
-- First-party app diagnostics and usage (on by default, switch in Settings) send an anonymous random install ID, feature/Health Connect data-kind counts, error and reason codes (with the Claude model tier of a failed request), and scrubbed crash stack traces to Ahaarly's Cloudflare Worker (90-day retention, viewed in Cloudflare and Grafana Cloud) without food logs, chats, photos, barcodes, or account identity.
-- The website uses cookieless Cloudflare Web Analytics.
+- Food log, chats, photos, saved foods and usage data stay on the phone; optional backups are held in your own Google Drive. The API key stays on the device.
+- AI requests send relevant context and content to Anthropic using your own key.
+- Google sign-in and Ahaarly services handle account/profile data and barcode lookup; optional catalog sharing sends confirmed product information, not meal photos or what you ate.
+- Health Connect permissions govern the nutrition, hydration, activity and body data Ahaarly can read and write.
+- Optional first-party diagnostics and website Cloudflare Web Analytics are described in the privacy policy.
+- Nutrition estimates are not medical advice. See the Terms and Privacy Policy for details.
 
 ## Install
 
-Download the signed APK from https://ahaarly.piyushdoorwar.com/ on an Android phone, allow your browser to install apps, then add an Anthropic API key in Settings and allow Health Connect access.
+Download the signed APK, allow the installation in Android, sign in with Google, optionally set up your Anthropic API key, and optionally connect Health Connect.
 
 ## Links
 
-- [Home](https://ahaarly.piyushdoorwar.com/): overview, features and install
-- [Releases](https://ahaarly.piyushdoorwar.com/releases/): versions and release notes
+- [Home](https://ahaarly.piyushdoorwar.com/)
+- [Releases](https://ahaarly.piyushdoorwar.com/releases/)
 - [Privacy policy](https://ahaarly.piyushdoorwar.com/privacy/)
 - [Terms of Service](https://ahaarly.piyushdoorwar.com/terms/)
+- [Account deletion](https://ahaarly.piyushdoorwar.com/delete-account/)

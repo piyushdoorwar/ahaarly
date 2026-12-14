@@ -1,6 +1,7 @@
 /* Ahaarly site: navigation, Download buttons from latest.json, scroll reveal, hero mock. */
 (function () {
   "use strict";
+  document.documentElement.classList.add("js");
 
   // Mobile navigation toggle
   const topbar = document.querySelector(".topbar");
@@ -118,13 +119,10 @@
     attach.addEventListener("click",()=>{if(!options.hidden)hideAttachments(true);else{options.hidden=false;attach.setAttribute("aria-expanded","true");closeAttach.focus();}});
     closeAttach.addEventListener("click",()=>hideAttachments(true));
     reset.addEventListener("click",()=>{setReview(false,false);proposal.classList.remove("done");totals.textContent=original;announce("Example reset.");review.focus();});
+    screen.addEventListener("focusout",e=>{if(screen.classList.contains("reviewing")&&e.relatedTarget&&!screen.contains(e.relatedTarget))setReview(false,false);});
     document.addEventListener("keydown",e=>{
       if(e.key==="Escape"&&screen.classList.contains("reviewing")){e.preventDefault();setReview(false);}
       else if(e.key==="Escape"&&!options.hidden){e.preventDefault();hideAttachments(true);}
-      if(e.key==="Tab"&&screen.classList.contains("reviewing")){
-        if(e.shiftKey&&document.activeElement===back){e.preventDefault();save.focus();}
-        else if(!e.shiftKey&&document.activeElement===save){e.preventDefault();back.focus();}
-      }
     });
   }
 })();

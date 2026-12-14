@@ -36,7 +36,6 @@
     <title>Ahaarly — Chat-first food log for Android</title>
     <link rel="icon" href="assets/ahaarly.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
-    <script>document.documentElement.classList.add("js");</script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -164,7 +163,7 @@
               </div>
               <div class="composer" aria-label="Example message composer">
                 <button class="round" id="mockAttach" type="button" aria-label="Attachment options" aria-expanded="false" aria-controls="mockAttachmentOptions"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-plus" /></svg></button>
-                <span class="field">Tell me what you ate</span>
+                <span class="field">250 mL water</span>
                 <span class="round mock-mic" role="img" aria-label="Dictate"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-mic" /></svg></span>
                 <span class="round send" role="img" aria-label="Send when message has content"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-up" /></svg></span>
               </div>
@@ -174,7 +173,7 @@
                 <button class="mini-btn text" id="mockCloseAttach" type="button">Close</button>
               </div>
               <div class="scrim" aria-hidden="true"></div>
-              <div class="sheet" id="mockSheet" role="dialog" aria-modal="true" aria-labelledby="mockReviewTitle" inert aria-hidden="true">
+              <div class="sheet" id="mockSheet" role="dialog" aria-labelledby="mockReviewTitle" inert aria-hidden="true">
                 <div class="sheet-grip"></div>
                 <h4 id="mockReviewTitle">Review and save</h4>
                 <p class="sub">3 sample nutrition records · nothing is saved yet</p>
@@ -282,6 +281,51 @@
         </div>
       </section>
 
+      <!-- Illustrated current app surfaces. All values are fictional, not connected data. -->
+      <section class="section" id="app-screens">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">Beyond the chat</span>
+            <h2>Your day, your food library and your progress.</h2>
+            <p>One familiar interface, whether you are checking today’s intake, reviewing a product or returning to a meal you eat often.</p>
+          </div>
+          <div class="screen-examples">
+            <figure class="screen-example" aria-label="Illustrative dashboard">
+              <div class="example-band"><strong>Dashboard</strong><span>Nutrition, hydration and activity</span></div>
+              <div class="example-body">
+                <div class="example-period"><b>Today</b><span>Last 7 days</span></div>
+                <div class="example-card"><h3><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-gauge"/></svg>Nutrition</h3>
+                  <span class="example-value">832 <small>/ 2,000 kcal</small></span>
+                  <div class="example-meter" aria-label="42 percent of sample calorie target" role="img"><span style="width:42%"></span></div>
+                  <div class="example-macros"><span><b>35 g</b>Protein</span><span><b>123 g</b>Carbs</span><span><b>23 g</b>Fat</span></div>
+                </div>
+                <div class="example-card"><h3><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-drop"/></svg>Hydration</h3><span class="example-value">1,250 <small>mL logged</small></span></div>
+                <div class="example-card"><h3><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-activity"/></svg>Activity</h3><span class="example-value">5,930 <small>steps</small></span><p>Example Health Connect reading</p></div>
+              </div>
+              <figcaption>Dashboard · sample targets and activity, not personal data</figcaption>
+            </figure>
+            <figure class="screen-example" aria-label="Illustrative My Foods and barcode review">
+              <div class="example-band"><strong>My Foods</strong><span>Save and reuse food details</span></div>
+              <div class="example-body">
+                <div class="example-search"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-list"/></svg>Search My Foods</div>
+                <div class="example-card example-list">
+                  <h3>Saved foods</h3>
+                  <div><b>Rolled oats</b><span>100 g · 380 kcal</span></div>
+                  <div><b>Homemade dal</b><span>1 bowl · 190 kcal</span></div>
+                  <div><b>Plain yoghurt</b><span>150 g · 92 kcal</span></div>
+                </div>
+                <div class="example-card"><h3><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-barcode"/></svg>Packaged food</h3>
+                  <b>Example oats pack</b><p>Check the product and nutrition against the label.</p>
+                  <div class="example-field"><span>Amount eaten</span><b>40 g</b></div>
+                  <p>Review nutrition before logging.</p>
+                </div>
+              </div>
+              <figcaption>My Foods and portion review · illustrative product data</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
       <!-- Features -->
       <section class="section tint" id="features">
         <div class="wrap">
@@ -293,7 +337,7 @@
           <div class="features">
             <article class="card" data-reveal>
               <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-list" /></svg></div>
-              <h3>Every nutrient Health Connect accepts</h3>
+              <h3>Detailed nutrition, when available</h3>
               <p>Review energy, protein, carbs, fat and fibre, plus supported vitamins, minerals and other nutrients when reliable values are available.</p>
             </article>
             <article class="card" data-reveal style="--d: 0.04s">
@@ -333,7 +377,7 @@
             </article>
             <article class="card" data-reveal style="--d: 0.08s">
               <div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-restart" /></svg></div>
-              <h3>Updates itself</h3>
+              <h3>Updates on your terms</h3>
               <p>The website build can check for updates, verify the APK checksum and hand installation to Android. You stay in control of installation.</p>
             </article>
             <article class="card"><div class="icon"><svg class="ic" aria-hidden="true"><use href="assets/icons.svg#i-barcode" /></svg></div><h3>Scan packaged food</h3><p>Use the plus menu or My Foods to scan a barcode. Review catalog nutrition against the pack; photograph the label when information is missing.</p></article>
@@ -394,8 +438,8 @@
         <div class="wrap">
           <div class="section-head" data-reveal>
             <span class="eyebrow">Install</span>
-            <h2>Sideload it once. It keeps itself current.</h2>
-            <p>Ahaarly is distributed from this site as a signed APK, not through an app store.</p>
+            <h2>Get started on Android.</h2>
+            <p>Download the signed Android APK directly from this site.</p>
           </div>
           <div class="install">
             <ol class="install-steps">
@@ -421,7 +465,7 @@
               </li>
               <li data-reveal style="--d: 0.15s">
                 <h3>Tell it about breakfast</h3>
-                <p>From then on the app tells you when a new version is out and updates itself in a tap.</p>
+                <p>Start with a meal, a barcode or a drink. Check for updates in Settings when you need them.</p>
               </li>
             </ol>
             <div data-reveal style="--d: 0.08s">
