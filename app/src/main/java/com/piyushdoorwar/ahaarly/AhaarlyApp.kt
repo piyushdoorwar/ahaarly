@@ -85,7 +85,8 @@ class AppContainer internal constructor(
     val chat = DayChatRepository(database, photos, claude, health, telemetry,
         lookupCatalogProduct = { code -> sessions.useSaved()?.let { authClient.lookupBarcode(code, it).asFood() } })
     internal val packaged = com.piyushdoorwar.ahaarly.data.db.PackagedSaveRepository(database, settings, versionName)
-    val sync = EntrySyncRepository(database.dayDao(), writeHealth ?: health, settings, drinks, packaged::approve)
+    val sync = EntrySyncRepository(database.dayDao(), writeHealth ?: health, settings, drinks, packaged::approve,
+        telemetry::startNutritionWriteAudit)
 
     init {
         if (startBackground) {
