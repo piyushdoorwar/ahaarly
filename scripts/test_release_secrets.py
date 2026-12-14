@@ -38,6 +38,24 @@ class ReleaseSecretsTests(unittest.TestCase):
         self.assertTrue(SIGNING <= needed, sorted(SIGNING - needed))
         self.assertNotIn("GITHUB_TOKEN", needed)
 
+    def test_pl_10_only_explicit_false_defers_play_credentials(self):
+        self.assertFalse(MOD.play_enabled({"enforced": False}))
+        for evidence in ({"enforced": True}, {}, None, {"enforced": "false"}):
+            self.assertTrue(MOD.play_enabled(evidence))
+
+    def test_pl_10_release_is_internal_and_requires_drive_acceptance(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        self.assertIn('play_upload: ${{ steps.drive.outputs.enabled }}', workflow)
+        self.assertIn("if: needs.prepare.outputs.play_upload == 'true'", workflow)
+        play = workflow.split("  publish_play:\n", 1)[1]
+        self.assertIn("environment: production", play)
+        self.assertIn("tracks: internal", play)
+        self.assertIn("status: completed", play)
+        self.assertIn("secrets." + MOD.PLAY_SECRET, play)
+        self.assertIn("sha256sum --check --strict SHA256SUMS", play)
+        self.assertNotIn("tracks: production", play)
+        self.assertIn(".enforced == true", workflow)
+
     def test_rl_21_reports_only_absent_names_in_order(self):
         self.assertEqual(["B", "C"], MOD.missing({"C", "A", "B"}, {"A", "D"}))
         self.assertEqual([], MOD.missing({"A"}, {"A", "B"}))
