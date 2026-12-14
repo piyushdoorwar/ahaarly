@@ -659,3 +659,6 @@ button.proposal-edit { min-height: 48px; }
 /* MP-01: optional preference chips remain tappable at narrow widths. */
 .preference-chips {align-items:start;gap:8px;flex-wrap:wrap;}
 .preference-chips .chip,.preference-chips .button {min-height:48px;white-space:normal;overflow-wrap:anywhere;}
+
+/* LI-26: concern red; uncertainty remains amber. */
+.insight-pill.warning { color:var(--danger); }
