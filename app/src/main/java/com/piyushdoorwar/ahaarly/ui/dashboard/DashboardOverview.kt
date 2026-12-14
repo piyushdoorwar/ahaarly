@@ -71,8 +71,8 @@ internal fun DashboardPeriodPicker(period: DashboardPeriod, select: (DashboardPe
     Box(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().background(colors.surfaceRaised, shape)
-                .padding(4.dp).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(2.dp).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             DashboardPeriod.entries.forEach { option ->
                 val selected = period == option
@@ -97,18 +97,23 @@ internal fun DashboardPeriodPicker(period: DashboardPeriod, select: (DashboardPe
 internal fun DashboardCard(
     title: String,
     @DrawableRes icon: Int? = null,
+    summary: Boolean = false,
     headerActions: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.large
     val colors = LocalAhaarlyColors.current
     Column(
-        Modifier.fillMaxWidth().background(colors.surface, shape).border(1.dp, colors.border, shape).padding(16.dp),
+        Modifier.fillMaxWidth().background(if (summary) colors.surfaceRaised else colors.surface, shape)
+            .then(if (summary) Modifier else Modifier.border(1.dp, colors.border, shape)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) IconTile(icon)
+            if (icon != null) {
+                if (summary) Icon(painterResource(icon), null, Modifier.size(20.dp), tint = colors.accent)
+                else IconTile(icon)
+            }
             Text(
                 title, Modifier.weight(1f).semantics { heading() },
                 color = colors.ink, style = MaterialTheme.typography.titleMedium,
@@ -125,9 +130,9 @@ internal fun NutritionCard(
     state: SourceStatus, openProfile: () -> Unit, onDetails: () -> Unit, source: @Composable () -> Unit,
 ) {
     val colors = LocalAhaarlyColors.current
-    DashboardCard("Nutrition", AppIcons.mealUnknown, headerActions = {
+    DashboardCard("Nutrition", AppIcons.mealUnknown, summary = true, headerActions = {
         source()
-        TooltipIconButton(AppIcons.visibility, "View nutrition", onClick = onDetails)
+        TooltipIconButton(AppIcons.next, "View nutrition", colors.muted, onClick = onDetails)
     }) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -156,8 +161,7 @@ internal fun NutritionCard(
             ) {
                 macros.forEach { (nutrient, value) ->
                     Column(
-                        Modifier.weight(1f).background(colors.surfaceRaised, MaterialTheme.shapes.medium)
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         DashboardNote(if (nutrient.key == "carbs_g") "Carbs" else nutrient.label)
@@ -175,11 +179,11 @@ internal fun HydrationCard(
     point: MetricDay, state: SourceStatus, openProfile: () -> Unit, onDetails: () -> Unit,
     addDrink: @Composable () -> Unit, source: @Composable () -> Unit,
 ) {
-    DashboardCard("Hydration", AppIcons.drink, headerActions = {
+    DashboardCard("Hydration", AppIcons.drink, summary = true, headerActions = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             source()
             addDrink()
-            TooltipIconButton(AppIcons.visibility, "View drinks", onClick = onDetails)
+            TooltipIconButton(AppIcons.next, "View drinks", LocalAhaarlyColors.current.muted, onClick = onDetails)
         }
     }) {
         TodayMetric(DashboardMetric.FLUIDS, point, state, openProfile, emptyLabel = "No drinks logged")
@@ -191,7 +195,7 @@ internal fun ActivityCard(
     point: MetricDay, state: SourceStatus, openProfile: () -> Unit,
     refreshing: Boolean, canRefresh: Boolean, onRefresh: () -> Unit, source: @Composable () -> Unit,
 ) {
-    DashboardCard("Activity", AppIcons.footsteps, headerActions = {
+    DashboardCard("Activity", AppIcons.footsteps, summary = true, headerActions = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             source()
             RefreshActionIcon("Refresh steps", "Refreshing steps", refreshing, enabled = canRefresh, onClick = onRefresh)
@@ -282,16 +286,15 @@ private fun TodayMetric(
             }
         }
         if (target != null) {
-            DashboardNote("Target ${Numbers.withUnit(target.toDouble(), metric.unit)}")
             LinearProgressIndicator(
                 progress = { ((actual ?: 0.0) / target).toFloat().coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).height(6.dp).clearAndSetSemantics {},
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).height(5.dp).clearAndSetSemantics {},
                 color = metric.chartColor(), trackColor = colors.border,
                 strokeCap = StrokeCap.Round,
                 gapSize = 0.dp, drawStopIndicator = {},
             )
-            if (actual != null) DashboardNote(metric.difference(actual, target))
-            else if (metric == DashboardMetric.STEPS) DashboardNote("—", Modifier.clearAndSetSemantics {})
+            DashboardNote("of ${Numbers.withUnit(target.toDouble(), metric.unit)}" +
+                (actual?.let { " · " + metric.difference(it, target).replace(" remaining", " left") } ?: ""))
         } else {
             TextButton(onClick = openProfile, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
                 Icon(painterResource(AppIcons.add), null, Modifier.size(16.dp))

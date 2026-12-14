@@ -58,7 +58,7 @@ internal fun WeeklyCard(
     val selected = points.first { it.date == date }
     var showValues by rememberSaveable { mutableStateOf(false) }
 
-    DashboardCard(metric.label, headerActions = headerActions) {
+    DashboardCard(metric.label, summary = true, headerActions = headerActions) {
         val average = insight.average
         Text(
             average?.let { Numbers.withUnit(it, metric.unit) } ?: "—", color = if (average == null) colors.muted else colors.ink,
@@ -74,7 +74,6 @@ internal fun WeeklyCard(
         SelectedDay(metric, selected, today, state)
 
         actions()
-        HorizontalDivider(color = colors.border)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium)
                 .clickable(role = Role.Button, onClickLabel = if (showValues) "Hide daily values" else "Show daily values") {
@@ -94,7 +93,7 @@ internal fun WeeklyCard(
                     HorizontalDivider(color = colors.border)
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .background(if (point.date == date) colors.primaryTint else colors.surface)
+                            .background(if (point.date == date) colors.primaryTint else colors.surfaceRaised)
                             .selectable(point.date == date, role = Role.RadioButton, onClick = { select(point.date) })
                             .padding(horizontal = 8.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -125,7 +124,7 @@ private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalD
     val actual = point.actual
     val target = point.target
     Column(
-        Modifier.fillMaxWidth().background(colors.primaryTint, MaterialTheme.shapes.medium).padding(12.dp),
+        Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(point.dayLabel(today), color = colors.accent, style = MaterialTheme.typography.titleSmall)

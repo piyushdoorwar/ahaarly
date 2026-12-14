@@ -241,7 +241,7 @@ internal fun DashboardScreen(
                                     headerActions = {
                                         connectionIcon(metric.source)
                                         if (viewLabel != null) {
-                                            TooltipIconButton(AppIcons.visibility, viewLabel) { detail = metric.source }
+                                            TooltipIconButton(AppIcons.next, viewLabel, colors.muted) { detail = metric.source }
                                         }
                                     }) {
                                     if (metric.source == DashboardSource.NUTRITION) {

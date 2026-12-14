@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.ui.components.PhotoSelectionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.SelectField
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
@@ -82,6 +84,7 @@ fun ProfileScreen(
     var name by rememberSaveable { mutableStateOf(settings.profileName) }
     val photo = settings.profilePhoto?.let(vm::profilePhoto)
     var choosePhoto by rememberSaveable { mutableStateOf(false) }
+    var photoActions by rememberSaveable { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         uri?.let(vm::replaceProfilePhoto)
     }
@@ -120,7 +123,7 @@ fun ProfileScreen(
             if (dirty) discard = true else onBack()
         }
     }
-    BackHandler(enabled = (dirty || action.busy) && !choosePhoto && !discard) { requestBack() }
+    BackHandler(enabled = (dirty || action.busy) && !choosePhoto && !photoActions && !discard) { requestBack() }
     val fieldColors = OutlinedTextFieldDefaults.colors(
         unfocusedBorderColor = colors.fieldBorder, focusedBorderColor = colors.accent,
         disabledBorderColor = colors.border,
@@ -147,7 +150,7 @@ fun ProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
                     ProfileAvatar(settings.profileName, photo, 84.dp)
-                    IconButton(onClick = { choosePhoto = true }, enabled = !action.busy,
+                    IconButton(onClick = { photoActions = true }, enabled = !action.busy,
                         modifier = Modifier.align(Alignment.BottomEnd).size(48.dp)) {
                         Box(Modifier.size(32.dp).clip(CircleShape).background(colors.primary)
                             .border(2.dp, colors.background, CircleShape), contentAlignment = Alignment.Center) {
@@ -160,9 +163,6 @@ fun ProfileScreen(
                 SelectionContainer {
                     Text(email, color = colors.muted, style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center)
-                }
-                if (photo != null) TextButton(onClick = { vm.replaceProfilePhoto(null) }, enabled = !action.busy) {
-                    Text("Remove photo")
                 }
             }
         }
@@ -233,6 +233,16 @@ fun ProfileScreen(
         confirmButton = { TextButton(onClick = { discard = false; onBack() }) { Text("Discard", color = colors.danger) } },
         dismissButton = { TextButton(onClick = { discard = false }) { Text("Keep editing") } },
     )
+    if (photoActions) ActionSheet(onDismiss = { photoActions = false }, title = "Profile photo") {
+        ActionSheetRow(if (photo == null) "Change photo" else "Replace photo", icon = AppIcons.edit, enabled = !action.busy) {
+            photoActions = false
+            choosePhoto = true
+        }
+        if (photo != null) ActionSheetRow("Remove photo", icon = AppIcons.delete, danger = true, enabled = !action.busy) {
+            photoActions = false
+            vm.replaceProfilePhoto(null)
+        }
+    }
     if (choosePhoto) PhotoSelectionSheet(
         onClose = { choosePhoto = false },
         onChoose = {
