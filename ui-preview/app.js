@@ -323,7 +323,7 @@ function block(d) {
         for (const event of ["pointerup", "pointercancel", "pointerleave"]) content.addEventListener(event, stop);
         content.addEventListener("contextmenu", event => { event.preventDefault(); stop(); dispatch(d.menu); });
       }
-      return add(el("div", "log-entry"), [content,
+      return add(el("div", "log-entry"), [content,d.insight&&block(d.insight),
         act("icon-button", "Options for " + d.name, d.disabled ? null : d.menu, [labelIcon("more")])]);
     }
     case "strip": return add(el("div", "photo-strip row"), children());
@@ -584,11 +584,16 @@ function block(d) {
       return d.action ? act("look", "Open photo", d.action, [image]) : image;
     }
     case "foodHeading": return add(el("h1", "t food-title row nowrap"), [foodTile(d.label), el("span", "", d.label)]);
-    case "food": return act("saved-food", d.label, d.action, [
+    case "insightPill": return add(el("span","insight-pill "+d.kind),[d.kind==="warning"&&labelIcon("info"),el("span","",d.label)]);
+    case "labelInsightAccess": { const n=add(el("div","insight-access"),children());n.dataset.insightAccess="";n.hidden=!!d.hidden;return n; }
+    case "food": {
+      const primary=act("saved-food", d.label, d.action, [
       foodTile(d.label),
       add(el("span", "saved-food-copy"), [el("strong", "title", d.label), d.detail && el("small", "", d.detail)]),
       add(el("span", "saved-food-amount"), [d.value && el("strong", "", d.value), d.portion && el("small", "", d.portion)])
-    ]);
+      ]);
+      return d.insight?add(el("div","saved-food-insight-row"),[primary,block(d.insight)]):primary;
+    }
     case "macroLegend": {
       const swatch = el("span", "macro-swatch");
       swatch.style.setProperty("--series", "var(--" + d.color + ")");
@@ -962,6 +967,9 @@ function refreshProfileSave() {
 }
 function refreshFoodChanges() {
   const children = V.overlay(state, ui)?.children || [];
+  const insight = app.querySelector(".dialog [data-insight-access]");
+  const revisedInsight = children.find(node=>node.type==="labelInsightAccess");
+  if(insight&&revisedInsight)insight.replaceWith(block(revisedInsight));
   const footer = app.querySelector(".dialog [data-food-editor-save]");
   const saveState = children.find(node => node.type === "foodEditorSave");
   if (footer && saveState) {
@@ -2222,7 +2230,7 @@ function dispatch(action) {
       if (!f) break;
       const checked = V.savedServingValidation(f, draft);
       if (checked.reason) break;
-      review([{ ...scaleFood(checked.basis, checked.amount, checked.unit), id: undefined, source: "my_food", date: state.date, time: "14:30", meal: "Snack" }]);
+      review([{ ...scaleFood(checked.basis, checked.amount, checked.unit), id: undefined, myFoodId:f.id, source: "my_food", date: state.date, time: "14:30", meal: "Snack" }]);
       break;
     }
     case "deleteLog": {
@@ -2397,7 +2405,7 @@ function dispatch(action) {
       const reason = V.packagedReviewReason(f, quantity, date, draft.time ?? "");
       if (reason) { notify(reason); break; }
       const time = draft.time ? draft.time.padStart(5, "0") : new Date().toTimeString().slice(0, 5);
-      review([{ ...scaleFood(f, amount(quantity), f.unit), id: undefined, date, time, meal: draft.meal || "Other" }], [], draft.add ? f : undefined); break;
+      review([{ ...scaleFood(f, amount(quantity), f.unit), id: undefined, myFoodId:data.saved?f.id:undefined, date, time, meal: draft.meal || "Other" }], [], draft.add ? f : undefined); break;
     }
     case "draftFood": beginFoodDraft(a, state.foods.find(f => f.id === a) || null); break;
     case "resumeFoodChat": {

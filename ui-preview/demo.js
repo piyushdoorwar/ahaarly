@@ -89,7 +89,7 @@ const PreviewDemo = (() => {
     ],
     foodLog: [
       entry(10, { ...roti, fixturePlanLink:{chatId:41,planId:1,date:today,slot:"Breakfast"}, name: "Oats and banana", meal: "Breakfast", time: "08:15", amount: 1, unit: "bowl", kcal: 365, p: 12, c: 58, f: 10, fiber: 9 }),
-      entry(40, { ...product, date: today, meal: "Snack", time: "10:30" }),
+      entry(40, { ...product, myFoodId:4, date: today, meal: "Snack", time: "10:30" }),
       entry(11, dal), entry(12, { ...roti, date: addDate(today, -1) }),
       entry(15, { ...dal, date: addDate(today, -1) }),
       entry(16, { ...curd, date: addDate(today, -2), meal: "Breakfast", time: "08:00" }),
@@ -502,7 +502,7 @@ const PreviewDemo = (() => {
       if (!selectedFood) return { choice: { question: "Which saved " + matchingName[0].name.toLowerCase() + " did you have?", multi: false,
         savedFoodRequest: text, options: matchingName.map(food => ({ label: [food.name, food.brand, food.size, portion(food)].filter(Boolean).join(" · "), value: String(food.id) })) } };
       if (!weighed) return { savedFoodId: selectedFood.id,
-        proposal: { foods: [{ ...selectedFood, id: undefined, date, time, meal, source: "my_food" }], drinks: [] } };
+        proposal: { foods: [{ ...selectedFood, id: undefined, myFoodId:selectedFood.id, date, time, meal, source: "my_food" }], drinks: [] } };
     }
     const reference = weighed && (selectedFood || matchingName[0]);
     if (reference) {
@@ -517,7 +517,7 @@ const PreviewDemo = (() => {
       const ratio = Number(weighed[1]) * savedMeasure(unit)[1] / (referenceUnits * savedMeasure(referenceUnit)[1]);
       const food = scaleFood(reference, reference.amount * ratio, unit);
       return { savedFoodId: selectedFood?.id,
-        proposal: { foods: [{ ...food, id: undefined, amount: Number(weighed[1]), date, time, meal, source: "my_food" }], drinks: [] } };
+        proposal: { foods: [{ ...food, id: undefined, myFoodId:reference.id, amount: Number(weighed[1]), date, time, meal, source: "my_food" }], drinks: [] } };
     }
     const drinks = [];
     const mentionsDrink = /\b(water|drink|drank|coffee|tea|bottle)\b|mL\b/i.test(input);

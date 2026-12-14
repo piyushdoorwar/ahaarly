@@ -2,6 +2,7 @@
 
 const Ahaarly = (() => {
   const D = typeof module === "object" ? require("./demo.js") : PreviewDemo;
+  const I = typeof module === "object" ? require("./label-insights.js") : PreviewInsights;
   const { today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, product, dateLabel, addDate,
     number, portion, macros, sum, packagedAmount } = D;
 
@@ -208,7 +209,25 @@ const Ahaarly = (() => {
   const savedFoodDetail = (f, separator = ", ") => [f.brand, f.size].filter(Boolean).join(separator);
   // BK-20, BK-21: a saved food missing a required value is listed as Needs review.
   const missingCore = f => [["kcal", "Energy"], ["p", "Protein"], ["c", "Carbohydrate"], ["f", "Fat"]].filter(([key]) => f[key] == null).map(([, label]) => label);
-  const foodRow = (f, action) => node("food", { label: f.name,
+  const insightNote = "Experimental. Worked out by Ahaarly from the label values we hold, using published thresholds. It is not an FSSAI label or rating, and it can be wrong. If a value is missing or misread, a label may not show, so no label does not mean low. General information, not medical advice. Check the pack for the final word.";
+  const insightNumber = n => new Intl.NumberFormat("en",{maximumFractionDigits:3}).format(n);
+  const insightPill = (label, kind) => node("insightPill",{label,kind});
+  function insightAccess(settings, food, origin, compact=false, placeholder=false) {
+    const result = I.evaluate(food,origin,food?.printedServing);
+    const visible = I.show(settings,result,compact);
+    const info = visible ? icon("info","About these labels",open("labelInsights",{name:food.name||"Packaged food",result}),true) : null;
+    if (compact) return info;
+    return visible || placeholder ? node("labelInsightAccess",{hidden:!visible},visible ? [
+      result.labels.map(l=>insightPill(l.label,l.kind)),info
+    ] : []) : null;
+  }
+  function captureOrigin(food,context={}) {
+    if (context.saved) return "saved";
+    if (food?.source==="label_photo"||food?.source==="web_search"||food?.webResult) return "capture";
+    if (context.catalog||food?.catalog) return "catalog";
+    return "";
+  }
+  const foodRow = (f, action, settings) => node("food", { label: f.name, insight:insightAccess(settings,f,"saved",true),
     detail: missingCore(f).length ? "Needs review: " + missingCore(f).join(", ") : savedFoodDetail(f),
     value: f.kcal == null ? "" : foodAmount.format(f.kcal) + " kcal", portion: serving(f), action });
   const folded = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -966,7 +985,7 @@ const Ahaarly = (() => {
             const drink = s.drinks.find(d => d.foodEntryId === f.id);
             const writing = ui.foodWrites?.includes(f.id);
             const pcFat = ["P " + number(f.p) + " g", "C " + number(f.c) + " g", "F " + number(f.f) + " g"].join("  ");
-            return node("logEntry", { name: f.name, edit: open("editItem", { id: f.id }), menu: open("logOptions", { id: f.id }), disabled: !!ui.busy }, [
+            return node("logEntry", { name: f.name, edit: open("editItem", { id: f.id }), menu: open("logOptions", { id: f.id }), disabled: !!ui.busy, insight:insightAccess(sx,s.foods.find(saved=>saved.id===f.myFoodId),"saved",true) }, [
               row("entry-heading", t(f.name, "bodyLarge"), t(number(f.kcal) + " kcal", "label")),
               row("entry-meta", foodSourceIcon(f) && glyph(foodSourceIcon(f)),
                 t([portion(f), f.time, drink && number(drink.amount) + " mL"].filter(Boolean).join(" · "), "bodyMedium", "muted"),
@@ -1018,7 +1037,7 @@ const Ahaarly = (() => {
           s.foodSession && card(t("Unfinished food", "title"), t(s.foodSession.draft?.name || "A food you were adding with AI", "bodyMedium", "muted"),
             row("", button("Resume", ["resumeFoodChat"], "text"), button("Discard", ["discardFoodSession"], "danger"))),
           node("filter", { key: "query" }, [
-            foods.length ? foods.map(f => foodRow(f, go("foodDetail", { id: f.id }))) : t(search ? "No matching foods." : "No saved foods yet. Tap + to add one.", "bodyMedium", "muted")
+            foods.length ? foods.map(f => foodRow(f, go("foodDetail", { id: f.id }),sx)) : t(search ? "No matching foods." : "No saved foods yet. Tap + to add one.", "bodyMedium", "muted")
           ])
         ], { back, className: "my-foods", band: "Find and manage your saved foods", actions: [
           icon("packaged-food", "Barcode", s.canSeedCatalog === false ? open("scanner", { origin: "foods" }) : open("barcodeActions")),
@@ -1042,6 +1061,7 @@ const Ahaarly = (() => {
               icon("refresh", "Re-check catalog", ui.busy ? null : ["recheckBarcode", f.id], true)
             ])
           ]),
+          insightAccess(sx,f,"saved"),
           ui.data?.barcodeMatch && t("This barcode is already in My Foods.", "bodyMedium", "muted"),
           macroSplit(f), facts(f)
         ], { back, className: "food-detail", footer: [button("Update with AI", ["draftFood", f.id], "primary", true)],
@@ -1054,7 +1074,7 @@ const Ahaarly = (() => {
             : t("Share a label, food photo, or nutrition details.", "bodyMedium", "muted"),
           ui.data.catalogBarcode && !ui.data.catalogPhotoReady &&
             t("Photograph the back of the pack so the nutrition table and barcode are visible.", "bodyMedium", "muted"),
-          ui.draft && col(t(ui.draft.name || "New food", "large"), facts(ui.draft), foodChanges(s.foods, ui.draft),
+          ui.draft && col(t(ui.draft.name || "New food", "large"), insightAccess(sx,ui.draft,captureOrigin(ui.draft,{saved:!!ui.data.id})), facts(ui.draft), foodChanges(s.foods, ui.draft),
             button("Review draft", busy ? null : open("foodEditor", { draft: true }), "primary", true)),
           chatStatus(busy, ui.error)
         ], { back, footer: [compose(ui, true, busy)] });
@@ -1349,7 +1369,7 @@ const Ahaarly = (() => {
         const query = (draft.query || "").toLowerCase();
         const list = s.foods.filter(f => [f.name, f.brand, f.aliases].join(" ").toLowerCase().includes(query));
         return modal("Choose a saved food", [field("Search My Foods", "query", draft.query || "", "search"), node("filter", { key: "query" },
-          [list.length ? list.map(f => foodRow(f, open("serving", { id: f.id }))) : t("No matching saved foods.")]), cancel()]);
+          [list.length ? list.map(f => foodRow(f, open("serving", { id: f.id }),s.settings)) : t("No matching saved foods.")]), cancel()]);
       }
       case "serving": {
         const f = s.foods.find(item => item.id === data.id) || product;
@@ -1443,6 +1463,25 @@ const Ahaarly = (() => {
             label: blocked ? "Look up saved food" : data.problem ? "Try again" : "Look up", action:["lookup"]})
         ]);
       }
+      case "labelInsights": {
+        if(s.settings.showLabelInsights===false||!data.result)return null;
+        const result=data.result;
+        return modal(data.name,[insightPill("Experimental","neutral"),
+          result.labels.map(l=>col(insightPill(l.label,l.kind),t(insightNumber(l.per100)+" "+l.unit+" per 100 "+result.basis),
+            t(l.rule==="portion" ? "A "+insightNumber(l.serving)+" "+result.basis+" serving has "+insightNumber(l.value)+" "+l.unit+". Limit: "+insightNumber(l.limit)+" "+l.unit+" per serving." : "Limit: "+insightNumber(l.limit)+" "+l.unit+" per 100 "+result.basis),
+            l.energyPercent!=null&&t(l.energyPercent+"% of calories"),t(l.source,"label","muted"))),
+          result.notChecked.map(k=>t("Not checked: "+(I.name[k]||k)+" is not on record.","bodyMedium","muted")),
+          result.inconsistent.length>0&&t("Not checked: the pack’s figures don’t add up for "+result.inconsistent.map(k=>I.name[k]||k).join(", ")+".","bodyMedium","warning"),
+          button("How these are worked out",open("labelMethodology"),"text"),t(insightNote,"bodyMedium","muted"),button("Terms of Service",open("terms"),"text")],"sheet");
+      }
+      case "labelMethodology": {
+        if(s.settings.showLabelInsights===false)return null;
+        return modal("How these are worked out",[insightPill("Experimental","neutral"),
+          t("Warnings use strict limits; positive labels and trans fat use inclusive limits. A printed serving over 100 g or 150 ml can also trigger a warning."),
+          I.definition.rules.map(r=>col(t(r.label,"titleSmall"),t("Per 100 g: "+(r.inclusive?"≥":">")+" "+r.food+" "+r.unit+" · Per 100 ml: "+(r.inclusive?"≥":">")+" "+r.drink+" "+r.unit),
+            r.foodPortion!=null&&t("Large serving: > "+r.foodPortion+" "+r.unit+" (food) · > "+r.drinkPortion+" "+r.unit+" (drink)","bodyMedium","muted"),t(r.source,"label","muted"))),
+          t("Salt is calculated from sodium. Missing figures are not inferred."),t("Ruleset: "+I.definition.ruleset,"label","muted"),t(insightNote,"bodyMedium","muted"),button("Terms of Service",open("terms"),"text"),button("Back to labels",["close"],"text")],"sheet");
+      }
       case "webSearchFixture": return confirm("Search the web?",
         "In the app, this uses your own AI key and sends only the barcode and product research instructions. This preview uses invented product data and makes no search.",
         "Show sample result", ["webSearchFixture"]);
@@ -1476,7 +1515,7 @@ const Ahaarly = (() => {
         const reason = D.packagedReviewReason(f, draft.amount ?? packagedAmount(f),
           draft.date ?? data.date ?? chat.date ?? today, draft.time ?? "");
         return modal("Log packaged food", [
-          node("foodHeading", { label: f.name }), source && t(source, "label", "muted"), t("Nutrition per " + portion(f)), t(macros(f), "label", "muted"),
+          node("foodHeading", { label: f.name }), f.brand && t(f.brand,"bodyMedium","muted"), insightAccess(s.settings,f,captureOrigin(f,{saved:data.saved})), source && t(source, "label", "muted"), t("Nutrition per " + portion(f)), t(macros(f), "label", "muted"),
           editAmount("Amount eaten (" + f.unit + ")", draft.amount ?? packagedAmount(f)),
           field("Food date (YYYY-MM-DD)", "date", draft.date ?? data.date ?? chat.date ?? today, "date"),
           field("Time (HH:mm), optional", "time", draft.time ?? "", "time"),
@@ -1510,6 +1549,7 @@ const Ahaarly = (() => {
           f.code && t("Barcode " + f.code, "label", "muted"),
           source?.webResult && t("Web result · Verify source: " + source.sourceUrl, "label", "muted"),
           data.catalog && t("Ahaarly catalog · Version 1", "label", "muted"),
+          insightAccess(s.settings,f,captureOrigin(f,{catalog:data.catalog,saved:!!data.id}),false,true),
           data.origin !== "day" && foodChanges(s.foods, data.fromLog ? { ...f, id: undefined } : f),
           data.draft && ui.sourceFood && (logPortionComparison(ui.sourceFood, f) || node("logPortionComparison")),
           data.origin !== "day" && button("Scan barcode", open("scanner", { origin: "foods", savedId: data.id || f.id, recheck: Boolean(data.id || f.id) }), "text"),

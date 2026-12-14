@@ -226,3 +226,5 @@ Checked 2026-12-13 against the primary documents:
 - LI-21 Before **Built**: LI-22 is live, golden vectors pass
   on both runners, the sheet and badges are checked in light and dark on a phone, and
   TalkBack reads each badge as its full label.
+
+LI-10..14 browser preview parity: shared LI-2026-1 threshold data, synthetic eligible products only, wrapping badges, distinct compact info targets, experimental details and nested methodology sheet matching the Android component, display preference, live capture editor feedback and explicit saved-food links in fixture food logs. No insights in final nutrition review, provider context or Health Connect; no release enablement or Terms change. CI and visual/device acceptance pending.

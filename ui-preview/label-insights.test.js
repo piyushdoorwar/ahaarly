@@ -1,0 +1,48 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const I=require("./label-insights.js"),V=require("./views.js");
+const nodes=n=>n?[n,...(n.children||[]).flatMap(nodes)]:[];
+const pack={name:"Invented spread",code:"4006381333931",amount:100,unit:"g",kcal:540,f:31,saturated_fat:10.6,sugar:56,p:6.3,sodium:40};
+test("LI-01..09 shared rules: warnings, missing data, percentages, serving and eligibility",()=>{
+  const r=I.evaluate(pack,"saved");
+  assert.deepEqual(r.labels.map(l=>l.id),["high_sugar","high_fat","high_saturated_fat"]);
+  assert.deepEqual(r.labels.map(l=>l.energyPercent),[41,52,18]);
+  assert.ok(r.notChecked.includes("trans_fat"));
+  assert.equal(I.evaluate({...pack,code:null},"saved"),null);
+  assert.equal(I.evaluate({...pack,source:"ai_estimate"},"capture"),null);
+  const drink={amount:100,unit:"ml",kcal:44,sugar:11,sodium:10};
+  const portion=I.evaluate(drink,"catalog",300);
+  assert.equal(portion.labels[0].rule,"portion");
+  assert.equal(portion.labels[0].value,33);
+  assert.equal(I.evaluate({...drink,code:pack.code},"saved",300).labels.length,0);
+  assert.ok(I.evaluate({...pack,c:40},"saved").inconsistent.includes("sugar"));
+});
+test("LI-10..14 badges, compact independent info, details and methodology",()=>{
+  const s=V.seed();s.foods=[{...pack,id:4}];s.foodLog=[{...pack,id:40,myFoodId:4,date:s.date,meal:"Snack",time:"10:00",synced:true}];
+  const detail=nodes(V.page(s,{page:"foodDetail",data:{id:4}}));
+  assert.equal(detail.filter(n=>n.type==="insightPill").length,3);
+  const list=nodes(V.page(s,{page:"foods",data:{}}));
+  const row=list.find(n=>n.type==="food");
+  assert.equal(row.insight.label,"About these labels");
+  const log=nodes(V.page(s,{page:"foodLog",data:{}}));
+  assert.equal(log.find(n=>n.type==="logEntry").insight.label,"About these labels");
+  const info=detail.find(n=>n.label==="About these labels");
+  const sheet=nodes(V.overlay(s,{modal:{id:"labelInsights",data:info.action[2]}}));
+  assert.ok(sheet.some(n=>n.label==="Experimental"));
+  assert.ok(sheet.some(n=>n.text?.includes("Not checked: trans fat")));
+  assert.ok(sheet.some(n=>n.text?.includes("41% of calories")));
+  const methodology=nodes(V.overlay(s,{modal:{id:"labelMethodology"}}));
+  assert.ok(methodology.some(n=>n.text==="Ruleset: LI-2026-1"));
+  assert.ok(methodology.some(n=>n.label==="Back to labels"));
+  s.settings.showLabelInsights=false;
+  assert.equal(nodes(V.page(s,{page:"foodDetail",data:{id:4}})).filter(n=>n.type==="insightPill").length,0);
+  assert.equal(V.overlay(s,{modal:{id:"labelInsights",data:info.action[2]}}),null);
+});
+test("LI-10/18 catalog portion and capture editor show insights, final nutrition review does not",()=>{
+  const s=V.seed();
+  for(const id of ["packaged","foodEditor"]){
+    const modal={id,data:{food:{...pack,catalog:true},catalog:true},draft:{}};
+    assert.ok(nodes(V.overlay(s,{modal})).some(n=>n.type==="insightPill"));
+  }
+  assert.ok(!nodes(V.overlay(s,{modal:{id:"review",data:{source:"manual"}},review:{foods:[pack],drinks:[]}})).some(n=>n.type==="insightPill"));
+});

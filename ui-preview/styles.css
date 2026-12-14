@@ -631,3 +631,16 @@ button.proposal-edit { min-height: 48px; }
 /* LK-26: reserve the meal action slot during a pending review. */
 .meal-plan-action-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(124px,42%); align-items:center; gap:8px; }
 .meal-plan-action-row > .button { width:100%; overflow-wrap:anywhere; }
+
+/* LI-10..14: wrapping pills and independent touch targets. */
+.insight-access { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; }
+.insight-access[hidden] { display:none; }
+.insight-pill { display:inline-flex; align-items:center; gap:4px; max-width:100%; align-self:flex-start; border:1px solid currentColor; border-radius:999px; padding:4px 8px; background:var(--surfaceRaised); color:var(--muted); font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
+.insight-pill.warning { color:var(--warning); }
+.insight-pill.positive { color:var(--accent); background:var(--primaryTint); }
+.insight-pill .icon { width:14px;height:14px; }
+.insight-access .icon-button,.saved-food-insight-row > .icon-button { color:var(--muted); }
+.saved-food-insight-row { display:flex; align-items:center; gap:8px; min-width:0; }
+.saved-food-insight-row > .saved-food { min-width:0;flex:1; }
+.log-entry > .icon-button { flex:none; }
+:root[data-preview-text="large"] #app .insight-pill { font-size:16px; }
