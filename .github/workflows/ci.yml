@@ -25,6 +25,10 @@ jobs:
         run: python3 scripts/test_release_secrets.py
       - name: Terms review guard tests (TM-05)
         run: python3 scripts/test_terms_review.py
+      - name: Nutrition Insights production guard (LI-22)
+        run: |
+          python3 scripts/test_label_insights_release.py
+          python3 scripts/check_label_insights_release.py
       - name: Device acceptance guard tests (DS-24)
         run: python3 scripts/test_drive_acceptance.py
       - name: UI preview interaction unit tests (LK-27)
