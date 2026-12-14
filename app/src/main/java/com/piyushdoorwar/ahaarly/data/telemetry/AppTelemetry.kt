@@ -72,6 +72,7 @@ class AppTelemetry(
                     enabled = isOn
                     syncDisabledMarker(isOn)
                     if (!isOn) clearDiskState()
+                    else learningReceipts.pruneOnStartup()
                 }
             }
         }
@@ -117,8 +118,8 @@ class AppTelemetry(
     suspend fun setDiagnosticsEnabled(on: Boolean, onOptOutPersisted: () -> Unit = {}) = preferenceMutex.withLock {
         if (!on) {
             enabled = false
-            withContext(Dispatchers.IO) { learningReceipts.clear() }
             syncDisabledMarker(false)
+            withContext(Dispatchers.IO) { learningReceipts.clear() }
         } else if (!settings.values.first().diagnosticsEnabled) {
             // Do not upload old queued diagnostics after a failed or interrupted opt-out.
             clearDiskState(requireDeleted = true)

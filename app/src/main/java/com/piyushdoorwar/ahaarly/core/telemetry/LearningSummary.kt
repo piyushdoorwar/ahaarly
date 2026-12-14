@@ -178,6 +178,13 @@ internal class LearningReceiptStore(
         return saved
     }
 
+    @Synchronized fun pruneOnStartup() {
+        if (!loaded) {
+            loadAndPrune()
+            checkpoint()
+        }
+    }
+
     @Synchronized fun generation(): Long = epoch
 
     @Synchronized fun isCurrent(generation: Long): Boolean = generation == epoch
