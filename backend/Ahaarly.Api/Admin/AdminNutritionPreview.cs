@@ -34,7 +34,7 @@ internal static class AdminNutritionPreview
     internal static string Approved(ProductVersion row) =>
         Details(LabelInsightsV2.ForProduct(row), row.Product.Basis, $"Approved version {row.Version}", false);
 
-    internal static string FromFields(Dictionary<string, string> fields, ProductVersion? current)
+    internal static string FromFields(Dictionary<string, string> fields, ProductVersion? current, ProductData? previousDraft = null)
     {
         var form = new AdminForm(fields);
         var product = form.Product();
@@ -44,15 +44,16 @@ internal static class AdminNutritionPreview
                 <ul class="nutrition-checks">{string.Join("", form.Errors.Select(e => $"<li>{H(e.Value)}</li>"))}</ul>
                 {(current is null ? "" : Approved(current))}
                 """;
-        return Proposal(product, current, "Unsaved preview") + (current is null ? "" :
+        return Proposal(product, current, "Unsaved preview", previousDraft: previousDraft) + (current is null ? "" :
             "<details><summary>Approved nutrition baseline</summary>" + Approved(current) + "</details>");
     }
 
-    internal static string Proposal(ProductData product, ProductVersion? current, string title = "Draft preview", string? action = null)
+    internal static string Proposal(ProductData product, ProductVersion? current, string title = "Draft preview", string? action = null, ProductData? previousDraft = null)
     {
         if (action == "retire")
             return "<p>Retirement proposal — no nutrition change. Product availability is a separate decision.</p>";
-        var candidate = LabelInsightsV2.PublicationEvidence(product, current?.Product);
+        var candidate = LabelInsightsV2.PublicationEvidence(
+            LabelInsightsV2.PublicationEvidence(product, previousDraft), current?.Product);
         var result = LabelInsightsV2.Preview(candidate);
         var approved = current is null ? null : LabelInsightsV2.ForProduct(current);
         var proposedIds = result?.Labels.Select(l => l.Id).ToHashSet() ?? [];
@@ -64,7 +65,7 @@ internal static class AdminNutritionPreview
             <p><strong>Removed:</strong> {Delta(approvedIds.Except(proposedIds))}</p>
             """;
         var clearing = product.NutritionClassificationEvidence is not null && candidate.NutritionClassificationEvidence is null
-            ? "<p class=\"nutrition-uncertain\">Classification evidence will be cleared on publication unless reconfirmed for the changed identity/source.</p>" : "";
+            ? "<p class=\"nutrition-uncertain\">Classification evidence will be cleared on publication unless reconfirmed for the changed classification, identity or source.</p>" : "";
         return Details(result, candidate.Basis, title, true) + clearing + delta;
     }
 
