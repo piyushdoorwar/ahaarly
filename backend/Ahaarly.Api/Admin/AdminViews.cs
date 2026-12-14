@@ -128,7 +128,7 @@ internal static partial class AdminViews
 
     internal static IResult Form(Dictionary<string, string> fields, Dictionary<string, string>? errors = null,
         ProductVersion? active = null, CatalogRevision[]? history = null, bool canDelete = false,
-        CatalogDraft? draft = null, int? postedVersion = null, bool newDraft = false)
+        CatalogDraft? draft = null, int? postedVersion = null, bool newDraft = false, ProductVersion? comparison = null)
     {
         var barcode = active?.Product.Barcode ?? draft?.Barcode;
         var title = draft is not null ? "Edit draft" :
@@ -182,7 +182,7 @@ internal static partial class AdminViews
             {(active is null ? "<p class=\"notice\">Enter values as printed on the product label or cited page.</p>" : $"""<p class="notice">Version {active.Version} · {AvailabilityBadge(active.Retired)} · {Date(active.UpdatedAt)}</p>""")}
             {messages}{Error("form")}
             {(barcode is null ? "" : CopyBarcode(barcode))}
-            <form method="post" action="{action}">
+            <form method="post" action="{action}" data-nutrition-preview-form>
                 {version}
                 <section class="panel"><h2>Product details</h2>
                     <div class="fields">
@@ -209,6 +209,13 @@ internal static partial class AdminViews
                         errors?.ContainsKey(key) == true || !string.IsNullOrEmpty(fields.GetValueOrDefault(key))) ? "open" : "")}>
                         <summary>Capture details</summary><div class="fields">{match}{reader}{Field("appVersion", "App version", 40)}</div>
                     </details>
+                </section>
+                <section class="panel nutrition-preview" aria-label="Nutrition insights preview">
+                    <h2>Nutrition insights preview</h2>
+                    <p data-nutrition-status role="status"></p>
+                    <div data-nutrition-preview-result>{AdminNutritionPreview.FromFields(fields, active ?? comparison)}</div>
+                    <button type="button" data-nutrition-recalculate hidden>Recalculate preview</button>
+                    <noscript><p>Preview reflects the loaded values. Save the draft and reopen it to recalculate; no automatic approval.</p></noscript>
                 </section>
                 {reason}
                 <div class="actions"><button class="primary">{save}</button>{approve}<a class="button text-button" href="{back}">Cancel</a></div>
@@ -277,7 +284,7 @@ internal static partial class AdminViews
                     """,
             };
             var origin = group.Channel switch { "android" => "Android app", "via_mcp" => "MCP", "admin" => "Admin", _ => "Unknown" };
-            return $"""<tr><td>{check}</td><td class="review-product"><a href="/admin/review/{group.Barcode}">{Show(group.Name)}</a><span class="review-brand">{Show(group.Brand)}</span></td><td class="mono"><a href="/admin/review/{group.Barcode}">{group.Barcode}</a></td><td>{H(origin)}</td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td></tr>""";
+            return $"""<tr><td>{check}</td><td class="review-product"><a href="/admin/review/{group.Barcode}">{Show(group.Name)}</a><span class="review-brand">{Show(group.Brand)}</span>{AdminNutritionPreview.Compact(group.ProposedInsights, group.ProposalAction)}</td><td class="mono"><a href="/admin/review/{group.Barcode}">{group.Barcode}</a></td><td>{H(origin)}</td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td></tr>""";
         });
         var items = groups.Length == 0 ? Notice(filter.Active ? "No drafts match these filters." : "No drafts waiting for review.", "empty") : $"""
             <form method="post" action="/admin/review/bulk">
@@ -318,6 +325,7 @@ internal static partial class AdminViews
                 <article class="panel comparison"><h2>{H(product.Name)}</h2>
                     <p>{Badge("check", "schedule", "Pending")} {Badge("neutral", draft.Channel == "via_mcp" ? "link" : "fact_check", origin)} · {H(draft.Action)} · {Date(draft.CreatedAt)}</p>
                     {(draft.Reason is null ? "" : $"<p>{H(draft.Reason)}</p>")}
+                    {AdminNutritionPreview.Proposal(product, current, action: draft.Action)}
                     {Facts(product, current?.Product)}
                     {(changed ? $"""<p class="result-notice error" role="alert" id="approval-blocked-{draft.Id}">{Icon("report")}<span>The current version changed after this draft was submitted. Review the current version and prepare a new draft before approving.</span></p>""" : "")}
                     <form class="actions" method="post" action="/admin/review/{barcode}/approve/{draft.Id}">
@@ -330,7 +338,7 @@ internal static partial class AdminViews
         });
         var active = current is null ? "" : $"""
             <article class="panel comparison"><h2>Current version {current.Version}</h2>
-            <p>{AvailabilityBadge(current.Retired)}</p>{Facts(current.Product, null)}</article>
+            <p>{AvailabilityBadge(current.Retired)}</p>{AdminNutritionPreview.Approved(current)}{Facts(current.Product, null)}</article>
             """;
         return Page($"Review {barcode}", $"""
             <a class="back" href="/admin/review">Back to review queue</a><p class="notice">Changed values are highlighted against the current version.</p>
