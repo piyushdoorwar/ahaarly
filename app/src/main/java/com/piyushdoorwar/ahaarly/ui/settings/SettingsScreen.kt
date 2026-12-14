@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -59,6 +60,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -492,9 +494,14 @@ fun AiSetupScreen(vm: SettingsViewModel, firstRun: Boolean = false,
 }
 
 @Composable
-internal fun SettingsPage(title: String, onBack: () -> Unit, band: String? = null, items: LazyListScope.() -> Unit) {
+internal fun SettingsPage(
+    title: String, onBack: () -> Unit, band: String? = null,
+    footer: (@Composable () -> Unit)? = null, groupSpacing: Dp = 12.dp,
+    items: LazyListScope.() -> Unit,
+) {
     val colors = LocalAhaarlyColors.current
-    Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding(),
+    Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()
+        .then(if (footer != null) Modifier.imePadding() else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally) {
         val list = rememberLazyListState()
         if (band == null) {
@@ -511,13 +518,18 @@ internal fun SettingsPage(title: String, onBack: () -> Unit, band: String? = nul
             LazyColumn(
                 Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
                 contentPadding = if (band == null) PaddingValues(AhaarlySpacing.l) else PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(groupSpacing),
             ) {
                 if (band != null) pageBand(title, band, onBack)
                 items()
             }
             if (band != null) PinnedPageBar(title, list, onBack, modifier = Modifier.align(Alignment.TopCenter))
         }
+        if (footer != null) Column(
+            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().background(colors.background)
+                .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
+        ) { footer() }
     }
 }
 
