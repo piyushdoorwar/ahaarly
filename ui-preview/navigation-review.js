@@ -18,6 +18,7 @@ const PreviewNavigation = (() => {
     if(mode==="offline"||mode==="terms-acceptance-failure")return {error:"Couldn't record agreement. Check your connection and retry."};
     if(mode==="terms-token-expired"&&!gate.refreshed)return {refresh:true};
     const next={...state,previewTermsVersion:gate.version,signed:true};
+    delete next.previewRequiredTermsVersion;
     try{write(next);}catch{return {error:"Couldn't record simulated agreement. Try again."};}
     return {next};
   }

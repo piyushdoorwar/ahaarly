@@ -25,15 +25,17 @@ if (state.signed) {
 }
 function initialUi() {
   return {
-    page: state.signed ? "day" : "signIn",
+    page: state.signed && !state.previewRequiredTermsVersion ? "day" : "signIn",
     data: {}, history: [], modal: null, overlayHistory: [], period: "Today",
     usagePeriod: "7 days", fields: {}, query: "", composer: "", photos: [], error: "",
     chatDrafts: {}, dayFollow: {}, dayScroll: {}, followPending: {}, foodMessages: [], draft: null, weekDate: V.today, mode: "working",
+    termsGate:state.signed&&state.previewRequiredTermsVersion?V.termsGate(state,"updated"):null,
     recoveryFixture: Boolean(state.deletionReceipt), draftDesign:document.documentElement.getAttribute("data-preview-design")?.startsWith("draft")||false,
     updateBanner: state.update === "available" && !state.installed
   };
 }
 let ui = initialUi();
+if(ui.termsGate)ui.modal={id:"termsAcceptance",data:{},draft:{}};
 let serviceTimer;
 let toastTimer;
 let focusOrigin;
@@ -1921,6 +1923,7 @@ function dispatch(action) {
   if(ui.termsGate?.pending){if(id==="back"||id==="close")notify("Wait for agreement to finish.");return;}
   if(ui.termsGate&&!["togglePreviewTerms","acceptPreviewTerms","declinePreviewTerms","open","close","back","signOut","demoAccountDeletion"].includes(id))return;
   if(ui.termsGate&&id==="open"&&!["terms","privacyPolicy","accountDeletion"].includes(a))return;
+  if(ui.termsGate&&id==="open"&&a==="accountDeletion"&&m.id!=="termsDeclined")return;
   if (V.accountDeletionLocked(m) || ui.orphanRecovery?.pending || m.id === "removeHealthRecord" && m.attempt?.pending) return;
   if ((["review","webProductReview","shareCatalogProduct","foodEditor","deleteSaved","clearUsage","driveAccount","deleteDrive","removeKey"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
@@ -1953,10 +1956,10 @@ function dispatch(action) {
           ui.recoveryFixture = true;
           return;
         }
-        if(ui.draftDesign){
+        if(ui.draftDesign||state.previewRequiredTermsVersion){
           if(mode==="auth-deleted"){ui.authFixture="deleted";return;}
           if(mode==="auth-rebind"){ui.authFixture="rebind";return;}
-          const gate=V.termsGate(state,mode==="terms-updated"?"updated":"first");
+          const gate=V.termsGate(state,mode==="terms-updated"||state.previewRequiredTermsVersion?"updated":"first");
           if(gate){ui.termsGate=gate;open("termsAcceptance");return;}
           if(mode==="auth-waitlist"){ui.authFixture="waitlist";return;}
         }
@@ -2836,6 +2839,7 @@ for (const name of reviewControls) {
 connections.addEventListener("change", () => {
   ui.mode = connections.value;
   if(ui.draftDesign&&ui.mode==="terms-updated"&&state.signed&&!ui.termsGate&&state.previewTermsVersion!==V.updatedVersion&&!ui.busy){
+    state.previewRequiredTermsVersion=V.updatedVersion;persist();
     ui.page="signIn";ui.termsGate=V.termsGate(state,"updated");close(true);open("termsAcceptance");
   }
   if(ui.mode==="health-unavailable"||!state.settings.steps){delete ui.stepRead;delete ui.stepRefreshToken;ui.stepsRefreshing=false;}
