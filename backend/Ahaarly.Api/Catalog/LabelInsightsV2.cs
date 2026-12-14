@@ -18,6 +18,9 @@ internal static class LabelInsightsV2
         double? FoodPortion = null, double? DrinkPortion = null, double? Factor = null,
         double Scale = 1, bool ExcludeOilFat = false, string? SupersededBy = null, double? EnergyMaxPercent = null);
     private static readonly Definition Rules = Load();
+    internal static string RulesetId => Rules.Ruleset;
+    internal static IReadOnlySet<string> SearchableIds { get; } = Rules.Rules.Select(rule => rule.Id).ToHashSet(StringComparer.Ordinal);
+
     private static readonly MemoryCache Cache = new(new MemoryCacheOptions { SizeLimit = 4096 });
     private static Definition Load()
     {
