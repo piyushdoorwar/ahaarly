@@ -488,7 +488,7 @@
 .band-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 360px) { .page-band { margin-inline: 0; } }
 .page-band .icon-button { color: inherit; }
-.page-band h1 { margin: 0; font-size: 23px; line-height: 30px; }
+.page-band h1 { margin: 0; font-size: 23px; line-height: 30px; font-weight: 600; }
 .page-band h1 span { color: var(--bandHighlight); }
 .page-band p { margin: 2px 0 0; opacity: .85; font-size: 14px; line-height: 20px; }
 .pinned-header {
