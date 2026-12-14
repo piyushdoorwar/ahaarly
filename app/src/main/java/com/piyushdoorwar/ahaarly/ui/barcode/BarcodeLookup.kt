@@ -54,6 +54,7 @@ internal data class BarcodeMatch(
     val editManually: Boolean = false,
     val webResult: Boolean = false,
     val printedServing: Double? = null,
+    val nutritionInsights: com.piyushdoorwar.ahaarly.core.insight.InsightV2Result? = null,
 )
 
 internal fun BarcodeMatch.catalogNote(): String? = catalogVersion?.let { "Ahaarly catalog · Version $it" }
@@ -135,7 +136,8 @@ internal fun BarcodeLookup(
                 )
                 latestMatch(BarcodeMatch(result.asFood(), recheck?.id, fromCatalog = true, catalogVersion = result.version,
                     printedServing = result.product.servingSize?.let(::parsePackMeasure)
-                        ?.takeIf { it.basis.unit == result.product.basis }?.amount))
+                        ?.takeIf { it.basis.unit == result.product.basis }?.amount,
+                    nutritionInsights = result.nutritionInsights()))
             } catch (e: BackendAuthClient.AuthHttpException) {
                 when {
                     e.statusCode == BackendAuthClient.UPDATE_REQUIRED -> {
