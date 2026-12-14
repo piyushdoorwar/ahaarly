@@ -808,7 +808,7 @@ function overlayLayer(overlay, id) {
   body.dataset.modal = id;
   if(pinned)dialog.classList.add("has-review-footer");
   add(dialog, [body, pinned&&add(el("footer","review-action-footer"),[block(last)]),
-    overlay.footer && add(el("footer", "drawer-footer"), overlay.footer.map(block))]);
+    overlay.footer && add(el("footer", "drawer-footer"), overlay.footer.flat(Infinity).filter(Boolean).map(block))]);
   shade.append(dialog);
   shade.addEventListener("click", event => { if (event.target === shade && !overlay.noOutside) dispatch(["close"]); });
   return shade;
@@ -892,7 +892,7 @@ function draw() {
     ]);
     if (!view.band) surface.append(pinned);
   }
-  if (view.preBody && !view.band) add(surface, view.preBody.map(block));
+  if (view.preBody && !view.band) add(surface, view.preBody.flat(Infinity).filter(Boolean).map(block));
   const body = add(el("div", "body" + (view.chat ? " chat-body" : "")), view.children.map(block));
   body.dataset.page = screenKey;
   if (view.band) {
@@ -906,7 +906,7 @@ function draw() {
       view.actions?.length && add(el("div", "header-actions"), view.actions.map(block))
     ]);
     body.classList.add("with-band");
-    body.prepend(...[band, ...(view.preBody || []).map(block)].filter(Boolean));
+    body.prepend(...[band, ...(view.preBody || []).flat(Infinity).filter(Boolean).map(block)].filter(Boolean));
     pinned.classList.add("pinned-header");
     pinned.inert = true;
     pinned.setAttribute("aria-hidden", "true");
@@ -931,7 +931,7 @@ function draw() {
     scrollToLatest();
   }) : null;
   if (latest) { latest.hidden = true; surface.append(latest); }
-  if (view.footer) surface.append(add(el("footer", "app-footer"), view.footer.map(block)));
+  if (view.footer) surface.append(add(el("footer", "app-footer"), view.footer.flat(Infinity).filter(Boolean).map(block)));
   const previous = ui.overlayHistory.at(-1);
   if (previous?.id === "menu" && ["chatOptions", "rename"].includes(ui.modal?.id)) {
     surface.append(overlayLayer(V.overlay(state, ui, previous), previous.id));
