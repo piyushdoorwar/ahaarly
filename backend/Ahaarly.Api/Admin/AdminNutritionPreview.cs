@@ -44,7 +44,8 @@ internal static class AdminNutritionPreview
                 <ul class="nutrition-checks">{string.Join("", form.Errors.Select(e => $"<li>{H(e.Value)}</li>"))}</ul>
                 {(current is null ? "" : Approved(current))}
                 """;
-        return Proposal(product, current, "Unsaved preview");
+        return Proposal(product, current, "Unsaved preview") + (current is null ? "" :
+            "<details><summary>Approved nutrition baseline</summary>" + Approved(current) + "</details>");
     }
 
     internal static string Proposal(ProductData product, ProductVersion? current, string title = "Draft preview", string? action = null)
@@ -58,7 +59,7 @@ internal static class AdminNutritionPreview
         var approvedIds = approved?.Labels.Select(l => l.Id).ToHashSet() ?? [];
         string Delta(IEnumerable<string> ids) { var names = string.Join(", ", ids.Select(LabelInsightsV2.LabelName)); return names.Length == 0 ? "None" : H(names); }
         var delta = current is null ? "<p>No current approved version for comparison.</p>" : $"""
-            <p>Compared with approved version {current.Version}:</p>
+            <p>Compared with approved version {current.Version}: visible badge changes, not proof of a nutrient change.</p>
             <p><strong>Added:</strong> {Delta(proposedIds.Except(approvedIds))}</p>
             <p><strong>Removed:</strong> {Delta(approvedIds.Except(proposedIds))}</p>
             """;
