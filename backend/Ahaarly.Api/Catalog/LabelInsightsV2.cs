@@ -27,6 +27,19 @@ internal static class LabelInsightsV2
             ?? throw new InvalidOperationException("Invalid shared LI-2026-2 ruleset.");
     }
 
+    // LI-25a: only approved version-matched product metadata is used. Missing evidence never implies classification.
+    internal static InsightV2Result? ForProduct(ProductVersion row)
+    {
+        var classification = string.IsNullOrWhiteSpace(row.Product.NutritionClassificationEvidence)
+            ? InsightClassification.Unknown : row.Product.NutritionClassification switch
+            {
+                "food" => InsightClassification.Food, "drink" => InsightClassification.Drink,
+                "edible_oil_fat" => InsightClassification.EdibleOilFat,
+                "special_purpose" => InsightClassification.SpecialPurpose, _ => InsightClassification.Unknown,
+            };
+        return ForProduct(row, classification, true);
+    }
+
     // Approved row only. Classification must come from verified version-matched evidence.
     internal static InsightV2Result? ForProduct(ProductVersion row, InsightClassification classification, bool verified)
     {
