@@ -53,6 +53,7 @@ internal static class ProductLookupEndpoint
                     result.Version,
                     result.UpdatedAt,
                     insights = LabelInsights.ForProduct(result),
+                    nutritionInsights = LabelInsightsV2.ForProduct(result),
                 });
         }).AddEndpointFilter<SessionAuthFilter>();
 
