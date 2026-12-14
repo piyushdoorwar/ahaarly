@@ -408,7 +408,9 @@ internal sealed class AdminForm(Dictionary<string, string> fields)
         var product = ProductRules.Validate(new(barcode ?? Get("barcode"), Get("name"),
             Get("brand"), Get("quantity"), Get("basis"), values, Get("servingSize"), Get("ingredients"),
             Get("fssaiLicense"), Get("source"), Get("sourceUrl"), Get("barcodeMatch").NullIfEmpty(),
-            Get("labelReader").NullIfEmpty(), Get("appVersion")), errors);
+            Get("labelReader").NullIfEmpty(), Get("appVersion"),
+            NutritionClassification: Get("nutritionClassification").NullIfEmpty(),
+            NutritionClassificationEvidence: Get("nutritionClassificationEvidence").NullIfEmpty()), errors);
         foreach (var error in errors)
             Errors.TryAdd(error.Key, error.Value);
         return product;
@@ -431,6 +433,8 @@ internal sealed class AdminForm(Dictionary<string, string> fields)
             ["barcodeMatch"] = product.BarcodeMatch ?? "",
             ["labelReader"] = product.LabelReader ?? "",
             ["appVersion"] = product.AppVersion ?? "",
+            ["nutritionClassification"] = product.NutritionClassification ?? "",
+            ["nutritionClassificationEvidence"] = product.NutritionClassificationEvidence ?? "",
         };
         foreach (var (key, amount) in product.Nutrients ?? [])
             result[key] = amount.ToString(CultureInfo.InvariantCulture);
