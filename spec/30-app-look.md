@@ -541,3 +541,5 @@ The browser preview now exposes opt-in 16px and 20px draft gutters, a seven-valu
 LK-25 browser review foundation: path-filtered Playwright workflow measures selected frame/gutter dimensions, field styles in light/dark and input retention while changing comparisons, and captures synthetic chat/Settings/AI setup screenshots. Actual rendered visual review and device acceptance remain pending.
 
 LK-22/40 preview action reachability: review/save, packaged portion and entry/saved-food editor validation footers remain outside the scrolling region. Existing validation and confirmation contracts are unchanged. Browser geometry checks pending; no Android draft-theme migration.
+
+Management preview alignment: LK-22/24/26/27/31 Profile pinned Save, failed local-save retry, structured preference chips, Today's plan panel, daily suggestion toggle and scoped step refresh states. Draft management layouts avoid double dashboard insets and wrap headers/controls. Browser/device acceptance pending; no production theme change.

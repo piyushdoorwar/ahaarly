@@ -522,7 +522,7 @@ function block(d) {
       return button;
     }
     case "profileSave": {
-      const reason = el("p", "t bodyMedium muted", d.pending ? "Saving your profile…" : d.reason);
+      const reason = el("p", "t bodyMedium muted", d.pending ? "Saving your profile…" : d.reason || d.error);
       reason.id = "profile-save-reason";
       reason.hidden = !reason.textContent;
       reason.setAttribute("aria-live","polite");
@@ -966,7 +966,7 @@ function refreshProfileSave() {
   if (!footer) return;
   const reason = footer.querySelector("#profile-save-reason");
   const save = footer.querySelector("button");
-  const message = ui.busy?.operation === "profileSave" ? "Saving your profile…" : V.profileBlockReason({...state.profile,...ui.fields});
+  const message = ui.busy?.operation === "profileSave" ? "Saving your profile…" : V.profileBlockReason({...state.profile,...ui.fields,notesEdited:Object.hasOwn(ui.fields,"notes")});
   reason.textContent = message;
   reason.hidden = !message;
   save.disabled = Boolean(message) || Boolean(ui.busy);
@@ -1864,6 +1864,7 @@ function dispatch(action) {
   const data = m.data;
   const draft = m.draft;
   const previousModal = ui.modal?.id;
+  if(ui.busy?.operation==="profileSave")return;
   if (V.accountDeletionLocked(m) || ui.orphanRecovery?.pending || m.id === "removeHealthRecord" && m.attempt?.pending) return;
   if ((["review","webProductReview","shareCatalogProduct","foodEditor","deleteSaved","clearUsage","driveAccount","deleteDrive","removeKey"].includes(m.id) || m.id === "editDrink" && m.data.proposal) && m.pending) return;
   switch (id) {
@@ -2541,15 +2542,31 @@ function dispatch(action) {
     }
     case "deleteSaved": startRemovalFixture(m,id,a); return;
     case "leaveFoodChat": if (!ui.busy) leaveFoodDraft(); break;
+    case "profileChoice": {
+      if(ui.page!=="profile"||ui.busy)break;const selected=V.toggleProfileChoice({...state.profile,...ui.fields},a,b);if(selected!==null)ui.fields[a]=selected;break;
+    }
+    case "chooseProfileCountry": if(ui.page==="profile"&&!ui.busy&&(a===""||V.countryChoices(a).some(([code])=>code===a))){ui.fields.country=a;close();}break;
+    case "removeAvoided": if(ui.page==="profile"&&!ui.busy)ui.fields.avoidedFoods=(ui.fields.avoidedFoods??state.profile.avoidedFoods??[]).filter(name=>name!==a);break;
+    case "addProfileAvoided": {
+      if(ui.page!=="profile"||ui.busy)break;const name=String(draft.name||"").trim();const old=ui.fields.avoidedFoods??state.profile.avoidedFoods??[];
+      if(!name||name.length>40||old.length>=30||old.some(x=>x.toLowerCase()===name.toLowerCase())){notify("Enter a new food name, up to 40 characters.");break;}
+      ui.fields.avoidedFoods=[...old,name];close();break;
+    }
     case "saveProfile": {
       if (ui.busy) break;
-      const reason = V.profileBlockReason({...state.profile,...ui.fields});
+      const reason = V.profileBlockReason({...state.profile,...ui.fields,notesEdited:Object.hasOwn(ui.fields,"notes")});
       if (reason) { notify(reason); break; }
       const changed = Object.fromEntries(Object.entries(ui.fields).filter(([key]) => profileKeys.has(key)));
       for (const key of ["year","calories","protein","fluids","steps"]) if (changed[key] !== undefined)
         changed[key] = String(changed[key]).trim() ? Number(changed[key]) : null;
-      simulate("profileSave", () => {
-        Object.assign(state.profile, changed);
+      delete ui.profileSaveError;
+      simulate("profileSave", (online,mode) => {
+        const next={...state,profile:{...state.profile,...changed}};
+        try {
+          if(mode==="profile-save-failure")throw Error("fixture");
+          localStorage.setItem(storageKey,JSON.stringify(next));
+        }catch{ui.profileSaveError="Couldn't save your profile. Your edits are unchanged. Try again.";return;}
+        state=next;
         if (ui.page === "profile") back(true);
         notify("Profile saved locally");
       });

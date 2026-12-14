@@ -85,6 +85,7 @@ const Ahaarly = (() => {
     message.saved?.foods?.includes(id) ? [{ chat: chat.id, index }] : [])).at(0);
   const initials = name => (name || "").trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
   function profileBlockReason(p, year = new Date().getFullYear()) {
+    if(String(p.notes??"").length>300 && p.notesEdited) return "Use at most 300 characters for Anything else.";
     const ranges = [["year",1900,year,"Enter a birth year between 1900 and " + year],
       ["calories",500,10000,"Enter calories between 500 and 10000"],
       ["protein",1,1000,"Enter protein between 1 and 1000 g"],
@@ -97,7 +98,7 @@ const Ahaarly = (() => {
     return "";
   }
   const profileSave = (s,ui) => node("profileSave", {
-    reason: profileBlockReason({...s.profile,...ui.fields}),
+    reason: profileBlockReason({...s.profile,...ui.fields,notesEdited:Object.hasOwn(ui.fields||{},"notes")}), error:ui.profileSaveError,
     busy: Boolean(ui.busy), pending: ui.busy?.operation === "profileSave"
   });
   const profileFields = p => [
@@ -105,9 +106,17 @@ const Ahaarly = (() => {
     field("Sex", "sex", p.sex, "select", ["", "Female", "Male", "Other"]),
     field("Activity level", "activity", p.activity, "select", ["", "Sedentary", "Lightly active", "Moderately active", "Very active"]),
     row("split", field("Calories per day", "calories", p.calories, "number"), field("Protein per day", "protein", p.protein, "number")),
-    field("Diet notes", "notes", p.notes, "textarea"),
+    field("Anything else", "notes", p.notes, "textarea"),
     section("Dashboard targets", field("Fluids per day", "fluids", p.fluids, "number"), field("Steps per day", "steps", p.steps, "number"))
   ];
+  function preferenceGroup(p,key,label,busy) {
+    const selected=key==="diet"?[p.diet]:p[key]||[];
+    return col(t(label,"titleSmall"),row("preference-chips",Object.entries(D.preferenceCatalog[key]).map(([id,name])=>
+      chip(name,busy?null:["profileChoice",key,id],selected.includes(id)))),
+      selected.filter(id=>id&&!Object.hasOwn(D.preferenceCatalog[key],id)).map(id=>t("Previously saved: "+id,"label","muted")),
+      key==="allergies"&&selected.includes("other")&&field("Other allergy","otherAllergy",p.otherAllergy),
+      key==="cuisines"&&selected.includes("other")&&field("Other cuisine","otherCuisine",p.otherCuisine));
+  }
   const nutrientFields = (f, extra = false) => (extra ? extraNutrients : coreNutrients)
     .map(([key, label, unit]) => field(label + " (" + unit + ")", key, f[key], "decimal"));
   const foodAmount = new Intl.NumberFormat("en", { useGrouping: false, maximumFractionDigits: 12 });
@@ -1145,9 +1154,16 @@ const Ahaarly = (() => {
           node("structured", { className: "profile-photo" }, [avatar(p.name, p.photo, true),
           row("", button("Change photo", open("pickPhoto", { target: "profile" }), "text"), p.photo && button("Remove photo", ["removeProfilePhoto"], "text"))]),
           fields[0], node("field", { label: "Email address", key: "email", value: demo.email, input: "email", readOnly: true }),
-          section("About me", t("Claude sees this in every food chat to tailor estimates and suggestions. Everything is optional.", "bodyMedium", "muted"), fields.slice(1, -1)),
-          section("Foods I avoid", t((p.avoidedFoods || []).join(", ") || "None added", "bodyMedium", "muted")),
-          fields.at(-1), profileSave(s,ui)], opts);
+          section("About me", t("Claude sees this in every food chat to tailor estimates and suggestions. Everything is optional.", "bodyMedium", "muted"), fields.slice(1, -2)),
+          section("Food preferences",t("Optional. Allergies and restrictions guide planning; they are not logging warnings.","bodyMedium","muted"),
+            preferenceGroup(p,"allergies","Allergies",ui.busy),preferenceGroup(p,"diet","Diet",ui.busy),
+            preferenceGroup(p,"addOns","Diet restrictions",ui.busy),preferenceGroup(p,"focus","Focus",ui.busy),
+            link("Country",D.countryLabel(p.country),ui.busy?null:open("profileCountry")),
+            preferenceGroup(p,"cuisines","Cuisines I eat",ui.busy),
+            t("Foods I avoid","titleSmall"),t("Dislikes, not allergies.","label","muted"),
+            row("preference-chips",(p.avoidedFoods||[]).map(name=>button(name+" ×",ui.busy?null:["removeAvoided",name],"secondary"))),
+            button("Add a food to avoid",ui.busy?null:open("profileAvoided"),"text"),fields.at(-2)),
+          fields.at(-1)], {...opts,footer:[profileSave(s,ui)]});
       }
       // Backup: Drive is the everyday path; restore, delete and file export sit one tap away.
       case "backup": return screen("Backup", [
@@ -1222,6 +1238,8 @@ const Ahaarly = (() => {
     const chat = s.chats.find(c => c.id === s.dayChat) || s.chats[0];
     const proposal = data.message == null ? chat.proposal : chat.messages[data.message]?.proposal;
     switch (id) {
+      case "profileCountry": return modal("Country",[field("Search countries","query",draft.query||"","search"),node("filter",{key:"query"},[link("Not set","",["chooseProfileCountry",""]),D.countryChoices(draft.query).map(([code,label])=>link(label,code,["chooseProfileCountry",code]))])],"sheet");
+      case "profileAvoided": return modal("Add a food to avoid",[field("Food name","name",draft.name||""),t("A short dislike, not an allergy.","bodyMedium","muted"),row("end",cancel(),button("Add",["addProfileAvoided"]))]);
       case "resetDemo": return confirm("Reset preview?", "This replaces your preview data in this browser with the sample records.", "Reset", ["resetDemo"], "danger");
       case "google": return modal("Choose an account", [t("Continue to Ahaarly", "bodyMedium", "muted"),
         link(demo.name, demo.email, ["signIn"], "", "person"), cancel()]);

@@ -25,3 +25,13 @@ test("DH-20 refresh outcomes retain count on failure and distinguish empty and p
  assert.equal(V.stepsProjection({...s.settings,steps:false},"working",failed).value,null);
  assert.equal(V.stepsProjection(s.settings,"health-unavailable",failed).value,null);
 });
+
+test("MP-01..04 structured preferences preserve unknown IDs and don't infer country",()=>{
+ const s=V.seed();assert.equal(s.profile.country,"");
+ assert.deepEqual(V.toggleProfileChoice({allergies:["future_id","milk"]},"allergies","egg"),["future_id","milk","egg"]);
+ assert.deepEqual(V.toggleProfileChoice({allergies:["future_id","milk"]},"allergies","milk"),["future_id"]);
+ assert.equal(V.toggleProfileChoice({diet:"vegan"},"diet","jain"),"jain");
+ assert.ok(V.countryChoices("India").some(([code])=>code==="IN"));
+ const view=V.page(s,{page:"profile",data:{},fields:{}});assert.ok(nodes(view).some(n=>n.label==="Peanuts"));assert.ok(view.footer.some(n=>n.type==="profileSave"));
+ assert.ok(V.profileBlockReason({notes:"x".repeat(301),notesEdited:true}));assert.equal(V.profileBlockReason({notes:"x".repeat(301)}),"");
+});

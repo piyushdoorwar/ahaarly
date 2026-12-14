@@ -120,7 +120,7 @@ const PreviewDemo = (() => {
       { id: 23, name: "Water", amount: 900, date: addDate(today, -3), time: "14:45", synced: true },
       { id: 24, name: "Water", amount: 500, date: addDate(today, -5), time: "12:15", synced: true }
     ],
-    profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "", avoidedFoods: [] },
+    profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "", avoidedFoods: [], allergies: [], otherAllergy: "", diet: "", addOns: [], focus: [], country: "", cuisines: [], otherCuisine: "" },
     settings: { key: false, retention: "30 days", updates: true, nutrition: false, otherNutrition: false, otherDrinks: false, steps: false, syncDrinks: false, weight: false, height: false, bodyFat: false, shareSteps: false, activeCalories: false, exercise: false, history: false },
     drive: false, driveFiles: [], calls: [
       { id: 13, feature: "Chat", input: 832, output: 247, write: 120, read: 0, date: today, time: "08:15", model: "Claude Sonnet 4.6" },
@@ -309,6 +309,27 @@ const PreviewDemo = (() => {
     if(mode==="steps-refresh-empty")return {date:today,value:null,detail:"No step data received."};
     const value=mode==="steps-refresh-updated"?6450:5930;
     return {date:today,value,detail:value===previous?"Steps unchanged in Health Connect.":"Steps updated."};
+  }
+  // Stable IDs mirror PreferenceCatalog; never drop unknown IDs on edit.
+  const preferenceCatalog={
+    allergies:{peanuts:"Peanuts",tree_nuts:"Tree nuts",milk:"Milk",egg:"Egg",fish:"Fish",shellfish:"Shellfish",molluscs:"Molluscs",gluten:"Wheat or gluten",soy:"Soy",sesame:"Sesame",mustard:"Mustard",celery:"Celery",lupin:"Lupin",sulphites:"Sulphites",other:"Other"},
+    diet:{none:"No restriction",vegetarian:"Vegetarian",eggetarian:"Eggetarian",vegan:"Vegan",pescatarian:"Pescatarian",jain:"Jain"},
+    addOns:{halal:"Halal",no_beef:"No beef",no_pork:"No pork",no_alcohol:"No alcohol"},
+    focus:{high_protein:"High protein",high_fiber:"High fiber",low_fat:"Low fat",low_sugar:"Low sugar",low_sodium:"Low sodium",whole_foods:"Whole foods"},
+    cuisines:{indian_north:"Indian North",indian_south:"Indian South",indian_west:"Indian West",indian_east:"Indian East",chinese:"Chinese",italian:"Italian",mexican:"Mexican",mediterranean:"Mediterranean",middle_eastern:"Middle Eastern",thai:"Thai",japanese:"Japanese",western:"Western",other:"Other"}
+  };
+  const regionNames=new Intl.DisplayNames(["en"],{type:"region"});
+  const countryCodes="AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split(" ");
+  const countryLabel=code=>code?countryCodes.includes(code)?regionNames.of(code):code:"Not set";
+  function countryChoices(query="") {
+    const q=String(query).trim().toLowerCase();
+    return countryCodes.map(code=>[code,countryLabel(code)]).filter(([code,label])=>code.toLowerCase().includes(q)||label.toLowerCase().includes(q)).sort((a,b)=>a[1].localeCompare(b[1]));
+  }
+  function toggleProfileChoice(profile,key,id) {
+    if(!Object.hasOwn(preferenceCatalog[key]||{},id))return null;
+    if(key==="diet")return profile.diet===id?"":id;
+    const old=Array.isArray(profile[key])?profile[key]:[];
+    return old.includes(id)?old.filter(x=>x!==id):[...old,id];
   }
   function nextFixturePlanId(chat) {
     ensureFixturePlans(chat);
@@ -601,7 +622,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { activeTodayPlan, planningRequest, planSuggestion, fixturePlanTotal, stepsProjection, finishStepsFixture, ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,activeTodayPlan, planningRequest, planSuggestion, fixturePlanTotal, stepsProjection, finishStepsFixture, ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

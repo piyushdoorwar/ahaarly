@@ -303,3 +303,5 @@ Pending/Logged are projected from current unresolved requests/reviews and surviv
 matching food rows, not stored meal status flags. Tests cover transitions and restore
 projection. Preview only; no production nutrition mutation or new Android path. Browser
 timing, focus, accessibility and physical-device acceptance remain pending; CI pending.
+
+MP-01..04/38/40..42 browser preview parity: stable structured Profile choices, search by country name/code, editable disliked foods, today's read-only cross-chat plan projection and daily suggestion/preference. Synthetic planning only; no real Claude or Health Connect, and no release/device acceptance implied. Preview local-save failure preserves edits. CI/browser acceptance pending.

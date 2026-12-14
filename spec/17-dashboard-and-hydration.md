@@ -283,3 +283,5 @@ LK-20..25 (spec 30): keep Activity refresh and drinks controls in stable, labell
 Button microinteractions (LK-26..32): reuse refresh and add-drink controls, honest updated/unchanged/error states, scoped unavailable reasons and native motion; no new achievement rewards or frequent haptics. Any metric/detail transition is optional and must preserve return scroll and semantics.
 
 LK-27 Add/Edit drink slice: Save stays disabled with the first blocker shown beside it (bottle capacity, amount, food day, time, future time), in the same words as the CF-04a drink proposal editor. One check drives both the reason and Save, and the preview uses the same order. A blank name for another drink falls back to the drink type on both surfaces. CI and device/browser acceptance pending.
+
+DH-20 browser preview adds retained same-day count during refresh, explicit updated/unchanged/empty/failure fixtures and no count when access is unavailable. Synthetic only; real overlapping periodic reads, zones and device acceptance remain Android checks.
