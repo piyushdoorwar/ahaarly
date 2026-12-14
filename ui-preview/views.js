@@ -13,6 +13,12 @@ const Ahaarly = (() => {
   const col = (...children) => node("col", {}, children);
   const row = (mode, ...children) => node("row", { mode }, children);
   const card = (...children) => node("card", {}, children);
+  const statusCard = (...children) => node("structured",{className:"settings-status-card"},children);
+  const disclosure = (label,ui,key,...children) => node("structured",{className:"settings-disclosure"},[
+    {...button(label,["toggleSettingsDetail",key],"text",true),expanded:!!ui.settingsDetails?.[key]},
+    ui.settingsDetails?.[key] && children
+  ]);
+  const officialLink = (label,url) => node("officialLink",{label,url});
   const section = (title, ...children) => node("section", { title }, children);
   const center = (...children) => node("center", {}, children);
   const button = (label, action, variant = "primary", block = false, name) => node("button", { label, action, variant, block, name });
@@ -980,7 +986,7 @@ const Ahaarly = (() => {
           t("Continue with a verified Google account to use Ahaarly. Your food log, daily chats, and photos stay on this phone.", "bodyLarge", "muted"),
           card(node("google", { action: open("google"), busy: ui.busy?.operation === "signIn" }), t("By continuing you confirm you are 18 or older and agree to the Terms of Service", "bodySmall", "muted"), ui.error && t(ui.error, "bodyMedium", "warning"))],
         button("Terms of Service", ui.busy ? null : open("terms"), "text"), button("Privacy Policy", ui.busy ? null : go("privacy"), "text"))], { className: "sign-in" });
-      case "privacy": return screen("Privacy", [privacy.map(([title, description]) => col(t(title, "title"), t(description))), button("Request account deletion", open("accountDeletion"), "danger"), button("Full privacy policy", open("privacyPolicy"), "text")], opts);
+      case "privacy": return screen("Privacy", [officialLink("Full privacy policy","https://ahaarly.piyushdoorwar.com/privacy/"),privacy.map(([title, description]) => section(title,t(description))), button("Request account deletion", open("accountDeletion"), "danger")], {...opts,className:"settings-subpage legal-reading"});
       case "day": {
         const busy = ui.busy?.scope === current;
         const dayLog = current.date ? byDate(s.foodLog, current.date) : [];
@@ -1157,28 +1163,28 @@ const Ahaarly = (() => {
           button("Request account deletion", open("accountDeletion"), "danger"))
       ], { ...opts, className: "settings-screen", band: "Manage your app and connections" });
       case "ai": return screen("AI setup", [
-        section("Anthropic API key", sx.key ? card(
+        section("Anthropic API key", sx.key ? statusCard(
           row("between nowrap", col(t("Key saved", "title"), t("Ends in …demo", "label", "muted")),
-            row("nowrap", icon("edit", "Replace key", ui.busy ? null : open("key"), true),
-              { ...icon("delete", "Remove key", ui.busy ? null : open("removeKey"), true), tone: "danger" })),
-          row("", button(ui.busy?.operation === "keyTest" ? "Testing key…" : "Test key", ui.busy ? null : ["testKey"], "text", true)),
+            icon("more", "API key options", ui.busy ? null : open("keyOptions"), true)),
+          row("", button(ui.busy?.operation === "keyTest" ? "Testing key…" : "Test connection", ui.busy ? null : ["testKey"], "primary", true)),
           ui.busy?.operation === "keyTest" ? statusLine("Checking Claude connection…", "running")
             : ui.keyTestFeedback && statusLine(ui.keyTestFeedback.text, ui.keyTestFeedback.ok ? "done" : "failed"))
           : col(t("Connect Claude to send meal descriptions and photos.", "bodyMedium", "muted"),
           s.keyCleanupPending && col(node("status",{text:"Key already removed. Model-cache cleanup is incomplete.",state:"failed",live:true}),
              button("Retry cleanup",ui.busy ? null : open("removeKey"),"text")),
-           field("API key", "apiKey", ui.fields.apiKey || "", "password"), row("", button("Save key", ["saveKey"]), button("Use demo key", ["demoKey"], "text")))),
+           field("API key", "apiKey", ui.fields.apiKey || "", "password"), row("", button("Save key", ["saveKey"]), button("Use demo key", ["demoKey"], "text")),officialLink("Get an API key","https://platform.claude.com/settings/keys")))),
         sx.key && section("Models", t("Ahaarly picks the model for each message.", "bodyMedium"),
-          t("Typed messages: Claude Haiku 5.5", "bodyMedium", "muted"), t("Messages with photos: Claude Sonnet 5.5", "bodyMedium", "muted"))
-      ], opts);
+          row("between",t("Text messages"),t("Claude Haiku 5.5","bodyMedium","muted")), row("between",t("Photo messages"),t("Claude Sonnet 5.5","bodyMedium","muted"))),
+        section("About AI", t("Anthropic bills you directly. Basic food and water logging works without AI. Nutrition estimates are not medical advice.","bodyMedium","muted"))
+      ], {...opts,className:"settings-subpage"});
       case "health": return screen("Health Connect", [
-        section("Nutrition permissions", t(sx.nutrition ? "Ahaarly can save and read nutrition records." : "Nutrition read and write access is off.", "bodyMedium", "muted"),
+        statusCard(t("Health Connect","title"),t(sx.nutrition ? "Nutrition read and write access granted." : "Nutrition read and write access is off.", "bodyMedium", "muted"),
           !sx.nutrition && button("Allow nutrition access", open("permission", { key: "nutrition" })), link("Manage in Health Connect", "", go("healthPermissions"))),
-        section("Dashboard data", healthSwitch("otherNutrition", sx, ui), healthSwitch("otherDrinks", sx, ui), healthSwitch("steps", sx, ui)),
-        section("Drink sync", healthSwitch("syncDrinks", sx, ui)),
-        section("Claude access", t("Let Claude read these when a question needs them, such as planning meals around your activity.", "bodyMedium", "muted"),
-          ["weight", "height", "bodyFat", "shareSteps", "activeCalories", "exercise", "history"].map(key => healthSwitch(key, sx, ui)))
-      ], opts);
+        section("Dashboard data",t("Read data locally for your dashboard.","bodyMedium","muted"), healthSwitch("otherNutrition", sx, ui), healthSwitch("otherDrinks", sx, ui), healthSwitch("steps", sx, ui)),
+        section("Write to Health Connect", healthSwitch("syncDrinks", sx, ui)),
+        section("Share with Claude", t("Optional health summaries may be sent to Anthropic when your question needs them. Dashboard reads do not enable AI sharing.", "bodyMedium", "muted"),
+          disclosure("Manage AI health access",ui,"healthAI",["weight", "height", "bodyFat", "shareSteps", "activeCalories", "exercise", "history"].map(key => healthSwitch(key, sx, ui))))
+      ], {...opts,className:"settings-subpage"});
       case "healthPermissions": return screen("Health Connect permissions",
         Object.entries(healthLabels).map(([key, label]) => toggle(label, !!sx[key], ["managePermission", key])), opts);
       case "profile": {
@@ -1202,8 +1208,8 @@ const Ahaarly = (() => {
       }
       // Backup: Drive is the everyday path; restore, delete and file export sit one tap away.
       case "backup": return screen("Backup", [
-        section("Google Drive", s.drive ? [
-          link(demo.email, "Connected", ui.busy ? null : open("driveAccount"), "", "check"),
+        statusCard(row("between",t("Google Drive","title"),s.drive && icon("more","Google Drive options",ui.busy?null:open("driveMore"),true)), s.drive ? [
+          t(demo.email,"bodyMedium","muted"),
           ui.busy?.operation === "driveBackup" ? null : s.driveError ? t(s.driveError, "bodyMedium", "warning")
             : ui.mode === "backup-overdue" && !ui.backupChecked ? t("12 changes waiting to back up", "bodyMedium", "muted")
             : ui.backupChecked ? t("Backup is up to date · Backed up just now", "bodyMedium", "muted")
@@ -1214,12 +1220,14 @@ const Ahaarly = (() => {
           ui.busy?.operation === "driveBackup" ? node("backupProgress", { percent: ui.backupPercent, label: ui.backupPhase })
             : button("Back up now", ui.busy || s.drivePaused ? null : ["backupDrive"], "primary", true),
           s.drivePaused && t("Backups are paused. Open More options to retry disconnect or reconnect.","bodyMedium","muted"),
-          button("More options", ui.busy ? null : open("driveMore"), "text")
+          t("Connected","label","muted")
         ] : [t("Back up changes to hidden storage in your Google account within minutes. After the first backup, mobile data may be used. Keep up to five restore points. Ahaarly adds no encryption.", "bodyMedium", "muted"),
           button("Connect Google Drive", open("driveAuth"), "primary", true)]),
-        section("Backup file", t("Save or restore a copy of your data as a file on this phone.", "bodyMedium", "muted"),
-          link("Export or import", "", ui.busy ? null : open("backupFile")))
-      ], opts);
+        section("Backup files", s.drive && link("Restore from Drive","Replace this phone's data with a Drive backup",ui.busy?null:open("driveList"),"","backup"),
+          link("Export backup file","Save a copy of your data",ui.busy?null:["exportBackup"],"","backup"),
+          link("Import backup file","Restore from a file",ui.busy?null:open("importBackup"),"","backup"),
+          t("Your API key stays on this device. Ahaarly adds no encryption to backups.","bodyMedium","muted"))
+      ], {...opts,className:"settings-subpage"});
       case "usage": {
         const usagePeriod = ui.usagePeriod || "7 days";
         const days = usagePeriod === "Today" ? 0 : usagePeriod === "7 days" ? 6 : 29;
@@ -1241,22 +1249,30 @@ const Ahaarly = (() => {
         const selected = buckets.find(b => b[0] === ui.usageBar);
         const shown = selected || (peak[2] ? peak : null);
         const daysWithCalls = [...new Set(calls.map(c => c.date))].sort().reverse();
-        return screen("Usage", [row("", ["Today", "7 days", "30 days"].map(label => chip(label, ["usagePeriod", label], usagePeriod === label))),
-          metrics(["Tokens", number(totalTokens)], ["Calls", calls.length]),
+        const rates={"Claude Sonnet 4.6":[3,15,3.75,.30]};
+        const costs=calls.map(c=>rates[c.model]?.reduce((n,rate,i)=>n+rate*[c.input,c.output,c.write,c.read][i],0)/1e6).filter(Number.isFinite);
+        const unknown=calls.length-costs.length,known=costs.reduce((a,b)=>a+b,0);
+        const usd=n=>n===0?"$0.00":n<.0001?"< $0.0001":"$"+n.toFixed(n<1?4:2);
+        const mealCount=new Set(s.foodLog.filter(x=>x.date>=addDate(today,-days)&&x.date<=today).map(x=>x.date+"|"+x.meal)).size;
+        return screen("Usage", [row("between",node("structured",{className:"period-switch"},["Today","7 days","30 days"].map(label=>chip(label,["usagePeriod",label],usagePeriod===label))),icon("more","Usage options",calls.length||s.calls.length?open("usageOptions"):null,true)),
+          statusCard(t("Estimated AI cost (USD)","label","muted"),t(!calls.length?"No recorded calls":!costs.length?"Cost not known":(unknown?"Known subtotal: ":"")+usd(known),"large"),
+          metrics(["Tokens",number(totalTokens)],["Calls",calls.length],["Per meal",costs.length&&!unknown&&mealCount?usd(known/mealCount):"—"]),
+          unknown&&t("Cost not known for "+unknown+" call(s). Total and average unavailable.","bodyMedium","muted"),
+          t("Illustrative estimate, not an Anthropic invoice.","label","muted")),
           col(t(hourly ? "Tokens per hour" : "Tokens per day", "title"),
             t(shown ? shown[1] + " · " + number(shown[2]) + " tokens" + (selected ? "" : " (peak)") : "No usage yet", "bodyMedium", "muted"),
             node("bars", { items: buckets, selected: selected?.[0], action: "usageBar", compact: true }),
             row("between", t(buckets[0][1], "label", "muted"), t(buckets.at(-1)[1], "label", "muted"))),
           card(t("Token mix", "title"), meter(...mix.map((value, i) => [value, "series" + (i + 1)])),
             ["Input", "Output", "Cache write", "Cache read"].map((label, i) => row("between", t(label), t(number(mix[i]) + " · " + (totalTokens ? Math.round(mix[i] / totalTokens * 100) : 0) + "%")))),
-          features.length > 0 && section("By feature", features.map(part =>
+          features.length > 0 && disclosure("Usage by feature",ui,"usageFeatures",features.map(part =>
             row("between", t(part.label), t(callsLabel(part.calls) + " · " + number(part.tokens), "bodyMedium", "muted")))),
-          section("Calls", daysWithCalls.length ? daysWithCalls.map(day => col(t(day === today ? "Today" : dateLabel(day), "label", "muted"),
+          disclosure("API call history",ui,"usageCalls",daysWithCalls.length ? daysWithCalls.map(day => col(t(day === today ? "Today" : dateLabel(day), "label", "muted"),
             calls.filter(c => c.date === day).map(c => col(row("between", t(c.time + " · " + c.feature), t(number(tokens(c)), "label")),
               t(c.model + " · in " + number(c.input) + " · out " + number(c.output) + " · cache " + number(c.read), "label", "muted"), node("rule")))))
             : t("No Claude calls in this period.", "bodyMedium", "muted")),
-          s.calls.length > 0 && button("Clear usage log", ui.busy ? null : open("clearUsage"), "danger"),
-          ui.usageCleared && node("status",{text:"Usage log cleared.",state:"done",live:true})], opts);
+          disclosure("How costs are calculated",ui,"usagePricing",t("Preview uses the repository's Sonnet 4.6 fixture rates checked 2026-12-13. Average divides known total by distinct logged meal groups in the period; other models may be unknown. Anthropic's console shows what you are billed.","bodyMedium","muted"),officialLink("Anthropic pricing","https://platform.claude.com/docs/en/about-claude/pricing")),
+          ui.usageCleared && node("status",{text:"Usage log cleared.",state:"done",live:true})], {...opts,className:"settings-subpage"});
       }
       default: return screen("Ahaarly", [button("Open chat", go("day"))]);
     }
@@ -1692,6 +1708,8 @@ const Ahaarly = (() => {
         row("end", button("Keep editing", ["close"], "text"), button("Discard", ui.busy ? null : ["leaveFoodChat"], "danger"))]);
       case "permission": return modal("Health Connect", [t(healthLabels[data.key] || "Allow access", "title"), t("Allow Ahaarly to use this data in Health Connect?", "bodyMedium", "muted"),
         row("end", button("Don't allow", ["denyPermission"], "text"), button("Allow", ["allowPermission", data.key]))]);
+      case "keyOptions": return modal("API key", [button("Replace key",open("key",{},true),"text",true,"edit"),button("Remove key",open("removeKey",{},true),"danger",true,"delete")],"sheet");
+      case "usageOptions": return modal("Usage options",[button("Clear usage log",open("clearUsage",{},true),"danger",true,"delete")],"sheet");
       case "key": return modal("Anthropic API key", [field("New API key", "apiKey", "", "password"), button("Use demo key", ["demoKey"], "text"), actionFooter("Save key", ["saveKey"])]);
       case "removeKey": {
         const feedback = keyRemovalFeedback(s, selectedModal, Boolean(ui.busy));
@@ -1728,7 +1746,7 @@ const Ahaarly = (() => {
         ]);
       }
       case "driveMore": return modal("Google Drive", [
-        link("Restore from Drive", "Replace this phone's data with a Drive backup", open("driveList", {}, true)),
+        link("Disconnect Google Drive", "Keep existing backup copies", open("driveAccount", {}, true)),
         link("Delete backups from Drive", "Remove Ahaarly's copies from your Drive", open("deleteDrive", {}, true))], "sheet");
       case "backupFile": return modal("Backup file", [
         t("Chats, saved foods, entries, and profile in one JSON file. Your API key stays on this device.", "bodyMedium", "muted"),
@@ -1788,7 +1806,7 @@ const Ahaarly = (() => {
       }
       case "installer": return confirm("Install update?", "Ahaarly 0.5.0 is ready to install in this preview.", "Install", ["install"]);
       case "source": return modal("Source code and licence", [t("Ahaarly · Open source Android app"), t("github.com/piyushdoorwar/ahaarly", "bodyMedium", "muted"), button("Close", ["close"])]);
-      case "terms": return modal("Terms of Service", [t("18 or older. Nutrition estimates and experimental label insights are general information, not medical advice."), t("ahaarly.piyushdoorwar.com/terms/", "bodyMedium", "muted"), button("Close", ["close"])]);
+      case "terms": return modal("Terms of Service", [t("18 or older. Nutrition estimates and experimental label insights are general information, not medical advice."), officialLink("Read full Terms of Service","https://ahaarly.piyushdoorwar.com/terms/"), button("Close", ["close"])]);
       case "privacyPolicy": return modal("Privacy policy", [t("Ahaarly uses Google sign-in to verify your identity. Chats, photos and logged entries stay on the device. Optional connections let you sync approved nutrition and hydration or keep backups in your own Drive."), button("Close", ["close"])]);
       default: return null;
     }

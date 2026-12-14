@@ -273,3 +273,13 @@
 :root #app .dashboard-screen .period-switch {padding:2px;gap:2px;}
 :root #app .dashboard-screen .dashboard-metric .meter {height:5px;}
 :root #app .dashboard-screen .dashboard-metric {gap:4px;}
+
+/* LK-49 status first, purposeful subpage groups. */
+:root #app .settings-subpage .body {gap:24px;}
+:root #app .settings-subpage .section {gap:12px;}
+:root #app .settings-status-card {background:var(--surfaceRaised);border:0;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0;}
+:root #app .settings-status-card .metric {background:transparent;padding:0;min-width:0;}
+:root #app .settings-disclosure {display:flex;flex-direction:column;gap:12px;}
+:root #app .settings-disclosure > button {min-height:48px;justify-content:flex-start;}
+:root #app .official-link {color:var(--accent);display:flex;align-items:center;min-height:48px;text-decoration:underline;}
+:root #app .legal-reading .section .t {line-height:1.6;overflow-wrap:anywhere;}

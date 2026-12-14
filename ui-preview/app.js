@@ -413,6 +413,7 @@ function block(d) {
         d.name && add(el("span", "icon-tile"), [labelIcon(d.name)]), el("h2", "t title", d.title), d.action && block(d.action)
       ]), children()
     ]);
+    case "officialLink": { const a=el("a","official-link",d.label);a.href=d.url;a.target="_blank";a.rel="noopener noreferrer";return a; }
     case "text": return el("p", "t " + d.style + " " + d.tone, d.text);
     case "col": return add(el("div", "col"), children());
     case "row": return add(el("div", "row " + d.mode), children());
@@ -2051,6 +2052,7 @@ function dispatch(action) {
     case "period": ui.period = a; ui.weekDate = V.today; break;
     case "weekDate": ui.weekDate = a; break;
     case "dailyValues": ui.dailyValues = { ...ui.dailyValues, [a]: !ui.dailyValues?.[a] }; break;
+    case "toggleSettingsDetail": ui.settingsDetails={...ui.settingsDetails,[a]:!ui.settingsDetails?.[a]}; break;
     case "usagePeriod": ui.usagePeriod = a; ui.usageBar = null; break;
     case "usageBar": ui.usageBar = ui.usageBar === a ? null : a; break;
     case "dismissPlanSuggestion": if(!ui.busy&&V.planSuggestion(state,day()))state.mealPlanDismissedDay=V.today;break;

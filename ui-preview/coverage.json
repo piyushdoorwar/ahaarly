@@ -157,7 +157,9 @@
       "permission",
       "key",
       "removeKey",
-      "clearUsage"
+      "clearUsage",
+      "usageOptions",
+      "keyOptions"
     ],
     "Backup (BK, DS)": [
       "driveAuth",

@@ -59,3 +59,5 @@ The automated test fails if a new page/overlay is added without an inventory ent
 Run `node --test ui-preview/*.test.js` and the workflows linked in README. Use screenshot
 artifacts for review and record any exception against its requirement ID. Do not set Built
 merely because an entry exists here.
+
+LK-49: status-first Settings subpages, key/usage overflow sheets (`keyOptions`, `usageOptions`), optional health and usage detail disclosure, direct backup file actions and official legal links.
