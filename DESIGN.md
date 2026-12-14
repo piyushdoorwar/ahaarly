@@ -307,3 +307,7 @@ Use zero added gap (maximum 4dp) between a title and its supporting subtitle/acc
 
 ### Analytics refinement (LK-52 / UL-06)
 Keep full-width equal segmented period choices with outlined track and clear selected state. Put overflow with the summary it manages, not beside the period tabs. Use a single filled summary, open charts and swatch legends, compact label/value grouping, and left-aligned disclosure headings with trailing chevrons. Preserve proven patterns; compare actual rendered layouts before accepting a redesign.
+
+### Nutrition Insights (LI-23..28, approved; planned)
+
+Use LK-11 rounded badges, not statutory-looking warning signs or logos. Red signals nutrient concern, green a nutrient strength, muted neutral a dietary fact; amber remains data uncertainty. Text and distinct icons convey meaning without colour, with contrast in light/dark and full TalkBack labels. Warnings precede strengths, then neutral information; wrap badges and never conceal a warning behind a positive. Use a 48dp accessible info target and the existing modal sheet for grouped explanations, actual values, rule basis, source/version and unavailable checks. Compact lists can show bounded labels plus an explicit more/info action; product detail shows all. Keep the experimental disclosure, display preference and draft provenance visible. One canonical preview first; no new variants or production enablement.
