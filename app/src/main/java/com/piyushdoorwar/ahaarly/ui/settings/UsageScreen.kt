@@ -24,6 +24,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -103,32 +111,52 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 
     SettingsPage("Usage", onBack, groupSpacing = 24.dp) {
         item {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                UsagePeriod.entries.forEachIndexed { index, option ->
-                    SegmentedButton(period == option, { period = option },
-                        SegmentedButtonDefaults.itemShape(index, UsagePeriod.entries.size)) { Text(option.label) }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (LocalDensity.current.fontScale > 1.3f && maxWidth < 360.dp) {
+                    Column(Modifier.fillMaxWidth().selectableGroup()) {
+                        UsagePeriod.entries.forEach { option ->
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .selectable(period == option, role = Role.RadioButton, onClick = { period = option }),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(period == option, onClick = null)
+                                Text(option.label)
+                            }
+                        }
+                    }
+                } else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    UsagePeriod.entries.forEachIndexed { index, option ->
+                        SegmentedButton(period == option, { period = option },
+                            SegmentedButtonDefaults.itemShape(index, UsagePeriod.entries.size),
+                            modifier = Modifier.heightIn(min = 48.dp)) { Text(option.label) }
+                    }
                 }
             }
         }
         item {
             SettingsStatusCard {
-                Row(Modifier.fillMaxWidth()) {
-                    Text("Estimated cost (USD)", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    if (rows.isNotEmpty()) TooltipIconButton(AppIcons.more, "Usage options", tint = colors.muted, enabled = !clearFeedback.busy) { usageOptions = true }
-                }
                 val amount = when {
                     cost.knownCalls == 0 && cost.unknownCalls == 0 -> "No recorded calls"
                     cost.knownCalls == 0 -> "Cost not known"
-                    cost.unknownCalls > 0 -> "Known subtotal: ${UsagePricing.usd(cost.knownCost)}"
                     else -> UsagePricing.usd(cost.knownCost)
                 }
-                Text(amount, style = MaterialTheme.typography.headlineMedium)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Estimated AI cost (USD)", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                        if (cost.knownCalls > 0 && cost.unknownCalls > 0) Text("Known subtotal", color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                        Text(amount, style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
+                    }
+                    if (rows.isNotEmpty()) TooltipIconButton(AppIcons.more, "Usage options", tint = colors.muted, enabled = !clearFeedback.busy) { usageOptions = true }
+                }
                 if (cost.unknownCalls > 0) Text("Cost not known for ${cost.unknownCalls} call(s). Total and average unavailable.", color = colors.muted)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(Modifier.weight(1f)) { Headline("Tokens", tokens(summary.mix.total)) }
                     Column(Modifier.weight(1f)) { Headline("Calls", summary.calls.size.toString()) }
                 }
-                Text("Average per logged meal: ${cost.averagePerMeal?.let(UsagePricing::usd) ?: "—"}")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Average per logged meal", Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(cost.averagePerMeal?.let(UsagePricing::usd) ?: "—", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+                }
                 Text(UsagePricing.ESTIMATE_NOTE, color = colors.muted, style = MaterialTheme.typography.bodySmall)
             }
         }

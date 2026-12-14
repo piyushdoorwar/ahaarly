@@ -644,6 +644,7 @@ function block(d) {
       d.was && el("p", "t label muted", "Edit · Was: " + d.was),
       d.food.low && el("span", "label warning badge", "Check this")
     ]);
+    case "usageSwatch": { const swatch=el("span","usage-swatch");swatch.style.background="var(--"+d.color+")";swatch.setAttribute("aria-hidden","true");return add(el("div","usage-mix-row"),[swatch,el("span","usage-mix-label",d.label),el("span","usage-mix-value",d.value),el("span","usage-mix-share",d.share)]); }
     case "metrics": return add(el("div", "metrics"), d.items.map(([label, value]) => add(el("div", "metric"), [el("span", "label muted", label), el("strong", "", String(value))])));
     case "meter": {
       const total = d.values.length === 1 ? 100 : d.values.reduce((sum, [value]) => sum + value, 0);
@@ -667,7 +668,7 @@ function block(d) {
       const max = Math.max(1, ...d.items.map(item => item[2] || 0));
       return add(el("div", d.compact ? "bars usage-bars" : "bars"), d.items.map(([key, label, value, hint]) => {
         const bar = el("i");
-        bar.style.height = (d.compact && !value ? 0 : Math.max(3, (value || 0) / max * 92)) + "px";
+        bar.style.height = (d.compact && !value ? 0 : Math.max(3, (value || 0) / max * (d.compact ? 140 : 92))) + "px";
         const button = act("", label + " · " + (hint || V.number(value)), [d.action, key], [bar, !d.compact && label]);
         button.setAttribute("aria-pressed", key === d.selected);
         return button;

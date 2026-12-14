@@ -1252,17 +1252,23 @@ const Ahaarly = (() => {
         const unknown=calls.length-costs.length,known=costs.reduce((a,b)=>a+b,0);
         const usd=n=>n===0?"$0.00":n<.0001?"< $0.0001":"$"+n.toFixed(n<1?4:2);
         const mealCount=new Set(s.foodLog.filter(x=>x.date>=addDate(today,-days)&&x.date<=today).map(x=>x.date+"|"+x.meal)).size;
-        return screen("Usage", [row("between",node("structured",{className:"period-switch"},["Today","7 days","30 days"].map(label=>chip(label,["usagePeriod",label],usagePeriod===label))),icon("more","Usage options",calls.length||s.calls.length?open("usageOptions"):null,true)),
-          statusCard(t("Estimated AI cost (USD)","label","muted"),t(!calls.length?"No recorded calls":!costs.length?"Cost not known":(unknown?"Known subtotal: ":"")+usd(known),"large"),
-          metrics(["Tokens",number(totalTokens)],["Calls",calls.length],["Per meal",costs.length&&!unknown&&mealCount?usd(known/mealCount):"—"]),
+        return screen("Usage", [node("structured",{className:"usage-period"},["Today","7 days","30 days"].map(label=>chip(label,["usagePeriod",label],usagePeriod===label))),
+          statusCard(node("structured",{className:"settings-status-heading"},[
+            node("structured",{className:"settings-heading-copy"},[t("Estimated AI cost (USD)","bodyMedium","muted"),
+              unknown>0&&costs.length>0&&t("Known subtotal","label","muted"),
+              t(!calls.length?"No recorded calls":!costs.length?"Cost not known":usd(known),"headline")]),
+            s.calls.length>0&&icon("more","Usage options",ui.busy?null:open("usageOptions"),true)]),
+          node("structured",{className:"usage-totals"},[metrics(["Tokens",number(totalTokens)],["Calls",calls.length])]),
+          row("between",t("Average per logged meal","bodyMedium","muted"),t(costs.length&&!unknown&&mealCount?usd(known/mealCount):"—","title")),
           unknown&&t("Cost not known for "+unknown+" call(s). Total and average unavailable.","bodyMedium","muted"),
           t("Illustrative estimate, not an Anthropic invoice.","label","muted")),
           col(t(hourly ? "Tokens per hour" : "Tokens per day", "title"),
             t(shown ? shown[1] + " · " + number(shown[2]) + " tokens" + (selected ? "" : " (peak)") : "No usage yet", "bodyMedium", "muted"),
             node("bars", { items: buckets, selected: selected?.[0], action: "usageBar", compact: true }),
             row("between", t(buckets[0][1], "label", "muted"), t(buckets.at(-1)[1], "label", "muted"))),
-          card(t("Token mix", "title"), meter(...mix.map((value, i) => [value, "series" + (i + 1)])),
-            ["Input", "Output", "Cache write", "Cache read"].map((label, i) => row("between", t(label), t(number(mix[i]) + " · " + (totalTokens ? Math.round(mix[i] / totalTokens * 100) : 0) + "%")))),
+          node("structured",{className:"usage-token-mix"},[t("Token mix","title"),
+            {...meter(...mix.map((value,i)=>[value,"series"+(i+1)]).filter(([value])=>value>0)),segmented:true,decorative:true},
+            ["Input","Output","Cache write","Cache read"].map((label,i)=>node("usageSwatch",{label,color:"series"+(i+1),value:number(mix[i]),share:(totalTokens?Math.round(mix[i]/totalTokens*100):0)+"%"}))]),
           features.length > 0 && disclosure("Usage by feature",ui,"usageFeatures",features.map(part =>
             row("between", t(part.label), t(callsLabel(part.calls) + " · " + number(part.tokens), "bodyMedium", "muted")))),
           !calls.length&&t("No Claude calls in this period.","bodyMedium","muted"),
@@ -1271,7 +1277,7 @@ const Ahaarly = (() => {
               t(c.model + " · in " + number(c.input) + " · out " + number(c.output) + " · cache " + number(c.read), "label", "muted"), node("rule")))))
             : t("No Claude calls in this period.", "bodyMedium", "muted")),
           disclosure("How costs are calculated",ui,"usagePricing",t("Preview uses the repository's Sonnet 4.6 fixture rates checked 2026-12-13. Average divides known total by distinct logged meal groups in the period; other models may be unknown. Anthropic's console shows what you are billed.","bodyMedium","muted"),officialLink("Anthropic pricing","https://platform.claude.com/docs/en/about-claude/pricing")),
-          ui.usageCleared && node("status",{text:"Usage log cleared.",state:"done",live:true})], {...opts,className:"settings-subpage"});
+          ui.usageCleared && node("status",{text:"Usage log cleared.",state:"done",live:true})], {...opts,className:"settings-subpage usage-screen"});
       }
       default: return screen("Ahaarly", [button("Open chat", go("day"))]);
     }

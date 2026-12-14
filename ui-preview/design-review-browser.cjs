@@ -289,6 +289,20 @@ async function run(){
         await screenshot("health-connect-expanded-600-dark-large");
       }
       if(name==="Usage"){
+        await select("size","360");await select("text","normal");
+        const period=app.locator(".usage-period"), tabs=period.locator("button");
+        assert.equal(await tabs.count(),3);
+        const widths=await tabs.evaluateAll(items=>items.map(e=>e.getBoundingClientRect().width));
+        assert.ok(Math.max(...widths)-Math.min(...widths)<2);
+        assert.ok(await tabs.evaluateAll(items=>items.every(e=>e.scrollWidth<=e.clientWidth&&e.getBoundingClientRect().height>=48)));
+        const barBox=await period.boundingBox(),summaryBox=await app.locator(".settings-status-card").boundingBox();assert.ok(Math.abs(barBox.width-summaryBox.width)<=1);
+        assert.equal(await period.getByRole("button",{name:"Usage options"}).count(),0);
+        assert.equal(await app.locator(".usage-mix-row").count(),4);
+        assert.equal(await app.locator(".usage-token-mix").evaluate(e=>getComputedStyle(e).borderTopWidth),"0px");
+        await app.getByRole("button",{name:"30 days",exact:true}).click();
+        assert.equal(await app.getByRole("button",{name:"30 days",exact:true}).getAttribute("aria-pressed"),"true");
+        await screenshot("usage-hybrid-360-dark");
+        await select("size","600");await select("text","large");
         const history=app.getByRole("button",{name:"API call history",exact:true});
         if(await history.count()){await history.click();assert.equal(await history.getAttribute("aria-expanded"),"true");}
         await screenshot("usage-history-600-dark-large");

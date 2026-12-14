@@ -93,3 +93,10 @@ test("LK-51 provider and account share one compact heading with its overflow",()
  const card=V.page(s,{page:"backup",fields:{},backupChecked:true}).children[0];
  assert.equal(card.children[1].text,"Backup is up to date · Backed up just now");
 });
+
+test("UL-06 hybrid Usage keeps the full-width period group separate and an open swatch legend",()=>{
+ const s=V.seed(),view=V.page(s,{page:"usage",fields:{}}),items=nodes(view);
+ const period=items.find(n=>n.className==="usage-period");assert.deepEqual(period.children.map(n=>n.label),["Today","7 days","30 days"]);assert.equal(period.children.filter(n=>n.selected).length,1);
+ const summary=items.find(n=>n.className==="settings-status-card");assert.ok(nodes(summary).some(n=>n.label==="Usage options"));assert.ok(!nodes(period).some(n=>n.label==="Usage options"));
+ const mix=items.find(n=>n.className==="usage-token-mix");assert.equal(mix.type,"structured");assert.deepEqual(mix.children.filter(n=>n.type==="usageSwatch").map(n=>n.color),["series1","series2","series3","series4"]);
+});

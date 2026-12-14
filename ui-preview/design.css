@@ -297,3 +297,27 @@
 :root #app .settings-heading-copy {display:flex;flex:1;flex-direction:column;gap:0;min-width:0;}
 :root #app .settings-heading-copy > .t {margin:0;overflow-wrap:anywhere;}
 :root #app .settings-status-heading > .icon-button {flex:0 0 48px;width:48px;height:48px;}
+
+/* LK-52 / UL-06: retain proven segmented control and open analytics. */
+:root #app .usage-screen .usage-period {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;border:1px solid var(--borderStrong);border-radius:28px;overflow:hidden;flex:none;}
+:root #app .usage-period .chip {display:flex;align-items:center;justify-content:center;gap:4px;border:0;border-radius:0;min-height:48px;padding:6px 4px;color:var(--ink);background:transparent;white-space:nowrap;font-size:14px;}
+:root #app .usage-period .chip + .chip {border-inline-start:1px solid var(--borderStrong);}
+:root #app .usage-period .chip.selected {background:var(--primaryTint);color:var(--accent);}
+:root #app .usage-period .chip.selected::before {content:"✓";font-weight:600;}
+:root #app .usage-period .chip:focus-visible {outline-offset:-3px;}
+:root #app .usage-totals .metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+:root #app .usage-totals .metric {gap:0;}
+:root #app .usage-totals .metric strong {font-size:23px;line-height:30px;font-weight:700;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+:root #app .usage-token-mix {display:flex;flex-direction:column;gap:8px;}
+:root #app .usage-mix-row {display:grid;grid-template-columns:10px minmax(0,1fr) auto minmax(34px,auto);align-items:center;column-gap:8px;min-height:32px;font-size:14px;font-variant-numeric:tabular-nums;}
+:root #app .usage-swatch {width:10px;height:10px;border-radius:3px;}
+:root #app .usage-mix-value,:root #app .usage-mix-share {text-align:end;}
+:root #app .usage-mix-share {color:var(--muted);}
+:root #app .usage-mix-label {overflow-wrap:anywhere;}
+:root #app .usage-screen .usage-bars {height:140px;}
+:root #app .usage-screen .settings-disclosure > button {display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:start;padding:0;min-height:48px;font-size:17px;color:var(--ink);}
+:root #app .usage-screen .settings-disclosure > button .disclosure-chevron {flex:none;}
+:root[data-preview-text="large"] #app .usage-period .chip {white-space:normal;font-size:18px;}
+:root[data-preview-text="large"] #app .usage-mix-row {font-size:18px;}
+:root[data-preview-text="large"] #app .usage-totals .metric strong {font-size:27px;line-height:34px;}
+:root[data-preview-text="large"] #app .usage-screen .settings-disclosure > button {font-size:21px;}
