@@ -39,3 +39,9 @@ test("NB-06 busy guard reports meaningful reasons for writes and key tests",()=>
  assert.match(V.busyReason({busy:{operation:"profileSave"}}),/profile/);
  assert.equal(V.busyReason({page:"settings"}),"");
 });
+
+test("PR-14 profile footer is gated by actual changes",()=>{
+ const s=V.seed();
+ assert.equal(V.dirtyPage(s,{page:"profile",fields:{name:s.profile.name}}),false);
+ assert.equal(V.dirtyPage(s,{page:"profile",fields:{name:"new"}}),true);
+});

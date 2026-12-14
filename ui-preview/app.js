@@ -219,6 +219,8 @@ function fieldControl(d) {
     const chevron = labelIcon("next");
     chevron.classList.add("select-field-chevron");
     label.append(add(el("span", "select-field-control"), [input, chevron]));
+  } else if (d.suffix) {
+    label.append(add(el("span","field-unit-control"),[input,el("span","field-unit",d.suffix)]));
   } else {
     label.append(input);
   }
@@ -552,8 +554,8 @@ function block(d) {
       reason.id = "profile-save-reason";
       reason.hidden = !reason.textContent;
       reason.setAttribute("aria-live","polite");
-      const save = act("button primary block", d.pending ? "Saving…" : "Save", ["saveProfile"]);
-      save.disabled = d.busy || Boolean(d.reason);
+      const save = act("button primary block", d.pending ? "Saving…" : "Save changes", ["saveProfile"]);
+      save.disabled = d.busy || !d.changed || Boolean(d.reason);
       if (!reason.hidden) save.setAttribute("aria-describedby", reason.id);
       const footer = add(el("div", "col"), [reason, save]);
       footer.dataset.profileSave = "";
@@ -998,7 +1000,7 @@ function refreshProfileSave() {
   const message = ui.busy?.operation === "profileSave" ? "Saving your profile…" : V.profileBlockReason({...state.profile,...ui.fields,notesEdited:Object.hasOwn(ui.fields,"notes")});
   reason.textContent = message;
   reason.hidden = !message;
-  save.disabled = Boolean(message) || Boolean(ui.busy);
+  save.disabled = Boolean(message) || Boolean(ui.busy) || !V.dirtyPage(state,ui);
   if (message) save.setAttribute("aria-describedby", reason.id);
   else save.removeAttribute("aria-describedby");
 }
@@ -2638,7 +2640,7 @@ function dispatch(action) {
       ui.fields.avoidedFoods=[...old,name];close();break;
     }
     case "saveProfile": {
-      if (ui.busy) break;
+      if (ui.busy || !V.dirtyPage(state,ui)) break;
       const reason = V.profileBlockReason({...state.profile,...ui.fields,notesEdited:Object.hasOwn(ui.fields,"notes")});
       if (reason) { notify(reason); break; }
       const changed = Object.fromEntries(Object.entries(ui.fields).filter(([key]) => profileKeys.has(key)));

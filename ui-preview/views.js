@@ -100,15 +100,15 @@ const Ahaarly = (() => {
   }
   const profileSave = (s,ui) => node("profileSave", {
     reason: profileBlockReason({...s.profile,...ui.fields,notesEdited:Object.hasOwn(ui.fields||{},"notes")}), error:ui.profileSaveError,
-    busy: Boolean(ui.busy), pending: ui.busy?.operation === "profileSave"
+    busy: Boolean(ui.busy), changed: N.dirtyPage(s,ui), pending: ui.busy?.operation === "profileSave"
   });
   const profileFields = p => [
     field("Name", "name", p.name), field("Birth year", "year", p.year, "number"),
     field("Sex", "sex", p.sex, "select", ["", "Female", "Male", "Other"]),
     field("Activity level", "activity", p.activity, "select", ["", "Sedentary", "Lightly active", "Moderately active", "Very active"]),
-    row("split", field("Calories per day", "calories", p.calories, "number"), field("Protein per day", "protein", p.protein, "number")),
+    node("structured", {className:"profile-pair"}, [{...field("Calories per day", "calories", p.calories, "number"),suffix:"kcal"}, {...field("Protein per day", "protein", p.protein, "number"),suffix:"g"}]),
     field("Anything else", "notes", p.notes, "textarea"),
-    section("Dashboard targets", field("Fluids per day", "fluids", p.fluids, "number"), field("Steps per day", "steps", p.steps, "number"))
+    section("Dashboard targets", {...field("Fluids per day", "fluids", p.fluids, "number"),suffix:"mL"}, field("Steps per day", "steps", p.steps, "number"))
   ];
   function preferenceGroup(p,key,label,busy) {
     const selected=key==="diet"?[p.diet]:p[key]||[];
@@ -1181,10 +1181,12 @@ const Ahaarly = (() => {
         const p = { ...s.profile, ...ui.fields };
         const fields = profileFields(p);
         return screen("Profile", [requiresUpdate(s, ui) && requiredUpdate("Profile changes stay on this phone until you update and sync resumes."),
-          node("structured", { className: "profile-photo" }, [avatar(p.name, p.photo, true),
-          row("", button("Change photo", open("pickPhoto", { target: "profile" }), "text"), p.photo && button("Remove photo", ["removeProfilePhoto"], "text"))]),
-          fields[0], node("field", { label: "Email address", key: "email", value: demo.email, input: "email", readOnly: true }),
-          section("About me", t("Claude sees this in every food chat to tailor estimates and suggestions. Everything is optional.", "bodyMedium", "muted"), fields.slice(1, -2)),
+          node("structured", { className: "profile-photo" }, [
+            node("structured", {className:"profile-avatar-edit"}, [avatar(s.profile.name, p.photo, true), {...icon("edit","Change photo",ui.busy?null:open("pickPhoto",{target:"profile"})), profileEdit:true}]),
+            t(s.profile.name || "Add your name","large"),node("text",{text:demo.email,style:"bodyMedium",tone:"muted",selectable:true}),
+            p.photo && button("Remove photo", ui.busy?null:["removeProfilePhoto"], "text")]),
+          section("Personal information", fields[0], t("Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.", "bodyMedium", "muted"), node("structured",{className:"profile-pair"},[fields[1],fields[2]]),fields[3]),
+          section("Daily nutrition goals", fields[4]),
           section("Food preferences",t("Optional. Allergies and restrictions guide planning; they are not logging warnings.","bodyMedium","muted"),
             preferenceGroup(p,"allergies","Allergies",ui.busy),preferenceGroup(p,"diet","Diet",ui.busy),
             preferenceGroup(p,"addOns","Diet restrictions",ui.busy),preferenceGroup(p,"focus","Focus",ui.busy),
@@ -1193,7 +1195,7 @@ const Ahaarly = (() => {
             t("Foods I avoid","titleSmall"),t("Dislikes, not allergies.","label","muted"),
             row("preference-chips",(p.avoidedFoods||[]).map(name=>button(name+" ×",ui.busy?null:["removeAvoided",name],"secondary"))),
             button("Add a food to avoid",ui.busy?null:open("profileAvoided"),"text"),fields.at(-2)),
-          fields.at(-1)], {...opts,footer:[profileSave(s,ui)]});
+          fields.at(-1)], {...opts,className:"profile-screen",footer:[profileSave(s,ui)]});
       }
       // Backup: Drive is the everyday path; restore, delete and file export sit one tap away.
       case "backup": return screen("Backup", [

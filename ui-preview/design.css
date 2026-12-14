@@ -249,3 +249,17 @@
 :root #app .account-card .avatar {background:transparent;color:var(--accent);}
 :root #app .starter:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
 :root[data-preview-text="large"] #app .settings-navigation .link-row strong {font-size:21px;}
+
+/* PR-11..14: identity and responsive, purposeful form groups. */
+:root #app .profile-screen .body {gap:24px;container-type:inline-size;}
+:root #app .profile-screen .body > .section {gap:12px;margin:0;}
+:root #app .profile-photo {display:flex;align-items:center;flex-direction:column;gap:8px;text-align:center;overflow-wrap:anywhere;}
+:root #app .profile-photo > .t {user-select:text;-webkit-user-select:text;}
+:root #app .profile-avatar-edit {position:relative;width:104px;height:104px;display:grid;place-items:center;}
+:root #app .profile-avatar-edit .icon-button {position:absolute;right:-4px;bottom:-4px;width:48px;height:48px;background:transparent;}
+:root #app .profile-avatar-edit .icon-button .icon {box-sizing:content-box;width:16px;height:16px;padding:7px;border-radius:50%;background:var(--primary);color:#fff;border:2px solid var(--background);}
+:root #app .profile-pair {display:grid;grid-template-columns:1fr;gap:12px;min-width:0;}
+@container (min-width:360px) {:root:not([data-preview-text="large"]) #app .profile-pair {grid-template-columns:repeat(2,minmax(0,1fr));}}
+:root #app .field-unit-control {position:relative;display:block;}
+:root #app .field-unit-control input {padding-inline-end:60px;}
+:root #app .field-unit {position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none;}
