@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.ui.settings
 
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.Image
@@ -9,7 +10,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -17,6 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
+import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
 import com.piyushdoorwar.ahaarly.core.model.FoodPreferences
 import kotlinx.serialization.json.Json
 import androidx.compose.runtime.setValue
@@ -35,6 +42,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -47,9 +56,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import com.piyushdoorwar.ahaarly.ui.components.PhotoSelectionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
 import com.piyushdoorwar.ahaarly.ui.components.SelectField
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
@@ -72,6 +85,7 @@ fun ProfileScreen(
     var name by rememberSaveable { mutableStateOf(settings.profileName) }
     val photo = settings.profilePhoto?.let(vm::profilePhoto)
     var choosePhoto by rememberSaveable { mutableStateOf(false) }
+    var photoActions by rememberSaveable { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         uri?.let(vm::replaceProfilePhoto)
     }
@@ -97,88 +111,136 @@ fun ProfileScreen(
     val blockReason = profileBlockReason(birthYear, calories, protein, fluids, steps, thisYear)
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
 
-    SettingsPage("Profile", onBack) {
+    val dirty = name.trim() != settings.profileName.trim() ||
+        birthYear.trim() != saved.birthYear?.toString().orEmpty() || sex != saved.sex || goal != saved.goal ||
+        calories.trim() != saved.calorieTarget?.toString().orEmpty() ||
+        protein.trim() != saved.proteinTarget?.toString().orEmpty() ||
+        fluids.trim() != dashboardTargets.fluids?.toString().orEmpty() ||
+        steps.trim() != dashboardTargets.steps?.toString().orEmpty() ||
+        notes.trim() != saved.notes.trim() || foodPreferences != saved.foodPreferences
+    var discard by rememberSaveable { mutableStateOf(false) }
+    val requestBack: () -> Unit = {
+        if (!action.busy) {
+            if (dirty) discard = true else onBack()
+        }
+    }
+    BackHandler(enabled = (dirty || action.busy) && !choosePhoto && !photoActions && !discard) { requestBack() }
+    val fieldColors = ahaarlyOutlinedFieldColors()
+    SettingsPage("Profile", requestBack, groupSpacing = AhaarlySpacing.xl, footer = {
+        action.error?.let { Text(it, color = colors.warning,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        val feedback = if (action.busy) action.pending ?: "Please wait…" else blockReason
+        feedback?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        PrimaryButton(
+            onClick = {
+                vm.saveProfile(name,
+                    AboutMe(year, sex, goal, calories.trim().toIntOrNull(), protein.trim().toIntOrNull(), notes.trim(), foodPreferences),
+                    fluids.trim().toIntOrNull(), steps.trim().toIntOrNull(), onSaved)
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = dirty && !action.busy && blockReason == null,
+        ) { Text(if (action.busy && action.pending == "Saving your profile…") "Saving…" else "Save changes") }
+    }) {
         if (updateNotice != null) item { updateNotice() }
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ProfileAvatar(name, photo, 84.dp)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { choosePhoto = true },
-                        enabled = !action.busy) { Text("Change photo") }
-                    if (photo != null) TextButton(onClick = { vm.replaceProfilePhoto(null) }, enabled = !action.busy) {
-                        Text("Remove photo")
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+                    ProfileAvatar(settings.profileName, photo, 84.dp)
+                    IconButton(onClick = { photoActions = true }, enabled = !action.busy,
+                        modifier = Modifier.align(Alignment.BottomEnd).size(48.dp)) {
+                        Box(Modifier.size(32.dp).clip(CircleShape).background(colors.primary)
+                            .border(2.dp, colors.background, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(AppIcons.edit), "Change photo", Modifier.size(16.dp), tint = colors.onPrimary)
+                        }
+                    }
+                }
+                CompactInfoGroup(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(settings.profileName.ifBlank { "Add your name" }, style = MaterialTheme.typography.titleLarge,
+                        textAlign = TextAlign.Center)
+                    SelectionContainer {
+                        Text(email, color = colors.muted, style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center)
                     }
                 }
             }
         }
         item {
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") },
-                singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
-        }
-        item {
-            OutlinedTextField(email, {}, Modifier.fillMaxWidth(), label = { Text("Email address") },
-                readOnly = true, singleLine = true)
-        }
-        item {
-            Text("About me", style = MaterialTheme.typography.titleMedium)
-            Text("Claude sees this in every food chat to tailor estimates and suggestions. Everything is optional " +
-                "and stays on this phone until it is sent with a chat.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-        }
-        item {
-            OutlinedTextField(birthYear, { birthYear = it }, Modifier.fillMaxWidth(), label = { Text("Birth year") },
-                singleLine = true, keyboardOptions = numbers, isError = yearInvalid,
-                supportingText = if (yearInvalid) ({ Text("Enter a year between 1900 and $thisYear") }) else null)
-        }
-        item {
-            SelectField("Sex", sex, listOf(null to "Optional") + AboutMe.SEXES.map {
-                it to it.replaceFirstChar(Char::uppercase)
-            }) { sex = it }
-        }
-        item {
-            SelectField("Goal", goal, listOf(null to "Optional") + AboutMe.GOALS.map { (key, label) ->
-                key to label.replaceFirstChar(Char::uppercase)
-            }) { goal = it }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(calories, { calories = it }, Modifier.weight(1f), label = { Text("Calories per day") },
-                    singleLine = true, keyboardOptions = numbers, isError = caloriesInvalid, suffix = { Text("kcal") })
-                OutlinedTextField(protein, { protein = it }, Modifier.weight(1f), label = { Text("Protein per day") },
-                    singleLine = true, keyboardOptions = numbers, isError = proteinInvalid, suffix = { Text("g") })
+            ProfileFormSection("Personal information") {
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") },
+                    singleLine = true, enabled = !action.busy, colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                Text("Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.",
+                    color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                ProfilePair(
+                    first = {
+                        OutlinedTextField(birthYear, { birthYear = it }, Modifier.fillMaxWidth(),
+                            label = { Text("Birth year") }, placeholder = { Text("Optional") }, singleLine = true,
+                            keyboardOptions = numbers, isError = yearInvalid, enabled = !action.busy, colors = fieldColors,
+                            supportingText = if (yearInvalid) ({ Text("Enter a year between 1900 and $thisYear") }) else null)
+                    },
+                    second = {
+                        SelectField("Sex", sex, listOf(null to "Optional") + AboutMe.SEXES.map {
+                            it to it.replaceFirstChar(Char::uppercase)
+                        }, enabled = !action.busy) { sex = it }
+                    },
+                )
+                SelectField("Goal", goal, listOf(null to "Optional") + AboutMe.GOALS.map { (key, label) ->
+                    key to label.replaceFirstChar(Char::uppercase)
+                }, enabled = !action.busy) { goal = it }
             }
         }
         item {
-            FoodPreferencesFields(foodPreferences, enabled = !action.busy, onChange = { foodPreferences = it })
+            ProfileFormSection("Daily nutrition goals") {
+                ProfilePair(
+                    first = {
+                        OutlinedTextField(calories, { calories = it }, Modifier.fillMaxWidth(), label = { Text("Calories per day") },
+                            singleLine = true, keyboardOptions = numbers, isError = caloriesInvalid, enabled = !action.busy,
+                            colors = fieldColors, suffix = { Text("kcal") })
+                    },
+                    second = {
+                        OutlinedTextField(protein, { protein = it }, Modifier.fillMaxWidth(), label = { Text("Protein per day") },
+                            singleLine = true, keyboardOptions = numbers, isError = proteinInvalid, enabled = !action.busy,
+                            colors = fieldColors, suffix = { Text("g") })
+                    },
+                )
+            }
         }
         item {
-            OutlinedTextField(notes, { notes = it.take(300) }, Modifier.fillMaxWidth(), label = { Text("Anything else") },
-                placeholder = { Text("Usual meal times, preferred portion sizes…") }, minLines = 3, enabled = !action.busy,
-                supportingText = { Text(if (notes.length > 300) "Existing notes retained; edits have a 300-character limit." else "${notes.length}/300") },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+                FoodPreferencesFields(foodPreferences, enabled = !action.busy, onChange = { foodPreferences = it })
+                OutlinedTextField(notes, { notes = it.take(300) }, Modifier.fillMaxWidth(), label = { Text("Anything else") },
+                    placeholder = { Text("Usual meal times, preferred portion sizes…") }, minLines = 3, enabled = !action.busy,
+                    colors = fieldColors,
+                    supportingText = { Text(if (notes.length > 300) "Existing notes retained; edits have a 300-character limit." else "${notes.length}/300") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+            }
         }
         item {
-            Text("Dashboard targets", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(fluids, { fluids = it }, Modifier.fillMaxWidth(), label = { Text("Fluids per day") },
-                singleLine = true, keyboardOptions = numbers, isError = fluidsInvalid, suffix = { Text("mL") })
-            OutlinedTextField(steps, { steps = it }, Modifier.fillMaxWidth(), label = { Text("Steps per day") },
-                singleLine = true, keyboardOptions = numbers, isError = stepsInvalid)
+            ProfileFormSection("Dashboard targets") {
+                OutlinedTextField(fluids, { fluids = it }, Modifier.fillMaxWidth(), label = { Text("Fluids per day") },
+                    singleLine = true, keyboardOptions = numbers, isError = fluidsInvalid, enabled = !action.busy,
+                    colors = fieldColors, suffix = { Text("mL") })
+                OutlinedTextField(steps, { steps = it }, Modifier.fillMaxWidth(), label = { Text("Steps per day") },
+                    singleLine = true, keyboardOptions = numbers, isError = stepsInvalid, enabled = !action.busy, colors = fieldColors)
+            }
         }
-        item {
-            action.error?.let { Text(it, color = colors.warning,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-            val feedback = if (action.busy) action.pending ?: "Please wait…" else blockReason
-            feedback?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-            PrimaryButton(
-                onClick = {
-                    vm.saveProfile(name,
-                        AboutMe(year, sex, goal, calories.trim().toIntOrNull(), protein.trim().toIntOrNull(), notes.trim(), foodPreferences),
-                        fluids.trim().toIntOrNull(), steps.trim().toIntOrNull(), onSaved)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !action.busy && blockReason == null,
-            ) { Text(if (action.busy && action.pending == "Saving your profile…") "Saving…" else "Save") }
+    }
+    if (discard) AlertDialog(onDismissRequest = { discard = false },
+        title = { Text("Discard changes?") },
+        text = { Text("Your unsaved profile edits will be lost.") },
+        confirmButton = { TextButton(onClick = { discard = false; onBack() }) { Text("Discard", color = colors.danger) } },
+        dismissButton = { TextButton(onClick = { discard = false }) { Text("Keep editing") } },
+    )
+    if (photoActions) ActionSheet(onDismiss = { photoActions = false }, title = "Profile photo") {
+        ActionSheetRow(if (photo == null) "Change photo" else "Replace photo", icon = AppIcons.edit, enabled = !action.busy) {
+            photoActions = false
+            choosePhoto = true
+        }
+        if (photo != null) ActionSheetRow("Remove photo", icon = AppIcons.delete, danger = true, enabled = !action.busy) {
+            photoActions = false
+            vm.replaceProfilePhoto(null)
         }
     }
     if (choosePhoto) PhotoSelectionSheet(
@@ -189,6 +251,31 @@ fun ProfileScreen(
         },
         single = true,
     )
+}
+
+@Composable
+private fun ProfileFormSection(title: String, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        content()
+    }
+}
+
+@Composable
+private fun ProfilePair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 360.dp && LocalDensity.current.fontScale <= 1.1f) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+                Box(Modifier.weight(1f)) { first() }
+                Box(Modifier.weight(1f)) { second() }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+                first()
+                second()
+            }
+        }
+    }
 }
 
 @Composable

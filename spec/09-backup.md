@@ -1,6 +1,6 @@
 # 09 Backup
 
-Status: Approved (BK-16a and BK-05a implemented; CI/device acceptance pending)
+Status: Approved (BK-16a and BK-05a implemented; BK-05a/LK-27 reviewed restore blocker feedback implemented; CI/device/browser acceptance pending)
 
 - BK-01 Export writes one JSON file through the system "create document" picker (no storage
   permission). Default name `ahaarly-backup-2026-12-06.json`.
@@ -206,3 +206,17 @@ PostgreSQL ([spec 19](19-google-auth.md)); Drive holds the user's own backup fil
 LK-20..25 (spec 30) extends BK-24a without replacing it: retain in-place progress, phase/percentage semantics, stable target and owning-section retry/terminal status. Acknowledge immediately; never fake progress or success before Drive commit and verification per spec 32. Retain prior backup metadata and usable local data on error. Review/restore remains a staged, accessible confirmation. Preview first backup, subsequent backup, unchanged, unknown denominator, offline, failure/retry and reduced motion.
 
 Button microinteractions (LK-26..28): reuse BK-24a in-place phase/percentage; terminal tick only after verified commit, no false sync or success. Explain unavailable backup/restore actions, preserve the last verified state, and keep restore review/confirmation; a hold/slide could only be separately prototyped for destructive restore and cannot replace explicit accessible confirmation or spec 32 safeguards.
+
+BK-05a / LK-27 restore review slice: Drive restore-point selection and the final local/Drive replacement confirmation use their existing eligibility gate for a visible and accessible disabled reason, retaining the reviewed counts and warnings when eligibility changes. The preview has a synthetic conflicting-chat/save fixture and checks the same gate on dispatch. Unit and preview regressions added; CI and real device/browser acceptance pending. No changes to backup contents, restore policy, Health Connect, architecture or Terms.
+
+BK-16a / LK-25 preview slice: account-bound disconnect and deletion confirmations stay open during simulated work, block duplicate activation/dismissal, and show retryable errors. Partial cloud deletion and paused revocation are simulated explicitly; disconnect preserves backup copies, deletion preserves local data. No real Drive writes. CI and browser acceptance pending.
+
+BK-25 (Approved 2026-12-14): Google Drive status-first filled surface, masked/actual connected account as appropriate, one Back up now or Connect action and in-place BK-24a progress. Overflow contains Disconnect and Delete Drive backups (existing confirmation/eligibility); Restore from Drive and local Export/Import appear as discoverable separate actions. Keep account-bound and paused/error/recovery status, safety explanations, encryption disclosure and actual backup metadata. Preserve all restore safeguards and no duplicate writes. Initial implementation committed in preview and Android; regression and physical-device acceptance tracked separately. Legal Terms still opens the authoritative browser document on Android; the preview links to it from a reading dialog. No new legal text or effective date inferred.
+
+BK-26 (Approved 2026-12-14): In the connected Drive card, show provider, account and actual backup status; omit a redundant standalone “Connected” label. Place automatic backup/mobile-data explanation immediately below the Back up now button (or its in-place progress replacement) in a compact, non-interactive information row with a 16dp muted glyph. Keep paused, disconnected, overdue, failure and recovery states explicit. Explain key exclusion and lack of added encryption once in a contextual information row; preserve restore safety. File actions retain labels and distinct meaningful icons where supported. No backup behavior changes.
+
+BK-26 implementation: preview and Android share the action-adjacent information convention; preview explicitly prioritizes paused state over a historical success label. Regression checks cover connected, in-progress, paused and disconnected layouts. Physical-device acceptance remains separate.
+
+BK-27 (Approved 2026-12-14): Google Drive and the connected account email are one compact heading group with no added gap between lines. Overflow is aligned beside the group with a 48dp target. Keep 12dp separation between the group and backup status. Preserve natural text wrapping, progress, errors and all actions. See LK-51.
+
+LK-21 backup modal focus slice: native Drive restore-point selection, final replacement review and destructive Drive confirmation stage keyboard focus on Cancel when available. The Drive restore row, file import and Drive options retain their originating focus target through asynchronous work and chained dialogs; the Export backup file row is a surviving fallback. Browser and Android regression checks added; CI and physical-device/TalkBack acceptance pending. Existing restore and authorization contracts are unchanged.

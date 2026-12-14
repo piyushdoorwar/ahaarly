@@ -2,7 +2,9 @@ package com.piyushdoorwar.ahaarly.ui.settings
 
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -61,11 +63,13 @@ import com.piyushdoorwar.ahaarly.data.drive.incrementalOverdueSince
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import kotlinx.coroutines.delay
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
 import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
 import com.piyushdoorwar.ahaarly.ui.components.ActivityProgress
 import com.piyushdoorwar.ahaarly.ui.components.PrimaryButton
+import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.LocalDate
@@ -110,6 +114,8 @@ fun BackupScreen(
     var fileOptions by rememberSaveable { mutableStateOf(false) }
     val driveOpener = remember(account.id) { FocusRequester() }
     val fileOpener = remember(account.id) { FocusRequester() }
+    val restoreOpener = remember(account.id) { FocusRequester() }
+    val exportOpener = remember(account.id) { FocusRequester() }
     val modalFocus = rememberModalFocusOwner()
     modalFocus.RestoreWhenClosed(driveOptions || fileOptions || driveAction != null || driveFiles != null ||
         state.counts != null || state.busy)
@@ -129,30 +135,22 @@ fun BackupScreen(
     val export = rememberLauncherForActivityResult(exportContract) { uri ->
         uri?.let(vm::export)
     }
-    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::inspect) }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { modalFocus.capture(fileOpener, exportOpener); vm.inspect(it) }
+    }
     val close = { if (!state.busy) { vm.cancelImport(); onBack() } }
     BackHandler(enabled = state.busy) { }
-    SettingsPage("Backup", close) {
+    SettingsPage("Backup", close, groupSpacing = AhaarlySpacing.xl) {
         // BK-24: Google Drive first, with Back up now as the one primary action.
         item {
-            SettingsSection("Google Drive", separated = false) {
+            SettingsStatusCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    SettingsHeadingText("Google Drive", if (connected) account.email else null, Modifier.weight(1f))
+                    if (connected) TooltipIconButton(AppIcons.more, "Google Drive options", tint = colors.muted, enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(driveOpener)) { modalFocus.capture(driveOpener, exportOpener); driveOptions = true }
+                }
                 when {
                     !vm.driveAvailable -> Text("Google Drive backup needs Google Play services.", color = colors.muted)
                     connected -> {
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .clickable(enabled = !state.busy && !backingUp, role = Role.Button, onClickLabel = "Disconnect Google Drive") {
-                                    vm.openDriveAction(account, DriveDestructiveAction.DISCONNECT)
-                                }.padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(painterResource(AppIcons.check), null, Modifier.size(20.dp), tint = colors.accent)
-                            Column(Modifier.weight(1f)) {
-                                Text(account.email, style = MaterialTheme.typography.labelLarge, color = colors.ink)
-                                Text("Connected", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                            }
-                            Icon(painterResource(AppIcons.next), null, Modifier.size(20.dp), tint = colors.muted)
-                        }
                         val current = drive
                         if (current != null && INCREMENTAL_BACKUP_ENABLED) {
                             val manualError = state.message?.takeIf { state.driveBackup && state.failed }
@@ -167,8 +165,6 @@ fun BackupScreen(
                             }
                             if (current.error == "Drive is full.") Text("Free space in your Google Drive, then tap Back up now.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                             if (current.error == "No connection. Try again.") Text("Changes stay on your phone until you reconnect.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                            Text("Changes back up automatically, including on mobile data after the first backup.", color = colors.muted,
-                                style = MaterialTheme.typography.bodySmall)
                         } else {
                             if (!backingUp) Text(current?.lastTime?.let { time ->
                                 "Last backup ${formatDriveTime(Instant.parse(time))} · ${Formatter.formatFileSize(context, current.lastSize)}"
@@ -188,9 +184,8 @@ fun BackupScreen(
                             modifier = Modifier.fillMaxWidth(), enabled = !state.busy) {
                             Text(if (accessRemoved) "Connect again" else "Back up now")
                         }
-                        TextButton(onClick = { modalFocus.capture(driveOpener, fileOpener); driveOptions = true },
-                            enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(driveOpener).fillMaxWidth()) {
-                            Text("More options")
+                        if (current != null && INCREMENTAL_BACKUP_ENABLED && !accessRemoved) {
+                            SettingsInfoNote("Changes back up automatically, including on mobile data after the first backup.")
                         }
                     }
                     disconnectPending -> {
@@ -199,7 +194,7 @@ fun BackupScreen(
                     }
                     else -> {
                         Text(if (INCREMENTAL_BACKUP_ENABLED)
-                            "Back up changes to hidden storage in your Google account within minutes when online. After the first backup, mobile data may be used. Keep up to five restore points. Ahaarly adds no encryption."
+                            "Back up changes to hidden storage in your Google account within minutes when online. After the first backup, mobile data may be used. Keep up to five restore points."
                             else "Keep up to five backups in hidden storage in your Google account. Restore them here.",
                             color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                         PrimaryButton(onClick = { vm.connectDrive(account) }, modifier = Modifier.fillMaxWidth(),
@@ -210,16 +205,23 @@ fun BackupScreen(
         }
         // BK-24: the file export and import sit one tap away.
         item {
-            SettingsSection("Backup file") {
-                Text("Save or restore a copy of your data as a file on this phone.", color = colors.muted,
-                    style = MaterialTheme.typography.bodyMedium)
-                SettingsRow("Export or import", onClick = { modalFocus.capture(fileOpener); fileOptions = true },
-                    enabled = !state.busy, modifier = Modifier.focusRequester(fileOpener))
+            SettingsSection("Backup files", separated = false) {
+                if (connected) SettingsRow("Restore from Drive", onClick = {
+                    modalFocus.capture(restoreOpener, exportOpener)
+                    vm.listDriveBackups(account)
+                }, detail = "Replace this phone's data with a Drive backup",
+                    enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(restoreOpener))
+                SettingsRow("Export backup file", onClick = { export.launch("ahaarly-backup-${LocalDate.now()}.json") },
+                    enabled = !state.busy && !backingUp, modifier = Modifier.focusRequester(exportOpener))
+                SettingsRow("Import backup file", onClick = { import.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                    enabled = canRestore && !state.busy && !backingUp, modifier = Modifier.focusRequester(fileOpener))
+                if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                SettingsInfoNote("Your API key stays on this device. Ahaarly adds no encryption to backups.")
             }
         }
         if (state.busy && !state.driveBackup && state.counts == null && driveAction == null) item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActivityProgress(Modifier.padding(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                ActivityProgress(Modifier.padding(AhaarlySpacing.s))
                 Text(state.progress ?: "Working…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
         }
@@ -229,12 +231,10 @@ fun BackupScreen(
         }
     }
     if (driveOptions) ActionSheet(onDismiss = { driveOptions = false }) {
-        ActionSheetRow("Restore from Drive", "Replace this phone's data with a Drive backup", enabled = canRestore) {
+        ActionSheetRow("Disconnect Google Drive", "Keep existing backup copies", danger = true) {
             driveOptions = false
-            vm.listDriveBackups(account)
+            vm.openDriveAction(account, DriveDestructiveAction.DISCONNECT)
         }
-        if (!canRestore) Text("Wait for the current chat or save to finish before restoring.", color = colors.muted,
-            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp))
         ActionSheetRow("Delete backups from Drive", "Remove Ahaarly's copies from your Drive", danger = true) {
             driveOptions = false
             vm.openDriveAction(account, DriveDestructiveAction.DELETE_BACKUPS)
@@ -253,12 +253,12 @@ fun BackupScreen(
         onDismissRequest = vm::dismissDriveAction,
         title = { Text(driveAction.action.title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text(when (driveAction.action) {
                     DriveDestructiveAction.DISCONNECT -> "Automatic backups stop for ${account.email}. Backups already in Drive stay there until you delete them."
                     DriveDestructiveAction.DELETE_BACKUPS -> "This permanently deletes Ahaarly's backup copies from Google Drive. Your local data is unchanged. If Drive stays connected, the next backup starts again from this phone."
                 })
-                if (driveAction.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (driveAction.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     ActivityProgress()
                     Text(driveAction.action.progress, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
@@ -273,18 +273,22 @@ fun BackupScreen(
                     color = colors.danger)
             }
         },
-        dismissButton = { TextButton(onClick = vm::dismissDriveAction, enabled = !state.busy) { Text("Cancel") } },
+        dismissButton = { BackupDialogCancel(vm::dismissDriveAction, enabled = !state.busy) },
     )
+    val restoreReason = restoreBlockReason(canRestore, state.busy)
     driveFiles?.let { files ->
         AlertDialog(onDismissRequest = { if (!state.busy) vm.hideDriveBackups() }, title = { Text("Restore from Drive") },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                    if (state.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         ActivityProgress()
                         Text(state.progress ?: "Reading backup…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
                     if (!state.busy && state.failed) state.message?.let {
                         Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                    if (!state.busy) restoreReason?.let {
+                        Text(it, color = colors.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
                     if (files.isEmpty()) Text("No Ahaarly backups found for this Google account.")
                     for (kind in listOf(RestoreKind.LATEST, RestoreKind.SNAPSHOT, RestoreKind.LEGACY)) {
@@ -295,7 +299,9 @@ fun BackupScreen(
                             RestoreKind.LEGACY -> "Older full backups"
                         }, style = MaterialTheme.typography.titleSmall, color = colors.muted)
                         points.forEach { point ->
-                            TextButton(onClick = { vm.inspectDrive(account, point) }, enabled = canRestore && !state.busy) {
+                            TextButton(onClick = { if (restoreReason == null) vm.inspectDrive(account, point) },
+                                enabled = restoreReason == null,
+                                modifier = Modifier.semantics { restoreReason?.let { stateDescription = it } }) {
                                 Text(listOfNotNull(point.label, formatDriveTime(point.date),
                                     if (kind == RestoreKind.LEGACY) Formatter.formatFileSize(context, point.file.bytes) else null)
                                     .joinToString(" · "))
@@ -303,12 +309,12 @@ fun BackupScreen(
                         }
                     }
                 }
-            }, confirmButton = { TextButton(onClick = vm::hideDriveBackups, enabled = !state.busy) { Text("Cancel") } })
+            }, confirmButton = { BackupDialogCancel(vm::hideDriveBackups, enabled = !state.busy) })
     }
     state.counts?.let { counts ->
         AlertDialog(onDismissRequest = { if (!state.busy) vm.cancelImport() }, title = { Text("Replace local data?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     Text(stringResource(R.string.backup_counts,
                         pluralStringResource(R.plurals.backup_entries, counts.entries, counts.entries),
                         pluralStringResource(R.plurals.backup_days, counts.days, counts.days),
@@ -323,25 +329,37 @@ fun BackupScreen(
                         Text(stringResource(R.string.backup_all_log_entries_included))
                     }
                     Text(stringResource(R.string.backup_health_connect_preserved))
-                    if (state.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         ActivityProgress()
                         Text(state.progress ?: "Restoring backup…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
                     state.message?.let { Text(it, color = colors.warning, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                    if (!state.busy) restoreReason?.let {
+                        Text(it, color = colors.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { vm.restore(onRestored) }, enabled = canRestore && !state.busy) {
+                TextButton(onClick = { if (restoreReason == null) vm.restore(onRestored) },
+                    enabled = restoreReason == null,
+                    modifier = Modifier.semantics { restoreReason?.let { stateDescription = it } }) {
                     Text(if (state.busy) "Restoring…" else if (state.failed) "Review and retry" else "Replace and restore", color = colors.danger)
                 }
             },
-            dismissButton = { TextButton(onClick = vm::cancelImport, enabled = !state.busy) { Text("Cancel") } })
+            dismissButton = { BackupDialogCancel(vm::cancelImport, enabled = !state.busy) })
     }
+}
+
+/** LK-21: stage keyboard focus on the safe, non-destructive action in the modal window. */
+@Composable
+internal fun BackupDialogCancel(onClick: () -> Unit, enabled: Boolean) {
+    val modifier = if (enabled) Modifier.focusRequester(rememberModalEntryFocus()) else Modifier
+    TextButton(onClick = onClick, enabled = enabled, modifier = modifier) { Text("Cancel") }
 }
 
 @Composable
 fun BackupRecoveryScreen(failed: Boolean, retry: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    Column(Modifier.fillMaxSize().padding(AhaarlySpacing.xl), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (!failed) {
             ActivityProgress()
@@ -377,8 +395,8 @@ private fun BackupProgressControl(progress: BackupTransferProgress) {
         if (percent != null) Box(Modifier.matchParentSize()) {
             Box(Modifier.fillMaxWidth(percent / 100f).fillMaxHeight().background(colors.primary))
         }
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             ActivityProgress(Modifier.size(18.dp), colors.onPrimary)
             Text(if (percent == null) label else "$label $percent%", color = colors.onPrimary,
                 style = MaterialTheme.typography.labelLarge)
@@ -393,7 +411,7 @@ internal fun BackupFileOptions(canRestore: Boolean, onDismiss: () -> Unit,
     onExport: () -> Unit, onImport: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     ActionSheet(onDismiss = onDismiss) {
-        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = AhaarlySpacing.xl), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
             Text("Chats, saved foods, entries, and profile in one JSON file. Your API key stays on this device.",
                 color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             PrimaryButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }

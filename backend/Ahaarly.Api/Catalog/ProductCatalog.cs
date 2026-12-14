@@ -6,7 +6,17 @@ namespace Ahaarly.Api.Catalog;
 internal enum LookupOutcome { Catalog, Missing, Unavailable, MyFoods }
 
 internal sealed record CatalogPage(IReadOnlyList<ProductVersion> Products, int? NextPage);
-internal sealed record CatalogDraftGroup(string Barcode, int Count, DateTimeOffset Latest, DraftChoice[] OperatorDrafts);
+internal sealed record CatalogDiscoveryHit(string Barcode, string Name, string? Brand, string? Quantity,
+    string? Basis, int Version, string[] LabelIds, bool Incomplete);
+internal sealed record CatalogDiscoveryPage(string Ruleset, IReadOnlyList<CatalogDiscoveryHit> Products,
+    int Examined, int Incomplete, int? NextOffset);
+internal sealed record CatalogDraftGroup(string Barcode, int Count, DateTimeOffset Latest, DraftChoice[] OperatorDrafts,
+    string? Name = null, string? Brand = null, string? Channel = null,
+    InsightV2Result? ProposedInsights = null, string? ProposalAction = null);
+internal sealed record ReviewFilter(string Query = "", string Source = "", string Action = "")
+{
+    internal bool Active => Query.Length > 0 || Source.Length > 0 || Action.Length > 0;
+}
 internal sealed record DraftChoice(Guid Id, string Label);
 internal sealed record CatalogChange(string Action, ProductData Product, int BaseVersion, string? Reason = null);
 internal sealed record PendingDraft(Guid Id, ProductData Product, string Action, int BaseVersion,
@@ -76,22 +86,103 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
             result.Length > PageSize ? page + 1 : null);
     }
 
-    internal async Task<CatalogDraftGroup[]> QueueAsync(string actor, int page, CancellationToken cancellation)
+    internal const int DiscoveryScanLimit = 100;
+    internal const int DiscoveryResultLimit = 20;
+
+    // LI-27a: bound the work before evaluating the shared rules. Offset is over
+    // candidates (not matches); a sparse/empty page can still have a continuation.
+    internal async Task<CatalogDiscoveryPage> DiscoverAsync(string query, IReadOnlySet<string> labelIds,
+        int offset, CancellationToken cancellation)
     {
+        var rows = database.Products.AsNoTracking().Where(row => !row.Retired);
+        foreach (var word in ProductRules.SearchText(query)
+                     .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var barcode = new ProductLookupRequest(word).CanonicalBarcode() ?? word;
+            rows = rows.Where(row => row.Barcode.Contains(barcode) || row.Barcode.Contains(word) ||
+                row.SearchName.Contains(word) || row.SearchBrand.Contains(word));
+        }
+        var candidates = await rows.OrderBy(row => row.Barcode).Skip(offset).Take(DiscoveryScanLimit + 1)
+            .ToArrayAsync(cancellation);
+        var hits = new List<CatalogDiscoveryHit>();
+        var examined = 0;
+        var incomplete = 0;
+        foreach (var row in candidates.Take(DiscoveryScanLimit))
+        {
+            cancellation.ThrowIfCancellationRequested();
+            examined++;
+            var product = ProductVersion.Read(row);
+            var result = LabelInsightsV2.ForProduct(product);
+            var missing = result is null
+                ? product.Product.NutritionClassification != "special_purpose"
+                : result.Checks.Any(check => check.Outcome == "not_checked" &&
+                    (labelIds.Count == 0 || labelIds.Contains(check.Id)));
+            if (missing) incomplete++;
+            var visible = result?.Labels.Select(label => label.Id).ToArray() ?? [];
+            if (!labelIds.All(visible.Contains)) continue;
+
+            // Search is a consumer read: protect returned products from permanent deletion.
+            // Never serve a version retired/replaced between scan and marking it served.
+            var current = await LookupAsync(row.Barcode, cancellation);
+            if (current is null || current.Version != product.Version || current.UpdatedAt != product.UpdatedAt)
+                continue;
+            hits.Add(new(row.Barcode, product.Product.Name ?? "", product.Product.Brand, product.Product.Quantity,
+                product.Product.Basis, product.Version, visible, missing));
+            if (hits.Count == DiscoveryResultLimit) break;
+        }
+        return new(LabelInsightsV2.RulesetId, hits, examined, incomplete,
+            candidates.Length > examined ? offset + examined : null);
+    }
+
+    internal async Task<CatalogDraftGroup[]> QueueAsync(string actor, int page, CancellationToken cancellation,
+        ReviewFilter? filter = null)
+    {
+        filter ??= new();
         var pending = database.Drafts.AsNoTracking().Where(draft => draft.ReviewedAt == null);
+        if (filter.Source.Length > 0) pending = pending.Where(draft => draft.Channel == filter.Source);
+        if (filter.Action.Length > 0) pending = pending.Where(draft => draft.Action == filter.Action);
+        foreach (var word in filter.Query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            // Query JSON scalar fields, not the entire document. Provider SQL is fixed;
+            // FromSqlInterpolated binds literal search terms as parameters, not patterns.
+            var barcode = new ProductLookupRequest(word).CanonicalBarcode() ?? word;
+            var matches = database.Database.IsNpgsql()
+                ? database.Drafts.FromSqlInterpolated($"""
+                    SELECT * FROM catalog.drafts WHERE
+                    strpos("Barcode", {barcode}) > 0 OR strpos("Barcode", {word}) > 0 OR
+                    strpos(lower(coalesce("Document"->>'name', '')), lower({word})) > 0 OR
+                    strpos(lower(coalesce("Document"->>'brand', '')), lower({word})) > 0
+                    """)
+                : database.Drafts.FromSqlInterpolated($"""
+                    SELECT * FROM drafts WHERE
+                    instr("Barcode", {barcode}) > 0 OR instr("Barcode", {word}) > 0 OR
+                    instr(lower(coalesce(json_extract("Document", '$.name'), '')), lower({word})) > 0 OR
+                    instr(lower(coalesce(json_extract("Document", '$.brand'), '')), lower({word})) > 0
+                    """);
+            pending = pending.Where(draft => matches.Any(match => match.Id == draft.Id));
+        }
         var groups = await pending.GroupBy(draft => draft.Barcode)
             .Select(group => new { Barcode = group.Key, Count = group.Count(), Latest = group.Max(draft => draft.CreatedAt) })
             .OrderByDescending(group => group.Latest).ThenBy(group => group.Barcode)
             .Skip((page - 1) * PageSize).Take(PageSize + 1).ToArrayAsync(cancellation);
         var barcodes = groups.Take(PageSize).Select(group => group.Barcode).ToArray();
-        var operatorDrafts = await pending.Where(draft => draft.Operator == actor && barcodes.Contains(draft.Barcode))
-            .OrderByDescending(draft => draft.CreatedAt)
-            .Select(draft => new { draft.Id, draft.Barcode, draft.Action, draft.Document })
+        var visible = await pending.Where(draft => barcodes.Contains(draft.Barcode))
+            .OrderByDescending(draft => draft.CreatedAt).ThenByDescending(draft => draft.Id)
+            .Select(draft => new { draft.Id, draft.Barcode, draft.Action, draft.Document, draft.Channel, draft.Operator })
             .ToArrayAsync(cancellation);
-        var choices = operatorDrafts.ToLookup(draft => draft.Barcode,
+        var choices = visible.Where(draft => draft.Operator == actor).ToLookup(draft => draft.Barcode,
             draft => new DraftChoice(draft.Id, $"{draft.Action} · {ProductRules.Read(draft.Document).Name}"));
-        return groups.Select(group => new CatalogDraftGroup(
-            group.Barcode, group.Count, group.Latest, choices[group.Barcode].ToArray())).ToArray();
+        var latest = visible.ToLookup(draft => draft.Barcode);
+        var currentProducts = (await database.Products.AsNoTracking().Where(row => barcodes.Contains(row.Barcode))
+            .ToArrayAsync(cancellation)).ToDictionary(row => row.Barcode, row => ProductVersion.Read(row).Product);
+        return groups.Select(group =>
+        {
+            var row = latest[group.Barcode].FirstOrDefault();
+            var product = row is null ? null : ProductRules.Read(row.Document);
+            return new CatalogDraftGroup(group.Barcode, group.Count, group.Latest,
+                choices[group.Barcode].ToArray(), product?.Name, product?.Brand, row?.Channel,
+                product is not null && row?.Action != "retire" ? LabelInsightsV2.Preview(LabelInsightsV2.PublicationEvidence(product, currentProducts.GetValueOrDefault(group.Barcode))) : null, row?.Action);
+        }).ToArray();
     }
 
     internal Task<CatalogDraft[]> DraftsAsync(string barcode, CancellationToken cancellation) =>
@@ -128,6 +219,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         var draft = await PendingDraftForWriteAsync(barcode, id, cancellation);
         if (draft.Action == "retire")
             throw new CatalogConflict("Retirement drafts have no editable product fields.");
+        product = LabelInsightsV2.PublicationEvidence(product, ProductRules.Read(draft.Document));
         var replacement = NewDraft(new(draft.Action, product, draft.BaseVersion, reason),
             draft.Operator, draft.Channel, draft.SubmitterId);
         ResolveDraft(draft, "superseded");
@@ -220,7 +312,9 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
     {
         await using var transaction = await LockAsync([barcode], cancellation);
         var draft = await PendingDraftForWriteAsync(barcode, id, cancellation);
-        var published = await ApplyAsync(new(draft.Action, edited ?? ProductRules.Read(draft.Document),
+        var original = ProductRules.Read(draft.Document);
+        var candidate = edited is null ? original : LabelInsightsV2.PublicationEvidence(edited, original);
+        var published = await ApplyAsync(new(draft.Action, candidate,
             draft.BaseVersion, reason ?? draft.Reason), channel, cancellation, draft.Id);
         await CommitAsync(transaction, cancellation);
         return ProductVersion.Read(published);
@@ -291,7 +385,9 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         }
         if (change.Action is "add" or "update")
         {
-            row.Document = ProductRules.Encode(change.Product);
+            // LI-25a: inherited classification is not evidence for a changed identity/source.
+            var candidate = LabelInsightsV2.PublicationEvidence(change.Product, before?.Product);
+            row.Document = ProductRules.Encode(candidate);
             row.SearchName = ProductRules.SearchText(change.Product.Name!);
             row.SearchBrand = ProductRules.SearchText(change.Product.Brand ?? "");
         }

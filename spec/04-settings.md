@@ -1,6 +1,6 @@
 # 04 Settings
 
-Status: Approved (ST-21 preference feedback, LI-14 label insights preference and ST-05b implemented; CI/device acceptance pending; Terms of Service link implemented, CI/device acceptance and publication pending, PL-28)
+Status: Approved (ST-21 preference feedback, LI-14 label insights preference, ST-05b and LK-27 custom glass size reason implemented; CI/device acceptance pending; Terms of Service link implemented, CI/device acceptance and publication pending, PL-28)
 
 ## M2 acceptance checks
 
@@ -130,6 +130,9 @@ without it; only the features that call Claude ask for a key.
   30 days (default), 90 days, and Keep forever (DC-14). Selecting a value saves it immediately.
 - ST-20 **Glass size** for quick entries (QE-01): 200, 250 (default) or 300 mL, or a custom
   value within DH-10's limits.
+  LK-27 slice: in the custom dialog, Save stays off with "Enter a glass size greater than 0
+  and at most 100,000 mL." under the field, read as Save's state, from the same check that
+  enables it. A comma decimal is accepted as in the other amount fields. The browser preview now includes the same control and validation as a fixture.
 
 ## Other settings screens
 
@@ -164,3 +167,12 @@ Policy, and Terms of Service (PL-Q5). About shows the version and links to the s
 LK-20..25 (spec 30): immediate truthful preference feedback, stable controls and preserved input on error, reachable labelled rows, progressive disclosure of advanced settings, and staged confirmations for account deletion and other destructive operations. Keep safety/privacy/help choices discoverable, preserve existing ST-21 and GA-L1 rules, and respect reduced motion.
 
 Button microinteractions (LK-26..28/31): prefer native switch motion; show persisted value and scoped pending/error with ST-21 opt-out cleanup exception, reason and recovery for unavailable controls. No optimistic privacy consent, custom bounce or gesture-only confirmation. Account deletion/key removal retain existing deliberate confirmation requirements.
+
+ST-05b / LK-25 preview parity: simulated removal locks the confirmation during work, preserves the saved-key indicator on pre-deletion failure, and exposes a persistent cleanup retry after partial success even if the confirmation is dismissed. Replacement input is retained until successful removal; a new key save supersedes cleanup feedback. No actual key, encrypted storage or provider cache is accessed. Regression tests added; CI/browser acceptance pending.
+
+ST-20/21 preview parity: retained values for photo retention and glass size, scoped pending/failure/retry, custom validation, quick drink default and validated backup preferences. PK-19 packaged-food save preference controls the initial portion-sheet choice; explicit user selection still overrides it. No real settings writes outside browser fixture data. CI/browser acceptance pending.
+
+## ST-22..24 — Settings subpage hierarchy (Approved 2026-12-14)
+- ST-22 AI setup: first-use form keeps optional AI, direct Anthropic billing, nutrition estimate and no-AI logging disclosures and get-key link. Configured state uses a single filled status surface with masked key suffix, Test connection as the primary action, and an accessible overflow for Replace key and Remove key. Saved is not tested; retain actual pending/success/failure and cleanup states. Keep existing input, validation, confirmation, cache refresh and model selection behavior. Display text/photo model names from configured routing, not new fixed model assumptions.
+- ST-23 Legal: use compact secondary header, readable constrained-width document content and clear topic headings. Keep full policy access and account deletion discoverable. Terms opens the official complete document; show an effective date only if present in the authoritative content. Never shorten or change required consent/legal disclosures or change Terms acceptance rules as a visual change.
+- ST-24 Shared Settings subpages follow LK-49: status first, primary action second, advanced actions in accessible menus, purpose-based sections, 16dp gutters, 24dp group separation, 12dp field spacing, plain glyphs, no unnecessary resting borders. Preserve focus, 48dp targets, validation, permission and destructive confirmations. Preview must exercise the same visible interactions; native-only features remain explicit fixtures. Initial implementation committed in preview and Android; regression and physical-device acceptance tracked separately. Legal Terms still opens the authoritative browser document on Android; the preview links to it from a reading dialog. No new legal text or effective date inferred.

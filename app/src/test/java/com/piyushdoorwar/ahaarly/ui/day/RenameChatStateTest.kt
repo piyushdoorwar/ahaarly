@@ -48,4 +48,13 @@ class RenameChatStateTest {
             // Expected.
         }
     }
+
+    @Test fun `LK-27 a blank title explains why Save is off`() {
+        val blank = RenameChatState("Old").edit("   ")
+        assertFalse(blank.canSave)
+        assertEquals(BLANK_TITLE, blank.saveBlocker)
+        assertNull(blank.edit("Lunch out").saveBlocker)
+        assertNull("busy states show progress, not a fix", RenameChatState("").beginSuggestion().saveBlocker)
+        assertNull(RenameChatState("Old").saveBlocker)
+    }
 }

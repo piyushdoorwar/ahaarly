@@ -2,7 +2,7 @@
 
 Status: Approved (Built except label-photo routing in MR-03 and spec 28)
 
-CL-09b has an isolated, opt-in older-photo evaluation candidate and synthetic replay tests; provider, quality, cost and latency acceptance remain pending. Production replay is unchanged. CL-19 has an opt-in turn-client candidate and lifecycle regression tests; CI, in-flight Stop and performance acceptance remain pending. Default chat continues to use one client per call.
+CL-09b has isolated opt-in older-photo omission and extractive settled-text evaluation candidates with synthetic replay and matched cost/quality tests; provider, quality, cost and latency acceptance remain pending. Production replay is unchanged. CL-19 has an opt-in turn-client candidate and lifecycle regression tests; CI, in-flight Stop and performance acceptance remain pending. Default chat continues to use one client per call.
 
 All calls go to the Messages API through the official Java SDK, with my key, from the
 phone. No proxy.
@@ -304,3 +304,5 @@ user-supplied identity and consumed g/mL create a review without provider usage;
 other photo routes remain unchanged. MR-03 OCR text/image fallback now implemented in food chat: new non-label photos retain
 deep routing, OCR-only uses fast, one explicitly requested original label fallback uses
 deep. Live provider and device acceptance pending.
+
+CL-09b evaluation follow-up: fixture-only settled text condensation requires an explicit independent-context attestation bound to exact original user/assistant JSON. Only earlier text-only pairs with verbatim retained facts can be shortened; latest two user exchanges, app OCR/outcome markers, tool-bearing exchanges, signed thinking and unfamiliar blocks retain their guarded handling. Invalid, stale or duplicate attestations fall back to full replay. Structural fixtures cover old label/quantity/date references, corrections, saved foods, OCR and cancellation (dependent fixtures require exact context). The local paid opt-in adds matched photo-only and photo-plus-text-condensation synthetic drink pairs, alternating order. Reports provider input, cache reads/writes, output, elapsed time, independent proposal validation, complete comparable samples and estimated cost per successful first-pass proposal (includes completed failed samples in cost numerator; missing/unknown pricing or mismatched model/prompt invalidates comparison). Positive measured savings and valid outcomes on both arms are necessary for further review, not release approval. Offline synthetic results are not billed-token measurements. Broader live scenario coverage, repeated cache-controlled latency/cost runs and provider acceptance remain outstanding. No production routing, transcript mutation, automated semantic inference, API-key access or paid calls performed in this implementation slice.

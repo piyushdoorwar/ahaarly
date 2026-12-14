@@ -1,6 +1,6 @@
 # 30 App look refresh
 
-Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation); CI/preview/device acceptance pending; LK-33..35 borders and field outlines and LK-36..40 spacing Draft 2026-12-13, not built)
+Status: Approved (existing look built except LK-19 partly built; LK-20..32 interaction and button polish approved 2026-12-12, LK-21 shared action/capture sheet and editor focus slice implemented; LK-22 attachment/date/review/search touch-target slice implemented; LK-24/26/27 partial (including meal-plan action feedback, local label review, packaged portion and drink proposal validation, reviewed backup restore blocker feedback, and scoped food review action feedback, cited web-product confirmation feedback, catalog-sharing confirmation preview parity, and saved-food deletion/usage-clear preview parity); LK-31 automatic update check switch slice implemented (website build) Health Connect screen switch slice and Settings switch preview fixtures (pending, failure, opt-out cleanup) implemented; CI/preview/device acceptance pending; LK-33..40 approved 2026-12-14; single 16px browser design implemented; native parity tracked separately)
 
 The Developer Tools website (an internal tool I built elsewhere) has a look that works well:
 a deep header band with a two-tone title and quiet decorative shapes, a sidebar card whose
@@ -104,22 +104,21 @@ before it is built in Compose.
 
 ## Cards, tiles and starters
 
-- LK-06 **Icon tiles.** A card that names a thing leads with an icon tile: a 40dp square
+- LK-06 **Domain icon tiles.** A content card that names a thing may lead with an icon tile: a 40dp square
   with a 12dp radius in `primaryTint`, holding the role's icon (IC-03) at 20dp in `accent`.
   A compact header (LK-09) uses a 32dp tile with an 18dp icon. The lettered tile (IC-07)
   keeps its own look, since it stands for a food, not a kind.
-- LK-07 **Settings opens with tile cards.** Each place Settings leads to (AI setup, Health
-  Connect, Backup, Usage, Privacy Policy) is a card: icon tile, the name in `titleMedium`
-  `ink`, and one line in `bodyMedium` `muted` saying what is there ("Your Claude key and
-  model", "What Ahaarly reads and writes"), with a chevron at the trailing edge. Cards are
-  one column, two at 600dp and wider, 12dp apart. Controls that live on the main screen
-  (photo retention, release information) stay as rows, grouped in their own card. Pressed
-  or focused, a card shows a 3dp `accent` line along its bottom edge, as well as the ripple.
+- LK-07 **Settings uses navigation rows (revised by LK-43..46).** AI setup, Health Connect,
+  Backup and Usage form one Connections group; Privacy Policy and Terms of Service form a
+  Legal group. A single column of flat rows uses a plain leading icon, readable title and
+  optional muted description, and a trailing chevron. The whole row is actionable. Settings
+  controls use open labelled sections. Important account content may use one filled surface.
+  Interaction feedback follows LK-45; no resting outline around rows or icon tiles.
 - LK-08 **Starters are cards.** The empty conversation (EC-01) keeps the bowl mark and
   prompt, adds one line under the prompt in `bodyMedium` `muted` ("Tell me what you ate, or
   send a photo."), and shows its starters as full-width outlined cards instead of chips:
-  `surface`, 1dp `border`, 16dp radius, 16dp by 14dp padding, `bodyLarge` `ink` text, 8dp
-  apart, with the LK-07 pressed line. Under the composer, only while the chat has no
+  `surfaceRaised` fill, no resting border, 16dp radius, `bodyLarge` `ink` text, 8dp
+  apart, with the LK-45 focus/pressed feedback. The equal-width starter stack is centered on the same axis as the mark and prompt, fills the available width up to 372dp (372px in preview), and centers each label. Under the composer, only while the chat has no
   messages, one line in `labelSmall` `muted` with an info icon: "Estimates can be wrong.
   Check them before you save." Follow-up buttons (FU-01) stay chips.
 
@@ -241,7 +240,7 @@ validation gate. Existing secure-key handling, confirmations and persistence con
 remain unchanged. CI, actual timing/accessibility/geometry checks, broader failure and
 retry fixtures, and remaining app/admin/public surfaces are still pending.
 
-## Borders, dividers and field outlines (LK-33..35, Draft 2026-12-13; not built)
+## Borders, dividers and field outlines (LK-33..35, Approved 2026-12-14; native parity pending)
 
 Source: uploaded `uiux3.mp4` (~85 seconds), "Stop adding borders", seven rules on a dark
 settings panel: space instead of lines between groups, a background shift instead of a
@@ -261,8 +260,7 @@ card, which stays Ahaarly's look (a fill alone cannot separate a card in light m
   Food log meal groups, Dashboard sections, Health Connect permission groups) are separated
   by a 24dp gap and their own label, not by a divider. Inside a bordered card, a sub-group is
   separated by spacing or a `surfaceSubtle` fill, never by a second, nested border (extending
-  the saved-food snapshot rule in DESIGN.md to every card). Cards keep their 1dp `border`;
-  this does not swap card borders for fills.
+  the saved-food snapshot rule in DESIGN.md to every card). Complex content cards keep a quiet boundary where needed; simple action cards and navigation under LK-43..46 use fill or open rows.
 - LK-34 **One line per edge, inset in lists, horizontal in tables.** A list inside a bordered
   card draws a divider only between rows: none above the first row or under the last, where
   the card's border already is. In icon-led rows (tile or glyph, then text, such as
@@ -276,16 +274,14 @@ card, which stays Ahaarly's look (a fill alone cannot separate a card in light m
 - LK-35 **Field outlines are visible at rest; borders otherwise mean state.** A new token,
   `fieldBorder`, outlines every editable field at rest: text fields, form dropdowns
   (SelectField), the secure key field, and admin `input`, `select` and `textarea`. It meets
-  at least 3:1 against both `surface` and `background` in each theme (WCAG 1.4.11). Proposed
-  values, to be confirmed in the preview: light `#7F8B84` (about 3.5:1 on `surface`), dark
+  at least 3:1 against both `surface` and `background` in each theme (WCAG 1.4.11). Approved
+  values: light `#7F8B84` (about 3.5:1 on `surface`), dark
   `#757A77` (about 3.8:1 on `surface`). Focused fields keep `accent`, invalid fields
   `danger`, and a disabled field may fall back to `border` (disabled controls are exempt) as
   long as its label stays readable. `border` and `borderStrong` keep their values, so cards
   and dividers stay quiet. Map `fieldBorder` through the field colours, not by raising
   Material's `outline` role for every component, unless an audit shows nothing else reads
-  `outline`. The composer keeps its quiet panel (LK-02): the preview compares its panel in
-  `border` and `fieldBorder`, and it changes only if the comparison shows the plain panel is
-  hard to find. Outside fields, a neutral border never signals state: focus, selection,
+  `outline`. The composer keeps its quiet panel (LK-02): its resting panel uses `border`, not `fieldBorder`; focus uses `accent`. There is no alternate composer design. Outside fields, a neutral border never signals state: focus, selection,
   pressed and error use `accent` or `danger` (LK-07, LK-21), so no card gets a darker or
   thicker neutral border on press or hover. DESIGN.md's token table (where `borderStrong`
   is still described as the focused field border) and component rules are updated with the
@@ -295,10 +291,10 @@ card, which stays Ahaarly's look (a fill alone cannot separate a card in light m
 
 Preview first (LK-25): update the `ui-preview/` Settings, Profile, Food log and review-sheet
 examples, check light and dark, large text and narrow widths, then change the composables.
-Nothing here is built, and approval of this section does not mark anything built.
+The preview is implemented; native parity must be verified separately.
 Terms: no change (visual only; no new feature, data flow, AI output or third-party service).
 
-## Spacing scale, groups, margin and padding (LK-36..40, Draft 2026-12-13; not built)
+## Spacing scale, groups, margin and padding (LK-36..40, Approved 2026-12-14; native parity pending)
 
 Source: uploaded `uiux4.mp4` (~38 seconds), "Messy to clean, 5 spacing rules", on a booking
 screen: adding more space is the mistake (things float apart and the primary button drops
@@ -346,8 +342,7 @@ over its value), so the scale keeps 4 and 12 and drops 20.
   content inside a card is indented only by the card's padding. Sheets and dialogs use the
   same `l` inset. This deliberately changes the chat's side inset from 20 to 16dp, an
   exception to LK-02's "current layout", because one line on every page matters more than
-  4dp; the preview compares the chat at 16 and 20dp, and if 20dp wins it becomes the margin
-  for every page instead, never a second value. *(test: page content paddings in `ui/` use
+  4dp; 16dp is the approved margin for every page, with no alternate design or gutter selector. *(test: page content paddings in `ui/` use
   `AhaarlySpacing.l` as their horizontal inset)*
 - LK-39 **A card's padding is the same on every side.** Cards, sheets, dialogs, banners and
   the band have one inner padding on all four sides: `l` for cards, sheets, dialogs and
@@ -366,8 +361,7 @@ over its value), so the scale keeps 4 and 12 and drops 20.
 
 Preview first (LK-25): apply the scale, margin and padding to the `ui-preview/` chat, Food
 log, Dashboard, My Foods, Settings and review-sheet examples, check light and dark, large
-text, 360dp and 600dp widths, then change the composables screen by screen. Nothing here is
-built, and approval of this section does not mark anything built.
+text, 360dp and 600dp widths, then change the composables screen by screen. The preview is implemented; native spacing migration and device acceptance remain separate.
 Terms: no change (visual only; no new feature, data flow, AI output or third-party service).
 
 ## Not taken from the website
@@ -474,3 +468,129 @@ Browser/device timing, focus return and accessibility acceptance remain pending.
 Preview first (LK-25): scoped opener identity, nested dismissal, focus preservation on modal redraw and Tab/Shift+Tab wrapping exclude disabled, hidden and inert background controls; Escape follows existing cancellation. Android shared ActionSheet/CaptureSheet and DialogHeader stage keyboard focus on Close (or the first available action for an untitled sheet), retain native modal accessibility/window isolation, and route Escape to the existing guarded dismissal. Attachment, food log add, My Foods barcode/manual add/detail actions and draft review, message options, label insight and backup option openers use a window-aware return target; nested capture/review chains wait for the surviving window and removed targets fall back where available. No forced keyboard display, added animation, scroll reset or save bypass. Existing native AlertDialog and other specialised modal paths are not all migrated. CI smoke, device TalkBack/keyboard, browser focus, reduced-motion and timing acceptance remain pending.
 
 LK-21 smoke recovery: the API 34 report showed a timeout at the initial ActionSheet Close focus, with seven other tests passing and one calibration test skipped. Observe native window focus and touch-mode transitions for each modal root, retry a rejected request over at most four placement frames (no animation or wall-clock gate), and establish/verify the emulator keyboard mode before activation. Keep all nested-close, Escape and draft-preservation assertions. CI rerun/device acceptance pending.
+
+LK-21 Rename Chat slice: native AlertDialog stages keyboard focus on Cancel in its own window without requesting the IME; Escape, Back, outside dismissal and Cancel share the existing MN-03 saving guard. On dismissal or acknowledged save the originating history row is restored by stable row identity, with Dashboard as fallback if the row is removed or filtered out. The browser alert has no Close icon; it stages focus on Cancel, matching native, and restores the originating row by chat ID, with a logical destination fallback. Regression checks cover keyboard dismissal, persistence guards, retained edits after failure and preview rename/return. Other specialized modal paths and physical-device accessibility acceptance remain pending.
+
+LK-24/25 interaction timing slice: the browser review workflow now measures a real click event to a scoped visible pending status plus a rendering-frame opportunity, with a 400 ms budget. Six samples cover Dashboard step refresh and Settings packaged-food preference persistence in ordinary, synthetic 2 s slow-response, and offline browser/fixture modes. Verify retained previous values, disabled repeat actions, truthful success/unchanged/failure and retry availability. Persist per-sample timing and exceptions as a CI artifact; no production telemetry, no real provider calls, no physical display-paint or Android timing claim. Other frequent paths, actual throttled production requests and physical-device acceptance remain pending.
+
+### LK-27 AI choice card validation slice
+
+SK-43: both food chat and My Foods use a shared Send blocker with visible text and
+accessible disabled-state description. The preview renders the same reason and checks
+it on dispatch. Selection, busy and answered behavior are unchanged. Unit and preview
+regressions added; CI/device/browser acceptance pending. No architecture or Terms change.
+
+### LK-27 composer Send validation slice
+
+Spec 14: shared Android composer Send gate supplies the visible and accessible reason, with no warning on mic or Stop. Preview gate also guards dispatch. No changes to chat requests, attachment limits, capture or dictation lifecycle. Regression tests added; CI/device/browser acceptance pending. No architecture or Terms change.
+
+### LK-27 attachment capacity feedback slice
+
+DC-09/10: photo-only actions use one capacity gate with a visible remove-photo recovery and accessible reason. Barcode scanning is independent of photo capacity; the existing photo removal and picker limits are unchanged. Preview and unit regressions added; CI/device/browser acceptance pending. No architecture or Terms change.
+
+### LK-24/26/27 camera capture readiness slice
+
+DC-10/BC-02: shared CameraX initialization feedback uses the existing reduced-motion-aware activity status; photo capture shares its eligibility and button copy, exposes accessible failure and retry, and retains the existing cancellation and fallback routes. Synthetic chat preview models local camera startup and capture, failure independent of connectivity, and ignores completion after dismissal. Unit and preview regressions added; CI/device/browser timing and accessibility acceptance pending. No architecture or Terms change.
+
+### LK-20/24/26 food preference suggestion feedback slice
+
+MP-35 / RSI-07: targeted Add/Not now pending copy and persisted outcome, duplicate guards, rejection and interrupted claim guidance; the existing account-bound preference write and manual recovery remain authoritative. Preview models local browser persistence and rollback, independently of connectivity. Regression tests added; CI/device/browser timing and accessibility acceptance pending. No architecture or Terms change.
+
+### LK-27 backup restore eligibility feedback slice
+
+BK-05a: reviewed Drive restore points and local/Drive replacement confirmation explain a conflicting chat/save or ongoing backup operation without discarding the review. Preview fixture and unit regression tests added; CI/device/browser acceptance pending. Existing restore and confirmation contracts are unchanged. No architecture or Terms change.
+
+### LK-24/26 chat-generated food review action feedback
+
+Spec 14: scoped preparation and dismissal feedback for food review offers and target choice. Guard repeated activation, keep failed selections retryable, and leave Save and removal confirmations unchanged. Unit and preview regressions added; CI/device/browser acceptance pending. No architecture or Terms change.
+
+### LK-24/26 web-product confirmation feedback
+
+SC-07: local save and save-before-share identify the pending choice, explain unavailable sharing, lock duplicate submission and retain retryable errors. Source opening failure is visible. Preview adds an invented cited result and failure fixture. Existing consent and persistence remain authoritative. CI/device/browser acceptance pending. No architecture or Terms change.
+
+### LK-25/26 catalog-sharing confirmation preview parity
+
+SC-08 / PK-18: align the label-sharing preview with the existing Android first-share decision and separate operator submission. Show scoped progress, preserve review on failure, and distinguish a local commit from a failed contribution. Guard repeated activation and Back; use synthetic fixtures only. CI/browser acceptance pending. No architecture or Terms change.
+
+### LK-25/26 destructive confirmation preview parity
+
+MF-16 / UL-05a: pending, failure/retry, cancel and committed local success for saved-food deletion and usage-log clear. Preserve target identity and unrelated records, guard repeat activation and dismissal; announce status on the initiating surface. Preview tests cover both flows and storage failure; manual browser/device and timing acceptance remains pending. No architecture or Terms change.
+
+### BK-16a Drive destructive-action preview parity
+
+LK-25/26: simulated account-bound confirmation, pending lock, partial deletion and paused revocation failures, retry and acknowledged completion. Local data remains untouched; no real cloud operations. CI and browser acceptance pending.
+
+### ST-05b key removal preview parity
+
+LK-25/26: synthetic pending, pre-deletion failure, partial cleanup failure, retry and completion states. No real credential operations; CI/browser acceptance pending.
+
+### GA-L2a account deletion submission preview parity
+
+LK-24/25/26: synthetic pending lock, retryable failure, accepted receipt, pending gate and session-rejection check path; no real account operations or local data removal. Regression tests added; CI/browser acceptance pending.
+
+### FL-18 Health Connect-only recovery preview parity
+
+LK-24/25/26: synthetic scoped row/dialog progress, mutually exclusive actions, retryable errors, stale target review and acknowledged fixture commits. No real external writes; CI/browser acceptance pending.
+
+### LK-33..40 approved design and implementation status
+
+The browser preview exposes one approved 16px gutter, seven-value spacing scale, section separation, card padding, inset receipt/list lines, field-only resting contrast, focus/error states, quiet composer and touch-target/row spacing rules. Theme, device and text controls remain; competing design/composer controls are removed. Native implementation now includes the shared spacing token, 16dp primary page insets for chat, food log, Dashboard, Drinks, My Foods, Food detail and Settings, quiet composer and the shared dropdown field-border token with a contrast test. Native token migration now covers ordinary padding and gaps in Settings, chat, food capture, Dashboard, shared components, auth, privacy and site-update UI (LK-36); common off-scale values map to nearby approved tokens and fixed icon/target dimensions are unchanged. Shared Settings group spacing and the remaining chat page gutter literals now use tokens. The regression test checks the approved scale and direct literal spacing in the core migrated screens. Context-dependent offsets, semantic grouping, divider alignment, remaining complex expressions and actual browser/native layout, touch-target and device acceptance still need review; do not mark LK-36..40 fully Built. WS-11/12 actual admin/public alignment remains separate.
+
+LK-35 Settings field slice: shared native field colours now cover Profile, SelectField, secure API key, custom glass size and food preference/country inputs. Resting/focused/error/disabled mapping is regression-tested; food capture/editor fields are covered by the follow-up below; CI/device acceptance remains pending.
+
+LK-35 food capture/editor slice: shared outlined field colours now cover saved-food entry and search, nutrition proposal review, packaged portion and barcode entry, local label review, drink editing, food log, chat rename/report and the active drawer search field. The quiet chat composer remains exempt. The existing light/dark field palette and contrast regression tests apply; Android CI and device acceptance remain pending. Authentication and Terms fixtures do not approve unrelated GA/NB requirements. Future UI changes update this single design and the specification together.
+
+LK-25 browser review foundation: path-filtered Playwright workflow measures selected frame/gutter dimensions, field styles in light/dark and input retention while changing theme/device/text controls, and captures synthetic chat/Settings/AI setup screenshots. Actual rendered visual review and device acceptance remain pending.
+
+LK-22/40 preview action reachability: review/save, packaged portion and entry/saved-food editor validation footers remain outside the scrolling region. Existing validation and confirmation contracts are unchanged. Browser geometry checks pending; no Android draft-theme migration.
+
+Management preview alignment: LK-22/24/26/27/31 Profile pinned Save, failed local-save retry, structured preference chips, Today's plan panel, daily suggestion toggle and scoped step refresh states. Draft management layouts avoid double dashboard insets and wrap headers/controls. Browser/device acceptance pending; no production theme change.
+
+LK-25 cross-surface review: see [screen and state coverage](../ui-preview/coverage.md) for the explicit screen inventory, requirement groups, automated journey evidence and outstanding release gates. Coverage is not a claim that every state or device has been accepted. WS-11/12 draft fixture comparisons and remaining Settings preview parity are included; production Draft changes remain unapproved.
+
+### 2026-12-14 canonical polish (approved)
+
+- LK-02/08/27: no redundant idle composer helper such as “Type a message or attach a photo.” The placeholder, attachment and dictation controls are sufficient. Empty text/whitespace still cannot send; preserve actionable blocking feedback when the Send action is visible, and keep the existing estimate warning on empty chats. Apply to day and My Foods chat.
+- LK-08: center the equal-width starter stack (maximum 372dp) and every label below the centered prompt. Existing starter selection, focus and eligibility behavior is unchanged.
+- LK-41: app surfaces (drawer history, chat, lists, sheets and tables) use natural native scrolling with no persistent scrollbar/thumb. Preview hides scrollbar chrome within the simulated app while keeping touch, mouse wheel, keyboard and programmatic scrolling. Do not hide the host browser's scrollbar or change overflow to hidden to achieve this. Native LazyColumn scrolling remains unchanged.
+- LK-42 / LI-10/11: compact contextual info glyphs use 16dp (16px at default preview text size), muted tint, vertically centered next to the row text, with a separate 48dp minimum actionable target and accessible label. Do not shrink the hit area or replace regular navigation/menu icons. Larger preview text may scale the glyph to 20px. Existing small inline estimate/warning glyphs remain unchanged.
+
+Preview and native starter/label changes implemented; browser visual, CI and device acceptance pending.
+
+## LK-43..46 — Surface hierarchy and navigation convention (Approved 2026-12-14)
+
+Reference: operator's Ahaarly Settings and Uber Account screenshots (2026-12-14). Uber shows filled shortcut/promotion surfaces only where useful, and a flat list of secondary destinations with aligned icons, titles and optional supporting copy. Ahaarly's screenshot repeats a container outline and tinted icon background for every destination. Related external reference: [Uber Base](https://base.uber.com/), [navigation header](https://base.uber.com/6d2425e9f/v/0/p/34a642-navigation-header), [elevation](https://base.uber.com/6d2425e9f/p/595594-elevation). This is an Ahaarly convention derived from the comparison, not an assertion that Uber uses our exact tokens.
+
+- LK-43 **Navigation is a row, not a card.** Use a single-column, flat, fully tappable row for ordinary destinations, even on tablets inside the centered column. Use a 40dp leading alignment slot with a plain 20dp accent glyph, no icon tile fill/outline; 12dp text gap; title in titleMedium/ink, optional bodyMedium/muted secondary line; 20dp muted trailing chevron for navigation to another screen. No chevron for toggles, direct actions or informational text. Minimum 56dp row height (48dp target minimum), 8dp vertical padding, 16dp page margin; wrap copy, do not clip. Group related rows by their heading and whitespace, not individual outlines. Preserve all existing destinations, actions, status, accessibility labels and navigation.
+- LK-44 **Choose the surface by purpose.** Account identity and simple standalone action cards (starters, update shortcuts) may use surfaceRaised with 16dp radius, 16dp padding, no resting border and no shadow. Filled cards have 8–12dp separation; ordinary navigation rows need neither fill nor border. Complex nutrition/receipt/data cards retain their existing boundary where a fill alone is insufficient, especially in light theme. Editable fields, selection, errors, keyboard focus and other semantic boundaries retain appropriate outlines. No blanket removal of borders or icon tiles; domain illustrations/food tiles and table headers retain their purpose.
+- LK-45 **Interaction is not decoration.** Flat rows and filled actions show ripple/pressed fill and a visible accent focus outline or accent underline; never add a permanent neutral border to imply clickability. Keep the navigation chevron, accessible single row action and 48dp independent target for separate controls. Use existing green brand and DM Sans, not Uber's brand or assets.
+- LK-46 **Group and migrate consistently.** Settings: account block, Connections (AI setup, Health Connect, Backup, Usage), Legal (Privacy Policy, Terms of Service), then existing preference/About/account management sections, with 24dp between major groups and 8dp inside them. Controls and descriptions keep their existing behavior and validation; retain sign-out and deletion affordances. Apply the shared navigation-row and filled-action convention to equivalent app destinations and simple actions (Settings/subpages, update shortcuts, drawer navigation, chat starters); audit other screens by semantic role before migration. Do not restyle complex receipts, input fields or food tiles just because they have a border. Keep one approved UI; no comparison modes. Spec and DESIGN.md are updated before code, then preview and Compose. Acceptance: light/dark, 360/412/600 widths, large text, focus, no resting borders on navigation, visible chevrons, normal scrolling and unchanged actions. Record partial implementation and outstanding screen-by-screen audit honestly.
+
+Terms impact: none; presentation only. Implementation: Settings grouped flat rows and account fill in Android and preview; shared AppNavigationRow also replaces SettingsRow, shared InteractiveCard uses filled borderless action styling (chat starters and update shortcuts), and preview starter style matches. The drawer Dashboard destination uses the shared navigation-row convention (plain 20dp glyph and trailing chevron; preview parity); New chat remains a direct action without a chevron. Complex card and field boundaries deliberately unchanged. Other screen-by-screen audit, CI and device acceptance remain pending.
+
+### LK-47 Form hierarchy and identity (Approved 2026-12-14)
+
+Apply PR-11..14 throughout equivalent forms: plain selectable text for read-only values rather than imitation inputs; compact accessible photo edit control; purpose-based form sections with 24dp gaps and 12dp field spacing, functional editable outlines, visible unit suffixes, responsive field pairs, pinned primary form action enabled only for valid changes. Preserve privacy disclosures, errors, save/retry and accessibility. No change to underlying models or data flows.
+
+### LK-48 Dashboard information hierarchy (Approved 2026-12-14)
+Summaries prioritize primary actual values, small units, progress and concise target context; secondary metrics use open aligned rows, details remain on demand. Use filled borderless metric cards where surface contrast suffices, plain header glyphs and navigation chevrons; retain distinct add/refresh/source controls and functional outlines. Weekly summaries use trends, coverage and expandable daily values, not duplicated daily layouts. Meal summaries prioritize the next unlogged item. Apply DH-21..24; avatar edit actions group under one affordance (PR-15).
+
+### LK-49 Settings subpage hierarchy (Approved 2026-12-14)
+Major destinations retain branded page bands; secondary forms, connection management, analytics and legal reading use compact plain back headers. Status-first filled surfaces for connections and analytics; a single primary action, quiet overflow for less frequent/destructive actions with confirmation, open rows and sections for remaining actions. Use 16dp gutters, 24dp major-group spacing, 12dp related field spacing, 48dp targets, responsive wrapping, meaningful feedback and no unnecessary resting outlines. Use progressive disclosure for advanced detail without hiding errors, consent, billing or data handling. Legal reading preserves full text and external official document links. See ST-22..24, BK-25 and HC/UL refinements. One design only; spec precedes code.
+
+### LK-50 Contextual information polish (Approved 2026-12-14)
+Avoid repeating page titles or states already communicated by a status card. Place short explanatory notes immediately after the related action or control, using a plain muted 16dp information glyph and bodySmall text, top aligned with an 8dp gap, no new card or tap target for static text. Avoid duplicating disclosures within a screen; keep necessary safety, privacy, cost and recovery messages visible. Use explicit status labels when a state is otherwise ambiguous. Apply first to Backup, Health Connect and AI setup; no consent, permission or persistence changes. Information that requires user action keeps its accessible button and touch target.
+
+### LK-51 Semantic spacing and visual grouping (Approved 2026-12-14)
+Spacing conveys relationships, not merely a uniform rhythm. Title and its supporting subtitle, identity/account, label/value or short description belong in one leading text column: use zero added vertical gap by default (up to 4dp where necessary for readability), preserving natural line height. A trailing icon or 48dp action belongs beside the entire group and must never insert vertical space between its text lines. Use 8–12dp between distinct content blocks within a card (12dp for identity to status), 24dp between major sections. A shared compact heading component must wrap long text and respect font scaling without shrinking touch targets. Apply to status cards, navigation rows, identity blocks and equivalent metric/label groups; do not flatten form field spacing. Acceptance: verify actual title/subtitle bounds and following block spacing in preview at normal and enlarged text, and native layout where available. Backup provider/email is the reference example. No behavior changes.
+
+### LK-52 Preserve effective patterns during refinement (Approved 2026-12-14)
+Do not replace a clear existing interaction simply to make a screen look different. Full-width single-choice period tabs use equal segments, a visible selected state, 48dp targets and readable labels; unrelated overflow actions belong with their owning summary. For analytics, use one purposeful summary surface, open charts/legends, aligned tabular values and left-aligned expandable section headings with trailing chevrons. Compare actual before/after geometry and hierarchy, including narrow and enlarged text. See UL-06; retain functional and accessible behavior.
+
+LK-33/34 list-boundary slice (2026-12-14): Food Log meal groups use whitespace instead of rules; Usage history draws only between calls within each day in native and preview; weekly daily values, nutrient detail and saved-food change lists use a shared between-row divider. Drink-only proposal rows use the text-aligned inset; receipt rows derive their existing inset from the leading icon and gap. Preserve nutrition tables, label rules, receipt status and persistent header/footer boundaries. Native and preview regression tests added. Full cross-screen visual and physical-device acceptance remains pending.
+
+LK-51 compact information slice (2026-12-14): shared native CompactInfoGroup now covers Settings status/identity and navigation copy, Profile name/email, Usage cost/metric/chart headings, Dashboard actual/label, macro values, weekly summary and selected-day details. Preview groups Profile identity, Usage chart and Dashboard daily/weekly values; preserves selectable email, existing action targets and separate form spacing. Added preview structure and rendered geometry checks at normal and enlarged text. Android CI, browser review and physical-device visual acceptance remain pending; no change to data, actions or consent.
+
+LK-21 backup modal slice (2026-12-14): Backup stages keyboard focus on non-destructive Cancel and returns to the initiating restore/import/options control or surviving export row after the modal chain. Canonical browser and Android smoke regression coverage added; CI and physical-device/TalkBack acceptance pending. See spec 09. No restore policy or data-flow change.
+
+LK-21 / UL-05a: Usage options-to-clear confirmation retains focus ownership. Cancel is safe entry and is restored after failure; cancellation restores the initiating overflow control, and committed clear selects the surviving active period rather than a disappearing overflow action. Android and preview regression coverage added; CI/device acceptance pending.

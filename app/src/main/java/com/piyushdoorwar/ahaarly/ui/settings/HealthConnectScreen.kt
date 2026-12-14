@@ -25,17 +25,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.health.HealthConnectGateway
-import com.piyushdoorwar.ahaarly.ui.dashboard.DashboardViewModel
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 @Composable
 internal fun HealthConnectScreen(
-    vm: SettingsViewModel, dashboard: DashboardViewModel, onBack: () -> Unit, openIntent: (Intent) -> Unit,
+    vm: SettingsViewModel, onBack: () -> Unit, openIntent: (Intent) -> Unit,
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val preferences by vm.preferenceWrites.collectAsStateWithLifecycle()
     val permissions by vm.permissions.collectAsStateWithLifecycle()
     val colors = LocalAhaarlyColors.current
     val gateway = vm.gateway
@@ -43,12 +44,13 @@ internal fun HealthConnectScreen(
     val mayRead = gateway.readPermission in permissions
     val mayWrite = gateway.writePermission in permissions
     var manageError by rememberSaveable { mutableStateOf(false) }
+    var sharingExpanded by rememberSaveable { mutableStateOf(false) }
 
     val nutritionLauncher = rememberLauncherForActivityResult(gateway.permissionContract()) { vm.refreshPermissions() }
     var pendingSource by rememberSaveable { mutableStateOf<DashboardSource?>(null) }
     val dashboardLauncher = rememberLauncherForActivityResult(gateway.permissionContract()) { granted ->
         pendingSource?.let { source ->
-            if (gateway.dashboardPermission(source) in granted) dashboard.setSource(source, true)
+            if (gateway.dashboardPermission(source) in granted) vm.setDashboardSource(source, true)
         }
         pendingSource = null
         vm.refreshPermissions()
@@ -59,7 +61,7 @@ internal fun HealthConnectScreen(
     }
 
     val hydrationLauncher = rememberLauncherForActivityResult(gateway.permissionContract()) { granted ->
-        if (gateway.hydrationWritePermission in granted) dashboard.setSync(true)
+        if (gateway.hydrationWritePermission in granted) vm.setHydrationSync(true)
         vm.refreshPermissions()
     }
     var consentKind by rememberSaveable { mutableStateOf<HealthKind?>(null) }
@@ -90,22 +92,21 @@ internal fun HealthConnectScreen(
             dismissButton = { TextButton(onClick = { consentKind = null }) { Text("Cancel") } },
         )
     }
-    SettingsPage("Health Connect", onBack) {
+    SettingsPage("Health Connect", onBack, groupSpacing = AhaarlySpacing.xl) {
         if (!available) {
             item { Text("Health Connect is unavailable on this device.", color = colors.muted) }
             return@SettingsPage
         }
 
         item {
-            SettingsSection("Nutrition permissions", separated = false) {
-                Text(
+            SettingsStatusCard {
+                SettingsHeadingText("Nutrition access",
                     when {
                         mayRead && mayWrite -> "Ahaarly can save and read nutrition records."
                         mayWrite -> "Ahaarly can save nutrition records. Read access is off."
                         mayRead -> "Ahaarly can read nutrition records. Write access is off."
                         else -> "Nutrition read and write access is off."
                     },
-                    color = colors.muted, style = MaterialTheme.typography.bodyMedium,
                 )
                 if (!mayRead || !mayWrite) {
                     OutlinedButton(
@@ -124,7 +125,8 @@ internal fun HealthConnectScreen(
             }
         }
         item {
-            SettingsSection("Dashboard data") {
+            SettingsSection("Dashboard data", separated = false) {
+                Text("Read data locally for your dashboard.", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
                 DashboardSource.entries.forEach { source ->
                     val (label, reconnectLabel) = when (source) {
                         DashboardSource.NUTRITION -> "Nutrition from other apps" to "Reconnect nutrition"
@@ -133,10 +135,12 @@ internal fun HealthConnectScreen(
                     }
                     val granted = gateway.dashboardPermission(source) in permissions
                     val on = source in settings?.dashboardSources.orEmpty()
-                    HealthSwitch(label, on, enabled = settings != null, paused = on && !granted) { wanted ->
-                        if (!wanted || granted) dashboard.setSource(source, wanted)
+                    val key = HealthSwitchPreference.source(source)
+                    HealthSwitch(label, on, enabled = settings != null && preferences.canEdit(key), paused = on && !granted) { wanted ->
+                        if (!wanted || granted) vm.setDashboardSource(source, wanted)
                         else requestSource(source)
                     }
+                    PreferenceFeedbackRow(preferences, key, vm::retryPreference)
                     if (on && !granted) {
                         TextButton(onClick = { requestSource(source) }) { Text(reconnectLabel) }
                     }
@@ -144,13 +148,16 @@ internal fun HealthConnectScreen(
             }
         }
         item {
-            SettingsSection("Drink sync") {
+            SettingsSection("Write to Health Connect", separated = false) {
                 val hasWriteAccess = gateway.hydrationWritePermission in permissions
                 val on = settings?.hydrationSync == true
-                HealthSwitch("Sync logged drinks", on, enabled = settings != null, paused = on && !hasWriteAccess) { wanted ->
-                    if (!wanted || hasWriteAccess) dashboard.setSync(wanted)
+                val key = HealthSwitchPreference.DRINK_SYNC
+                HealthSwitch("Sync logged drinks", on, enabled = settings != null && preferences.canEdit(key),
+                    paused = on && !hasWriteAccess) { wanted ->
+                    if (!wanted || hasWriteAccess) vm.setHydrationSync(wanted)
                     else hydrationLauncher.launch(setOf(gateway.hydrationWritePermission))
                 }
+                PreferenceFeedbackRow(preferences, key, vm::retryPreference)
                 if (on && !hasWriteAccess) {
                     TextButton(onClick = { hydrationLauncher.launch(setOf(gateway.hydrationWritePermission)) }) {
                         Text("Restore hydration write access")
@@ -159,20 +166,20 @@ internal fun HealthConnectScreen(
             }
         }
         item {
-            SettingsSection("Body and activity") {
+            SettingsSection("Share with Claude", separated = false) {
                 // HX-01: each kind is off until I turn it on; Claude reads it only when it asks.
-                Text(
-                    "When you turn on a kind, Ahaarly may send daily summaries of it to Anthropic (Claude) when your chat question needs that data. Each kind is optional.",
-                    color = colors.muted, style = MaterialTheme.typography.bodyMedium,
-                )
-                HealthKind.entries.forEach { kind ->
+                SettingsInfoNote("Optional health summaries may be sent to Anthropic (Claude) when your chat question needs them. Dashboard reads do not enable AI sharing.")
+                SettingsDisclosure("Manage AI health access", sharingExpanded) { sharingExpanded = !sharingExpanded }
+                if (sharingExpanded) HealthKind.entries.forEach { kind ->
                     val permission = gateway.permission(kind)
                     val on = settings?.sharedKinds?.contains(kind) == true && permission in permissions
-                    HealthSwitch(kind.label, on, enabled = settings != null) { wanted ->
+                    val key = HealthSwitchPreference.shared(kind)
+                    HealthSwitch(kind.label, on, enabled = settings != null && preferences.canEdit(key)) { wanted ->
                         if (wanted) consentKind = kind else vm.setShared(kind, false)
                     }
+                    PreferenceFeedbackRow(preferences, key, vm::retryPreference)
                 }
-                if (settings?.sharedKinds.orEmpty().isNotEmpty()) Text(
+                if (sharingExpanded && settings?.sharedKinds.orEmpty().isNotEmpty()) Text(
                     "Turning a kind off stops new lookups for Claude. Use Health Connect to remove the read permission.",
                     color = colors.muted, style = MaterialTheme.typography.bodySmall,
                 )
@@ -188,7 +195,7 @@ private fun HealthSwitch(
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

@@ -116,9 +116,16 @@ def favicon():
     return ET.tostring(svg, encoding="utf-8")
 
 
+def insight_rules():
+    """Expose the checked-in shared rules only, not the rest of the repository."""
+    rules = PREVIEW.parent / "shared/label-insights/LI-2026-1.json"
+    return b"const PreviewInsightRules = " + rules.read_bytes() + b";\nconst PreviewInsightRulesV2 = " + (rules.parent / "LI-2026-2.json").read_bytes() + b";\n"
+
+
 class PreviewHandler(SimpleHTTPRequestHandler):
     def send_head(self):
         asset = {
+            "/label-insights-rules.js": (insight_rules, "application/javascript; charset=utf-8"),
             "/": (page, "text/html; charset=utf-8"),
             "/index.html": (page, "text/html; charset=utf-8"),
             "/assets/mark.svg": (favicon, "image/svg+xml"),

@@ -1,6 +1,6 @@
 # 13 My Foods
 
-Status: Approved (previous requirements built; MF-16 and MF-17/RSI-05 implemented, CI and device acceptance pending; remaining spec 33 learning integration planned). Previous status: Built
+Status: Approved (previous requirements built; MF-16 (including LK-25 deletion preview parity) and MF-17/RSI-05 implemented, CI and device/browser acceptance pending; remaining spec 33 learning integration planned). Previous status: Built
 
 My Foods is a personal library of foods I eat again. A saved item supplies the nutrition
 values for a later entry, such as a Third Wave Coffee café latte or Amul rabdi.
@@ -225,3 +225,5 @@ RSI-06..08 ([spec 33](33-ai-continuous-improvement.md)): confirmed food/portion 
 LK-20..25 (spec 30): preserve list identity/scroll and selection during search, recheck, edit and save; give scan/add/search reachable, labelled targets; expose contextual secondary actions without concealing manual entry. Keep unknown nutrition and provenance visible. Confirm only successful persistence, distinguish shared/catalog review from local save, preserve draft values and support retry. Preview scan, lookup/no match, edit, confirmed save and failure.
 
 Button microinteractions (LK-26..30): explain disabled Save (e.g. missing positive portion/required nutrients) beside the action; optional nutrients remain unknown, not zero. Reuse existing Barcode and add action sheets, show pending/local save/catalog status truthfully, retain form on error. Optional shared-element detail transition must preserve search/scroll/back; do not introduce extra floating plus or gesture-only delete.
+
+MF-16 / LK-25/26 deletion preview acceptance slice: show the reviewed saved-food identity, lock duplicate and different-target activation and dismissal while the simulated local deletion runs, retain the exact confirmation on failure with Retry or Cancel, and navigate back only on committed success. Historical food log rows and unrelated saved foods remain unchanged. Synthetic browser storage only. Regression tests added; CI and manual browser acceptance pending.

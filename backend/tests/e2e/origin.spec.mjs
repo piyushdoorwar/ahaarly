@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 
+
 const ALLOWED_EXTERNAL_HOSTS = new Set([
   "static.cloudflareinsights.com",
 ]);
@@ -111,13 +112,26 @@ test("WS-09/10: APK activation acknowledges request without claiming completion 
   const link = page.locator("[data-download]").first();
   await expect(link).toHaveAttribute("href", /ahaarly-1\.2\.3\.apk$/);
   await expect(page.locator("[data-download-meta]").first()).toContainText("Version 1.2.3");
-  const before = await link.boundingBox();
+  // Focus may scroll the viewport (smooth scrolling is enabled on the site).
+  // Measure document coordinates, not viewport coordinates, after fonts and focus.
+  await page.evaluate(() => document.fonts.ready);
   await link.focus();
+  await expect(link).toBeFocused();
+  const geometry = () => link.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return { x: rect.left + window.scrollX, y: rect.top + window.scrollY,
+      width: rect.width, height: rect.height };
+  });
+  const before = await geometry();
   const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
   expect(download.suggestedFilename()).toBe("fixture.apk");
   await expect(link.locator("[data-download-feedback]")).toHaveText("Download requested");
   await expect(page.locator(".download-live-status")).toHaveText("Download requested. Check your browser downloads.");
-  expect(await link.boundingBox()).toEqual(before);
+  const after = await geometry();
+  for (const key of ["x", "y", "width", "height"]) {
+    // Permit subpixel rounding only; still catch any real layout shift.
+    expect(Math.abs(after[key] - before[key]), "download geometry: " + key).toBeLessThanOrEqual(0.5);
+  }
   await expect(link.locator("[data-download-feedback]")).toHaveText("");
   await expect(page.locator(".download-live-status")).toHaveText("");
   await expect(link).toHaveAttribute("href", /ahaarly-1\.2\.3\.apk$/);
@@ -359,11 +373,69 @@ test("PL-28 / SU-02 / LI-22: Terms and every public page footer expose legal not
   await page.locator("footer").getByRole("link", { name: "Terms of Service" }).click();
   await expect(page).toHaveURL(new URL("/terms/", baseURL).href);
   await expect(page.getByRole("heading", { name: "Terms of Service", exact: true })).toBeVisible();
-  const insights = page.locator("section").filter({ has: page.getByRole("heading", { name: "Label insights", exact: true }) });
+  const insights = page.locator("section").filter({ has: page.getByRole("heading", { name: /^8\. Label insights$/ }) });
   for (const phrase of ["Experimental", "Not FSSAI labels", "They can be wrong", "Missing data means missing labels",
     "Not every food is checked", "Not a rating or advice", "No reliance", "Turning it off"]) {
     await expect(insights).toContainText(phrase);
   }
   await expect(page.getByRole("link", { name: "account deletion page" })).toHaveAttribute("href", "../delete-account/");
   expect(unexpected).toEqual([]);
+});
+
+// WS-13: capture the real refreshed site without the previous draft CSS overlay.
+test("WS-13 public site spacing and responsive visual acceptance",async({browser,baseURL},testInfo)=>{
+  const context=await browser.newContext({baseURL,viewport:{width:1280,height:900},reducedMotion:"reduce",colorScheme:"light"});
+  try{
+    const page=await context.newPage();
+    await page.route("https://static.cloudflareinsights.com/**",route=>route.fulfill({status:200,contentType:"application/javascript",body:""}));
+    await page.route("https://accounts.google.com/gsi/**",route=>route.fulfill({status:200,contentType:"application/javascript",body:""}));
+    for(const [path,name] of [["/","home"],["/privacy/","privacy"],["/terms/","terms"],["/releases/","releases"],["/delete-account/","delete-account"]]){
+      for(const [theme,width] of [["light",1280],["dark",390]]){
+        await page.emulateMedia({colorScheme:theme,reducedMotion:"reduce"});await page.setViewportSize({width,height:900});
+        const response=await page.goto(path);expect(response.status()).toBe(200);
+        expect(await page.locator("html").getAttribute("data-review-surface")).toBeNull();
+        await expect(page.locator("h1").first()).toBeVisible();
+        if(path==="/"){await expect(page.locator(".screen-example")).toHaveCount(2);await expect(page.locator("#mockReview")).toBeVisible();}
+        expect(await page.locator("html").evaluate(e=>e.scrollWidth)).toBeLessThanOrEqual(width);
+        expect(await page.locator("html").evaluate(e=>getComputedStyle(e).getPropertyValue("--space-l").trim())).toBe("16px");
+        const file=testInfo.outputPath("site-"+name+"-"+theme+"-"+width+".png");
+        await page.screenshot({path:file,fullPage:true,animations:"disabled"});
+        await testInfo.attach(name+"-"+theme+"-"+width,{path:file,contentType:"image/png"});
+      }
+    }
+  }finally{await context.close();}
+});
+
+// WS-13: current Day Chat demo and truthful sample-only outcomes.
+test("WS-13 refreshed demo supports keyboard, attachment disclosure, cancel, local receipt and reset",async({page,baseURL})=>{
+ const {errors,unexpected}=guardExternalRequests(page,baseURL);await page.goto("/");
+ const phone=page.locator("#phone");
+ await expect(phone.locator(".app-date b")).toHaveText("Ahaarly");
+ await expect(phone.getByRole("img",{name:"Food log"})).toBeVisible();
+ await expect(phone.locator('.composer use[href$="#i-camera"]')).toHaveCount(0);
+ const attach=phone.getByRole("button",{name:"Attachment options"});await attach.focus();await page.keyboard.press("Enter");
+ await expect(phone.locator("#mockAttachmentOptions")).toContainText("Scan barcode");
+ await page.keyboard.press("Escape");await expect(attach).toBeFocused();
+ const review=phone.getByRole("button",{name:"Review and save"});await review.focus();await page.keyboard.press("Enter");
+ const dialog=phone.getByRole("dialog",{name:"Review and save"});await expect(dialog).toBeVisible();
+ await expect(dialog.getByRole("button",{name:"Back"})).toBeFocused();
+ await page.keyboard.press("Escape");await expect(review).toBeFocused();
+ await review.click();await dialog.getByRole("button",{name:"Save"}).click();
+ await expect(phone.locator("#mockSync")).toHaveText("Saved locally · demo");
+ await expect(page.locator("#mockStatus")).toContainText("Nothing was written");
+ await page.locator("#mockReset").click();await expect(review).toBeFocused();
+ await expect(phone.locator("#dayTotals")).toContainText("310 kcal");
+ await expect(page.getByRole("heading",{name:"Scan packaged food"})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Sign in with Google"})).toBeVisible();
+ expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+});
+test("WS-13 no-JS mobile still exposes features, install and legal routes",async({browser,baseURL})=>{
+ const ctx=await browser.newContext({baseURL,javaScriptEnabled:false,viewport:{width:360,height:800},colorScheme:"dark"});
+ try{const page=await ctx.newPage();await page.goto("/");
+ await expect(page.getByRole("navigation",{name:"Primary"}).getByRole("link",{name:"Install"})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Dashboard and activity"})).toBeVisible();
+ await expect(page.getByRole("navigation",{name:"Footer"}).getByRole("link",{name:"Account deletion"})).toBeVisible();
+ expect(await page.locator("html").evaluate(e=>e.scrollWidth)).toBeLessThanOrEqual(360);
+ await expect(page.locator("#mockReview")).toBeHidden();
+ }finally{await ctx.close();}
 });

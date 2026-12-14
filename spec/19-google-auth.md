@@ -106,9 +106,9 @@ we know who uses Ahaarly without storing chats, meal logs, or photos on the serv
     bar, is Ahaarly's own artwork: an Indian meal theme (a thali, its bowls, steam) drawn as
     vector shapes in the `AhaarlyColors` green family, so it works in light and dark with no
     raw colours. It is decorative: skipped by TalkBack, no text in it. It may move gently
-    (steam rising, bowls drifting a few dp, one loop of 6 to 10 seconds, ease in-out); the
-    motion stops at a still frame when "Remove animations" is on, pauses when the screen is
-    not visible, and never delays input. No video, photo, stock image or person, so it adds
+    (three staggered steam wisps, bowls drifting up to 3 vector units, a faint breathing plate halo, one seamless 8-second ease-in-out loop); the
+    motion stops at a still frame when "Remove animations" is on or an account action is busy, pauses when the screen is
+    not visible or a dialog is open, and never delays input. No video, photo, stock image or person, so it adds
     little to the APK (under 100 KB) and carries no licence or personal-data risk.
   - **Everything to act on sits at the bottom**, in the thumb zone, at the page margin
     (LK-38) and above the navigation bar inset: the app mark and name, one short line
@@ -351,3 +351,9 @@ RSI-18/23..25 ([spec 33](33-ai-continuous-improvement.md)): guarded decisions ca
 LK-26..28 and WS-10: sign-in/waitlist/account-deletion submission gives truthful pending/terminal status and a visible safe reason for an unavailable action. Preserve accessible existing confirmation, authorization and identity checks; no hold/slide-only action, no invented success or disclosure of privileged eligibility details.
 
 GA-L6/LK-24/26/27 recovery slice: account-gate operations distinguish verification, reconnection, waitlist checking and leaving, explain disabled actions, announce scoped status/errors and reject gate dismissal while busy. Confirmation, verified identity, session and library binding remain authoritative. Preview fixture and unit tests added; CI and device timing/accessibility acceptance pending.
+
+GA-L2/2a / LK-25 preview parity: account deletion request confirmation retains signed-in state on simulated retryable failure and locks submission, sign-out and dismissal during pending work. A synthetic accepted receipt precedes the sign-in gate; subsequent sign-in retains the same pending reference until explicit cancellation is verified. Simulated session rejection goes to sign-in-to-check without asserting acceptance. Local log and Drive data remain unchanged. No real accounts or server calls. CI/browser acceptance pending.
+
+GA-05b..f draft preview prototype: bottom-anchored token-based decorative thali artwork, reduced-motion still frame, single Google action, synthetic agreement after selection with unchecked checkbox, retry, preserved tick, simulated credential refresh, version comparison and gated decline. Existing current design remains available. Other account state fixtures (waitlist, deleted, rebind, pending deletion, update) use the same draft frame. Version dates are examples only; no production identity/API/schema/Terms publication changes or actual consent. Browser/device acceptance pending; requirements remain Draft.
+
+2026-12-14 GA-05c artwork motion approved by operator: animate the existing canonical sign-in illustration only; no second design. Preview implements staggered steam and bowl drift with a subtle halo. Authentication, consent and other GA-05b/d/f changes are not approved by this visual decision. Native ordinary sign-in now uses the matching Compose Canvas loop and bottom action block, preserving the existing native consent notice and account handlers. Recovery/update/waitlist layouts remain unchanged. Browser/Android CI and physical-device acceptance remain pending.

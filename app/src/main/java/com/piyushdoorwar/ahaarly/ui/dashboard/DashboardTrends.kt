@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,6 +39,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
+import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.dashboard.MetricDay
 import com.piyushdoorwar.ahaarly.core.dashboard.weeklyInsight
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
@@ -58,31 +60,32 @@ internal fun WeeklyCard(
     val selected = points.first { it.date == date }
     var showValues by rememberSaveable { mutableStateOf(false) }
 
-    DashboardCard(metric.label, headerActions = headerActions) {
+    DashboardCard(metric.label, summary = true, headerActions = headerActions) {
         val average = insight.average
-        Text(
-            average?.let { Numbers.withUnit(it, metric.unit) } ?: "—", color = if (average == null) colors.muted else colors.ink,
-            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-        )
-        DashboardNote(if (average == null) "No data on completed days"
-            else "Daily average · ${insight.dataDays} of ${points.count { it.date < today }} completed days")
-        if (metric != DashboardMetric.CALORIES && insight.targetDays > 0) {
-            DashboardNote("Target reached on ${insight.reachedDays} of ${insight.targetDays} days with data and a target")
+        CompactInfoGroup {
+            Text(
+                average?.let { Numbers.withUnit(it, metric.unit) } ?: "—", color = if (average == null) colors.muted else colors.ink,
+                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+            )
+            DashboardNote(if (average == null) "No data on completed days"
+                else "Daily average · ${insight.dataDays} of ${points.count { it.date < today }} completed days")
+            if (metric != DashboardMetric.CALORIES && insight.targetDays > 0) {
+                DashboardNote("Target reached on ${insight.reachedDays} of ${insight.targetDays} days with data and a target")
+            }
         }
 
         WeekChart(metric, points, date, today, select)
         SelectedDay(metric, selected, today, state)
 
         actions()
-        HorizontalDivider(color = colors.border)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium)
                 .clickable(role = Role.Button, onClickLabel = if (showValues) "Hide daily values" else "Show daily values") {
                     showValues = !showValues
                 }
                 .semantics { stateDescription = if (showValues) "Expanded" else "Collapsed" }
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = AhaarlySpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Daily values", Modifier.weight(1f), color = colors.accent, style = MaterialTheme.typography.labelLarge)
             Icon(painterResource(AppIcons.next), null,
@@ -90,14 +93,14 @@ internal fun WeeklyCard(
         }
         if (showValues) {
             Column(Modifier.selectableGroup()) {
-                points.forEach { point ->
-                    HorizontalDivider(color = colors.border)
+                points.forEachIndexed { index, point ->
+                    BetweenRowsDivider(index)
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .background(if (point.date == date) colors.primaryTint else colors.surface)
+                            .background(if (point.date == date) colors.primaryTint else colors.surfaceRaised)
                             .selectable(point.date == date, role = Role.RadioButton, onClick = { select(point.date) })
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            .padding(horizontal = AhaarlySpacing.s, vertical = AhaarlySpacing.s),
+                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -105,7 +108,7 @@ internal fun WeeklyCard(
                             color = if (point.date == date) colors.accent else colors.ink,
                             style = MaterialTheme.typography.titleSmall,
                         )
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                        CompactInfoGroup(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                             Text(point.actualLabel(metric), style = MaterialTheme.typography.titleSmall,
                                 textAlign = TextAlign.End)
                             Text(point.targetLabel(metric), color = colors.muted,
@@ -124,10 +127,7 @@ private fun SelectedDay(metric: DashboardMetric, point: MetricDay, today: LocalD
     val colors = LocalAhaarlyColors.current
     val actual = point.actual
     val target = point.target
-    Column(
-        Modifier.fillMaxWidth().background(colors.primaryTint, MaterialTheme.shapes.medium).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
+    CompactInfoGroup(Modifier.fillMaxWidth()) {
         Text(point.dayLabel(today), color = colors.accent, style = MaterialTheme.typography.titleSmall)
         Text(
             if (com.piyushdoorwar.ahaarly.core.dashboard.usesMetricPlaceholder(metric.source, state, actual)) "—" else point.actualLabel(metric),
@@ -148,7 +148,7 @@ private fun WeekChart(
     val color = metric.chartColor()
     val max = points.maxOf { maxOf(it.actual ?: 0.0, it.target?.toDouble() ?: 0.0) }.coerceAtLeast(1.0)
     val shape = MaterialTheme.shapes.medium
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         Box(Modifier.fillMaxWidth()) {
             Canvas(Modifier.fillMaxWidth().height(96.dp)) {
                 for (line in 1..3) {
@@ -158,7 +158,7 @@ private fun WeekChart(
             }
             Row(
                 Modifier.fillMaxWidth().selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
                 verticalAlignment = Alignment.Top,
             ) {
                 points.forEach { point ->
@@ -171,7 +171,7 @@ private fun WeekChart(
                                 contentDescription = "${point.dayLabel(today)}, ${metric.label}, " +
                                     "${point.actualLabel(metric)}, ${point.targetLabel(metric)}"
                             }
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = AhaarlySpacing.xs),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Canvas(Modifier.fillMaxWidth().height(88.dp)) {
@@ -217,7 +217,7 @@ private fun WeekChart(
         }
         if (points.any { it.target != null }) {
             Row(
-                Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Canvas(Modifier.size(width = 14.dp, height = 2.dp)) {

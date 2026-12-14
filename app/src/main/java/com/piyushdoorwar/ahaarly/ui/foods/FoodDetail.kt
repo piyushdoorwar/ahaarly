@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.model.FoodReference
 import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
@@ -68,6 +69,8 @@ internal fun FoodDetailPage(
     onAddBarcode: (() -> Unit)? = null, showBarcodeNudge: Boolean = false,
     onDismissBarcodeNudge: () -> Unit = {},
     modalActive: Boolean = false,
+    catalogStatus: String? = null,
+    onShareCatalog: (() -> Unit)? = null,
 ) {
     val colors = LocalAhaarlyColors.current
     val food = ref.food
@@ -95,29 +98,58 @@ internal fun FoodDetailPage(
         }
         Column(
             Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.l),
         ) {
             FoodIdentity(food, onRecheck)
             FoodLabelInsights(food)
+            SavedCatalogContribution(food, catalogStatus, onShareCatalog)
             if (showBarcodeNudge && onAddBarcode != null) BarcodeNudgeLine("Add barcode", true, onAddBarcode, onDismissBarcodeNudge)
             if (barcodeMatch) Text("This barcode is already in My Foods.", color = colors.muted)
             MacroSplit(food)
             NutritionFactsLabel(food)
         }
         PrimaryButton({ modalFocus.capture(updateOpener, editOpener); onUpdate() },
-            Modifier.focusRequester(updateOpener).widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Modifier.focusRequester(updateOpener).widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m)) {
             Text("Update with AI")
         }
     }
 }
 
 @Composable
+private fun SavedCatalogContribution(food: MyFood, state: String?, onShare: (() -> Unit)?) {
+    if (state == null && onShare == null && food.barcode == null) return
+    val colors = LocalAhaarlyColors.current
+    val confirm = remember(food) { androidx.compose.runtime.mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+        Text("Shared catalog", style = MaterialTheme.typography.titleSmall)
+        Text(state?.let { com.piyushdoorwar.ahaarly.data.catalog.myFoodCatalogStatus(it) }
+            ?: when {
+                onShare != null -> "No catalog submission recorded on this device."
+                food.source != MyFoodSource.LABEL_PHOTO -> "Not shared: no verified label-derived product data."
+                else -> "Not shared: check brand, pack size and complete label nutrition."
+            }, color = colors.muted)
+        if (onShare != null && state !in setOf("pending", "submitted", "already_listed")) {
+            androidx.compose.material3.TextButton(onClick = { confirm.value = true }) {
+                Text(if (state == null) "Submit saved product" else "Review and retry")
+            }
+        }
+    }
+    if (confirm.value && onShare != null) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirm.value = false },
+        title = { Text("Share this saved product?") },
+        text = { Text("Confirm that the barcode, brand, pack size and saved nutrition values match the printed label. Only product facts are shared for review, not your meals, photos or account details.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirm.value = false; onShare() }) { Text("Submit for review") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm.value = false }) { Text("Cancel") } },
+    )
+}
+
+@Composable
 private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?) {
     val colors = LocalAhaarlyColors.current
     val details: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                 FoodInitialTile(food.name.orEmpty())
                 Text(food.name ?: "Saved food", style = MaterialTheme.typography.headlineSmall, color = colors.ink)
             }
@@ -148,12 +180,12 @@ private fun FoodIdentity(food: MyFood, onRecheck: (() -> Unit)?) {
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth >= 300.dp * fontScale) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 Box(Modifier.weight(1f)) { details() }
                 LinkedBarcode(barcode, onRecheck)
             }
         } else {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 details()
                 Box(Modifier.align(Alignment.End)) { LinkedBarcode(barcode, onRecheck) }
             }
@@ -168,7 +200,7 @@ private fun LinkedBarcode(barcode: String, onRecheck: () -> Unit) {
     val label = "Re-check catalog"
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                 Icon(painterResource(AppIcons.packagedFood), null, Modifier.size(16.dp), tint = colors.muted)
                 Text("Barcode", color = colors.muted, style = MaterialTheme.typography.labelMedium)
             }
@@ -187,7 +219,7 @@ private fun MacroSplit(food: MyFood) {
     val colors = LocalAhaarlyColors.current
     val split = macroSplit(food.nutrients)
     val swatches = listOf(colors.series1, colors.series2, colors.series3)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
         Text("Calories from macros", style = MaterialTheme.typography.titleSmall, color = colors.ink)
         SegmentedBar(split.zip(swatches) { part, color -> color to part.kcal },
             split.joinToString { "${it.nutrient.label} ${(it.share * 100).roundToInt()} percent" })
@@ -202,11 +234,11 @@ private fun MacroSplit(food: MyFood) {
 internal fun NutritionFactsLabel(food: MyFood) {
     val colors = LocalAhaarlyColors.current
     Surface(shape = MaterialTheme.shapes.medium, color = colors.surface, border = BorderStroke(2.dp, colors.ink)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m)) {
             Text("Nutrition facts", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                 color = colors.ink)
             Rule(1.dp)
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = AhaarlySpacing.xs)) {
                 Text("Serving size", Modifier.weight(1f), fontWeight = FontWeight.Bold, color = colors.ink)
                 val equivalent = food.equivalent_amount?.let { " (${displayAmount(it, food.equivalent_unit)} ${food.equivalent_unit.orEmpty()})" }.orEmpty()
                 Text(food.serving + equivalent, fontWeight = FontWeight.Bold, color = colors.ink)
@@ -242,10 +274,10 @@ private fun LabelRow(nutrient: Nutrient, value: Double, bold: Boolean, indent: D
     val colors = LocalAhaarlyColors.current
     val amount = "${displayAmount(value, nutrient.unit.symbol)} ${nutrient.unit.symbol}"
     val style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum")
-    Row(Modifier.fillMaxWidth().padding(start = indent, top = 5.dp, bottom = 5.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = indent, top = AhaarlySpacing.xs, bottom = AhaarlySpacing.xs)) {
         Text(nutrient.label, Modifier.alignByBaseline(), style = style,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, color = colors.ink)
-        if (valueRight) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(6.dp))
+        if (valueRight) Spacer(Modifier.weight(1f)) else Spacer(Modifier.width(AhaarlySpacing.s))
         Text(amount, Modifier.alignByBaseline().then(if (valueRight) Modifier else Modifier.weight(1f)), color = colors.ink,
             style = style)
     }

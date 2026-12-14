@@ -1,7 +1,7 @@
 # 14 Chat interaction
 
 Status: Approved (MN-01..03, OC-01..07 and TS-01..02 implemented;
-latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending))
+latest totals regression CI and device visual/accessibility acceptance pending; CS-01 food-chat follow-newest implemented (CI/device/browser acceptance pending); LK-24/26 food review preparation and dismissal feedback implemented; LK-27 rename blank-title, Send report and composer Send reasons implemented (CI/device acceptance pending))
 
 These requirements apply to the food-logging chat and the temporary My Foods chat
 unless a requirement names one of them. They govern chat behavior when they overlap
@@ -35,7 +35,7 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
 - EC-02 Tapping a starter puts its text in the composer and focuses it; it never sends,
   so I can change the amount first. Starters hide once the chat has a message or the
   composer has text. Without a key, only starters the rules can read (QE-01) are shown.
-  *(test)*
+  Center the equal-width starter stack below the prompt (maximum 372dp), and center its labels (LK-08). *(test)*
 - A conversation can continue across dates, with
   a date divider above the first message of each new food day. A day change while I
   am in a conversation keeps that conversation and its draft open.
@@ -99,7 +99,7 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
 - MN-04 **Pinned drawer controls and aligned history.** The Ahaarly heading, Dashboard,
   Search chats, New chat and Chats label stay fixed above the independently scrollable
   chat history (including matching message results); the profile/settings footer stays
-  fixed below it. The history viewport takes the remaining height, including when search
+  fixed below it. History uses natural scrolling without a visible scrollbar (LK-41); the preview hides scrollbar chrome without disabling scroll. The history viewport takes the remaining height, including when search
   opens the keyboard. Centre all leading glyphs in a 40dp slot with a 12dp label gap;
   use the same search geometry before and after activation. Search has a filled resting
   surface, no resting border and a 2dp accent focus outline. New chat is borderless like
@@ -133,6 +133,9 @@ and [09 Backup](09-backup.md). ([08 Memory](08-memory.md) is folded into 13, 14 
   On failure or missing conversation, retain the entered title and show a retryable
   inline error. A rename trims the title and limits it to 80 characters as before.
   *(test: rename state transitions, normalization, missing row, persistence error)*
+  LK-27 slice: a blank title keeps Save disabled with "Enter a title." beside it, read as
+  Save's state description and marking the field; a suggestion or save in progress shows its
+  own progress instead. The preview gates Save the same way and keeps the 80-character limit.
 
 ## Request context
 
@@ -422,6 +425,10 @@ from inside the app, and the developer to act on reports.
 - RP-02 **Report** opens a sheet with one reason (Offensive or harmful, Unsafe health
   advice, Wrong or misleading, Other), an optional comment of up to 500 characters, and a
   preview of exactly what will be sent. Nothing is sent until **Send report**. *(test)*
+  LK-27 slice: while Send report is off, the line above it says why ("Choose a reason to
+  send this report." or that the report is too long or contains credentials), from the
+  same gate that enables it, and Send report reads that line as its state. The preview has
+  no report sheet, so this slice is Android-only.
 - RP-03 The report holds: the reported reply's text (and a proposal card's readable
   summary), the reason, the comment, the model that wrote it (MR-08), the prompt version (CL-18),
   and the app version.
@@ -539,3 +546,11 @@ Apply LK-20..25 (spec 30) to composer Send/Stop/mic, chat menu/search, streaming
 Button microinteractions (LK-26..32): explicit message/proposal/totals copy uses short truthful “Copied” status or scoped fallback after the existing long-press menu closes; do not add permanent action buttons or confuse clipboard copy with FU copied-food provenance. Send/Stop/mic/follow-up disabled states expose actionable reasons when not obvious; preserve draft and stable composer. Validation/errors stay readable with no routine shake or extra celebration.
 
 LK-26 implementation slice: direct message Copy closes only after successful OS clipboard write (Android minSdk 34 uses native confirmation); failure remains in the sheet. Explicit AI copy action reserves the row as copying before writing, then transitions to confirmed or copy_failed only after the attempt; explicit retry is available after a known failure, never automatic. An interrupted copying state is unconfirmed and never auto-replayed. Preview copy feedback lasts 1.5 seconds, reports failure without marking Copied, and guards overlapping action copies. CI/device acceptance pending.
+
+LK-27 composer Send slice: food chat and My Foods share a blocker for an unavailable Send while an action is pending or dictation is active; the same gate enables the button and supplies visible, accessible text. Preserve the mic when empty, Stop during a stoppable reply, typed drafts and attachments. The preview explains its existing disabled Send and shares the gate with dispatch; dictation remains a modal sample. Unit and preview regressions added; CI, device/browser accessibility and timing acceptance pending. Terms: no change.
+
+LK-27 / DC-09 attachment capacity slice: the shared composer and attachment sheet explain the four-photo limit, keep the food-chat barcode route available, and clear the reason after a photo is removed. My Foods keeps its existing photo-only route. Preview mirrors capacity and guards attachment intake. Unit and preview regressions added; CI/device/browser acceptance pending. Terms: no change.
+
+DC-10 / LK-24/26/27 camera slice: the shared chat camera reports initialization, gates capture, retains the existing draft on failure and names Retry capture; barcode shares initialization feedback. Synthetic preview supports delayed capture, scoped failure/retry and dismissal without adding a photo. CI/device/browser acceptance pending. Terms: no change.
+
+LK-24/26 food review action slice: Save/Review and Not now on chat-generated food offers identify the pending lookup or dismissal on the initiating card, guard repeat activation, and retain retryable errors. A multi-target review keeps its chooser on read failure; the existing review/editor and removal confirmation remain authoritative. Dismissal reports only the stored transition. Preview simulates scoped local delay/failure, with no real writes. Regression tests added; CI/device/browser acceptance pending. Terms and architecture: no change.

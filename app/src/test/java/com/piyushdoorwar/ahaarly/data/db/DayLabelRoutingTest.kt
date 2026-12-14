@@ -30,6 +30,52 @@ class DayLabelRoutingTest {
         assertTrue(DayLabelRouting.blocks(listOf(meal, null)).isEmpty())
     }
 
+    @Test fun `RSI-06 distinct decoded products require clarification before routing`() {
+        val first = label.copy(barcodes = setOf("4006381333931"))
+        val second = meal.copy(barcodes = setOf("96385074"))
+        assertEquals("ambiguous_product", DayLabelRouting.identityIssue(listOf(first, second))?.code)
+        assertEquals("ambiguous_product", DayLabelRouting.identityIssue(listOf(
+            first.copy(barcodes = first.barcodes + second.barcodes)))?.code)
+        assertNull(DayLabelRouting.identityIssue(listOf(first, meal.copy(barcodes = setOf("04006381333931")))))
+        assertNull(DayLabelRouting.identityIssue(listOf(first, meal)))
+        assertNull(DayLabelRouting.identityIssue(listOf(label, meal)))
+    }
+
+    @Test fun `RSI-06 explicit product choices isolate proven barcode groups and unknown labels`() {
+        val first = label.copy(barcodes = setOf("4006381333931"))
+        val second = meal.copy(barcodes = setOf("96385074"))
+        val equivalent = first.copy(barcodes = setOf("04006381333931"))
+        val reads = listOf(first, second, equivalent, label, meal)
+        val decoded = reads.map { it.barcodes }
+        assertEquals(listOf(listOf(0, 2), listOf(1), listOf(3)), DayLabelRouting.productChoices(reads, decoded))
+        assertNotNull(DayLabelRouting.identityIssue(listOf(label, second)))
+        assertNull(DayLabelRouting.identityIssue(listOf(label, meal)))
+        assertEquals(emptyList<List<Int>>(), DayLabelRouting.productChoices(listOf(first, equivalent),
+            listOf(first.barcodes, equivalent.barcodes)))
+        val mixed = first.copy(barcodes = first.barcodes + second.barcodes)
+        assertEquals(emptyList<List<Int>>(), DayLabelRouting.productChoices(listOf(mixed), listOf(mixed.barcodes)))
+    }
+
+    @Test fun `RSI-06 multiple label panels need a shared decoded identity`() {
+        val known = label.copy(barcodes = setOf("4006381333931"))
+        assertNotNull(DayLabelRouting.identityIssue(listOf(label, label)))
+        assertNotNull(DayLabelRouting.identityIssue(listOf(known, label)))
+        assertNull(DayLabelRouting.identityIssue(listOf(known, known)))
+        assertNotNull(DayLabelRouting.identityIssue(listOf(null, null), setOf(0, 1)))
+        assertNotNull(DayLabelRouting.identityIssue(listOf(known, null), decoded = listOf(
+            known.barcodes, setOf("96385074"))))
+    }
+
+    @Test fun `RSI-06 conflicting readable values remain ambiguous even with one barcode`() {
+        val text = "Per 100 g\nEnergy 100 kcal\nProtein 5 g\nCarbohydrate 11 g\nFat 4 g"
+        val other = text.replace("100 kcal", "110 kcal")
+        val first = PhotoLabelRead(setOf("4006381333931"), text, LabelRules.read(text))
+        val second = first.copy(text = other, reading = LabelRules.read(other))
+        assertNotNull(first.reading.capture)
+        assertNotNull(second.reading.capture)
+        assertEquals("ambiguous_product", DayLabelRouting.identityIssue(listOf(first, second))?.code)
+    }
+
     @Test fun `LR-08 fallback requires available withheld photo and one valid reason`() {
         val turn = message(DayLabelRouting.blocks(listOf(label, meal)))
         val valid = request("""{"reason":"missing carbs"}""")

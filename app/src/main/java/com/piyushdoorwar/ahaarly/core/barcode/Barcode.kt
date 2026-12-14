@@ -4,6 +4,11 @@ import com.piyushdoorwar.ahaarly.core.model.MyFood
 import com.piyushdoorwar.ahaarly.core.model.MyFoodSource
 import com.piyushdoorwar.ahaarly.core.model.isHttpsFoodSource
 import com.piyushdoorwar.ahaarly.core.model.NutrientCatalog
+import com.piyushdoorwar.ahaarly.core.insight.InsightClassification
+import com.piyushdoorwar.ahaarly.core.insight.InsightInput
+import com.piyushdoorwar.ahaarly.core.insight.InsightOrigin
+import com.piyushdoorwar.ahaarly.core.insight.InsightV2Result
+import com.piyushdoorwar.ahaarly.core.insight.LabelInsightsV2
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -35,7 +40,34 @@ internal data class BarcodeProduct(
         val basis: String? = null,
         val nutrients: Map<String, Double>? = null,
         val servingSize: String? = null,
+        val nutritionClassification: String? = null,
+        val nutritionClassificationEvidence: String? = null,
     )
+
+    /** LI-25a: calculate only against the current approved catalog response; never infer or persist classification. */
+    fun nutritionInsights(): InsightV2Result? {
+        val basis = product.basis ?: return null
+        val nutrients = product.nutrients ?: return null
+        val classification = if (product.nutritionClassificationEvidence.isNullOrBlank()) InsightClassification.UNKNOWN
+            else when (product.nutritionClassification) {
+                "food" -> InsightClassification.FOOD
+                "drink" -> InsightClassification.DRINK
+                "edible_oil_fat" -> InsightClassification.EDIBLE_OIL_FAT
+                "special_purpose" -> InsightClassification.SPECIAL_PURPOSE
+                else -> InsightClassification.UNKNOWN
+            }
+        val serving = singlePack.matchEntire(product.servingSize?.trim().orEmpty())?.let { match ->
+            val (amount, unit) = match.destructured
+            val factor = when (basis to unit.lowercase(java.util.Locale.ROOT)) {
+                "g" to "g", "ml" to "ml" -> 1
+                "g" to "kg", "ml" to "l" -> 1000
+                else -> 0
+            }
+            (amount.toDoubleOrNull()?.times(factor))?.takeIf { it.isFinite() && it > 0 }
+        }
+        return LabelInsightsV2.evaluate(
+            InsightInput(InsightOrigin.CATALOG, basis, nutrients, printedServing = serving), classification, version > 0)
+    }
 
     fun asFood(): MyFood {
         val unit = product.basis?.takeIf { it == "g" || it == "ml" }

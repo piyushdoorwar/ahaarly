@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Built (the DC-04 look is TS-01, implemented under spec 14; its visual acceptance on a narrow screen is tracked there)
+Status: Approved (existing behavior built; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14)
 
 ## Date
 
@@ -42,6 +42,10 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   talk to Claude with text alone, photos alone, or both. If I need a key, the chat opens
   **AI setup** from its setup link and keeps the draft.
 - DC-09 Up to 4 photos per message, shown as removable thumbnails before sending.
+  LK-27: at capacity, show the limit and the remove-photo recovery beside the draft and
+  in the attachment sheet. Disable photo actions; leave barcode scanning available where
+  supported. Removing a photo clears the reason and re-enables photo actions when idle.
+  Use the same capacity gate for eligibility and feedback. *(test)* Terms: no change.
 - DC-17 A chat's unsent draft (text and staged photos) is saved on the device per chat as
   it changes. It survives leaving the chat, the camera or photo picker handing back
   control, Android ending the app in the background, and a session expiry that returns to
@@ -67,6 +71,11 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   sheet opens the system Photo Picker on request, using the remaining attachment slots as
   the selection limit. Use the stable system picker for library access and request no
   storage permission. Profile photo selection follows PR-06.
+  LK-24/26/27: show camera initialization while binding, disable Capture until ready,
+  identify capture in progress, and offer a scoped retry after a known failure. Keep
+  the gallery/manual barcode fallback and existing draft; never add an attachment on
+  a callback after dismissal. Preview fixture covers pending, failure and retry.
+  *(test)* Terms: no change.
 - DC-11 Before storing, each photo is decoded with EXIF orientation applied, downscaled so
   the long edge is at most 1568 px (never upscaled), and re-encoded as JPEG quality 85.
   EXIF metadata (including location) is dropped. *(test: size math in pure code)*

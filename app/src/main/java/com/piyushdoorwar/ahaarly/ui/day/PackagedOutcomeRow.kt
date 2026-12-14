@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -77,7 +78,7 @@ internal fun PackagedOutcomeRow(product: PackagedReceiptRow, enabled: Boolean, h
     }
     if (state == "created" || state == "matched" && hasSavedFood ||
         state == "different" && hasSavedFood || state == "ready" && product.entry.my_food_id == null) {
-        FlowRow(Modifier.padding(start = 32.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(start = AhaarlySpacing.xxl), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             if (state in setOf("created", "matched") && hasSavedFood)
                 AssistChip(enabled = enabled, onClick = onView, label = { Text("View") })
             if (state == "created") AssistChip(enabled = enabled, onClick = onUndo, label = { Text("Undo") })

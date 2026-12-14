@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date, decision, why, alternatives considered.
 
+## 2026-12-14 Nutrition Insights core matrix finalized (LI-24, LI-28 slice 1)
+
+- Verified FSSAI Schedule I Version IV (14 Dec 2022), UK Nov 2016 guidance Annex 3 and ICMR-NIN 2020 Table 2a. Target LI-2026-2 uses 54 g fixed adult reference (adult male, higher than 45.7 g female; explicit conservative Ahaarly choice, not universal RDA), per-100 routes only, inclusive low/strength predicates and compound saturated-fat energy check. Preserve UK interim warning cutoffs and printed-serving boundaries; require compatible product classification and basis. Correct ordinary trans-fat threshold wording and exclude edible oils/fats pending separate warning research. Independent warning/strength badges coexist; a same-nutrient portion warning takes precedence over a low badge. Neutral facts and future micronutrients remain disabled pending evidence contracts, WHO full tables inaccessible. Alternatives: retain provisional 50 g indefinitely, personalize catalog badges, adopt energy/serving routes immediately, blanket single-ingredient exemptions, or guess WHO values (rejected/deferred). Core spec and synthetic acceptance cases complete; runners, executable vectors, UI and release gate unchanged. See LI-Q6..08.
+
+## 2026-12-14 Nutrition Insights expansion (LI-23..28, Approved)
+
+- Operator approved the spec-first expansion of existing label insights: red nutrient concerns, green strengths, muted neutral dietary information, explainable thresholds, search filters and admin preview. Keep independent labels rather than a composite score; do not copy official-looking warning signs. Extend the shared Kotlin/.NET deterministic ruleset and offline calculation, with evidence gates and row/ruleset invalidation. Preserve the existing release/Terms guard and current LI-2026-1 until a new version passes acceptance. Why: useful information without a health halo or false regulatory endorsement. Alternatives: manual catalog labels, AI-generated claims, backend-only scoring and an overall health rating (rejected). New source/RDA/category decisions remain open (LI-Q6..08); unverified candidate rules stay disabled. Review Terms scope before release; no release or legal-text change approved here.
+
 ## 2026-12-13 LR-10 evaluation harness; calibration pending
 
 - Use an explicitly opted-in, isolated debug test to compare the three label readers independently against 50 verified printed labels. Separate rejection/missing, basis mismatch, incorrect and unverified fields; record tokens and elapsed time. No paid run or real-pack evidence yet. Keep LR-04 provisional and OCR-only catalog sharing/seeding blocked. Alternatives: treating synthetic fixtures or Claude consensus as ground truth (rejected). See spec 28 for the operator procedure.
@@ -1705,3 +1713,15 @@ app remains the place to verify Android permissions, components, and service int
   the operator (GA-Q3). Alternatives: delete with the account, rejected as leaving no
   evidence; keep the full rows, rejected as more data than the purpose needs.
   Terms impact: the Privacy Policy states this retention (GA-L7a).
+
+## 2026-12-14 Public website visual/content refresh (WS-13)
+
+Approved by Piyush: one iteration, update current app representations and product copy, apply the universal spacing, outline, feedback and accessibility principles to public/admin web surfaces. Preserve download/release compatibility and legal/account security; no change to unapproved native designs, backend consent, or React migration. The marketing site may have larger responsive section spacing than the Android app. The site should not become an exact phone layout on desktop.
+
+## 2026-12-14 One canonical app design (LK-33..40, Approved)
+
+- The operator approved the 16px/16dp gutter and one design for Ahaarly. Retain quiet composer borders, shared spacing, field-only contrast and grouped content. Remove preview variants and composer comparison; keep theme, device, text and connection simulation controls. The preview always opens the same design. Future changes amend that design rather than introducing parallel variants. Native and web implementation status and acceptance remain tracked independently; this is not approval of unrelated sign-in/Terms behavior.
+
+## 2026-12-14 Flat navigation and purposeful surfaces (LK-43..46, Approved)
+
+- Operator's Ahaarly/Uber screenshots establish a new semantic surface hierarchy: flat navigation with plain aligned icons and retained chevrons; filled borderless simple action/account cards; functional outlines and complex content boundaries retained. Group by space. One approved design and spec-first changes. No new service, data flow or terms. Implementation and acceptance tracked separately.

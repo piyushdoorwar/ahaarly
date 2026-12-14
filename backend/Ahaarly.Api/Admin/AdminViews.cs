@@ -15,12 +15,13 @@ internal static partial class AdminViews
     [
         ("barcode", "Barcode"), ("name", "Product name"), ("brand", "Brand"),
         ("quantity", "Pack quantity"), ("basis", "Per-100 basis"), ("servingSize", "Serving size"),
+        ("nutritionClassification", "Nutrition classification"), ("nutritionClassificationEvidence", "Classification evidence"),
         ("ingredients", "Ingredients"), ("fssaiLicense", "FSSAI licence number"),
         ("source", "Source"), ("sourceUrl", "Source page URL"), ("barcodeMatch", "Barcode in photo"),
         ("labelReader", "Label reading method"), ("appVersion", "App version"),
     ];
 
-    internal static IResult Home(AdminStats stats, AccountCapacity capacity)
+    internal static IResult Home(AdminStats stats, AccountCapacity capacity, IReadOnlyDictionary<string, int>? sources = null)
     {
         var counts = stats.Lookups.Outcomes;
         return Page("Overview", $"""
@@ -29,6 +30,15 @@ internal static partial class AdminViews
                 {Metric("Approved products", stats.ApprovedProducts, "/admin/catalog", "inventory_2")}
                 {Metric("Pending drafts", stats.PendingDrafts, "/admin/review", "fact_check")}
             </section>
+            <form class="filters" method="get" action="/admin/review">
+                <label class="search">Find a product<span class="search-field">{Icon("search")}<input type="search" name="q" maxlength="200" placeholder="Name, brand or barcode"></span></label>
+                <button>Search review queue</button><button formaction="/admin/catalog">Search approved catalog</button>
+            </form>
+            <section class="panel"><h2>Pending drafts by source</h2><div class="metrics">
+                {Metric("Android app", sources?.GetValueOrDefault("android") ?? 0, "/admin/review?source=android", "fact_check")}
+                {Metric("MCP", sources?.GetValueOrDefault("via_mcp") ?? 0, "/admin/review?source=via_mcp", "fact_check")}
+                {Metric("Admin", sources?.GetValueOrDefault("admin") ?? 0, "/admin/review?source=admin", "fact_check")}
+            </div></section>
             <section class="panel"><h2>Barcode lookups</h2>
                 <dl class="metrics">
                     {Metric("My Foods", counts["MyFoods"])}{Metric("Ahaarly catalog", counts["Catalog"])}
@@ -57,7 +67,7 @@ internal static partial class AdminViews
             var tile = $"""<span class="icon-tile">{Icon(icon)}</span>""";
             return href is null
                 ? $"""<div class="metric">{tile}<div><dt>{H(label)}</dt><dd>{value:N0}</dd></div></div>"""
-                : $"""<a class="metric" href="{href}">{tile}<div><span>{H(label)}</span><strong>{value:N0}</strong></div></a>""";
+                : $"""<a class="metric metric-link" href="{H(href)}">{tile}<div><span>{H(label)}</span><strong>{value:N0}</strong></div><span class="metric-open">View</span></a>""";
         }
     }
 
@@ -118,7 +128,7 @@ internal static partial class AdminViews
 
     internal static IResult Form(Dictionary<string, string> fields, Dictionary<string, string>? errors = null,
         ProductVersion? active = null, CatalogRevision[]? history = null, bool canDelete = false,
-        CatalogDraft? draft = null, int? postedVersion = null, bool newDraft = false)
+        CatalogDraft? draft = null, int? postedVersion = null, bool newDraft = false, ProductVersion? comparison = null)
     {
         var barcode = active?.Product.Barcode ?? draft?.Barcode;
         var title = draft is not null ? "Edit draft" :
@@ -161,6 +171,7 @@ internal static partial class AdminViews
         var reason = barcode is not null ? Field("reason", "Reason for change", 300) : "";
         var version = active is null ? "" : $"""<input type="hidden" name="version" value="{postedVersion ?? active.Version}">""";
         var basis = Choice("basis", "Values per", ("g", "100 g"), ("ml", "100 mL"));
+        var classification = Choice("nutritionClassification", "Nutrition classification", ("", "Unknown"), ("food", "Food"), ("drink", "Drink"), ("edible_oil_fat", "Edible oil or fat"), ("special_purpose", "Special-purpose food"));
         var source = Choice("source", "Source", ("", "Select a source"), ("label_photo", "Label photo"), ("web_search", "Cited web page"));
         var match = Choice("barcodeMatch", "Barcode in photo", ("", "Unspecified"), ("matched", "Matched"), ("not_seen", "Not seen"));
         var reader = Choice("labelReader", "Label reading method", ("", "Unspecified"), ("ocr_rules", "On-device OCR"),
@@ -171,8 +182,9 @@ internal static partial class AdminViews
             {(active is null ? "<p class=\"notice\">Enter values as printed on the product label or cited page.</p>" : $"""<p class="notice">Version {active.Version} · {AvailabilityBadge(active.Retired)} · {Date(active.UpdatedAt)}</p>""")}
             {messages}{Error("form")}
             {(barcode is null ? "" : CopyBarcode(barcode))}
-            <form method="post" action="{action}">
+            <form method="post" action="{action}" data-nutrition-preview-form>
                 {version}
+                {(draft is null ? "" : $"<input type=\"hidden\" name=\"nutritionPreviewDraftId\" value=\"{draft.Id}\">")}
                 <section class="panel"><h2>Product details</h2>
                     <div class="fields">
                     {Field("barcode", "Barcode (GTIN)", 14, locked: barcode is not null)}
@@ -185,6 +197,7 @@ internal static partial class AdminViews
                 </section>
                 <section class="panel"><h2>Nutrition</h2><p>Enter energy, protein, carbohydrate and fat. Leave unlisted nutrients blank.</p>
                     <div class="basis">{basis}</div>{Error("nutrients")}
+                    <div class="fields">{classification}{Field("nutritionClassificationEvidence", "Classification evidence", 300, "Pack or cited page; reconfirm after identity/source changes")}</div>
                     <div class="fields nutrients">{string.Join("", requiredFields.Select(NutrientField))}</div>
                     <details {(nutError || otherFields.Any(n => errors?.ContainsKey(n.Key) == true || fields.ContainsKey(n.Key)) ? "open" : "")}>
                         <summary>More nutrients</summary>
@@ -197,6 +210,13 @@ internal static partial class AdminViews
                         errors?.ContainsKey(key) == true || !string.IsNullOrEmpty(fields.GetValueOrDefault(key))) ? "open" : "")}>
                         <summary>Capture details</summary><div class="fields">{match}{reader}{Field("appVersion", "App version", 40)}</div>
                     </details>
+                </section>
+                <section class="panel nutrition-preview" aria-label="Nutrition insights preview">
+                    <h2>Nutrition insights preview</h2>
+                    <p data-nutrition-status role="status"></p>
+                    <div data-nutrition-preview-result>{AdminNutritionPreview.FromFields(fields, active ?? comparison, draft is null ? null : ProductRules.Read(draft.Document))}</div>
+                    <button type="button" data-nutrition-recalculate hidden>Recalculate preview</button>
+                    <noscript><p>Preview reflects the loaded values. Save the draft and reopen it to recalculate; no automatic approval.</p></noscript>
                 </section>
                 {reason}
                 <div class="actions"><button class="primary">{save}</button>{approve}<a class="button text-button" href="{back}">Cancel</a></div>
@@ -241,8 +261,16 @@ internal static partial class AdminViews
         </form>
         """);
 
-    internal static IResult Queue(CatalogDraftGroup[] groups, int page)
+    internal static IResult Queue(CatalogDraftGroup[] groups, int page, ReviewFilter? filter = null)
     {
+        filter ??= new();
+        string Option(string value, string label, string selected) =>
+            $"""<option value="{H(value)}" {(value == selected ? "selected" : "")}>{H(label)}</option>""";
+        var source = Option("", "All sources", filter.Source) + Option("android", "Android app", filter.Source) +
+            Option("via_mcp", "MCP", filter.Source) + Option("admin", "Admin", filter.Source);
+        var action = Option("", "All actions", filter.Action) + Option("add", "New product", filter.Action) +
+            Option("update", "Correction", filter.Action) + Option("retire", "Retirement", filter.Action) +
+            Option("restore", "Restore", filter.Action);
         var rows = groups.Take(ProductCatalog.PageSize).Select(group =>
         {
             var check = group.OperatorDrafts.Length switch
@@ -256,18 +284,27 @@ internal static partial class AdminViews
                     </select>
                     """,
             };
-            return $"""<tr><td>{check}</td><td class="mono"><a href="/admin/review/{group.Barcode}">{group.Barcode}</a></td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td></tr>""";
+            var origin = group.Channel switch { "android" => "Android app", "via_mcp" => "MCP", "admin" => "Admin", _ => "Unknown" };
+            return $"""<tr><td>{check}</td><td class="review-product"><a href="/admin/review/{group.Barcode}">{Show(group.Name)}</a><span class="review-brand">{Show(group.Brand)}</span>{AdminNutritionPreview.Compact(group.ProposedInsights, group.ProposalAction)}</td><td class="mono"><a href="/admin/review/{group.Barcode}">{group.Barcode}</a></td><td>{H(origin)}</td><td>{Badge("check", "schedule", $"{group.Count} pending")}</td><td>{Date(group.Latest)}</td></tr>""";
         });
-        var items = groups.Length == 0 ? Notice("No drafts waiting for review.", "empty") : $"""
+        var items = groups.Length == 0 ? Notice(filter.Active ? "No drafts match these filters." : "No drafts waiting for review.", "empty") : $"""
             <form method="post" action="/admin/review/bulk">
-                <div class="scroll"><table><thead><tr><th>Bulk approval</th><th>Barcode</th><th>Drafts</th>
+                <div class="scroll"><table><thead><tr><th>Bulk approval</th><th>Product / brand</th><th>Barcode</th><th>Source</th><th>Drafts</th>
                     <th>Latest submission</th></tr></thead><tbody>{string.Join("", rows)}</tbody></table></div>
                 <div class="actions"><button class="primary">Approve selected drafts</button></div>
             </form>
             """;
         return Page("Review queue", $"""
             <div class="heading"><p>Review product changes by barcode. Select one operator draft per barcode for bulk approval.</p><a class="button primary" href="/admin/review/new">{Icon("add")}Add draft</a></div>
-            {items}{Pagination(page, groups.Length > ProductCatalog.PageSize, "/admin/review")}
+            <form class="filters" method="get" action="/admin/review">
+                <label class="search">Search by barcode, name or brand<span class="search-field">{Icon("search")}<input type="search" name="q" value="{H(filter.Query)}" maxlength="200"></span></label>
+                <label>Source<select name="source">{source}</select></label>
+                <label>Action<select name="action">{action}</select></label>
+                <button>Search</button><a class="button" href="/admin/review">Clear filters</a>
+            </form>
+            {(filter.Active ? "<p>Showing matching drafts. Open a barcode to see all pending versions.</p>" : "")}
+            {items}{Pagination(page, groups.Length > ProductCatalog.PageSize, "/admin/review",
+                "&q=" + Uri.EscapeDataString(filter.Query) + "&source=" + Uri.EscapeDataString(filter.Source) + "&action=" + Uri.EscapeDataString(filter.Action))}
             """);
     }
 
@@ -289,6 +326,7 @@ internal static partial class AdminViews
                 <article class="panel comparison"><h2>{H(product.Name)}</h2>
                     <p>{Badge("check", "schedule", "Pending")} {Badge("neutral", draft.Channel == "via_mcp" ? "link" : "fact_check", origin)} · {H(draft.Action)} · {Date(draft.CreatedAt)}</p>
                     {(draft.Reason is null ? "" : $"<p>{H(draft.Reason)}</p>")}
+                    {AdminNutritionPreview.Proposal(product, current, action: draft.Action)}
                     {Facts(product, current?.Product)}
                     {(changed ? $"""<p class="result-notice error" role="alert" id="approval-blocked-{draft.Id}">{Icon("report")}<span>The current version changed after this draft was submitted. Review the current version and prepare a new draft before approving.</span></p>""" : "")}
                     <form class="actions" method="post" action="/admin/review/{barcode}/approve/{draft.Id}">
@@ -301,7 +339,7 @@ internal static partial class AdminViews
         });
         var active = current is null ? "" : $"""
             <article class="panel comparison"><h2>Current version {current.Version}</h2>
-            <p>{AvailabilityBadge(current.Retired)}</p>{Facts(current.Product, null)}</article>
+            <p>{AvailabilityBadge(current.Retired)}</p>{AdminNutritionPreview.Approved(current)}{Facts(current.Product, null)}</article>
             """;
         return Page($"Review {barcode}", $"""
             <a class="back" href="/admin/review">Back to review queue</a><p class="notice">Changed values are highlighted against the current version.</p>

@@ -20,7 +20,7 @@ export const ANDROID_SCREENS = new Set([
 /** @type {Record<string, ReadonlySet<string>>} */
 export const ANDROID_EVENTS_BY_CATEGORY = {
   lifecycle: new Set(["app_open"]),
-  learning: new Set(["turn_execution", "proposal_review", "harness_execution"]),
+  learning: new Set(["turn_execution", "proposal_review", "harness_execution", "write_audit"]),
   feature: new Set([
     "dashboard_opened",
     "chat_message_sent",
@@ -252,7 +252,7 @@ export function finiteMetric(value, max = 1e12) {
 // RSI-01/02: fixed categories only. Missing or malformed aggregates are not successes.
 export function sanitizeLearning(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const skills = ["unknown", "reply", "food_proposal", "meal_plan", "app_action", "choice"];
+  const skills = ["unknown", "reply", "food_proposal", "meal_plan", "app_action", "choice", "my_food_draft", "my_food_reply", "my_food_choice", "my_food_editor"];
   const outcomes = ["proposal_ready", "reply_ready", "unresolved", "invalid", "denied", "cancelled", "provider_failure", "local_failure", "confirmed", "user_edited", "discarded", "review_blocked"];
   const errors = new Set(["", "correction_limit", "lookup_limit", "plan_meal_obsolete", "refused", "cut_off", "stopped", "local_failure", ...ALLOWED_ERROR_REASONS]);
   const {skill = "unknown", outcome = "unresolved", promptVersion = "", tier = "", error = ""} = raw;
@@ -265,7 +265,7 @@ export function sanitizeLearning(raw) {
     if (!Number.isInteger(n) || n < 0 || n > (key.endsWith("Tokens") ? 100_000_000 : 32)) return null;
     values.push(n);
   }
-  const {retry = false, modelVersion = "", knownCostMicros = 0, pricedCalls = 0, unknownCostCalls = 0, syncPending = false, costMatched = false, validationFailures = 0, taskExecutions = 0, taskComplete = false} = raw;
+  const {retry = false, modelVersion = "", knownCostMicros = 0, pricedCalls = 0, unknownCostCalls = 0, syncPending = false, costMatched = false, validationFailures = 0, taskExecutions = 0, taskComplete = false, qualityObserved = false} = raw;
   const models = ["", "unknown", "mixed", "claude-haiku-5-5", "claude-haiku-4-5", "claude-haiku-4-5-20251001", "claude-sonnet-4-5", "claude-sonnet-4-5-20250929", "claude-sonnet-4-6", "claude-sonnet-5", "claude-sonnet-5-5"];
   if (!models.includes(modelVersion) || typeof retry !== "boolean" || typeof syncPending !== "boolean" ||
       !Number.isInteger(knownCostMicros) || knownCostMicros < 0 || knownCostMicros > 1_000_000_000 ||
@@ -275,7 +275,30 @@ export function sanitizeLearning(raw) {
   if (!Number.isInteger(taskExecutions) || taskExecutions < 0 || taskExecutions > 32 ||
       typeof taskComplete !== "boolean" || (taskComplete && taskExecutions === 0) ||
       (taskExecutions > 0 && (outcome !== "confirmed" || !costMatched))) return null;
-  return {skill, outcome, promptVersion, tier, error, values, retry, modelVersion, knownCostMicros, pricedCalls, unknownCostCalls, syncPending, costMatched, validationFailures, taskExecutions, taskComplete};
+  if (typeof qualityObserved !== "boolean" || (qualityObserved && ["confirmed","user_edited","discarded","review_blocked"].includes(outcome))) return null;
+  return {skill, outcome, promptVersion, tier, error, values, retry, modelVersion, knownCostMicros, pricedCalls, unknownCostCalls, syncPending, costMatched, validationFailures, taskExecutions, taskComplete, qualityObserved};
+}
+
+// RSI-03: an observed execution is not evidence of verified task correctness.
+export function executionQuality(summary) {
+  if (!summary.qualityObserved) return "unobserved";
+  const [attempts,,corrections] = summary.values;
+  if (attempts === 0) return "unobserved";
+  if (summary.outcome === "cancelled") return "cancelled";
+  if (!["proposal_ready","reply_ready"].includes(summary.outcome)) return "not_ready";
+  if (["choice","my_food_choice","app_action"].includes(summary.skill)) return "review_or_choice";
+  if (["unknown","my_food_editor"].includes(summary.skill) || attempts === 0) return "unobserved";
+  if (corrections > 0 || summary.validationFailures > 0) return "recovered_ready";
+  return attempts === 1 ? "first_pass_ready" : "multi_call_ready";
+}
+
+// RSI-03: actual persisted identity observations, not blocked attempts.
+export function sanitizeWriteAudit(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const {checked, duplicates, unobserved} = raw;
+  if ([checked, duplicates, unobserved].some(n=>!Number.isInteger(n)||n<0||n>10000) ||
+      duplicates>checked || checked+unobserved<1 || checked+unobserved>10000) return null;
+  return {checked, duplicates, unobserved};
 }
 
 // RSI-21: independent wire layout within the existing anonymous learning pipeline.

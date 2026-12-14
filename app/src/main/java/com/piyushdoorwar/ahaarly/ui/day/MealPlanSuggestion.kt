@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.MaterialTheme
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import androidx.compose.ui.unit.dp
 import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
@@ -46,7 +47,7 @@ internal fun planSuggestionFeedback(text: String, busy: Boolean, generating: Boo
 internal fun MealPlanSuggestion(text: String, onSend: () -> Unit, onDismiss: () -> Unit,
     busy: Boolean = false, generating: Boolean = false, error: String? = null) {
     val feedback = planSuggestionFeedback(text, busy, generating, error)
-    Column(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp)) {
+    Column(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AssistChip(onClick = onSend, enabled = feedback.enabled, label = { Text(feedback.label) })
             IconButton(onClick = onDismiss, enabled = !busy) { Icon(painterResource(AppIcons.close), contentDescription = "Dismiss meal plan suggestion") }

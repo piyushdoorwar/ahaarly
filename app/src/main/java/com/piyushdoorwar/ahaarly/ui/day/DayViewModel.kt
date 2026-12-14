@@ -114,6 +114,8 @@ data class ChatAction(
     val planActionId: String? = null,
     val planMealIndex: Int? = null,
     val planGenerationChatId: String? = null,
+    val preferenceActionId: String? = null,
+    val preferenceDismissing: Boolean = false,
 ) {
     val canStopReply: Boolean get() = busy && sending && turnId != null && stoppedPartial == null
     internal val savingLocally: Boolean get() = busy && status == "Saving on this device…"
@@ -205,6 +207,29 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     internal val labelEditor = _labelEditor.asStateFlow()
 
     internal fun dismissLabelEditor() { _labelEditor.value = null }
+
+    internal data class ProductPhotoSelection(val chatId: String, val draft: ChatDraft, val choices: List<List<Int>>)
+    private val _productPhotoSelection = MutableStateFlow<ProductPhotoSelection?>(null)
+    internal val productPhotoSelection = _productPhotoSelection.asStateFlow()
+
+    internal fun dismissProductPhotoSelection() { _productPhotoSelection.value = null }
+
+    /** User explicitly chooses which evidence stays in the composer. Never sends or saves. */
+    internal fun selectProductPhotos(selection: ProductPhotoSelection, indices: List<Int>) {
+        if (_action.value.busy || _productPhotoSelection.value != selection) return
+        val chatId = _selected.value.id
+        if (chatId != selection.chatId || _drafts.value[chatId] != selection.draft ||
+            indices !in selection.choices || indices.isEmpty()) {
+            dismissProductPhotoSelection()
+            return
+        }
+        val kept = selection.draft.photos.filterIndexed { index, _ -> index in indices }
+        val removed = selection.draft.photos.filterNot { it in kept }
+        setDrafts(_drafts.value + (chatId to selection.draft.copy(photos = kept)))
+        removed.forEach { it.delete() }
+        dismissProductPhotoSelection()
+        _action.value = ChatAction(labelHint = "Selected product photos kept. Check your message and send when ready.")
+    }
 
     internal fun reviewLabelEditor(editor: LabelEditorState, name: String, amount: String) {
         if (_action.value.busy || _labelEditor.value != editor) return
@@ -539,13 +564,14 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private fun send(turnId: String?, choice: ChoiceAnswer?, plannedMeal: PlanMealLink? = null, plannedText: String? = null, nudge: Boolean = false) {
         if (_action.value.busy) return
         dismissLabelEditor()
+        dismissProductPhotoSelection()
         val chat = _selected.value
         val draft = plannedText?.let { ChatDraft(text = it) } ?: choice?.let { ChatDraft(text = it.text) } ?: (_drafts.value[chat.id] ?: ChatDraft())
         if (turnId == null && draft.text.isBlank() && draft.photos.isEmpty()) return
         val pending = if (turnId == null) PendingSend(RecordIds.new(), chat.id, draft, choice == null && plannedMeal == null && !nudge) else null
         runAction(sending = true, pendingSend = pending, planActionId = plannedMeal?.planId,
             planMealIndex = plannedMeal?.mealIndex, planGenerationChatId = chat.id.takeIf { nudge }) {
-            if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply } != true) {
+            if (turnId != null && dao.message(turnId)?.let { it.chat_id == chat.id && it.awaiting_reply && ReplyFailure.canRetry(it.reply_failure) } != true) {
                 return@runAction
             }
             val settings = container.settings.values.first()
@@ -567,6 +593,24 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     catch (_: Exception) { null }
                 }
             } else emptyList()
+            // RSI-06: keep the entire unsent draft so attachment removal is an explicit
+            // user choice, not an automatic selection or a guessed multi-pack merge.
+            val decoded = draft.photos.zip(labelReads).map { (photo, read) ->
+                read?.barcodes ?: try { container.photos.decodedBarcodes(photo) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { null }
+            }
+            if (labelReads.isNotEmpty()) {
+                val issue = com.piyushdoorwar.ahaarly.data.db.DayLabelRouting.identityIssue(labelReads, decoded = decoded)
+                if (issue != null) {
+                    val choices = com.piyushdoorwar.ahaarly.data.db.DayLabelRouting.productChoices(labelReads, decoded)
+                    if (choices.isNotEmpty() && _selected.value.id == chat.id && _drafts.value[chat.id] == draft) {
+                        _productPhotoSelection.value = ProductPhotoSelection(chat.id, draft, choices)
+                    }
+                    _action.value = ChatAction(labelHint = issue.reason + " Your draft is unchanged.")
+                    return@runAction
+                }
+            }
             val singleLabel = labelReads.singleOrNull()
             if (turnId == null && choice == null && plannedMeal == null && !nudge && singleLabel != null) {
                 if (container.chat.tryLocalLabelTurn(chat.id, chat.daily, draft.text.trim(), draft.photos,
@@ -631,7 +675,9 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     // LT-02: name the lookup while it runs; the next reply streams fresh.
                     text.clear()
                     _action.value = _action.value.copy(replyText = "", status = status)
-                }, onCommitting = { _action.value = _action.value.copy(sending = false) }, explicitRetry = turnId != null)
+                }, onCommitting = { _action.value = _action.value.copy(sending = false) }, explicitRetry = turnId != null,
+                    preflightReads = labelReads.takeIf { turnId == null },
+                    preflightDecoded = decoded.takeIf { turnId == null })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1088,14 +1134,46 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     fun dismissAction(id: String) = viewModelScope.launch { resolveAction(id, "dismissed") }
 
+    /** LK-24/26: the card waits for the actual transition and never dismisses another offer. */
+    internal suspend fun dismissFoodReview(reviewed: ChatActionRow): Boolean {
+        val chatId = _selected.value.id
+        val row = dao.action(reviewed.id) ?: return false
+        val message = dao.message(row.message_id) ?: return false
+        if (row.message_id != reviewed.message_id || row.type != reviewed.type ||
+            row.type !in setOf("save_food", "suggest_food", "delete_entry") ||
+            message.role != "assistant" || message.chat_id != chatId || _selected.value.id != chatId ||
+            row.state !in setOf("ready", "offered")) return false
+        return dao.transitionAction(row.id, row.state, "dismissed") == 1
+    }
+
+    // MP-35: scope feedback to the exact offer and keep the persisted transition authoritative.
+    private suspend fun currentAvoidedFoodOffer(id: String, chatId: String): ChatActionRow? {
+        val row = dao.action(id) ?: return null
+        val message = dao.message(row.message_id) ?: return null
+        return row.takeIf {
+            it.type == "add_avoided_food" && it.state in setOf("ready", "offered") &&
+                message.role == "assistant" && message.chat_id == chatId && _selected.value.id == chatId
+        }
+    }
+
+    internal fun dismissAvoidedFood(id: String) {
+        val chatId = _selected.value.id
+        runAction(status = "Dismissing…", preferenceActionId = id, preferenceDismissing = true) {
+            val row = currentAvoidedFoodOffer(id, chatId)
+            if (row == null || dao.transitionAction(id, row.state, "dismissed") != 1)
+                showError("Couldn't confirm dismissal. Check this suggestion before trying again.")
+        }
+    }
+
     internal fun confirmAvoidedFood(id: String) {
         val chatId = _selected.value.id
-        runAction(status = "Saving on this device…") {
-            val row = dao.action(id) ?: return@runAction
-            val message = dao.message(row.message_id) ?: return@runAction
-            if (message.role != "assistant" || message.chat_id != chatId || _selected.value.id != chatId)
+        runAction(status = "Saving on this device…", preferenceActionId = id) {
+            val row = currentAvoidedFoodOffer(id, chatId)
+            val accountId = container.settings.values.first().account?.id
+            if (row == null || accountId == null) {
+                showError("This preference suggestion is no longer available. Review Foods I avoid in Profile.")
                 return@runAction
-            val accountId = container.settings.values.first().account?.id ?: return@runAction
+            }
             val result = withContext(NonCancellable) {
                 confirmPersonalLearning(row,
                     transition = { previous, next -> dao.transitionAction(id, previous, next) == 1 },
@@ -1104,7 +1182,8 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             when (result) {
                 PersonalLearningResult.REJECTED -> showError("Couldn't add this food. Review Foods I avoid in Profile.")
                 PersonalLearningResult.UNCERTAIN -> showError("Check Foods I avoid in Profile before trying again.")
-                else -> Unit
+                PersonalLearningResult.UNAVAILABLE -> showError("This preference suggestion is no longer available. Review Foods I avoid in Profile.")
+                PersonalLearningResult.CONFIRMED -> Unit
             }
         }
     }
@@ -1179,12 +1258,14 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
 
     private fun runAction(sending: Boolean = false, status: String? = null, pendingSend: PendingSend? = null,
         keepLogRetry: Boolean = false, planActionId: String? = null, planMealIndex: Int? = null,
-        planGenerationChatId: String? = null, block: suspend () -> Unit) {
+        planGenerationChatId: String? = null, preferenceActionId: String? = null,
+        preferenceDismissing: Boolean = false, block: suspend () -> Unit) {
         if (_action.value.busy) return
         if (!keepLogRetry) _logRetry.value = null
         _action.value = ChatAction(busy = true, sending = sending, status = status ?: if (sending) null else "Working…",
             pendingSend = pendingSend, planActionId = planActionId, planMealIndex = planMealIndex,
-            planGenerationChatId = planGenerationChatId)
+            planGenerationChatId = planGenerationChatId, preferenceActionId = preferenceActionId,
+            preferenceDismissing = preferenceDismissing)
         actionJob = viewModelScope.launch {
             try {
                 block()
@@ -1201,12 +1282,15 @@ class DayViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 }
                 throw e
             } catch (_: Exception) {
-                _action.value = ChatAction(error = "Couldn't complete that action. Try again.")
+                _action.value = ChatAction(error = if (preferenceActionId == null) "Couldn't complete that action. Try again."
+                    else if (preferenceDismissing) "Couldn't confirm dismissal. Check this suggestion before trying again."
+                    else "Check Foods I avoid in Profile before trying again.")
             } finally {
                 if (_action.value.busy) _action.value = ChatAction()
                 else if (_action.value.error != null) {
                     _action.value = _action.value.copy(planActionId = planActionId, planMealIndex = planMealIndex,
-                        planGenerationChatId = planGenerationChatId)
+                        planGenerationChatId = planGenerationChatId, preferenceActionId = preferenceActionId,
+                        preferenceDismissing = preferenceDismissing)
                 }
             }
         }

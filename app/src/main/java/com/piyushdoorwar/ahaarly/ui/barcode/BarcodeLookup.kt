@@ -18,10 +18,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.AhaarlyApp
 import com.piyushdoorwar.ahaarly.core.auth.AuthPolicy
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
@@ -48,6 +54,7 @@ internal data class BarcodeMatch(
     val editManually: Boolean = false,
     val webResult: Boolean = false,
     val printedServing: Double? = null,
+    val nutritionInsights: com.piyushdoorwar.ahaarly.core.insight.InsightV2Result? = null,
 )
 
 internal fun BarcodeMatch.catalogNote(): String? = catalogVersion?.let { "Ahaarly catalog · Version $it" }
@@ -78,6 +85,7 @@ internal fun BarcodeLookup(
     var scanning by remember { mutableStateOf(recheck == null) }
     var fromCameraScan by remember { mutableStateOf(false) }
     val code = canonicalBarcode(input)
+    val entryIssue = barcodeEntryIssue(input)
     var confirmSearch by remember { mutableStateOf(false) }
     var searchRequest by remember { mutableStateOf<String?>(null) }
     val searching = searchRequest != null
@@ -128,7 +136,8 @@ internal fun BarcodeLookup(
                 )
                 latestMatch(BarcodeMatch(result.asFood(), recheck?.id, fromCatalog = true, catalogVersion = result.version,
                     printedServing = result.product.servingSize?.let(::parsePackMeasure)
-                        ?.takeIf { it.basis.unit == result.product.basis }?.amount))
+                        ?.takeIf { it.basis.unit == result.product.basis }?.amount,
+                    nutritionInsights = result.nutritionInsights()))
             } catch (e: BackendAuthClient.AuthHttpException) {
                 when {
                     e.statusCode == BackendAuthClient.UPDATE_REQUIRED -> {
@@ -196,7 +205,7 @@ internal fun BarcodeLookup(
             else -> "Type barcode number"
         }) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 if (request != null || searching) {
                     LinearProgressIndicator()
                 } else {
@@ -206,11 +215,12 @@ internal fun BarcodeLookup(
                     if (updateRequired == null || recheck == null) {
                         OutlinedTextField(
                             input, { input = it; error = null; missing = false; unavailable = false },
-                            label = { Text("Barcode number") }, singleLine = true, readOnly = recheck != null,
+                            colors = ahaarlyOutlinedFieldColors(), label = { Text("Barcode number") }, singleLine = true, readOnly = recheck != null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             isError = input.isNotBlank() && code == null,
-                            supportingText = if (input.isNotBlank() && code == null) {
-                                { Text("Enter a valid 8, 12, 13 or 14 digit barcode.") }
+                            // LK-27: the reason Look up is off, from the same check that enables it.
+                            supportingText = if (entryIssue != null && recheck == null) {
+                                { Text(entryIssue, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                             } else null,
                         )
                     }
@@ -241,7 +251,8 @@ internal fun BarcodeLookup(
         },
         confirmButton = {
             if (!searching && request == null && !missing && (updateRequired == null || recheck == null)) {
-                TextButton(enabled = code != null, onClick = { request = code }) {
+                TextButton(enabled = code != null,
+                    modifier = Modifier.semantics { entryIssue?.let { stateDescription = it } }, onClick = { request = code }) {
                     Text(when {
                         updateRequired != null -> "Look up saved food"
                         error != null -> "Try again"
@@ -252,4 +263,11 @@ internal fun BarcodeLookup(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** LK-27 / BC-04: why a typed barcode can't be looked up or attached yet; null when it is valid. */
+internal fun barcodeEntryIssue(input: String): String? = when {
+    input.isBlank() -> "Enter the barcode number."
+    canonicalBarcode(input) == null -> "Enter a valid 8, 12, 13 or 14 digit barcode."
+    else -> null
 }

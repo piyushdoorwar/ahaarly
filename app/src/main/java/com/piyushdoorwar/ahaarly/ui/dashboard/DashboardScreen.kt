@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +51,7 @@ import com.piyushdoorwar.ahaarly.ui.components.PinnedPageBar
 import com.piyushdoorwar.ahaarly.ui.components.pageBand
 import com.piyushdoorwar.ahaarly.ui.foods.SectionHeader
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
+import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -188,8 +190,8 @@ internal fun DashboardScreen(
                 LazyColumn(
                     Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(),
                     state = list,
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
+                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.l),
                 ) {
                     if (detail == null) {
                         pageBand("Dashboard", "Nutrition, hydration and activity", goBack)
@@ -206,9 +208,9 @@ internal fun DashboardScreen(
                                 DashboardOutlineAction(AppIcons.foodLog, "Open food log") { openFoodLog(selectedDay) }
                                 val nutrients = days.getValue(selectedDay)
                                 if (nutrients.isEmpty()) DashboardNote("No nutrition values logged")
-                                NutrientCatalog.all.forEach { nutrient ->
+                                NutrientCatalog.all.filter { it.key in nutrients }.forEachIndexed { index, nutrient ->
                                     nutrients[nutrient.key]?.let { value ->
-                                        DashboardValueRow(nutrient.label, value, nutrient.unit.symbol)
+                                        DashboardValueRow(nutrient.label, value, nutrient.unit.symbol, index)
                                     }
                                 }
                             }
@@ -240,7 +242,7 @@ internal fun DashboardScreen(
                                     headerActions = {
                                         connectionIcon(metric.source)
                                         if (viewLabel != null) {
-                                            TooltipIconButton(AppIcons.visibility, viewLabel) { detail = metric.source }
+                                            TooltipIconButton(AppIcons.next, viewLabel, LocalAhaarlyColors.current.muted) { detail = metric.source }
                                         }
                                     }) {
                                     if (metric.source == DashboardSource.NUTRITION) {

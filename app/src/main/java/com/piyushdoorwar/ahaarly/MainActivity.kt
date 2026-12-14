@@ -380,7 +380,7 @@ class MainActivity : ComponentActivity() {
                         }) { nav.popFrom(entry) }
                     }
                     composable("health_connect") { entry ->
-                        HealthConnectScreen(settings, dashboard, { nav.popFrom(entry) }, ::startActivity)
+                        HealthConnectScreen(settings, { nav.popFrom(entry) }, ::startActivity)
                     }
                     composable("usage") { entry -> UsageScreen(settings) { nav.popFrom(entry) } }
                     composable("profile") { entry ->

@@ -47,6 +47,15 @@ data class TelemetryStackFrame(
     val lineNumber: Int = 0,
 )
 
+/** RSI-03: only counts of actually observed persisted record identities. */
+@Serializable
+data class WriteAuditSummary(val checked: Int, val duplicates: Int, val unobserved: Int) {
+    fun sanitized(): WriteAuditSummary? = takeIf {
+        checked in 0..10_000 && duplicates in 0..checked && unobserved in 0..10_000 &&
+            checked + unobserved in 1..10_000
+    }
+}
+
 @Serializable
 data class TelemetryEvent(
     val category: String,
@@ -70,6 +79,7 @@ data class TelemetryEvent(
     val formFactor: String = "",
     val learning: LearningSummary? = null,
     val harness: HarnessTelemetrySummary? = null,
+    val writeAudit: WriteAuditSummary? = null,
     /** OB-L7: version of the exited process, never the version uploading its history. */
     val exitVersion: String = "",
 )
@@ -102,7 +112,7 @@ object TelemetryScrubber {
 
     val eventsByCategory: Map<String, Set<String>> = mapOf(
         "lifecycle" to setOf("app_open"),
-        "learning" to setOf("turn_execution", "proposal_review", "harness_execution"),
+        "learning" to setOf("turn_execution", "proposal_review", "harness_execution", "write_audit"),
         "feature" to setOf(
             "dashboard_opened",
             "chat_message_sent",
@@ -285,12 +295,16 @@ object TelemetryScrubber {
         }
 
         if (event.category == "learning") {
+            if (event.name == "write_audit") {
+                val audit = event.writeAudit?.sanitized() ?: return null
+                return TelemetryEvent("learning", "write_audit", screen = "day_chat", writeAudit = audit)
+            }
             if (event.name == "harness_execution") {
                 val harness = event.harness?.sanitized() ?: return null
                 return TelemetryEvent("learning", "harness_execution", screen = "day_chat", harness = harness)
             }
             val summary = event.learning?.sanitized() ?: return null
-            return TelemetryEvent("learning", event.name, screen = "day_chat", count = 1,
+            return TelemetryEvent("learning", event.name, screen = if (summary.skill.startsWith("my_food_")) "my_foods" else "day_chat", count = 1,
                 durationMs = durationMs, learning = summary)
         }
         return if (event.category == "error" || event.category == "crash") {

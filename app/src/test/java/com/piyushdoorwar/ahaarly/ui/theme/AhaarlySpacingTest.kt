@@ -1,0 +1,36 @@
+package com.piyushdoorwar.ahaarly.ui.theme
+
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class AhaarlySpacingTest {
+    @Test
+    fun `LK-36 approved spacing scale and LK-38 page gutter stay stable`() {
+        assertEquals(
+            listOf(2.dp, 4.dp, 8.dp, 12.dp, 16.dp, 24.dp, 32.dp),
+            with(AhaarlySpacing) { listOf(xxs, xs, s, m, l, xl, xxl) },
+        )
+    }
+
+    @Test
+    fun `LK-36 core screen direct spacing uses shared tokens`() {
+        val relative = "src/main/java/com/piyushdoorwar/ahaarly/ui"
+        val root = listOf(File(relative), File("app", relative)).firstOrNull { it.isDirectory }
+            ?: error("Cannot locate Android UI sources")
+        val calls = Regex("""\b(?:padding|PaddingValues|spacedBy)\([^()]*\)""")
+        val literals = Regex("""\b(?:[2-9]|1[0-9]|20|24|28|32)\.dp\b""")
+        val screens = listOf(
+            "settings/SettingsScreen.kt", "settings/BackupScreen.kt", "settings/UsageScreen.kt",
+            "day/ChatComposer.kt", "day/DayScreen.kt", "day/FoodLogScreen.kt",
+            "foods/MyFoodsScreen.kt", "foods/MyFoodEditor.kt", "dashboard/DashboardScreen.kt",
+        )
+        val violations = screens.flatMap { path ->
+            calls.findAll(File(root, path).readText()).filter { literals.containsMatchIn(it.value) }
+                .map { "$path: ${it.value}" }.toList()
+        }
+        assertTrue(violations.joinToString("\n"), violations.isEmpty())
+    }
+}

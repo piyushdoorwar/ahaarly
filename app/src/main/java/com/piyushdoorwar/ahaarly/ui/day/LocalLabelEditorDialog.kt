@@ -18,6 +18,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.core.chat.LocalLabelEntry
 import com.piyushdoorwar.ahaarly.core.chat.QuickItem
 
@@ -34,14 +36,14 @@ internal fun LocalLabelEditorDialog(editor: DayViewModel.LabelEditorState, busy:
         onDismissRequest = { if (!busy) onClose() },
         title = { Text("Read from label") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text(if (editor.fields.catalogNamed) "Product name from catalog. Nutrition from your photo."
                     else "Nutrition from your photo. Enter the product name.")
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = !busy,
-                    label = { Text("Product name") }, singleLine = true,
+                    colors = ahaarlyOutlinedFieldColors(), label = { Text("Product name") }, singleLine = true,
                     isError = issue == LocalLabelEntry.ReviewIssue.NAME_REQUIRED || issue == LocalLabelEntry.ReviewIssue.NAME_INVALID)
                 OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), enabled = !busy,
-                    label = { Text("Amount consumed (${editor.fields.unit})") }, singleLine = true,
+                    colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount consumed (${editor.fields.unit})") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = issue == LocalLabelEntry.ReviewIssue.AMOUNT_INVALID || issue == LocalLabelEntry.ReviewIssue.NUTRITION_RANGE)
                 if (food != null) Text("${com.piyushdoorwar.ahaarly.core.model.displayAmount(food.values.getValue("kcal"))} kcal for this amount")

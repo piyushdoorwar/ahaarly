@@ -26,6 +26,8 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
         require(food.issues().isEmpty())
         val existing = food.barcode?.let { findByBarcode(it) }
         require(existing == null || existing.id == id) { "This barcode is already in My Foods." }
+        if (id != null && snapshot().firstOrNull { it.id == id }?.food != food)
+            database.myFoodCatalog().delete(id)
         dao.saveFood(StoredFood(id ?: RecordIds.new(), Json.encodeToString(food), System.currentTimeMillis()))
     }
 
@@ -56,12 +58,33 @@ class MyFoodRepository(private val database: AhaarlyDatabase) {
                     check(dao.transitionAction(id, requireNotNull(state), "confirmed") == 1)
                 }
                 save(review.food, review.recordId)
+                val draft = review.catalogDraft
+                if (!review.turnOffSharing && draft != null && review.ownerId != null) {
+                    check(draft.matchesSavedFood(review.food))
+                    database.myFoodCatalog().put(MyFoodCatalogReceipt(review.recordId, review.operationId,
+                        review.ownerId, Json.encodeToString(draft), System.currentTimeMillis()))
+                }
                 ReviewedFoodSaveResult.COMMITTED
             }
         }
     }
 
-    suspend fun delete(id: String) = dao.deleteFood(id)
+    suspend fun delete(id: String) = database.withTransaction {
+        database.myFoodCatalog().delete(id)
+        dao.deleteFood(id)
+    }
+
+    internal suspend fun queueReviewedProduct(ref: FoodReference, owner: String,
+        draft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission): Boolean = database.withTransaction {
+        if (snapshot().firstOrNull { it.id == ref.id }?.food != ref.food || !draft.matchesSavedFood(ref.food))
+            return@withTransaction false
+        val old = database.myFoodCatalog().get(ref.id)
+        if (old?.state in setOf("pending", "submitted", "already_listed") && old?.owner == owner)
+            return@withTransaction false
+        database.myFoodCatalog().put(MyFoodCatalogReceipt(ref.id, RecordIds.new(), owner,
+            Json.encodeToString(draft), System.currentTimeMillis()))
+        true
+    }
 
     suspend fun editFromCard(ref: FoodReference, edited: MyFood): Boolean = database.withTransaction {
         if (snapshot().firstOrNull { it.id == ref.id }?.food != ref.food) return@withTransaction false

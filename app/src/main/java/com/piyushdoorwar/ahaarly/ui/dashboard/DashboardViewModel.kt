@@ -103,10 +103,6 @@ internal class DashboardViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.settings.setDashboardSource(source, enabled) }
     }
 
-    fun setSync(enabled: Boolean) {
-        viewModelScope.launch { container.settings.setHydrationSync(enabled) }
-    }
-
     suspend fun checkConnection() = connectionCheck.withLock {
         _connection.value = withContext(Dispatchers.IO) {
             val availability = read { gateway.availability() }

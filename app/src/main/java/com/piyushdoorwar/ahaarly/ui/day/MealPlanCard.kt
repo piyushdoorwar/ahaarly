@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.chat.ActionDetails
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.data.db.MealPlanProjection
@@ -40,7 +41,7 @@ internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection
     val replaced = stored.replacedBy != null || projection.active(plan.foodDate.orEmpty())?.id?.let { it != stored.id } == true
     Surface(modifier = Modifier.fillMaxWidth(), color = colors.surface, shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, colors.border)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
             Text("Meal plan · " + (date?.format(DateTimeFormatter.ofPattern("EEE, d MMM")) ?: plan.foodDate.orEmpty()),
                 style = MaterialTheme.typography.titleMedium)
             Text(if (discarded) "Discarded" else if (replaced) "Replaced" else if (plan.scope == "rest_of_day") "Rest of today" else "Full day",
@@ -104,28 +105,54 @@ internal fun MealPlanCard(stored: StoredMealPlan, projection: MealPlanProjection
     }
 }
 
+/** LK-20/24/26: terminal copy comes from the persisted offer, never from a tap. */
+internal data class AvoidedFoodFeedback(val title: String, val open: Boolean, val enabled: Boolean,
+    val pending: Boolean, val detail: String?, val failed: Boolean)
+
+internal fun avoidedFoodFeedback(name: String, state: String, busy: Boolean, targeted: Boolean,
+    dismissing: Boolean, error: String?): AvoidedFoodFeedback {
+    val open = state in setOf("ready", "offered")
+    val pending = busy && targeted && (open || state == "confirming_preference")
+    val title = when {
+        state == "confirmed" -> "Added $name to foods you avoid"
+        state == "dismissed" -> "Not added"
+        state == "confirming_preference" && !pending -> "Preference save not confirmed"
+        else -> "Add \"$name\" to foods you avoid?"
+    }
+    val detail = when {
+        pending -> if (dismissing) "Dismissing…" else "Saving preference…"
+        state == "confirming_preference" -> "Check Foods I avoid in Profile before trying again."
+        open && busy -> "Wait for the current action to finish."
+        open -> error
+        else -> null
+    }
+    return AvoidedFoodFeedback(title, open || pending, open && !busy, pending, detail,
+        !pending && !busy && open && error != null)
+}
+
 @Composable
-internal fun AvoidedFoodCard(details: ActionDetails, state: String, enabled: Boolean,
+internal fun AvoidedFoodCard(details: ActionDetails, state: String, action: ChatAction, id: String,
     onAdd: () -> Unit, onDismiss: () -> Unit) {
     val colors = LocalAhaarlyColors.current
+    val targeted = action.preferenceActionId == id
+    val f = avoidedFoodFeedback(details.text.orEmpty(), state, action.busy, targeted,
+        targeted && action.preferenceDismissing, action.error.takeIf { targeted })
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
         border = BorderStroke(1.dp, colors.border)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val name = details.text.orEmpty()
-            Text(when (state) {
-                "confirmed" -> "Added $name to foods you avoid"
-                "dismissed" -> "Not added"
-                "confirming_preference" -> "Check Foods I avoid in Profile if saving was interrupted"
-                else -> "Add \"$name\" to foods you avoid?"
-            }, style = MaterialTheme.typography.titleMedium)
-            if (state in setOf("ready", "offered")) {
+        Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+            Text(f.title, style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            if (f.open) {
                 Text("This changes only your dislikes in Profile, not allergies.", color = colors.muted,
                     style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(enabled = enabled, onClick = onAdd) { Text("Add") }
-                    TextButton(enabled = enabled, onClick = onDismiss) { Text("Not now") }
+                Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                    TextButton(enabled = f.enabled, onClick = onAdd) { Text("Add") }
+                    TextButton(enabled = f.enabled, onClick = onDismiss) { Text("Not now") }
                 }
             }
+            f.detail?.let { Text(it, color = if (f.failed) colors.warning else colors.muted,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         }
     }
 }

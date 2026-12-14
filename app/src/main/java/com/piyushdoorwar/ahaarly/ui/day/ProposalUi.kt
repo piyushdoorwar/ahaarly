@@ -11,6 +11,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.em
+import com.piyushdoorwar.ahaarly.ui.components.listRowTextInset
+import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.IconTile
 import com.piyushdoorwar.ahaarly.ui.components.StatusBadge
 import com.piyushdoorwar.ahaarly.core.format.Numbers
@@ -99,9 +103,9 @@ fun DayTotals(rows: List<FoodEntry>, calorieTarget: Int?, modifier: Modifier = M
     val series = listOf(colors.series1, colors.series2, colors.series3)
     val shares = summary.macroShares
     Column(modifier.fillMaxWidth().background(colors.background)) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                FlowRow(Modifier.weight(1.35f), horizontalArrangement = Arrangement.spacedBy(3.dp),
+        Column(Modifier.padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(Modifier.weight(1.35f), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
                     itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(Numbers.text(summary.kcal, "kcal"),
                         style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = colors.ink)
@@ -111,7 +115,7 @@ fun DayTotals(rows: List<FoodEntry>, calorieTarget: Int?, modifier: Modifier = M
                 }
                 listOf("Protein", "Carbs", "Fat").forEachIndexed { index, label ->
                     Column(Modifier.weight(1f)) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(8.dp).background(series[index], CircleShape))
                             Text(label, color = colors.muted, style = MaterialTheme.typography.labelSmall)
                         }
@@ -123,7 +127,7 @@ fun DayTotals(rows: List<FoodEntry>, calorieTarget: Int?, modifier: Modifier = M
             val present = shares.indices.filter { shares[it] > 0 }
             Row(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
                 .then(if (present.isEmpty()) Modifier.background(colors.border) else Modifier)
-                .clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                .clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
                 present.forEach { index ->
                     val share = shares[index].toFloat().coerceAtLeast(Float.MIN_VALUE)
                     Box(Modifier.weight(share).height(4.dp).background(series[index]))
@@ -170,10 +174,10 @@ fun ProposalCard(
                 else -> rows.map { it.foodItem().mealType }.distinct().singleOrNull()?.icon() ?: AppIcons.mealUnknown
             }
             ProposalTableHeader(title, rows.size + drinks.size, icon)
-            if (readWithoutAi) Text("Read without AI", Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            if (readWithoutAi) Text("Read without AI", Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
             if (rows.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().background(colors.primaryTint).padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Row(Modifier.fillMaxWidth().background(colors.primaryTint).padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s)) {
                     ColumnLabel("Item", Modifier.weight(1f))
                     ColumnLabel("Energy")
                 }
@@ -184,15 +188,15 @@ fun ProposalCard(
                 Column(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, onClickLabel = "Edit ${row.name}", role = Role.Button) {
                         onEdit(row)
-                    }.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    }.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m),
+                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
                 ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
                         verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(item.mealType.icon()), null, Modifier.size(20.dp), tint = colors.muted)
                         Column(Modifier.weight(1f)) {
                             if (originals[row.id] != null) Text("Edit", color = colors.accent, style = MaterialTheme.typography.labelSmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
                                 FoodSourceIcon(row)
                                 Text(row.name, style = MaterialTheme.typography.titleSmall)
                             }
@@ -220,8 +224,8 @@ fun ProposalCard(
                 val hasPackagedLine = if (resolution == null) packagedLine?.invoke(row, enabled) == true else false
                 if (resolution == null && !hasPackagedLine) barcodeNudge?.invoke(row, enabled)
                 if (onSaveFood != null && resolution == null && !hasPackagedLine && row.source != "my_food") {
-                    TextButton(enabled = enabled, onClick = { onSaveFood(row) }, modifier = Modifier.padding(horizontal = 10.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(enabled = enabled, onClick = { onSaveFood(row) }, modifier = Modifier.padding(horizontal = AhaarlySpacing.m)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                             Icon(painterResource(AppIcons.savedFood), null, Modifier.size(18.dp))
                             Text("Save to My Foods")
                         }
@@ -229,32 +233,34 @@ fun ProposalCard(
                 }
                 HorizontalDivider(color = colors.border)
             }
-            drinks.forEach { row ->
+            drinks.forEachIndexed { index, row ->
+                // Drink-only review is an icon-led list; mixed food/drink review retains table rules.
+                if (rows.isEmpty()) BetweenRowsDivider(index, startInset = AhaarlySpacing.m + listRowTextInset(20.dp, AhaarlySpacing.s))
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Button, onClickLabel = "Edit ${row.label}") {
                     onEditDrink(row)
-                }.padding(horizontal = 14.dp, vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
+                }.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(AppIcons.drink), null, Modifier.size(20.dp), tint = colors.muted)
                     Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     Text("${d(row.volumeMl, "mL")} mL · ${row.date}")
                 }
-                HorizontalDivider(color = colors.border)
+                if (rows.isNotEmpty()) HorizontalDivider(color = colors.border)
             }
             if (rows.isNotEmpty()) Row(
-                Modifier.fillMaxWidth().background(colors.surfaceSubtle).padding(horizontal = 14.dp, vertical = 9.dp),
+                Modifier.fillMaxWidth().background(colors.surfaceSubtle).padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text("Total", style = MaterialTheme.typography.titleSmall)
                 Text("${d(rows.sumOf { it.kcal }, "kcal")} kcal",
                     style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
             }
-            if (!readWithoutAi && needsEstimateNotice(rows, drinks)) EstimateNotice(Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+            if (!readWithoutAi && needsEstimateNotice(rows, drinks)) EstimateNotice(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s))
             if (resolution == PROPOSAL_SUPERSEDED) {
-                Text("Replaced by the proposal below", Modifier.padding(14.dp), color = colors.muted)
+                Text("Replaced by the proposal below", Modifier.padding(AhaarlySpacing.m), color = colors.muted)
             } else {
                 if (resolution == PROPOSAL_TARGET_CHANGED) Text("This entry changed since Claude proposed this",
-                    Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = colors.warning)
-                FlowRow(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s), color = colors.warning)
+                FlowRow(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.s), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                     PrimaryButton(enabled = enabled, onClick = onReview) { Text(if (editCount > 0) "Review changes" else "Review and save") }
                     TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard") }
                 }
@@ -295,7 +301,7 @@ fun ReviewSheet(
     }
     ModalBottomSheet(onDismissRequest = { if (!saving) onDismiss() }, containerColor = colors.surface, contentColor = colors.ink, tonalElevation = 0.dp,
         sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             val title = when {
                 editOriginals.isNotEmpty() -> "Review changes"
                 drinks.isEmpty() -> "Save to Health Connect"
@@ -317,7 +323,7 @@ fun ReviewSheet(
                 if (equivalentActions != null) item { equivalentActions() }
                 if (editOriginals.isNotEmpty()) items(rows, key = { it.id }) { row ->
                     val before = editOriginals[row.id]
-                    Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.padding(vertical = AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                         Text(if (before == null) "Add ${row.name}" else "Edit ${row.name}", style = MaterialTheme.typography.titleSmall)
                         if (before != null) foodEditChanges(before, row).forEach { (from, to) ->
                             Text("$from → $to", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
@@ -330,22 +336,22 @@ fun ReviewSheet(
                     ProposalTableHeader("Nutrition", records.size,
                         records.map { it.meal }.distinct().singleOrNull()?.icon() ?: AppIcons.mealUnknown)
                     Column(Modifier.horizontalScroll(scroll).width((152 + nutrients.size * 102).dp)) {
-                        Row(Modifier.background(colors.primaryTint).padding(vertical = 8.dp),
+                        Row(Modifier.background(colors.primaryTint).padding(vertical = AhaarlySpacing.s),
                             verticalAlignment = Alignment.CenterVertically) {
                             ColumnLabel("Item / time / meal", Modifier.width(152.dp))
-                            nutrients.forEach { ColumnLabel("${it.label} (${it.unit.symbol})", Modifier.width(102.dp).padding(end = 6.dp)) }
+                            nutrients.forEach { ColumnLabel("${it.label} (${it.unit.symbol})", Modifier.width(102.dp).padding(end = AhaarlySpacing.s)) }
                         }
                         records.forEachIndexed { i, record ->
                             HorizontalDivider(color = colors.border)
                             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !saving, role = Role.Button, onClickLabel = "Edit ${record.name}") { onEdit(rows[i]) }
-                                .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.width(152.dp).padding(end = 8.dp)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                .padding(vertical = AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.width(152.dp).padding(end = AhaarlySpacing.s)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
                                         FoodSourceIcon(rows[i])
                                         Text(record.name, style = MaterialTheme.typography.labelLarge)
                                     }
                                     Text("${rows[i].date} · ${record.time.format(clockFormat)}", style = MaterialTheme.typography.labelMedium)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(painterResource(record.meal.icon()), null, Modifier.size(16.dp), tint = colors.muted)
                                         Text(record.meal.label, style = MaterialTheme.typography.labelMedium)
                                     }
@@ -353,16 +359,16 @@ fun ReviewSheet(
                                 nutrients.forEach { nutrient ->
                                     val value = record.nutrients[nutrient.key]
                                     val violation = issues[i].any { it.nutrient.key == nutrient.key }
-                                    Text(value?.let { d(it, nutrient.unit.symbol) } ?: "—", Modifier.width(102.dp).padding(end = 6.dp),
+                                    Text(value?.let { d(it, nutrient.unit.symbol) } ?: "—", Modifier.width(102.dp).padding(end = AhaarlySpacing.s),
                                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                                         color = if (violation) colors.danger else colors.body)
                                 }
                             }
                         }
                         HorizontalDivider(color = colors.border)
-                        Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(vertical = AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                             Text("Total", Modifier.width(152.dp), style = MaterialTheme.typography.labelLarge)
-                            nutrients.forEach { Text(d(requireNotNull(totals[it]), it.unit.symbol), Modifier.width(102.dp).padding(end = 6.dp),
+                            nutrients.forEach { Text(d(requireNotNull(totals[it]), it.unit.symbol), Modifier.width(102.dp).padding(end = AhaarlySpacing.s),
                                 style = MaterialTheme.typography.labelLarge) }
                         }
                     }
@@ -374,9 +380,9 @@ fun ReviewSheet(
                         val time = Instant.ofEpochMilli(row.consumedAt)
                             .atOffset(ZoneOffset.ofTotalSeconds(row.offsetSeconds)).format(clockFormat)
                         val summary = "${row.label} · ${d(row.volumeMl, "mL")} mL · ${row.date} at $time"
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                             Icon(painterResource(AppIcons.drink), null, Modifier.size(18.dp), tint = colors.muted)
-                            if (onEditDrink == null || row in revisedDrinks) Text(summary, Modifier.padding(vertical = 6.dp))
+                            if (onEditDrink == null || row in revisedDrinks) Text(summary, Modifier.padding(vertical = AhaarlySpacing.s))
                             else TextButton(enabled = !saving, onClick = { onEditDrink(row) }) { Text(summary) }
                         }
                         if (!validDrinkMl(row.volumeMl)) Text("Drink volume is outside the supported range", color = colors.danger)
@@ -394,7 +400,7 @@ fun ReviewSheet(
                 Text(saveError, color = colors.danger, style = MaterialTheme.typography.bodySmall)
             if (reason != null && reason != saveError)
                 Text(reason, color = if (saving) colors.muted else colors.warning, style = MaterialTheme.typography.bodySmall)
-            Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(bottom = AhaarlySpacing.m), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 PrimaryButton(onClick = { attemptedSave = true; onApprove() }, enabled = reason == null,
                     modifier = Modifier.semantics { reason?.let { stateDescription = it } }) { Text(if (saving) "Saving…" else "Save") }
                 TextButton(onClick = onDismiss, enabled = !saving) { Text("Back") }
@@ -446,8 +452,8 @@ private fun EstimateNotice(modifier: Modifier = Modifier) {
 @Composable
 private fun ProposalTableHeader(title: String, count: Int, icon: Int) {
     val colors = LocalAhaarlyColors.current
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m),
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
         IconTile(icon, compact = true)
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = colors.ink)
         Text("$count ${if (count == 1) "item" else "items"}", style = MaterialTheme.typography.labelMedium, color = colors.muted)
@@ -506,26 +512,26 @@ fun FoodEditor(
     }
     Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text(if (creating) "Log food manually" else "Edit item", style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f, fill = false).heightIn(max = 525.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it }, enabled = !busy, label = { Text("Name") }, isError = name.isBlank(), singleLine = true)
+                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                    OutlinedTextField(name, { name = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Name") }, isError = name.isBlank(), singleLine = true)
                     if (packagedReview) {
-                        OutlinedTextField(brand, { brand = it }, enabled = !busy, label = { Text("Brand") }, singleLine = true)
-                        OutlinedTextField(packSize, { packSize = it }, enabled = !busy, label = { Text("Pack size") }, singleLine = true)
+                        OutlinedTextField(brand, { brand = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Brand") }, singleLine = true)
+                        OutlinedTextField(packSize, { packSize = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Pack size") }, singleLine = true)
                     }
-                    OutlinedTextField(date, { date = it }, enabled = !busy, label = { Text("Food date (YYYY-MM-DD)") }, isError = currentDate == null)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(quantity, { quantity = it }, Modifier.weight(1f), label = { Text("Quantity") }, enabled = !busy,
+                    OutlinedTextField(date, { date = it }, enabled = !busy, colors = ahaarlyOutlinedFieldColors(), label = { Text("Food date (YYYY-MM-DD)") }, isError = currentDate == null)
+                    Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                        OutlinedTextField(quantity, { quantity = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Quantity") }, enabled = !busy,
                             isError = currentQuantity == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank(), singleLine = true)
+                        OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") }, enabled = !busy, isError = unit.isBlank(), singleLine = true)
                     }
                     if (!creating) Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Scale nutrients with quantity", Modifier.weight(1f))
                         Switch(checked = scale, onCheckedChange = { scale = it }, enabled = !busy)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         Column(Modifier.weight(1f)) {
                             TextButton(enabled = !busy, onClick = { mealsOpen = true }) { Text(meal.label) }
                             DropdownMenu(expanded = mealsOpen && !busy, onDismissRequest = { mealsOpen = false }) {
@@ -536,14 +542,14 @@ fun FoodEditor(
                                 }
                             }
                         }
-                        OutlinedTextField(time, { time = it }, Modifier.weight(1f), label = { Text("Time (HH:mm)") }, enabled = !busy, isError = currentTime == null)
+                        OutlinedTextField(time, { time = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Time (HH:mm)") }, enabled = !busy, isError = currentTime == null)
                     }
                     val nutrients = NutrientCatalog.all.filter { it.core } + if (showExtras) ordered else emptyList()
                     nutrients.forEach { nutrient ->
                         val raw = values[nutrient.key].orEmpty()
                         OutlinedTextField(
                             raw, { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
-                            label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, enabled = !busy,
+                            colors = ahaarlyOutlinedFieldColors(), label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, enabled = !busy,
                             isError = (nutrient in NutrientCatalog.required || raw.isNotBlank()) && fields[nutrient.key] == null,
                             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         )
@@ -557,7 +563,7 @@ fun FoodEditor(
                 if (actionReason != null && actionReason != saveError)
                     Text(actionReason, color = if (validationReason != null && !busy && canSubmit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     PrimaryButton(enabled = actionReason == null,
                         modifier = Modifier.semantics { actionReason?.let { stateDescription = it } }, onClick = {
                         val newQuantity = requireNotNull(currentQuantity)

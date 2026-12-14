@@ -503,10 +503,10 @@
           "dateTimeType": "DATETIME",
           "dateTimeColDataType": "timestamp",
           "rawQuery": false,
-          "query": "SELECT blob6 AS skill, blob3 AS app_version, blob7 AS prompt_version, blob9 AS tier, blob16 AS model_version, SUM(_sample_interval * double1) AS executions, SUM(_sample_interval * if(double12 = 0, 1, 0)) AS initial_executions, SUM(_sample_interval * double12) AS explicit_retries, SUM(_sample_interval * if(blob8 = 'proposal_ready', 1, 0)) AS proposals_ready, SUM(_sample_interval * if(blob8 = 'proposal_ready' AND double6 = 0 AND double12 = 0, 1, 0)) AS initial_proposals_without_correction, SUM(_sample_interval * if(blob8 = 'invalid', 1, 0)) AS invalid, SUM(_sample_interval * double6) AS corrections, SUM(_sample_interval * if(double18 > 0 OR double6 > 0 OR blob8 = 'invalid', 1, 0)) AS validation_affected_executions, SUM(_sample_interval * if((double18 > 0 OR double6 > 0) AND blob8 IN ('proposal_ready', 'reply_ready'), 1, 0)) AS recovered_ready_executions, SUM(_sample_interval * if(double12 = 1 AND blob8 NOT IN ('proposal_ready', 'reply_ready'), 1, 0)) AS explicit_retry_not_ready, SUM(_sample_interval * if(blob8 = 'proposal_ready' AND double12 = 0 AND double6 = 0 AND double18 = 0, 1, 0)) / NULLIF(SUM(_sample_interval * if(blob8 = 'proposal_ready' AND double12 = 0, 1, 0)), 0) AS initial_ready_without_validation_fraction, SUM(_sample_interval * double4) AS attempts, SUM(_sample_interval * double2) / SUM(_sample_interval * double1) AS mean_latency_ms, SUM(_sample_interval * double13) AS known_cost_micros_usd, SUM(_sample_interval * double15) AS unpriced_calls, SUM(_sample_interval * if(blob8 IN ('proposal_ready', 'reply_ready') AND double15 = 0 AND double14 > 0, double13, 0)) / NULLIF(SUM(_sample_interval * if(blob8 IN ('proposal_ready', 'reply_ready') AND double15 = 0 AND double14 > 0, 1, 0)), 0) AS estimated_micros_per_priced_ready_execution FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'turn_execution' AND $timeFilter GROUP BY skill, app_version, prompt_version, tier, model_version ORDER BY executions DESC LIMIT 50"
+          "query": "SELECT blob5 AS surface, blob6 AS skill, blob3 AS app_version, blob7 AS prompt_version, blob9 AS tier, blob16 AS model_version, SUM(_sample_interval * double1) AS executions, SUM(_sample_interval * if(double12 = 0, 1, 0)) AS initial_executions, SUM(_sample_interval * double12) AS explicit_retries, SUM(_sample_interval * if(blob8 = 'proposal_ready', 1, 0)) AS proposals_ready, SUM(_sample_interval * if(blob8 = 'proposal_ready' AND double6 = 0 AND double12 = 0, 1, 0)) AS initial_proposals_without_correction, SUM(_sample_interval * if(blob8 = 'invalid', 1, 0)) AS invalid, SUM(_sample_interval * double6) AS corrections, SUM(_sample_interval * if(double18 > 0 OR double6 > 0 OR blob8 = 'invalid', 1, 0)) AS validation_affected_executions, SUM(_sample_interval * if((double18 > 0 OR double6 > 0) AND blob8 IN ('proposal_ready', 'reply_ready'), 1, 0)) AS recovered_ready_executions, SUM(_sample_interval * if(double12 = 1 AND blob8 NOT IN ('proposal_ready', 'reply_ready'), 1, 0)) AS explicit_retry_not_ready, SUM(_sample_interval * if(blob8 = 'proposal_ready' AND double12 = 0 AND double6 = 0 AND double18 = 0, 1, 0)) / NULLIF(SUM(_sample_interval * if(blob8 = 'proposal_ready' AND double12 = 0, 1, 0)), 0) AS initial_ready_without_validation_fraction, SUM(_sample_interval * if(double12 = 0 AND blob17 IN ('first_pass_ready','multi_call_ready','recovered_ready','review_or_choice','not_ready','cancelled'), 1, 0)) AS observed_initial_executions, SUM(_sample_interval * if(double12 = 0 AND (blob17 = '' OR blob17 = 'unobserved'), 1, 0)) AS unobserved_initial_executions, SUM(_sample_interval * if(double12 = 0 AND blob17 = 'first_pass_ready', 1, 0)) AS first_pass_ready_executions, SUM(_sample_interval * if(double12 = 0 AND blob17 = 'multi_call_ready', 1, 0)) AS multi_call_ready_executions, SUM(_sample_interval * if(double12 = 0 AND blob17 = 'review_or_choice', 1, 0)) AS initial_review_or_choice, SUM(_sample_interval * if(double12 = 0 AND blob17 = 'not_ready', 1, 0)) AS initial_not_ready, SUM(_sample_interval * if(double12 = 0 AND blob17 = 'cancelled', 1, 0)) AS initial_cancelled, SUM(_sample_interval * if(double12 = 0 AND blob17 = 'first_pass_ready', 1, 0)) / NULLIF(SUM(_sample_interval * if(double12 = 0 AND blob17 IN ('first_pass_ready','multi_call_ready','recovered_ready','review_or_choice','not_ready','cancelled'), 1, 0)), 0) AS observed_first_pass_ready_fraction, SUM(_sample_interval * double4) AS attempts, SUM(_sample_interval * double2) / SUM(_sample_interval * double1) AS mean_latency_ms, SUM(_sample_interval * double13) AS known_cost_micros_usd, SUM(_sample_interval * double15) AS unpriced_calls, SUM(_sample_interval * if(blob8 IN ('proposal_ready', 'reply_ready') AND double15 = 0 AND double14 > 0, double13, 0)) / NULLIF(SUM(_sample_interval * if(blob8 IN ('proposal_ready', 'reply_ready') AND double15 = 0 AND double14 > 0, 1, 0)), 0) AS estimated_micros_per_priced_ready_execution FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'turn_execution' AND $timeFilter GROUP BY surface, skill, app_version, prompt_version, tier, model_version ORDER BY executions DESC LIMIT 50"
         }
       ],
-      "description": "Execution samples and initial sends are separate; explicit retries do not increase initial-send count. Known cost per ready execution excludes executions with any unpriced or interrupted calls. This is not a confirmed-log cost or a billed amount. Initial-ready fraction is conditional on initial proposal-ready executions, not all user intents or first provider calls. Recovery-ready counts are not verified correctness. Older rows use correction/invalid signals as available."
+      "description": "Execution samples and initial sends are separate; explicit retries do not increase initial-send count. Known cost per ready execution excludes executions with any unpriced or interrupted calls. This is not a confirmed-log cost or a billed amount. Initial-ready fraction is conditional on initial proposal-ready executions, not all user intents or first provider calls. Recovery-ready counts are not verified correctness. Older rows use correction/invalid signals as available. New blob17 quality cohorts cover provider executions only, including My Foods. First-pass readiness means exactly one provider attempt with zero corrections and validation failures and a ready reply/draft, excluding explicit review/choice outcomes. The observed initial denominator includes failures, review/choice, multi-call and cancellation; legacy/unobserved samples remain separate. Cohorts use observed output skill, not independently labelled user intent or verified success. Local/offline flows and missing uploads are not measured."
     },
     {
       "id": 51,
@@ -532,7 +532,7 @@
           "query": "SELECT blob3 AS app_version, blob7 AS prompt_version, blob16 AS model_version, blob8 AS review_outcome, SUM(_sample_interval * double1) AS signals, SUM(_sample_interval * double16) AS confirmed_with_pending_sync, SUM(_sample_interval * if(blob8 = 'confirmed' AND double17 = 1, 1, 0)) AS cost_matched, SUM(_sample_interval * if(blob8 = 'confirmed' AND (double17 = 0 OR double14 = 0 OR double15 > 0), 1, 0)) AS cost_unknown_or_partial, SUM(_sample_interval * if(blob8 = 'confirmed' AND double20 = 1, 1, 0)) AS complete_task_chains, SUM(_sample_interval * if(blob8 = 'confirmed' AND double20 = 0, 1, 0)) AS incomplete_or_legacy_task_chains, SUM(_sample_interval * if(blob8 = 'confirmed' AND double20 = 1 AND double19 > 1, 1, 0)) AS confirmed_after_retry, SUM(_sample_interval * if(blob8 = 'confirmed' AND double17 = 1 AND double14 > 0 AND double15 = 0 AND double20 = 1, double13, 0)) / NULLIF(SUM(_sample_interval * if(blob8 = 'confirmed' AND double17 = 1 AND double14 > 0 AND double15 = 0 AND double20 = 1, 1, 0)), 0) AS estimated_micros_per_fully_priced_task FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'proposal_review' AND $timeFilter GROUP BY app_version, prompt_version, model_version, review_outcome ORDER BY signals DESC LIMIT 50"
         }
       ],
-      "description": "Review events, not distinct turns or proof of model error. Pending includes unavailable or failed external sync; local saves are valid. No confirmation-rate inference from separate execution samples. Complete observed task chains include explicit retries in the same process; legacy, restarted, evicted and partial chains are excluded from fully priced task cost. Unpriced calls remain unknown. Blocked review is a prevented stale/duplicate attempt, not evidence of an actual duplicate write."
+      "description": "Review events, not distinct turns or proof of model error. Pending includes unavailable or failed external sync; local saves are valid. No confirmation-rate inference from separate execution samples. Complete observed task chains include explicit retries including durable receipts across process restarts; legacy, expired, evicted and partial chains are excluded from fully priced task cost. Unpriced calls remain unknown. Blocked review is a prevented stale/duplicate attempt, not evidence of an actual duplicate write."
     },
     {
       "id": 52,
@@ -776,6 +776,58 @@
         }
       ],
       "description": "OB-L7: OS-recorded exit counts by prior process version and last known screen, observed at the next enabled startup. Not live ANR rate or uncaught crashes. Unknown version/screen are not attributed to the uploading build. No data is not zero."
+    },
+    {
+      "type": "table",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "id": 66,
+      "title": "Initial provider execution readiness by surface",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 88
+      },
+      "description": "All observed initial provider executions on each surface, including failures before intent classification. No retries in the denominator. Ready is a validator/response observation, not verified task correctness; missing uploads, legacy/zero-attempt and offline tasks are not claimed as successful.",
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob5 AS surface, blob3 AS app_version, SUM(_sample_interval * double1) AS initial_executions, SUM(_sample_interval * if(blob17 IN ('first_pass_ready','multi_call_ready','recovered_ready','review_or_choice','not_ready','cancelled'), 1, 0)) AS observed_initial_executions, SUM(_sample_interval * if(blob17 = '' OR blob17 = 'unobserved', 1, 0)) AS unobserved_initial_executions, SUM(_sample_interval * if(blob17 = 'first_pass_ready', 1, 0)) AS first_pass_ready, SUM(_sample_interval * if(blob17 = 'multi_call_ready', 1, 0)) AS multi_call_ready, SUM(_sample_interval * if(blob17 = 'recovered_ready', 1, 0)) AS recovered_ready, SUM(_sample_interval * if(blob17 = 'review_or_choice', 1, 0)) AS review_or_choice, SUM(_sample_interval * if(blob17 = 'not_ready', 1, 0)) AS not_ready, SUM(_sample_interval * if(blob17 = 'cancelled', 1, 0)) AS cancelled, SUM(_sample_interval * if(blob17 = 'first_pass_ready', 1, 0)) / NULLIF(SUM(_sample_interval * if(blob17 IN ('first_pass_ready','multi_call_ready','recovered_ready','review_or_choice','not_ready','cancelled'), 1, 0)), 0) AS observed_first_pass_ready_fraction FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'turn_execution' AND double12 = 0 AND $timeFilter GROUP BY surface, app_version ORDER BY initial_executions DESC LIMIT 50"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "id": 67,
+      "title": "Observed nutrition sync duplicate identities and coverage",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 96
+      },
+      "description": "Completed nutrition sync batches, not distinct users or all AI writes. Checked targets have at least one nonblank owned persisted record ID observed through existing permitted Health Connect reads. A duplicate means two distinct persisted IDs coexist for the same client ID. Unobserved includes unavailable/failed/denied reads or absent/blank IDs. Repeated syncs may observe the same target; blocked proposal attempts are separate.",
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "dateTimeType": "DATETIME",
+          "dateTimeColDataType": "timestamp",
+          "rawQuery": false,
+          "query": "SELECT blob3 AS app_version, SUM(_sample_interval * double1) AS sync_observations, SUM(_sample_interval * double2) AS checked_targets, SUM(_sample_interval * double3) AS observed_duplicate_targets, SUM(_sample_interval * double4) AS unobserved_targets, SUM(_sample_interval * double3) / NULLIF(SUM(_sample_interval * double2), 0) AS observed_duplicate_fraction, SUM(_sample_interval * double2) / NULLIF(SUM(_sample_interval * (double2 + double4)), 0) AS observation_coverage FROM ahaarly_android WHERE index1 = 'learning' AND blob2 = 'write_audit' AND blob6 = 'nutrition_sync' AND $timeFilter GROUP BY app_version ORDER BY sync_observations DESC LIMIT 50"
+        }
+      ]
     }
   ],
   "links": [

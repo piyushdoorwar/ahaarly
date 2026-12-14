@@ -11,6 +11,8 @@ internal data class RenameChatState(
 ) {
     val busy get() = suggesting || saving
     val canSave get() = !busy && name.isNotBlank()
+    /** LK-27: why Save is off when the user can fix it; busy states show their own progress. */
+    val saveBlocker: String? get() = if (!busy && name.isBlank()) BLANK_TITLE else null
 
     fun edit(value: String) = if (busy) this else copy(name = value, problem = null)
     fun beginSuggestion() = if (busy) this else copy(suggesting = true, problem = null)
@@ -20,10 +22,12 @@ internal data class RenameChatState(
     fun saveFailed(error: String) = if (saving) copy(saving = false, problem = error) else this
 }
 
+internal const val BLANK_TITLE = "Enter a title."
+
 /** Null is success; one changed row proves the title was persisted. */
 internal suspend fun persistChatTitle(name: String, update: suspend (String) -> Int): String? {
     val title = name.trim().take(80)
-    if (title.isBlank()) return "Enter a title."
+    if (title.isBlank()) return BLANK_TITLE
     return try {
         if (update(title) == 1) null else "This chat is no longer available. Cancel or try again."
     } catch (e: CancellationException) {

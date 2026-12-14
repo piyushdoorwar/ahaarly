@@ -77,6 +77,8 @@ jobs:
           persist-credentials: false
       - name: Verify DS-24 device acceptance before release
         run: python3 scripts/check_drive_acceptance.py
+      - name: Verify Nutrition Insights remains disabled (LI-22)
+        run: python3 scripts/check_label_insights_release.py
 
   android:
     name: Build and sign Android
@@ -108,7 +110,6 @@ jobs:
       - name: SQLite upgrade test
         run: |
           python3 scripts/test_conversation_migration.py
-          python3 scripts/test_sync_schema.py
       - name: Verify pricing was checked for this release
         run: python3 scripts/check_pricing_review.py
       - name: Verify the Terms were reviewed for this release (TM-05)
@@ -129,7 +130,14 @@ jobs:
           echo "$AHAARLY_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           echo "AHAARLY_UPLOAD_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
       - name: Test and build signed APK and AAB
-        run: ./gradlew --no-daemon testSiteDebugUnitTest testPlayDebugUnitTest assembleSiteRelease bundlePlayRelease
+        run: ./gradlew --no-daemon --max-workers=1 testSiteDebugUnitTest testPlayDebugUnitTest assembleSiteRelease bundlePlayRelease
+      - name: Verify generated Room schema against migration
+        run: |
+          schema=app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/10.json
+          if [ ! -s "$schema" ]; then
+            ./gradlew --no-daemon --console=plain --max-workers=1 --no-build-cache --rerun-tasks :app:kspPlayDebugKotlin
+          fi
+          python3 scripts/test_sync_schema.py
       - name: Verify signature and collect files
         run: |
           apksigner=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1)

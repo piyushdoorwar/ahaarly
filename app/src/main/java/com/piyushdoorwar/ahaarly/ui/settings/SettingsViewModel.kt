@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.settings
 
+import com.piyushdoorwar.ahaarly.core.dashboard.DashboardSource
 import com.piyushdoorwar.ahaarly.core.lookup.HealthKind
 import com.piyushdoorwar.ahaarly.core.model.AboutMe
 import android.app.Application
@@ -45,7 +46,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val usageClear = _usageClear.asStateFlow()
     private val _preferenceWrites = MutableStateFlow(PreferenceWriteFeedback())
     val preferenceWrites = _preferenceWrites.asStateFlow()
-    private val preferenceRetries = mutableMapOf<SettingsPreference, suspend (() -> Unit) -> Unit>()
+    private val preferenceRetries = mutableMapOf<PreferenceKey, suspend (() -> Unit) -> Unit>()
 
     init {
         viewModelScope.launch { container.settings.initializeDashboard() }
@@ -185,10 +186,17 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** HX-01: sharing a kind needs its Health Connect read permission. */
-    fun setShared(kind: HealthKind, on: Boolean) {
-        viewModelScope.launch { container.settings.setShared(kind, on) }
+    /** HX-01: sharing a kind needs its Health Connect read permission. LK-31: the switch shows the saved value. */
+    fun setShared(kind: HealthKind, on: Boolean) = writePreference(HealthSwitchPreference.shared(kind)) {
+        container.settings.setShared(kind, on)
     }
+
+    /** LK-31: dashboard sources and drink sync save through ST-21, so a failed write keeps the saved value. */
+    fun setDashboardSource(source: DashboardSource, enabled: Boolean) =
+        writePreference(HealthSwitchPreference.source(source)) { container.settings.setDashboardSource(source, enabled) }
+
+    fun setHydrationSync(enabled: Boolean) =
+        writePreference(HealthSwitchPreference.DRINK_SYNC) { container.settings.setHydrationSync(enabled) }
 
     fun setGlassSize(ml: Double) = writePreference(SettingsPreference.GLASS_SIZE) {
         container.settings.setGlassSize(ml)
@@ -245,12 +253,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         container.database.dayDao().cancelPackagedShares()
     }
 
-    fun retryPreference(key: SettingsPreference) {
+    fun retryPreference(key: PreferenceKey) {
         val work = preferenceRetries[key] ?: return
         writePreference(key, retry = true, work = work)
     }
 
-    private fun writePreference(key: SettingsPreference, retry: Boolean = false, work: suspend (() -> Unit) -> Unit) {
+    private fun writePreference(key: PreferenceKey, retry: Boolean = false, work: suspend (() -> Unit) -> Unit) {
         val before = _preferenceWrites.value
         val started = before.start(key, retry)
         if (started == before) return

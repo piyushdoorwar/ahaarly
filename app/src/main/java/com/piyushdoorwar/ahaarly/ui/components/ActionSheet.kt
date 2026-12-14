@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,10 +49,10 @@ internal fun ActionSheet(
         val entry = if (title == null) rememberModalEntryFocus() else null
         val focus = if (entry != null) Modifier.focusRequester(entry).focusGroup() else Modifier
         Column(Modifier.fillMaxWidth().modalEscape(onDismiss).then(focus)
-            .navigationBarsPadding().padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            .navigationBarsPadding().padding(bottom = AhaarlySpacing.l),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             if (title != null) {
-                Column(Modifier.padding(horizontal = 12.dp)) { DialogHeader(title, onDismiss) }
+                Column(Modifier.padding(horizontal = AhaarlySpacing.m)) { DialogHeader(title, onDismiss) }
             }
             content()
         }
@@ -71,8 +72,8 @@ internal fun ActionSheetRow(
     }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = AhaarlySpacing.xl, vertical = AhaarlySpacing.s),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
     ) {
         if (icon != null) Icon(painterResource(icon), null, Modifier.size(20.dp), tint = tint)
         Column(Modifier.weight(1f)) {

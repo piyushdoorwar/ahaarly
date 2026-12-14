@@ -1,9 +1,7 @@
 # DESIGN.md
 
 Ahaarly uses the green, quiet borders, and DM Sans of its own [product site](https://ahaarly.piyushdoorwar.com/).
-The phone mock-up in [site/styles.css](site/styles.css) is the reference for the day bar,
-conversation, nutrition cards, and filled Send control. The Android app uses wider spacing,
-larger touch targets, and its own bowl mark. Light and dark follow the system setting.
+The Android app and [local UI preview](ui-preview/README.md) are the reference for current screen structure and behavior. The public [website mock-up](site/index.html) illustrates these flows with fictional data (WS-13); keep it aligned when the header, composer, review or other advertised features change. Public and admin use the shared [web tokens](site/assets/tokens.css) with responsive section spacing, quiet cards and readable fields. Light and dark follow the system setting.
 
 All values live in `ui/theme/` as tokens. Composables use tokens only.
 
@@ -27,7 +25,8 @@ before implementing changes in Compose.
 | `body` | `#253029` | `#D7D9D8` | Body text |
 | `muted` | `#65736B` | `#A1A7A3` | Secondary text, notes, timestamps |
 | `border` | `#DDE5E0` | `#303131` | Card and field borders (1dp) |
-| `borderStrong` | `#C5D0C9` | `#424443` | Focused field border |
+| `borderStrong` | `#C5D0C9` | `#424443` | Strong neutral border |
+| `fieldBorder` | `#7F8B84` | `#757A77` | Resting editable field border (minimum 3:1) |
 | `danger` | `#BA0724` | `#ED7181` | Errors, destructive buttons |
 | `warning` | `#805000` | `#E3A443` | "Check this" (low confidence), sync failed |
 | `scrim` | `#000000` | `#000000` | Full-screen photo viewer backdrop |
@@ -72,9 +71,9 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 
 - Corner radius: 12dp for buttons and fields, 16dp for cards, and 24dp for composer and
   sheets' top corners. Compact tags and thumbnails use 6–8dp. The composer actions are round.
-- Borders 1dp `border`; no elevation shadows anywhere (tonal elevation 0).
-- Spacing scale 4, 8, 12, 16, 20, 24, 32dp. The conversation and composer share a centered
-  column with 20dp side insets and a 640dp maximum width. Settings uses the same width.
+- Borders are purposeful, not universal: no resting border on navigation rows or simple filled actions; keep semantic field/focus/state boundaries and complex content separation. No elevation shadows (tonal elevation 0).
+- Approved spacing scale 2 (badges only), 4, 8, 12, 16, 24, 32dp. All full-screen pages target a centered 640dp maximum width and a single 16dp horizontal gutter; the preview uses the equivalent 16px. Native migration is tracked in spec/30-app-look.md.
+- One canonical app design, with no competing gutter or composer variants. Theme, device and text sizing remain independent review controls.
 - Minimum touch target 48dp.
 
 ## Components
@@ -82,8 +81,8 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
 - **Primary button**: filled `primary`, `onPrimary` text, 12dp radius, 48dp touch target.
 - **Secondary button**: `surface` with 1dp `border`, `ink` text.
 - **Text button**: `primary` text, no container.
-- **Card**: `surface`, 1dp `border`, 16dp radius, no shadow.
-- **Text field**: outlined, 1dp `borderStrong`, `accent` when focused, 12dp radius.
+- **Card**: complex content uses `surface` and a quiet 1dp `border` where needed; simple standalone actions and account summaries use `surfaceRaised`, 16dp radius, no resting border or shadow (LK-44).
+- **Text field**: outlined, 1dp `fieldBorder`, `accent` when focused, 12dp radius. Composer uses quiet `border` at rest.
 - **Form dropdown**: the whole field opens the choices. A 20dp down chevron is centered
   vertically with a 12dp trailing inset. Keep the selected text clear of the chevron
   and the field at least 48dp high. An optional choice can be cleared with **Optional**.
@@ -150,7 +149,7 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   The 64dp-minimum footer grows if accessibility text needs space, and its
   navigation-bar inset stays below the row. The settings glyph is centred in its 48dp
   trailing touch target.
-- **Icon tile**: 40dp square, 12dp corners, primaryTint fill and a 20dp accent glyph.
+- **Domain icon tile**: 40dp square, 12dp corners, primaryTint fill and a 20dp accent glyph. Ordinary navigation uses the same alignment slot without a tile fill (LK-43).
   Table headers use a 32dp tile and an 18dp glyph.
 - **Table cards**: a compact title and count, tinted uppercase column labels and tabular
   figures. Food log meal entries use spacing and dividers between meal groups.
@@ -164,8 +163,8 @@ Numbers in macro rows use tabular figures (`fontFeatureSettings = "tnum"`).
   initials in semibold. Use 84dp with 27sp initials in Profile and 40dp with 16sp
   initials in the drawer. Center the person icon when there are no initials or photo.
 - **Empty conversation**: a centered bowl mark, meal prompt, and an API key shortcut when
-  setup is needed, then up to three outlined starter cards. An estimate note sits beneath
-  the composer until the first message.
+  setup is needed, then up to three filled, borderless starter cards, centered as a stack (maximum 372dp), with centered labels. An estimate note sits beneath
+  the composer until the first message. No redundant idle composer hint; real action blockers still have feedback.
 - **Follow-up buttons**: Chip style, at most three, under the card they belong to (FU-01).
 - **Settings**: AI setup and Health Connect each have a row that opens a dedicated page.
   Health Connect groups nutrition permissions, Dashboard reads, drink sync, and Claude access.
@@ -282,3 +281,33 @@ Use one dominant action per section, progressive disclosure and context-specific
 ## Button microinteractions (LK-26..32, WS-10)
 
 Use shared stateful controls: idle → pending → verified success/check, unchanged or scoped error/retry; preserve geometry, prevent duplicate submit, don't conflate local save with sync. Explicit copy shows “Copied” for about 1–2 seconds then resets (or existing scoped status when the menu closes), only on success; keep clipboard private. Explain disabled actions beside the control, not only by dimming it; use accessible inline validation and retain entered values. Native switches transition without custom bounce and reflect persisted truth. Prefer existing labelled action sheets over a new floating plus, and selective shared-element transitions over ubiquitous animation. Hold/slide confirmation, optional error emphasis and translucent image controls are prototype candidates only, never mandatory; retain equivalent accessible confirmation, token-based opaque fallback, reduced motion and domain safety. No heart-pop reward system or liquid-glass theme; existing rare save pulse/haptic is sufficient.
+
+- **Natural scroll**: keep native scrolling without persistent scrollbar chrome; hide only the scrollbar in the simulated app, not the scroll interaction or outer browser scrollbar.
+- **Contextual info**: use a quiet 16dp visible glyph beside row text and a separate accessible 48dp touch target. Keep ordinary navigation and action icons at their own specified sizes.
+
+### Navigation and surface hierarchy (LK-43..46)
+
+Ordinary destinations use flat full-width rows: 40dp alignment slot with plain 20dp accent icon, 12dp gap, titleMedium and optional muted bodyMedium copy, muted 20dp trailing chevron, minimum 56dp row and 8dp vertical padding. Group by whitespace (24dp between sections), not repeated outlines. Controls or direct actions have no navigation chevron. Simple filled actions use surfaceRaised, 16dp padding/radius and no resting border; keep ripple/visible accent focus. Account summary may use the same filled surface. Reserve outlines for functional boundaries and complex cards. Domain art/food tiles stay distinct. The specification is the source of truth and each UI change updates it before preview and app code.
+
+### Form hierarchy (LK-47 / PR-11..14)
+
+Display read-only identity and values as plain selectable text when copyability matters. Group fields by purpose, 24dp between sections and 12dp inside, preserve editable outlines and numeric units. Pairs stack on narrow content or enlarged text. Use a compact avatar edit glyph with independent 48dp target. Pin Save changes for long forms, enable only for valid edits, preserve unsaved confirmation and error/retry behavior. Keep contextual privacy disclosures visible.
+
+### Summary hierarchy (LK-48)
+Use one filled metric surface per meaningful group, no decorative nested tiles; large tabular actual values, smaller units, compact target context and plain secondary metrics. Chevron opens details, plus adds, refresh refreshes; source/status actions remain distinct. Steps uses the same metric hierarchy and keeps explicit refresh. Weekly charts retain data coverage and on-demand values. Avatar edit opens replace/remove actions rather than a separate permanent removal link.
+
+### Settings subpages (LK-49)
+Use compact plain secondary headers, status-first filled surfaces, a clear primary action, overflow for infrequent management, and readable open sections. Keep sensitive permissions distinct, consent and destructive confirmation intact; analytics shows cost/summary before detail and legal reading preserves complete disclosures. 16dp gutter, 24dp major groups, 12dp related controls, 48dp targets and visible focus. No new design variants.
+
+### Contextual information (LK-50)
+Avoid repeating headings or already clear status labels. Put action-specific explanatory text after its action in a compact open row (16dp muted info glyph, 8dp gap, bodySmall, top-aligned). Static information is not a button. Keep safety and actionable feedback visible and do not duplicate disclosures unnecessarily.
+
+### Semantic spacing (LK-51)
+Use zero added gap (maximum 4dp) between a title and its supporting subtitle/account or label/value. Treat them as one column beside any trailing action (48dp minimum target). Put the 12dp card gap AFTER the group, not between its lines; 24dp between major sections. Verify rendered geometry, not just token usage.
+
+### Analytics refinement (LK-52 / UL-06)
+Keep full-width equal segmented period choices with outlined track and clear selected state. Put overflow with the summary it manages, not beside the period tabs. Use a single filled summary, open charts and swatch legends, compact label/value grouping, and left-aligned disclosure headings with trailing chevrons. Preserve proven patterns; compare actual rendered layouts before accepting a redesign.
+
+### Nutrition Insights (LI-23..28, approved; planned)
+
+Use LK-11 rounded badges, not statutory-looking warning signs or logos. Red signals nutrient concern, green a nutrient strength, muted neutral a dietary fact; amber remains data uncertainty. Text and distinct icons convey meaning without colour, with contrast in light/dark and full TalkBack labels. Warnings precede strengths, then neutral information; wrap badges and never conceal a warning behind a positive. Use a 48dp accessible info target and the existing modal sheet for grouped explanations, actual values, rule basis, source/version and unavailable checks. Compact lists can show bounded labels plus an explicit more/info action; product detail shows all. Keep the experimental disclosure, display preference and draft provenance visible. One canonical preview first; no new variants or production enablement.

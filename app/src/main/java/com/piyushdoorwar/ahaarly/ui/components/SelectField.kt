@@ -26,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
@@ -62,9 +63,10 @@ internal fun <T> SelectField(
             enabled = enabled,
             singleLine = true,
             shape = MaterialTheme.shapes.medium,
+            colors = ahaarlyOutlinedFieldColors(),
             label = { Text(label) },
             trailingIcon = {
-                Box(Modifier.size(48.dp).padding(end = 12.dp), contentAlignment = Alignment.CenterEnd) {
+                Box(Modifier.size(48.dp).padding(end = AhaarlySpacing.m), contentAlignment = Alignment.CenterEnd) {
                     Icon(painterResource(AppIcons.next), null, Modifier.size(20.dp).rotate(90f), tint = colors.muted)
                 }
             },

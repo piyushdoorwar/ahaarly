@@ -28,6 +28,13 @@ internal data class ReplyReportPayload(
         }
 }
 
+/** LK-27: why Send report is off, from the same gate as valid(). */
+internal fun ReplyReportPayload.sendBlocker(): String? = when {
+    reason !in ReplyReportReasons.keys -> "Choose a reason to send this report."
+    !valid() -> "This report is too long or contains credentials and cannot be sent."
+    else -> null
+}
+
 internal val ReplyReportReasons = linkedMapOf(
     "offensive" to "Offensive or harmful",
     "unsafe_health" to "Unsafe health advice",
