@@ -33,15 +33,31 @@ internal static class LabelInsightsV2
     // LI-25a: only approved version-matched product metadata is used. Missing evidence never implies classification.
     internal static InsightV2Result? ForProduct(ProductVersion row)
     {
-        var classification = string.IsNullOrWhiteSpace(row.Product.NutritionClassificationEvidence)
-            ? InsightClassification.Unknown : row.Product.NutritionClassification switch
+        return ForProduct(row, Classification(row.Product), true);
+    }
+
+    private static InsightClassification Classification(ProductData product) =>
+        string.IsNullOrWhiteSpace(product.NutritionClassificationEvidence)
+            ? InsightClassification.Unknown : product.NutritionClassification switch
             {
                 "food" => InsightClassification.Food, "drink" => InsightClassification.Drink,
                 "edible_oil_fat" => InsightClassification.EdibleOilFat,
                 "special_purpose" => InsightClassification.SpecialPurpose, _ => InsightClassification.Unknown,
             };
-        return ForProduct(row, classification, true);
-    }
+
+    // Operator-only provisional calculation. Never use the approved-row cache.
+    internal static InsightV2Result? Preview(ProductData product) =>
+        product.Nutrients is null ? null : Evaluate(product.Basis,
+            product.Nutrients.ToDictionary(p => p.Key, p => (double)p.Value),
+            Classification(product), true, printedServing: LabelInsights.ParseServing(product.ServingSize, product.Basis));
+
+    internal static ProductData PublicationEvidence(ProductData candidate, ProductData? before) =>
+        before is not null && candidate.NutritionClassificationEvidence == before.NutritionClassificationEvidence &&
+        (candidate.Name != before.Name || candidate.Brand != before.Brand || candidate.Quantity != before.Quantity ||
+         candidate.Basis != before.Basis || candidate.Source != before.Source || candidate.SourceUrl != before.SourceUrl)
+            ? candidate with { NutritionClassification = null, NutritionClassificationEvidence = null } : candidate;
+
+    internal static string LabelName(string id) => Rules.Rules.FirstOrDefault(rule => rule.Id == id)?.Label ?? id;
 
     // Approved row only. Classification must come from verified version-matched evidence.
     internal static InsightV2Result? ForProduct(ProductVersion row, InsightClassification classification, bool verified)
