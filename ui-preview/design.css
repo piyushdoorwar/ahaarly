@@ -283,7 +283,7 @@
 :root #app .settings-disclosure {display:flex;flex-direction:column;gap:12px;}
 :root #app .settings-disclosure > button {min-height:48px;justify-content:flex-start;}
 :root #app .official-link {color:var(--accent);display:flex;align-items:center;min-height:48px;text-decoration:underline;}
-:root #app .legal-reading .section .t {line-height:1.6;overflow-wrap:anywhere;}
+:root #app .legal-reading .section .t:not(h2) {line-height:1.6;overflow-wrap:anywhere;}
 
 :root #app .settings-disclosure > button .disclosure-chevron {margin-inline-start:auto;transform:rotate(90deg);color:var(--muted);}
 :root #app .settings-disclosure > button[aria-expanded="true"] .disclosure-chevron {transform:rotate(270deg);}
