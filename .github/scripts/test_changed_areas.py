@@ -26,6 +26,10 @@ class ChangedAreasTest(unittest.TestCase):
     def test_shared_nutrient_catalog_runs_both(self):
         self.assertEqual(areas(["app/src/main/resources/ahaarly-nutrients.json"]), (True, True))
 
+    def test_shared_http_and_insight_fixtures_run_both(self):
+        self.assertEqual(areas(["app/src/test/resources/contracts/operations.json"]), (True, True))
+        self.assertEqual(areas(["shared/label-insights/golden-vectors-v2.json"]), (True, True))
+
     def test_unknown_path_runs_both(self):
         self.assertEqual(areas(["tools/new_thing.sh"]), (True, True))
 
