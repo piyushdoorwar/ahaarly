@@ -1,10 +1,28 @@
 package com.piyushdoorwar.ahaarly.ui.components
 
 import com.piyushdoorwar.ahaarly.core.insight.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import com.piyushdoorwar.ahaarly.ui.theme.LightAhaarlyColors
+import com.piyushdoorwar.ahaarly.ui.theme.DarkAhaarlyColors
 import org.junit.Assert.*
 import org.junit.Test
 
 class LabelInsightComponentsTest {
+    @Test fun LI_26_text_contrast_meets_4_5_in_both_themes() {
+        fun ratio(a: Color, b: Color): Double {
+            val x = a.luminance().toDouble()
+            val y = b.luminance().toDouble()
+            return (maxOf(x, y) + .05) / (minOf(x, y) + .05)
+        }
+        for (colors in listOf(LightAhaarlyColors, DarkAhaarlyColors)) {
+            for ((foreground, background) in listOf(
+                colors.danger to colors.surfaceRaised, colors.accent to colors.primaryTint,
+                colors.muted to colors.surface, colors.warning to colors.surface
+            )) assertTrue("Contrast ${ratio(foreground, background)}", ratio(foreground, background) >= 4.5)
+        }
+    }
+
     @Test fun LI_10_11_14_visibility_and_opt_out() {
         val empty = InsightResult("LI-2026-1", emptyList(), emptyList(), emptyList())
         val missing = empty.copy(notChecked = listOf("sugar"))
