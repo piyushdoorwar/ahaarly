@@ -21,6 +21,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.components.listRowTextInset
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.format.Numbers
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.data.db.DRINK_PENDING
@@ -96,7 +98,7 @@ internal fun TurnOutcomes(
 
     Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = MaterialTheme.shapes.large,
         border = BorderStroke(1.dp, colors.border)) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             foods.forEachIndexed { index, group ->
                 if (index > 0) ReceiptDivider()
                 val title = if (group.edited) "Updated ${group.meal.label}" else "Logged to ${group.meal.label}"
@@ -111,7 +113,7 @@ internal fun TurnOutcomes(
                     }
                 }
                 if (hasMixedResult) ReceiptStatus(foodSyncs[index].filter { it.status == ActivityStatus.FAILED },
-                    busy, retry, allowNutrition, modifier = Modifier.padding(start = 32.dp))
+                    busy, retry, allowNutrition, modifier = Modifier.padding(start = AhaarlySpacing.xxl))
             }
             drinks.forEachIndexed { index, drink ->
                 if (foods.isNotEmpty() || index > 0) ReceiptDivider()
@@ -120,7 +122,7 @@ internal fun TurnOutcomes(
                     OutcomeItem("${drink.label} · ${Numbers.withUnit(drink.volumeMl, "mL")}")
                 }
                 if (hasMixedResult) ReceiptStatus(drinkSyncs[index].filter { it.status == ActivityStatus.FAILED },
-                    busy, retry, allowNutrition, modifier = Modifier.padding(start = 32.dp))
+                    busy, retry, allowNutrition, modifier = Modifier.padding(start = AhaarlySpacing.xxl))
             }
             repeat(actionCount) { index ->
                 if (foods.isNotEmpty() || drinks.isNotEmpty() || index > 0) ReceiptDivider()
@@ -143,10 +145,10 @@ internal fun OutcomeRow(
 ) {
     val colors = LocalAhaarlyColors.current
     SaveFeedback(saveFeedback) { progress, motion ->
-    Row(Modifier.fillMaxWidth().then(motion).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().then(motion).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
         Icon(painterResource(icon), null, Modifier.padding(top = 1.dp).size(20.dp), tint = colors.accent)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text(title, Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.titleSmall, color = colors.ink)
                 if (amount != null) Text(amount, Modifier.alignByBaseline(),
                     style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = colors.ink)
@@ -162,7 +164,7 @@ internal fun OutcomeRow(
 @Composable
 internal fun OutcomeItem(text: String, amount: String? = null) {
     val colors = LocalAhaarlyColors.current
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+    Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.Top) {
         Text(text, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, color = colors.body,
             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
         if (amount != null) Text(amount, color = colors.muted,
@@ -172,7 +174,7 @@ internal fun OutcomeItem(text: String, amount: String? = null) {
 
 @Composable
 private fun ReceiptDivider() {
-    HorizontalDivider(Modifier.padding(start = 32.dp), color = LocalAhaarlyColors.current.border)
+    HorizontalDivider(Modifier.padding(start = listRowTextInset(20.dp, AhaarlySpacing.m)), color = LocalAhaarlyColors.current.border)
 }
 
 @Composable
@@ -188,7 +190,7 @@ private fun ReceiptStatus(
         else -> ActivityStatus.DONE
     }
     val reasons = failures.mapNotNull { it.reason }.distinct()
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
         ActivityStatusLine(when (status) {
             ActivityStatus.FAILED -> (listOf("Not in Health Connect") + reasons).joinToString(" · ")
             ActivityStatus.RUNNING -> "Syncing with Health Connect…"

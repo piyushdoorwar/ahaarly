@@ -1,6 +1,8 @@
 package com.piyushdoorwar.ahaarly.data.db
 
 import com.piyushdoorwar.ahaarly.core.chat.RequestPlan
+import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
+import com.piyushdoorwar.ahaarly.core.chat.SkillIssue
 import com.piyushdoorwar.ahaarly.core.barcode.LabelPhotoGate
 import com.piyushdoorwar.ahaarly.data.images.PhotoLabelRead
 import kotlinx.serialization.json.Json
@@ -14,6 +16,63 @@ internal object DayLabelRouting {
     private const val PREFIX = "App label OCR withheld photo indices: "
     const val FALLBACK = "App label photo fallback: original withheld photograph supplied."
     const val ATTEMPTED = "App label photo fallback was already attempted for this turn. Ask for missing facts or a new photo; do not request the original again."
+
+    /**
+     * RSI-04/06: clarify before a single-product route can mix independent packs.
+     * Repeated decoded GTINs are one identity; several unidentified label panels
+     * are not proof of one pack. Never infer GTINs from OCR or user text.
+     */
+    fun identityIssue(
+        reads: List<PhotoLabelRead?>,
+        previouslyRecognized: Set<Int> = emptySet(),
+        decoded: List<Set<String>?> = reads.map { it?.barcodes },
+    ): SkillIssue? {
+        fun issue(message: String) = SkillIssue(
+            "ambiguous_product", "packaged.barcode", message)
+        val codes = decoded.map { values ->
+            values.orEmpty().mapNotNull(::canonicalBarcode).toSet()
+        }
+        if (codes.flatten().distinct().size > 1)
+            return issue("These photos show different product barcodes. Keep photos of just one product and send the other products separately.")
+        val labels = reads.indices.filter { index ->
+            reads[index]?.reading?.isLabel == true || index in previouslyRecognized
+        }
+        if (labels.any { codes.getOrNull(it).orEmpty().isEmpty() } &&
+            codes.indices.any { it !in labels && codes[it].isNotEmpty() })
+            return issue("A label has no decoded identity and another photo has a barcode. Choose which product to review separately.")
+        if (labels.size > 1) {
+            val shared = codes.flatten().distinct().singleOrNull()
+            if (shared == null || labels.any { codes.getOrNull(it)?.singleOrNull() != shared })
+                return issue("These photos contain multiple labels whose product identity is unclear. Keep one product's label photo and send the others separately.")
+            val captures = labels.mapNotNull { reads[it]?.reading?.capture }
+            if (captures.mapNotNull { it.basis?.value }.distinct().size > 1 ||
+                captures.flatMap { it.per100.entries }.groupBy { it.key }.values.any { facts ->
+                    facts.map { it.value.value }.distinct().size > 1
+                })
+                return issue("The labels disagree about nutrition. Keep a clear label for the intended pack and review it separately.")
+        }
+        return null
+    }
+
+    /** Explicit, conservative alternatives, never infer association from photo order.
+     * Unidentified labels stand alone; conflicting panels split; a photo with
+     * several decoded products is not an eligible single-product selection.
+     * Ordinary/unidentified non-label images remain unassigned.
+     */
+    fun productChoices(reads: List<PhotoLabelRead?>, decoded: List<Set<String>?>): List<List<Int>> {
+        if (identityIssue(reads, decoded = decoded) == null) return emptyList()
+        val codes = reads.indices.map { index ->
+            decoded.getOrNull(index).orEmpty().mapNotNull(::canonicalBarcode).toSet()
+        }
+        val groups = codes.indices.filter { codes[it].size == 1 }.groupBy { codes[it].single() }
+        val choices = groups.values.flatMap { group ->
+            if (identityIssue(group.map { reads[it] }, decoded = group.map { codes[it] }) == null)
+                listOf(group)
+            else group.map { listOf(it) }
+        } + reads.indices.filter { codes[it].isEmpty() && reads[it]?.reading?.isLabel == true }
+            .map { listOf(it) }
+        return choices.filter { it.size < reads.size }.sortedBy { it.first() }
+    }
 
     fun blocks(reads: List<PhotoLabelRead?>): List<JsonObject> {
         val labels = reads.mapIndexedNotNull { index, read ->

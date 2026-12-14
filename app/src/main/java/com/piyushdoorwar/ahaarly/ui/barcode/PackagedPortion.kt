@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.barcode
 
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -108,10 +110,13 @@ internal fun PackagedPortion(
         MyFoodEditor(food, onDismiss = if (food.unit == null) onDismiss else ({ editing = false }),
             onSave = {
                 amount = if (food.unit == null && amount.isBlank()) "" else retainPackagedAmount(food, it, amount)
-                product = product.copy(food = it, printedServing = product.printedServing.takeIf { _ -> it.sameProductValues(food) })
+                val unchanged = com.piyushdoorwar.ahaarly.ui.components.sameInsightValues(food, it)
+                product = product.copy(food = it, printedServing = product.printedServing.takeIf { unchanged },
+                    nutritionInsights = product.nutritionInsights.takeIf { unchanged })
                 editing = false
             }, title = "Packaged food details",
-            catalogNote = product.catalogNote(), onEstimate = onCamera, printedInsightServing = product.printedServing)
+            catalogNote = product.catalogNote(), onEstimate = onCamera, printedInsightServing = product.printedServing,
+            catalogInsightContext = product.fromCatalog, catalogInsights = product.nutritionInsights)
         return
     }
 
@@ -120,12 +125,13 @@ internal fun PackagedPortion(
         title = { Text("Log packaged food") },
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
                     FoodInitialTile(food.name.orEmpty())
                     Text(food.label.ifBlank { "Barcode ${food.barcode}" })
                 }
-                FoodLabelInsights(food, catalog = product.fromCatalog, printedServing = product.printedServing)
+                FoodLabelInsights(food, catalog = product.fromCatalog, printedServing = product.printedServing,
+                    catalogInsights = product.nutritionInsights)
                 product.catalogNote()?.let { Text(it) }
                 if (food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
                     WebSourceLink(food.sourceUrl)
@@ -138,11 +144,11 @@ internal fun PackagedPortion(
                     TextButton(onClick = { editing = true }) { Text("Enter missing details") }
                     TextButton(onClick = onCamera) { Text("Snap nutrition label for AI") }
                 }
-                OutlinedTextField(amount, { amount = it }, label = { Text("Amount eaten (${food.unit.orEmpty()})") },
+                OutlinedTextField(amount, { amount = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Amount eaten (${food.unit.orEmpty()})") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = issue == PackagedReviewIssue.AMOUNT || issue == PackagedReviewIssue.NUTRITION)
                 FoodDatePicker(day, today, enabled = true) { day = it }
-                OutlinedTextField(time, { time = it }, label = { Text("Time (HH:mm), optional") },
+                OutlinedTextField(time, { time = it }, colors = ahaarlyOutlinedFieldColors(), label = { Text("Time (HH:mm), optional") },
                     singleLine = true, isError = issue == PackagedReviewIssue.TIME)
                 FilterChip(selectMeal, { selectMeal = !selectMeal }, label = { Text("Meal · ${meal.label}") },
                     leadingIcon = { Icon(painterResource(meal.icon()), null) })

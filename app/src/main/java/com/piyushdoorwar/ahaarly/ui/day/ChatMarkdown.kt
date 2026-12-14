@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import org.commonmark.ext.gfm.tables.TableBlock
 import org.commonmark.ext.gfm.tables.TableHead
@@ -61,7 +62,7 @@ internal fun ChatMarkdown(source: String, modifier: Modifier = Modifier) {
     val document = remember(source) { runCatching { parser.parse(source) }.getOrNull() }
     val colors = LocalAhaarlyColors.current
     if (document == null) Text(source, modifier, color = colors.body, style = MaterialTheme.typography.bodyLarge)
-    else Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) { MarkdownBlocks(document) }
+    else Column(modifier, verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) { MarkdownBlocks(document) }
 }
 
 @Composable
@@ -72,18 +73,18 @@ private fun MarkdownBlocks(node: Node) {
     for (block in node.children()) when (block) {
         is Heading -> Text(block.inline(links), style = if (block.level < 3) type.titleLarge else type.titleMedium)
         is ThematicBreak -> HorizontalDivider(color = colors.border)
-        is BlockQuote -> Column(Modifier.background(colors.surfaceSubtle).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        is BlockQuote -> Column(Modifier.background(colors.surfaceSubtle).padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             MarkdownBlocks(block)
         }
         is FencedCodeBlock -> CodeBlock(block.literal)
         is IndentedCodeBlock -> CodeBlock(block.literal)
         is TableBlock -> MarkdownTable(block, links)
-        is BulletList, is OrderedList -> Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        is BulletList, is OrderedList -> Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             val start = (block as? OrderedList)?.markerStartNumber ?: 1
             block.children().forEachIndexed { index, item ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     Text(if (block is OrderedList) "${start + index}." else "•", color = colors.body)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { MarkdownBlocks(item) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) { MarkdownBlocks(item) }
                 }
             }
         }
@@ -94,7 +95,7 @@ private fun MarkdownBlocks(node: Node) {
 @Composable
 private fun CodeBlock(source: String) {
     Text(
-        source.trimEnd(), Modifier.background(LocalAhaarlyColors.current.surfaceSubtle).horizontalScroll(rememberScrollState()).padding(10.dp),
+        source.trimEnd(), Modifier.background(LocalAhaarlyColors.current.surfaceSubtle).horizontalScroll(rememberScrollState()).padding(AhaarlySpacing.m),
         style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
     )
 }
@@ -107,7 +108,7 @@ private fun MarkdownTable(table: TableBlock, links: TextLinkStyles) {
             section.children().forEach { row ->
                 Row(Modifier.background(if (section is TableHead) colors.surfaceSubtle else colors.background)) {
                     row.children().forEach { cell ->
-                        Text(cell.inline(links), Modifier.width(144.dp).padding(8.dp),
+                        Text(cell.inline(links), Modifier.width(144.dp).padding(AhaarlySpacing.s),
                             style = if (section is TableHead) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium)
                     }
                 }

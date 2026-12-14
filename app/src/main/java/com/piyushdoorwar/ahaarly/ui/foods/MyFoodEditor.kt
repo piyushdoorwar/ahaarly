@@ -1,5 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.modalEscape
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +53,8 @@ fun MyFoodEditor(
     saveError: String? = null,
     showSaveErrorOnOpen: Boolean = false,
     printedInsightServing: Double? = null,
+    catalogInsightContext: Boolean = false,
+    catalogInsights: com.piyushdoorwar.ahaarly.core.insight.InsightV2Result? = null,
 ) {
     var attemptedSave by remember(initial) { mutableStateOf(false) }
     var barcode by remember(initial) { mutableStateOf(initial.barcode) }
@@ -107,38 +111,40 @@ fun MyFoodEditor(
     val missingReference = captureDetails && (initial.portion == null || initial.unit.isNullOrBlank())
     val nutrientField: @Composable (com.piyushdoorwar.ahaarly.core.model.Nutrient) -> Unit = { nutrient ->
         OutlinedTextField(values[nutrient.key].orEmpty(), { values[nutrient.key] = it }, Modifier.fillMaxWidth(),
-            label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, keyboardOptions = decimals, enabled = !busy,
+            colors = ahaarlyOutlinedFieldColors(), label = { Text("${nutrient.label} (${nutrient.unit.symbol})") }, keyboardOptions = decimals, enabled = !busy,
             isError = nutrient.key in invalid || ((catalogNote != null || captureDetails) &&
                 nutrient in NutrientCatalog.required && nutrient.key !in food.nutrients), singleLine = true)
     }
     val identityField: @Composable (String) -> Unit = { key ->
         when (key) {
-            "name" -> OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Food name") },
+            "name" -> OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(), label = { Text("Food name") },
                 singleLine = true, enabled = !busy, isError = captureDetails && name.isBlank())
-            "brand" -> OutlinedTextField(brand, { brand = it }, Modifier.fillMaxWidth(), label = { Text("Brand") },
+            "brand" -> OutlinedTextField(brand, { brand = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(), label = { Text("Brand") },
                 singleLine = true, enabled = !busy, isError = captureDetails && brand.isBlank())
-            "size" -> OutlinedTextField(size, { size = it }, Modifier.fillMaxWidth(), label = { Text("Product size") },
+            "size" -> OutlinedTextField(size, { size = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(), label = { Text("Product size") },
                 singleLine = true, enabled = !busy, isError = captureDetails && size.isBlank())
         }
     }
     val referenceFields: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(portion, { portion = it }, Modifier.weight(1f), label = { Text("Portion") }, keyboardOptions = decimals, enabled = !busy,
+        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+            OutlinedTextField(portion, { portion = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Portion") }, keyboardOptions = decimals, enabled = !busy,
                 isError = captureDetails && (portion.number() ?: 0.0) <= 0)
-            OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Unit") },
+            OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Unit") },
                 singleLine = true, enabled = !busy, isError = captureDetails && unit.isBlank())
         }
     }
     val close = { if (!busy) onDismiss() }
     Dialog(onDismissRequest = close) {
         Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
-            Column(Modifier.modalEscape(close).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.modalEscape(close).padding(start = AhaarlySpacing.s, end = AhaarlySpacing.s, top = AhaarlySpacing.s, bottom = AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 DialogHeader(title, close)
-                Column(Modifier.weight(1f, fill = false).heightIn(max = 530.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f, fill = false).heightIn(max = 530.dp).verticalScroll(rememberScrollState()).padding(horizontal = AhaarlySpacing.s),
+                    verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     catalogNote?.let { Text(it, color = colors.muted) }
                     FoodLabelInsights(food, capture = captureDetails || (reviewingCapture && food.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.LABEL_PHOTO),
-                        printedServing = printedInsightServing.takeIf { food.sameProductValues(initial) })
+                        printedServing = printedInsightServing.takeIf { food.sameProductValues(initial) },
+                        catalog = catalogInsightContext,
+                        catalogInsights = catalogInsights.takeIf { com.piyushdoorwar.ahaarly.ui.components.sameInsightValues(initial, food) })
                     if (initial.source == com.piyushdoorwar.ahaarly.core.model.MyFoodSource.WEB_SEARCH)
                         com.piyushdoorwar.ahaarly.ui.barcode.WebSourceLink(initial.sourceUrl)
                     barcode?.let { Text("Barcode $it", color = colors.muted) }
@@ -162,12 +168,12 @@ fun MyFoodEditor(
                             Text("Existing details (editable)", style = MaterialTheme.typography.titleSmall)
                         }
                         listOf("name", "brand", "size").filterNot { it in missingIdentity }.forEach { identityField(it) }
-                        OutlinedTextField(aliases, { aliases = it }, Modifier.fillMaxWidth(), label = { Text("Aliases, separated by commas") }, enabled = !busy)
+                        OutlinedTextField(aliases, { aliases = it }, Modifier.fillMaxWidth(), colors = ahaarlyOutlinedFieldColors(), label = { Text("Aliases, separated by commas") }, enabled = !busy)
                         if (!missingReference) referenceFields()
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(equivalent, { equivalent = it }, Modifier.weight(1f), label = { Text("Equivalent") }, keyboardOptions = decimals, enabled = !busy)
-                        OutlinedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), label = { Text("g or ml") }, singleLine = true, enabled = !busy)
+                    Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                        OutlinedTextField(equivalent, { equivalent = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("Equivalent") }, keyboardOptions = decimals, enabled = !busy)
+                        OutlinedTextField(equivalentUnit, { equivalentUnit = it }, Modifier.weight(1f), colors = ahaarlyOutlinedFieldColors(), label = { Text("g or ml") }, singleLine = true, enabled = !busy)
                     }
                     if (requestedEquivalent == null) {
                         if (loggedSeed != null) LoggedPortionSummary(loggedSeed, food)
@@ -177,11 +183,11 @@ fun MyFoodEditor(
                     }
                 }
                 if ((attemptedSave || showSaveErrorOnOpen) && !busy && saveError != null) Text(saveError, color = colors.danger,
-                    modifier = Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall)
+                    modifier = Modifier.padding(horizontal = AhaarlySpacing.s), style = MaterialTheme.typography.bodySmall)
                 if (!busy && blockedReason != null) Text(blockedReason, color = colors.muted,
-                    modifier = Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall)
+                    modifier = Modifier.padding(horizontal = AhaarlySpacing.s), style = MaterialTheme.typography.bodySmall)
                 PrimaryButton(enabled = blockedReason == null,
-                    onClick = { attemptedSave = true; onSave(food) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                    onClick = { attemptedSave = true; onSave(food) }, modifier = Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.s)
                         .semantics { if (!busy && blockedReason != null) stateDescription = blockedReason }) {
                     Text(if (busy) "Saving…" else "Save")
                 }

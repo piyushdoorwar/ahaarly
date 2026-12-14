@@ -39,3 +39,18 @@ test("RSI-21 separates compatible harness cohorts and preserves measurement cove
   assert.match(latency, /quantileExactWeighted\(0\.95\)\(double2, _sample_interval\)/);
   assert.match(latency, /measured_latency_samples/);
 });
+
+test("RSI-03 first pass denominator includes failed observations and excludes unknown and retries", () => {
+  const surface = dashboard.panels.find(p => p.id === 66).targets[0].query;
+  assert.match(surface, /blob2 = 'turn_execution' AND double12 = 0/);
+  assert.match(surface, /GROUP BY surface, app_version/);
+  assert.match(surface, /unobserved_initial_executions/);
+  assert.match(surface, /'first_pass_ready','multi_call_ready','recovered_ready','review_or_choice','not_ready','cancelled'/);
+  assert.match(surface, /NULLIF\(SUM/);
+  const audit = dashboard.panels.find(p => p.id === 67).targets[0].query;
+  assert.match(audit, /blob2 = 'write_audit'/);
+  assert.match(audit, /observed_duplicate_targets/);
+  assert.match(audit, /unobserved_targets/);
+  assert.match(audit, /NULLIF\(SUM\(_sample_interval \* double2\), 0\)/);
+  assert.match(audit, /observation_coverage/);
+});

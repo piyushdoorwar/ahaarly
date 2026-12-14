@@ -45,13 +45,19 @@ python3 scripts/check_terms_review.py || fail "review the Terms (TM-05)."
 step "4/5 Tests, lint and guards"
 python3 scripts/check_drive_acceptance.py
 python3 scripts/test_drive_acceptance.py
-python3 scripts/test_sync_schema.py
 python3 scripts/public_guard.py --history
 python3 scripts/test_conversation_migration.py
 python3 scripts/test_release_secrets.py
 python3 scripts/test_terms_review.py
+python3 scripts/test_label_insights_release.py
+python3 scripts/check_label_insights_release.py
 (cd .github/scripts && python3 -m unittest test_release_generator)
-./gradlew --no-daemon --console=plain testSiteDebugUnitTest testPlayDebugUnitTest lintSiteDebug lintPlayDebug
+./gradlew --no-daemon --console=plain --max-workers=1 testSiteDebugUnitTest testPlayDebugUnitTest lintSiteDebug lintPlayDebug
+schema=app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/10.json
+if [[ ! -s "$schema" ]]; then
+  ./gradlew --no-daemon --console=plain --max-workers=1 --no-build-cache --rerun-tasks :app:kspPlayDebugKotlin
+fi
+python3 scripts/test_sync_schema.py
 
 step "5/5 CL-05f live Claude check on this commit"
 scripts/live_claude_check.sh "$key_var"

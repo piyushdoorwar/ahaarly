@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS `my_food_catalog_receipt` (`foodId` TEXT NOT NULL, `operationId` TEXT NOT NULL, `owner` TEXT NOT NULL, `document` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `state` TEXT NOT NULL, PRIMARY KEY(`foodId`));

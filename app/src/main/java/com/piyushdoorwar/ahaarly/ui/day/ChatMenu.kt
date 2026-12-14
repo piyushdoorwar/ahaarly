@@ -15,7 +15,13 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.AppMark
+import com.piyushdoorwar.ahaarly.ui.components.AppNavigationRow
+import com.piyushdoorwar.ahaarly.ui.components.modalEscape
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.hoverable
@@ -69,11 +75,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -105,6 +114,9 @@ internal fun ChatMenu(
     // A new drawer session always starts with a non-editable search activation control.
     var searchSession by remember(drawerOpen) { mutableStateOf(DrawerSearchSession(drawerOpen)) }
     var renaming by remember { mutableStateOf<Conversation?>(null) }
+    val renameFocus = rememberModalFocusOwner()
+    val drawerFallback = remember { FocusRequester() }
+    renameFocus.RestoreWhenClosed(renaming != null || !drawerOpen)
     val colors = LocalAhaarlyColors.current
     val search = query.trim()
     val searchFlow = remember(search) { if (search.isEmpty()) flowOf(emptyList()) else vm.search(search) }
@@ -124,31 +136,36 @@ internal fun ChatMenu(
         }
     }
 
-    Column(Modifier.fillMaxHeight().padding(start = 16.dp, end = 16.dp, top = 8.dp).navigationBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxHeight().padding(start = AhaarlySpacing.l, end = AhaarlySpacing.l, top = AhaarlySpacing.s).navigationBarsPadding().imePadding()) {
         // The header and footer are siblings of the weighted history viewport.
         Column {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.Center) {
                     AppMark(36.dp, filled = true)
                 }
                 Text("Ahaarly", Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium, color = colors.ink)
             }
-            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MenuButton("Dashboard", AppIcons.dashboard, !action.busy) { close(); openDashboard() }
+            Column(Modifier.padding(top = AhaarlySpacing.s), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                AppNavigationRow(
+                    title = "Dashboard", icon = AppIcons.dashboard, enabled = !action.busy,
+                    modifier = Modifier.focusRequester(drawerFallback),
+                    onClick = { close(); openDashboard() },
+                )
                 if (searchSession.editing) ChatSearchField(query, onQueryChange = { query = it })
                 else ChatSearchActivation(query, onActivate = { searchSession = searchSession.activate() },
                     onClear = { query = "" })
                 MenuButton("New chat", AppIcons.newChat, !action.busy) { vm.newChat(); close() }
             }
-            Text("Chats", Modifier.padding(top = 16.dp, bottom = 4.dp), color = colors.muted,
+            Text("Chats", Modifier.padding(top = AhaarlySpacing.l, bottom = AhaarlySpacing.xs), color = colors.muted,
                 style = MaterialTheme.typography.labelMedium)
         }
         LazyColumn(Modifier.weight(1f)) {
             items(shownChats, key = { it.first.id }) { (chat, date) ->
                 val day = chat.daily_date?.let(LocalDate::parse)
                 var options by remember { mutableStateOf(false) }
+                val rowFocus = remember { FocusRequester() }
                 var focused by remember { mutableStateOf(false) }
                 val pointer = remember { MutableInteractionSource() }
                 val hovered by pointer.collectIsHoveredAsState()
@@ -171,6 +188,7 @@ internal fun ChatMenu(
                     .hoverable(pointer).onFocusChanged { focused = it.hasFocus }.focusGroup()) {
                     Row(
                         Modifier.weight(1f)
+                            .focusRequester(rowFocus)
                             .onPreviewKeyEvent { event ->
                                 val contextKey = event.key == Key(android.view.KeyEvent.KEYCODE_MENU) ||
                                     (event.key == Key.F10 && event.isShiftPressed)
@@ -193,8 +211,8 @@ internal fun ChatMenu(
                             .combinedClickable(interactionSource = pointer, enabled = !action.busy, role = Role.Button, onLongClickLabel = "Chat options",
                                 onLongClick = { options = true }, onClick = { vm.openChat(chat.id); close() })
                             .semantics { this.selected = current }
-                            .heightIn(min = 48.dp).padding(top = 6.dp, bottom = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                            .heightIn(min = 48.dp).padding(top = AhaarlySpacing.s, bottom = AhaarlySpacing.s),
+                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.Center) {
                             if (day == null) Icon(painterResource(AppIcons.chat), null, Modifier.size(24.dp), tint = iconColor)
@@ -215,7 +233,11 @@ internal fun ChatMenu(
                             Icon(painterResource(AppIcons.more), "Options for ${chat.title}", Modifier.size(20.dp), tint = iconColor)
                         }
                         DropdownMenu(expanded = options, onDismissRequest = { options = false }, containerColor = colors.surfaceRaised) {
-                            DropdownMenuItem(text = { Text("Rename") }, onClick = { options = false; renaming = chat })
+                            DropdownMenuItem(text = { Text("Rename") }, onClick = {
+                                renameFocus.capture(rowFocus, drawerFallback)
+                                options = false
+                                renaming = chat
+                            })
                         }
                     }
                 }
@@ -226,13 +248,13 @@ internal fun ChatMenu(
                     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !action.busy, role = Role.Button, onClickLabel = "Open matching chat message") {
                         vm.openChat(hit.chat_id, hit.message_id)
                         close()
-                    }.padding(14.dp)) {
+                    }.padding(AhaarlySpacing.m)) {
                         Text(hit.title, style = MaterialTheme.typography.titleSmall)
                         Text(hit.excerpt.drop(from).take(140), color = colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (shownChats.isEmpty() && hits.isEmpty()) item {
-                    Text("No matching chats.", Modifier.padding(14.dp), color = colors.muted)
+                    Text("No matching chats.", Modifier.padding(AhaarlySpacing.m), color = colors.muted)
                 }
             }
         }
@@ -242,7 +264,7 @@ internal fun ChatMenu(
             Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open Profile") {
                 close()
                 openProfile()
-            }, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            }, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
                 verticalAlignment = Alignment.CenterVertically) {
                 ProfileAvatar(profileName, profilePhoto, 40.dp)
                 Text(profileName.ifBlank { "Add your name" }, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
@@ -253,26 +275,18 @@ internal fun ChatMenu(
     }
     renaming?.let { chat ->
         var state by remember(chat.id) { mutableStateOf(RenameChatState(chat.title)) }
-        AlertDialog(onDismissRequest = { if (!state.saving) renaming = null }, title = { Text("Rename chat") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(state.name, { state = state.edit(it) }, label = { Text("Title") },
-                        enabled = !state.busy, singleLine = true, trailingIcon = {
-                            if (state.suggesting) ActivityProgress(Modifier.size(20.dp))
-                            else IconButton(enabled = !state.busy, onClick = {
-                                if (!state.busy) {
-                                    state = state.beginSuggestion()
-                                    vm.suggestTitle(chat.id) { title, error ->
-                                        state = state.finishSuggestion(title, error)
-                                    }
-                                }
-                            }) { Icon(painterResource(AppIcons.sparkle), "Suggest a title", tint = colors.accent) }
-                        })
-                    if (state.saving) Text("Saving…", style = MaterialTheme.typography.bodySmall)
-                    state.problem?.let { Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall) }
+        RenameChatDialog(
+            state = state,
+            onEdit = { state = state.edit(it) },
+            onSuggest = {
+                if (!state.busy) {
+                    state = state.beginSuggestion()
+                    vm.suggestTitle(chat.id) { title, error ->
+                        state = state.finishSuggestion(title, error)
+                    }
                 }
             },
-            confirmButton = { TextButton(enabled = state.canSave, onClick = {
+            onSave = {
                 if (state.canSave) {
                     state = state.beginSave()
                     vm.rename(chat.id, state.name) { error ->
@@ -280,9 +294,47 @@ internal fun ChatMenu(
                         else state = state.saveFailed(error)
                     }
                 }
-            }) { Text(if (state.saving) "Saving…" else "Save") } },
-            dismissButton = { TextButton(enabled = !state.saving, onClick = { if (!state.saving) renaming = null }) { Text("Cancel") } })
+            },
+            onDismiss = { renaming = null },
+        )
     }
+}
+
+/** LK-21/MN-03: enter keyboard focus on Cancel without opening the IME.
+ * Native modal isolation remains authoritative; Escape, Back and Cancel share the saving guard. */
+@Composable
+internal fun RenameChatDialog(
+    state: RenameChatState,
+    onEdit: (String) -> Unit,
+    onSuggest: () -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalAhaarlyColors.current
+    val dismiss = { if (!state.saving) onDismiss() }
+    AlertDialog(onDismissRequest = dismiss, modifier = Modifier.modalEscape(dismiss), title = { Text("Rename chat") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                    OutlinedTextField(state.name, onEdit, colors = ahaarlyOutlinedFieldColors(), label = { Text("Title") },
+                        enabled = !state.busy, singleLine = true, isError = state.saveBlocker != null, trailingIcon = {
+                            if (state.suggesting) ActivityProgress(Modifier.size(20.dp))
+                            else IconButton(enabled = !state.busy, onClick = onSuggest) {
+                                Icon(painterResource(AppIcons.sparkle), "Suggest a title", tint = colors.accent)
+                            }
+                        })
+                    if (state.saving) Text("Saving…", style = MaterialTheme.typography.bodySmall)
+                    state.problem?.let { Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall) }
+                    state.saveBlocker?.let { Text(it, color = colors.warning, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                }
+            },
+            confirmButton = { TextButton(enabled = state.canSave,
+                modifier = Modifier.semantics { state.saveBlocker?.let { stateDescription = it } }, onClick = onSave,
+            ) { Text(if (state.saving) "Saving…" else "Save") } },
+            dismissButton = {
+                val entry = rememberModalEntryFocus()
+                TextButton(enabled = !state.saving, onClick = dismiss, modifier = Modifier.focusRequester(entry)) { Text("Cancel") }
+            })
 }
 
 /** Resting search is a button, not a text editor: automatic focus cannot start the IME. */
@@ -293,12 +345,12 @@ private fun ChatSearchActivation(query: String, onActivate: () -> Unit, onClear:
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(colors.surfaceRaised)
-        .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier),
+        .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier.border(1.dp, colors.fieldBorder, shape)),
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).heightIn(min = 56.dp).clickable(
             interactionSource = interaction, role = Role.Button, onClickLabel = "Edit search", onClick = onActivate,
-        ).semantics { contentDescription = "Search chats" }.padding(end = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        ).semantics { contentDescription = "Search chats" }.padding(end = AhaarlySpacing.s),
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.Center) {
                 Icon(painterResource(AppIcons.search), null, Modifier.size(24.dp), tint = colors.muted)
             }
@@ -334,8 +386,8 @@ private fun ChatSearchField(query: String, onQueryChange: (String) -> Unit) {
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
             decorationBox = { innerTextField ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(end = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(end = AhaarlySpacing.s),
+                    horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
                     verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.Center) {
                         Icon(painterResource(AppIcons.search), null, Modifier.size(24.dp), tint = colors.muted)
@@ -369,8 +421,8 @@ private fun MenuButton(label: String, icon: Int, enabled: Boolean, onClick: () -
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(fill)
         .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier)
         .clickable(interactionSource = interactions, enabled = enabled, role = Role.Button, onClick = onClick)
-        .padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(end = AhaarlySpacing.s, top = AhaarlySpacing.xs, bottom = AhaarlySpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(DrawerLeadingSlot.dp), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), null, Modifier.size(24.dp), tint = tint)
         }

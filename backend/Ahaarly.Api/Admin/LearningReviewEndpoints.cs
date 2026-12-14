@@ -135,6 +135,7 @@ internal static partial class AdminViews
             LearningLifecycle.EngineeringInvestigation => "Engineering investigation only · inactive",
             LearningLifecycle.EvidenceConflict => "Conflicting evidence · investigation required · inactive",
             LearningLifecycle.Retired => "Retired · inactive",
+            LearningLifecycle.PolicyConflict => "Related policy conflict or incomplete comparison · evaluation blocked · inactive",
             _ => "Awaiting evaluation"
         };
 
@@ -163,6 +164,12 @@ internal static partial class AdminViews
             }
             catch (JsonException) { caseRows = """<tr><td colspan="4">Invalid evaluation evidence.</td></tr>"""; }
         }
+        var group = item.Consolidation;
+        var relatedRows = string.Join("", (group?.Related ?? []).Select(r => $"""
+            <tr><td><a href="/admin/learning/{r.Id}">{H(r.Trigger.ToString())}</a></td>
+            <td>{r.BaseVersion.PromptDate:yyyy-MM-dd} / {r.BaseVersion.PromptRevision} / {r.BaseVersion.SkillVersion}</td>
+            <td>{H(r.Relation.ToString())}</td><td>{(r.Reviewed ? "Reviewed" : "Open")}</td></tr>
+            """));
         var reasons = string.Join("", Enum.GetValues<LearningReviewReason>().Select(reason =>
             $"""<option value="{H(reason.ToString())}">{H(reason.ToString())}</option>"""));
         var decision = item.Decision is { } reviewed ? $"""
@@ -197,6 +204,14 @@ internal static partial class AdminViews
             <h3>Consolidated evidence · completed UTC days, last 90 days</h3>
             <p>{item.Evidence.Windows} non-conflicting windows · {item.Evidence.Failures} failures / {item.Evidence.Samples} samples.</p>
             <p>{(item.Evidence.HasConflict ? "Conflicting window excluded. Lesson evaluation is blocked; retire the candidate or investigate." : "Counts are for triage only, not evaluation or approval.")}</p>
+            </section>
+            <section class="panel"><h2>Related guidance</h2>
+            <p>Representative for review only: {(group?.RepresentativeId is { } representative ? $"""<a href="/admin/learning/{representative}">{representative}</a>""" : "None")}</p>
+            <p>{group?.OverlappingUtcDays ?? 0} potentially overlapping UTC days; counts are not combined across candidates. Different base versions are not proof of deployment.</p>
+            {(group?.BlocksEvaluation == true ? "<p>Policy conflict or incomplete same-version comparison; investigate before evaluation.</p>" : "")}
+            {(relatedRows.Length == 0 ? "<p>No related drafts found.</p>" : $"""
+            <div class="table-scroll"><table><thead><tr><th>Trigger</th><th>Base version</th><th>Relationship</th><th>Review</th></tr></thead><tbody>{relatedRows}</tbody></table></div>
+            """)}
             </section>
             <section class="panel"><h2>Latest evaluation</h2>
             {(evaluation is null ? "<p>No evaluation yet.</p>" : $"""

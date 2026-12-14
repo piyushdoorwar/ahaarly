@@ -13,6 +13,7 @@ internal data class ReviewedFoodSave(
     val sessionId: String? = null,
     val ownerId: String? = null,
     val turnOffSharing: Boolean = false,
+    val catalogDraft: com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission? = null,
 )
 
 internal enum class ReviewedFoodSaveState { READY, SAVED, CONFLICT }

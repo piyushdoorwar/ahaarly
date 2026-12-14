@@ -81,6 +81,8 @@ class CatalogDraftWorker(context: Context, parameters: WorkerParameters) : Corou
 
         /** ST-21: wait for cancellation to be persisted before permitting a new opt-in. */
         internal suspend fun cancelPendingAndWait(context: Context) = withContext(Dispatchers.IO) {
+            // Invalidate durable My Foods receipts before cancelling work, even if work was never scheduled.
+            (context.applicationContext as AhaarlyApp).container.database.myFoodCatalog().cancelPending()
             WorkManager.getInstance(context).cancelAllWorkByTag(TAG).result.get()
         }
     }

@@ -143,7 +143,8 @@ internal sealed class LearningJobStore(LearningDraftDb db)
         if (requiredDraftId is { } id &&
             (!await db.Candidates.AsNoTracking().AnyAsync(x => x.Id == id, cancellation) ||
              await db.ReviewDecisions.AsNoTracking().AnyAsync(x => x.CandidateId == id, cancellation) ||
-             await new LearningEvidenceStore(db).HasConflictAsync(id, cancellation)))
+             await new LearningEvidenceStore(db).HasConflictAsync(id, cancellation) ||
+             await new LearningConsolidationStore(db).BlocksEvaluationAsync(id, cancellation)))
         {
             db.ChangeTracker.Clear();
             return null;

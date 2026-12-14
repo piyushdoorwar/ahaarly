@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
+import { draftComparison,fieldContrast } from "./design-comparison.mjs";
 
 const baseURL = process.env.CATALOG_PREVIEW_BASE;
 const assertion = process.env.CATALOG_PREVIEW_ASSERTION;
@@ -43,7 +44,64 @@ try {
     fiber_g: "9",
   })) await page.locator(`[name="${name}"]`).fill(value);
   await page.getByLabel("Source", { exact: true }).selectOption("label_photo");
+  await page.locator('[name="nutritionClassification"]').selectOption("food");
+  await page.locator('[name="nutritionClassificationEvidence"]').fill("Synthetic snack pack identifies roasted chana");
+  await page.locator('[name="name"]').blur();
+  const nutritionPreview = page.locator("[data-nutrition-preview-result]");
+  const nutritionStatus = page.locator("[data-nutrition-status]");
+  await nutritionStatus.filter({ hasText: "Preview recalculated. Nothing saved." }).waitFor();
+  await nutritionPreview.locator(".nutrition-pill").filter({ hasText: /^High in protein$/ }).waitFor();
+  await page.locator('[name="protein_g"]').fill("5");
+  await nutritionStatus.filter({ hasText: "Preview recalculated. Nothing saved." }).waitFor();
+  assert.equal(await nutritionPreview.locator(".nutrition-pill").filter({ hasText: /^High in protein$/ }).count(), 0);
+  await page.locator('[name="protein_g"]').fill("18");
+  await nutritionStatus.filter({ hasText: "Preview recalculated. Nothing saved." }).waitFor();
+  await nutritionPreview.locator(".nutrition-pill").filter({ hasText: /^High in protein$/ }).waitFor();
+  await page.screenshot({path:join(output,"admin-nutrition-preview-light.png"),fullPage:true});
+  await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
+  await page.screenshot({path:join(output,"admin-nutrition-preview-dark.png"),fullPage:true});
+  await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
+  // LI-26/27b: use rendered colors, actual mobile layout and native keyboard activation.
+  const sugarField = page.locator('[name="sugar"]');
+  await sugarField.evaluate(el => { const details = el.closest("details"); if (details) details.open = true; });
+  await sugarField.fill("30");
+  await nutritionStatus.filter({hasText:"Preview recalculated. Nothing saved."}).waitFor();
+  await nutritionPreview.locator(".nutrition-pill.concern").first().waitFor();
+  await nutritionPreview.locator(".nutrition-pill.strength").first().waitFor();
+  await page.setViewportSize({ width: 320, height: 720 });
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    assert.equal(await page.locator("html").evaluate(el => el.scrollWidth), 320);
+    const ratios = await nutritionPreview.locator(".nutrition-pill").evaluateAll(pills => {
+      function lum(color) {
+        const values = color.match(/[\d.]+/g).slice(0,3).map(Number).map(n=>n/255)
+          .map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
+        return .2126*values[0]+.7152*values[1]+.0722*values[2];
+      }
+      return pills.map(pill=>{
+        const style=getComputedStyle(pill), a=lum(style.color), b=lum(style.backgroundColor);
+        return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+      });
+    });
+    assert(ratios.length > 0 && ratios.every(r=>r>=4.5), "Nutrition badge contrast: "+ratios.join(","));
+    const recalculate = page.getByRole("button", { name: "Recalculate preview" });
+    assert(await recalculate.evaluate(el=>el.getBoundingClientRect().height)>=44);
+    await recalculate.focus();
+    await page.keyboard.press("Enter");
+    await nutritionStatus.filter({hasText:"Preview recalculated. Nothing saved."}).waitFor();
+    await page.screenshot({path:join(output,"admin-nutrition-mobile-"+colorScheme+".png"),fullPage:true});
+  }
+  await page.setViewportSize({ width: 1320, height: 920 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await sugarField.fill("");
+  await nutritionStatus.filter({hasText:"Preview recalculated. Nothing saved."}).waitFor();
+  await fieldContrast(page,'[name="name"]');
+  assert.equal(await page.locator(".panel").first().evaluate(e=>getComputedStyle(e).paddingLeft),"16px");
   await page.screenshot({ path: join(output, "admin-add-product.png"), fullPage: true });
+  await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
+  await fieldContrast(page,'[name="name"]');
+  await page.screenshot({path:join(output,"admin-add-product-dark.png"),fullPage:true});
+  await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
 
   // WS-08/10: real server validation preserves entered values and allows correction.
   await page.locator('[name="barcode"]').fill("123");
@@ -55,6 +113,7 @@ try {
   await page.getByRole("alert").filter({ hasText: "Check the highlighted fields" }).waitFor();
   assert.equal(await page.locator('[name="name"]').inputValue(), "Masala Chana");
   await page.locator('[name="barcode"]').fill("1234567890128");
+  await page.locator("[data-nutrition-status]").filter({ hasText: "Preview recalculated. Nothing saved." }).waitFor();
 
   // Delay a real fixture POST, not a synthetic success. The browser must acknowledge
   // immediately, keep geometry/input stable and ignore a repeated submit.
@@ -154,9 +213,22 @@ try {
   });
   assert.equal(queued.status(), 200);
   assert.equal((await queued.json()).result.structuredContent.status, "queued_for_review");
-  await page.getByRole("link", { name: "Review queue" }).click();
+  await page.goto("/admin");
+  await page.getByRole("link", { name: /MCP.*View/ }).click();
+  assert.equal(new URL(page.url()).searchParams.get("source"), "via_mcp");
+  await page.getByRole("link", { name: "01234567890128" }).waitFor();
+  await page.getByRole("searchbox").fill("01234567890128");
+  await page.locator('select[name="action"]').selectOption("update");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("link", { name: "01234567890128" }).waitFor();
+  await page.locator('select[name="source"]').selectOption("android");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByText("No drafts match these filters.").waitFor();
+  await page.getByRole("link", { name: "Clear filters" }).click();
   await page.getByRole("link", { name: "01234567890128" }).click();
   await page.getByText("MCP proposal", { exact: false }).waitFor();
+  await page.getByRole("heading", { name: "Approved version 1 · LI-2026-2" }).waitFor();
+  await page.getByRole("heading", { name: "Draft preview · LI-2026-2" }).waitFor();
   assert.equal(await page.locator(".admin-copy-value").innerText(), "01234567890128");
   await page.setViewportSize({ width: 393, height: 852 });
   assert(await page.getByRole("button", { name: "Copy barcode", exact: true }).evaluate(node => node.getBoundingClientRect().height) >= 44);
@@ -247,6 +319,26 @@ try {
   assert.equal(await recoveryPage.evaluate(() => history.state.ahaarlyAdminPostPending), undefined);
   assert.equal(await recoveryPage.locator('[name="name"]').inputValue(), "Retained operator draft");
   await recoveryPage.close();
+
+  // WS-11/12: compare real console HTML in a separate fixture context, not production.
+  const draftContext=await browser.newContext({baseURL,viewport:{width:1320,height:920},reducedMotion:"reduce",colorScheme:"light",extraHTTPHeaders:{"Cf-Access-Jwt-Assertion":assertion}});
+  try {
+    await draftComparison(draftContext,baseURL,"admin");const draft=await draftContext.newPage();
+    await draft.goto("/admin/catalog/new");await draft.getByRole("heading",{name:"Add product"}).waitFor();
+    await draft.locator("html").evaluate(el=>{el.dataset.reviewSurface="admin";});
+    const name=draft.locator('[name="name"]');await name.fill("Synthetic design comparison");await name.blur();
+    await fieldContrast(draft,'[name="name"]');
+    assert.equal(await draft.locator(".panel").first().evaluate(e=>getComputedStyle(e).paddingLeft),"16px");
+    await draft.screenshot({path:join(output,"admin-draft-add-desktop-light.png"),fullPage:true});
+    await draft.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});await fieldContrast(draft,'[name="name"]');
+    await draft.setViewportSize({width:393,height:852});assert.equal(await draft.locator("html").evaluate(e=>e.scrollWidth),393);
+    assert.equal(await name.inputValue(),"Synthetic design comparison");
+    assert(await draft.getByRole("button",{name:"Publish product"}).evaluate(e=>e.getBoundingClientRect().height)>=44);
+    await draft.screenshot({path:join(output,"admin-draft-add-phone-dark.png"),fullPage:true});
+    await draft.goto("/admin/catalog");await draft.getByRole("searchbox").waitFor();
+    await draft.locator("html").evaluate(el=>{el.dataset.reviewSurface="admin";});
+    await draft.screenshot({path:join(output,"admin-draft-catalog-phone-dark.png"),fullPage:true});
+  } finally {await draftContext.close();}
 
   // Native search is fully functional without JavaScript.
   const native = await browser.newContext({ baseURL, javaScriptEnabled: false,

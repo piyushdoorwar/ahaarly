@@ -1,0 +1,346 @@
+/* LK-33..40: single approved 16px preview design. */
+:root {
+  --space-2xs: 2px;
+  --space-xs: 4px;
+  --space-s: 8px;
+  --space-m: 12px;
+  --space-l: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+  --page-gutter: var(--space-l);
+  --field-border: #7f8b84;
+  --touch-target: 48px;
+}
+:root[data-theme="dark"] { --field-border: #757a77; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --field-border: #757a77; }
+}
+
+/* Preview hardware controls are independent of the approved design; keep the frame within the actual viewport. */
+:root[data-preview-size="360"] { --review-width: 360px; --review-height: 640px; }
+:root[data-preview-size="412"] { --review-width: 412px; --review-height: 820px; }
+:root[data-preview-size="600"] { --review-width: 600px; --review-height: 900px; }
+:root:is([data-preview-size="360"],[data-preview-size="412"],[data-preview-size="600"]) .preview {
+  height: auto;
+  min-height: 100dvh;
+}
+:root:is([data-preview-size="360"],[data-preview-size="412"],[data-preview-size="600"]) .preview-device {
+  box-sizing: content-box;
+  width: min(calc(100% - 2px), var(--review-width));
+  height: var(--review-height);
+  flex: none;
+}
+.preview-toolbar { min-width: 0; }
+.preview-controls label { min-width: 0; }
+.preview-controls select { max-width: 100%; }
+@media (max-width: 700px) {
+  .preview-toolbar { flex-wrap: wrap; }
+  .preview-controls { width: 100%; justify-content: flex-start; }
+}
+
+/* LK-38: one horizontal edge inside the device, including headers and fixed action areas. */
+:root #app :is(.body,.settings-screen .body,.my-foods .body,.food-detail .body,.sign-in .body) {
+  padding-inline: var(--page-gutter);
+  padding-block: var(--space-l);
+  gap: var(--space-m);
+}
+:root #app :is(.app-header,.settings-screen .app-header,.my-foods .app-header,.food-detail .app-header) {
+  padding-inline: var(--page-gutter);
+  gap: var(--space-s);
+}
+:root #app :is(.app-footer,.food-detail .app-footer,.day-totals,.fixed-date,.dashboard-period) {
+  padding-inline: var(--page-gutter);
+}
+:root #app .body.with-band { padding-block-start: 0; }
+:root #app .page-band {
+  margin: var(--space-s) 0 0;
+  padding: var(--space-m);
+  gap: var(--space-s);
+}
+:root #app .body.chat-body { gap: var(--space-xl); }
+:root #app .app-footer { padding-block: var(--space-s) var(--space-l); }
+
+/* LK-33/37/39: separate sibling groups by space rather than repeated edges. */
+:root #app :is(.section,.settings-screen .section,.meal-group + .meal-group) {
+  border-block-start: 0;
+  margin: 0;
+  padding-block-start: 0;
+  gap: var(--space-s);
+}
+:root #app .body > .section:not(:first-child),
+:root #app .meal-group + .meal-group {
+  margin-block-start: var(--space-m);
+}
+:root #app .body > .section + .section { margin-block-start: var(--space-m); }
+:root #app :is(.card,.dashboard-card,.sign-in .card,.starter,.account-card) {
+  padding: var(--space-l);
+  gap: var(--space-s);
+}
+:root #app :is(.receipt,.saved-food-row,.food-change-list,.day-totals) {
+  padding: var(--space-m);
+}
+:root #app .day-totals { padding-inline: var(--page-gutter); }
+:root #app :is(.col,.row,.chat-message,.card-title,.field,.choice-option,.link-row,.switch-row) {
+  gap: var(--space-s);
+}
+:root #app :is(.field,.link-row .copy,.switch-row .copy,.receipt-row > .col,.food-detail-intro,.saved-food-copy) {
+  gap: var(--space-xs);
+}
+:root #app :is(.meal-group,.dashboard-metrics) { gap: var(--space-m); }
+:root #app :is(.card,.account-card) .card {
+  border: 0;
+  background: var(--surfaceSubtle);
+}
+:root #app .receipt-divider { margin-inline-start: var(--space-2xl); }
+:root #app .card > .divider:first-child,
+:root #app .card > .divider:last-child { display: none; }
+:root #app .card > :is(.link-row,.switch-row) + .divider {
+  margin-inline-start: var(--space-2xl);
+}
+:root #app .table :is(td,th) {
+  border-inline: 0;
+  padding: var(--space-s) var(--space-m);
+}
+:root #app .table tbody tr:last-child td { border-block-end: 0; }
+:root #app .table :is(td,th):not(:first-child) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* LK-35: only editable fields receive the stronger resting outline. */
+:root #app :is(.field input,.field textarea,.field select,.outlined-field > input):not([readonly],[disabled],[type="file"]),
+:root #app .chat-search {
+  border: 1px solid var(--field-border);
+}
+:root #app :is(.field input,.field textarea,.field select,.outlined-field > input):not([type="file"]) {
+  padding-block: var(--space-m);
+  padding-inline-start: var(--space-m);
+}
+:root #app :is(.field input,.field textarea,.field select,.outlined-field > input):focus {
+  border-color: var(--accent);
+}
+:root #app :is(.field input,.field textarea,.field select,.outlined-field > input)[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+:root #app :is(.field input,.field textarea,.field select,.outlined-field > input):disabled {
+  border-color: var(--border);
+}
+:root #app .composer { border-color: var(--border); gap: var(--space-s); padding: var(--space-xs); }
+:root #app .composer:focus-within { border-color: var(--accent); }
+
+/* LK-40: fixed footer stays separate from the scrolling content. Do not change action semantics. */
+:root #app :is(.button,.chip,.link-row,.switch-row,.choice-option,.icon-button) {
+  min-height: var(--touch-target);
+}
+:root #app .icon-button { min-width: var(--touch-target); }
+:root #app :is(.header-actions,.capture-actions,.row.end,.dashboard-card-tools,.drawer-footer) {
+  gap: var(--space-s);
+}
+:root #app :is(.button,.chip) {
+  padding-inline: var(--space-m);
+  overflow-wrap: anywhere;
+}
+:root #app .app-header h1 { min-width: 0; overflow-wrap: anywhere; }
+:root #app :is(.overlay.alert,.overlay:not(.sheet,.drawer,.capture-sheet,.context,.photo-view)) {
+  padding: var(--page-gutter);
+}
+:root #app :is(.dialog-header,.alert .dialog-header,.capture-sheet .dialog-header) {
+  padding: var(--space-l) var(--page-gutter) var(--space-s);
+  gap: var(--space-s);
+}
+:root #app :is(.dialog-body,.alert .dialog-body,.capture-sheet .dialog-body) {
+  padding: var(--space-s) var(--page-gutter) var(--space-l);
+  gap: var(--space-m);
+}
+:root #app :is(.drawer .dialog-body,.context .dialog-body,.photo-view .dialog-body) {
+  padding-inline: var(--page-gutter);
+}
+:root #app .alert .dialog-body > .row.end:last-child { gap: var(--space-s); }
+
+/* Large-text review approximation: scale text and line heights, not the whole screen/targets. */
+:root[data-preview-text="large"] #app :is(.bodyMedium,.label,.button,.chip,.link-row,.switch-row,.choice-option,.field,.t.bodySmall,.table table,.status,.account-identity,.version-row .copy) {
+  font-size: 18px;
+  line-height: 1.45;
+}
+:root[data-preview-text="large"] #app :is(.bodyLarge,.assistant-message,.user-message,.field input,.field textarea,.field select,.composer textarea,.starter,.title,.titleSmall,.drawer-action,.chat-search input) {
+  font-size: 21px;
+  line-height: 1.4;
+}
+:root[data-preview-text="large"] #app :is(.app-header h1,.page-band h1,.dialog-header h2,.large,.headline,.dashboard-amount) {
+  font-size: 28px;
+  line-height: 1.25;
+}
+:root[data-preview-text="large"] #app :is(.link-row small,.switch-row small,.app-header small,.page-band p,.turn-time,.estimate-note p,.metric strong,.dashboard-amount small) {
+  font-size: 16px;
+  line-height: 1.4;
+}
+:root[data-preview-text="large"] #app :is(.app-header,.dialog-header,.page-band,.choice-option) { min-height: 48px; height: auto; }
+:root[data-preview-text="large"] #app .totals-figures { grid-template-columns: repeat(2,minmax(0,1fr)); }
+
+:root #app .review-action-footer {
+  padding: var(--space-s) var(--page-gutter) var(--space-l);
+}
+
+/* Management surfaces: avoid double insets and preserve dashboard card geometry. */
+:root #app .body.with-band > .dashboard-period {padding-inline:0;}
+:root #app .card-title {flex-wrap:wrap;align-items:center;}
+/* Keep readable titles intact; put tools on the next line when space runs out. */
+:root #app .dashboard-card .card-title h2 {flex:1 0 max-content;min-width:0;max-width:100%;overflow-wrap:normal;word-break:normal;}
+:root #app .dashboard-card-tools {margin-inline-start:auto;flex:none;}
+/* LK-24: reserve the Steps feedback immediately below its action, including at the scroll boundary. */
+:root #app .steps-feedback-slot {min-height:40px;}
+:root[data-preview-text="large"] #app .steps-feedback-slot {min-height:64px;}
+:root #app .dashboard-macros .metric {min-width:0;}
+:root[data-preview-text="large"] #app .dashboard-macros .metrics {flex-wrap:wrap;}
+
+/* GA-05c preview only: artwork yields space first, and the bottom action stays reachable. */
+:root #app .auth-draft .body { padding:0; gap:0; overflow:auto; }
+.auth-draft .auth-art {flex:1 1 0;min-height:0;display:flex;justify-content:center;align-items:center;overflow:hidden;background:var(--primaryTint);}
+.thali-art {display:block;width:100%;height:100%;max-width:600px;max-height:440px;color:var(--accent);}
+.thali-plate {fill:var(--surface);stroke:currentColor;stroke-width:3;}
+.thali-rim {fill:none;stroke:currentColor;stroke-width:1;opacity:.45;}
+.thali-bowl {fill:var(--surfaceRaised);stroke:currentColor;stroke-width:2;}
+.thali-food {fill:currentColor;opacity:.28;}
+.thali-garnish {fill:currentColor;opacity:.7;}
+.thali-roti {fill:var(--primaryTint);stroke:currentColor;stroke-width:2;}
+.thali-halo {fill:none;stroke:currentColor;stroke-width:1.5;opacity:.13;transform-box:fill-box;transform-origin:center;animation:thali-breathe 8s ease-in-out infinite;}
+.thali-drift {animation:thali-drift 8s ease-in-out infinite;}
+.thali-drift-1 {animation-delay:-2.6s;}
+.thali-drift-2 {animation-delay:-5.2s;}
+.thali-steam {fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;opacity:.6;animation:thali-steam 8s ease-in-out infinite;}
+.thali-steam-1 {animation-delay:-2.6s;}
+.thali-steam-2 {animation-delay:-5.2s;}
+@keyframes thali-steam {0%,100%{transform:translateY(4px);opacity:.25}50%{transform:translateY(-7px);opacity:.8}}
+@keyframes thali-drift {0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes thali-breathe {0%,100%{transform:scale(.98);opacity:.08}50%{transform:scale(1.045);opacity:.23}}
+.thali-art.still .thali-motion {animation:none;}
+:root[data-preview-hidden] .thali-motion, #app:has(.overlay) .thali-motion {animation-play-state:paused;}
+@media(prefers-reduced-motion:reduce){.thali-art .thali-motion{animation:none}}
+.auth-draft .auth-bottom {flex:none;display:flex;flex-direction:column;gap:12px;width:100%;max-width:420px;align-self:center;padding:16px var(--page-gutter,16px) 16px;}
+.auth-brand {gap:8px;}
+.auth-brand .mark {width:40px;height:40px;}
+.auth-links {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;}
+.auth-links .button {font-size:12px;min-height:48px;}
+.terms-check {display:flex;gap:12px;align-items:center;min-height:48px;line-height:1.45;}
+.terms-check input {flex:none;width:24px;height:24px;accent-color:var(--accent);}
+/* Shrink the art itself, not the flexible region that anchors the actions. */
+:root[data-preview-text="large"] .auth-draft .thali-art {max-height:130px;}
+.auth-draft .auth-bottom {margin-block-start:auto;}
+:root[data-preview-text="large"] .terms-check {font-size:18px;}
+
+/* Canonical app polish: centered starter stack, native-style scroll, compact info glyphs. */
+:root #app .centered .starters {width:100%;max-width:372px;align-self:center;}
+:root #app .starters .starter {width:100%;max-width:none;text-align:center;}
+/* Hide only the scroll chrome inside the simulated device, never the scroll behavior. */
+#app, #app * {scrollbar-width:none;}
+#app::-webkit-scrollbar, #app *::-webkit-scrollbar {display:none;}
+:root #app .icon-button[aria-label="About these labels"] {color:var(--muted);width:48px;height:48px;min-width:48px;min-height:48px;}
+:root #app .icon-button[aria-label="About these labels"] .icon {width:16px;height:16px;}
+:root[data-preview-text="large"] #app .icon-button[aria-label="About these labels"] .icon {width:20px;height:20px;}
+
+/* LK-43..46: plain navigation rows and filled simple actions, not outlined tiles. */
+:root #app .settings-navigation {display:flex;flex-direction:column;gap:8px;min-width:0;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row {min-height:56px;padding:8px 0;gap:12px;border:0;border-radius:12px;background:transparent;text-align:start;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row > .icon:first-child {width:40px;height:40px;padding:10px;color:var(--accent);background:transparent;border:0;border-radius:0;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row > .icon:last-child {width:20px;height:20px;flex:none;color:var(--muted);}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row .copy {min-width:0;gap:0;overflow-wrap:anywhere;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row strong {font-size:17px;font-weight:600;line-height:24px;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row small {font-size:14px;line-height:20px;color:var(--muted);}
+:root #app .switch-row strong {font-weight:500;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row:active {background:var(--surfaceRaised);}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
+:root #app .settings-screen .body > .section {margin-block-start:12px;}
+:root #app .account-card, :root #app .starters .starter {border:0;background:var(--surfaceRaised);border-radius:16px;padding:16px;}
+:root #app .account-card .avatar {background:transparent;color:var(--accent);}
+:root #app .starter:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
+:root[data-preview-text="large"] #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row strong {font-size:21px;}
+/* LK-43/46: drawer destinations share the navigation-row hierarchy; direct actions do not. */
+:root #app .drawer-destination {min-height:56px;padding:8px 0;gap:12px;border:0;background:transparent;}
+:root #app .drawer-destination .drawer-leading {width:40px;flex:0 0 40px;height:40px;color:var(--accent);}
+:root #app .drawer-destination .drawer-leading .icon, :root #app .drawer-destination > .icon:last-child {width:20px;height:20px;}
+:root #app .drawer-destination > .icon:last-child {color:var(--muted);}
+:root #app .drawer-destination .drawer-action-label {flex:1;min-width:0;overflow-wrap:anywhere;font-size:17px;font-weight:600;line-height:24px;}
+:root #app .drawer-destination:active {background:var(--surfaceRaised);}
+:root #app .drawer-destination:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
+:root[data-preview-text="large"] #app .drawer-destination .drawer-action-label {font-size:21px;line-height:1.4;}
+
+/* PR-11..14: identity and responsive, purposeful form groups. */
+:root #app .profile-screen .body {gap:24px;container-type:inline-size;}
+:root #app .profile-screen .body > .section {gap:12px;margin:0;}
+:root #app .profile-photo {display:flex;align-items:center;flex-direction:column;gap:8px;text-align:center;overflow-wrap:anywhere;}
+:root #app .profile-photo > .t {user-select:text;-webkit-user-select:text;}
+:root #app .profile-avatar-edit {position:relative;width:104px;height:104px;display:grid;place-items:center;}
+:root #app .profile-avatar-edit .icon-button {position:absolute;right:-4px;bottom:-4px;width:48px;height:48px;background:transparent;}
+:root #app .profile-avatar-edit .icon-button .icon {box-sizing:content-box;width:16px;height:16px;padding:7px;border-radius:50%;background:var(--primary);color:var(--onPrimary);border:2px solid var(--background);}
+:root #app .profile-pair {display:grid;grid-template-columns:1fr;gap:12px;min-width:0;}
+@container (min-width:360px) {:root:not([data-preview-text="large"]) #app .profile-pair {grid-template-columns:repeat(2,minmax(0,1fr));}}
+:root #app .field-unit-control {position:relative;display:block;}
+:root #app .field-unit-control input {padding-inline-end:60px;}
+:root #app .field-unit {position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none;}
+
+/* DH-21..24: one purposeful surface per dashboard summary; no decorative nested cards. */
+:root #app .dashboard-screen .dashboard-card {border:0;background:var(--surfaceRaised);border-radius:16px;padding:16px;gap:12px;}
+:root #app .dashboard-screen .dashboard-card .card-title > .icon-tile {background:transparent;border:0;border-radius:0;width:24px;height:24px;}
+:root #app .dashboard-screen .dashboard-macros .metric {background:transparent;padding:0;border-radius:0;min-width:0;}
+:root #app .dashboard-screen .dashboard-macros .metrics {gap:12px;}
+:root #app .dashboard-screen .dashboard-card-tools .icon-button[aria-label="View nutrition"], :root #app .dashboard-screen .dashboard-card-tools .icon-button[aria-label="View drinks"] {color:var(--muted);}
+:root #app .dashboard-screen .period-switch {padding:2px;gap:2px;}
+:root #app .dashboard-screen .dashboard-metric .meter {height:5px;}
+:root #app .dashboard-screen .dashboard-metric {gap:4px;}
+
+/* LK-49 status first, purposeful subpage groups. */
+:root #app .settings-subpage .body {gap:24px;}
+:root #app .settings-subpage .body > .section:not(:first-child) {margin-block-start:0;}
+:root #app .settings-subpage .section {gap:12px;}
+:root #app .settings-status-card {background:var(--surfaceRaised);border:0;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0;}
+:root #app .settings-status-card .metric {background:transparent;padding:0;min-width:0;}
+:root #app .settings-disclosure {display:flex;flex-direction:column;gap:12px;}
+:root #app .settings-disclosure > button {min-height:48px;justify-content:flex-start;}
+:root #app .official-link {color:var(--accent);display:flex;align-items:center;min-height:48px;text-decoration:underline;}
+:root #app .legal-reading .section .t:not(h2) {line-height:1.6;overflow-wrap:anywhere;}
+
+:root #app .settings-disclosure > button .disclosure-chevron {margin-inline-start:auto;transform:rotate(90deg);color:var(--muted);}
+:root #app .settings-disclosure > button[aria-expanded="true"] .disclosure-chevron {transform:rotate(270deg);}
+
+/* LK-50: quiet static information, associated with its owning action. */
+:root #app .settings-info-note {display:flex;align-items:flex-start;gap:8px;min-width:0;color:var(--muted);}
+:root #app .settings-info-note > .icon {width:16px;height:16px;flex:0 0 16px;margin-top:1px;color:var(--muted);}
+:root #app .settings-info-note > .t {flex:1;min-width:0;margin:0;font-size:12px;line-height:17px;font-weight:400;}
+:root[data-preview-text="large"] #app .settings-info-note > .t {font-size:18px;line-height:1.45;}
+
+/* LK-51: a heading and supporting identity form ONE content block. */
+:root #app .settings-status-heading {display:flex;align-items:center;gap:12px;min-width:0;}
+:root #app .settings-heading-copy {display:flex;flex:1;flex-direction:column;gap:0;min-width:0;}
+:root #app .settings-heading-copy > .t {margin:0;overflow-wrap:anywhere;}
+:root #app .settings-status-heading > .icon-button {flex:0 0 48px;width:48px;height:48px;}
+
+/* LK-52 / UL-06: retain proven segmented control and open analytics. */
+:root #app .usage-screen .usage-period {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;border:1px solid var(--borderStrong);border-radius:28px;overflow:hidden;flex:none;}
+:root #app .usage-period .chip {display:flex;align-items:center;justify-content:center;gap:4px;border:0;border-radius:0;min-height:48px;padding:6px 4px;color:var(--ink);background:transparent;white-space:nowrap;font-size:14px;}
+:root #app .usage-period .chip + .chip {border-inline-start:1px solid var(--borderStrong);}
+:root #app .usage-period .chip.selected {background:var(--primaryTint);color:var(--accent);}
+:root #app .usage-period .chip > .icon {width:18px;height:18px;flex:none;}
+:root #app .usage-period .chip:focus-visible {outline-offset:-3px;}
+:root #app .usage-totals .metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+:root #app .usage-totals .metric {gap:0;}
+:root #app .usage-totals .metric strong {font-size:23px;line-height:30px;font-weight:700;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+:root #app .usage-token-mix {display:flex;flex-direction:column;gap:8px;}
+:root #app .usage-mix-row {display:grid;grid-template-columns:10px minmax(0,1fr) auto minmax(34px,auto);align-items:center;column-gap:8px;min-height:32px;font-size:14px;font-variant-numeric:tabular-nums;}
+:root #app .usage-swatch {width:10px;height:10px;border-radius:3px;}
+:root #app .usage-mix-value,:root #app .usage-mix-share {text-align:end;}
+:root #app .usage-mix-share {color:var(--muted);}
+:root #app .usage-mix-label {overflow-wrap:anywhere;}
+:root #app .usage-screen .usage-bars {height:140px;}
+:root #app .usage-screen .settings-disclosure > button {display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:start;padding:0;min-height:48px;font-size:17px;line-height:24px;font-weight:600;color:var(--ink);}
+:root #app .usage-screen .settings-disclosure > button .disclosure-chevron {flex:none;}
+:root[data-preview-text="large"] #app .usage-period .chip {white-space:normal;font-size:18px;}
+:root[data-preview-text="large"] #app .usage-mix-row {font-size:18px;}
+:root[data-preview-text="large"] #app .usage-totals .metric strong {font-size:27px;line-height:34px;}
+:root[data-preview-text="large"] #app .usage-screen .settings-disclosure > button {font-size:21px;}
+
+/* LK-51: associated text uses natural line height; keep the following content block separate. */
+:root #app .compact-info-group {display:flex;flex-direction:column;gap:0;min-width:0;overflow-wrap:anywhere;}
+:root #app .compact-info-group > .t {margin:0;overflow-wrap:anywhere;}
+:root #app .profile-photo .compact-info-group {align-items:center;text-align:center;max-width:100%;}
+:root #app .profile-photo .compact-info-group > .t {user-select:text;-webkit-user-select:text;}
+:root #app .dashboard-screen .dashboard-metric {gap:var(--space-s);}

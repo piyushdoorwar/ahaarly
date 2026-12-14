@@ -6,6 +6,8 @@ Answer inline or in chat; answers move into the specs and this list shrinks.
 
 | ID | Question | Proposed default | Affects |
 |---|---|---|---|
+| LI-Q7 | Evaluate WHO South-East Asia 2026 full tables and future FSSAI notified warnings; dedicated edible-oil/fat trans-fat warning. | Deferred; LI-2026-2 retains UK warnings, contextual single-ingredient handling and excludes oils/fats from ordinary trans-fat warning. WHO download unavailable. | 34 LI-24..25 |
+| LI-Q8 | What evidence fields and category rules support neutral facts and later RDA-dependent claims? | Keep neutral/micronutrient rules disabled; verified primary conditions documented in LI-24, evidence mapping and nutrient-specific RDA pending. | 34 LI-23..25 |
 | WS-Q2 | Show only the current release's notes on the home page, or also a short list of the last few versions? | Current release only (WS-01) | 29 WS-01 |
 | UL-Q1 | Barcode web search (SC-06) is billed per search as well as per token, but the Usage estimate (UL-06) prices tokens only. Record the search count per call and price it, or label web search rows as excluding search fees? | Label the rows until the search count is stored | 10 UL-06, 27 SC-06 |
 | MP-Q1 | Is the calorie floor right: the higher of 1,200 kcal and target minus 500? Should it depend on sex or age (HX-05)? | Keep the flat rule for v1 | 25 MP-31 |
@@ -59,7 +61,8 @@ start date drives the launch date.
 |---|---|---|
 | GA-Q3 | Keep the Terms version and acceptance time after account deletion, linked to the deletion reference and `sub` hash, for three years, then delete. | [19 Google sign-in](19-google-auth.md), GA-L7a |
 | LI-Q1 | Plain labels, no score. UK front-of-pack "high" criteria for sugar, fat, saturated fat and salt until FSSAI notifies its own; FSSAI trans-fat-free condition; FSSAI Schedule I "high" conditions for protein and fibre. (Was SC-Q4.) | [34 Label insights](34-label-insights.md) LI-05..LI-07 |
-| LI-Q2 | 50 g a day protein reference (10 g per 100 g, 5 g per 100 ml) until an FSSAI or ICMR-NIN figure is confirmed from the source. | [34](34-label-insights.md) LI-07 |
+| LI-Q2 | LI-2026-1 retains provisional 50 g; LI-2026-2 uses a fixed 54 g ICMR-NIN adult male RDA as a conservative nonpersonalized Ahaarly reference (10.8/5.4 g high). | [34](34-label-insights.md) LI-07 |
+| LI-Q6 | Core per-100 strengths verified against FSSAI Version IV Schedule I; 54 g reference selected, alternative energy/serving routes deferred. | [34](34-label-insights.md) LI-24 |
 | LI-Q3 | Barcode-linked and catalog foods only in v1; add a provenance field with the next `my_food` migration. | [34](34-label-insights.md) LI-01 |
 | LI-Q4 | Ingredient flags after most catalog rows have ingredients text, as a separate ruleset. | [34](34-label-insights.md) LI-L1 |
 | LI-Q5 | Claude does not see labels in v1; no tool or prompt change. | [34](34-label-insights.md) LI-18 |

@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.layout.FlowRow
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,14 +42,15 @@ import kotlinx.serialization.json.Json
 
 @Composable
 internal fun ChatActionCard(
-    row: ChatActionRow, vm: DayViewModel, latest: Boolean, busy: Boolean,
+    row: ChatActionRow, vm: DayViewModel, latest: Boolean, action: ChatAction,
     onOpenFoodEditor: (String, String?) -> Unit,
     cardFood: com.piyushdoorwar.ahaarly.core.model.FoodReference? = null,
     onOpenScreen: (ActionDetails) -> Unit = {},
 ) {
+    val busy = action.busy
     val details = remember(row.payload) { Json.decodeFromString<ActionDetails>(row.payload) }
     if (row.type == "add_avoided_food") {
-        AvoidedFoodCard(details, row.state, !busy, { vm.confirmAvoidedFood(row.id) }, { vm.dismissAction(row.id) })
+        AvoidedFoodCard(details, row.state, action, row.id, { vm.confirmAvoidedFood(row.id) }, { vm.dismissAvoidedFood(row.id) })
         return
     }
     if (row.type == "show_food") {
@@ -61,6 +63,8 @@ internal fun ChatActionCard(
     var choose by remember(row.id) { mutableStateOf(false) }
     var review by remember(row.id) { mutableStateOf<FoodEntry?>(null) }
     var issue by remember(row.id) { mutableStateOf<String?>(null) }
+    var pendingReview by remember(row.id) { mutableStateOf<FoodReviewOperation?>(null) }
+    val feedback = foodReviewFeedback(pendingReview, busy)
 
     val copy = row.type.startsWith("copy_")
     val canReview = row.type in setOf("save_food", "suggest_food", "delete_entry")
@@ -81,7 +85,10 @@ internal fun ChatActionCard(
     }
 
     suspend fun select(id: String) {
-        if (details.targets.none { it.id == id }) return
+        if (details.targets.none { it.id == id }) {
+            issue = "This item is no longer available."
+            return
+        }
         if (copy) handleCopy(id)
         else {
             val entry = vm.entry(id)
@@ -90,8 +97,11 @@ internal fun ChatActionCard(
                     (row.type == "delete_entry" && it.status == "pending_delete")
             }
             if (available == null) issue = "This item is no longer available."
-            else if (row.type in setOf("save_food", "suggest_food")) onOpenFoodEditor(available.id, row.id)
-            else review = available
+            else {
+                choose = false
+                if (row.type in setOf("save_food", "suggest_food")) onOpenFoodEditor(available.id, row.id)
+                else review = available
+            }
         }
     }
 
@@ -100,13 +110,45 @@ internal fun ChatActionCard(
         if (copy && details.text != null) handleCopy()
         else if (only != null) select(only.id)
         else if (details.targets.isNotEmpty()) choose = true
+        else if (canReview) issue = "This item is no longer available."
+    }
+
+    suspend fun finishReview(operation: FoodReviewOperation, work: suspend () -> Unit) {
+        try {
+            work()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            issue = if (operation == FoodReviewOperation.DISMISS)
+                "Couldn't confirm dismissal. Check this suggestion and try again."
+            else "Couldn't prepare this review. Try again."
+        } finally {
+            pendingReview = null
+        }
+    }
+
+    fun startReview(operation: FoodReviewOperation, work: suspend () -> Unit) {
+        if (!open || busy || pendingReview != null) return
+        pendingReview = operation
+        issue = null
+        scope.launch { finishReview(operation, work) }
+    }
+
+    fun dismissReview() = startReview(FoodReviewOperation.DISMISS) {
+        if (!vm.dismissFoodReview(row)) issue = "This suggestion changed. Check it before trying again."
     }
 
     LaunchedEffect(row.id, latest) {
         if (!latest || row.state != "ready") return@LaunchedEffect
         val automaticCopy = copy && details.explicitCopy && (details.text != null || details.targets.size == 1)
         if (automaticCopy) openReview()
-        else if (canReview && vm.offerAction(row)) openReview()
+        else if (canReview) {
+            if (pendingReview == null) {
+                pendingReview = FoodReviewOperation.PREPARE
+                issue = null
+                finishReview(FoodReviewOperation.PREPARE) { if (vm.offerAction(row)) openReview() }
+            }
+        }
         else if (row.type == "show_log") vm.markLogShown(row)
         else if (row.type == "open_screen") {
             vm.markLogShown(row)
@@ -145,30 +187,47 @@ internal fun ChatActionCard(
         } else details.text?.let { Text(it, color = colors.body) }
         if (row.state == "dismissed") Text("Dismissed", color = colors.muted)
     }
-    issue?.let { ActivityStatusLine(it, ActivityStatus.FAILED, Modifier.padding(start = 32.dp)) }
+    if (canReview && open && !choose) {
+        if (pendingReview != null) ActivityStatusLine(requireNotNull(feedback.detail), ActivityStatus.RUNNING, Modifier.padding(start = AhaarlySpacing.xxl))
+        else if (busy) Text(requireNotNull(feedback.detail), Modifier.padding(start = AhaarlySpacing.xxl),
+            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+    }
+    if (!choose && (open || !canReview)) issue?.let { ActivityStatusLine(it, ActivityStatus.FAILED, Modifier.padding(start = AhaarlySpacing.xxl)) }
     if (copy && row.state == COPY_FAILED) Text("Couldn't write to the clipboard. Try again.",
-        Modifier.padding(start = 32.dp), color = colors.danger, style = MaterialTheme.typography.bodySmall)
+        Modifier.padding(start = AhaarlySpacing.xxl), color = colors.danger, style = MaterialTheme.typography.bodySmall)
     if (copy && row.state == COPY_IN_FLIGHT) Text("If this status remains, copy manually from the message.",
-        Modifier.padding(start = 32.dp), color = colors.muted, style = MaterialTheme.typography.bodySmall)
+        Modifier.padding(start = AhaarlySpacing.xxl), color = colors.muted, style = MaterialTheme.typography.bodySmall)
     if (open && savesFood) {
-        FlowRow(Modifier.padding(start = 32.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AssistChip(enabled = !busy, onClick = { scope.launch { openReview() } }, label = { Text("Save") })
-            AssistChip(enabled = !busy, onClick = { vm.dismissAction(row.id) }, label = { Text("Not now") })
+        FlowRow(Modifier.padding(start = AhaarlySpacing.xxl), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+            AssistChip(enabled = feedback.enabled, onClick = { startReview(FoodReviewOperation.PREPARE) { openReview() } }, label = { Text("Save") })
+            AssistChip(enabled = feedback.enabled, onClick = ::dismissReview, label = { Text("Not now") })
         }
     } else if (open && (copy || canReview)) {
-        TextButton(enabled = !busy, onClick = { scope.launch { openReview() } }) { Text(if (copy && row.state == COPY_FAILED) "Retry copy" else if (copy) "Copy" else "Review") }
+        TextButton(enabled = if (copy) !busy else feedback.enabled, onClick = {
+            if (copy) scope.launch { openReview() }
+            else startReview(FoodReviewOperation.PREPARE) { openReview() }
+        }) { Text(if (copy && row.state == COPY_FAILED) "Retry copy" else if (copy) "Copy" else "Review") }
     }
     if (row.type == "open_screen") TextButton(enabled = !busy, onClick = { onOpenScreen(details) }) { Text("Open again") }
 
     fun dismiss() {
+        if (canReview && (busy || pendingReview != null)) return
         review = null
         choose = false
-        vm.dismissAction(row.id)
+        if (canReview) dismissReview() else vm.dismissAction(row.id)
     }
     if (choose && open) AlertDialog(onDismissRequest = ::dismiss, title = { Text("Which entry?") },
-        text = { Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) { details.targets.forEach { target ->
-            TextButton(onClick = { choose = false; scope.launch { select(target.id) } }) { Text(target.label) }
-        } } }, confirmButton = { TextButton(onClick = ::dismiss) { Text("Cancel") } })
+        text = { Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+            if (canReview && pendingReview != null) ActivityStatusLine(requireNotNull(feedback.detail), ActivityStatus.RUNNING)
+            else if (canReview && busy) Text(requireNotNull(feedback.detail), color = colors.muted)
+            issue?.let { ActivityStatusLine(it, ActivityStatus.FAILED) }
+            details.targets.forEach { target ->
+                TextButton(enabled = if (copy) !busy else feedback.enabled, onClick = {
+                    if (copy) { choose = false; scope.launch { select(target.id) } }
+                    else startReview(FoodReviewOperation.PREPARE) { select(target.id) }
+                }) { Text(target.label) }
+            }
+        } }, confirmButton = { TextButton(enabled = if (copy) true else feedback.enabled, onClick = ::dismiss) { Text("Cancel") } })
     review?.takeIf { open }?.let { entry ->
         if (row.type == "delete_entry") {
             val linked by remember(entry.id) { vm.linkedDrink(entry.id) }.collectAsStateWithLifecycle(null)
@@ -190,7 +249,7 @@ internal fun DeleteLogDialog(
     val removing = removal?.removing == true
     AlertDialog(onDismissRequest = { if (!removing) onDismiss() }, title = { Text("Remove this entry?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text("${entry.summary()} · ${entry.date}\n\nThis removes the entry from the food log and Health Connect." +
                     if (drink == null) "" else "\n\nAlso removes ${displayAmount(drink.volumeMl, "mL")} mL of ${drink.label} from the drink log.")
                 if (removing) ActivityStatusLine("Removing on this device…", ActivityStatus.RUNNING)

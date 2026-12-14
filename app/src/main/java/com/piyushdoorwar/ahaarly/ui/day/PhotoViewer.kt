@@ -39,6 +39,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.io.File
@@ -57,11 +58,11 @@ fun PhotoViewer(files: List<File>, start: Int, onDismiss: () -> Unit) {
                 ZoomableImage(files[page], onZoomChange = { if (page == pager.currentPage) zoomed = it })
             }
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopStart).padding(AhaarlySpacing.s)) {
                     Icon(painterResource(AppIcons.close), "Close photo", Modifier.size(26.dp), tint = colors.onScrim)
                 }
                 if (files.size > 1) Text(
-                    "${pager.currentPage + 1} of ${files.size}", Modifier.align(Alignment.TopCenter).padding(top = 20.dp),
+                    "${pager.currentPage + 1} of ${files.size}", Modifier.align(Alignment.TopCenter).padding(top = AhaarlySpacing.l),
                     color = colors.onScrim, style = MaterialTheme.typography.labelLarge,
                 )
             }

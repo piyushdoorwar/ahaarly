@@ -23,7 +23,7 @@ DOCS = (
 def areas(paths):
     android = services = False
     for path in paths:
-        if path in BOTH:
+        if path in BOTH or path.startswith(("app/src/test/resources/contracts/", "shared/label-insights/")):
             android = services = True
         elif path.startswith(ANDROID):
             android = True

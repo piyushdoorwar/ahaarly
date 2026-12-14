@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" width="400" height="440">
+<rect width="400" height="440" rx="18" fill="#fff8ed"/>
+<rect x="24" y="24" width="352" height="392" rx="12" fill="#fff" stroke="#0f1a14" stroke-width="2"/>
+<g font-family="sans-serif" fill="#0f1a14"><text x="42" y="62" font-size="24" font-weight="bold">Example product B</text><text x="42" y="88" font-size="15">Synthetic preview fixture</text><text x="42" y="124" font-size="20" font-weight="bold">Nutrition per 100 g</text><path d="M42 136H358 M42 188H358 M42 232H358 M42 276H358" stroke="#0f1a14"/>
+<text x="42" y="170" font-size="17">Energy</text><text x="358" y="170" font-size="17" text-anchor="end">240 kcal</text><text x="42" y="214" font-size="17">Protein</text><text x="358" y="214" font-size="17" text-anchor="end">8 g</text><text x="42" y="258" font-size="17">Carbohydrate</text><text x="358" y="258" font-size="17" text-anchor="end">34 g</text><text x="42" y="302" font-size="17">Fat</text><text x="358" y="302" font-size="17" text-anchor="end">8 g</text><text x="42" y="344" font-size="14">Fixture identity: 96385074</text><text x="42" y="380" font-size="14">Not an actual packaged product</text></g>
+</svg>

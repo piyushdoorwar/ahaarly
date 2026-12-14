@@ -1,6 +1,6 @@
 # 22 Assistant skills
 
-Status: Approved (existing requirements built; spec 33 learning integration planned). Previous status: Built
+Status: Approved (existing requirements built; LK-27 choice Send feedback implemented, CI/device acceptance pending; spec 33 learning integration planned). Previous status: Built
 
 Claude's chat work is organised as **skills**: one skill per job the user can ask for.
 A skill is app code, not an Anthropic Agent Skill. It runs on the phone, where the
@@ -270,7 +270,10 @@ it asks with tappable options, like a choice prompt in Claude's own apps.
   focuses the composer, and a **Send** button enabled once a choice is made. With `multi`
   false, tapping a row selects it without sending, so a mis-tap is easy to undo. Rows are
   at least 48dp tall, use `ui/theme` tokens, and expose radio-group or checkbox semantics
-  to TalkBack.
+  to TalkBack. LK-27: the open card explains an unavailable Send beside the button,
+  including the single/multiple selection requirement and a pending operation; the
+  same gate controls Send. Preview and regression tests cover the gate; device and
+  browser acceptance pending. Terms: no change. *(test)*
 - SK-44 Sending a choice adds a normal user message showing the chosen labels (for
   example "Amul Gold, 500 ml") and answers the open `ask_choice` with a `tool_result`
   `{"selected": [values]}` in the same user turn (CL-08). Typing a reply instead, or

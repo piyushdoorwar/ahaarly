@@ -18,15 +18,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.core.barcode.canonicalBarcode
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 
 /** SC-19: one optional, dismissible action row; does not gate review or save. */
 @Composable
 internal fun BarcodeNudgeLine(label: String, enabled: Boolean, onScan: () -> Unit, onDismiss: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
+    Row(Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.s), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         TextButton(enabled = enabled, onClick = onScan) { Text(label) }
         Text("For next time", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
@@ -50,21 +56,27 @@ internal fun BarcodeAssociationSheet(label: String, onClose: () -> Unit,
         return
     }
     val code = canonicalBarcode(input)
+    val entryIssue = barcodeEntryIssue(input)
     BackHandler(enabled = busy) {}
     AlertDialog(onDismissRequest = { if (!busy) onClose() }, title = { Text("Attach barcode") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text("Confirm that this barcode belongs to " + label + ". Existing nutrition values will not change.")
                 OutlinedTextField(input, { input = it; error = false }, Modifier.fillMaxWidth(),
-                    label = { Text("Barcode number") }, singleLine = true, enabled = !busy,
+                    colors = ahaarlyOutlinedFieldColors(), label = { Text("Barcode number") }, singleLine = true, enabled = !busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    isError = input.isNotBlank() && code == null)
+                    isError = input.isNotBlank() && code == null,
+                    // LK-27: the reason Confirm barcode is off, from the same check that enables it.
+                    supportingText = if (entryIssue != null && !busy) {
+                        { Text(entryIssue, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                    } else null)
                 TextButton(enabled = !busy, onClick = { scanning = true }) { Text("Scan again") }
                 if (error) Text("Couldn't attach this barcode. It may already belong to another saved food, or the food changed.",
                     color = LocalAhaarlyColors.current.warning)
             }
         }, confirmButton = {
-            TextButton(enabled = code != null && !busy, onClick = {
+            TextButton(enabled = code != null && !busy,
+                modifier = Modifier.semantics { if (!busy) entryIssue?.let { stateDescription = it } }, onClick = {
                 busy = true
                 onConfirm(requireNotNull(code)) { attached -> busy = false; error = !attached }
             }) { Text("Confirm barcode") }

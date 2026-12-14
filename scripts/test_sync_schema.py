@@ -23,4 +23,13 @@ with sqlite3.connect(":memory:") as migrated, sqlite3.connect(":memory:") as fre
     assert fresh.execute("SELECT table_name,row_id,operation FROM sync_outbox").fetchone() == ("conversation", "new", "upsert")
     assert fresh.execute("SELECT last_change FROM sync_clock WHERE id=1").fetchone()[0] > 0
 
-print("DS-01..04: migration matches generated schema and fresh-install triggers work")
+# SC-12b: compare the new local-only receipt table to the Room-generated v10 schema.
+with sqlite3.connect(":memory:") as migrated, sqlite3.connect(":memory:") as fresh:
+    create(migrated, 9)
+    migrated.executescript((ASSETS / "migration_9_10.sql").read_text())
+    create(fresh, 10)
+    table = "my_food_catalog_receipt"
+    assert migrated.execute(f"PRAGMA table_info('{table}')").fetchall() == fresh.execute(f"PRAGMA table_info('{table}')").fetchall()
+    assert migrated.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
+
+print("DS-01..04 and SC-12b: migrations match generated schema")

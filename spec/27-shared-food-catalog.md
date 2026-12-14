@@ -3,7 +3,7 @@
 Status: Approved 2026-12-09. Operator catalog management, MCP, server draft intake
 and the reviewed barcode lookup are built. My Foods can share a reviewed barcode
 label-photo draft, with on-device barcode matching and background retry. Cited web
-search and barcode nudges are built, and so is automatic capture and sharing from
+search and barcode nudges are built (SC-07/LK-24/26 confirmation feedback implemented; CI/device/browser acceptance pending), and so is automatic capture and sharing from
 [31 Packaged food capture](31-packaged-food-capture.md) (PK-17 to PK-20), which changes
 SC-06, SC-07, SC-08 and SC-19. On-device text reading (spec 28) is built in My Foods;
 its products are not shared until the LR-10 calibration is done. My Foods provenance and the allowlisted seeding loop are
@@ -203,6 +203,33 @@ businesses only.
   step that answered (My Foods, Ahaarly catalog, none). Counts only, no barcodes
   linked to accounts. Trends and charts live in Grafana (OB-L5), not in `/admin`.
 
+
+- SC-12a Review queue discoverability (approved): server-side search across pending
+  product name, brand and barcode; source (Android, MCP, admin) and action filters
+  combine with search before grouped pagination. Show the latest matching product
+  name, brand and submission origin per barcode, matching draft count and time;
+  the detail page still exposes all pending versions. Bulk selection is limited to
+  matching drafts the operator is already authorized to approve. Keep query/filter
+  values across pages and provide a clear/reset action and filtered empty state.
+  Overview exposes direct search to review or approved catalog, and clickable
+  pending counts by submission source. Anonymous aggregate lookup metrics remain
+  aggregates; do not create per-user or per-barcode scan histories. *(test)*
+
+- SC-12b / PK-17/18 My Foods catalog delivery reliability (approved): commit the
+  eligible, explicitly consented product-only submission receipt in the same Room
+  transaction as the reviewed local food save. Recover pending receipts independently
+  of the editor on app startup; network retries are bounded by the existing seven-day
+  expiry and server idempotency. A local save is not a server acknowledgment.
+  Show pending, submitted for review, already listed, not shared, and actionable
+  failure status on the saved food detail. No private photos, chat or account ID in
+  the submission document. Bind work to the original local account and exact receipt;
+  opt-out, deletion, changed product and restore invalidate pending work. Never
+  import delivery receipts from backups. For existing saved label-derived products,
+  offer an explicit review/confirmation of printed product values before sharing;
+  no automatic retroactive sharing, invented reader or barcode-photo match, or
+  promotion of estimates/manual values. Respect the existing product validation,
+  catalog lookup and daily quota. *(test)*
+
 ## Seeding
 
 Target: the first 1,000 to 2,000 barcodes, starting with the most-bought categories
@@ -330,3 +357,7 @@ Kept in place until the code catches up, each marked with a pointer here:
 ## Button microinteraction integration (planned)
 
 WS-10 (spec 29) and LK-26..32 (spec 30): operator action feedback reflects committed draft or approved revision separately; maintain existing confirmation, reason, stale revision, authorization and audit contracts. Explain unavailable approve/delete/add actions and preserve field errors/input; support explicit permitted identifier copying with truthful local feedback. No gesture-only destructive action, no optimistic approval, no new persistent clipboard logging.
+
+SC-07 / LK-24/26 web confirmation slice: name the local save or save-before-share operation on the existing confirmation, lock repeated activation and Back while saving, explain unavailable sharing and source-opening failure, and retain errors for retry. Local save, explicit contribution consent, provenance and catalog worker contracts are unchanged. Preview uses an invented cited result and simulated local storage failure; no provider calls or actual contribution. Unit and preview regressions added; CI/device/browser acceptance pending. No architecture or Terms change.
+
+SC-08 / PK-18 / LK-25/26 preview parity: show the one-time OK/Turn off notice for eligible label saves; later eligible saves proceed automatically. Turn off saves locally and disables sharing in the fixture. Operator seeding keeps its own confirmation. Pending actions lock all controls, failed local saves or seed submissions retain the exact review for retry, and a failed catalog queue after a local commit reports the committed local outcome separately. Back retains editor input. Synthetic browser storage only; no real submission or preference changes outside the preview. Android persistence, consent and server contracts unchanged. Preview regression tests added; CI and browser acceptance pending. No architecture or Terms change.

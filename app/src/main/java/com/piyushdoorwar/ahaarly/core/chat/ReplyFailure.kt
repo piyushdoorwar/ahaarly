@@ -12,7 +12,9 @@ object ReplyFailure {
     const val CORRECTION_LIMIT = "correction_limit"
     const val PLAN_MEAL_OBSOLETE = "plan_meal_obsolete"
 
-    fun canRetry(reason: String?) = reason != PLAN_MEAL_OBSOLETE
+    const val AMBIGUOUS_PRODUCT = "ambiguous_product"
+
+    fun canRetry(reason: String?) = reason !in setOf(PLAN_MEAL_OBSOLETE, AMBIGUOUS_PRODUCT)
 
     fun needsKey(reason: String?) = reason == ClaudeErrorReason.AUTH || reason == MISSING_KEY
 
@@ -43,6 +45,7 @@ object ReplyFailure {
         CUT_OFF -> "The reply was cut off. Try again."
         LOOKUP_LIMIT -> "Claude kept looking things up. Try again."
         CORRECTION_LIMIT -> "Claude couldn't complete that request. Try again."
+        AMBIGUOUS_PRODUCT -> "The photos may describe different products or conflicting labels. Discard this request and send photos of one product at a time."
         PLAN_MEAL_OBSOLETE -> "This planned meal is no longer available to log. Discard this request or log what you ate in a new message."
         else -> "Couldn't complete the reply. Try again."
     }

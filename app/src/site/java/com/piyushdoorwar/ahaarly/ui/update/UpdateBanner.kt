@@ -6,6 +6,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.appMotionDuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +51,7 @@ fun UpdateBanner(
             border = BorderStroke(1.dp, colors.border),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 val version = when (state) {
                     is UpdateUiState.Available -> state.release.version
                     is UpdateUiState.NeedsPermission -> state.release.version
@@ -81,7 +82,7 @@ fun UpdateBanner(
                     else -> Unit
                 }
                 if (state !is UpdateUiState.Downloading) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         val primary = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
                         when (state) {
                             is UpdateUiState.NeedsPermission ->
@@ -111,7 +112,7 @@ fun UpdateRequiredNotice(updates: UpdateViewModel, requirement: UpdateRequiremen
         UpdateBanner(state, updates::update, onLater = null,
             onOpenPermission = { context.startActivity(updates.permissionSettingsIntent()) }, requiredFor = detail)
     } else {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
             Text("Update required", style = MaterialTheme.typography.titleMedium)
             Text(detail, style = MaterialTheme.typography.bodyMedium)
             if (about.checking) {

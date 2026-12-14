@@ -15,6 +15,13 @@ class ReplyReportTest {
         assertTrue(payload.copy(comment = "a".repeat(500)).valid())
         assertFalse(payload.copy(comment = "a".repeat(501)).valid())
     }
+    @Test fun `LK-27 Send report names why it is off`() {
+        assertNull(payload.sendBlocker())
+        assertEquals("Choose a reason to send this report.", payload.copy(reason = "").sendBlocker())
+        assertEquals("This report is too long or contains credentials and cannot be sent.",
+            payload.copy(comment = "a".repeat(501)).sendBlocker())
+        assertNotNull(payload.copy(comment = "sk-" + "ant-example").sendBlocker())
+    }
     @Test fun `RP-03 payload has only selected reply and permitted metadata`() {
         val fields = Json.parseToJsonElement(Json.encodeToString(payload)).jsonObject.keys
         assertEquals(setOf("id", "reply", "reason", "comment", "model", "promptVersion", "appVersion"), fields)

@@ -23,6 +23,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+/** BK-05a / LK-27: an already reviewed backup can become unavailable while its dialog is open. */
+internal fun restoreBlockReason(canRestore: Boolean, busy: Boolean): String? = when {
+    busy -> "Wait for the backup operation to finish."
+    !canRestore -> "Wait for the current chat or save to finish before restoring."
+    else -> null
+}
+
 enum class BackupStartup { RESTORING, READY, FAILED }
 
 data class BackupCounts(val entries: Int, val days: Int, val foods: Int, val chats: Int, val missingLogEntries: Int)

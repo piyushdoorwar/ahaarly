@@ -28,6 +28,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -99,6 +103,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
@@ -406,14 +411,14 @@ fun DayScreen(
             }, onFoods = openFoods, onFoodLog = openFoodLog,
                 onBackToFoodLog = onBackToFoodLog)
             if (!healthAvailable) Text("Health Connect is unavailable. Food logs stay on this device.",
-                modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                modifier = Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             UpdateBanner(
                 state = updateState,
                 onUpdate = updates::update,
                 onLater = updates::later,
                 onOpenPermission = { openIntent(updates.permissionSettingsIntent()) },
-                modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp),
+                modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l),
             )
             chat.daily?.let { DayTotals(logged, calorieTarget(it), Modifier.widthIn(max = ScreenContentWidth)) }
             val list = key(chat.id) { rememberLazyListState() }
@@ -492,8 +497,8 @@ fun DayScreen(
             LazyColumn(
                 modifier = Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth().nestedScroll(historyScroll),
                 state = list,
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+                contentPadding = PaddingValues(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.l),
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl),
             ) {
                 if (messages.isEmpty() && pendingSend == null) item {
                     val empty = if (!showStatus) Modifier.fillParentMaxHeight() else Modifier
@@ -544,7 +549,7 @@ fun DayScreen(
                     val reportAction: (() -> Unit)? = if (message.isReportableAiReply() && !reported && selectedReply.isNotBlank()) {
                         { reporting = ReportTarget(message.id, selectedReply, message.ai_model, message.prompt_version) }
                     } else null
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         val date = DayBoundary.dayOf(Instant.ofEpochMilli(message.created_at), ZoneId.systemDefault())
                         val prior = messages.getOrNull(index - 1)?.let {
                             DayBoundary.dayOf(Instant.ofEpochMilli(it.created_at), ZoneId.systemDefault())
@@ -567,7 +572,7 @@ fun DayScreen(
                         } else if (message.text != null || message.image_paths != null) {
                             if (message.isCopiedReply()) {
                                 val colors = LocalAhaarlyColors.current
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                                     Icon(painterResource(AppIcons.copy), null, Modifier.size(14.dp), tint = colors.muted)
                                     Text(message.text.orEmpty(), color = colors.muted, style = MaterialTheme.typography.labelMedium)
                                 }
@@ -578,7 +583,7 @@ fun DayScreen(
                                     else -> null
                                 }
                                 copyStatus?.let {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                                         Icon(painterResource(AppIcons.close), null, Modifier.size(14.dp), tint = colors.muted)
                                         Text(it, color = colors.muted, style = MaterialTheme.typography.labelMedium)
                                     }
@@ -621,7 +626,7 @@ fun DayScreen(
                                     }
                                 } else {
                                     val row = receipts[receiptIndex]
-                                    key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action.busy, openFoodFromEntry,
+                                    key(row.id) { ChatActionCard(row, vm, latestMessage?.id == message.id, action, openFoodFromEntry,
                                          cardFood = receiptDetails[row]?.takeIf { row.type == "show_food" }
                                              ?.targets?.singleOrNull()?.let { target ->
                                                  savedFoods.firstOrNull { it.id == target.id && it.food.issues().isEmpty() }
@@ -686,7 +691,7 @@ fun DayScreen(
                             saved.isNotEmpty() || edits.isNotEmpty() || savedDrinks.isNotEmpty(), receipts.isNotEmpty() || packagedOutcomes.isNotEmpty())
                         if (presentation.hasContent) {
                             ReceiptTransition(presentation) { presentation, active ->
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                                     val proposalSummary = presentation.foods.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.summary() }
                                     if (presentation.hasProposal) {
                                         MessageWithActions(message.created_at, proposalSummary.takeIf { active }, showTime = false, onReport = reportAction.takeIf { active }) {
@@ -714,7 +719,7 @@ fun DayScreen(
                                                             matched?.existing != null -> "Already in My Foods"
                                                             else -> "Will be saved to My Foods"
                                                         }
-                                                        Text(status, Modifier.padding(horizontal = 14.dp), color = colors.muted,
+                                                        Text(status, Modifier.padding(horizontal = AhaarlySpacing.m), color = colors.muted,
                                                             style = MaterialTheme.typography.bodySmall)
                                                         if (marker.state == "ready") {
                                                             if (!capture.complete) TextButton(enabled = enabled, onClick = {
@@ -778,16 +783,22 @@ fun DayScreen(
                 LocalLabelEditorDialog(editor, action.busy, action.error, vm::dismissLabelEditor,
                     { name, amount -> vm.reviewLabelEditor(editor, name, amount) })
             }
+            val productSelection by vm.productPhotoSelection.collectAsStateWithLifecycle()
+            productSelection?.takeIf { it.chatId == chat.id && it.draft == draft && !action.busy }?.let { selection ->
+                ProductPhotoSelectionDialog(selection, vm::dismissProductPhotoSelection) { indices ->
+                    vm.selectProductPhotos(selection, indices)
+                }
+            }
             ChatComposer(
                 draft = if (pendingSend?.fromComposer == true) ChatDraft() else draft, enabled = !action.busy, vm = vm, draftId = chat.id,
-                modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 20.dp, vertical = 8.dp),
+                modifier = Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
                 onBarcode = { barcodeOpen = true }, requestLabelPhoto = labelPhoto,
                 onLabelPhotoRequested = { labelPhoto = false },
                 focusRequester = composerFocus, canStopReply = action.canStopReply, needsApiKey = needsApiKey,
             )
             if (messages.isEmpty()) Row(
-                Modifier.widthIn(max = ScreenContentWidth).padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+                Modifier.widthIn(max = ScreenContentWidth).padding(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.s),
+                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(painterResource(AppIcons.info), null, Modifier.size(12.dp), tint = colors.muted)
                 Text("Estimates can be wrong. Check them before you save.", color = colors.muted,
@@ -943,7 +954,7 @@ private fun ChatHeader(subtitle: String, onMenu: () -> Unit, onFoods: () -> Unit
 ) {
     val colors = LocalAhaarlyColors.current
     Row(
-        Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBackToFoodLog != null) HeaderIcon(AppIcons.back, "Back to Food log", onClick = onBackToFoodLog)
@@ -971,7 +982,7 @@ internal fun FoodDatePicker(day: LocalDate, today: LocalDate, enabled: Boolean, 
     val dateLabel = day.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH))
     Column {
         Row(
-            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 7.dp),
+            Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth().padding(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { onSelect(day.minusDays(1)) }, enabled = enabled, modifier = Modifier.size(48.dp)) {
@@ -1038,18 +1049,23 @@ private fun ConversationPrompt(
     val colors = LocalAhaarlyColors.current
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(vertical = 24.dp),
+            Modifier.padding(vertical = AhaarlySpacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
         ) {
             AppMark(size = 60.dp, filled = false)
             Text("What did you eat?", textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
             Text(if (needsApiKey) "Log simple entries without AI, or set up AI for descriptions and photos." else "Tell me what you ate, or send a photo.", textAlign = TextAlign.Center, color = colors.muted,
                 style = MaterialTheme.typography.bodyMedium)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.widthIn(max = 372.dp).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
+            ) {
                 starters.forEach { starter ->
                     InteractiveCard(onClick = { onStarter(starter) }) {
-                        Text(starter, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
+                        Text(starter, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                            color = colors.ink, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
@@ -1076,9 +1092,9 @@ internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: 
         MessageWithActions(message.created_at, message.text, Modifier.fillMaxWidth(), Alignment.End, showTime = showTime) {
             Box(Modifier.fillMaxWidth(0.85f), contentAlignment = Alignment.CenterEnd) {
                 Surface(shape = MaterialTheme.shapes.large, color = colors.primaryTint, contentColor = colors.ink) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                         photos.chunked(2).forEach { pair ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                                 pair.forEach { file ->
                                     if (file.isFile) PhotoThumbnail(file, Modifier.size(100.dp)) { viewing = available.indexOf(file) }
                                     else Text(
@@ -1096,7 +1112,7 @@ internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: 
     } else {
         MessageWithActions(message.created_at, message.text?.let(::readableMarkdown), showTime = showTime, onReport = onReport) {
             message.text?.let {
-                ChatMarkdown(it, Modifier.padding(end = 12.dp))
+                ChatMarkdown(it, Modifier.padding(end = AhaarlySpacing.m))
             }
         }
     }
@@ -1104,7 +1120,7 @@ internal fun MessageBubble(message: ChatMessage, retentionDays: Int, photoFile: 
 
 @Composable
 internal fun ChatStatus(action: ChatAction, openAiSetup: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         if (action.sending && action.replyText.isNotEmpty()) {
             ChatMarkdown(action.replyText)
         } else if (action.sending || action.status != null) {
@@ -1131,7 +1147,7 @@ internal fun FailedReply(
             style = MaterialTheme.typography.bodyMedium)
         // CL-12: shown until the app restarts, never stored.
         detail?.let { Text(it, color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodySmall) }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
             if (ReplyFailure.canRetry(reason)) TextButton(enabled = enabled, onClick = onRetry) { Text("Retry") }
             TextButton(enabled = enabled, onClick = onDiscard) { Text("Discard") }
             if (ReplyFailure.needsKey(reason)) TextButton(enabled = enabled, onClick = openAiSetup) { Text("Open Settings") }
@@ -1139,3 +1155,42 @@ internal fun FailedReply(
     }
 }
 
+
+/** RSI-06: show the actual evidence and let the user narrow the draft explicitly. */
+@Composable
+internal fun ProductPhotoSelectionDialog(
+    selection: DayViewModel.ProductPhotoSelection,
+    onDismiss: () -> Unit,
+    onSelect: (List<Int>) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose one product") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                Text("Keep one set of photos. Other photos will be removed from this draft. Your message stays unchanged; edit it before sending if needed.")
+                selection.choices.forEach { indices ->
+                    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                        indices.chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                                pair.forEach { index ->
+                                    PhotoThumbnail(selection.draft.photos[index], Modifier.size(80.dp))
+                                }
+                            }
+                        }
+                        val numbers = indices.joinToString(", ") { (it + 1).toString() }
+                        TextButton(onClick = { onSelect(indices) }) {
+                            Text("Keep only photo" + (if (indices.size == 1) " " else "s ") + numbers)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.focusRequester(rememberModalEntryFocus())) {
+                Text("Keep editing")
+            }
+        },
+    )
+}

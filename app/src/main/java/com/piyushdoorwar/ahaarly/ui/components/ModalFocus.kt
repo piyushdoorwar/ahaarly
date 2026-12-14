@@ -89,15 +89,21 @@ internal class ModalFocusOwner {
     }
 
     @Composable
-    fun RestoreWhenClosed(active: Boolean) {
+    fun RestoreWhenClosed(active: Boolean, preferFallback: Boolean = false) {
         val saved = target
         val window = rememberModalWindowState()
-        LaunchedEffect(active, window, saved) {
+        LaunchedEffect(active, window, saved, preferFallback) {
             if (active || !window.focused || saved == null) return@LaunchedEffect
             // A nested modal/external picker can temporarily own this window.
             // Wait for the surviving parent window, not a fixed duration.
-            if (window.keyboard && !saved.opener.requestWhenPlaced()) {
-                if (target == saved) saved.fallback?.requestWhenPlaced()
+            if (window.keyboard) {
+                // A successful deletion can invalidate its opener before the
+                // database's observable list has caught up with the receipt.
+                if (preferFallback && saved.fallback != null) {
+                    saved.fallback.requestWhenPlaced()
+                } else if (!saved.opener.requestWhenPlaced() && target == saved) {
+                    saved.fallback?.requestWhenPlaced()
+                }
             }
             if (target == saved) target = null
         }

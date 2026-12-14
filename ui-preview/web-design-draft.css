@@ -1,0 +1,41 @@
+/* WS-11/12 draft overlay for loopback visual-review fixtures only.
+   Never loaded by the production site or console. */
+:root[data-review-surface] {
+  --space-2xs:2px;--space-xs:4px;--space-s:8px;--space-m:12px;
+  --space-l:16px;--space-xl:24px;--space-2xl:32px;
+  --field-border:#7f8b84;--review-gutter:var(--space-l);
+}
+@media(prefers-color-scheme:dark){:root[data-review-surface]{--field-border:#757a77;}}
+:root[data-review-surface] :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=submit],[type=file],[readonly],[disabled]),select:not([disabled]),textarea:not([readonly],[disabled])){
+  border:1px solid var(--field-border);padding:var(--space-s) var(--space-m);
+}
+:root[data-review-surface] :is(input,select,textarea):hover:not([readonly],[disabled]){border-color:var(--field-border);}
+:root[data-review-surface] :is(input,select,textarea):focus{border-color:var(--accent);}
+:root[data-review-surface] :is(input,select,textarea)[aria-invalid=true]{border-color:var(--danger);}
+:root[data-review-surface] :is(input,select,textarea):disabled{border-color:var(--border);}
+:root[data-review-surface="admin"] .console{gap:var(--space-m) var(--space-l);padding:var(--review-gutter) var(--review-gutter) 0;}
+:root[data-review-surface="admin"] .sidebar{padding:var(--space-m);}
+:root[data-review-surface="admin"] .content{padding:var(--space-2xs) var(--space-2xs) var(--space-xl);}
+:root[data-review-surface="admin"] :is(.panel,.metric,.scroll,.empty,.alert,.filters){padding:var(--space-l);}
+:root[data-review-surface="admin"] .band{padding:var(--space-xl);gap:var(--space-m);}
+:root[data-review-surface="admin"] :is(.fields,.metrics,.heading,.actions,.filters){gap:var(--space-m);}
+:root[data-review-surface="admin"] :is(.panel,.metrics,.filters,.scroll,.notice,.empty,.alert){margin-block-end:var(--space-xl);}
+:root[data-review-surface="admin"] :is(.panel p,.band p){margin-block-start:var(--space-xs);}
+:root[data-review-surface="admin"] label{gap:var(--space-xs);}
+:root[data-review-surface="admin"] :is(button,.button){padding:var(--space-s) var(--space-m);gap:var(--space-s);}
+:root[data-review-surface="admin"] :is(td,th){border-inline:0;padding:var(--space-s) var(--space-m);border-block-end:1px solid var(--border);}
+:root[data-review-surface="admin"] tbody tr:last-child td{border-block-end:0;}
+:root[data-review-surface="admin"] td.num{font-variant-numeric:tabular-nums;text-align:end;}
+:root[data-review-surface="public"] .wrap{padding-inline:var(--review-gutter);}
+:root[data-review-surface="public"] :is(.btn,.actions,.checks){gap:var(--space-s);}
+:root[data-review-surface="public"] .btn{padding:var(--space-m) var(--space-l);}
+:root[data-review-surface="public"] .section{padding-block:var(--space-2xl);border-block-start:0;}
+:root[data-review-surface="public"] :is(.section-head,.hero .actions,.hero .checks){margin-block:var(--space-xl);}
+:root[data-review-surface="public"] :is(.section-head h2,.hero h1,.hero .lede){margin-block-start:var(--space-l);}
+:root[data-review-surface="public"] .section-head p{margin-block-start:var(--space-m);}
+@media(max-width:700px),(pointer:coarse){
+  :root[data-review-surface="admin"] .console{padding-inline:var(--review-gutter);}
+  :root[data-review-surface] :is(button,.button,.btn){min-height:44px;}
+  :root[data-review-surface="admin"] :is(input:not([type=checkbox],[type=radio],[type=hidden]),textarea,select){min-height:44px;}
+}
+@media(prefers-reduced-motion:reduce){:root[data-review-surface] {scroll-behavior:auto;}}

@@ -58,7 +58,7 @@ const PreviewDemo = (() => {
   const roti = { name: "Roti", amount: 2, unit: "piece", meal: "Lunch", time: "13:05", date: today, kcal: 240, p: 8, c: 44, f: 4, fiber: 6 };
   const dal = { ...roti, name: "Dal tadka", amount: 1, unit: "bowl", kcal: 210, p: 11, c: 27, f: 7, fiber: 7 };
   const curd = { ...dal, name: "Curd", kcal: 95, p: 5, c: 7, f: 5, fiber: 0 };
-  const product = { name: "Rolled oats", brand: "Harvest Mill", size: "500 g", amount: 100, unit: "g", kcal: 375, p: 13, c: 60, f: 7, fiber: 10, code: "8901234567890" };
+  const product = { name: "Rolled oats", brand: "Harvest Mill", nutritionClassification: "food", nutritionClassificationEvidence: "Synthetic pack identifies rolled oats", size: "500 g", amount: 100, unit: "g", kcal: 375, p: 13, c: 60, f: 7, fiber: 10, code: "8901234567890" };
   const dateLabel = date => new Date(date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(/^(\w{3}) /, "$1, ");
   const addDate = (date, offset) => { const day = new Date(date + "T12:00:00Z"); day.setUTCDate(day.getUTCDate() + offset); return day.toISOString().slice(0, 10); };
   const number = value => new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(value || 0);
@@ -89,7 +89,7 @@ const PreviewDemo = (() => {
     ],
     foodLog: [
       entry(10, { ...roti, fixturePlanLink:{chatId:41,planId:1,date:today,slot:"Breakfast"}, name: "Oats and banana", meal: "Breakfast", time: "08:15", amount: 1, unit: "bowl", kcal: 365, p: 12, c: 58, f: 10, fiber: 9 }),
-      entry(40, { ...product, date: today, meal: "Snack", time: "10:30" }),
+      entry(40, { ...product, myFoodId:4, date: today, meal: "Snack", time: "10:30" }),
       entry(11, dal), entry(12, { ...roti, date: addDate(today, -1) }),
       entry(15, { ...dal, date: addDate(today, -1) }),
       entry(16, { ...curd, date: addDate(today, -2), meal: "Breakfast", time: "08:00" }),
@@ -120,8 +120,8 @@ const PreviewDemo = (() => {
       { id: 23, name: "Water", amount: 900, date: addDate(today, -3), time: "14:45", synced: true },
       { id: 24, name: "Water", amount: 500, date: addDate(today, -5), time: "12:15", synced: true }
     ],
-    profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "" },
-    settings: { key: false, retention: "30 days", updates: true, nutrition: false, otherNutrition: false, otherDrinks: false, steps: false, syncDrinks: false, weight: false, height: false, bodyFat: false, shareSteps: false, activeCalories: false, exercise: false, history: false },
+    profile: { name: demo.name, photo: "", year: "", calories: 2000, protein: 90, fluids: 2000, steps: 8000, notes: "", sex: "", activity: "", avoidedFoods: [], allergies: [], otherAllergy: "", diet: "", addOns: [], focus: [], country: "", cuisines: [], otherCuisine: "" },
+    settings: { key: false, retention: "30 days", quickGlassMl:250, savePackagedFoods:true, mealPlanSuggestion:true, updates: true, nutrition: false, otherNutrition: false, otherDrinks: false, steps: false, syncDrinks: false, weight: false, height: false, bodyFat: false, shareSteps: false, activeCalories: false, exercise: false, history: false },
     drive: false, driveFiles: [], calls: [
       { id: 13, feature: "Chat", input: 832, output: 247, write: 120, read: 0, date: today, time: "08:15", model: "Claude Sonnet 4.6" },
       { id: 14, feature: "My Foods", input: 570, output: 120, write: 0, read: 0, date: addDate(today, -2), time: "11:32", model: "Claude Sonnet 4.6" }
@@ -132,6 +132,19 @@ const PreviewDemo = (() => {
   const unknownBarcode = "9999999999994";
   // LR-05 fixture only: accepted label data and separately matched catalog identity.
   const labelSample = "assets/demo-label.svg";
+  const secondLabelSample = "assets/demo-label-second.svg";
+  // Synthetic identities only: the preview does not recognize actual photographs.
+  function photoIdentityIssue(photos, expected=null) {
+    const fixtureCodes = {[labelSample]:"4006381333931",[secondLabelSample]:"96385074"};
+    const codes = [...new Set((photos||[]).map(src=>canonicalBarcode(fixtureCodes[src])).filter(Boolean))];
+    if (expected && codes.some(code=>code!==canonicalBarcode(expected))) return "The photo shows a different barcode. Keep a photo of the intended pack or scan again.";
+    return codes.length>1 ? "These photos show different product barcodes. Keep photos of just one product and send the other products separately." : "";
+  }
+  function productPhotoChoices(photos) {
+    if (!photoIdentityIssue(photos)) return [];
+    return [labelSample,secondLabelSample].map(src=>photos.flatMap((photo,index)=>photo===src?[index]:[]))
+      .filter(group=>group.length>0).sort((a,b)=>a[0]-b[0]);
+  }
   function labelEditor(text, photos) {
     if (photos.length !== 1 || photos[0] !== labelSample) return null;
     const input = value(text).toLowerCase();
@@ -153,6 +166,11 @@ const PreviewDemo = (() => {
   }
   function labelReview(name, quantity) {
     return labelReviewValidation(name, quantity).food;
+  }
+  function labelProposal(name,quantity,date,time) {
+    const food=labelReview(name,quantity);
+    if(!food||!validDate(date)||!loggedTime(time))return null;
+    return {...food,date,time,meal:"Other",source:"label_photo"};
   }
 
   function canonicalBarcode(input) {
@@ -271,6 +289,58 @@ const PreviewDemo = (() => {
     let next = Math.max(0, ...plans.map(p => Number.isInteger(p.fixtureId) ? p.fixtureId : 0));
     for (const p of plans) if (!Number.isInteger(p.fixtureId)) p.fixtureId = ++next;
   }
+  // MP-38: cross-chat projection, not just the open conversation.
+  function activeTodayPlan(state) {
+    return state.chats.flatMap(chat=>chat.messages.map((message,index)=>({chat,index,plan:message.mealPlanFixture})))
+      .filter(x=>x.plan?.date===today&&!x.plan.discarded&&!x.plan.replaced).at(-1)||null;
+  }
+  function planningRequest(text) {
+    return /^plan (?:today['’]s meals|the rest of today|(?:my )?meals(?: for)? (?:today|tomorrow)|tomorrow['’]s meals)[.!]?$/i.test(String(text||"").trim());
+  }
+  function planSuggestion(state,chat) {
+    if(!chat||chat.date!==today||state.chats.find(c=>c.date===today)?.id!==chat.id||
+      state.settings.mealPlanSuggestion===false||state.mealPlanDismissedDay===today||activeTodayPlan(state)||
+      state.chats.some(c=>c.messages.some(m=>m.role==="user"&&m.date===today&&planningRequest(m.text))))return "";
+    return state.foodLog.some(f=>f.date===today)||state.settings.otherNutrition?
+      "Plan the rest of today":"Plan today's meals";
+  }
+  function fixturePlanTotal(plan) {
+    return plan.meals.reduce((total,m)=>total+Number(m.kcal??m.description?.match(/(\d+)\s*kcal/i)?.[1]??0),0);
+  }
+  function stepsProjection(settings,mode,read,checking=false) {
+    if(!settings.steps||mode==="health-unavailable")return {value:null,detail:""};
+    if(read?.date===today)return {value:read.value,detail:read.detail||"",failed:!!read.failed};
+    if(checking||mode==="offline")return {value:null,detail:""};
+    return {value:5930,detail:""};
+  }
+  function finishStepsFixture(mode,previous,allowed=true) {
+    if(!allowed||mode==="health-unavailable")return {date:today,value:null,detail:"Steps access unavailable.",failed:true};
+    if(mode==="offline"||mode==="steps-refresh-failure")return {date:today,value:previous??null,detail:previous!=null?"Couldn't refresh steps. Last known count shown.":"Couldn't refresh steps. Try again.",failed:true};
+    if(mode==="steps-refresh-empty")return {date:today,value:null,detail:"No step data received."};
+    const value=mode==="steps-refresh-updated"?6450:5930;
+    return {date:today,value,detail:value===previous?"Steps unchanged in Health Connect.":"Steps updated."};
+  }
+  // Stable IDs mirror PreferenceCatalog; never drop unknown IDs on edit.
+  const preferenceCatalog={
+    allergies:{peanuts:"Peanuts",tree_nuts:"Tree nuts",milk:"Milk",egg:"Egg",fish:"Fish",shellfish:"Shellfish",molluscs:"Molluscs",gluten:"Wheat or gluten",soy:"Soy",sesame:"Sesame",mustard:"Mustard",celery:"Celery",lupin:"Lupin",sulphites:"Sulphites",other:"Other"},
+    diet:{none:"No restriction",vegetarian:"Vegetarian",eggetarian:"Eggetarian",vegan:"Vegan",pescatarian:"Pescatarian",jain:"Jain"},
+    addOns:{halal:"Halal",no_beef:"No beef",no_pork:"No pork",no_alcohol:"No alcohol"},
+    focus:{high_protein:"High protein",high_fiber:"High fiber",low_fat:"Low fat",low_sugar:"Low sugar",low_sodium:"Low sodium",whole_foods:"Whole foods"},
+    cuisines:{indian_north:"Indian North",indian_south:"Indian South",indian_west:"Indian West",indian_east:"Indian East",chinese:"Chinese",italian:"Italian",mexican:"Mexican",mediterranean:"Mediterranean",middle_eastern:"Middle Eastern",thai:"Thai",japanese:"Japanese",western:"Western",other:"Other"}
+  };
+  const regionNames=new Intl.DisplayNames(["en"],{type:"region"});
+  const countryCodes="AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split(" ");
+  const countryLabel=code=>code?countryCodes.includes(code)?regionNames.of(code):code:"Not set";
+  function countryChoices(query="") {
+    const q=String(query).trim().toLowerCase();
+    return countryCodes.map(code=>[code,countryLabel(code)]).filter(([code,label])=>code.toLowerCase().includes(q)||label.toLowerCase().includes(q)).sort((a,b)=>a[1].localeCompare(b[1]));
+  }
+  function toggleProfileChoice(profile,key,id) {
+    if(!Object.hasOwn(preferenceCatalog[key]||{},id))return null;
+    if(key==="diet")return profile.diet===id?"":id;
+    const old=Array.isArray(profile[key])?profile[key]:[];
+    return old.includes(id)?old.filter(x=>x!==id):[...old,id];
+  }
   function nextFixturePlanId(chat) {
     ensureFixturePlans(chat);
     return 1 + Math.max(0, ...chat.messages.map(m => m.mealPlanFixture?.fixtureId || 0));
@@ -383,6 +453,48 @@ const PreviewDemo = (() => {
     if (!Number.isFinite(+at) || at > now) return {reason:"Choose a time that is not in the future.", field:"time"};
     return {reason:"", field:null, drink:{...source, amount:amount(quantity), date, time}};
   }
+  // LK-27 / spec 17: Add and Edit drink explain the first blocker beside Save; the same check gates Save.
+  const glassSizeReason=input=>validDrink(input)?"":"Enter a glass size greater than 0 and at most 100,000 mL.";
+  const glassSize=settings=>validDrink(settings?.quickGlassMl)?amount(settings.quickGlassMl):250;
+  const packagedSaveDefault=settings=>settings?.savePackagedFoods!==false;
+  function validPreviewPreference(key,value) {
+    if(key==="retention")return ["7 days","30 days","90 days","Keep forever"].includes(value);
+    if(key==="quickGlassMl")return typeof value==="number"&&!glassSizeReason(value);
+    if(["savePackagedFoods","mealPlanSuggestion","showLabelInsights","shareCatalogProducts","diagnosticsEnabled"].includes(key))return typeof value==="boolean";
+    return false;
+  }
+  function drinkEditorValidation(f, draft, bottleCapacity, now = new Date()) {
+    const type = draft.type || (["Water", "Coffee or tea"].includes(f.name) ? f.name : "Other nonalcoholic drink");
+    const name = type === "Other nonalcoholic drink" ? value(f.name) || type : type;
+    const bottle = draft.amountMode === "My bottle";
+    const capacity = draft.bottle ?? bottleCapacity ?? "";
+    if (bottle && !validDrink(capacity)) return {reason:"Enter a bottle capacity greater than 0 and at most 100,000 mL.", field:"bottle"};
+    const quantity = bottle ? amount(capacity) / (draft.bottleSize === "Half bottle" ? 2 : 1) : f.amount;
+    if (!validDrink(quantity)) return {reason:"Enter an amount greater than 0 and at most 100,000 mL.", field:"amount"};
+    if (!validDate(f.date)) return {reason:"Enter a valid food day (YYYY-MM-DD).", field:"date"};
+    if (!loggedTime(f.time)) return {reason:"Enter a valid time (HH:mm).", field:"time"};
+    const at = new Date((f.time < "04:00" ? addDate(f.date, 1) : f.date) + "T" + f.time + ":00");
+    if (!Number.isFinite(+at) || at > now) return {reason:"Choose a time that is not in the future.", field:"time"};
+    return {reason:"", field:null, drink:{name, amount:amount(quantity), date:f.date, time:f.time}, capacity: bottle ? amount(capacity) : null};
+  }
+  // LK-27 / spec 26: Log saved food explains the first blocker beside Review; the same check gates Review.
+  // LK-27 / BC-04: why a typed barcode can't be looked up or attached yet; the same check gates the action.
+  function barcodeEntryIssue(input) {
+    if (!value(input)) return "Enter the barcode number.";
+    return canonicalBarcode(input) ? "" : "Enter a valid 8, 12, 13 or 14 digit barcode.";
+  }
+  function savedServingValidation(f, draft) {
+    if (["kcal", "p", "c", "f"].some(key => f[key] == null))
+      return {reason:"Complete this food's required details in My Foods.", field:null};
+    const requested = draft.amount ?? f.amount;
+    const unit = value(draft.unit ?? f.unit);
+    if (!isPositive(requested)) return {reason:"Enter a positive amount eaten.", field:"amount"};
+    if (!unit) return {reason:"Enter a unit.", field:"unit"};
+    const sameUnit = unit.toLowerCase() === value(f.unit).toLowerCase();
+    const equivalent = unit.toLowerCase() === value(f.equivalentUnit).toLowerCase() && isPositive(f.equivalent);
+    if (!sameUnit && !equivalent) return {reason:"Use the saved unit or its known weight or volume.", field:"unit"};
+    return {reason:"", field:null, basis: sameUnit ? f : {...f, amount:f.equivalent}, amount:amount(requested), unit};
+  }
   function drinkProposalCurrent(proposal, snapshot, index) {
     return Boolean(proposal && !proposal.resolution && snapshot &&
       JSON.stringify(proposal.drinks[index]) === snapshot);
@@ -405,6 +517,18 @@ const PreviewDemo = (() => {
     const logSummary = logged.length
       ? logged.map(row => row.name + " · " + portion(row) + " · " + number(row.kcal) + " kcal").join("\n")
       : "No foods logged for this day.";
+    if(planningRequest(text)) {
+      const planDate=/tomorrow/i.test(text)?addDate(today,1):today;
+      const rest=/rest of today/i.test(text);
+      const meals=[{title:"Breakfast · sample meal",description:"350 kcal",slot:"Breakfast",kcal:350},
+        {title:"Lunch · sample meal",description:"460 kcal",slot:"Lunch",kcal:460},
+        {title:"Dinner · sample meal",description:"420 kcal",slot:"Dinner",kcal:420}];
+      return {text:"Sample plan for visual review only. Not personalized or allergy-checked.",mealPlanFixture:{
+        fixtureId:nextFixturePlanId(chat),date:planDate,scope:rest?"rest_of_day":"full_day",meals:rest?meals.slice(1):meals}};
+    }
+    // MP-35 preview: explicit durable preference request creates an offer, not a profile write.
+    if (/^i don[’\x27]t eat okra[.!]?$/.test(input.trim()))
+      return {text:"Would you like me to remember that?", avoidedFoodOffer:{name:"okra",state:"ready"}};
     // SK-21: open a screen the user asks for.
     const screens = [["dashboard", "Dashboard", "dashboard"], ["my foods", "My Foods", "foods"], ["food log", "Food log", "foodLog"],
       ["drinks", "Drinks", "drinks"], ["settings", "Settings", "settings"], ["profile", "Profile", "profile"], ["barcode", "barcode scanner", "scanner"]];
@@ -466,7 +590,7 @@ const PreviewDemo = (() => {
       if (!selectedFood) return { choice: { question: "Which saved " + matchingName[0].name.toLowerCase() + " did you have?", multi: false,
         savedFoodRequest: text, options: matchingName.map(food => ({ label: [food.name, food.brand, food.size, portion(food)].filter(Boolean).join(" · "), value: String(food.id) })) } };
       if (!weighed) return { savedFoodId: selectedFood.id,
-        proposal: { foods: [{ ...selectedFood, id: undefined, date, time, meal, source: "my_food" }], drinks: [] } };
+        proposal: { foods: [{ ...selectedFood, id: undefined, myFoodId:selectedFood.id, date, time, meal, source: "my_food" }], drinks: [] } };
     }
     const reference = weighed && (selectedFood || matchingName[0]);
     if (reference) {
@@ -481,7 +605,7 @@ const PreviewDemo = (() => {
       const ratio = Number(weighed[1]) * savedMeasure(unit)[1] / (referenceUnits * savedMeasure(referenceUnit)[1]);
       const food = scaleFood(reference, reference.amount * ratio, unit);
       return { savedFoodId: selectedFood?.id,
-        proposal: { foods: [{ ...food, id: undefined, amount: Number(weighed[1]), date, time, meal, source: "my_food" }], drinks: [] } };
+        proposal: { foods: [{ ...food, id: undefined, myFoodId:reference.id, amount: Number(weighed[1]), date, time, meal, source: "my_food" }], drinks: [] } };
     }
     const drinks = [];
     const mentionsDrink = /\b(water|drink|drank|coffee|tea|bottle)\b|mL\b/i.test(input);
@@ -490,7 +614,7 @@ const PreviewDemo = (() => {
       const bottle = /\b(?:half|full|finished my)\b/.test(input) && /\bbottle\b/.test(input) && state.bottleCapacity;
       // SK-41: a known set of sizes is asked with tappable options.
       if (!volume && !bottle) return { choice: { question: "How much did you drink?", multi: false, options: [
-        { label: "250 mL glass", value: "250" }, { label: "300 mL can", value: "300" }, { label: "500 mL bottle", value: "500" }] } };
+        { label: glassSize(state.settings)+" mL glass", value: String(glassSize(state.settings)) }, { label: "300 mL can", value: "300" }, { label: "500 mL bottle", value: "500" }] } };
       const ml = volume ? Number(volume[1]) * (volume[2] === "ml" ? 1 : 1000)
         : state.bottleCapacity * (/\bhalf\b/.test(input) ? 0.5 : 1);
       if (!validDrink(ml)) return { text: "What was the amount you drank? Enter a volume up to 100,000 mL." };
@@ -517,8 +641,8 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
-    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
+  return { labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,activeTodayPlan, planningRequest, planSuggestion, fixturePlanTotal, stepsProjection, finishStepsFixture, ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();
 

@@ -38,12 +38,7 @@ and [14 Chat interaction](14-chat-interaction.md).
 
 ## Profile page
 
-- PR-05 **Profile** is a full page with a Back header. From the top: the photo (large
-  round avatar) with the text actions **Change photo** and, when a photo is set,
-  **Remove photo**; then
-  **Name**, a single-line optional field; **Email address**, a read-only and copyable
-  field with the currently signed-in Google address; then the About me fields (HX-05), including the Food preferences group (MP-01..04).
-  Derive the email from the authenticated session.
+- PR-05 **Profile** is a full page with a Back header. The centered identity header has an 84dp round avatar, an accessible edit affordance overlapping its lower trailing edge (48dp target, compact visible glyph), the saved display name and plain selectable verified Google email derived from the session. No read-only email input. Expose Remove photo only in the avatar edit menu when a photo exists. The editable Name is optional and remains in Personal information. See PR-11..14 for grouping and save behavior.
 - PR-06 **Change photo** uses the system photo picker, so no storage permission is
   needed. The app crops the picked image to a centred square, scales it to at most
   512 px, and stores it as a JPEG in app-private storage, replacing any previous photo.
@@ -226,3 +221,16 @@ slides the current page left...") is updated with the code to describe NB-01.
 Nothing here is built, and this Draft does not mark anything built.
 Terms: no change (navigation and motion only; no new feature, data flow, AI output or
 third-party service; TM-04).
+
+NB-05/06/10 draft browser prototype: shared discard dialog for changed Profile, typed AI key and food editor draft, same Back/Escape handler, busy reason and page-opener focus on pop. Unchanged pages exit directly. NB-12 explicitly limits the browser prototype: native predictive preview, gesture parity, transition animation and physical Android 15+ acceptance remain outstanding. Draft, not production implementation.
+
+## PR-11..14 Profile refinement (Approved 2026-12-14)
+
+- PR-11 **Identity and read-only information.** Center the avatar and committed name (fallback “Add your name”) and plain copyable muted email. The photo edit icon opens the existing photo picker flow, with a 48dp accessible target named Change photo; Remove photo is accessible inside the edit menu, not as a persistent header link. Do not alter storage or identity semantics. Existing photo updates may be persisted immediately on Android; form Save applies to the unsaved form fields.
+- PR-12 **Purposeful form groups.** Personal information: editable Name, optional Birth year and Sex, existing Goal/activity context as supported by the underlying model. Daily nutrition goals: calorie and protein targets with visible kcal/g suffixes; retain Food preferences, Anything else and Dashboard targets (mL and steps). Keep the concise visible disclosure before the optional AI context: “Optional details stay on this phone until sent with a food chat to Claude to personalize estimates and suggestions.” Name, photo and email are not sent as profile context. Preserve existing fields, validation, preference actions and data contracts; do not introduce a new activity model as a visual change.
+- PR-13 **Responsive forms.** 16dp page gutter, 24dp between groups and 12dp between fields. Pair Birth year/Sex and Calories/Protein only when available width is at least 360dp/px and font scale is normal (stack on narrower or enlarged text); maintain functional field outlines, explicit labels and unit suffixes. Plain read-only text, not disabled-looking input, is the app-wide convention for non-editable identity/value displays; preserve copyability where required.
+- PR-14 **Pinned Save changes.** Keep Save changes in a fixed bottom action area above navigation/keyboard insets. Enable only for changed, valid form values while not busy; no idle warning for unchanged data. Preserve failure feedback and drafts; do not enable duplicate writes. Back asks for confirmation if unsaved edits exist, with Keep editing and Discard. Already persisted photo changes are not undone by discarding form edits. Native predictive-back transition work remains separate (NB). Test unchanged, edited, reverted, invalid, saving, failure/retry, copyable email, photo actions and narrow/large-text layout in preview and Android.
+
+Implementation: canonical preview and native Profile header, selectable email, grouped forms, responsive pairs, visible units, pinned dirty-save footer, native form discard guard and preview regression checks. Native photo storage remains immediate as before; browser photo fixture remains staged until Save. Existing Goal (native) and Activity level (preview fixture) remain unchanged pending separate model-parity review. CI and device acceptance pending; no Terms or data-flow change.
+
+PR-15 (Approved 2026-12-14): the avatar edit affordance opens a small action sheet with Change photo (or Replace photo when set) and Remove photo only when a photo exists. The replace action opens the existing picker; removal uses the existing photo update path. No persistent Remove photo link on Profile. Preserve accessible names, busy guard, cancel and existing persistence semantics (native immediate, preview staged). Implemented in preview and Android; existing picker and persistence paths retained. Visual review passed; unit CI rerun and physical-device acceptance pending.

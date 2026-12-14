@@ -3,6 +3,7 @@ on:
   push:
     branches: ['**']
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -24,6 +25,10 @@ jobs:
         run: python3 scripts/test_release_secrets.py
       - name: Terms review guard tests (TM-05)
         run: python3 scripts/test_terms_review.py
+      - name: Nutrition Insights production guard (LI-22)
+        run: |
+          python3 scripts/test_label_insights_release.py
+          python3 scripts/check_label_insights_release.py
       - name: Device acceptance guard tests (DS-24)
         run: python3 scripts/test_drive_acceptance.py
       - name: UI preview interaction unit tests (LK-27)
@@ -33,7 +38,12 @@ jobs:
         id: areas
         env:
           BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-        run: python3 .github/scripts/changed_areas.py "$BEFORE" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            printf 'android=true\nservices=true\n' >> "$GITHUB_OUTPUT"
+          else
+            python3 .github/scripts/changed_areas.py "$BEFORE" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
   build:
     name: Android build, tests and lint
     needs: changes
@@ -52,10 +62,27 @@ jobs:
       - uses: android-actions/setup-android@v4
       - uses: gradle/actions/wrapper-validation@v6
       - uses: gradle/actions/setup-gradle@v6
+      # Both variants write Room schemas to the same directory. Serialize tasks to avoid a concurrent schema read/write.
       - name: Build and run Android unit tests
-        run: ./gradlew --no-daemon --console=plain --max-workers=2 assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest
+        run: ./gradlew --no-daemon --console=plain --max-workers=1 assembleSiteDebug assemblePlayDebug testSiteDebugUnitTest testPlayDebugUnitTest
+      - name: Ensure Room schema output exists after cached builds
+        run: |
+          schema=app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/10.json
+          if [ ! -s "$schema" ]; then
+            # KSP cache hits can restore generated sources without the external schema output.
+            # Regenerate from actual Room entities, never synthesize a schema from migration SQL.
+            ./gradlew --no-daemon --console=plain --max-workers=1 --no-build-cache --rerun-tasks :app:kspPlayDebugKotlin
+          fi
+          test -s "$schema"
       - name: Check Room-generated sync schema against the migration
         run: python3 scripts/test_sync_schema.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: room-schema-review
+          path: app/schemas/com.piyushdoorwar.ahaarly.data.db.AhaarlyDatabase/10.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Check distribution manifests and identity
         run: python3 scripts/test_distribution_manifests.py
       - name: Run Android lint
@@ -71,7 +98,7 @@ jobs:
   smoke:
     name: Android emulator UI smoke (PL-26)
     needs: changes
-    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -136,6 +163,10 @@ jobs:
         env:
           AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
         run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~PostgresAdmissionTests --logger "console;verbosity=detailed"
+      - name: PostgreSQL catalog discovery benchmark and integrity (LI-27a)
+        env:
+          AHAARLY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: dotnet test backend/Ahaarly.Api.Tests/Ahaarly.Api.Tests.csproj --no-build --filter FullyQualifiedName~PostgresCatalogDiscoveryTests --logger "console;verbosity=detailed"
       - uses: actions/setup-node@v7
         with:
           node-version: '24.22.0'
@@ -162,3 +193,13 @@ jobs:
         run: docker build -f backend/Dockerfile -t ahaarly:ci .
       - name: Run container, database, backup restore, and Playwright E2E checks
         run: bash backend/tests/smoke.sh ahaarly:ci --playwright
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ahaarly-web-design-review
+          path: |
+            ${{ runner.temp }}/ahaarly-admin-preview/*.png
+            backend/tests/e2e/test-results/**/draft-*.png
+            backend/tests/e2e/test-results/**/site-*.png
+          if-no-files-found: warn
+          retention-days: 14

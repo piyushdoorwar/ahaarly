@@ -1,0 +1,553 @@
+"use strict";
+// LK-25/33..40: actual browser measurements and screenshots, no service calls.
+const { chromium } = require("../backend/tests/e2e/node_modules/playwright");
+const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+const assert = require("node:assert/strict");
+const output = process.env.AHAARLY_UI_REVIEW_DIR || path.join(__dirname,"review-artifacts");
+const url = "http://127.0.0.1:8765/";
+const server = spawn("python3",["-u","ui-preview/serve.py"],{cwd:path.join(__dirname,".."),stdio:["ignore","pipe","inherit"]});
+async function ready(){
+  for(let i=0;i<100;i++){
+    try {if((await fetch(url)).ok)return;}catch{}
+    await new Promise(r=>setTimeout(r,100));
+  }
+  throw Error("Preview did not start");
+}
+async function run(){
+  await ready();
+  fs.mkdirSync(output,{recursive:true});
+  const browser=await chromium.launch({headless:true});
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce",colorScheme:"light"});
+    const failures=[];
+    page.on("pageerror",error=>failures.push(error.message));
+    await page.goto(url);
+    await page.evaluate(()=>{
+      const data=Ahaarly.seed();
+      data.signed=true;
+      data.settings.key=false;
+      localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(data));
+    });
+    await page.reload();
+    const device=page.locator(".preview-device");
+    const app=page.locator("#app");
+    const select=async(name,value)=>page.locator("#preview-"+name).selectOption(value);
+    const screenshot=async(name)=>device.screenshot({path:path.join(output,name+".png"),animations:"disabled"});
+    const styles=async(selector)=>page.locator(selector).first().evaluate(el=>{
+      const s=getComputedStyle(el);
+      return {paddingLeft:s.paddingLeft,paddingRight:s.paddingRight,paddingTop:s.paddingTop,
+        gap:s.gap,borderColor:s.borderTopColor,borderWidth:s.borderTopWidth,fontSize:s.fontSize,
+        width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height};
+    });
+    const body=()=>styles("#app .body");
+    const openSettings=async()=>{
+      await app.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await app.getByRole("button",{name:"Settings",exact:true}).click();
+      await app.getByRole("heading",{name:"Settings",exact:true}).first().waitFor();
+    };
+    await select("size","360");
+    assert.equal(await device.evaluate(e=>e.clientWidth),360);
+    assert.equal(await device.evaluate(e=>e.clientHeight),640);
+    assert.equal(await page.locator("#preview-design, #preview-composer").count(),0);
+    assert.equal((await body()).paddingLeft,"16px");
+    assert.equal((await body()).gap,"24px");
+    assert.equal(await app.getByText("Type a message or attach a photo.",{exact:true}).count(),0);
+    assert.equal(await app.getByText("Estimates can be wrong. Check them before you save.",{exact:true}).isVisible(),true);
+    await screenshot("chat-approved-360-light");
+    const polishPage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
+    try {
+      await polishPage.goto(url);
+      await polishPage.evaluate(()=>{const s=Ahaarly.seed();s.signed=true;s.settings.key=true;localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));});
+      await polishPage.reload();
+      await polishPage.locator("#preview-size").selectOption("412");
+      const starter=polishPage.locator("#app .starters .starter").first();
+      await starter.waitFor();
+      assert.equal(await starter.evaluate(e=>getComputedStyle(e).textAlign),"center");
+      const stack=await polishPage.locator("#app .starters").boundingBox();
+      const prompt=await polishPage.locator("#app .centered").boundingBox();
+      assert.ok(Math.abs(stack.x+stack.width/2-prompt.x-prompt.width/2)<1);
+      await polishPage.getByRole("button",{name:"Chat menu",exact:true}).click();
+      const history=polishPage.locator(".drawer .dialog-body > [data-filter]");
+      assert.equal(await history.evaluate(e=>getComputedStyle(e).scrollbarWidth),"none");
+      assert.equal(await history.evaluate(e=>getComputedStyle(e).overflowY),"auto");
+      const dashboardRow=polishPage.getByRole("button",{name:"Dashboard",exact:true});
+      const newChatRow=polishPage.getByRole("button",{name:"New chat",exact:true});
+      for (const size of ["412","360"]) {
+        await polishPage.locator("#preview-size").selectOption(size);
+        const navGeometry=await dashboardRow.evaluate(e=>{
+          const style=getComputedStyle(e);
+          const glyph=e.querySelector(".drawer-leading .icon");
+          const trailing=e.querySelector(":scope > .icon:last-child");
+          return {height:e.getBoundingClientRect().height,border:style.borderTopWidth,
+            leading:glyph.getBoundingClientRect().width,trailing:trailing.getBoundingClientRect().width,
+            trailingGlyph:trailing.querySelector("use").getAttribute("href")};
+        });
+        assert.ok(navGeometry.height>=56,"LK-43 drawer destination height");
+        assert.deepEqual({border:navGeometry.border,leading:navGeometry.leading,trailing:navGeometry.trailing,trailingGlyph:navGeometry.trailingGlyph},
+          {border:"0px",leading:20,trailing:20,trailingGlyph:"#next"});
+        assert.equal(await newChatRow.locator('use[href="#next"]').count(),0,"Direct actions must not have navigation chevrons");
+      }
+      assert.ok(await history.evaluate(e=>{e.scrollTop=100;return e.scrollTop>0;}));
+      // LK-21: keyboard context menu -> rename -> Escape, then rename and restore by stable chat ID.
+      await history.evaluate(e=>{e.scrollTop=0;});
+      const chatRow=history.locator(".chat-history-item").first();
+      const chatId=await chatRow.getAttribute("data-chat-id");
+      const opener=history.locator('[data-chat-id="'+chatId+'"] .history-link');
+      const rename=async()=>{
+        await opener.focus();
+        await opener.press("Shift+F10");
+        await polishPage.getByRole("button",{name:"Rename",exact:true}).click();
+        const dialog=polishPage.getByRole("dialog",{name:"Rename chat"});
+        assert.ok(await dialog.getByRole("button",{name:"Cancel",exact:true}).evaluate(e=>document.activeElement===e));
+        return dialog;
+      };
+      const initialTitle=await opener.locator("strong").innerText();
+      let renameDialog=await rename();
+      await renameDialog.getByRole("textbox",{name:"Title"}).fill("Discarded fixture title");
+      await polishPage.keyboard.press("Escape");
+      assert.equal(await renameDialog.count(),0);
+      assert.equal(await opener.locator("strong").innerText(),initialTitle);
+      assert.ok(await opener.evaluate(e=>document.activeElement===e));
+      renameDialog=await rename();
+      await renameDialog.getByRole("textbox",{name:"Title"}).fill("Renamed focus fixture");
+      await renameDialog.getByRole("button",{name:"Save",exact:true}).click();
+      assert.equal(await renameDialog.count(),0);
+      assert.equal(await opener.locator("strong").innerText(),"Renamed focus fixture");
+      assert.ok(await opener.evaluate(e=>document.activeElement===e));
+      await dashboardRow.click();
+      assert.ok(await polishPage.getByText("Nutrition, hydration and activity",{exact:true}).isVisible());
+    } finally {await polishPage.close();}
+    await openSettings();
+    const nav=app.locator(".settings-navigation .link-row");
+    assert.equal(await nav.count(),6);
+    assert.ok((await nav.evaluateAll(rows=>rows.map(row=>({border:getComputedStyle(row).borderTopWidth,height:row.getBoundingClientRect().height,background:getComputedStyle(row).backgroundColor,icons:row.querySelectorAll(".icon").length})))).every(row=>row.border==="0px"&&row.height>=56&&row.background==="rgba(0, 0, 0, 0)"&&row.icons===2));
+    assert.equal(await app.locator(".settings-navigation .link-row > .icon:first-child").first().evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)");
+    assert.equal(await app.locator(".account-card").evaluate(e=>getComputedStyle(e).borderTopWidth),"0px");
+    const band=await styles("#app .page-band");
+    assert.equal(band.paddingLeft,"12px");
+    assert.equal((await body()).paddingTop,"0px");
+    assert.equal((await styles("#app .section")).borderWidth,"0px");
+    await screenshot("settings-approved-360-light");
+    await select("theme","dark");
+    await screenshot("settings-approved-360-dark");
+    await select("size","600");
+    assert.equal(await device.evaluate(e=>e.clientWidth),600);
+    await select("text","large");
+    await screenshot("settings-approved-600-dark-large");
+    await app.getByRole("button",{name:/AI setup/}).click();
+    // Password inputs have no implicit textbox role; locate by accessible label instead.
+    const key=app.getByLabel("API key",{exact:true});
+    await key.fill("synthetic-review-only");
+    assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(60, 194, 122)");
+    await key.blur();
+    assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(117, 122, 119)");
+    await select("theme","light");
+    assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(127, 139, 132)");
+    assert.equal(await key.inputValue(),"synthetic-review-only");
+    assert.equal((await body()).paddingLeft,"16px");
+    await select("size","360");
+    await screenshot("ai-setup-approved-360-light-large");
+    await select("text","normal");
+    assert.equal(await key.inputValue(),"synthetic-review-only");
+    assert.equal((await styles("#app input[name=apiKey]")).borderColor,"rgb(127, 139, 132)");
+    // LI-10..14: inspect actual independent compact control, sheet, nested method and preference.
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    await app.getByRole("dialog",{name:"Discard changes?"}).getByRole("button",{name:"Discard",exact:true}).click();
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    await app.getByRole("button",{name:"My Foods",exact:true}).click();
+    await app.getByRole("button",{name:"Rolled oats",exact:true}).click();
+    await app.getByText("High in protein",{exact:true}).waitFor();
+    await screenshot("label-insights-detail-360-light");
+    await app.getByRole("button",{name:"About these labels",exact:true}).click();
+    const sheet=app.getByRole("dialog",{name:"Rolled oats"});
+    await sheet.getByText("Experimental",{exact:true}).waitFor();
+    await screenshot("label-insights-sheet-360-light");
+    await sheet.getByRole("button",{name:"How these are worked out"}).click();
+    await app.getByRole("dialog",{name:"How these are worked out"}).getByText("Ruleset: LI-2026-1").waitFor();
+    await select("theme","dark");
+    await screenshot("label-insights-methodology-360-dark");
+    await app.getByRole("button",{name:"Back to labels"}).click();
+    await sheet.getByRole("button",{name:"Close"}).click();
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    // Compact info is separate from the food-row action.
+    const compactInfo=app.locator(".saved-food-insight-row").filter({hasText:"Rolled oats"}).getByRole("button",{name:"About these labels"});
+    const target=await compactInfo.boundingBox(),glyph=await compactInfo.locator(".icon").boundingBox();
+    assert.ok(target.width>=48&&target.height>=48);
+    assert.equal(glyph.width,16);assert.equal(glyph.height,16);
+    await compactInfo.click();
+    await sheet.waitFor();
+    await sheet.getByRole("button",{name:"Close"}).click();
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    await app.getByRole("button",{name:"Add attachment",exact:true}).click();
+    await app.getByRole("button",{name:"Use sample nutrition label",exact:true}).click();
+    await app.getByRole("button",{name:"Add attachment",exact:true}).click();
+    await app.getByRole("button",{name:"Use second product label",exact:true}).click();
+    await app.getByRole("textbox",{name:"Message Ahaarly"}).fill("log these");
+    await app.getByRole("button",{name:"Send",exact:true}).click();
+    await app.getByText(/Your draft is unchanged/).waitFor();
+    assert.equal(await app.getByRole("textbox",{name:"Message Ahaarly"}).inputValue(),"log these");
+    assert.equal(await app.locator(".photo-attachment").count(),2);
+    await screenshot("chat-ambiguous-packages-360-dark");
+    await app.getByRole("button",{name:"Remove photo 2"}).click();
+    assert.equal(await app.locator(".photo-attachment").count(),1);
+    // Local label review works without a demo AI key, then the final Save stays visible.
+    await app.getByRole("textbox",{name:"Message Ahaarly"}).fill("log 50 g");
+    await app.getByRole("button",{name:"Send",exact:true}).click();
+    const local=app.getByRole("dialog",{name:"Read from label"});
+    await local.getByRole("button",{name:"Review nutrition"}).click();
+    // The proposed entry is not saved yet. Open its existing confirmation sheet.
+    const reviewButton=app.getByRole("button",{name:/review and save|review nutrition|review/i}).last();
+    await reviewButton.click();
+    const review=app.locator(".overlay:not([inert]) .dialog");
+    const save=review.getByRole("button",{name:"Save",exact:true});
+    await save.waitFor();
+    assert.ok(!(await review.innerText()).includes("undefined"),"Review must show valid time/meal");
+    assert.match(await review.innerText(),/Other/);
+    assert.equal(await save.evaluate(e=>!!e.closest(".review-action-footer")),true);
+    const before=await save.boundingBox();
+    await review.locator(".dialog-body").evaluate(e=>e.scrollTop=e.scrollHeight);
+    const after=await save.boundingBox();
+    assert.equal(after.y,before.y);
+    const frame=await device.boundingBox();
+    assert.ok(after.y>=frame.y && after.y+after.height<=frame.y+frame.height);
+    await screenshot("nutrition-review-pinned-360-dark");
+    // Management journeys use a fresh synthetic signed-in account.
+    await page.evaluate(()=>{const s=Ahaarly.seed();s.signed=true;s.settings.steps=true;s.settings.key=true;
+      localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));});
+    await page.reload();
+    await select("size","360");
+    await select("theme","light");
+    await app.getByRole("button",{name:"Chat menu",exact:true}).click();
+    await app.getByRole("button",{name:"Dashboard",exact:true}).click();
+    const activity=app.locator(".dashboard-card").filter({has:page.getByRole("heading",{name:"Activity",exact:true})});
+    const nutrition=app.locator(".dashboard-card").filter({has:page.getByRole("heading",{name:"Nutrition",exact:true})});
+    assert.equal(await nutrition.evaluate(e=>getComputedStyle(e).borderTopWidth),"0px");
+    assert.equal(await nutrition.locator(".dashboard-macros .metric").first().evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)");
+    assert.ok(await nutrition.getByRole("button",{name:"View nutrition",exact:true}).isVisible());
+    assert.match(await app.locator(".dashboard-card").filter({has:page.getByRole("heading",{name:"Today's plan",exact:true})}).innerText(),/meals logged|All planned meals logged/);
+    await app.getByText("Today's plan",{exact:true}).scrollIntoViewIfNeeded();
+    await screenshot("dashboard-plan-360-light");
+    await select("connections","steps-refresh-updated");
+    await activity.getByRole("button",{name:"Refresh steps",exact:true}).click();
+    await activity.getByText("Refreshing steps…",{exact:true}).waitFor();
+    await activity.getByText("Steps updated.",{exact:true}).waitFor();
+    assert.match(await activity.innerText(),/6,450/);
+    await select("connections","steps-refresh-failure");
+    await activity.getByRole("button",{name:"Refresh steps",exact:true}).click();
+    await activity.getByText(/Last known count shown/).waitFor();
+    assert.match(await activity.innerText(),/6,450/);
+    await activity.scrollIntoViewIfNeeded();
+    await screenshot("dashboard-steps-failure-360-light");
+    await select("connections","steps-refresh-empty");
+    await activity.getByRole("button",{name:"Refresh steps",exact:true}).click();
+    await activity.getByText("No step data received.",{exact:true}).waitFor();
+    await select("connections","working");
+    await app.getByRole("button",{name:"Last 7 days",exact:true}).click();
+    await screenshot("dashboard-week-360-light");
+    await app.getByRole("button",{name:"Today",exact:true}).click();
+    await app.getByRole("button",{name:"Open in chat",exact:true}).click();
+    await app.getByText(/Meal plan ·/).first().waitFor();
+    await screenshot("plan-owning-chat-360-light");
+    await app.getByRole("button",{name:"Chat menu",exact:true}).click();
+    await app.getByRole("button",{name:"Open Profile",exact:true}).click();
+    const saveProfile=app.locator("[data-profile-save]").getByRole("button",{name:"Save changes",exact:true});
+    assert.equal(await saveProfile.isDisabled(),true);
+    assert.equal(await app.locator('input[name="email"]').count(),0);
+    assert.ok(await app.getByText("ananya@example.com",{exact:true}).isVisible());
+    assert.ok(await app.getByRole("button",{name:"Change photo",exact:true}).isVisible());
+    assert.equal(await app.getByRole("button",{name:"Remove photo",exact:true}).count(),0);
+    await app.getByRole("button",{name:"Change photo",exact:true}).click();
+    const photoActions=app.getByRole("dialog",{name:"Profile photo",exact:true});
+    assert.equal(await photoActions.getByRole("button",{name:"Remove photo",exact:true}).count(),0);
+    await photoActions.getByRole("button",{name:"Change photo",exact:true}).click();
+    await app.getByRole("dialog",{name:"Choose photo",exact:true}).getByRole("button",{name:/sample photo/i}).click();
+    await app.getByRole("button",{name:"Change photo",exact:true}).click();
+    assert.ok(await photoActions.getByRole("button",{name:"Replace photo",exact:true}).isVisible());
+    await photoActions.getByRole("button",{name:"Remove photo",exact:true}).click();
+    assert.equal(await saveProfile.isDisabled(),true);
+    const nameField=app.getByRole("textbox",{name:"Name",exact:true});
+    const originalName=await nameField.inputValue();
+    await nameField.fill("Edited name");
+    assert.equal(await saveProfile.isEnabled(),true);
+    await nameField.fill(originalName);
+    assert.equal(await saveProfile.isDisabled(),true);
+    await select("size","412");
+    assert.equal(await app.locator(".profile-pair").first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length),2);
+    const compactBounds=async(group)=>{
+      const boxes=await group.locator(":scope > *").evaluateAll(items=>items.map(el=>{const b=el.getBoundingClientRect();return {top:b.top,bottom:b.bottom};}));
+      assert.ok(boxes.length>=2);
+      for(let i=1;i<boxes.length;i++)assert.ok(boxes[i].top-boxes[i-1].bottom>=-1&&boxes[i].top-boxes[i-1].bottom<=4,"LK-51 related text must stay together");
+    };
+    await compactBounds(app.locator(".profile-photo .compact-info-group"));
+    await screenshot("profile-412-light");
+    await app.getByRole("button",{name:"Peanuts",exact:true}).click();
+    await app.getByRole("button",{name:"Country",exact:true}).click();
+    const country=app.getByRole("dialog",{name:"Country",exact:true});
+    await country.getByRole("searchbox",{name:"Search countries"}).fill("India");
+    await country.getByRole("button",{name:"India",exact:true}).click();
+    await select("connections","profile-save-failure");
+    await saveProfile.click();
+    await app.getByText(/Your edits are unchanged/).waitFor();
+    assert.equal(await app.getByRole("button",{name:"Peanuts",exact:true}).getAttribute("aria-pressed"),"true");
+    await select("size","600");
+    await select("theme","dark");
+    await select("text","large");
+    await compactBounds(app.locator(".profile-photo .compact-info-group"));
+    await screenshot("profile-preferences-600-dark-large");
+    await select("connections","working");
+    await saveProfile.click();
+    await page.waitForFunction(()=>document.querySelector("#toast").textContent==="Profile saved locally"&&!document.querySelector("#toast").hidden);
+    await app.getByRole("button",{name:"Food log",exact:true}).click();
+    await screenshot("food-log-600-dark-large");
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    await openSettings();
+    await app.getByRole("switch",{name:"Meal plan suggestion",exact:true}).click();
+    await app.getByRole("switch",{name:"Meal plan suggestion",exact:true}).waitFor();
+    await page.waitForFunction(()=>document.querySelector('[aria-label="Meal plan suggestion"]')?.getAttribute("aria-checked")==="false");
+    await screenshot("settings-planning-preference-600-dark-large");
+    for(const [name,file] of [["Health Connect","health-connect"],["Backup","backup"],["Usage","usage"]]){
+      await app.getByRole("button",{name,exact:true}).click();
+      await screenshot(file+"-600-dark-large");
+      if(name==="Health Connect"||name==="Backup"){
+        const heading=app.locator(".settings-status-heading").first();
+        const checkHeading=async()=>{
+          const copy=heading.locator(".settings-heading-copy");
+          const lines=copy.locator(":scope > .t");
+          assert.equal(await lines.count(),2);
+          const first=await lines.nth(0).boundingBox(),second=await lines.nth(1).boundingBox();
+          assert.ok(second.y-(first.y+first.height)>=-1&&second.y-(first.y+first.height)<=4);
+          const menu=heading.locator(".icon-button");
+          if(await menu.count()){
+            const hit=await menu.boundingBox();assert.ok(hit.width>=48&&hit.height>=48);
+            const after=heading.locator("xpath=following-sibling::*[1]");
+            const next=await after.boundingBox(),group=await heading.boundingBox();
+            assert.ok(Math.abs(next.y-group.y-group.height-12)<=1);
+          }
+        };
+        if(await heading.locator(".settings-heading-copy > .t").count()===2){
+          await checkHeading();
+          await select("size","412");await select("text","normal");await checkHeading();
+          await select("size","600");await select("text","large");
+        }
+      }
+      if(name==="Health Connect"){
+        const access=app.getByRole("button",{name:"Manage AI health access",exact:true});
+        assert.equal(await access.getAttribute("aria-expanded"),"false");
+        await access.click();
+        assert.equal(await access.getAttribute("aria-expanded"),"true");
+        await screenshot("health-connect-expanded-600-dark-large");
+      }
+      if(name==="Usage"){
+        await select("size","360");await select("text","normal");
+        await compactBounds(app.locator(".usage-screen .compact-info-group").first());
+        const period=app.locator(".usage-period"), tabs=period.locator("button");
+        assert.equal(await tabs.count(),3);
+        const widths=await tabs.evaluateAll(items=>items.map(e=>e.getBoundingClientRect().width));
+        assert.ok(Math.max(...widths)-Math.min(...widths)<2);
+        assert.ok(await tabs.evaluateAll(items=>items.every(e=>e.scrollWidth<=e.clientWidth&&e.getBoundingClientRect().height>=48)));
+        const barBox=await period.boundingBox(),summaryBox=await app.locator(".settings-status-card").boundingBox();assert.ok(Math.abs(barBox.width-summaryBox.width)<=1);
+        assert.equal(await period.getByRole("button",{name:"Usage options"}).count(),0);
+        assert.equal(await app.locator(".usage-mix-row").count(),4);
+        assert.equal(await app.locator(".usage-token-mix").evaluate(e=>getComputedStyle(e).borderTopWidth),"0px");
+        await app.getByRole("button",{name:"30 days",exact:true}).click();
+        assert.equal(await app.getByRole("button",{name:"30 days",exact:true}).getAttribute("aria-pressed"),"true");
+        await screenshot("usage-hybrid-360-dark");
+        await select("size","600");await select("text","large");
+        await compactBounds(app.locator(".usage-screen .compact-info-group").first());
+        const history=app.getByRole("button",{name:"API call history",exact:true});
+        if(await history.count()){await history.click();assert.equal(await history.getAttribute("aria-expanded"),"true");}
+        await screenshot("usage-history-600-dark-large");
+      }
+      await app.getByRole("button",{name:"Back",exact:true}).click();
+    }
+    // LK-21 / BK-05a: a cancelled Drive restore returns keyboard focus to the
+    // initiating row, including after the restore-point list is replaced by review.
+    const restorePage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
+    try {
+      await restorePage.goto(url);
+      await restorePage.evaluate(()=>{
+        const s=Ahaarly.seed();s.signed=true;s.settings.key=true;s.drive=true;
+        // Use an explicit valid backup payload, not the full demo UI seed.
+        const copy={version:1,chats:[{id:1,title:"Synthetic chat",messages:[]}],foodLog:[],foods:[],drinks:[],profile:{name:"Synthetic profile",photo:""},calls:[]};
+        s.driveFiles=[{id:1,label:"Synthetic restore point",size:"1 KB",copy}];
+        localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));
+      });
+      await restorePage.reload();
+      const ra=restorePage.locator("#app");
+      await ra.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await ra.getByRole("button",{name:"Settings",exact:true}).click();
+      await ra.getByRole("button",{name:"Backup",exact:true}).click();
+      const opener=ra.getByRole("button",{name:"Restore from Drive",exact:true});
+      const list=ra.getByRole("dialog",{name:"Restore from Drive",exact:true});
+      await opener.focus();await opener.press("Enter");
+      await list.waitFor();
+      assert.ok(await list.evaluate(el=>el.contains(document.activeElement)));
+      await restorePage.keyboard.press("Escape");
+      await list.waitFor({state:"hidden"});
+      assert.equal(await opener.evaluate(el=>el===document.activeElement),true);
+      await opener.press("Enter");
+      await list.getByRole("button",{name:"Synthetic restore point",exact:true}).click();
+      const review=ra.getByRole("dialog",{name:"Replace local data?",exact:true});
+      await review.waitFor();
+      assert.ok(await review.evaluate(el=>el.contains(document.activeElement)));
+      await restorePage.keyboard.press("Escape");
+      await review.waitFor({state:"hidden"});
+      assert.equal(await opener.evaluate(el=>el===document.activeElement),true);
+    } finally {await restorePage.close();}
+    // UL-05a / LK-21: safe entry, retryable failure, cancellation and
+    // fallback to the selected period after the overflow action disappears.
+    const usagePage=await browser.newPage({viewport:{width:1280,height:1200},reducedMotion:"reduce"});
+    try {
+      await usagePage.goto(url);
+      await usagePage.evaluate(()=>{
+        const s=Ahaarly.seed();s.signed=true;s.settings.key=true;
+        localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(s));
+      });
+      await usagePage.reload();
+      const ua=usagePage.locator("#app");
+      await ua.getByRole("button",{name:"Chat menu",exact:true}).click();
+      await ua.getByRole("button",{name:"Settings",exact:true}).click();
+      await ua.getByRole("button",{name:"Usage",exact:true}).click();
+      const options=ua.getByRole("button",{name:"Usage options",exact:true});
+      const sheet=ua.getByRole("dialog",{name:"Usage options",exact:true});
+      const confirm=ua.getByRole("dialog",{name:"Clear usage log?",exact:true});
+      const period=ua.getByRole("button",{name:"30 days",exact:true});
+      await period.click();
+      const openClear=async()=>{
+        await options.focus();await options.press("Enter");await sheet.waitFor();
+        await sheet.getByRole("button",{name:"Clear usage log",exact:true}).click();
+        await confirm.waitFor();
+        assert.equal(await confirm.getByRole("button",{name:"Cancel",exact:true}).evaluate(el=>el===document.activeElement),true);
+      };
+      await options.focus();await options.press("Enter");await sheet.waitFor();
+      await usagePage.keyboard.press("Escape");await sheet.waitFor({state:"hidden"});
+      assert.equal(await options.evaluate(el=>el===document.activeElement),true);
+      await usagePage.locator("#preview-connections").selectOption("usage-clear-failure");
+      await openClear();
+      await confirm.getByRole("button",{name:"Clear",exact:true}).click();
+      await confirm.getByText("Couldn't clear the usage log. Try again.",{exact:true}).waitFor();
+      assert.equal(await confirm.getByRole("button",{name:"Cancel",exact:true}).evaluate(el=>el===document.activeElement),true);
+      await usagePage.keyboard.press("Escape");await confirm.waitFor({state:"hidden"});
+      assert.equal(await options.evaluate(el=>el===document.activeElement),true);
+      await usagePage.locator("#preview-connections").selectOption("working");
+      await openClear();
+      await confirm.getByRole("button",{name:"Clear",exact:true}).click();
+      await confirm.waitFor({state:"hidden"});
+      await ua.getByText("Usage log cleared.",{exact:true}).waitFor();
+      assert.equal(await options.count(),0);
+      assert.equal(await period.evaluate(el=>el===document.activeElement),true);
+    } finally {await usagePage.close();}
+    assert.deepEqual(failures,[]);
+    await page.evaluate(()=>{localStorage.setItem("ahaarly-figma-preview-v1",JSON.stringify(Ahaarly.seed()));});
+    await page.reload();
+    await select("size","360");await select("text","normal");await select("theme","light");
+    const google=app.getByRole("button",{name:"Continue with Google",exact:true});
+    await google.waitFor();
+    assert.equal(await app.locator(".thali-art").getAttribute("aria-hidden"),"true");
+    const art=app.locator(".thali-art");
+    const motion=art.locator(".thali-motion");
+    assert.equal(await motion.count(),7);
+    assert.ok((await motion.evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).animationName))).every(name=>name==="none"));
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    assert.deepEqual(await motion.evaluateAll(nodes=>[...new Set(nodes.map(e=>getComputedStyle(e).animationName))]),["thali-breathe","thali-drift","thali-steam"]);
+    assert.ok((await motion.evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).animationDuration))).every(duration=>duration==="8s"));
+    await page.evaluate(()=>document.documentElement.setAttribute("data-preview-hidden",""));
+    assert.ok((await motion.evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).animationPlayState))).every(state=>state==="paused"));
+    await page.evaluate(()=>document.documentElement.removeAttribute("data-preview-hidden"));
+    await page.emulateMedia({reducedMotion:"reduce"});
+    const signFrame=await device.boundingBox(),googleBox=await google.boundingBox();
+    assert.ok(googleBox.y+googleBox.height<=signFrame.y+signFrame.height);
+    await screenshot("sign-in-approved-360-light");
+    await select("size","600");await select("theme","dark");await select("text","large");
+    const largeFrame=await device.boundingBox(),largeButton=await google.boundingBox();
+    assert.ok(largeButton.y>largeFrame.y+largeFrame.height*0.65,"Large-text sign-in action stays in thumb zone");
+    await screenshot("sign-in-approved-600-dark-large");
+    await select("size","360");await select("text","normal");
+    async function chooseGoogle(){
+      await google.click();
+      await app.getByRole("dialog",{name:"Choose an account"}).getByRole("button").first().click();
+      await app.getByRole("dialog",{name:"Before you start"}).waitFor();
+    }
+    await chooseGoogle();
+    const agreement=app.getByRole("dialog",{name:"Before you start"});
+    const agree=agreement.getByRole("button",{name:"Agree and continue",exact:true});
+    assert.equal(await agree.isDisabled(),true);
+    await screenshot("terms-unchecked-360-dark");
+    const check=agreement.getByRole("checkbox");
+    await check.check();
+    await agreement.getByRole("button",{name:"Terms of Service",exact:true}).click();
+    await app.getByRole("dialog",{name:"Terms of Service",exact:true}).getByRole("button",{name:"Close",exact:true}).last().click();
+    assert.equal(await check.isChecked(),true);
+    await select("connections","terms-acceptance-failure");
+    await agree.click();
+    await agreement.getByText(/Couldn't record agreement/).waitFor();
+    assert.equal(await check.isChecked(),true);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")).signed),false);
+    await screenshot("terms-retry-360-dark");
+    await agreement.getByRole("button",{name:"Not now",exact:true}).click();
+    await google.waitFor();
+    await select("connections","terms-token-expired");
+    await chooseGoogle();
+    assert.equal(await check.isChecked(),false);
+    await check.check();await agree.click();
+    await app.getByRole("dialog",{name:"Connect nutrition",exact:true}).getByRole("button",{name:"Not now",exact:true}).click();
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")).previewTermsVersion),"2026-12-13");
+    await select("connections","terms-updated");
+    await app.getByRole("dialog",{name:"We have updated our Terms",exact:true}).waitFor();
+    await page.reload();
+    const updated=app.getByRole("dialog",{name:"We have updated our Terms",exact:true});
+    await updated.waitFor();
+    await updated.getByRole("checkbox").check();
+    await updated.getByRole("button",{name:"Agree and continue",exact:true}).click();
+    await app.getByRole("button",{name:"Chat menu",exact:true}).waitFor();
+    await openSettings();
+    const health=app.getByRole("button",{name:"Health Connect",exact:true});
+    await health.click();
+    await page.keyboard.press("Escape");
+    await health.waitFor();
+    assert.equal(await health.evaluate(e=>e===document.activeElement),true);
+    await app.getByRole("button",{name:"AI setup",exact:true}).click();
+    await app.getByLabel("API key",{exact:true}).fill("synthetic-unsaved");
+    await page.keyboard.press("Escape");
+    const discard=app.getByRole("dialog",{name:"Discard changes?",exact:true});
+    await discard.getByRole("button",{name:"Keep editing",exact:true}).click();
+    assert.equal(await app.getByLabel("API key",{exact:true}).inputValue(),"synthetic-unsaved");
+    await app.getByRole("button",{name:"Back",exact:true}).click();
+    await screenshot("navigation-discard-360-dark");
+    await discard.getByRole("button",{name:"Discard",exact:true}).click();
+    await health.waitFor();
+    assert.deepEqual(failures,[]);
+    // Settings parity: invalid custom value, retained preference on failure, then exact retry.
+    await app.getByRole("heading",{name:"Settings",exact:true}).first().waitFor();
+    await app.getByRole("button",{name:"Custom",exact:true}).click();
+    const glass=app.getByRole("dialog",{name:"Custom glass size",exact:true});
+    await glass.getByLabel("Glass size in mL").fill("0");
+    assert.equal(await glass.getByRole("button",{name:"Save",exact:true}).isDisabled(),true);
+    await glass.getByLabel("Glass size in mL").fill("330,5");
+    await select("connections","preference-save-failure");
+    await glass.getByRole("button",{name:"Save",exact:true}).click();
+    await app.getByText("Couldn't save glass size. Try again.",{exact:true}).waitFor();
+    await app.getByText("Saved size: 250 mL",{exact:true}).waitFor();
+    await screenshot("settings-glass-failure-360-dark");
+    await select("connections","working");
+    await app.getByRole("button",{name:"Retry",exact:true}).click();
+    await app.getByText("Saved size: 330.5 mL",{exact:true}).waitFor();
+    await app.getByLabel("Keep photos",{exact:true}).selectOption("90 days");
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")).settings.retention==="90 days");
+    const packaged=app.getByRole("switch",{name:"Save packaged foods to My Foods",exact:true});
+    await packaged.click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem("ahaarly-figma-preview-v1")).settings.savePackagedFoods===false);
+    assert.equal(await packaged.getAttribute("aria-checked"),"false");
+    await screenshot("settings-preferences-360-dark");
+    assert.deepEqual(failures,[]);
+    console.log("LK-25 browser review: frame sizes, single 16px gutter, grouping, light/dark outlines, large text and retained input passed.");
+  }finally{await browser.close();}
+}
+run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{
+  server.kill();
+  // LK-33..52: the cross-screen consistency audit runs in the same CI job, even after a failure above.
+  const audit=require("node:child_process").spawnSync(process.execPath,[path.join(__dirname,"consistency-audit-browser.cjs")],{stdio:"inherit"});
+  if(audit.status!==0)process.exitCode=1;
+});

@@ -8,6 +8,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Ahaarly.Api.Tests" />
     <EmbeddedResource Include="../../shared/label-insights/LI-2026-1.json" LogicalName="LI-2026-1.json" />
+    <EmbeddedResource Include="../../shared/label-insights/LI-2026-2.json" LogicalName="LI-2026-2.json" />
     <EmbeddedResource Include="../../app/src/main/resources/ahaarly-nutrients.json" LogicalName="ahaarly-nutrients.json" />
   </ItemGroup>
   <ItemGroup>

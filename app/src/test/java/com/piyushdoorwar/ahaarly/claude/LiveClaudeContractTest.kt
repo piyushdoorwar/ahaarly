@@ -79,23 +79,61 @@ class LiveClaudeContractTest {
         val full = listOf(old, JsonObjectMessage("""{"role":"assistant","content":[{"type":"text","text":"Noted the oats."}]}"""),
             user("What is plain water?"), JsonObjectMessage("""{"role":"assistant","content":[{"type":"text","text":"Water is a drink."}]}"""),
             user("I just drank exactly 250 mL of plain water. Prepare the review proposal for this drink only."))
-        val candidate = ReplayHistoryCandidate.select(full, independentContextForEvaluation = true)
-        assertEquals(1, candidate.omittedPhotos)
-        for ((label, history) in listOf("full" to full, "candidate" to candidate.messages)) {
+        val longUser = user("Invented oats 100 g on 2026-12-01. " + "Unrelated settled discussion. ".repeat(40))
+        val longAssistant = JsonObjectMessage("""{"role":"assistant","content":[{"type":"text","text":${JsonPrimitive("Recorded label: 400 kcal per 100 g. " + "Unrelated acknowledgement. ".repeat(40))}}]}""")
+        val longer = listOf(longUser, longAssistant) + full
+        val settled = ReplayHistoryCandidate.SettledExchange(0, longUser.json, longAssistant.json,
+            "Invented oats 100 g on 2026-12-01.", "Recorded label: 400 kcal per 100 g.")
+        val cases = listOf(
+            full to ReplayHistoryCandidate.select(full, independentContextForEvaluation = true),
+            longer to ReplayHistoryCandidate.select(longer, independentContextForEvaluation = true,
+                settledForEvaluation = listOf(settled)),
+        )
+        assertEquals(1, cases[0].second.omittedPhotos)
+        assertEquals(2, cases[1].second.condensedMessages)
+        fun sample(label: String, history: List<JsonObjectMessage>): ReplayExperiment.Sample {
             val started = System.nanoTime()
-            val reply = accepted("CL-09b $label") { service.reply(key, route, history) }
+            // Synthetic fixtures only; no raw request, response, IDs or credential in the report.
+            val reply = try {
+                runBlocking { service.reply(key, route, history) }
+            } catch (_: Exception) {
+                println("CL-09b $label: incomplete provider observation")
+                return ReplayExperiment.Sample("", "", 0, 0, 0, 0,
+                    (System.nanoTime() - started) / 1_000_000, false, complete = false)
+            }
             val elapsed = (System.nanoTime() - started) / 1_000_000
-            // Numeric synthetic-fixture metrics only; never log request or response bodies.
-            println("CL-09b $label: input=${reply.inputTokens} cacheRead=${reply.cacheRead} cacheWrite=${reply.cacheWrite} output=${reply.outputTokens} ms=$elapsed")
-            assertEquals("tool_use", reply.stopReason)
-            val tool = reply.blocks.map { it.jsonObject }.single { it["type"]?.jsonPrimitive?.content == "tool_use" }
-            assertEquals(RequestPlan.PROPOSAL_TOOL, tool["name"]?.jsonPrimitive?.content)
-            val input = tool.getValue("input").toString()
-            val drinks = ProposalParser.drinks(input)
-            assertEquals(1, drinks.size)
-            assertEquals(250.0, requireNotNull(drinks.single().volume(bottleMl = null)), 0.5)
-            assertTrue(ProposalParser.parse(input).isEmpty())
+            val valid = runCatching {
+                require(reply.stopReason == "tool_use")
+                val tool = reply.blocks.map { it.jsonObject }.single { it["type"]?.jsonPrimitive?.content == "tool_use" }
+                require(tool["name"]?.jsonPrimitive?.content == RequestPlan.PROPOSAL_TOOL)
+                val input = tool.getValue("input").toString()
+                val drinks = ProposalParser.drinks(input)
+                require(drinks.size == 1)
+                require(kotlin.math.abs(requireNotNull(drinks.single().volume(bottleMl = null)) - 250.0) <= 0.5)
+                require(ProposalParser.parse(input).isEmpty())
+                require(!ProposalParser.replacesOpenProposal(input))
+                true
+            }.getOrDefault(false)
+            println("CL-09b $label: input=${reply.inputTokens} cacheRead=${reply.cacheRead} cacheWrite=${reply.cacheWrite} output=${reply.outputTokens} ms=$elapsed valid=$valid")
+            return ReplayExperiment.Sample(reply.model, reply.promptVersion, reply.inputTokens, reply.outputTokens,
+                reply.cacheWrite, reply.cacheRead, elapsed, valid)
         }
+        val results = cases.mapIndexed { index, (baseline, candidate) ->
+            // Alternate pair order to reduce, not eliminate, systematic cache/order bias.
+            if (index % 2 == 0) {
+                val a = sample("$index full", baseline)
+                ReplayExperiment.PairResult(a, sample("$index candidate", candidate.messages))
+            } else {
+                val b = sample("$index candidate", candidate.messages)
+                ReplayExperiment.PairResult(sample("$index full", baseline), b)
+            }
+        }
+        val report = ReplayExperiment.report(results)
+        println("CL-09b paired report: pairs=${report.pairs} comparable=${report.comparable} baselineValid=${report.baselineValid} candidateValid=${report.candidateValid} baselineCostPerSuccess=${report.baselineCostPerSuccess} candidateCostPerSuccess=${report.candidateCostPerSuccess} savingsFraction=${report.savingsFraction} eligible=${report.eligibleForFurtherReview}")
+        assertEquals("Complete matched observations required", results.size, report.comparable)
+        assertEquals("Baseline fixture correctness", results.size, report.baselineValid)
+        assertEquals("Candidate fixture correctness", results.size, report.candidateValid)
+        assertTrue("Positive measured savings required for further review", report.eligibleForFurtherReview)
     }
 
     @Test fun `CL-05f food chat request is accepted on every route`() {

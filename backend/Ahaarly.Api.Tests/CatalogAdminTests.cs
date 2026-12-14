@@ -266,6 +266,10 @@ public sealed class CatalogAdminTests
         Assert.Contains(EditUrl, search);
         Assert.DoesNotContain("Masala Chana", await admin.GetStringAsync("/admin/catalog?q=unrelated"));
         var initial = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        var unknown = initial.GetProperty("nutritionInsights");
+        Assert.Equal("LI-2026-2", unknown.GetProperty("ruleset").GetString());
+        Assert.Empty(unknown.GetProperty("labels").EnumerateArray());
+        Assert.All(unknown.GetProperty("checks").EnumerateArray(), check => Assert.Equal("not_checked", check.GetProperty("outcome").GetString()));
         Assert.Equal(120, initial.GetProperty("product").GetProperty("nutrients").GetProperty("sodium").GetDecimal());
         // LI-17: derived insights are siblings, never stored as product nutrients.
         var insights = initial.GetProperty("insights");
@@ -285,11 +289,17 @@ public sealed class CatalogAdminTests
         form["reason"] = "Correct the printed name";
         form["name"] = "Masala Chana & Makhana";
         form["sodium"] = "800";
+        form["nutritionClassification"] = "food";
+        form["nutritionClassificationEvidence"] = "Pack identifies roasted chana snack.";
         Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, EditUrl, form)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await PostForm(admin, EditUrl, form)).StatusCode);
         Assert.Contains("Version 1", await admin.GetStringAsync(EditUrl));
         var updated = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
         Assert.Equal(2, updated.GetProperty("version").GetInt32());
+        Assert.Equal("food", updated.GetProperty("product").GetProperty("nutritionClassification").GetString());
+        var v2Labels = updated.GetProperty("nutritionInsights").GetProperty("labels").EnumerateArray().Select(x => x.GetProperty("id").GetString()).ToArray();
+        Assert.Contains("high_protein", v2Labels);
+        Assert.Contains("high_salt", v2Labels);
         Assert.Contains(updated.GetProperty("insights").GetProperty("labels").EnumerateArray(),
             item => item.GetProperty("id").GetString() == "high_salt" && item.GetProperty("value").GetDouble() == 2.0);
 
@@ -410,6 +420,179 @@ public sealed class CatalogAdminTests
     }
 
     [Fact]
+    public async Task LI_27b_preview_is_operator_only_read_only_and_matches_publication_evidence()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var outsider = Admin(harness, keys.Token("outsider@example.com"));
+        using var phone = await PhoneAsync(harness, google);
+        const string preview = "/admin/nutrition-preview";
+        var form = ProductForm();
+        form["nutritionClassification"] = "food";
+        form["nutritionClassificationEvidence"] = "Synthetic snack pack";
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(outsider, preview, form)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(admin, preview, form, null)).StatusCode);
+        var proposed = await PostForm(admin, preview, form);
+        Assert.Equal(HttpStatusCode.OK, proposed.StatusCode);
+        Assert.Equal("no-store", proposed.Headers.CacheControl?.ToString());
+        var html = await proposed.Content.ReadAsStringAsync();
+        Assert.Contains("Provisional", html);
+        Assert.Contains("LI-2026-2", html);
+        Assert.Contains("High in protein", html);
+        Assert.Contains("Low sodium", html);
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.GetAsync(ProductUrl)).StatusCode);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/catalog/new", form)).StatusCode);
+
+        using var scope = harness.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        var before = await db.Audit.CountAsync();
+        form["sodium"] = "800";
+        var corrected = await (await PostForm(admin, preview, form)).Content.ReadAsStringAsync();
+        Assert.Contains("High in salt", corrected);
+        Assert.Contains("<strong>Added:</strong>", corrected);
+        Assert.Contains("<strong>Removed:</strong> Low sodium", corrected);
+        Assert.Contains("Compared with approved version 1", corrected);
+        form["name"] = "Changed identity";
+        var stale = await (await PostForm(admin, preview, form)).Content.ReadAsStringAsync();
+        Assert.Contains("Classification evidence will be cleared", stale);
+        Assert.Contains("classification_or_basis", stale);
+        form["protein_g"] = "invalid";
+        var invalid = await (await PostForm(admin, preview, form)).Content.ReadAsStringAsync();
+        Assert.Contains("complete or correct", invalid);
+        Assert.Equal(before, await db.Audit.CountAsync());
+        Assert.Empty(await db.Drafts.ToArrayAsync());
+        Assert.Equal(1, (await db.Products.AsNoTracking().SingleAsync()).Version);
+
+        form = ProductForm();
+        form["nutritionClassification"] = "food";
+        form["nutritionClassificationEvidence"] = "Synthetic snack pack";
+        form["sodium"] = "800";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/review/new", form)).StatusCode);
+        var queue = await admin.GetStringAsync("/admin/review");
+        Assert.Contains("Latest draft · provisional", queue);
+        var review = await admin.GetStringAsync(ReviewUrl);
+        Assert.Contains("Draft preview", review);
+        Assert.Contains("Approved version 1", review);
+        Assert.Contains("High in salt", review);
+        Assert.Contains("Low sodium", review);
+        Assert.Equal(1, (await db.Products.AsNoTracking().SingleAsync()).Version);
+        var lookup = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        Assert.Equal(120, lookup.GetProperty("product").GetProperty("nutrients").GetProperty("sodium").GetDecimal());
+    }
+
+    [Fact]
+    public async Task LI_27a_discovery_uses_AND_filters_and_preserves_sparse_continuations()
+    {
+        await using var harness = await TestOrigin.CreateAsync();
+        using var scope = harness.Factory.Services.CreateScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<ProductCatalog>();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDb>();
+        static string Code(int number)
+        {
+            var prefix = number.ToString("D13");
+            var sum = prefix.Select((digit, i) => (digit - '0') * (i % 2 == 0 ? 3 : 1)).Sum();
+            return prefix + (10 - sum % 10) % 10;
+        }
+        for (var number = 1; number <= 105; number++)
+        {
+            var classified = number != 1;
+            var nutrients = new Dictionary<string, decimal>(CatalogFixtures.Product.Nutrients!)
+                { ["protein_g"] = number >= 101 || number == 1 ? 18 : 4 };
+            if (number == 102) nutrients.Remove("sodium");
+            if (number == 103) nutrients["sodium"] = 800;
+            var product = CatalogFixtures.Product with
+            {
+                Barcode = Code(number), Nutrients = nutrients,
+                NutritionClassification = classified ? "food" : null,
+                NutritionClassificationEvidence = classified ? "Synthetic snack pack" : null,
+            };
+            await catalog.PublishAsync(new("add", product, 0), Operator, default);
+            if (number == 105) await catalog.PublishAsync(new("retire", product, 1, "Synthetic retirement"), Operator, default);
+        }
+        var filter = new HashSet<string> { "high_protein", "low_sodium" };
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var first = await catalog.DiscoverAsync("kafi mas", filter, 0, default);
+        Assert.Equal(100, first.Examined);
+        Assert.Empty(first.Products);
+        Assert.Equal(1, first.Incomplete);
+        Assert.Equal(100, first.NextOffset);
+        var next = await catalog.DiscoverAsync("kafi mas", filter, first.NextOffset!.Value, default);
+        Assert.Equal(4, next.Examined);
+        Assert.Equal(1, next.Incomplete);
+        Assert.Null(next.NextOffset);
+        Assert.Equal(new[] { Code(101), Code(104) }, next.Products.Select(p => p.Barcode));
+        Assert.All(next.Products, hit => Assert.All(filter, id => Assert.Contains(id, hit.LabelIds)));
+        Assert.Equal(2, await db.Products.AsNoTracking().CountAsync(row => row.Served));
+        var browse = await catalog.DiscoverAsync("", new HashSet<string>(), 0, default);
+        Assert.Equal(20, browse.Products.Count);
+        Assert.Equal(20, browse.Examined);
+        Assert.Equal(20, browse.NextOffset);
+        Assert.Equal(1, browse.Products.Count(hit => hit.Barcode == Code(1)));
+        Assert.Empty(browse.Products.Single(hit => hit.Barcode == Code(1)).LabelIds);
+        Console.WriteLine("LI-27a bounded SQLite discovery (105 seeded products): {0} ms", timer.ElapsedMilliseconds);
+    }
+
+    [Fact]
+    public async Task LI_27a_search_endpoint_requires_session_and_rejects_unknown_filters()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var anonymous = harness.Factory.CreateClient();
+        using var phone = await PhoneAsync(harness, google);
+        using var admin = Admin(harness, keys.Token());
+        const string path = "/api/v1/catalog/search";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync(path, new { query = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await phone.PostAsJsonAsync(path, new { labelIds = new[] { "gluten_free" } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await phone.PostAsJsonAsync(path, new { offset = -1 })).StatusCode);
+        var form = ProductForm();
+        form["nutritionClassification"] = "food";
+        form["nutritionClassificationEvidence"] = "Synthetic snack pack.";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/catalog/new", form)).StatusCode);
+        var response = await phone.PostAsJsonAsync(path, new { query = "Masala", labelIds = new[] { "high_protein", "low_sodium" } });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("LI-2026-2", json.GetProperty("ruleset").GetString());
+        Assert.Single(json.GetProperty("products").EnumerateArray());
+        var result = json.GetProperty("products")[0];
+        Assert.Contains("high_protein", result.GetProperty("labelIds").EnumerateArray().Select(x => x.GetString()));
+        Assert.Contains("low_sodium", result.GetProperty("labelIds").EnumerateArray().Select(x => x.GetString()));
+        Assert.False(result.TryGetProperty("ingredients", out _));
+    }
+
+    [Fact]
+    public async Task LI_25a_classification_requires_evidence_and_is_cleared_on_changed_identity()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+
+        var form = ProductForm();
+        form["nutritionClassification"] = "food";
+        var invalid = await PostForm(admin, "/admin/catalog/new", form);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Contains("error-nutritionClassificationEvidence", await invalid.Content.ReadAsStringAsync());
+        form["nutritionClassificationEvidence"] = "Printed pack identifies a roasted snack.";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, "/admin/catalog/new", form)).StatusCode);
+        var approved = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        Assert.Equal("food", approved.GetProperty("product").GetProperty("nutritionClassification").GetString());
+        Assert.NotEmpty(approved.GetProperty("nutritionInsights").GetProperty("labels").EnumerateArray());
+
+        form["version"] = "1";
+        form["reason"] = "Correct product identity";
+        form["name"] = "Corrected product name";
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, EditUrl, form)).StatusCode);
+        var revised = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        Assert.Equal(2, revised.GetProperty("version").GetInt32());
+        Assert.False(revised.GetProperty("product").TryGetProperty("nutritionClassification", out _));
+        Assert.Empty(revised.GetProperty("nutritionInsights").GetProperty("labels").EnumerateArray());
+    }
+
+    [Fact]
     public async Task SC_24_SC_25_SC_26_mcp_requires_access_and_queues_versioned_changes_for_review()
     {
         using var keys = new AccessIssuer();
@@ -456,10 +639,11 @@ public sealed class CatalogAdminTests
         var mcpProduct = await Tool(operatorClient, "get_product", new { barcode = CatalogFixtures.Barcode });
         var apiProduct = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
         Assert.Equal(apiProduct.GetProperty("insights").ToString(), mcpProduct.GetProperty("insights").ToString());
+        Assert.Equal(apiProduct.GetProperty("nutritionInsights").ToString(), mcpProduct.GetProperty("nutritionInsights").ToString());
 
         var update = await Tool(operatorClient, "update_product", new
         {
-            barcode = CatalogFixtures.Barcode, changes = new { nutrients = new { sodium = 150 } },
+            barcode = CatalogFixtures.Barcode, changes = new { nutrients = new { sodium = 150 }, nutritionClassification = "food", nutritionClassificationEvidence = "Pack identifies roasted chana snack." },
             reason = "Updated label",
         });
         Assert.Contains("Previously 120", await operatorClient.GetStringAsync(ReviewUrl));
@@ -468,6 +652,10 @@ public sealed class CatalogAdminTests
         var current = await Tool(operatorClient, "get_product", new { barcode = CatalogFixtures.Barcode });
         Assert.Equal(2, current.GetProperty("version").GetInt32());
         Assert.Equal(150, current.GetProperty("product").GetProperty("nutrients").GetProperty("sodium").GetDecimal());
+        Assert.Equal("food", current.GetProperty("product").GetProperty("nutritionClassification").GetString());
+        Assert.Contains(current.GetProperty("nutritionInsights").GetProperty("labels").EnumerateArray(), label => label.GetProperty("id").GetString() == "high_protein");
+        var currentApi = await phone.GetFromJsonAsync<JsonElement>(ProductUrl);
+        Assert.Equal(currentApi.GetProperty("nutritionInsights").ToString(), current.GetProperty("nutritionInsights").ToString());
         Assert.Equal(350, current.GetProperty("product").GetProperty("nutrients").GetProperty("kcal").GetDecimal());
 
         await Tool(operatorClient, "update_product", new
@@ -526,6 +714,38 @@ public sealed class CatalogAdminTests
         var audit = await db.Audit.SingleAsync();
         Assert.DoesNotContain("user@example.com", audit.Before!);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SC_12a_review_queue_search_filters_and_overview_links_use_pending_product_data()
+    {
+        using var keys = new AccessIssuer();
+        using var google = new TestGoogleIssuer();
+        await using var harness = await OriginAsync(keys, google);
+        using var admin = Admin(harness, keys.Token());
+        using var phone = await PhoneAsync(harness, google);
+        var input = CatalogFixtures.Product with { AppVersion = "0.15.0", LabelReader = "claude_image" };
+        Assert.Equal(HttpStatusCode.Accepted, (await phone.PostAsJsonAsync("/api/v1/catalog/drafts", input)).StatusCode);
+        var overview = await admin.GetStringAsync("/admin");
+        Assert.Contains("/admin/review?source=android", overview);
+        Assert.Contains("Search approved catalog", overview);
+        var matching = await admin.GetStringAsync("/admin/review?q=masala%20kitchen&source=android&action=add");
+        Assert.Contains("Masala Chana", matching);
+        Assert.Contains("Kitchen", matching);
+        Assert.Contains(ReviewUrl, matching);
+        Assert.DoesNotContain("name=\"draft\"", matching);
+        Assert.Contains(ReviewUrl, await admin.GetStringAsync("/admin/review?q=1234567890128"));
+        Assert.Contains("No drafts match these filters.", await admin.GetStringAsync("/admin/review?q=unknown"));
+        Assert.Contains("No drafts match these filters.", await admin.GetStringAsync("/admin/review?source=via_mcp"));
+        Assert.Contains("No drafts match these filters.", await admin.GetStringAsync("/admin/review?action=update"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/admin/review?source=unknown")).StatusCode);
+        Assert.Contains("No drafts match these filters.", await admin.GetStringAsync("/admin/review?q=%25"));
+        Assert.DoesNotContain("user@example.com", matching);
+        Assert.Equal(HttpStatusCode.Found, (await PostForm(admin, ReviewUrl, new()
+        {
+            ["reject"] = "yes", ["reason"] = "Fixture review complete",
+        })).StatusCode);
+        Assert.Contains("No drafts match these filters.", await admin.GetStringAsync("/admin/review?source=android"));
     }
 
     [Fact]

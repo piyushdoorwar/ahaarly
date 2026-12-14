@@ -16,6 +16,7 @@ internal static class AdminEndpoints
         admin.MapGet("/stats", async (CatalogDb db, LookupSnapshot snapshots, TimeProvider time, CancellationToken ct) =>
             Results.Ok(await Stats(db, snapshots, time, ct)));
         admin.MapGet("/catalog", List);
+        admin.MapPost("/nutrition-preview", NutritionPreview);
         admin.MapGet("/catalog/new", () => AdminViews.Form(new Dictionary<string, string> { ["basis"] = "g" }));
         admin.MapPost("/catalog/new", SaveNew);
         admin.MapGet("/catalog/{barcode}", Detail);
@@ -82,7 +83,10 @@ internal static class AdminEndpoints
 
     private static async Task<IResult> Home(CatalogDb db, LookupSnapshot snapshots, TimeProvider time,
         AccountAdmission admission, CancellationToken ct) =>
-        AdminViews.Home(await Stats(db, snapshots, time, ct), await admission.ReadAsync(db, ct));
+        AdminViews.Home(await Stats(db, snapshots, time, ct), await admission.ReadAsync(db, ct),
+            await db.Drafts.AsNoTracking().Where(row => row.ReviewedAt == null)
+                .GroupBy(row => row.Channel).Select(g => new { Channel = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Channel, x => x.Count, ct));
 
     private static async Task<IResult> Admit(HttpContext http, CatalogDb db, AccountAdmission admission, CancellationToken ct)
     {
@@ -117,6 +121,25 @@ internal static class AdminEndpoints
         var page = Page(http);
         var retired = http.Request.Query["retired"] == "1";
         return AdminViews.List(await catalog.SearchAsync(query, page, retired, ct), query, page, retired);
+    }
+
+    private static async Task<IResult> NutritionPreview(HttpContext http, ProductCatalog catalog, CancellationToken ct)
+    {
+        if (!http.Request.HasFormContentType) return Results.StatusCode(415);
+        if (http.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()
+            is { IsReadOnly: false } limit) limit.MaxRequestBodySize = 64 * 1024;
+        var form = await AdminForm.Read(http, ct);
+        var barcode = new ProductLookupRequest(form.Get("barcode")?.Trim() ?? "").CanonicalBarcode();
+        var current = barcode is null ? null : await catalog.GetAsync(barcode, ct);
+        ProductData? previousDraft = null;
+        if (!string.IsNullOrEmpty(form.Get("nutritionPreviewDraftId")))
+        {
+            if (!Guid.TryParse(form.Get("nutritionPreviewDraftId"), out var id) ||
+                await catalog.FindDraftAsync(id, ct) is not { } draft || draft.Barcode != barcode || draft.Action == "retire")
+                return Results.StatusCode(409);
+            previousDraft = ProductRules.Read(draft.Document);
+        }
+        return Results.Content(AdminNutritionPreview.FromFields(form.Fields, current, previousDraft), "text/html; charset=utf-8");
     }
 
     private static async Task<IResult> Detail(string barcode, ProductCatalog catalog, CatalogDb db,
@@ -209,8 +232,18 @@ internal static class AdminEndpoints
         });
     }
 
-    private static async Task<IResult> Queue(HttpContext http, ProductCatalog catalog, CancellationToken ct) =>
-        AdminViews.Queue(await catalog.QueueAsync(AdminAccess.Actor(http), Page(http), ct), Page(http));
+    private static async Task<IResult> Queue(HttpContext http, ProductCatalog catalog, CancellationToken ct)
+    {
+        var query = http.Request.Query["q"].ToString().Trim();
+        var source = http.Request.Query["source"].ToString();
+        var action = http.Request.Query["action"].ToString();
+        if (query.Length > 200 || source is not ("" or "android" or "via_mcp" or "admin") ||
+            action is not ("" or "add" or "update" or "retire" or "restore"))
+            return AdminViews.Problem("Choose a valid filter and use 200 characters or fewer.", 400);
+        var filter = new ReviewFilter(query, source, action);
+        var page = Page(http);
+        return AdminViews.Queue(await catalog.QueueAsync(AdminAccess.Actor(http), page, ct, filter), page, filter);
+    }
 
     private static async Task<IResult> ReviewGroup(string barcode, ProductCatalog catalog, CancellationToken ct)
     {
@@ -264,7 +297,8 @@ internal static class AdminEndpoints
     {
         var draft = (await catalog.DraftsAsync(barcode, ct)).FirstOrDefault(row => row.Id == id);
         return draft is null || draft.Action == "retire" ? AdminViews.Problem("Editable draft not found.", 404) :
-            AdminViews.Form(AdminForm.ValuesFor(ProductRules.Read(draft.Document)), draft: draft);
+            AdminViews.Form(AdminForm.ValuesFor(ProductRules.Read(draft.Document)), draft: draft,
+                comparison: await catalog.GetAsync(barcode, ct));
     }
 
     private static async Task<IResult> SaveDraft(string barcode, Guid id, HttpContext http,
@@ -277,7 +311,7 @@ internal static class AdminEndpoints
         var product = form.Product(barcode);
         var reason = form.Reason();
         if (form.Errors.Count != 0)
-            return AdminViews.Form(form.Fields, form.Errors, draft: draft);
+            return AdminViews.Form(form.Fields, form.Errors, draft: draft, comparison: await catalog.GetAsync(barcode, ct));
         return await Change(async () =>
         {
             await catalog.ReviseDraftAsync(barcode, id, product, reason!, AdminAccess.Actor(http), "admin", ct);
@@ -299,7 +333,7 @@ internal static class AdminEndpoints
             product = form.Product(barcode);
             reason = form.Reason();
             if (form.Errors.Count != 0)
-                return AdminViews.Form(form.Fields, form.Errors, draft: draft);
+                return AdminViews.Form(form.Fields, form.Errors, draft: draft, comparison: await catalog.GetAsync(barcode, ct));
         }
         return await Change(async () =>
         {
@@ -395,7 +429,9 @@ internal sealed class AdminForm(Dictionary<string, string> fields)
         var product = ProductRules.Validate(new(barcode ?? Get("barcode"), Get("name"),
             Get("brand"), Get("quantity"), Get("basis"), values, Get("servingSize"), Get("ingredients"),
             Get("fssaiLicense"), Get("source"), Get("sourceUrl"), Get("barcodeMatch").NullIfEmpty(),
-            Get("labelReader").NullIfEmpty(), Get("appVersion")), errors);
+            Get("labelReader").NullIfEmpty(), Get("appVersion"),
+            NutritionClassification: Get("nutritionClassification").NullIfEmpty(),
+            NutritionClassificationEvidence: Get("nutritionClassificationEvidence").NullIfEmpty()), errors);
         foreach (var error in errors)
             Errors.TryAdd(error.Key, error.Value);
         return product;
@@ -418,6 +454,8 @@ internal sealed class AdminForm(Dictionary<string, string> fields)
             ["barcodeMatch"] = product.BarcodeMatch ?? "",
             ["labelReader"] = product.LabelReader ?? "",
             ["appVersion"] = product.AppVersion ?? "",
+            ["nutritionClassification"] = product.NutritionClassification ?? "",
+            ["nutritionClassificationEvidence"] = product.NutritionClassificationEvidence ?? "",
         };
         foreach (var (key, amount) in product.Nutrients ?? [])
             result[key] = amount.ToString(CultureInfo.InvariantCulture);

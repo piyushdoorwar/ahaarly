@@ -113,7 +113,8 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
                     isNewer -> "Ahaarly ${release.version} is available"
                     else -> "Ahaarly is up to date"
                 }
-                _about.value = _about.value.copy(automatic = auto, status = status)
+                // LK-31: a save in progress owns the switch value until it finishes.
+                _about.value = _about.value.let { it.copy(automatic = if (it.savingAutomatic) it.automatic else auto, status = status) }
                 val update = _state.value
                 val newerThanFailed = update is UpdateUiState.Failed && release != null &&
                     release.appVersion > update.release.appVersion
@@ -141,11 +142,20 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
 
     fun checkManually() = refresh(manual = true)
 
+    /** LK-31: the switch moves only after the preference is saved; a failure keeps the saved value. */
     fun setAutomatic(enabled: Boolean) {
-        _about.value = _about.value.copy(automatic = enabled)
+        _about.value = _about.value.startAutomatic(enabled) ?: return
         viewModelScope.launch {
-            store.setAutomatic(enabled)
-            if (enabled) refresh()
+            val saved = try {
+                store.setAutomatic(enabled)
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            _about.value = _about.value.finishAutomatic(enabled, saved)
+            if (saved && enabled) refresh()
         }
     }
 

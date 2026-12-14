@@ -8,9 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -18,12 +17,23 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -37,6 +47,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.piyushdoorwar.ahaarly.ui.components.CompactInfoGroup
+import com.piyushdoorwar.ahaarly.ui.components.BetweenRowsDivider
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.core.time.DayBoundary
 import com.piyushdoorwar.ahaarly.core.usage.UsageBucket
 import com.piyushdoorwar.ahaarly.core.usage.UsageCall
@@ -46,6 +59,12 @@ import com.piyushdoorwar.ahaarly.core.usage.UsagePricing
 import com.piyushdoorwar.ahaarly.core.usage.MealGroup
 import java.time.LocalDate
 import com.piyushdoorwar.ahaarly.ui.components.SegmentedBar
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheet
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
+import com.piyushdoorwar.ahaarly.ui.components.rememberModalEntryFocus
+import com.piyushdoorwar.ahaarly.ui.components.ActionSheetRow
+import com.piyushdoorwar.ahaarly.ui.components.TooltipIconButton
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import com.piyushdoorwar.ahaarly.ui.components.SwatchRow
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.text.NumberFormat
@@ -77,6 +96,20 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     val clearFeedback by vm.usageClear.collectAsStateWithLifecycle()
     var period by rememberSaveable { mutableStateOf(UsagePeriod.WEEK) }
+    var showFeatures by rememberSaveable { mutableStateOf(false) }
+    var showCalls by rememberSaveable { mutableStateOf(false) }
+    var showPricing by rememberSaveable { mutableStateOf(false) }
+    var usageOptions by rememberSaveable { mutableStateOf(false) }
+    var clearRequested by remember { mutableStateOf(false) }
+    val usageOpener = remember { FocusRequester() }
+    val periodFallback = remember { FocusRequester() }
+    val modalFocus = rememberModalFocusOwner()
+    // Keep the sheet-to-confirmation transition within one focus ownership chain.
+    LaunchedEffect(clearFeedback.dialogOpen) {
+        if (clearFeedback.dialogOpen) usageOptions = false
+    }
+    modalFocus.RestoreWhenClosed(usageOptions || clearFeedback.dialogOpen,
+        preferFallback = clearRequested && clearFeedback.cleared)
     val zone = ZoneId.systemDefault()
     val today = DayBoundary.dayOf(Instant.now(), zone)
     val all = remember(rows) {
@@ -93,41 +126,67 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val time = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH) }
     val dayLabel = remember { DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH) }
 
-    SettingsPage("Usage", onBack) {
+    SettingsPage("Usage", onBack, groupSpacing = AhaarlySpacing.xl) {
         item {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                UsagePeriod.entries.forEachIndexed { index, option ->
-                    SegmentedButton(period == option, { period = option },
-                        SegmentedButtonDefaults.itemShape(index, UsagePeriod.entries.size)) { Text(option.label) }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (LocalDensity.current.fontScale > 1.3f && maxWidth < 360.dp) {
+                    Column(Modifier.fillMaxWidth().selectableGroup()) {
+                        UsagePeriod.entries.forEach { option ->
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .then(if (period == option) Modifier.focusRequester(periodFallback) else Modifier)
+                                .selectable(period == option, role = Role.RadioButton, onClick = { period = option }),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(period == option, onClick = null)
+                                Text(option.label)
+                            }
+                        }
+                    }
+                } else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    UsagePeriod.entries.forEachIndexed { index, option ->
+                        SegmentedButton(period == option, { period = option },
+                            SegmentedButtonDefaults.itemShape(index, UsagePeriod.entries.size),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                                .then(if (period == option) Modifier.focusRequester(periodFallback) else Modifier)) { Text(option.label) }
+                    }
                 }
             }
         }
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Headline("Tokens", tokens(summary.mix.total))
-                Headline("Calls", summary.calls.size.toString())
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Estimated cost (USD)", style = MaterialTheme.typography.titleMedium)
+            SettingsStatusCard {
                 val amount = when {
                     cost.knownCalls == 0 && cost.unknownCalls == 0 -> "No recorded calls"
                     cost.knownCalls == 0 -> "Cost not known"
-                    cost.unknownCalls > 0 -> "Known subtotal: ${UsagePricing.usd(cost.knownCost)}"
                     else -> UsagePricing.usd(cost.knownCost)
                 }
-                Text(amount, style = MaterialTheme.typography.headlineMedium)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
+                    CompactInfoGroup(Modifier.weight(1f)) {
+                        Text("Estimated AI cost (USD)", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                        if (cost.knownCalls > 0 && cost.unknownCalls > 0) Text("Known subtotal", color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                        Text(amount, style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
+                    }
+                    if (rows.isNotEmpty()) TooltipIconButton(AppIcons.more, "Usage options", tint = colors.muted,
+                        enabled = !clearFeedback.busy, modifier = Modifier.focusRequester(usageOpener)) {
+                        clearRequested = false
+                        modalFocus.capture(usageOpener, periodFallback)
+                        usageOptions = true
+                    }
+                }
                 if (cost.unknownCalls > 0) Text("Cost not known for ${cost.unknownCalls} call(s). Total and average unavailable.", color = colors.muted)
-                Text("Average per logged meal: ${cost.averagePerMeal?.let(UsagePricing::usd) ?: "—"}")
-                Text("${cost.mealCount} meal groups in this period (food day and meal type; repeated snacks grouped). Includes all API calls and non-AI meals.",
-                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                CostPricingNote()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.l)) {
+                    Column(Modifier.weight(1f)) { Headline("Tokens", tokens(summary.mix.total)) }
+                    Column(Modifier.weight(1f)) { Headline("Calls", summary.calls.size.toString()) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Average per logged meal", Modifier.weight(1f), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(cost.averagePerMeal?.let(UsagePricing::usd) ?: "—", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+                }
+                Text(UsagePricing.ESTIMATE_NOTE, color = colors.muted, style = MaterialTheme.typography.bodySmall)
             }
         }
         item { TokenBars(summary.buckets, period, zone) }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text("Token mix", style = MaterialTheme.typography.titleMedium)
                 val mix = summary.mix
                 val parts = listOf(
@@ -143,10 +202,10 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             }
         }
         if (summary.byPurpose.isNotEmpty()) item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("By feature", style = MaterialTheme.typography.titleMedium)
-                summary.byPurpose.forEach { part ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
+                SettingsDisclosure("Usage by feature", showFeatures) { showFeatures = !showFeatures }
+                if (showFeatures) summary.byPurpose.forEach { part ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = AhaarlySpacing.xs)) {
                         Text(purposeLabel(part.purpose), Modifier.weight(1f).alignByBaseline())
                         Text("${part.calls} ${if (part.calls == 1) "call" else "calls"} · ${tokens(part.tokens)}",
                             Modifier.alignByBaseline(), color = colors.muted, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
@@ -154,15 +213,16 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 }
             }
         }
-        item { Text("Calls", style = MaterialTheme.typography.titleMedium) }
-        if (summary.calls.isEmpty()) item { Text("No Claude calls in this period.", color = colors.muted) }
-        summary.calls.groupBy(summary::dayOf).forEach { (day, calls) ->
+        if (summary.calls.isNotEmpty()) item { SettingsDisclosure("API call history", showCalls) { showCalls = !showCalls } }
+        else item { Text("No Claude calls in this period.", color = colors.muted) }
+        if (showCalls) summary.calls.groupBy(summary::dayOf).forEach { (day, calls) ->
             item(key = "day-$day") {
                 Text(if (day == today) "Today" else day.format(dayLabel), style = MaterialTheme.typography.labelLarge,
-                    color = colors.muted, modifier = Modifier.padding(top = 4.dp))
+                    color = colors.muted, modifier = Modifier.padding(top = AhaarlySpacing.xs))
             }
-            items(calls, key = UsageCall::id) { call ->
+            itemsIndexed(calls, key = { _, call -> call.id }) { index, call ->
                 Column {
+                    BetweenRowsDivider(index, modifier = Modifier.padding(bottom = AhaarlySpacing.s))
                     Row(Modifier.fillMaxWidth()) {
                         Text("${Instant.ofEpochMilli(call.at).atZone(zone).format(time)} · ${purposeLabel(call.purpose)}",
                             Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -172,13 +232,14 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                         color = colors.muted, style = MaterialTheme.typography.bodySmall)
                     Text(UsagePricing.cost(call)?.let(UsagePricing::usd) ?: "Cost not known",
                         color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                    HorizontalDivider(Modifier.padding(top = 8.dp), color = colors.border)
                 }
             }
         }
-        if (rows.isNotEmpty()) item {
-            TextButton(onClick = vm::requestUsageClear, enabled = !clearFeedback.busy) {
-                Text("Clear usage log", color = colors.danger)
+        item {
+            SettingsDisclosure("How costs are calculated", showPricing) { showPricing = !showPricing }
+            if (showPricing) {
+                Text("${cost.mealCount} meal groups in this period (food day and meal type; repeated snacks grouped). Includes all API calls and non-AI meals.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                CostPricingNote()
             }
         }
         if (clearFeedback.cleared) item {
@@ -186,10 +247,16 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
+    if (usageOptions && !clearFeedback.dialogOpen) ActionSheet(onDismiss = { usageOptions = false }, title = "Usage options") {
+        ActionSheetRow("Clear usage log", icon = AppIcons.delete, danger = true, enabled = !clearFeedback.busy) {
+            clearRequested = true
+            vm.requestUsageClear()
+        }
+    }
     if (clearFeedback.dialogOpen) AlertDialog(
         onDismissRequest = vm::cancelUsageClear, title = { Text("Clear usage log?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Text("This removes all saved API usage rows.")
                 if (clearFeedback.busy) Text("Clearing…",
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -204,14 +271,21 @@ fun UsageScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 Text(if (clearFeedback.busy) "Clearing…" else "Clear", color = colors.danger)
             }
         },
-        dismissButton = { TextButton(onClick = vm::cancelUsageClear, enabled = !clearFeedback.busy) { Text("Cancel") } },
+        dismissButton = { UsageClearCancel(vm::cancelUsageClear, enabled = !clearFeedback.busy) },
     )
+}
+
+/** LK-21: safe entry, including when a failed clear enables cancellation again. */
+@Composable
+internal fun UsageClearCancel(onClick: () -> Unit, enabled: Boolean) {
+    val modifier = if (enabled) Modifier.focusRequester(rememberModalEntryFocus()) else Modifier
+    TextButton(onClick = onClick, enabled = enabled, modifier = modifier) { Text("Cancel") }
 }
 
 @Composable
 private fun Headline(label: String, value: String) {
     val colors = LocalAhaarlyColors.current
-    Column {
+    CompactInfoGroup {
         Text(label, color = colors.muted, style = MaterialTheme.typography.labelMedium)
         Text(value, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
             color = colors.ink)
@@ -227,11 +301,13 @@ private fun TokenBars(buckets: List<UsageBucket>, period: UsagePeriod, zone: Zon
     val peakIndex = buckets.indexOfFirst { it.tokens == peak && peak > 0 }
     val format = DateTimeFormatter.ofPattern(if (period == UsagePeriod.TODAY) "HH:mm" else "EEE d MMM", Locale.ENGLISH)
     fun label(index: Int) = Instant.ofEpochMilli(buckets[index].start).atZone(zone).format(format)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(if (period == UsagePeriod.TODAY) "Tokens per hour" else "Tokens per day", style = MaterialTheme.typography.titleMedium)
-        val shown = selected ?: peakIndex.takeIf { it >= 0 }
-        Text(shown?.let { "${label(it)} · ${tokens(buckets[it].tokens)} tokens${if (selected == null) " (peak)" else ""}" }
-            ?: "No usage yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+        CompactInfoGroup {
+            Text(if (period == UsagePeriod.TODAY) "Tokens per hour" else "Tokens per day", style = MaterialTheme.typography.titleMedium)
+            val shown = selected ?: peakIndex.takeIf { it >= 0 }
+            Text(shown?.let { "${label(it)} · ${tokens(buckets[it].tokens)} tokens${if (selected == null) " (peak)" else ""}" }
+                ?: "No usage yet", color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+        }
         Canvas(
             Modifier.fillMaxWidth().height(140.dp)
                 .semantics { contentDescription = buckets.indices.joinToString { "${label(it)} ${buckets[it].tokens} tokens" } }

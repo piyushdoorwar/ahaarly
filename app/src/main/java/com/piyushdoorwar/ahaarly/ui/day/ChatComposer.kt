@@ -1,5 +1,6 @@
 package com.piyushdoorwar.ahaarly.ui.day
 
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,6 +59,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -88,6 +92,24 @@ internal fun composerControl(hasContent: Boolean, canStopReply: Boolean): Compos
     else -> ComposerControl.MIC
 }
 
+/** LK-27: the Send gate supplies an actionable explanation only for a visible Send control.
+ * An empty draft is normal; its internal eligibility reason must not appear as helper text. */
+internal fun composerSendReason(enabled: Boolean, listening: Boolean, hasContent: Boolean): String? = when {
+    !enabled -> "Wait for the current action to finish."
+    listening -> "Finish or cancel dictation to send."
+    !hasContent -> "Type a message or attach a photo."
+    else -> null
+}
+
+/** DC-09 / LK-27: photo capacity never blocks an otherwise available barcode route. */
+internal data class AttachmentCapacity(val reason: String?, val canAddPhoto: Boolean, val canOpen: Boolean)
+
+internal fun attachmentCapacity(count: Int, hasBarcode: Boolean, enabled: Boolean = true): AttachmentCapacity {
+    val reason = if (count >= PhotoPolicy.MAX_ATTACHMENTS)
+        "Maximum ${PhotoPolicy.MAX_ATTACHMENTS} photos per message. Remove a photo to add another." else null
+    return AttachmentCapacity(reason, enabled && reason == null, enabled && (reason == null || hasBarcode))
+}
+
 @Composable
 fun ChatComposer(
     draft: ChatDraft, enabled: Boolean, vm: DraftActions, draftId: String, modifier: Modifier = Modifier,
@@ -106,8 +128,11 @@ fun ChatComposer(
     var attachmentDraft by rememberSaveable { mutableStateOf(draftId) }
     val colors = LocalAhaarlyColors.current
     val slots = PhotoPolicy.MAX_ATTACHMENTS - draft.photos.size
+    val capacity = attachmentCapacity(draft.photos.size, onBarcode != null, enabled)
     val hasContent = draft.text.isNotBlank() || draft.photos.isNotEmpty()
-    val canSend = enabled && !dictation.listening && hasContent
+    val sendReason = composerSendReason(enabled, dictation.listening, hasContent)
+    val canSend = sendReason == null
+    val control = composerControl(hasContent, canStopReply)
     val single = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.attach(attachmentDraft, listOf(uri))
     }
@@ -117,10 +142,10 @@ fun ChatComposer(
     LaunchedEffect(requestLabelPhoto) {
         if (requestLabelPhoto) {
             onLabelPhotoRequested?.invoke()
-            if (enabled && slots > 0) {
+            if (capacity.canAddPhoto) {
                 modalFocus.capture(attachmentOpener)
                 attachmentSheet = AttachmentSheet.Camera
-            } else vm.showError("Remove a photo before adding another.")
+            } else vm.showError(capacity.reason ?: "Wait for the current action to finish.")
         }
     }
 
@@ -128,13 +153,13 @@ fun ChatComposer(
         modifier = modifier.fillMaxWidth(),
         color = colors.surface,
         shape = MaterialTheme.shapes.extraLarge,
-        border = BorderStroke(1.dp, if (focused) colors.accent else colors.borderStrong),
+        border = BorderStroke(1.dp, if (focused) colors.accent else colors.border),
     ) {
-        Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+        Column(Modifier.padding(horizontal = AhaarlySpacing.xs, vertical = AhaarlySpacing.xs)) {
             if (draft.photos.isNotEmpty()) {
                 FlowRow(
-                    Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    Modifier.fillMaxWidth().padding(start = AhaarlySpacing.s, end = AhaarlySpacing.s, top = AhaarlySpacing.s),
+                    horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs),
                 ) {
                     draft.photos.forEachIndexed { index, file ->
                         key(file) {
@@ -144,16 +169,25 @@ fun ChatComposer(
                     }
                 }
             }
-            DictationStatusLine(dictation, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+            capacity.reason?.let { Text(it, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m),
+                color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+            DictationStatusLine(dictation, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m))
+            // Empty drafts use the mic; an active reply uses Stop. Neither needs a Send warning.
+            if (control == ComposerControl.SEND && sendReason != null) {
+                Text(sendReason, Modifier.fillMaxWidth().padding(horizontal = AhaarlySpacing.m),
+                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            }
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs),
                 verticalAlignment = Alignment.Bottom,
             ) {
                 IconButton(
                     onClick = { modalFocus.capture(attachmentOpener); attachmentSheet = AttachmentSheet.Actions },
-                    enabled = enabled && (slots > 0 || onBarcode != null),
-                    modifier = Modifier.focusRequester(attachmentOpener).size(48.dp),
+                    enabled = capacity.canOpen,
+                    modifier = Modifier.focusRequester(attachmentOpener).size(48.dp).semantics {
+                        capacity.reason?.let { stateDescription = it }
+                    },
                 ) {
                     Icon(painterResource(AppIcons.add), "Add attachment", Modifier.size(24.dp))
                 }
@@ -168,7 +202,7 @@ fun ChatComposer(
                     maxLines = 5,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     decorationBox = { edit ->
-                        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 12.dp)) {
+                        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = AhaarlySpacing.xs, vertical = AhaarlySpacing.m)) {
                             if (draft.text.isEmpty()) {
                                 Text("Message Ahaarly", color = colors.muted, style = MaterialTheme.typography.bodyLarge)
                             }
@@ -178,7 +212,6 @@ fun ChatComposer(
                 )
                 key(draftId) {
                     DictationControls(enabled, dictation, onTranscript = { vm.appendDictation(draftId, it) }) { canDictate, dictate ->
-                        val control = composerControl(hasContent, canStopReply)
                         val microphone = control == ComposerControl.MIC
                         // Keep dictation available when text is already present, without moving the primary action.
                         if (!microphone && !dictation.listening) IconButton(
@@ -199,7 +232,10 @@ fun ChatComposer(
                                 ComposerControl.SEND -> canSend
                                 ComposerControl.STOP -> true
                             },
-                            modifier = Modifier.size(48.dp).semantics { contentDescription = control.label }.then(
+                            modifier = Modifier.size(48.dp).semantics {
+                                contentDescription = control.label
+                                if (control == ComposerControl.SEND) sendReason?.let { stateDescription = it }
+                            }.then(
                                 if (microphone || canStopReply || canSend) Modifier
                                 else Modifier.border(1.dp, colors.borderStrong, CircleShape),
                             ),
@@ -225,13 +261,14 @@ fun ChatComposer(
         AttachmentSheet.Actions -> CaptureSheet("Add attachment", closeAttachments) {
             if (needsApiKey) Text("Meal photos need AI. Labels can be read without AI once on-device label reading is available.",
                 color = LocalAhaarlyColors.current.muted, style = MaterialTheme.typography.bodyMedium)
-            AttachmentAction("Take photo", AppIcons.camera, enabled = slots > 0) {
+            capacity.reason?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium) }
+            AttachmentAction("Take photo", AppIcons.camera, enabled = capacity.canAddPhoto, reason = capacity.reason) {
                 attachmentSheet = AttachmentSheet.Camera
             }
-            AttachmentAction("Choose photos", AppIcons.photos, enabled = slots > 0) {
+            AttachmentAction("Choose photos", AppIcons.photos, enabled = capacity.canAddPhoto, reason = capacity.reason) {
                 attachmentSheet = AttachmentSheet.Photos
             }
-            if (onBarcode != null) AttachmentAction("Scan barcode", AppIcons.packagedFood) {
+            if (onBarcode != null) AttachmentAction("Scan barcode", AppIcons.packagedFood, enabled = enabled) {
                 closeAttachments()
                 onBarcode()
             }
@@ -256,17 +293,28 @@ fun ChatComposer(
 }
 
 @Composable
-private fun AttachmentAction(text: String, icon: Int, enabled: Boolean = true, onClick: () -> Unit) {
-    TextButton(onClick, modifier = Modifier.fillMaxWidth(), enabled = enabled) {
+private fun AttachmentAction(text: String, icon: Int, enabled: Boolean = true, reason: String? = null, onClick: () -> Unit) {
+    TextButton(onClick, modifier = Modifier.fillMaxWidth().semantics {
+        if (!enabled) reason?.let { stateDescription = it }
+    }, enabled = enabled) {
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(painterResource(icon), null, Modifier.size(24.dp))
             Text(text)
         }
     }
+}
+
+/** DC-10 / LK-24/26/27: one gate for capture, pending copy and accessible reason. */
+internal data class CameraCaptureFeedback(val label: String, val enabled: Boolean, val reason: String?)
+
+internal fun cameraCaptureFeedback(ready: Boolean, busy: Boolean, error: String?): CameraCaptureFeedback = when {
+    busy -> CameraCaptureFeedback("Taking photo…", false, null)
+    !ready -> CameraCaptureFeedback("Capture photo", false, "Starting camera…")
+    else -> CameraCaptureFeedback(if (error == null) "Capture photo" else "Retry capture", true, error)
 }
 
 @Composable
@@ -284,10 +332,11 @@ private fun DraftCameraSheet(vm: DraftActions, draftId: String, onClose: () -> U
         "Take photo", CameraController.IMAGE_CAPTURE, onClose,
         fallback = { TextButton(onChoosePhotos, enabled = !busy) { Text("Choose photos") } },
     ) { controller, ready ->
-        error?.let { Text(it, color = colors.warning) }
+        val feedback = cameraCaptureFeedback(ready, busy, error)
+        error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.warning) }
         PrimaryButton(
             onClick = capture@{
-                if (busy) return@capture
+                if (!cameraCaptureFeedback(ready, busy, error).enabled) return@capture
                 val target = vm.prepareCamera()
                 if (target == null) {
                     error = "Couldn't take the photo. Try again."
@@ -321,9 +370,12 @@ private fun DraftCameraSheet(vm: DraftActions, draftId: String, onClose: () -> U
                     onFailure()
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = ready && !busy,
-        ) { Text(if (busy) "Taking photo…" else "Capture photo") }
+            modifier = Modifier.fillMaxWidth().semantics {
+                if (busy) liveRegion = LiveRegionMode.Polite
+                if (!feedback.enabled) feedback.reason?.let { stateDescription = it }
+            },
+            enabled = feedback.enabled,
+        ) { Text(feedback.label) }
     }
 }
 

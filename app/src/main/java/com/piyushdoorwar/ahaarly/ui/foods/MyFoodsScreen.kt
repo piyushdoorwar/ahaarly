@@ -1,6 +1,7 @@
 package com.piyushdoorwar.ahaarly.ui.foods
 
 import androidx.compose.ui.focus.focusRequester
+import com.piyushdoorwar.ahaarly.ui.components.ahaarlyOutlinedFieldColors
 import com.piyushdoorwar.ahaarly.ui.components.LocalHeaderIconColor
 import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights
@@ -47,6 +48,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.piyushdoorwar.ahaarly.core.barcode.CatalogDraftSubmission
 import com.piyushdoorwar.ahaarly.core.chat.ChoiceQuestion
@@ -97,6 +99,7 @@ fun MyFoodsScreen(
     needsApiKey: Boolean = false,
 ) {
     val foods by vm.foods.collectAsStateWithLifecycle(initialValue = emptyList())
+    val catalogReceipts by vm.catalogReceipts.collectAsStateWithLifecycle(initialValue = emptyList())
     val pending by vm.pending.collectAsStateWithLifecycle()
     val recovery by vm.saveRecovery.collectAsStateWithLifecycle()
     val recoveryError by vm.saveRecoveryError.collectAsStateWithLifecycle()
@@ -106,6 +109,10 @@ fun MyFoodsScreen(
     val canSeed by vm.canSeed.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.refreshSeederAccess() }
     val colors = LocalAhaarlyColors.current
+    val discoveryAvailable = com.piyushdoorwar.ahaarly.ui.components.LocalShowLabelInsights.current
+    var discoveryOpen by remember { mutableStateOf(false) }
+    val discoveryOpener = remember { FocusRequester() }
+    LaunchedEffect(discoveryAvailable) { if (!discoveryAvailable) discoveryOpen = false }
     var query by rememberSaveable { mutableStateOf("") }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var edit by rememberSaveable { mutableStateOf(false) }
@@ -158,6 +165,8 @@ fun MyFoodsScreen(
     if (selected != null) FoodDetailPage(selected, onBack = { selectedId = null }, onEdit = { edit = true },
         onDelete = { vm.requestDeletion(selected) }, onUpdate = { if (needsApiKey) edit = true else { selectedId = null; openChat(selected, null, false, false) } },
         barcodeMatch = selected.id == matchedSavedId,
+        catalogStatus = catalogReceipts.firstOrNull { it.foodId == selected.id }?.state,
+        onShareCatalog = if (vm.canReviewSavedCatalog(selected.food)) ({ vm.shareReviewedSavedFood(selected) }) else null,
         modalActive = edit || barcodeOpen || attachBarcodeTo != null || deletion != null || storing,
         onAddBarcode = if (selected.food.barcode == null && selected.food.source == MyFoodSource.LABEL_PHOTO) {
             { attachBarcodeTo = selected }
@@ -188,21 +197,23 @@ fun MyFoodsScreen(
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                contentPadding = PaddingValues(start = AhaarlySpacing.l, end = AhaarlySpacing.l, bottom = AhaarlySpacing.xl),
+                verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                 pageBand("My Foods", "Find and manage your saved foods", onBack, actions)
                 item {
-                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                        label = { Text("Search saved foods") }, singleLine = true)
+                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = AhaarlySpacing.xs),
+                        colors = ahaarlyOutlinedFieldColors(), label = { Text("Search saved foods") }, singleLine = true)
+                    if (discoveryAvailable) TextButton(onClick = { modalFocus.capture(discoveryOpener); discoveryOpen = true },
+                        modifier = Modifier.focusRequester(discoveryOpener)) { Text("Discover catalog") }
                 }
                 // MF-17: a confirmed review may have committed before the app stopped.
                 if (recovery != null || recoveryError != null) item {
                     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
                         border = BorderStroke(1.dp, colors.border)) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                             Text("Interrupted save", style = MaterialTheme.typography.titleSmall)
                             recovery?.let { Text(it.food.label + " · " + it.food.serving, color = colors.muted) }
-                            Text(recoveryError ?: "Check the reviewed save before trying again. Catalog sharing will not be repeated.")
+                            Text(recoveryError ?: "Check the reviewed save before trying again. A committed catalog receipt is not duplicated.")
                             Row {
                                 TextButton(enabled = !storing && recovery != null, onClick = { checkRecovery = true }) { Text("Check save") }
                                 TextButton(enabled = !storing, onClick = { discardRecovery = true }) { Text("Discard review", color = colors.danger) }
@@ -215,7 +226,7 @@ fun MyFoodsScreen(
                     item {
                         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
                             border = BorderStroke(1.dp, colors.border)) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(Modifier.padding(AhaarlySpacing.m), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
                                 Text("Unfinished food", style = MaterialTheme.typography.titleSmall)
                                 Text(saved.food.name?.takeIf(String::isNotBlank) ?: "A food you were adding with AI",
                                     color = colors.muted)
@@ -239,7 +250,7 @@ fun MyFoodsScreen(
         onDismissRequest = { if (!storing) checkRecovery = false },
         title = { Text("Check reviewed save?") },
         text = { Text(recovery?.let { it.food.label + " · " + it.food.serving +
-            ". Retry uses the original record. No catalog submission is repeated." }.orEmpty()) },
+            ". Retry uses the original record and does not duplicate a committed catalog receipt." }.orEmpty()) },
         confirmButton = { TextButton(enabled = !storing, onClick = {
             checkRecovery = false
             vm.retryReviewedSave()
@@ -276,10 +287,10 @@ fun MyFoodsScreen(
             onDismissRequest = { vm.dismissDeletion(attempt.id) },
             title = { Text("Delete saved food?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     Text("${attempt.label}. Past food log entries keep their saved values.")
                     if (attempt.deleting) Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         com.piyushdoorwar.ahaarly.ui.components.ActivityProgress(Modifier.size(20.dp))
@@ -342,7 +353,12 @@ fun MyFoodsScreen(
     )
     var webReview by remember { mutableStateOf<Pair<BarcodeMatch, MyFood>?>(null) }
     var webAttempt by remember(webReview) { mutableStateOf(FoodSaveAttempt()) }
-    modalFocus.RestoreWhenClosed(barcodeActions || barcodeOpen || match != null || webReview != null || addManually || storing)
+    if (discoveryAvailable && discoveryOpen) CatalogDiscovery(onDismiss = { discoveryOpen = false }, onMatch = { result ->
+        discoveryOpen = false
+        val saved = foods.firstOrNull { it.food.barcode == result.food.barcode }
+        match = result.copy(savedId = saved?.id)
+    })
+    modalFocus.RestoreWhenClosed(discoveryOpen || barcodeActions || barcodeOpen || match != null || webReview != null || addManually || storing)
     match?.let { result ->
         if (webReview == null) MyFoodEditor(result.food, busy = editorBusy, saveError = editorAttempt.error,
             onDismiss = { match = null }, onSave = { food ->
@@ -350,6 +366,7 @@ fun MyFoodsScreen(
                 webReview = result to food
             else saveEditor(food, result.savedId) { match = null }
         }, catalogNote = result.catalogNote(), printedInsightServing = result.printedServing,
+            catalogInsightContext = result.fromCatalog, catalogInsights = result.nutritionInsights,
             onBarcode = { match = null; barcodeOpen = true },
             onEstimate = { match = null; openChat(selected?.takeIf { it.id == result.savedId }, result.food, true, false) },
             saved = foods.firstOrNull { it.id == result.savedId }?.food)
@@ -380,10 +397,10 @@ private fun SavedFoodRow(food: MyFood, onClick: () -> Unit) {
     val product = listOfNotNull(food.brand, food.size).filter(String::isNotBlank).joinToString(", ")
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         shape = MaterialTheme.shapes.medium, color = colors.surface, border = BorderStroke(1.dp, colors.border)) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Row(Modifier.padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.m), horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.m),
             verticalAlignment = Alignment.CenterVertically) {
             FoodInitialTile(food.name.orEmpty())
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xxs)) {
                 Text(food.name.orEmpty(), style = type.titleMedium)
                 if (product.isNotEmpty()) Text(product, style = type.labelMedium, color = colors.muted)
                 // BK-20, BK-21: a food that fails today's save rules is shown, not hidden or deleted.
@@ -505,7 +522,7 @@ fun FoodEditorChatScreen(
             else -> "Update food"
         }, ::close)
         LazyColumn(Modifier.weight(1f).widthIn(max = ScreenContentWidth).fillMaxWidth(), state = list,
-            contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            contentPadding = PaddingValues(AhaarlySpacing.l), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
             itemsIndexed(turns, key = { _, turn -> turn.id }) { index, turn ->
                 Column turnContent@ {
                     if (turn.reported && expandedReport != turn.id) {
@@ -530,13 +547,13 @@ fun FoodEditorChatScreen(
                         MessageWithActions(turn.sentAt, if (turn.user) turn.text else readableMarkdown(turn.text), Modifier.fillMaxWidth(),
                             if (turn.user) Alignment.End else Alignment.Start, onReport = report) {
                             turn.photos.chunked(2).forEach { group ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                                     group.forEach { file -> PhotoThumbnail(file, Modifier.size(96.dp)) { viewing = turn.photos to turn.photos.indexOf(file) } }
                                 }
                             }
                             if (turn.text.isNotBlank()) {
                                 if (turn.user) Surface(shape = MaterialTheme.shapes.medium, color = colors.primaryTint) {
-                                    Text(turn.text, Modifier.padding(10.dp))
+                                    Text(turn.text, Modifier.padding(AhaarlySpacing.m))
                                 } else ChatMarkdown(turn.text)
                             }
                         }
@@ -564,7 +581,7 @@ fun FoodEditorChatScreen(
                     ({ reporting = ReportTarget(it.id, text, it.aiModel, it.promptVersion) })
                 }
                 MessageWithActions(turn?.sentAt ?: 0L, null, Modifier.fillMaxWidth(), showTime = false, onReport = report) {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.m)) {
                         Text(session.food.label.ifBlank { "New food" }, style = MaterialTheme.typography.titleLarge)
                         if (session.labelReader == "ocr_rules") Text("Read from label", color = colors.muted)
                         FoodLabelInsights(session.food, capture = session.captureMode)
@@ -603,7 +620,7 @@ fun FoodEditorChatScreen(
             modifier = Modifier.focusRequester(manualOpener),
             onClick = { reviewFocus.capture(manualOpener); review = true }) { Text("Enter food details manually") }
         ChatComposer(if (pendingSend?.fromComposer == true) ChatDraft() else session.draft, !session.action.busy && !saving, vm, session.id,
-            Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.l, vertical = AhaarlySpacing.s),
             requestLabelPhoto = session.labelPhotoRequested, onLabelPhotoRequested = vm::clearLabelPhotoRequest,
             focusRequester = composerFocus, canStopReply = session.action.canStopReply && !saving, needsApiKey = needsApiKey)
     }
@@ -658,7 +675,7 @@ fun FoodEditorChatScreen(
                 else -> "Share new products with Ahaarly?"
             }) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     when (result) {
                         is CatalogDraftReview.Ready -> {
                             Text("Share if the product details and nutrition values match the photographed label.")
@@ -716,7 +733,7 @@ fun FoodEditorChatScreen(
 
 @Composable
 internal fun SectionHeader(title: String, onBack: () -> Unit, subtitle: String? = null, actions: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth).padding(horizontal = 10.dp, vertical = 5.dp),
+    Row(Modifier.fillMaxWidth().widthIn(max = ScreenContentWidth).padding(horizontal = AhaarlySpacing.m, vertical = AhaarlySpacing.xs),
         verticalAlignment = Alignment.CenterVertically) {
         HeaderIcon(AppIcons.back, "Back", onBack)
         Column(Modifier.weight(1f)) {
@@ -739,9 +756,9 @@ private fun CaptureGapCard(session: FoodSession, enabled: Boolean,
     val checks = listOf("Nutrition table" to !nutritionMissing, "Product name" to ("name" !in missing),
         "Brand" to ("brand" !in missing), "Pack size" to ("pack_size" !in missing),
         "Barcode (optional)" to ("barcode" !in missing))
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xs)) {
         checks.forEach { (label, done) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                 Icon(painterResource(if (done) AppIcons.statusDone else AppIcons.statusWaiting),
                     contentDescription = if (done) "Complete" else "Missing", modifier = Modifier.size(18.dp), tint = colors.muted)
                 Text(label, style = MaterialTheme.typography.bodySmall)
@@ -753,13 +770,13 @@ private fun CaptureGapCard(session: FoodSession, enabled: Boolean,
             var invalid by remember(session.id, gap.key) { mutableStateOf(false) }
             Text(gap.question, style = MaterialTheme.typography.bodyMedium)
             if (gap.key == "basis") {
-                if (CaptureQuestions.canChooseBasis(session.food)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (CaptureQuestions.canChooseBasis(session.food)) Row(horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
                     TextButton(enabled = enabled, onClick = { onAnswer(gap.key, "g") }) { Text("Per 100 g") }
                     TextButton(enabled = enabled, onClick = { onAnswer(gap.key, "ml") }) { Text("Per 100 ml") }
                 }
             } else {
                 OutlinedTextField(answer, { answer = it; invalid = false }, Modifier.fillMaxWidth(),
-                    label = { Text(gap.label) }, singleLine = true, enabled = enabled, isError = invalid)
+                    colors = ahaarlyOutlinedFieldColors(), label = { Text(gap.label) }, singleLine = true, enabled = enabled, isError = invalid)
                 TextButton(enabled = enabled && answer.isNotBlank(), onClick = {
                     if (onAnswer(gap.key, answer)) { answer = ""; invalid = false } else invalid = true
                 }) { Text("Add detail") }

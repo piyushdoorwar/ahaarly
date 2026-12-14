@@ -183,3 +183,51 @@ for (const row of document.querySelectorAll("main .admin-copy")) {
     }
   });
 }
+
+
+// LI-27b: preview is a separate read-only request, never a native submit.
+// Abort prior work and hide stale calculations immediately on each edit.
+for (const form of document.querySelectorAll("[data-nutrition-preview-form]")) {
+  const result = form.querySelector("[data-nutrition-preview-result]");
+  const status = form.querySelector("[data-nutrition-status]");
+  const button = form.querySelector("[data-nutrition-recalculate]");
+  if (!result || !status || !button) continue;
+  button.hidden = false;
+  let timer, controller, generation = 0;
+  function schedule(delay) {
+    clearTimeout(timer);
+    controller?.abort();
+    const requestId = ++generation;
+    result.hidden = true;
+    status.textContent = "Preview out of date. Recalculating…";
+    timer = setTimeout(async () => {
+      controller = new AbortController();
+      const signal = controller.signal;
+      try {
+        const response = await fetch("/admin/nutrition-preview", {
+          method: "POST", credentials: "same-origin", redirect: "error",
+          body: new URLSearchParams(new FormData(form)), signal
+        });
+        if (!response.ok) throw new Error("Preview unavailable");
+        const html = await response.text();
+        if (generation !== requestId || signal.aborted) return;
+        // Only this authenticated same-origin endpoint returns encoded markup.
+        result.innerHTML = html;
+        result.hidden = false;
+        status.textContent = "Preview recalculated. Nothing saved.";
+      } catch {
+        if (generation !== requestId || signal.aborted) return;
+        status.textContent = "Preview unavailable. Retry when connected; your edits are not saved.";
+      }
+    }, delay);
+  }
+  form.addEventListener("input", () => schedule(350));
+  form.addEventListener("change", () => schedule(350));
+  button.addEventListener("click", () => schedule(0));
+  form.addEventListener("submit", () => {
+    clearTimeout(timer); controller?.abort(); generation++;
+  });
+  window.addEventListener("pagehide", () => {
+    clearTimeout(timer); controller?.abort(); generation++;
+  });
+}

@@ -8,6 +8,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
+import com.piyushdoorwar.ahaarly.ui.components.HeaderIcon
+import com.piyushdoorwar.ahaarly.ui.theme.AppIcons
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -30,7 +38,7 @@ class PrivacyActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AhaarlyTheme {
-                PrivacyScreen(onOpenSite = {
+                PrivacyScreen(onBack = { finish() }, onOpenSite = {
                     startActivity(Intent(Intent.ACTION_VIEW, PRIVACY_URL.toUri()))
                 }, onOpenDeletion = {
                     startActivity(Intent(Intent.ACTION_VIEW, "https://ahaarly.piyushdoorwar.com/delete-account".toUri()))
@@ -45,18 +53,23 @@ class PrivacyActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PrivacyScreen(onOpenSite: () -> Unit, onOpenDeletion: () -> Unit) {
+private fun PrivacyScreen(onBack: () -> Unit, onOpenSite: () -> Unit, onOpenDeletion: () -> Unit) {
     val colors = LocalAhaarlyColors.current
     Column(
         Modifier
             .fillMaxSize()
             .background(colors.background)
             .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = AhaarlySpacing.l),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Privacy", style = MaterialTheme.typography.titleLarge, color = colors.ink)
+        Row(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            HeaderIcon(AppIcons.back, "Back", onBack)
+            Text("Privacy", style = MaterialTheme.typography.titleLarge, color = colors.ink)
+        }
+        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(vertical = AhaarlySpacing.m),
+            verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.xl)) {
+        TextButton(onClick = onOpenSite) { Text("Full privacy policy", color = colors.accent) }
         listOf(
             "Dashboard and drinks" to "You can connect the dashboard to read steps, nutrition and hydration from Health Connect. Dashboard totals stay on your device and are not sent to Claude. Ahaarly can also write the drinks you approve if you turn on hydration sync.",
             "Why Health Connect" to "Ahaarly saves approved nutrition to Health Connect. With read permission, it can read the selected day and verify its writes. Body and activity data (weight, height, steps, active calories burned) is off until you turn each kind on. Anthropic (Claude) gets per-day summaries only when a chat needs them. Older data may be unavailable.",
@@ -68,15 +81,17 @@ private fun PrivacyScreen(onOpenSite: () -> Unit, onOpenDeletion: () -> Unit) {
             "Dictation" to "Android turns speech into text. If on-device dictation is unavailable, you can choose a speech service that may process audio online. Ahaarly saves the text you send as a message.",
             "Packaged products" to "After you confirm a food log, a complete packaged product read from its label is saved to My Foods automatically. Turn off Save packaged foods to My Foods in Settings to save only when you choose. With Share new products with Ahaarly on, after a one-time notice and your OK, eligible new label products saved to My Foods automatically send barcode, name, brand, pack size, label nutrition and reading and capture method for catalog review. Turn off sharing in Settings at any time. Cited web results are shared only after explicit review. The catalog contribution excludes photos, the amount eaten, time, meal and notes. Your account ID is removed from the draft after review.",
             "Reporting AI replies" to "Only when you tap Send report, Ahaarly receives the selected reply, its readable proposal summary, reason, optional comment and model, prompt and app versions. Other messages, photos, logs and API keys are not included. Your account link is removed when the report is reviewed; the report is deleted 180 days after review.",
-            "Diagnostics and usage" to "On by default, with a switch in Settings. When enabled, Ahaarly sends an anonymous random install ID (unlinked from your Google account), app and Android version, feature and Health Connect data-kind usage counts (never values), error and reason codes (for a failed Claude request, also whether the fast or deep model tier was used), and crash stack traces to Ahaarly's Cloudflare Worker, retained for up to 90 days and viewed in Cloudflare and Grafana Cloud. The Worker also records the country Cloudflare derives from the connection; the IP address itself, city, region and coordinates are not stored in diagnostics. On app open, diagnostics also include the device maker and model, app language (not region), and whether the device is a phone or tablet. Food and drink names, chat messages, photos, barcodes, Health Connect values, profile notes, Google email, session tokens, and your Anthropic API key are never included. Turning it off stops collection, deletes queued events on your phone, and resets the install ID. To improve AI reliability, enabled diagnostics also send fixed skill, outcome, model and prompt version categories, counts of requests and corrections, elapsed time, token totals and estimated API cost. Review actions are counted separately; they do not indicate a model error. Learning records have no install ID or device dimensions when stored and contain no conversation contents. Explicit reports remain separate.",
+            "Diagnostics and usage" to "On by default, with a switch in Settings. When enabled, Ahaarly sends an anonymous random install ID (unlinked from your Google account), app and Android version, feature and Health Connect data-kind usage counts (never values), error and reason codes (for a failed Claude request, also whether the fast or deep model tier was used), and crash stack traces to Ahaarly's Cloudflare Worker, retained for up to 90 days and viewed in Cloudflare and Grafana Cloud. The Worker also records the country Cloudflare derives from the connection; the IP address itself, city, region and coordinates are not stored in diagnostics. On app open, diagnostics also include the device maker and model, app language (not region), and whether the device is a phone or tablet. Food and drink names, chat messages, photos, barcodes, Health Connect values, profile notes, Google email, session tokens, and your Anthropic API key are never included. Turning it off stops collection, deletes queued events on your phone, and resets the install ID. To improve AI reliability, enabled diagnostics also send fixed skill, outcome, model and prompt version categories, counts of requests and corrections, elapsed time, token totals and estimated API cost. Review actions are counted separately; they do not indicate a model error. Learning records have no install ID or device dimensions when stored and contain no conversation contents. An app-private, non-backed-up checkpoint holds local hashed correlation keys and estimated cost totals to match retries and reviews after restart. Entries expire after seven days and are pruned on startup or the next receipt operation; neither the keys nor their hashes are uploaded. Turning diagnostics off deletes this checkpoint. Explicit reports remain separate.",
             "Android app exits" to "When diagnostics are enabled, Android-recorded unresponsive app (ANR) and low-memory exit counts are reported by prior app version and last known screen area when available. No process ID, raw exit time, system trace, description or memory measurements are sent. Turning diagnostics off clears the local exit checkpoint and stops this reporting.",
             "Server account counts" to "Separately from optional app diagnostics, the server reports only global aggregate counts of accounts, new registrations and accounts active in the last 1, 7 and 30 days to the existing telemetry service. No account identifier, individual activity record, installation link or location is included in those counts.",
             "Update check" to "The website APK reads a small version file from Ahaarly about once a day. You can turn off automatic checks. Google Play installs receive updates through Google Play. The app has no ads and no third-party advertising or tracking SDKs.",
         ).forEach { (title, body) ->
-            Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.body)
+            Column(verticalArrangement = Arrangement.spacedBy(AhaarlySpacing.s)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.body)
+            }
         }
         TextButton(onClick = onOpenDeletion) { Text("Request account deletion", color = colors.danger) }
-        TextButton(onClick = onOpenSite) { Text("Full privacy policy", color = colors.accent) }
+        }
     }
 }

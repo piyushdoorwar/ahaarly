@@ -2,6 +2,7 @@ package com.piyushdoorwar.ahaarly.smoke
 
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.SemanticsActions
@@ -12,6 +13,7 @@ import com.piyushdoorwar.ahaarly.ui.components.rememberModalFocusOwner
 import android.net.Uri
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
@@ -89,6 +91,73 @@ class UiSmokeTest {
         compose.onNodeWithContentDescription("About these labels").assertDoesNotExist()
     }
 
+    @Test fun LI_26_v2_catalog_badges_sheet_and_opt_out() {
+        val enabled = mutableStateOf(true)
+        val dark = mutableStateOf(false)
+        val food = MyFood(name = "Invented catalog snack", barcode = "01234567890128",
+            source = com.piyushdoorwar.ahaarly.core.model.MyFoodSource.LABEL_PHOTO,
+            portion = 100.0, unit = "g", nutrients = mapOf("kcal" to 200.0, "sugar" to 30.0, "protein_g" to 12.0))
+        val result = com.piyushdoorwar.ahaarly.core.insight.LabelInsightsV2.evaluate(
+            com.piyushdoorwar.ahaarly.core.insight.InsightInput(
+                com.piyushdoorwar.ahaarly.core.insight.InsightOrigin.CATALOG, "g", food.nutrients),
+            com.piyushdoorwar.ahaarly.core.insight.InsightClassification.FOOD, true)!!
+        compose.setContent {
+            AhaarlyTheme(darkTheme = dark.value) {
+                CompositionLocalProvider(com.piyushdoorwar.ahaarly.ui.components.LocalShowLabelInsights provides enabled.value) {
+                    com.piyushdoorwar.ahaarly.ui.components.FoodLabelInsights(food, catalog = true, catalogInsights = result)
+                }
+            }
+        }
+        compose.onNodeWithText("High in sugar", substring = false).assertIsDisplayed()
+        compose.onNodeWithText("High in protein", substring = false).assertIsDisplayed()
+        compose.runOnIdle { dark.value = true }
+        compose.onNodeWithText("High in protein", substring = false).assertIsDisplayed()
+        compose.onNodeWithContentDescription("About these labels").assertHasClickAction()
+            .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithText("Experimental", substring = false).assertIsDisplayed()
+        compose.onNodeWithText("Nutrients of concern", substring = false).assertExists()
+        compose.onNodeWithText("Nutritional strengths", substring = false).assertExists()
+        compose.runOnIdle { enabled.value = false }
+        compose.onNodeWithText("High in sugar", substring = false).assertDoesNotExist()
+        compose.onNodeWithContentDescription("About these labels").assertDoesNotExist()
+    }
+
+    @Test fun LI_26_27_compact_warnings_wrap_at_narrow_width_and_large_text() {
+        val enabled = mutableStateOf(true)
+        val dark = mutableStateOf(false)
+        val hit = com.piyushdoorwar.ahaarly.core.barcode.CatalogDiscoveryHit(
+            barcode = "01234567890128", name = "Synthetic snack", version = 1, basis = "g",
+            labelIds = listOf("high_sugar", "high_fat", "high_saturated_fat", "high_protein", "high_fibre"),
+            incomplete = true)
+        compose.setContent {
+            AhaarlyTheme(darkTheme = dark.value) {
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 1.5f),
+                    com.piyushdoorwar.ahaarly.ui.components.LocalShowLabelInsights provides enabled.value
+                ) {
+                    androidx.compose.foundation.layout.Box(Modifier.width(280.dp).testTag("compact-insights-container")) {
+                        Column {
+                            com.piyushdoorwar.ahaarly.ui.components.CatalogCompactInsights(hit)
+                        }
+                    }
+                }
+            }
+        }
+        for (theme in listOf(false, true)) {
+            compose.runOnIdle { dark.value = theme }
+            val container = compose.onNodeWithTag("compact-insights-container").getUnclippedBoundsInRoot()
+            for (label in listOf("High in sugar", "High in fat", "+1 more concerns", "+2 more strengths", "Some nutrition checks unavailable")) {
+                val node = compose.onNodeWithText(label, substring = false).assertIsDisplayed()
+                val bounds = node.getUnclippedBoundsInRoot()
+                assertTrue("Badge must fit: $label ($bounds within $container)",
+                    bounds.left >= container.left && bounds.right <= container.right)
+            }
+        }
+        compose.runOnIdle { enabled.value = false }
+        compose.onNodeWithText("High in sugar", substring = false).assertDoesNotExist()
+    }
+
     @OptIn(ExperimentalTestApi::class)
     @Test fun LK_21_sheet_chain_escape_and_close_preserve_opener_and_draft() {
         compose.setContent {
@@ -149,6 +218,178 @@ class UiSmokeTest {
             compose.onNodeWithText("Actions").assertDoesNotExist()
             awaitFocus(open, "opener after Escape")
             compose.onNodeWithText("Invented draft").assertIsDisplayed()
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun LK_21_backup_review_chain_returns_focus_to_restore_opener() {
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                var stage by remember { mutableIntStateOf(0) }
+                val opener = remember { FocusRequester() }
+                val owner = rememberModalFocusOwner()
+                owner.RestoreWhenClosed(stage != 0)
+                TextButton(onClick = { owner.capture(opener); stage = 1 },
+                    modifier = Modifier.focusRequester(opener)) { Text("Restore opener") }
+                when (stage) {
+                    1 -> androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { stage = 0 },
+                        title = { Text("Restore points") },
+                        text = { TextButton(onClick = { stage = 2 }) { Text("Inspect point") } },
+                        confirmButton = { com.piyushdoorwar.ahaarly.ui.settings.BackupDialogCancel({ stage = 0 }, true) })
+                    2 -> androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { stage = 0 },
+                        title = { Text("Replace local data?") },
+                        confirmButton = { TextButton(onClick = {}) { Text("Replace and restore") } },
+                        dismissButton = { com.piyushdoorwar.ahaarly.ui.settings.BackupDialogCancel({ stage = 0 }, true) })
+                }
+            }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opener = compose.onNodeWithText("Restore opener")
+        val cancel = compose.onNodeWithText("Cancel")
+        fun activate(node: SemanticsNodeInteraction) =
+            node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
+        fun awaitFocus(node: SemanticsNodeInteraction) {
+            compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+        }
+        try {
+            instrumentation.setInTouchMode(false)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            activate(compose.onNodeWithText("Inspect point"))
+            compose.onNodeWithText("Replace local data?").assertIsDisplayed()
+            awaitFocus(cancel)
+            activate(cancel)
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            activate(cancel)
+            awaitFocus(opener)
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun LK_21_usage_clear_focus_recovers_after_failure_and_success() {
+        val openerRequester = FocusRequester()
+        var feedback by mutableStateOf(com.piyushdoorwar.ahaarly.ui.settings.UsageClearFeedback())
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                val fallback = remember { FocusRequester() }
+                val owner = rememberModalFocusOwner()
+                owner.RestoreWhenClosed(feedback.dialogOpen, preferFallback = feedback.cleared)
+                Column {
+                    // Keep the opener placed even after success to simulate a delayed DB flow.
+                    TextButton(onClick = { owner.capture(openerRequester, fallback); feedback = feedback.open() },
+                        modifier = Modifier.focusRequester(openerRequester)) { Text("Usage options") }
+                    TextButton(onClick = {}, modifier = Modifier.focusRequester(fallback)) { Text("Selected period") }
+                }
+                if (feedback.dialogOpen) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { feedback = feedback.dismiss() },
+                    title = { Text("Clear usage log?") },
+                    text = { feedback.error?.let { Text(it) } },
+                    confirmButton = { TextButton(onClick = { feedback = feedback.start() },
+                        enabled = !feedback.busy) { Text("Clear") } },
+                    dismissButton = { com.piyushdoorwar.ahaarly.ui.settings.UsageClearCancel(
+                        { feedback = feedback.dismiss() }, !feedback.busy) })
+            }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opener = compose.onNodeWithText("Usage options")
+        val cancel = compose.onNodeWithText("Cancel")
+        val clear = compose.onNodeWithText("Clear", substring = false)
+        fun activate(node: SemanticsNodeInteraction) =
+            node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
+        fun awaitFocus(node: SemanticsNodeInteraction) {
+            compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+        }
+        try {
+            instrumentation.setInTouchMode(false)
+            // Establish the starting focus explicitly; a Tab can advance past an already focused opener.
+            compose.runOnIdle { openerRequester.requestFocus() }
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            activate(cancel)
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            activate(clear)
+            cancel.assertIsNotEnabled()
+            compose.runOnIdle { feedback = feedback.fail() }
+            awaitFocus(cancel)
+            activate(cancel)
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            activate(clear)
+            compose.runOnIdle { feedback = feedback.succeed() }
+            awaitFocus(compose.onNodeWithText("Selected period"))
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    @Test fun LK_21_rename_dialog_restores_focus_and_guards_pending_save() {
+        var savedTitle by mutableStateOf("Original title")
+        var visible by mutableStateOf(false)
+        var state by mutableStateOf(RenameChatState(savedTitle))
+        compose.setContent {
+            AhaarlyTheme(darkTheme = false) {
+                val opener = remember { FocusRequester() }
+                val owner = rememberModalFocusOwner()
+                owner.RestoreWhenClosed(visible)
+                TextButton(onClick = {
+                    owner.capture(opener)
+                    state = RenameChatState(savedTitle)
+                    visible = true
+                }, modifier = Modifier.focusRequester(opener)) { Text("Open rename") }
+                if (visible) RenameChatDialog(
+                    state = state, onEdit = { state = state.edit(it) },
+                    onSuggest = {}, onSave = { state = state.beginSave() },
+                    onDismiss = { visible = false },
+                )
+            }
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val opener = compose.onNodeWithText("Open rename")
+        val cancel = compose.onNodeWithText("Cancel")
+        fun awaitFocus(node: SemanticsNodeInteraction) {
+            compose.waitUntil(5_000) { runCatching { node.assertIsFocused(); true }.getOrDefault(false) }
+            node.assertIsFocused()
+        }
+        fun activate(node: SemanticsNodeInteraction) =
+            node.performSemanticsAction(SemanticsActions.OnClick) { it.invoke() }
+        try {
+            instrumentation.setInTouchMode(false)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+            awaitFocus(opener)
+            activate(opener)
+            awaitFocus(cancel)
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ESCAPE)
+            compose.onNodeWithText("Rename chat").assertDoesNotExist()
+            awaitFocus(opener)
+            assertEquals("Original title", savedTitle)
+
+            activate(opener)
+            awaitFocus(cancel)
+            compose.runOnIdle { state = state.edit("Edited title") }
+            activate(compose.onNodeWithText("Save"))
+            cancel.assertIsNotEnabled()
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ESCAPE)
+            compose.onNodeWithText("Rename chat").assertIsDisplayed()
+            compose.runOnIdle { state = state.saveFailed("Couldn't save the title. Try again.") }
+            compose.onNodeWithText("Edited title").assertIsDisplayed()
+            cancel.assertIsEnabled()
+            activate(cancel)
+            awaitFocus(opener)
+            assertEquals("Original title", savedTitle)
         } finally {
             instrumentation.setInTouchMode(true)
         }

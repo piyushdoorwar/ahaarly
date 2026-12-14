@@ -1,0 +1,51 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const V = require("./views.js");
+const flatten = n => [n,...(n.children || []).flatMap(flatten)];
+const state = () => {const s=V.seed();s.settings.key=true;return s;};
+const modal = (pending=false,error="") => ({id:"removeKey",pending,error});
+test("ST-05b pending removal locks all modal buttons and announces progress",()=>{
+  const s=state(), m=modal(true), nodes=flatten(V.overlay(s,{modal:m}));
+  assert.equal(V.keyRemovalFeedback(s,m).enabled,false);
+  assert.equal(V.keyRemovalFeedback(s,modal(),true).enabled,false);
+  assert.ok(nodes.filter(n=>n.type==="button").every(n=>n.action===null));
+  assert.ok(nodes.some(n=>n.text==="Removing…" && n.live));
+  assert.equal(V.keyRemovalFeedback(s,{id:"other"}).enabled,false);
+});
+test("ST-05b pre-deletion failure keeps key and offers retry or cancel",()=>{
+  const s=state(),before=structuredClone(s);
+  const fail=V.commitKeyRemovalFixture(s,modal(true),"key-removal-failure",()=>assert.fail("no write"));
+  assert.match(fail.error,/still saved/);
+  assert.deepEqual(s,before);
+  const nodes=flatten(V.overlay(s,{modal:modal(false,fail.error)}));
+  assert.ok(nodes.some(n=>n.label==="Retry" && n.action));
+  assert.ok(nodes.some(n=>n.label==="Cancel" && n.action));
+  assert.ok(nodes.some(n=>n.text===fail.error && n.live));
+});
+test("ST-05b partial success removes key, exposes cleanup after cancel and retries idempotently",()=>{
+  const s=state(),before=structuredClone(s);let writes=0;
+  const fail=V.commitKeyRemovalFixture(s,modal(true),"key-cleanup-failure",()=>writes++);
+  assert.equal(fail.next.settings.key,false);
+  assert.equal(fail.next.keyCleanupPending,true);
+  assert.match(fail.error,/already removed/);
+  assert.deepEqual(s,before);
+  const nodes=flatten(V.page(fail.next,{page:"ai",data:{},fields:{apiKey:"replacement input"}}));
+  assert.ok(nodes.some(n=>n.label==="Retry cleanup" && n.action));
+  assert.ok(nodes.some(n=>n.type==="field" && n.value==="replacement input"));
+  assert.ok(!nodes.some(n=>n.text==="Key saved"));
+  const retry=V.commitKeyRemovalFixture(fail.next,modal(true),"working",()=>writes++);
+  assert.equal(writes,2);
+  assert.deepEqual(retry.next,{...s,settings:{...s.settings,key:false},keyCleanupPending:false});
+  assert.equal(retry.message,"Key removed");
+});
+test("ST-05b local removal works offline; failed persistence and invalid actions do not claim success",()=>{
+  const s=state(),before=structuredClone(s);
+  assert.ok(V.commitKeyRemovalFixture(s,modal(true),"working",()=>{throw Error("fixture storage");}).error);
+  assert.ok(V.commitKeyRemovalFixture(s,modal(false),"working",()=>assert.fail("no write")).error);
+  assert.deepEqual(s,before);
+  const ok=V.commitKeyRemovalFixture(s,modal(true),"offline",()=>{});
+  assert.equal(ok.next.settings.key,false);
+  assert.equal(ok.next.keyCleanupPending,false);
+  assert.equal(ok.message,"Key removed");
+});

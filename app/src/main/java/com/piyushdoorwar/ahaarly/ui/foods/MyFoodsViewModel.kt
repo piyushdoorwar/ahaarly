@@ -152,6 +152,34 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
     private val dao = container.database.dayDao()
     private val repository = MyFoodRepository(container.database)
     val foods = repository.foods
+    internal val catalogReceipts = kotlinx.coroutines.flow.combine(
+        container.database.myFoodCatalog().observe(), container.settings.values
+    ) { rows, preferences -> rows.filter { it.owner == preferences.account?.id } }
+    internal fun canReviewSavedCatalog(food: MyFood): Boolean =
+        container.versionName?.let { CatalogDraftSubmission.fromSavedLabel(food, it) } != null
+
+    internal fun shareReviewedSavedFood(ref: FoodReference) {
+        viewModelScope.launch {
+            try {
+                val settings = container.settings.values.first()
+                val owner = settings.account?.id
+                val draft = container.versionName?.let { CatalogDraftSubmission.fromSavedLabel(ref.food, it) }
+                if (!settings.shareCatalogProducts || owner == null || draft == null) {
+                    android.widget.Toast.makeText(getApplication(), "Sign in, enable sharing and verify the label first.", android.widget.Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                container.settings.markCatalogSharingNoticeSeen()
+                if (repository.queueReviewedProduct(ref, owner, draft)) {
+                    container.database.myFoodCatalog().get(ref.id)?.let {
+                        com.piyushdoorwar.ahaarly.data.catalog.MyFoodCatalogWorker.enqueue(getApplication(), it)
+                    }
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                android.widget.Toast.makeText(getApplication(), "Couldn't queue sharing. Your saved food is unchanged.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     private val _storing = MutableStateFlow(false)
     internal val storing = _storing.asStateFlow()
     internal val saveFeedback = container.savedFoodFeedback.event
@@ -565,7 +593,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val owner = container.settings.values.first().account?.id
                 val previous = withContext(sessionWrites) { sessionStore.loadReviewedSave() }
                 val requested = ReviewedFoodSave(operationId, id ?: operationId, food, original,
-                    sourceAction, sessionId, owner, turnOffSharing)
+                    sourceAction, sessionId, owner, turnOffSharing, catalogDraft)
                 val review = if (previous == null) requested else {
                     // The original target and operation identity remain fixed across corrections.
                     if (previous.ownerId != owner || previous.operationId != requested.operationId ||
@@ -575,13 +603,14 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         onError()
                         return@launch
                     }
-                    if (previous.food != food) {
+                    if (previous.food != food || previous.catalogDraft != catalogDraft ||
+                        previous.turnOffSharing != turnOffSharing) {
                         if (repository.inspectReviewed(previous) != ReviewedFoodSaveState.READY) {
                             _saveRecoveryError.value = "The earlier review may already be saved. Check it before changing the food."
                             onError()
                             return@launch
                         }
-                        previous.copy(food = food, turnOffSharing = turnOffSharing)
+                        previous.copy(food = food, turnOffSharing = turnOffSharing, catalogDraft = catalogDraft)
                     } else previous
                 }
                 withContext(sessionWrites) { sessionStore.saveReviewedSave(review) }
@@ -610,7 +639,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         catch (e: CancellationException) { throw e }
                         catch (_: Exception) { }
                     }
-                    if (catalogDraft != null) viewModelScope.launch { queueCatalogDraft(catalogDraft) }
+                    // SC-12b: the product-only receipt was committed with the food.
+                    // AppContainer schedules independently of this editor's lifetime.
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
@@ -632,7 +662,13 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             dao.cancelPackagedShares()
         }
         check(container.settings.values.first().account?.id == review.ownerId)
-        val result = repository.saveReviewed(review)
+        val preferences = container.settings.values.first()
+        val safeReview = if (review.catalogDraft != null && preferences.shareCatalogProducts &&
+            preferences.account?.id != null && preferences.account?.id == review.ownerId && !review.turnOffSharing) {
+            container.settings.markCatalogSharingNoticeSeen()
+            review
+        } else review.copy(catalogDraft = null)
+        val result = repository.saveReviewed(safeReview)
         if (result != ReviewedFoodSaveResult.CONFLICT) {
             // Clear the matching chat before its receipt; a process death between
             // the two cleanup steps still leaves a safe receipt to check.
@@ -688,21 +724,6 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { _saveRecoveryError.value = "Couldn't discard the review. Try again." }
             finally { _storing.value = false }
-        }
-    }
-
-    private suspend fun queueCatalogDraft(draft: CatalogDraftSubmission) {
-        try {
-            val settings = container.settings.values.first()
-            val owner = settings.account?.id
-            if (settings.shareCatalogProducts && owner != null) {
-                if (!settings.catalogSharingNoticeSeen) container.settings.markCatalogSharingNoticeSeen()
-                CatalogDraftWorker.enqueue(getApplication(), owner, draft)
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            android.widget.Toast.makeText(getApplication(), "Food saved. Sharing couldn't be queued.", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -943,6 +964,14 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
             val requested = (completed + turn).toMutableList()
             var gate = LabelPhotoGate(turn.withheldPhotos, turn.photoFallbackUsed)
             var releasedThisAttempt = false
+            val generation = container.telemetry.learningGeneration()
+            val learning = com.piyushdoorwar.ahaarly.core.telemetry.LearningExecution().apply {
+                skill = "my_food_editor"
+                this.retry = retry != null
+            }
+            var qualityOutcome = "local_failure"
+            var qualityError = "local_failure"
+            try {
             while (true) {
                 val first = requested.indices.reversed().asSequence().filter { requested[it].user && !requested[it].hidden }
                     .drop(12).firstOrNull() ?: 0
@@ -953,6 +982,8 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 val plan = withContext(Dispatchers.IO) {
                     requested.drop(first).mapIndexed { i, turn -> toRequest(i, turn, if (i == 0) earlierPhotos else emptyList()) }
                 }
+                learning.attempts++
+                learning.tier = route.tier.name.lowercase()
                 val reply = try {
                     val partial = StringBuilder()
                     val purpose = when {
@@ -961,7 +992,16 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         before.captureMode || evidence.any { it.reading.isLabel } -> "my_food_label_image"
                         else -> "my_food"
                     }
-                    container.claude.foodReply(key, route, plan, onComplete = dao.recordUsage(purpose, route)) { chunk ->
+                    container.claude.foodReply(key, route, plan, onComplete = { completedReply ->
+                        learning.input += completedReply.inputTokens
+                        learning.output += completedReply.outputTokens
+                        learning.cacheWrite += completedReply.cacheWrite
+                        learning.cacheRead += completedReply.cacheRead
+                        learning.promptVersion = completedReply.promptVersion.orEmpty()
+                        learning.recordCost(completedReply.model, completedReply.inputTokens, completedReply.outputTokens,
+                            completedReply.cacheWrite, completedReply.cacheRead)
+                        dao.recordUsage(purpose, route)(completedReply)
+                    }) { chunk ->
                         val text = partial.append(chunk).toString()
                         update { state -> if (state.id == before.id) state.copy(action = state.action.copy(replyText = text)) else state }
                     }
@@ -969,17 +1009,24 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     throw e
                 } catch (e: Exception) {
                     val failure = claudeFailure(e)
+                    qualityOutcome = "provider_failure"
+                    qualityError = failure.reason
                     container.telemetry.recordClaudeError("my_foods", e, failure)
                     failReply(turn.id, failure.reason, claudeError(e).takeIf { ReplyFailure.showsDetail(failure.reason) })
                     return@work
                 }
                 if (reply.stopReason !in setOf("end_turn", "tool_use")) {
-                    failReply(turn.id, ReplyFailure.fromStop(reply.stopReason))
+                    qualityError = ReplyFailure.fromStop(reply.stopReason)
+                    qualityOutcome = if (qualityError == ReplyFailure.REFUSED) "denied" else "unresolved"
+                    failReply(turn.id, qualityError)
                     return@work
                 }
                 val blocks = reply.blocks.map { it.jsonObject }
                 val calls = blocks.filter { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" }
                 if ((reply.stopReason == "tool_use") != calls.isNotEmpty()) {
+                    learning.validationFailures++
+                    qualityOutcome = "invalid"
+                    qualityError = ReplyFailure.CORRECTION_LIMIT
                     failReply(turn.id, ReplyFailure.CORRECTION_LIMIT)
                     return@work
                 }
@@ -993,6 +1040,7 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                     (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
                 }
                 if (photoCall != null && gate.canRequest(reason, turn.photos.isNotEmpty() && turn.photos.all(File::isFile))) {
+                    learning.lookups++
                     gate = gate.copy(requested = true)
                     releasedThisAttempt = true
                     val now = System.currentTimeMillis()
@@ -1085,12 +1133,19 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                 if (problem != null) {
                     if (problem !is IllegalArgumentException) throw problem
                     val issues = (problem as? SkillRejected)?.issues.orEmpty()
+                    learning.validationFailures++
+                    learning.corrections++
                     val decision = correction.reject(route, calls, issues)
                     if (decision.fail || calls.isEmpty()) {
+                        qualityOutcome = "invalid"
+                        qualityError = ReplyFailure.CORRECTION_LIMIT
                         failReply(turn.id, ReplyFailure.CORRECTION_LIMIT)
                         return@work
                     }
-                    if (decision.escalate) route = ModelRouting.chat(container.settings.values.first().models, newPhotos = false, escalation = true)
+                    if (decision.escalate) {
+                        learning.escalations++
+                        route = ModelRouting.chat(container.settings.values.first().models, newPhotos = false, escalation = true)
+                    }
                     val content = SkillLimits.errorResult(
                         issues.takeIf { it.isNotEmpty() }?.map { it.readable() } ?: problem.message.orEmpty().split("; "),
                         stop = decision.stop, issues = issues)
@@ -1155,7 +1210,28 @@ class MyFoodsViewModel(app: Application) : AndroidViewModel(app), DraftActions {
                         action = ChatAction(),
                     )
                 }
+                val needsDetails = proposed != null && (before.captureMode || withhold) &&
+                    CaptureQuestions.gaps(_session.value.food, includeBarcode = false).isNotEmpty()
+                learning.skill = when {
+                    needsDetails || calls.any { it["name"]?.jsonPrimitive?.contentOrNull == ChoiceQuestion.TOOL } -> "my_food_choice"
+                    proposed != null -> "my_food_draft"
+                    else -> "my_food_reply"
+                }
+                qualityOutcome = when {
+                    needsDetails -> "reply_ready"
+                    proposed != null -> "proposal_ready"
+                    text.isNotBlank() || calls.isNotEmpty() -> "reply_ready"
+                    else -> "unresolved"
+                }
+                qualityError = ""
                 break
+            }
+            } catch (e: CancellationException) {
+                qualityOutcome = "cancelled"
+                qualityError = "stopped"
+                throw e
+            } finally {
+                container.telemetry.recordLearning(learning.event(qualityOutcome, qualityError), generation)
             }
         }
     }

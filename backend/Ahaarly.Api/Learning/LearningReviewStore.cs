@@ -33,13 +33,14 @@ internal sealed class LearningReviewDecision : LearningDraftMetadata
 internal enum LearningLifecycle
 {
     Draft, Evaluating, AwaitingTrustedEvaluation, EvaluationBlocked, StaleEvidence, ChangesRequested, Rejected,
-    EngineeringInvestigation, EvidenceConflict, Retired
+    EngineeringInvestigation, EvidenceConflict, Retired, PolicyConflict
 }
 
 internal sealed record LearningReviewItem(LearningDraftRow Candidate,
     LearningEvaluationRow? Evaluation, LearningReviewDecision? Decision,
     LearningEvidenceStatus EvidenceStatus, bool Evaluating = false,
-    Guid? PredecessorId = null, Guid? SuccessorId = null, LearningEvidenceSummary Evidence = default)
+    Guid? PredecessorId = null, Guid? SuccessorId = null, LearningEvidenceSummary Evidence = default,
+    LearningConsolidation? Consolidation = null)
 {
     internal LearningLifecycle Lifecycle => Decision?.Action switch
     {
@@ -47,6 +48,7 @@ internal sealed record LearningReviewItem(LearningDraftRow Candidate,
         LearningReviewAction.Reject => LearningLifecycle.Rejected,
         LearningReviewAction.RequestChanges => LearningLifecycle.ChangesRequested,
         _ when Evidence.HasConflict => LearningLifecycle.EvidenceConflict,
+        _ when Consolidation?.BlocksEvaluation == true => LearningLifecycle.PolicyConflict,
         _ when Candidate.Trigger == LearningTrigger.SuspectedDefect => LearningLifecycle.EngineeringInvestigation,
         _ when Evaluating => LearningLifecycle.Evaluating,
         _ => EvidenceStatus switch
@@ -98,7 +100,8 @@ internal sealed class LearningReviewStore(LearningDraftDb db)
         var successor = await db.RevisionLinks.AsNoTracking().Where(x => x.PredecessorId == draft.Id)
             .Select(x => (Guid?)x.SuccessorId).SingleOrDefaultAsync(ct);
         return new(draft, evaluation, decision, await EvidenceStatusAsync(draft, evaluation, ct),
-            running, predecessor, successor, await new LearningEvidenceStore(db).SummaryAsync(draft.Id, ct));
+            running, predecessor, successor, await new LearningEvidenceStore(db).SummaryAsync(draft.Id, ct),
+            await new LearningConsolidationStore(db).InspectAsync(draft, ct));
     }
 
     internal Task<LearningEvaluationRow[]> HistoryAsync(Guid id, int page, CancellationToken ct) =>

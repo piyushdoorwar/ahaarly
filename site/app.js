@@ -1,6 +1,7 @@
 /* Ahaarly site: navigation, Download buttons from latest.json, scroll reveal, hero mock. */
 (function () {
   "use strict";
+  document.documentElement.classList.add("js");
 
   // Mobile navigation toggle
   const topbar = document.querySelector(".topbar");
@@ -13,7 +14,7 @@
     };
     toggle.addEventListener("click", () => setOpen(!topbar.classList.contains("open")));
     topbar.querySelectorAll(".nav a").forEach((a) => a.addEventListener("click", () => setOpen(false)));
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && topbar.classList.contains("open")) {setOpen(false);toggle.focus();} });
   }
 
   // SU-03: every Download button points at the APK from latest.json. If the manifest is
@@ -81,44 +82,47 @@
   window.addEventListener("pagehide", clearDownloadFeedback);
   window.addEventListener("pageshow", (event) => { if (event.persisted) clearDownloadFeedback(); });
 
-  // Scroll reveal
-  const revealEls = document.querySelectorAll("[data-reveal]");
-  if ("IntersectionObserver" in window) {
-    const obs = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          // Also reveal anything already scrolled past (anchor jumps, reloads mid-page).
-          if (entry.isIntersecting || entry.boundingClientRect.top < 0) {
-            entry.target.classList.add("in");
-            obs.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.08, rootMargin: "0px 0px -40px 0px" }
-    );
-    revealEls.forEach((el) => obs.observe(el));
-  } else {
-    revealEls.forEach((el) => el.classList.add("in"));
-  }
+  // WS-13: core content stays visible; no intersection-dependent reveal.
 
-  // Hero mock: Review and save opens the review sheet; Save logs the lunch.
+  // WS-13: entirely fictional, keyboard-operable demo; never touches storage or services.
   const screen = document.getElementById("screen");
   if (screen) {
-    const proposal = document.getElementById("proposal");
-    const totals = document.getElementById("dayTotals");
-    const before = totals.textContent;
-    document.getElementById("mockReview").addEventListener("click", () => screen.classList.add("reviewing"));
-    document.getElementById("mockBack").addEventListener("click", () => screen.classList.remove("reviewing"));
-    screen.querySelector(".scrim").addEventListener("click", () => screen.classList.remove("reviewing"));
-    document.getElementById("mockSave").addEventListener("click", () => {
-      screen.classList.remove("reviewing");
-      proposal.classList.add("done");
-      totals.textContent = "832 kcal · P 35 · C 123 · F 23";
-      // Put the demo back after a while so the next visitor sees the card again.
-      setTimeout(() => {
-        proposal.classList.remove("done");
-        totals.textContent = before;
-      }, 6000);
+    const proposal = document.getElementById("proposal"), totals = document.getElementById("dayTotals");
+    const review=document.getElementById("mockReview"),sheet=document.getElementById("mockSheet");
+    const back=document.getElementById("mockBack"),save=document.getElementById("mockSave");
+    const discard=document.getElementById("mockDiscard"),reset=document.getElementById("mockReset");
+    const attach=document.getElementById("mockAttach"),options=document.getElementById("mockAttachmentOptions");
+    const closeAttach=document.getElementById("mockCloseAttach"),status=document.getElementById("mockStatus");
+    const outcome=document.getElementById("mockOutcome"),sync=document.getElementById("mockSync");
+    const original=totals.textContent;
+    const underlying=[screen.querySelector(".app-bar"),screen.querySelector(".day-summary"),screen.querySelector(".thread"),screen.querySelector(".composer")];
+    const announce=text=>{status.textContent=text;};
+    function hideAttachments(focus=false){options.hidden=true;attach.setAttribute("aria-expanded","false");if(focus)attach.focus();}
+    function setReview(open,restore=true){
+      hideAttachments();screen.classList.toggle("reviewing",open);sheet.inert=!open;
+      sheet.setAttribute("aria-hidden",String(!open));underlying.forEach(el=>{el.inert=open;});
+      reset.disabled=open;
+      if(open)back.focus();else if(restore)review.focus();
+    }
+    function finish(saved){
+      setReview(false,false);proposal.classList.add("done");totals.textContent=saved?"832 kcal · P 35 · C 123 · F 23":original;
+      outcome.textContent=saved?"Logged to Lunch · 522 kcal":"Sample proposal discarded";
+      sync.textContent=saved?"Saved locally · demo":"No entry saved";
+      announce(saved?"Sample lunch saved in this demonstration only. Nothing was written to your device.":"Sample proposal discarded. Nothing was saved.");
+      reset.focus();
+    }
+    review.addEventListener("click",()=>setReview(true));
+    back.addEventListener("click",()=>setReview(false));
+    screen.querySelector(".scrim").addEventListener("click",()=>setReview(false));
+    save.addEventListener("click",()=>finish(true));
+    discard.addEventListener("click",()=>finish(false));
+    attach.addEventListener("click",()=>{if(!options.hidden)hideAttachments(true);else{options.hidden=false;attach.setAttribute("aria-expanded","true");closeAttach.focus();}});
+    closeAttach.addEventListener("click",()=>hideAttachments(true));
+    reset.addEventListener("click",()=>{setReview(false,false);proposal.classList.remove("done");totals.textContent=original;announce("Example reset.");review.focus();});
+    screen.addEventListener("focusout",e=>{if(screen.classList.contains("reviewing")&&e.relatedTarget&&!screen.contains(e.relatedTarget))setReview(false,false);});
+    document.addEventListener("keydown",e=>{
+      if(e.key==="Escape"&&screen.classList.contains("reviewing")){e.preventDefault();setReview(false);}
+      else if(e.key==="Escape"&&!options.hidden){e.preventDefault();hideAttachments(true);}
     });
   }
 })();

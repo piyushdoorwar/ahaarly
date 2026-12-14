@@ -158,7 +158,8 @@ internal sealed class LearningEvaluationRunner(LearningDraftDb db, IOfflineLearn
         // A change request must not be bypassed by selecting a new evaluation revision.
         async Task<bool> ReviewedAsync() => await db.ReviewDecisions.AsNoTracking().AnyAsync(
             decision => decision.CandidateId == storedDraft.Id, cancellation) ||
-            await new LearningEvidenceStore(db).HasConflictAsync(storedDraft.Id, cancellation);
+            await new LearningEvidenceStore(db).HasConflictAsync(storedDraft.Id, cancellation) ||
+            await new LearningConsolidationStore(db).BlocksEvaluationAsync(storedDraft.Id, cancellation);
         if (await ReviewedAsync()) return null;
         var lease = await jobs.AcquireKeyAsync(key, initial, budget, new(0, 0, timeMs), cancellation,
             requiredDraftId: storedDraft.Id);

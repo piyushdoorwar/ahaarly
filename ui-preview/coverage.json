@@ -1,0 +1,175 @@
+{
+  "pages": [
+    [
+      "signIn",
+      "GA-05/05b..f",
+      "Current and draft browser journey"
+    ],
+    [
+      "deletionReceipt",
+      "GA-L2a/L6",
+      "Account deletion fixtures/unit tests"
+    ],
+    [
+      "privacy",
+      "GA-L1, RL-16",
+      "Manual review"
+    ],
+    [
+      "day",
+      "DC, CS, SK, CF, MP",
+      "Browser journey"
+    ],
+    [
+      "foodLog",
+      "FL, HC-19",
+      "Browser journey + recovery tests"
+    ],
+    [
+      "dashboard",
+      "ND, DH, MP-38",
+      "Browser journey"
+    ],
+    [
+      "nutrition",
+      "ND-01..04",
+      "Manual review"
+    ],
+    [
+      "drinks",
+      "DH-10..20",
+      "Unit + manual review"
+    ],
+    [
+      "foods",
+      "MF, BC",
+      "Browser journey"
+    ],
+    [
+      "foodDetail",
+      "MF, LI-10",
+      "Browser journey"
+    ],
+    [
+      "foodChat",
+      "MF, LR, RSI-06",
+      "Unit + manual journey"
+    ],
+    [
+      "settings",
+      "ST-20/21, LK-31, PK-19",
+      "Browser journey"
+    ],
+    [
+      "ai",
+      "ST-01..19",
+      "Browser journey"
+    ],
+    [
+      "health",
+      "HC, LK-31",
+      "Browser journey"
+    ],
+    [
+      "healthPermissions",
+      "HC-18",
+      "Simulated device page, manual"
+    ],
+    [
+      "profile",
+      "PR, MP-01..04",
+      "Browser journey"
+    ],
+    [
+      "backup",
+      "BK, DS",
+      "Browser journey + unit recovery"
+    ],
+    [
+      "usage",
+      "UL-05a",
+      "Browser journey + clear tests"
+    ]
+  ],
+  "overlays": {
+    "Consent, account and legal (GA, PL, ST)": [
+      "google",
+      "welcome",
+      "termsAcceptance",
+      "termsDeclined",
+      "fixtureRecovery",
+      "accountDeletion",
+      "signOut",
+      "source",
+      "terms",
+      "privacyPolicy",
+      "installer",
+      "resetDemo"
+    ],
+    "Chat, navigation and profile (DC, CS, NB, PR, MP)": [
+      "menu",
+      "chatOptions",
+      "rename",
+      "attachments",
+      "pickPhoto",
+      "photo",
+      "dictation",
+      "messageActions",
+      "share",
+      "chooseEntry",
+      "discardChanges",
+      "discardDraft",
+      "profileCountry",
+      "profilePhotoActions",
+      "profileAvoided",
+      "finishExistingFood"
+    ],
+    "Food, label and review (CF, FL, MF, LR, PK, BC, SC, LI, RSI)": [
+      "localLabel",
+      "review",
+      "editItem",
+      "pickFood",
+      "serving",
+      "addFood",
+      "logOptions",
+      "removeFood",
+      "barcode",
+      "labelInsights",
+      "labelMethodology",
+      "webSearchFixture",
+      "webProductReview",
+      "barcodeActions",
+      "scanner",
+      "packaged",
+      "foodSaveRecovery",
+      "discardFoodSaveRecovery",
+      "foodEditor",
+      "shareCatalogProduct",
+      "seedAlreadyListed",
+      "deleteSaved",
+      "removeHealthRecord"
+    ],
+    "Hydration and preferences (DH, ST, HC, UL)": [
+      "customGlass",
+      "editDrink",
+      "deleteDrink",
+      "syncDrinks",
+      "permission",
+      "key",
+      "removeKey",
+      "clearUsage",
+      "usageOptions",
+      "keyOptions"
+    ],
+    "Backup (BK, DS)": [
+      "driveAuth",
+      "driveAccount",
+      "deleteDrive",
+      "driveMore",
+      "backupFile",
+      "importBackup",
+      "driveList",
+      "restore"
+    ]
+  }
+}

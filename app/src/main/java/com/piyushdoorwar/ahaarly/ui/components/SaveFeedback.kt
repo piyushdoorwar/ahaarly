@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.piyushdoorwar.ahaarly.ui.theme.AhaarlySpacing
 import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -106,7 +107,7 @@ internal fun SaveConfirmationRow(text: String, event: SaveFeedbackEvent?, modifi
     val colors = LocalAhaarlyColors.current
     SaveFeedback(event) { progress, motion ->
         Row(modifier.then(motion).semantics { if (event != null) liveRegion = LiveRegionMode.Polite },
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            horizontalArrangement = Arrangement.spacedBy(AhaarlySpacing.s), verticalAlignment = Alignment.CenterVertically) {
             SaveTick(progress, colors.accent)
             Text(text, color = colors.ink, style = MaterialTheme.typography.bodyMedium)
         }

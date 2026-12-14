@@ -31,6 +31,22 @@ class LearningTelemetryTest {
         assertEquals(200L, event.learning?.inputTokens)
     }
 
+    @Test fun `RSI-03 instrumented quality and write audit are bounded and anonymous`() {
+        val execution = LearningExecution(0).apply { skill = "my_food_draft"; attempts = 1 }
+        val summary = requireNotNull(execution.event("proposal_ready").learning)
+        assertTrue(summary.qualityObserved)
+        assertNotNull(summary.sanitized())
+        assertNull(summary.copy(outcome = "confirmed").sanitized())
+        assertFalse(LearningSummary().qualityObserved)
+        val audit = WriteAuditSummary(2, 1, 3)
+        val raw = TelemetryEvent("learning", "write_audit", detail = "private-example", writeAudit = audit)
+        val clean = requireNotNull(TelemetryScrubber.sanitizeEvent(raw))
+        assertEquals(audit, clean.writeAudit)
+        assertFalse(TelemetryScrubber.encodeEvent(clean).contains("private-example"))
+        assertNull(TelemetryScrubber.sanitizeEvent(raw.copy(writeAudit = WriteAuditSummary(2, 3, 0))))
+        assertNull(TelemetryScrubber.sanitizeEvent(raw.copy(writeAudit = WriteAuditSummary(0, 0, 0))))
+    }
+
     @Test fun `RSI-03 matched review costs are consumed once and local keys never upload`() {
         val receipts = LearningReceiptStore(2)
         val generation = receipts.generation()
