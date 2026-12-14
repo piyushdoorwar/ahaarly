@@ -44,7 +44,23 @@ try {
     fiber_g: "9",
   })) await page.locator(`[name="${name}"]`).fill(value);
   await page.getByLabel("Source", { exact: true }).selectOption("label_photo");
+  await page.locator('[name="nutritionClassification"]').selectOption("food");
+  await page.locator('[name="nutritionClassificationEvidence"]').fill("Synthetic snack pack identifies roasted chana");
   await page.locator('[name="name"]').blur();
+  const nutritionPreview = page.locator("[data-nutrition-preview-result]");
+  const nutritionStatus = page.locator("[data-nutrition-status]");
+  await nutritionStatus.getByText("Preview recalculated. Nothing saved.", { exact: true }).waitFor();
+  await nutritionPreview.locator(".nutrition-pill").getByText("High in protein", { exact: true }).waitFor();
+  await page.locator('[name="protein_g"]').fill("5");
+  await nutritionStatus.getByText("Preview recalculated. Nothing saved.", { exact: true }).waitFor();
+  assert.equal(await nutritionPreview.locator(".nutrition-pill").getByText("High in protein", { exact: true }).count(), 0);
+  await page.locator('[name="protein_g"]').fill("18");
+  await nutritionStatus.getByText("Preview recalculated. Nothing saved.", { exact: true }).waitFor();
+  await nutritionPreview.locator(".nutrition-pill").getByText("High in protein", { exact: true }).waitFor();
+  await page.screenshot({path:join(output,"admin-nutrition-preview-light.png"),fullPage:true});
+  await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
+  await page.screenshot({path:join(output,"admin-nutrition-preview-dark.png"),fullPage:true});
+  await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
   await fieldContrast(page,'[name="name"]');
   assert.equal(await page.locator(".panel").first().evaluate(e=>getComputedStyle(e).paddingLeft),"16px");
   await page.screenshot({ path: join(output, "admin-add-product.png"), fullPage: true });
@@ -63,6 +79,7 @@ try {
   await page.getByRole("alert").filter({ hasText: "Check the highlighted fields" }).waitFor();
   assert.equal(await page.locator('[name="name"]').inputValue(), "Masala Chana");
   await page.locator('[name="barcode"]').fill("1234567890128");
+  await page.locator("[data-nutrition-status]").getByText("Preview recalculated. Nothing saved.", { exact: true }).waitFor();
 
   // Delay a real fixture POST, not a synthetic success. The browser must acknowledge
   // immediately, keep geometry/input stable and ignore a repeated submit.
@@ -176,6 +193,8 @@ try {
   await page.getByRole("link", { name: "Clear filters" }).click();
   await page.getByRole("link", { name: "01234567890128" }).click();
   await page.getByText("MCP proposal", { exact: false }).waitFor();
+  await page.getByRole("heading", { name: "Approved version 1 · LI-2026-2" }).waitFor();
+  await page.getByRole("heading", { name: "Draft preview · LI-2026-2" }).waitFor();
   assert.equal(await page.locator(".admin-copy-value").innerText(), "01234567890128");
   await page.setViewportSize({ width: 393, height: 852 });
   assert(await page.getByRole("button", { name: "Copy barcode", exact: true }).evaluate(node => node.getBoundingClientRect().height) >= 44);
