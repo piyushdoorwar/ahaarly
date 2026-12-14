@@ -237,18 +237,20 @@
 
 /* LK-43..46: plain navigation rows and filled simple actions, not outlined tiles. */
 :root #app .settings-navigation {display:flex;flex-direction:column;gap:8px;min-width:0;}
-:root #app .settings-navigation .link-row {min-height:56px;padding:8px 0;gap:12px;border:0;border-radius:12px;background:transparent;text-align:start;}
-:root #app .settings-navigation .link-row > .icon:first-child {width:40px;height:40px;padding:10px;color:var(--accent);background:transparent;border:0;border-radius:0;}
-:root #app .settings-navigation .link-row > .icon:last-child {width:20px;height:20px;flex:none;color:var(--muted);}
-:root #app .settings-navigation .link-row .copy {min-width:0;gap:2px;overflow-wrap:anywhere;}
-:root #app .settings-navigation .link-row strong {font-size:17px;font-weight:600;line-height:1.4;}
-:root #app .settings-navigation .link-row:active {background:var(--surfaceRaised);}
-:root #app .settings-navigation .link-row:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row {min-height:56px;padding:8px 0;gap:12px;border:0;border-radius:12px;background:transparent;text-align:start;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row > .icon:first-child {width:40px;height:40px;padding:10px;color:var(--accent);background:transparent;border:0;border-radius:0;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row > .icon:last-child {width:20px;height:20px;flex:none;color:var(--muted);}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row .copy {min-width:0;gap:0;overflow-wrap:anywhere;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row strong {font-size:17px;font-weight:600;line-height:24px;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row small {font-size:14px;line-height:20px;color:var(--muted);}
+:root #app .switch-row strong {font-weight:500;}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row:active {background:var(--surfaceRaised);}
+:root #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
 :root #app .settings-screen .body > .section {margin-block-start:12px;}
 :root #app .account-card, :root #app .starters .starter {border:0;background:var(--surfaceRaised);border-radius:16px;padding:16px;}
 :root #app .account-card .avatar {background:transparent;color:var(--accent);}
 :root #app .starter:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
-:root[data-preview-text="large"] #app .settings-navigation .link-row strong {font-size:21px;}
+:root[data-preview-text="large"] #app :is(.settings-navigation,.settings-screen .section,.settings-subpage) .link-row strong {font-size:21px;}
 
 /* PR-11..14: identity and responsive, purposeful form groups. */
 :root #app .profile-screen .body {gap:24px;container-type:inline-size;}
