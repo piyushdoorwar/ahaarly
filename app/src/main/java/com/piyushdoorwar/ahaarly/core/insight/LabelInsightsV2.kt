@@ -3,6 +3,7 @@ package com.piyushdoorwar.ahaarly.core.insight
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.floor
+import java.math.BigDecimal
 
 /** LI-24/25: candidate only; callers must supply evidence-backed classification, not infer from basis. */
 enum class InsightClassification { FOOD, DRINK, EDIBLE_OIL_FAT, SPECIAL_PURPOSE, UNKNOWN }
@@ -44,6 +45,9 @@ object LabelInsightsV2 {
         val drink = classification == InsightClassification.DRINK
         val compatible = classification != InsightClassification.UNKNOWN &&
             input.basis == (if (drink) "ml" else "g")
+        fun decimal(value: Double) = BigDecimal.valueOf(value)
+        val basisAmount = decimal(serving ?: 100.0)
+        val hundred = decimal(100.0)
         val scale = if (serving == null) 1.0 else 100.0 / serving
         val values = input.nutrients.mapValues { (_, v) -> v * scale }.filterValues { it.isFinite() && it >= 0 }
         val inconsistent = mutableSetOf<String>()
@@ -72,13 +76,16 @@ object LabelInsightsV2 {
             if (energyMax != null && (energy == null || energy <= 0 || factor == null)) {
                 check("not_checked", "kcal"); continue
             }
+            val original = decimal(input.nutrients.getValue(rule.key))
+            val comparison = (original * hundred).compareTo(decimal(limit) * basisAmount)
             val per100 = when (rule.comparison) {
-                "gt" -> raw > limit
-                "gte" -> raw >= limit
-                "lte" -> raw <= limit
+                "gt" -> comparison > 0
+                "gte" -> comparison >= 0
+                "lte" -> comparison <= 0
                 else -> error("Unknown comparator")
-            } && (energyMax == null || raw * checkNotNull(factor) * 100 <= energyMax * checkNotNull(energy))
-            val byPortion = portion != null && portionLimit != null && portion > portionLimit
+            } && (energyMax == null || original * decimal(checkNotNull(factor)) * hundred <= decimal(energyMax) * decimal(input.nutrients.getValue("kcal")))
+            val byPortion = portion != null && portionLimit != null && printed != null &&
+                original * decimal(printed) > decimal(portionLimit) * basisAmount
             if (!per100 && !byPortion) { check("does_not_apply"); continue }
             val percent = if (energy != null && energy >= 20 && factor != null) {
                 val ratio = raw * factor / energy * 100.0
