@@ -49,14 +49,14 @@ try {
   await page.locator('[name="name"]').blur();
   const nutritionPreview = page.locator("[data-nutrition-preview-result]");
   const nutritionStatus = page.locator("[data-nutrition-status]");
-  await nutritionStatus.getByText("Preview recalculated. Nothing saved.", { exact: true }).waitFor();
-  await nutritionPreview.locator(".nutrition-pill").getByText("High in protein", { exact: true }).waitFor();
+  await nutritionStatus.filter({ hasText: "Preview recalculated. Nothing saved." }).waitFor();
+  await nutritionPreview.locator(".nutrition-pill").filter({ hasText: /^High in protein$/ }).waitFor();
   await page.locator('[name="protein_g"]').fill("5");
-  await nutritionStatus.getByText("Preview recalculated. Nothing saved.", { exact: true }).waitFor();
-  assert.equal(await nutritionPreview.locator(".nutrition-pill").getByText("High in protein", { exact: true }).count(), 0);
+  await nutritionStatus.filter({ hasText: "Preview recalculated. Nothing saved." }).waitFor();
+  assert.equal(await nutritionPreview.locator(".nutrition-pill").filter({ hasText: /^High in protein$/ }).count(), 0);
   await page.locator('[name="protein_g"]').fill("18");
-  await nutritionStatus.getByText("Preview recalculated. Nothing saved.", { exact: true }).waitFor();
-  await nutritionPreview.locator(".nutrition-pill").getByText("High in protein", { exact: true }).waitFor();
+  await nutritionStatus.filter({ hasText: "Preview recalculated. Nothing saved." }).waitFor();
+  await nutritionPreview.locator(".nutrition-pill").filter({ hasText: /^High in protein$/ }).waitFor();
   await page.screenshot({path:join(output,"admin-nutrition-preview-light.png"),fullPage:true});
   await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
   await page.screenshot({path:join(output,"admin-nutrition-preview-dark.png"),fullPage:true});
@@ -79,7 +79,7 @@ try {
   await page.getByRole("alert").filter({ hasText: "Check the highlighted fields" }).waitFor();
   assert.equal(await page.locator('[name="name"]').inputValue(), "Masala Chana");
   await page.locator('[name="barcode"]').fill("1234567890128");
-  await page.locator("[data-nutrition-status]").getByText("Preview recalculated. Nothing saved.", { exact: true }).waitFor();
+  await page.locator("[data-nutrition-status]").filter({ hasText: "Preview recalculated. Nothing saved." }).waitFor();
 
   // Delay a real fixture POST, not a synthetic success. The browser must acknowledge
   // immediately, keep geometry/input stable and ignore a repeated submit.
