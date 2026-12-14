@@ -56,6 +56,8 @@ The automated test fails if a new page/overlay is added without an inventory ent
 - Reviewed 27 actual app-preview screenshots from the earlier successful workflow (49228779655). Found three visual defects: Hydration title broke mid-word at 360px, large-text sign-in actions sat too high, local-label review showed undefined time/meal. Corrected the title wrapping, bottom anchoring, label proposal metadata and local-save title; added browser/unit checks. Re-review new screenshots after CI. No golden pixel baseline or physical-device sign-off. Record ordinary/throttled input-to-feedback timing (LK-24/25, WS-08/09); admin pending-feedback timing assertions are fixtures, not production SLA measurements.
 - Future/conditional features (hosted credits, multi-device Drive phase 2, ingredient insights and learning surfaces) are not current product acceptance.
 
+LK-24/25 automated interaction timing: `interaction-timing-browser.cjs` checks Dashboard step refresh and packaged-food preference saves for scoped visible pending feedback within 400 ms, ordinary / synthetic slow response / offline modes, stable committed values, duplicate prevention and terminal outcomes. CI publishes `interaction-feedback-timing.json` with measured samples and failures. Browser frame opportunities are not native/physical-device paint measurements or real service timings; broader paths and production checks remain open.
+
 Run `node --test ui-preview/*.test.js` and the workflows linked in README. Use screenshot
 artifacts for review and record any exception against its requirement ID. Do not set Built
 merely because an entry exists here.

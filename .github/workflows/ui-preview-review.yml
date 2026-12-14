@@ -34,6 +34,11 @@ jobs:
         env:
           AHAARLY_UI_REVIEW_DIR: ${{ runner.temp }}/ahaarly-ui-review
         run: node ui-preview/design-review-browser.cjs
+      - name: Interaction feedback timing and terminal-state checks (LK-24/25)
+        if: always()
+        env:
+          AHAARLY_UI_REVIEW_DIR: ${{ runner.temp }}/ahaarly-ui-review
+        run: node ui-preview/interaction-timing-browser.cjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:

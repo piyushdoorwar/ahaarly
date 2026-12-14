@@ -471,6 +471,8 @@ LK-21 smoke recovery: the API 34 report showed a timeout at the initial ActionSh
 
 LK-21 Rename Chat slice: native AlertDialog stages keyboard focus on Cancel in its own window without requesting the IME; Escape, Back, outside dismissal and Cancel share the existing MN-03 saving guard. On dismissal or acknowledged save the originating history row is restored by stable row identity, with Dashboard as fallback if the row is removed or filtered out. The browser alert has no Close icon; it stages focus on Cancel, matching native, and restores the originating row by chat ID, with a logical destination fallback. Regression checks cover keyboard dismissal, persistence guards, retained edits after failure and preview rename/return. Other specialized modal paths and physical-device accessibility acceptance remain pending.
 
+LK-24/25 interaction timing slice: the browser review workflow now measures a real click event to a scoped visible pending status plus a rendering-frame opportunity, with a 400 ms budget. Six samples cover Dashboard step refresh and Settings packaged-food preference persistence in ordinary, synthetic 2 s slow-response, and offline browser/fixture modes. Verify retained previous values, disabled repeat actions, truthful success/unchanged/failure and retry availability. Persist per-sample timing and exceptions as a CI artifact; no production telemetry, no real provider calls, no physical display-paint or Android timing claim. Other frequent paths, actual throttled production requests and physical-device acceptance remain pending.
+
 ### LK-27 AI choice card validation slice
 
 SK-43: both food chat and My Foods use a shared Send blocker with visible text and

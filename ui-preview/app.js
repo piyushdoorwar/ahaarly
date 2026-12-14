@@ -1200,7 +1200,7 @@ function simulate(operation, complete, scope = null) {
     draw();
     if (operation === "chat" && ui.page === "foodChat") scrollToLatest();
     if (ui.modal) focusOverlay();
-  }, 550);
+  }, mode === "slow-response" ? 2000 : 550);
 }
 // MP-26: persist one synthetic linked request; retries reuse it rather than append another.
 function prepareFixtureMeal(chat, message, index, mealIndex) {
@@ -2312,7 +2312,7 @@ function dispatch(action) {
         ui.stepRead=V.finishStepsFixture(mode,previous);
         if(ui.page==="dashboard"&&ui.period==="Today")notify(ui.stepRead.detail);
         draw();
-      },650);
+      },mode==="slow-response"?2000:650);
       break;
     }
     case "retryDashboard": {
