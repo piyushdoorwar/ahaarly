@@ -379,6 +379,7 @@ test("WS-11/12 draft public page spacing comparison on real HTML",async({browser
       for(const [theme,width] of [["light",1280],["dark",390]]){
         await page.emulateMedia({colorScheme:theme,reducedMotion:"reduce"});await page.setViewportSize({width,height:900});
         const response=await page.goto(path);expect(response.status()).toBe(200);
+        await page.locator("html").evaluate(el=>{el.dataset.reviewSurface="public";});
         await expect(page.locator("h1").first()).toBeVisible();
         expect(await page.locator("html").evaluate(e=>e.scrollWidth)).toBeLessThanOrEqual(width);
         expect(await page.locator("html").evaluate(e=>getComputedStyle(e).getPropertyValue("--space-l").trim())).toBe("16px");

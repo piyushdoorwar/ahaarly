@@ -12,7 +12,11 @@ export async function draftComparison(context,baseURL,surface) {
     delete headers["content-length"];delete headers["content-encoding"];
     await route.fulfill({response,headers,body:(await response.text())+"\n"+overlay});
   });
-  await context.addInitScript(value=>document.documentElement.dataset.reviewSurface=value,surface);
+  // The init script runs before the parser creates <html> in some Chromium versions.
+  await context.addInitScript(value=>{
+    const apply=()=>{if(document.documentElement)document.documentElement.dataset.reviewSurface=value;};
+    apply();document.addEventListener("DOMContentLoaded",apply,{once:true});
+  },surface);
 }
 export async function fieldContrast(page,selector) {
   const values=await page.locator(selector).first().evaluate(el=>{
@@ -28,6 +32,6 @@ export async function fieldContrast(page,selector) {
   }
   for(const background of [values.bg,values.surface]) {
     const vals=[luminance(values.border),luminance(background)].sort((a,b)=>b-a);
-    assert((vals[0]+.05)/(vals[1]+.05)>=3,"Draft field must meet 3:1 resting contrast");
+    assert((vals[0]+.05)/(vals[1]+.05)>=3,`Draft field must meet 3:1 resting contrast: border ${values.border}, background ${background}, ratio ${(vals[0]+.05)/(vals[1]+.05)}`);
   }
 }

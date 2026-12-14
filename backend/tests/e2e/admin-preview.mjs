@@ -254,6 +254,7 @@ try {
   try {
     await draftComparison(draftContext,baseURL,"admin");const draft=await draftContext.newPage();
     await draft.goto("/admin/catalog/new");await draft.getByRole("heading",{name:"Add product"}).waitFor();
+    await draft.locator("html").evaluate(el=>{el.dataset.reviewSurface="admin";});
     const name=draft.locator('[name="name"]');await name.fill("Synthetic design comparison");await name.blur();
     await fieldContrast(draft,'[name="name"]');
     assert.equal(await draft.locator(".panel").first().evaluate(e=>getComputedStyle(e).paddingLeft),"16px");
@@ -264,6 +265,7 @@ try {
     assert(await draft.getByRole("button",{name:"Publish product"}).evaluate(e=>e.getBoundingClientRect().height)>=44);
     await draft.screenshot({path:join(output,"admin-draft-add-phone-dark.png"),fullPage:true});
     await draft.goto("/admin/catalog");await draft.getByRole("searchbox").waitFor();
+    await draft.locator("html").evaluate(el=>{el.dataset.reviewSurface="admin";});
     await draft.screenshot({path:join(output,"admin-draft-catalog-phone-dark.png"),fullPage:true});
   } finally {await draftContext.close();}
 
