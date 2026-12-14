@@ -219,6 +219,7 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
         var draft = await PendingDraftForWriteAsync(barcode, id, cancellation);
         if (draft.Action == "retire")
             throw new CatalogConflict("Retirement drafts have no editable product fields.");
+        product = LabelInsightsV2.PublicationEvidence(product, ProductRules.Read(draft.Document));
         var replacement = NewDraft(new(draft.Action, product, draft.BaseVersion, reason),
             draft.Operator, draft.Channel, draft.SubmitterId);
         ResolveDraft(draft, "superseded");
@@ -311,7 +312,9 @@ internal sealed class ProductCatalog(CatalogDb database, TimeProvider time)
     {
         await using var transaction = await LockAsync([barcode], cancellation);
         var draft = await PendingDraftForWriteAsync(barcode, id, cancellation);
-        var published = await ApplyAsync(new(draft.Action, edited ?? ProductRules.Read(draft.Document),
+        var original = ProductRules.Read(draft.Document);
+        var candidate = edited is null ? original : LabelInsightsV2.PublicationEvidence(edited, original);
+        var published = await ApplyAsync(new(draft.Action, candidate,
             draft.BaseVersion, reason ?? draft.Reason), channel, cancellation, draft.Id);
         await CommitAsync(transaction, cancellation);
         return ProductVersion.Read(published);
