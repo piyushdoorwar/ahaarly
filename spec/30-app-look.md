@@ -489,3 +489,7 @@ Spec 14: shared Android composer Send gate supplies the visible and accessible r
 ### LK-27 attachment capacity feedback slice
 
 DC-09/10: photo-only actions use one capacity gate with a visible remove-photo recovery and accessible reason. Barcode scanning is independent of photo capacity; the existing photo removal and picker limits are unchanged. Preview and unit regressions added; CI/device/browser acceptance pending. No architecture or Terms change.
+
+### LK-24/26/27 camera capture readiness slice
+
+DC-10/BC-02: shared CameraX initialization feedback uses the existing reduced-motion-aware activity status; photo capture shares its eligibility and button copy, exposes accessible failure and retry, and retains the existing cancellation and fallback routes. Synthetic chat preview models local camera startup and capture, failure independent of connectivity, and ignores completion after dismissal. Unit and preview regressions added; CI/device/browser timing and accessibility acceptance pending. No architecture or Terms change.

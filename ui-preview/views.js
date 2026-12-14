@@ -39,6 +39,12 @@ const Ahaarly = (() => {
     if (!hasContent) return "Type a message or attach a photo.";
     return "";
   }
+  // DC-10 / LK-24/26/27: fixture camera state, not a real device permission or capture.
+  function cameraCaptureFeedback(ready, busy, error) {
+    if (busy) return {label: "Taking photo…", enabled: false, reason: ""};
+    if (!ready) return {label: "Capture photo", enabled: false, reason: "Starting camera…"};
+    return {label: error ? "Retry capture" : "Capture photo", enabled: true, reason: error || ""};
+  }
   const MAX_ATTACHMENTS = 4;
   // DC-09 / LK-27: barcode availability is independent of photo capacity.
   function attachmentCapacity(count, hasBarcode, enabled = true) {
@@ -938,10 +944,20 @@ const Ahaarly = (() => {
         ]);
       }
       case "pickPhoto": {
-        if (data.mode === "camera") return modal("Take photo", [
-          node("viewfinder", { photo: D.samplePhoto }),
-          button("Capture sample photo", ["samplePhoto", data.target], "primary", true)
-        ], "capture-sheet");
+        if (data.mode === "camera") {
+          if (data.target !== "composer") return modal("Take photo", [
+            node("viewfinder", { photo: D.samplePhoto }),
+            button("Capture sample photo", ["samplePhoto", data.target], "primary", true)
+          ], "capture-sheet");
+          const camera = selectedModal.camera || {ready: false, busy: false};
+          const feedback = cameraCaptureFeedback(camera.ready, camera.busy, camera.error);
+          return modal("Take photo", [
+            node("viewfinder", { photo: D.samplePhoto }),
+            feedback.reason && node("status", {text: feedback.reason, state: camera.error ? "failed" : "running", live: true}),
+            node("cameraCaptureButton", {...feedback, action: feedback.enabled ? ["captureSampleCamera"] : null}),
+            button("Choose photos", camera.busy ? null : open("pickPhoto", {target:"composer"}, true), "text")
+          ], "capture-sheet");
+        }
         const profile = data.target === "profile";
         return modal(profile ? "Choose photo" : "Choose photos", [
           node("samplePhotoChoice", { photo: D.samplePhoto, action: ["samplePhoto", data.target] }),
@@ -1323,7 +1339,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, choiceSendReason, choiceCard, composerSendReason, attachmentCapacity, MAX_ATTACHMENTS, cameraCaptureFeedback, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, savedServingFooter, renameFooter, barcodeEntryFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;

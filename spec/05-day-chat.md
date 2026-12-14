@@ -1,6 +1,6 @@
 # 05 Day chat
 
-Status: Approved (existing behavior built; DC-09/LK-27 capacity feedback implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14)
+Status: Approved (existing behavior built; DC-09/LK-27 capacity feedback and DC-10 camera readiness implemented, CI/device/browser acceptance pending; DC-04 visual acceptance tracked in spec 14)
 
 ## Date
 
@@ -71,6 +71,11 @@ Food-logging chat follows the newest active reply under CS-01 (spec 14), includi
   sheet opens the system Photo Picker on request, using the remaining attachment slots as
   the selection limit. Use the stable system picker for library access and request no
   storage permission. Profile photo selection follows PR-06.
+  LK-24/26/27: show camera initialization while binding, disable Capture until ready,
+  identify capture in progress, and offer a scoped retry after a known failure. Keep
+  the gallery/manual barcode fallback and existing draft; never add an attachment on
+  a callback after dismissal. Preview fixture covers pending, failure and retry.
+  *(test)* Terms: no change.
 - DC-11 Before storing, each photo is decoded with EXIF orientation applied, downscaled so
   the long edge is at most 1568 px (never upscaled), and re-encoded as JPEG quality 85.
   EXIF metadata (including location) is dropped. *(test: size math in pure code)*

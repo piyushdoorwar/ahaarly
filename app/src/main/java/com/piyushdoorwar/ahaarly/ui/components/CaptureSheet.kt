@@ -37,6 +37,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -100,7 +103,8 @@ internal fun CameraCaptureSheet(
     }
     CaptureSheet(title, onClose) {
         if (allowed) CameraViewfinder(useCases, guide, controls)
-        else Text(if (asked) "Camera access is off." else "Allow camera access to continue.", color = colors.muted)
+        else Text(if (asked) "Camera access is off." else "Allow camera access to continue.",
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.muted)
         fallback()
     }
 }
@@ -139,7 +143,8 @@ private fun CameraViewfinder(
             controller.unbind()
         }
     }
-    if (unavailable) Text("The camera is unavailable.", color = colors.warning)
+    if (unavailable) Text("The camera is unavailable.",
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.warning)
     else {
         Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(MaterialTheme.shapes.large)) {
             AndroidView(
@@ -151,6 +156,8 @@ private fun CameraViewfinder(
             )
             guide()
         }
+        if (!ready) ActivityStatusLine("Starting camera…", ActivityStatus.RUNNING,
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         controls(controller, ready)
     }
 }

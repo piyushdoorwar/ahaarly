@@ -59,6 +59,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -304,6 +306,15 @@ private fun AttachmentAction(text: String, icon: Int, enabled: Boolean = true, r
     }
 }
 
+/** DC-10 / LK-24/26/27: one gate for capture, pending copy and accessible reason. */
+internal data class CameraCaptureFeedback(val label: String, val enabled: Boolean, val reason: String?)
+
+internal fun cameraCaptureFeedback(ready: Boolean, busy: Boolean, error: String?): CameraCaptureFeedback = when {
+    busy -> CameraCaptureFeedback("Taking photo…", false, null)
+    !ready -> CameraCaptureFeedback("Capture photo", false, "Starting camera…")
+    else -> CameraCaptureFeedback(if (error == null) "Capture photo" else "Retry capture", true, error)
+}
+
 @Composable
 private fun DraftCameraSheet(vm: DraftActions, draftId: String, onClose: () -> Unit, onChoosePhotos: () -> Unit) {
     val executor = ContextCompat.getMainExecutor(LocalContext.current)
@@ -319,10 +330,11 @@ private fun DraftCameraSheet(vm: DraftActions, draftId: String, onClose: () -> U
         "Take photo", CameraController.IMAGE_CAPTURE, onClose,
         fallback = { TextButton(onChoosePhotos, enabled = !busy) { Text("Choose photos") } },
     ) { controller, ready ->
-        error?.let { Text(it, color = colors.warning) }
+        val feedback = cameraCaptureFeedback(ready, busy, error)
+        error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.warning) }
         PrimaryButton(
             onClick = capture@{
-                if (busy) return@capture
+                if (!cameraCaptureFeedback(ready, busy, error).enabled) return@capture
                 val target = vm.prepareCamera()
                 if (target == null) {
                     error = "Couldn't take the photo. Try again."
@@ -356,9 +368,12 @@ private fun DraftCameraSheet(vm: DraftActions, draftId: String, onClose: () -> U
                     onFailure()
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = ready && !busy,
-        ) { Text(if (busy) "Taking photo…" else "Capture photo") }
+            modifier = Modifier.fillMaxWidth().semantics {
+                if (busy) liveRegion = LiveRegionMode.Polite
+                if (!feedback.enabled) feedback.reason?.let { stateDescription = it }
+            },
+            enabled = feedback.enabled,
+        ) { Text(feedback.label) }
     }
 }
 

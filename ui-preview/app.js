@@ -435,6 +435,12 @@ function block(d) {
       if (d.reason) send.setAttribute("aria-describedby", reason.id);
       return add(el("div", "col"), [reason, send]);
     }
+    case "cameraCaptureButton": {
+      const control = act("button primary block", d.label, d.action);
+      if (!d.enabled && d.reason) control.setAttribute("aria-description", d.reason);
+      if (d.label === "Taking photo…") control.setAttribute("aria-busy", "true");
+      return control;
+    }
     case "button": return act("button " + d.variant + (d.block ? " block" : ""), d.label, d.action,
       [d.name && labelIcon(d.name), d.label]);
     case "google": return act("button primary block", d.busy ? "Signing in…" : "Continue with Google", d.busy ? null : d.action);
@@ -999,6 +1005,15 @@ function open(id, data = {}, replace = false) {
   pendingFocus = null;
   if (ui.modal && !replace && ui.modal.id !== "welcome") ui.overlayHistory.push(ui.modal);
   ui.modal = { id, data: data || {}, draft: {}, opener };
+  if (id === "pickPhoto" && data?.mode === "camera" && data.target === "composer") {
+    const modal = ui.modal;
+    modal.camera = {ready: false, busy: false};
+    setTimeout(() => {
+      if (ui.modal !== modal) return;
+      modal.camera.ready = true;
+      draw();
+    }, 350);
+  }
   if (id === "editDrink" && data?.proposal) {
     const proposal = proposalAt(day(), data.message);
     const original = proposal?.drinks[data.index];
@@ -1729,6 +1744,24 @@ function dispatch(action) {
       break;
     }
     case "dictate": ui.composer = [ui.composer, "I had two rotis and a bowl of dal for lunch."].filter(Boolean).join(" "); close(true); break;
+    case "captureSampleCamera": {
+      const camera = m.camera;
+      if (m.id !== "pickPhoto" || data.target !== "composer" || data.mode !== "camera" || !camera ||
+          !V.cameraCaptureFeedback(camera.ready, camera.busy, camera.error).enabled ||
+          !V.attachmentCapacity(ui.photos.length, false, !ui.busy).canAddPhoto) break;
+      camera.busy = true;
+      camera.error = "";
+      const fail = ui.mode === "camera-failure";
+      setTimeout(() => {
+        if (ui.modal !== m) return;
+        camera.busy = false;
+        if (fail) {
+          camera.error = "Couldn’t take the photo. Try again.";
+          draw();
+        } else dispatch(["setPhotos", "composer", [samplePhoto]]);
+      }, 550);
+      break;
+    }
     case "samplePhoto": dispatch(["setPhotos", a, [samplePhoto]]); return;
     case "sampleLabel": dispatch(["setPhotos", "composer", [V.labelSample]]); return;
     case "reviewLocalLabel": {
