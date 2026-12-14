@@ -290,7 +290,7 @@ object TelemetryScrubber {
                 return TelemetryEvent("learning", "harness_execution", screen = "day_chat", harness = harness)
             }
             val summary = event.learning?.sanitized() ?: return null
-            return TelemetryEvent("learning", event.name, screen = "day_chat", count = 1,
+            return TelemetryEvent("learning", event.name, screen = if (summary.skill.startsWith("my_food_")) "my_foods" else "day_chat", count = 1,
                 durationMs = durationMs, learning = summary)
         }
         return if (event.category == "error" || event.category == "crash") {
