@@ -50,7 +50,9 @@ internal fun GlassSizeField(value: Double, onSave: (Double) -> Unit, enabled: Bo
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
                 isError = issue != null,
                 // LK-27: the reason Save is off, read with the field and on Save.
-                supportingText = issue?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }) },
+                supportingText = if (issue != null) {
+                    { Text(issue, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                } else null) },
             confirmButton = { TextButton(enabled = enabled && issue == null,
                 modifier = Modifier.semantics { issue?.let { stateDescription = it } }, onClick = {
                 onSave(requireNotNull(parsed)); custom = false
