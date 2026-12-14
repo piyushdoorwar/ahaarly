@@ -847,10 +847,12 @@ function restoreFocus(snapshot) {
   const valid = snapshot && snapshot.page === currentPage && snapshot.modal === currentModal;
   const matching = valid ? nodes.filter(node => focusKey(node) === snapshot.key) : [];
   const selected = V.modalFocusIndex(matching.length, valid ? snapshot.ordinal : -1);
+  const safeCancel = ["rename","clearUsage"].includes(currentModal) ? nodes.find(node => node.getAttribute("aria-label") === "Cancel" || node.textContent.trim() === "Cancel") : null;
+  const usageFallback = !dialog && valid && currentPage === "usage" && ui.usageCleared
+    ? nodes.find(node => node.closest(".usage-period") && node.getAttribute("aria-pressed") === "true") : null;
   const target = selected >= 0 ? matching[selected] : dialog
-    ? dialog.querySelector('.dialog-header button:not([disabled])') ||
-      (currentModal === "rename" ? dialog.querySelector('button[aria-label="Cancel"]:not([disabled])') : null) || dialog
-    : nodes.find(node => node.getAttribute("aria-label") === "Back") || nodes[0] || app.querySelector("h1");
+    ? safeCancel || dialog.querySelector('.dialog-header button:not([disabled])') || dialog
+    : usageFallback || nodes.find(node => node.getAttribute("aria-label") === "Back") || nodes[0] || app.querySelector("h1");
   if (!target) return;
   if (target.tagName === "H1") target.tabIndex = -1;
   target.focus({ preventScroll: true });
