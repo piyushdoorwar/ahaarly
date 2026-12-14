@@ -85,38 +85,45 @@ async function run(){
     await page.locator("#preview-size").selectOption("360");
     const app=page.locator("#app");
     const click=async name=>app.getByRole("button",{name,exact:typeof name==="string"}).first().click();
-    const menu=async name=>{await click("Chat menu");await click(name);};
-    const back=async()=>click("Back");
     const snap=async(name)=>{
       await page.waitForTimeout(150);
       report[name]=await page.evaluate(measure);
       await page.locator(".preview-device").screenshot({path:path.join(output,"audit-"+name+".png"),animations:"disabled"});
     };
-    const step=async(name,fn)=>{try{await fn();await snap(name);}catch(error){report[name]={error:String(error.message).slice(0,200)};}};
-    await step("chat",async()=>{});
-    await step("addAttachment",async()=>{await click("Add attachment");});
-    await page.keyboard.press("Escape");
-    await step("drawer",async()=>{await click("Chat menu");});
-    await page.keyboard.press("Escape");
-    await step("dashboard",async()=>{await menu("Dashboard");});
-    await step("dashboardWeek",async()=>{await click("Last 7 days");});
-    await step("nutrition",async()=>{await click("Today");await click("View nutrition");});
-    await step("drinks",async()=>{await back();await click("View drinks");});
-    await step("foodLog",async()=>{await back();await menu("Food log");});
-    await step("addFood",async()=>{await click("Add food");});
-    await page.keyboard.press("Escape");
-    await step("myFoods",async()=>{await menu("My Foods");});
-    await step("foodDetail",async()=>{await click("Rolled oats");});
-    await step("settings",async()=>{await back();await menu("Settings");});
-    await step("ai",async()=>{await click(/AI setup/);});
-    await step("keyOptions",async()=>{await click("API key options");});
-    await page.keyboard.press("Escape");
-    await step("health",async()=>{await back();await click(/Health Connect/);});
-    await step("healthPermissions",async()=>{await click(/Manage in Health Connect/);});
-    await step("backup",async()=>{await back();await back();await click(/^Backup/);});
-    await step("usage",async()=>{await back();await click(/^Usage/);});
-    await step("privacy",async()=>{await back();await click(/Privacy Policy/);});
-    await step("profile",async()=>{await back();await menu("Open Profile");});
+    page.setDefaultTimeout(5000);
+    // Each screen starts from a fresh load of the day chat, so one failed path cannot hide the rest.
+    const step=async(name,...path)=>{
+      try{
+        await page.reload();
+        await app.locator(".app-header").first().waitFor();
+        for(const target of path){
+          if(target==="menu")await click("Chat menu");
+          else await click(target);
+        }
+        await snap(name);
+      }catch(error){report[name]={error:String(error.message).split("\n")[0].slice(0,160)};}
+    };
+    const settings=["menu","Settings"];
+    await step("chat");
+    await step("addAttachment","Add attachment");
+    await step("drawer","menu");
+    await step("dashboard","menu","Dashboard");
+    await step("dashboardWeek","menu","Dashboard","Last 7 days");
+    await step("nutrition","menu","Dashboard","View nutrition");
+    await step("drinks","menu","Dashboard","View drinks");
+    await step("foodLog","Food log");
+    await step("addFood","Food log","Add food");
+    await step("myFoods","My Foods");
+    await step("foodDetail","My Foods","Rolled oats");
+    await step("settings",...settings);
+    await step("ai",...settings,/AI setup/);
+    await step("keyOptions",...settings,/AI setup/,"API key options");
+    await step("health",...settings,/^Health Connect/);
+    await step("healthPermissions",...settings,/^Health Connect/,/Manage in Health Connect/);
+    await step("backup",...settings,/^Backup/);
+    await step("usage",...settings,/^Usage/);
+    await step("privacy",...settings,/^Privacy Policy/);
+    await step("profile","menu","Open Profile");
     for(const [name,data] of Object.entries(report))console.log("AUDIT "+name+" "+JSON.stringify(data));
     fs.writeFileSync(path.join(output,"consistency-audit.json"),JSON.stringify(report,null,1));
   } finally {await browser.close();}
