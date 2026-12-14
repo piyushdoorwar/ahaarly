@@ -298,3 +298,6 @@ Use one filled metric surface per meaningful group, no decorative nested tiles; 
 
 ### Settings subpages (LK-49)
 Use compact plain secondary headers, status-first filled surfaces, a clear primary action, overflow for infrequent management, and readable open sections. Keep sensitive permissions distinct, consent and destructive confirmation intact; analytics shows cost/summary before detail and legal reading preserves complete disclosures. 16dp gutter, 24dp major groups, 12dp related controls, 48dp targets and visible focus. No new design variants.
+
+### Contextual information (LK-50)
+Avoid repeating headings or already clear status labels. Put action-specific explanatory text after its action in a compact open row (16dp muted info glyph, 8dp gap, bodySmall, top-aligned). Static information is not a button. Keep safety and actionable feedback visible and do not duplicate disclosures unnecessarily.
