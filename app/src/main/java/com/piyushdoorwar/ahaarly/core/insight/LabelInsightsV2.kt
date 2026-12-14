@@ -28,6 +28,14 @@ object LabelInsightsV2 {
         .bufferedReader().use { Json.decodeFromString<Definition>(it.readText()) }
     val rulesetId: String get() = definition.ruleset
 
+    data class Threshold(val id: String, val label: String, val kind: String, val comparison: String,
+        val food: Double, val drink: Double, val unit: String, val foodPortion: Double?,
+        val drinkPortion: Double?, val energyMaxPercent: Double?, val source: String)
+    fun thresholds(): List<Threshold> = definition.rules.map {
+        Threshold(it.id, it.label, it.kind, it.comparison, it.food * it.scale, it.drink * it.scale, it.unit,
+            it.foodPortion?.times(it.scale), it.drinkPortion?.times(it.scale), it.energyMaxPercent, it.source)
+    }
+
     fun evaluate(input: InsightInput, classification: InsightClassification, verified: Boolean): InsightV2Result? {
         if (!verified || input.origin in setOf(InsightOrigin.AI_ESTIMATE, InsightOrigin.UNKNOWN) ||
             classification == InsightClassification.SPECIAL_PURPOSE) return null
