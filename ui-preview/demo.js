@@ -383,6 +383,21 @@ const PreviewDemo = (() => {
     if (!Number.isFinite(+at) || at > now) return {reason:"Choose a time that is not in the future.", field:"time"};
     return {reason:"", field:null, drink:{...source, amount:amount(quantity), date, time}};
   }
+  // LK-27 / spec 17: Add and Edit drink explain the first blocker beside Save; the same check gates Save.
+  function drinkEditorValidation(f, draft, bottleCapacity, now = new Date()) {
+    const type = draft.type || (["Water", "Coffee or tea"].includes(f.name) ? f.name : "Other nonalcoholic drink");
+    const name = type === "Other nonalcoholic drink" ? value(f.name) || type : type;
+    const bottle = draft.amountMode === "My bottle";
+    const capacity = draft.bottle ?? bottleCapacity ?? "";
+    if (bottle && !validDrink(capacity)) return {reason:"Enter a bottle capacity greater than 0 and at most 100,000 mL.", field:"bottle"};
+    const quantity = bottle ? amount(capacity) / (draft.bottleSize === "Half bottle" ? 2 : 1) : f.amount;
+    if (!validDrink(quantity)) return {reason:"Enter an amount greater than 0 and at most 100,000 mL.", field:"amount"};
+    if (!validDate(f.date)) return {reason:"Enter a valid food day (YYYY-MM-DD).", field:"date"};
+    if (!loggedTime(f.time)) return {reason:"Enter a valid time (HH:mm).", field:"time"};
+    const at = new Date((f.time < "04:00" ? addDate(f.date, 1) : f.date) + "T" + f.time + ":00");
+    if (!Number.isFinite(+at) || at > now) return {reason:"Choose a time that is not in the future.", field:"time"};
+    return {reason:"", field:null, drink:{name, amount:amount(quantity), date:f.date, time:f.time}, capacity: bottle ? amount(capacity) : null};
+  }
   function drinkProposalCurrent(proposal, snapshot, index) {
     return Boolean(proposal && !proposal.resolution && snapshot &&
       JSON.stringify(proposal.drinks[index]) === snapshot);
@@ -517,7 +532,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

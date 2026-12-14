@@ -33,6 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,6 +46,7 @@ import com.piyushdoorwar.ahaarly.core.dashboard.validDrinkMl
 import com.piyushdoorwar.ahaarly.core.model.MealType
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatus
 import com.piyushdoorwar.ahaarly.ui.components.ActivityStatusLine
+import com.piyushdoorwar.ahaarly.ui.day.DrinkProposalIssue
 import com.piyushdoorwar.ahaarly.core.model.displayAmount
 import com.piyushdoorwar.ahaarly.core.time.EntryTime
 import com.piyushdoorwar.ahaarly.data.db.DRINK_DELETING
@@ -60,12 +65,33 @@ import com.piyushdoorwar.ahaarly.ui.theme.LocalAhaarlyColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 internal val drinkClock: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+internal enum class DrinkEditorIssue(val message: String) {
+    BOTTLE("Enter a bottle capacity greater than 0 and at most 100,000 mL."),
+    AMOUNT(DrinkProposalIssue.AMOUNT.message),
+    DATE(DrinkProposalIssue.DATE.message),
+    TIME(DrinkProposalIssue.TIME.message),
+    FUTURE(DrinkProposalIssue.FUTURE.message),
+}
+
+/** LK-27 / spec 17: the first blocker for Add or Edit drink; the same check gates Save. */
+internal fun drinkEditorIssue(
+    choosingBottle: Boolean, bottleMl: Double?, volumeMl: Double?, foodDay: LocalDate?, consumed: OffsetDateTime?, now: Instant,
+): DrinkEditorIssue? = when {
+    choosingBottle && !validDrinkMl(bottleMl) -> DrinkEditorIssue.BOTTLE
+    !validDrinkMl(volumeMl) -> DrinkEditorIssue.AMOUNT
+    foodDay == null -> DrinkEditorIssue.DATE
+    consumed == null -> DrinkEditorIssue.TIME
+    consumed.toInstant().isAfter(now) -> DrinkEditorIssue.FUTURE
+    else -> null
+}
+
 private enum class DrinkType {
     WATER, COFFEE, OTHER;
     val label get() = when (this) {
@@ -228,8 +254,8 @@ private fun DrinkEditor(
         else -> null
     }
     val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-    val valid = validDrinkMl(volume) && (!choosingBottle || validDrinkMl(parsedBottle)) &&
-        consumed != null && !consumed.toInstant().isAfter(now)
+    val issue = drinkEditorIssue(choosingBottle, parsedBottle, volume, parsedDate, consumed, now)
+    val valid = issue == null
     AlertDialog(
         onDismissRequest = { if (!action.busy) close() },
         title = { Text(if (original == null) "Add drink" else "Edit drink") },
@@ -254,14 +280,14 @@ private fun DrinkEditor(
                 if (choosingBottle) {
                     OutlinedTextField(bottle, { bottle = it; rememberBottle = true }, singleLine = true,
                         label = { Text("Bottle capacity in mL") }, keyboardOptions = decimal, enabled = !action.busy,
-                        isError = bottle.isNotBlank() && !validDrinkMl(parsedBottle))
+                        isError = bottle.isNotBlank() && issue == DrinkEditorIssue.BOTTLE)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(!half, { half = false }, { Text("Full bottle") }, enabled = !action.busy)
                         FilterChip(half, { half = true }, { Text("Half bottle") }, enabled = !action.busy)
                     }
                 } else {
                     OutlinedTextField(amount, { amount = it }, singleLine = true, label = { Text("Amount drunk in mL") },
-                        keyboardOptions = decimal, enabled = !action.busy, isError = amount.isNotBlank() && !validDrinkMl(volume))
+                        keyboardOptions = decimal, enabled = !action.busy, isError = amount.isNotBlank() && issue == DrinkEditorIssue.AMOUNT)
                 }
                 if (original != null) OutlinedTextField(drinkDate, { drinkDate = it }, singleLine = true,
                     label = { Text("Food day (YYYY-MM-DD)") }, enabled = !action.busy, isError = parsedDate == null || parsedDate > today)
@@ -271,14 +297,17 @@ private fun DrinkEditor(
                 if (valid) Text("$displayName · ${displayAmount(requireNotNull(volume), "mL")} mL · $parsedDate at " +
                     requireNotNull(consumed).toLocalTime().format(drinkClock))
                 if (original?.foodEntryId != null && valid &&
-                    (parsedDate?.toString() != original.date || original.consumedAt != consumed.toInstant().toEpochMilli())
+                    (parsedDate?.toString() != original.date || original.consumedAt != requireNotNull(consumed).toInstant().toEpochMilli())
                 ) Text("This also updates the linked Food log entry's date and time.")
                 if (settings?.hydrationSync == true) Text("Saves to Ahaarly and syncs to Health Connect.")
                 if (attemptedSave && !action.busy) action.error?.let { Text(it, color = LocalAhaarlyColors.current.warning) }
+                if (issue != null && !action.busy) Text(issue.message, color = LocalAhaarlyColors.current.muted,
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
         },
         confirmButton = {
-            TextButton(enabled = valid && !action.busy, onClick = {
+            TextButton(enabled = valid && !action.busy,
+                modifier = Modifier.semantics { issue?.let { stateDescription = it.message } }, onClick = {
                 val at = requireNotNull(consumed)
                 val row = DrinkEntry(id, requireNotNull(parsedDate).toString(), at.toInstant().toEpochMilli(), at.offset.totalSeconds,
                     displayName, type == DrinkType.WATER, requireNotNull(volume), original?.foodEntryId,

@@ -1,6 +1,6 @@
 # 17 Dashboard and hydration
 
-Status: Approved (ND-01 and DH-17..19 implemented; MP-38 Today's plan panel implemented; DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; regression CI and device acceptance pending)
+Status: Approved (ND-01 and DH-17..19 implemented; MP-38 Today's plan panel implemented; DH-20 Activity refresh implemented 2026-12-11; DH-16/RSI-05 explicit hydration write receipt reconciliation implemented; LK-27 Add/Edit drink Save reason implemented; regression CI and device acceptance pending)
 
 The Dashboard answers four questions at a glance. How much have I eaten? How much protein
 have I logged? How much have I had to drink? How much have I walked? It shows progress
@@ -281,3 +281,5 @@ On Today only, show a read-only panel for the active meal plan, its meal titles,
 LK-20..25 (spec 30): keep Activity refresh and drinks controls in stable, labelled 48dp slots, retain existing LK-19a and DH-20 behavior, keep existing values while checking, and disclose details in place where helpful. Distinguish drink saved locally from Health Connect sync. Keep frequent logging and date navigation quiet; one primary next action per section. Preview no-data, unchanged, failure/retry, fast refresh and large text/reduced motion.
 
 Button microinteractions (LK-26..32): reuse refresh and add-drink controls, honest updated/unchanged/error states, scoped unavailable reasons and native motion; no new achievement rewards or frequent haptics. Any metric/detail transition is optional and must preserve return scroll and semantics.
+
+LK-27 Add/Edit drink slice: Save stays disabled with the first blocker shown beside it (bottle capacity, amount, food day, time, future time), in the same words as the CF-04a drink proposal editor. One check drives both the reason and Save, and the preview uses the same order. A blank name for another drink falls back to the drink type on both surfaces. CI and device/browser acceptance pending.

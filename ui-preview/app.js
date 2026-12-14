@@ -189,12 +189,12 @@ function fieldControl(d) {
         else review.removeAttribute("aria-describedby");
       }
     }
-    if (ui.modal?.id === "editDrink" && ui.modal.data.proposal) {
+    if (ui.modal?.id === "editDrink") {
       const footer = app.querySelector(".dialog [data-drink-proposal-footer]");
       const updated = V.overlay(state, ui)?.children.find(node => node.type === "drinkProposalFooter");
       if (footer && updated) {
         const reason = footer.querySelector("#drink-proposal-reason");
-        const apply = footer.querySelector('button[aria-label="Apply"]');
+        const apply = footer.querySelector("button[data-footer-primary]");
         reason.textContent = updated.reason;
         reason.hidden = !updated.reason;
         if (apply) {
@@ -375,7 +375,8 @@ function block(d) {
       reason.id = "drink-proposal-reason";
       reason.hidden = !d.reason;
       reason.setAttribute("role", "status");
-      const apply = act("button primary", d.label, ["applyDrinkProposal", "apply"]);
+      const apply = act("button primary", d.label, d.action || ["applyDrinkProposal", "apply"]);
+      apply.dataset.footerPrimary = "";
       apply.disabled = Boolean(d.reason);
       if (d.reason) apply.setAttribute("aria-describedby", reason.id);
       const cancel = act("button text", "Cancel", d.busy ? null : ["close"]);
@@ -2007,16 +2008,12 @@ function dispatch(action) {
       if (data.proposal) return;
       const rows = state.drinks;
       const previous = rows.find(f => f.id === data.id);
-      const drink = { name: "Water", amount: 250, time: "14:30", date: data.date || state.date, ...previous, ...draft };
-      if (draft.type && draft.type !== "Other nonalcoholic drink") drink.name = draft.type;
-      if (draft.amountMode === "My bottle") drink.amount = amount(draft.bottle ?? state.bottleCapacity ?? "") / (draft.bottleSize === "Half bottle" ? 2 : 1);
-      if (!value(drink.name) || !validDrink(drink.amount) || !validDate(drink.date) || !loggedTime(drink.time)) { notify("Check the drink name, amount, and date or time."); break; }
-      drink.amount = amount(drink.amount);
-      if (draft.amountMode === "My bottle") {
-        const capacity = amount(draft.bottle ?? state.bottleCapacity);
-        if (!validDrink(capacity)) { notify("Enter a valid bottle capacity."); break; }
-        state.bottleCapacity = capacity;
-      }
+      const form = { name: "Water", amount: 250, time: "14:30", date: data.date || state.date, ...previous, ...draft };
+      // LK-27: Save is disabled with its reason shown; this check only guards a stale press.
+      const checked = V.drinkEditorValidation(form, draft, state.bottleCapacity);
+      if (checked.reason) break;
+      const drink = { ...form, ...checked.drink };
+      if (checked.capacity != null) state.bottleCapacity = checked.capacity;
       drink.synced = state.settings.syncDrinks && ui.mode !== "offline";
       if (state.settings.syncDrinks && !drink.synced) drink.syncError = "Couldn't sync to Health Connect";
       else delete drink.syncError;

@@ -1043,7 +1043,7 @@ const Ahaarly = (() => {
             row("", ["Full bottle", "Half bottle"].map(label => chip(label, ["form", "bottleSize", label], (draft.bottleSize || "Full bottle") === label)))],
           amount !== "My bottle" && editAmount("Amount drunk in mL", f.amount), field("Food day (YYYY-MM-DD)", "date", f.date, "date"),
           field("Time (HH:mm)", "time", f.time, "time"), s.settings.syncDrinks && t("Saves to Ahaarly and syncs to Health Connect.", "bodyMedium", "muted"),
-          actionFooter("Save", ["saveDrink"])
+          node("drinkProposalFooter", {...drinkEditorFooter(f, draft, s.bottleCapacity), label:"Save", action:["saveDrink"]})
         ]);
       }
       case "deleteDrink": return confirm("Delete drink?", "This removes the drink from your hydration log.", "Delete", ["deleteDrink", data.id], "danger");
@@ -1258,6 +1258,11 @@ const Ahaarly = (() => {
       failure && button("Retry", ui.busy ? null : ["retryPreference", key], "text"),
     ];
   }
+  // LK-27: the reason and the field that blocks Save, from the same check that gates it.
+  function drinkEditorFooter(f, draft, bottleCapacity, now) {
+    const {reason, field} = D.drinkEditorValidation(f, draft, bottleCapacity, now);
+    return {reason, field};
+  }
   function autoUpdateSwitch(sx, ui) {
     const saving = ui.busy?.operation === "updatesAuto";
     return node("switch", { label: "Check for updates automatically", checked: !!sx.updates,
@@ -1276,7 +1281,7 @@ const Ahaarly = (() => {
     if (!reverse && index === count - 1) return 0;
     return null;
   }
-  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
+  return { ...D, initials, mealIcon, foodSourceIcon, page, overlay, folded, messageCopy, profileBlockReason, foodLogRetryResult, mealPlanFeedback, mealPlanGenerationFeedback, recoveryFeedback, reviewedFoodSaveState, modalFocusIndex, modalTabWrap, autoUpdateSwitch, drinkEditorFooter, healthSwitch, healthSwitchError, healthSwitches, preferenceSwitch, preferenceSwitches, preferenceFailure };
 })();
 
 if (typeof module === "object") module.exports = Ahaarly;
