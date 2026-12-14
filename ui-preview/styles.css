@@ -190,9 +190,7 @@
 .drawer-footer .link-row { padding: 4px; gap: 10px; font-weight: 500; }
 .chat-history-item { gap: 0; }
 
-.my-foods .app-header, .food-detail .app-header { min-height: 58px; padding: 5px 10px; gap: 0; border-bottom: 0; }
 .header-spacer { flex: 1; }
-.my-foods .app-header h1, .settings-screen .app-header h1 { letter-spacing: -.35px; }
 .my-foods .body { padding: 24px 16px 16px; gap: 8px; }
 .my-foods .body > .outlined-field { margin-bottom: 4px; }
 .outlined-field { position: relative; }
