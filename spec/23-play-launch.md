@@ -129,7 +129,8 @@ Re-read each Play Console form when filling it in; the questions change.
   all eight files in CI, in the **Play store graphics** workflow (run by hand, and on any
   change to the preview or the graphic sources). The six screenshots come from the
   preview's 360 x 640 device in light mode at 3x, so each is 1080 x 1920, from the seeded
-  demo account only. The icon is `ui-preview/store/play-icon.svg`: the launcher mark
+  demo account only, in an Indian locale and time zone, with seeded foods that carry another
+  company's brand left out (a listing shows no third-party trademarks). The icon is `ui-preview/store/play-icon.svg`: the launcher mark
   (`ic_launcher_foreground` on `ic_launcher_background`) cropped to the adaptive icon's
   visible area and drawn full-bleed, because Play rounds the corners itself. The feature
   graphic is `ui-preview/store/feature-graphic.svg`, in the site's colours and type, with
