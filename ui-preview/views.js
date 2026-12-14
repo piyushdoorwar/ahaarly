@@ -233,7 +233,8 @@ const Ahaarly = (() => {
   const insightNumber = n => new Intl.NumberFormat("en",{maximumFractionDigits:3}).format(n);
   const insightPill = (label, kind) => node("insightPill",{label,kind});
   function insightAccess(settings, food, origin, compact=false, placeholder=false) {
-    const result = I.evaluate(food,origin,food?.printedServing);
+    const result = origin==="catalog" ? I.evaluateV2(food,origin,food?.printedServing) : origin==="capture" ? null : I.evaluate(food,origin,food?.printedServing);
+    if(origin==="capture"&&settings?.showLabelInsights!==false&&!compact) return t("Nutrition insights not checked: pack classification and values need verification.","bodyMedium","muted");
     const visible = I.show(settings,result,compact);
     const info = visible ? icon("info","About these labels",open("labelInsights",{name:food.name||"Packaged food",result}),true) : null;
     if (compact) return info;
@@ -1584,6 +1585,22 @@ const Ahaarly = (() => {
       case "labelInsights": {
         if(s.settings.showLabelInsights===false||!data.result)return null;
         const result=data.result;
+        if(result.ruleset==="LI-2026-2"){
+          const explanation=l=>col(insightPill(l.label,l.kind),t(insightNumber(l.per100)+" "+l.unit+" per 100 "+result.basis),
+            t(l.rule==="portion"?"Printed serving: "+insightNumber(l.serving)+" "+result.basis+" · "+insightNumber(l.value)+" "+l.unit+"; limit "+insightNumber(l.limit)+" "+l.unit:"Limit: "+insightNumber(l.limit)+" "+l.unit+" per 100 "+result.basis),
+            l.id==="low_saturated_fat"&&t("Also meets the limit of 10% of energy from saturated fat."),
+            l.energyPercent!=null&&t(l.energyPercent+"% of calories"),t(l.source,"label","muted"));
+          const group=(kind,title)=>result.labels.some(l=>l.kind===kind)?col(t(title,"titleSmall"),result.labels.filter(l=>l.kind===kind).map(explanation)):null;
+          const unknown=result.checks.some(c=>c.reason==="classification_or_basis");
+          return modal(data.name,[insightPill("Experimental","neutral"),group("warning","Nutrients of concern"),group("positive","Nutritional strengths"),
+            unknown&&t("Not checked: product classification or nutrition basis is not verified.","bodyMedium","muted"),
+            result.checks.filter(c=>c.outcome==="not_checked"&&c.reason!=="classification_or_basis").map(c=>t("Not checked: "+(I.definitionV2.rules.find(r=>r.id===c.id)?.label||c.id)+" — missing or inconsistent "+(I.name[c.reason]||c.reason)+".","bodyMedium","muted")),
+            result.checks.filter(c=>c.outcome==="not_applicable").map(c=>t("Not applicable: "+(I.definitionV2.rules.find(r=>r.id===c.id)?.label||c.id)+".","bodyMedium","muted")),
+            result.suppressed.filter(l=>l.id.startsWith("low_")).map(l=>t(l.label+" meets the per-100 limit but is not shown because a serving warning takes precedence.","bodyMedium","muted")),
+            t("Dietary information: not evaluated in this ruleset.","bodyMedium","muted"),
+            t("Ruleset: "+result.ruleset,"label","muted"),button("How these are worked out",open("labelMethodology",{ruleset:result.ruleset}),"text"),
+            t(insightNote,"bodyMedium","muted"),button("Terms of Service",open("terms"),"text")],"sheet");
+        }
         return modal(data.name,[insightPill("Experimental","neutral"),
           result.labels.map(l=>col(insightPill(l.label,l.kind),t(insightNumber(l.per100)+" "+l.unit+" per 100 "+result.basis),
             t(l.rule==="portion" ? "A "+insightNumber(l.serving)+" "+result.basis+" serving has "+insightNumber(l.value)+" "+l.unit+". Limit: "+insightNumber(l.limit)+" "+l.unit+" per serving." : "Limit: "+insightNumber(l.limit)+" "+l.unit+" per 100 "+result.basis),
@@ -1594,6 +1611,7 @@ const Ahaarly = (() => {
       }
       case "labelMethodology": {
         if(s.settings.showLabelInsights===false)return null;
+        if(data.ruleset==="LI-2026-2")return modal("How these are worked out",[insightPill("Experimental","neutral"),t("Food and drink use verified classification. Missing values are not zero. Protein uses a fixed 54 g adult reference."),I.definitionV2.rules.map(r=>col(t(r.label,"titleSmall"),t("Per 100 g: "+({gt:">",gte:"≥",lte:"≤"}[r.comparison])+" "+r.food+" "+(r.id==="high_salt"?"mg sodium":r.unit)+" · Per 100 ml: "+({gt:">",gte:"≥",lte:"≤"}[r.comparison])+" "+r.drink+" "+(r.id==="high_salt"?"mg sodium":r.unit)),r.energyMaxPercent!=null&&t("Also ≤ "+r.energyMaxPercent+"% of energy"),t(r.source,"label","muted"))),t("Ruleset: LI-2026-2","label","muted"),t(insightNote,"bodyMedium","muted"),button("Terms of Service",open("terms"),"text"),button("Back to labels",["close"],"text")],"sheet");
         return modal("How these are worked out",[insightPill("Experimental","neutral"),
           t("Warnings use strict limits; positive labels and trans fat use inclusive limits. A printed serving over 100 g or 150 ml can also trigger a warning."),
           I.definition.rules.map(r=>col(t(r.label,"titleSmall"),t("Per 100 g: "+(r.inclusive?"≥":">")+" "+r.food+" "+r.unit+" · Per 100 ml: "+(r.inclusive?"≥":">")+" "+r.drink+" "+r.unit),
