@@ -318,7 +318,7 @@
 :root #app .usage-mix-share {color:var(--muted);}
 :root #app .usage-mix-label {overflow-wrap:anywhere;}
 :root #app .usage-screen .usage-bars {height:140px;}
-:root #app .usage-screen .settings-disclosure > button {display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:start;padding:0;min-height:48px;font-size:17px;color:var(--ink);}
+:root #app .usage-screen .settings-disclosure > button {display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:start;padding:0;min-height:48px;font-size:17px;line-height:24px;font-weight:600;color:var(--ink);}
 :root #app .usage-screen .settings-disclosure > button .disclosure-chevron {flex:none;}
 :root[data-preview-text="large"] #app .usage-period .chip {white-space:normal;font-size:18px;}
 :root[data-preview-text="large"] #app .usage-mix-row {font-size:18px;}
