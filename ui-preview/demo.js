@@ -140,6 +140,11 @@ const PreviewDemo = (() => {
     if (expected && codes.some(code=>code!==canonicalBarcode(expected))) return "The photo shows a different barcode. Keep a photo of the intended pack or scan again.";
     return codes.length>1 ? "These photos show different product barcodes. Keep photos of just one product and send the other products separately." : "";
   }
+  function productPhotoChoices(photos) {
+    if (!photoIdentityIssue(photos)) return [];
+    return [labelSample,secondLabelSample].map(src=>photos.flatMap((photo,index)=>photo===src?[index]:[]))
+      .filter(group=>group.length>0).sort((a,b)=>a[0]-b[0]);
+  }
   function labelEditor(text, photos) {
     if (photos.length !== 1 || photos[0] !== labelSample) return null;
     const input = value(text).toLowerCase();
@@ -637,7 +642,7 @@ const PreviewDemo = (() => {
   }
 
   return { labelProposal,glassSizeReason,glassSize,packagedSaveDefault,validPreviewPreference,preferenceCatalog,countryChoices,countryLabel,toggleProfileChoice,activeTodayPlan, planningRequest, planSuggestion, fixturePlanTotal, stepsProjection, finishStepsFixture, ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
-    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
+    number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, productPhotoChoices, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();
 
