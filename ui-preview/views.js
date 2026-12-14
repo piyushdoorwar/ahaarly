@@ -765,11 +765,12 @@ const Ahaarly = (() => {
     const week = ui.period === "Last 7 days";
     const date = week ? ui.weekDate : today;
     const healthUnavailable = ["offline", "health-unavailable"].includes(ui.mode);
+    const stepRead=D.stepsProjection(sx,ui.mode,ui.stepRead,checking);
     const nutrition = chosen => byDate(s.foodLog, chosen).concat(!checking && !healthUnavailable && sx.otherNutrition && chosen === today
       ? [{ name: "Banana", kcal: 165, p: 2, c: 42, f: 1, fiber: 4 }] : []);
     const fluids = chosen => byDate(s.drinks, chosen).concat(!checking && !healthUnavailable && sx.otherDrinks && chosen === today ? [{ amount: 250 }] : []);
     const actual = (m, date) => {
-      if (m.key === "steps") return !checking && !healthUnavailable && sx.steps ? [4230, 4878, 5326, 4135, 5540, 6400, 5930][recentDays.indexOf(date)] : undefined;
+      if (m.key === "steps") return date===today?stepRead.value:!checking && !healthUnavailable && sx.steps ? [4230, 4878, 5326, 4135, 5540, 6400, 5930][recentDays.indexOf(date)] : undefined;
       const values = (m.key === "amount" ? fluids(date) : nutrition(date)).filter(item => item[m.key] != null);
       return values.length ? sum(values, m.key) : undefined;
     };
@@ -882,9 +883,13 @@ const Ahaarly = (() => {
           icon("add", "Add drink", open("editDrink", { date: today }), true),
           icon("visibility", "View drinks", go("drinks"), true)),
           stat(hydration, "No drinks logged")),
+        (()=>{const active=D.activeTodayPlan(s);if(!active)return null;const {plan,chat,index}=active;return dashcard("Today's plan","meal-unknown",null,
+          note(plan.scope==="rest_of_day"?"Rest of today":"Full day"),plan.meals.map(meal=>row("between",col(t(meal.title,"bodyLarge"),note(meal.description)),D.fixtureMealProjection(chat,D.fixtureMealLink(chat,plan,meal),s.foodLog).state==="logged"&&node("status",{text:"Logged",state:"done"}))),
+          t(number(D.fixturePlanTotal(plan))+" kcal planned"+(s.profile.calories?" · Target "+number(s.profile.calories)+" kcal":""),"bodyMedium"),button("Open in chat",["selectChat",chat.id,index],"secondary",true));})(),
         dashcard("Activity", "footsteps", row("nowrap dashboard-card-tools", sourceIcon("steps"),
           ui.stepsRefreshing ? { ...icon("status-running", "Refreshing steps", null), tone: "refresh-running" }
-            : icon("refresh", "Refresh steps", !checking && sx.steps && ui.mode !== "health-unavailable" ? ["refreshSteps"] : null, true)), stat(steps, "No step data"))
+            : icon("refresh", "Refresh steps", !checking && sx.steps && ui.mode !== "health-unavailable" ? ["refreshSteps"] : null, true)), stat(steps, "No step data"),
+          ui.stepsRefreshing?node("status",{text:"Refreshing steps…",state:"running",live:true}):stepRead.detail&&node("status",{text:stepRead.detail,state:stepRead.failed?"failed":"waiting",live:true}))
       ]
     ], { ...opts, band: "Nutrition, hydration and activity", preBody: [node("structured", { className: "dashboard-period" }, [period])] });
   }
@@ -957,7 +962,7 @@ const Ahaarly = (() => {
           leading: row("nowrap", ui.data.foodLogBack && icon("back", "Back to Food log", ["back"]), icon("menu", "Chat menu", open("menu"))), actions: [
             icon("food-log", "Food log", ["openLog", current.date || today], true), icon("list", "My Foods", go("foods"))
           ],
-          footer: [compose(ui, false, busy), !current.messages.length && row("estimate-note", glyph("info"),
+          footer: [D.planSuggestion(s,current)&&row("plan-suggestion",chip(D.planSuggestion(s,current),busy?null:["sendPlanSuggestion"],false),icon("close","Dismiss meal plan suggestion",busy?null:["dismissPlanSuggestion"])),compose(ui, false, busy), !current.messages.length && row("estimate-note", glyph("info"),
             t("Estimates can be wrong. Check them before you save.", "label", "muted"))]
         });
       }
@@ -1092,6 +1097,7 @@ const Ahaarly = (() => {
           link("Terms of Service", "Eligibility and conditions of use", open("terms"), "", "info")
         ]),
         section("Photos", { ...field("Keep photos", "retention", sx.retention || "30 days", "select", photoRetentionOptions), setting: true }),
+        section("Meal planning",preferenceSwitch("mealPlanSuggestion",sx,ui)),
         section("Packaged foods", preferenceSwitch("showLabelInsights", sx, ui)),
         section("Privacy", preferenceSwitch("shareCatalogProducts", sx, ui), preferenceSwitch("diagnosticsEnabled", sx, ui)),
         section("About",
@@ -1741,6 +1747,7 @@ const Ahaarly = (() => {
   // LK-31 / ST-21: Settings switches show the saved value. A sharing opt-out that saved but whose
   // cleanup failed stays off and locked until Retry finishes the cleanup.
   const preferenceSwitches = {
+    mealPlanSuggestion: {label:"Meal plan suggestion",name:"meal plan suggestion",detail:"Show the daily suggestion in chat. Existing plans and manual planning remain available."},
     showLabelInsights: { label: "Show label insights", name: "label insights",
       detail: "Show experimental nutrient labels for packaged foods. Changes only what you see." },
     shareCatalogProducts: { label: "Share new products with Ahaarly", name: "catalog sharing", cleanup: true,

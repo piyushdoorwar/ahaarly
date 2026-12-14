@@ -279,6 +279,37 @@ const PreviewDemo = (() => {
     let next = Math.max(0, ...plans.map(p => Number.isInteger(p.fixtureId) ? p.fixtureId : 0));
     for (const p of plans) if (!Number.isInteger(p.fixtureId)) p.fixtureId = ++next;
   }
+  // MP-38: cross-chat projection, not just the open conversation.
+  function activeTodayPlan(state) {
+    return state.chats.flatMap(chat=>chat.messages.map((message,index)=>({chat,index,plan:message.mealPlanFixture})))
+      .filter(x=>x.plan?.date===today&&!x.plan.discarded&&!x.plan.replaced).at(-1)||null;
+  }
+  function planningRequest(text) {
+    return /^plan (?:today['’]s meals|the rest of today|(?:my )?meals(?: for)? (?:today|tomorrow)|tomorrow['’]s meals)[.!]?$/i.test(String(text||"").trim());
+  }
+  function planSuggestion(state,chat) {
+    if(!chat||chat.date!==today||state.chats.find(c=>c.date===today)?.id!==chat.id||
+      state.settings.mealPlanSuggestion===false||state.mealPlanDismissedDay===today||activeTodayPlan(state)||
+      state.chats.some(c=>c.messages.some(m=>m.role==="user"&&m.date===today&&planningRequest(m.text))))return "";
+    return state.foodLog.some(f=>f.date===today)||state.settings.otherNutrition?
+      "Plan the rest of today":"Plan today's meals";
+  }
+  function fixturePlanTotal(plan) {
+    return plan.meals.reduce((total,m)=>total+Number(m.kcal??m.description?.match(/(\d+)\s*kcal/i)?.[1]??0),0);
+  }
+  function stepsProjection(settings,mode,read,checking=false) {
+    if(!settings.steps||mode==="health-unavailable")return {value:null,detail:""};
+    if(read?.date===today)return {value:read.value,detail:read.detail||"",failed:!!read.failed};
+    if(checking||mode==="offline")return {value:null,detail:""};
+    return {value:5930,detail:""};
+  }
+  function finishStepsFixture(mode,previous,allowed=true) {
+    if(!allowed||mode==="health-unavailable")return {date:today,value:null,detail:"Steps access unavailable.",failed:true};
+    if(mode==="offline"||mode==="steps-refresh-failure")return {date:today,value:previous??null,detail:previous!=null?"Couldn't refresh steps. Last known count shown.":"Couldn't refresh steps. Try again.",failed:true};
+    if(mode==="steps-refresh-empty")return {date:today,value:null,detail:"No step data received."};
+    const value=mode==="steps-refresh-updated"?6450:5930;
+    return {date:today,value,detail:value===previous?"Steps unchanged in Health Connect.":"Steps updated."};
+  }
   function nextFixturePlanId(chat) {
     ensureFixturePlans(chat);
     return 1 + Math.max(0, ...chat.messages.map(m => m.mealPlanFixture?.fixtureId || 0));
@@ -446,6 +477,15 @@ const PreviewDemo = (() => {
     const logSummary = logged.length
       ? logged.map(row => row.name + " · " + portion(row) + " · " + number(row.kcal) + " kcal").join("\n")
       : "No foods logged for this day.";
+    if(planningRequest(text)) {
+      const planDate=/tomorrow/i.test(text)?addDate(today,1):today;
+      const rest=/rest of today/i.test(text);
+      const meals=[{title:"Breakfast · sample meal",description:"350 kcal",slot:"Breakfast",kcal:350},
+        {title:"Lunch · sample meal",description:"460 kcal",slot:"Lunch",kcal:460},
+        {title:"Dinner · sample meal",description:"420 kcal",slot:"Dinner",kcal:420}];
+      return {text:"Sample plan for visual review only. Not personalized or allergy-checked.",mealPlanFixture:{
+        fixtureId:nextFixturePlanId(chat),date:planDate,scope:rest?"rest_of_day":"full_day",meals:rest?meals.slice(1):meals}};
+    }
     // MP-35 preview: explicit durable preference request creates an offer, not a profile write.
     if (/^i don[’\x27]t eat okra[.!]?$/.test(input.trim()))
       return {text:"Would you like me to remember that?", avoidedFoodOffer:{name:"okra",state:"ready"}};
@@ -561,7 +601,7 @@ const PreviewDemo = (() => {
     return { text: foods.length ? "Here’s my estimate. Check the portions before saving." : "I’ve prepared a drink entry for you to review.", proposal: { foods, drinks } };
   }
 
-  return { ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
+  return { activeTodayPlan, planningRequest, planSuggestion, fixturePlanTotal, stepsProjection, finishStepsFixture, ensureFixturePlans, nextFixturePlanId, fixtureMealLink, fixturePlanFor, fixtureMealProjection, fixtureRequestReason, invalidateFixtureRequests, fixtureReviewReason, fixtureMealProposal, value, amount, isPositive, foodEditorBlockReason, entryEditReason, reviewSaveReason, reviewNutrientInvalid, clipboardWriteOutcome, validDrink, loggedTime, validDate, drinkProposalValidation, drinkEditorValidation, savedServingValidation, barcodeEntryIssue, drinkProposalCurrent, chatFollowAfterScroll, responseTo, today, demo, meals, nutrients, coreNutrients, extraNutrients, roti, dal, curd, product, dateLabel, addDate,
     number, portion, macros, sum, seed, samplePhoto, unknownBarcode, labelSample, secondLabelSample, photoIdentityIssue, labelEditor, labelReview, labelReviewValidation, canonicalBarcode, savedFoodFor, scaleFood, packagedAmount, packagedReviewReason,
     logChanges, changedLogTarget, needsSavedEquivalent };
 })();

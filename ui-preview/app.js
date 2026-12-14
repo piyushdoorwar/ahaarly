@@ -1134,7 +1134,7 @@ function saveHealthSwitch(key, wanted) {
   ui.healthSwitchErrors = { ...ui.healthSwitchErrors };
   delete ui.healthSwitchErrors[key];
   simulate("healthSwitch", online => {
-    if (online) state.settings[key] = wanted;
+    if (online) {state.settings[key] = wanted;if(key==="steps"&&!wanted)delete ui.stepRead;}
     else ui.healthSwitchErrors[key] = V.healthSwitchError(key);
   }, { key });
 }
@@ -1967,6 +1967,13 @@ function dispatch(action) {
     case "dailyValues": ui.dailyValues = { ...ui.dailyValues, [a]: !ui.dailyValues?.[a] }; break;
     case "usagePeriod": ui.usagePeriod = a; ui.usageBar = null; break;
     case "usageBar": ui.usageBar = ui.usageBar === a ? null : a; break;
+    case "dismissPlanSuggestion": if(!ui.busy&&V.planSuggestion(state,day()))state.mealPlanDismissedDay=V.today;break;
+    case "sendPlanSuggestion": {
+      const text=V.planSuggestion(state,day());if(!text||ui.busy)break;
+      if(!state.settings.key){ui.error="Add an Anthropic API key to chat.";break;}
+      const chat=day(),message={role:"user",text,photos:[],date:V.today,time:new Date().toTimeString().slice(0,5),unanswered:true};
+      chat.messages.push(message);resumeDayFollow();reply(chat,message);break;
+    }
     case "send": send(); break;
     case "focusComposer": app.querySelector('textarea[name="composer"]')?.focus(); return;
     case "retryReply": {
@@ -2199,14 +2206,17 @@ function dispatch(action) {
     }
     case "healthUnavailable": notify("Health Connect is unavailable on this device."); break;
     case "refreshSteps": {
-      if (ui.stepsRefreshing || ui.healthChecking || !state.settings.steps || ui.mode === "health-unavailable") break;
-      ui.stepsRefreshing = true;
-      const mode = ui.mode;
-      setTimeout(() => {
-        ui.stepsRefreshing = false;
-        notify(mode === "offline" ? "Couldn't refresh steps." : "Steps unchanged in Health Connect.");
+      if(ui.stepsRefreshing||ui.healthChecking||!state.settings.steps||ui.mode==="health-unavailable")break;
+      const owner=ui,mode=ui.mode,previous=V.stepsProjection(state.settings,mode,ui.stepRead).value;
+      ui.stepRead={date:V.today,value:previous,detail:""};ui.stepsRefreshing=true;
+      setTimeout(()=>{
+        if(ui!==owner)return;
+        ui.stepsRefreshing=false;
+        if(!state.settings.steps||ui.mode==="health-unavailable"){delete ui.stepRead;draw();return;}
+        ui.stepRead=V.finishStepsFixture(mode,previous);
+        if(ui.page==="dashboard"&&ui.period==="Today")notify(ui.stepRead.detail);
         draw();
-      }, 650);
+      },650);
       break;
     }
     case "retryDashboard": {
@@ -2738,6 +2748,7 @@ for (const name of reviewControls) {
 }
 connections.addEventListener("change", () => {
   ui.mode = connections.value;
+  if(ui.mode==="health-unavailable"||!state.settings.steps)delete ui.stepRead;
   ui.backupChecked = false;
   if (ui.page === "dashboard") checkDashboardHealth();
   draw();

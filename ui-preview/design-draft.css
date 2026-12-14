@@ -183,3 +183,11 @@
 :root[data-preview-design^="draft"] #app .review-action-footer {
   padding: var(--space-s) var(--page-gutter) var(--space-l);
 }
+
+/* Management surfaces: avoid double insets and preserve dashboard card geometry. */
+:root[data-preview-design^="draft"] #app .body.with-band > .dashboard-period {padding-inline:0;}
+:root[data-preview-design^="draft"] #app .card-title {flex-wrap:wrap;align-items:center;}
+:root[data-preview-design^="draft"] #app .dashboard-card-tools {margin-inline-start:auto;flex:none;}
+:root[data-preview-design^="draft"] #app .dashboard-macros .metric {min-width:0;}
+:root[data-preview-design^="draft"] #app .settings-tiles .link-row .copy {min-width:0;overflow-wrap:anywhere;}
+:root[data-preview-text="large"] #app .dashboard-macros .metrics {flex-wrap:wrap;}

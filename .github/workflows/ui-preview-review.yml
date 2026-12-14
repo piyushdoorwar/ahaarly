@@ -3,11 +3,13 @@ on:
   push:
     paths:
       - 'ui-preview/**'
+      - 'shared/label-insights/**'
       - 'app/src/main/res/drawable/**'
       - '.github/workflows/ui-preview-review.yml'
   pull_request:
     paths:
       - 'ui-preview/**'
+      - 'shared/label-insights/**'
       - 'app/src/main/res/drawable/**'
       - '.github/workflows/ui-preview-review.yml'
   workflow_dispatch:
@@ -15,7 +17,7 @@ permissions:
   contents: read
 jobs:
   review:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7

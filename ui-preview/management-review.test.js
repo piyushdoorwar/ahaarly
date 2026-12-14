@@ -1,0 +1,27 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),V=require("./views.js");
+const nodes=n=>n?[n,...(n.children||[]).flatMap(nodes)]:[];
+test("MP-38 active plan dashboard comes from its owning chat and uses linked logged state",()=>{
+ const s=V.seed(),p=V.activeTodayPlan(s);assert.equal(p.chat.id,41);assert.equal(V.fixturePlanTotal(p.plan),1230);
+ const view=nodes(V.page(s,{page:"dashboard",period:"Today",data:{}}));
+ assert.ok(view.some(n=>n.title==="Today's plan"));assert.ok(view.some(n=>n.text==="Logged"));
+ assert.deepEqual(view.find(n=>n.label==="Open in chat").action,["selectChat",41,p.index]);
+ p.plan.discarded=true;assert.ok(!nodes(V.page(s,{page:"dashboard",period:"Today",data:{}})).some(n=>n.title==="Today's plan"));
+});
+test("MP-40..42 suggestion is daily-only and respects active plan, dismiss and preference",()=>{
+ const s=V.seed(),chat=s.chats[0];assert.equal(V.planSuggestion(s,chat),"");
+ s.chats=s.chats.filter(c=>c.id!==41);assert.equal(V.planSuggestion(s,chat),"Plan the rest of today");
+ s.foodLog=[];assert.equal(V.planSuggestion(s,chat),"Plan today's meals");
+ assert.equal(V.planSuggestion(s,s.chats[1]),"");s.settings.mealPlanSuggestion=false;assert.equal(V.planSuggestion(s,chat),"");
+ s.settings.mealPlanSuggestion=true;s.mealPlanDismissedDay=V.today;assert.equal(V.planSuggestion(s,chat),"");
+ delete s.mealPlanDismissedDay;chat.messages.push({role:"user",text:"Plan tomorrow's meals",date:V.today});assert.equal(V.planSuggestion(s,chat),"");
+});
+test("DH-20 refresh outcomes retain count on failure and distinguish empty and permission loss",()=>{
+ const s=V.seed();s.settings.steps=true;
+ assert.equal(V.stepsProjection(s.settings,"working",null).value,5930);
+ const failed=V.finishStepsFixture("steps-refresh-failure",5930);assert.equal(failed.value,5930);assert.ok(failed.failed);
+ assert.equal(V.finishStepsFixture("steps-refresh-empty",5930).value,null);
+ assert.equal(V.finishStepsFixture("steps-refresh-updated",5930).value,6450);
+ assert.equal(V.stepsProjection({...s.settings,steps:false},"working",failed).value,null);
+ assert.equal(V.stepsProjection(s.settings,"health-unavailable",failed).value,null);
+});
