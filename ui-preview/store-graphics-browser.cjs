@@ -4,6 +4,7 @@ const { chromium } = require("../backend/tests/e2e/node_modules/playwright");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const zlib = require("node:zlib");
 const output = process.env.AHAARLY_STORE_GRAPHICS_DIR || path.join(__dirname, "store-graphics");
 const url = "http://127.0.0.1:8765/";
 const server = spawn("python3", ["-u", "ui-preview/serve.py"], { cwd: path.join(__dirname, ".."), stdio: ["ignore", "pipe", "inherit"] });
@@ -31,12 +32,66 @@ function jpegSize(buffer) {
   throw Error("JPEG has no size header");
 }
 
+// Chromium drops the alpha channel of an opaque page, so the icon is re-encoded from 8-bit
+// RGB to RGBA (fully opaque), as Play asks for a 32-bit PNG.
+function crc32(bytes) {
+  let crc = ~0;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return ~crc >>> 0;
+}
+function chunk(type, data) {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(data.length, 0);
+  head.write(type, 4, "ascii");
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])));
+  return Buffer.concat([head, data, crc]);
+}
+function withAlpha(png) {
+  const { width, height } = pngInfo(png);
+  if (png[24] !== 8 || png[25] !== 2 || png[28] !== 0) throw Error("expected a non-interlaced 8-bit RGB PNG");
+  const idat = [];
+  for (let i = 8; i < png.length;) {
+    const length = png.readUInt32BE(i), type = png.toString("ascii", i + 4, i + 8);
+    if (type === "IDAT") idat.push(png.subarray(i + 8, i + 8 + length));
+    i += 12 + length;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const stride = width * 3, out = Buffer.alloc((width * 4 + 1) * height);
+  let prev = Buffer.alloc(stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)], line = Buffer.from(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
+    for (let x = 0; x < stride; x++) {
+      const a = x >= 3 ? line[x - 3] : 0, b = prev[x], c = x >= 3 ? prev[x - 3] : 0;
+      const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+      const predictor = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][filter];
+      if (predictor === undefined) throw Error("unknown PNG filter " + filter);
+      line[x] = (line[x] + predictor) & 255;
+    }
+    const row = y * (width * 4 + 1);
+    for (let x = 0; x < width; x++) {
+      line.copy(out, row + 1 + x * 4, x * 3, x * 3 + 3);
+      out[row + 1 + x * 4 + 3] = 255;
+    }
+    prev = line;
+  }
+  const ihdr = Buffer.from(png.subarray(16, 29));
+  ihdr[9] = 6;
+  return Buffer.concat([png.subarray(0, 8), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(out)), chunk("IEND", Buffer.alloc(0))]);
+}
+
 // take(type) returns a screenshot buffer; alpha says whether the file must keep its alpha channel.
 async function save(name, take, width, height, alpha = false) {
   let buffer = await take("png");
   let file = name + ".png";
   let size = pngInfo(buffer);
-  if (alpha && !size.alpha) throw Error(`${name} has no alpha channel`);
+  if (alpha && !size.alpha) {
+    buffer = withAlpha(buffer);
+    size = pngInfo(buffer);
+  }
   if (!alpha && size.alpha) {
     buffer = await take("jpeg");
     file = name + ".jpg";
@@ -123,8 +178,8 @@ async function screens(browser) {
   });
   await step("5 My Foods", async () => {
     await page.keyboard.press("Escape");
-    await app.getByRole("button", { name: "Back", exact: true }).first().click().catch(() => {});
-    await menu("My Foods");
+    // My Foods opens from the day chat's header; go straight there with the preview's router.
+    await page.evaluate(() => { go("foods"); draw(); });
     await app.getByRole("heading", { name: "My Foods", exact: true }).first().waitFor();
     await shot("phone-5-my-foods");
   });
