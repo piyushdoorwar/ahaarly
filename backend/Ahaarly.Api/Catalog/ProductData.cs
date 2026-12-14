@@ -21,7 +21,9 @@ internal sealed record ProductData(
     string? BarcodeMatch,
     string? LabelReader,
     string? AppVersion,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Capture = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Capture = null,
+    string? NutritionClassification = null,
+    string? NutritionClassificationEvidence = null);
 
 internal sealed record ProductVersion(ProductData Product, int Version, DateTimeOffset UpdatedAt, bool Retired)
 {
@@ -81,6 +83,13 @@ internal static class ProductRules
             product.Capture is not null && product.Source != "label_photo")
             errors["capture"] = "Choose a supported label capture channel.";
 
+        var classification = Field("nutritionClassification", product.NutritionClassification, 32);
+        var classificationEvidence = Field("nutritionClassificationEvidence", product.NutritionClassificationEvidence, 300);
+        if (classification is not (null or "food" or "drink" or "edible_oil_fat" or "special_purpose"))
+            errors["nutritionClassification"] = "Choose a supported classification.";
+        if ((classification is null) != (classificationEvidence is null))
+            errors["nutritionClassificationEvidence"] = "Supply both classification and evidence, or leave both blank.";
+
         var values = product.Nutrients ?? [];
         foreach (var key in values.Keys)
             if (!Nutrients.Any(nutrient => nutrient.Key == key))
@@ -115,6 +124,8 @@ internal static class ProductRules
             FssaiLicense = licence,
             SourceUrl = url,
             AppVersion = Field("appVersion", product.AppVersion, 40),
+            NutritionClassification = classification,
+            NutritionClassificationEvidence = classificationEvidence,
         };
 
         string? Field(string key, string? value, int max, bool required = false)
